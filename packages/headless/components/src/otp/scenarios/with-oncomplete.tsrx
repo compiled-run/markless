@@ -8,7 +8,6 @@ export default function WithOnComplete() @{
 
 	<section>
 		<otp.root
-			length={4}
 			data-testid="root"
 			onComplete={(code: string) => {
 				log.code = code;
