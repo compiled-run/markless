@@ -1125,8 +1125,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					}.also { if (it.isEmpty() || it.map { h -> h.snapPoint }.distinct().size != it.size) throw MarklessDecodeError("$where needs one layout per resting height") }
 				}
 				if (o["groups"] != null) {
-					if (sheets.isNotEmpty() || o["slots"] != null) throw MarklessDecodeError("routes[$n] ($pattern): a factored page has no system sheets or slots yet")
-					routes[pattern] = grouped(o, "routes[$n] ($pattern)", dpr, width, height, null, listed).copy(systemFaces = faces)
+					if (o["slots"] != null) throw MarklessDecodeError("routes[$n] ($pattern): a factored page has no slots yet")
+					routes[pattern] = grouped(o, "routes[$n] ($pattern)", dpr, width, height, null, listed).copy(sheets = sheets, systemFaces = faces)
 					continue
 				}
 				val planned = withPlan(program(o, "routes[$n] ($pattern)", dpr, width, height, null, listed).copy(sheets = sheets, systemFaces = faces), o, "routes[$n]")
