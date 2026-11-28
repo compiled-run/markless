@@ -19,6 +19,7 @@ import {
 	appStyleFonts,
 	nativeAppStyle,
 	nativeAppStyleSize,
+	readDragonStyleExport,
 	type DragonStyleExport,
 	type StyleFont,
 } from '../app-style.ts';
@@ -345,9 +346,7 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 	const exportOf = (file: string, input: NativeStyleInput, plan: boolean) => {
 		writeStyleInput(file, input, name);
 		return async (): Promise<DragonStyleExport> => {
-			const exported = JSON.parse(
-				new TextDecoder().decode(await styleExport(file, name, plan)),
-			) as DragonStyleExport;
+			const exported = readDragonStyleExport(await styleExport(file, name, plan));
 			// The inputs sit at different depths; the app style names an input's font file from the rung folder.
 			return {
 				...exported,
@@ -421,7 +420,8 @@ function checkPageScroll(
 
 /** A style file with only one phone's target, so each phone parses its own layout and not the other's. */
 function styleFor(bytes: Uint8Array, platform: ProofPlatform, name: string): Uint8Array {
-	const style = JSON.parse(new TextDecoder().decode(bytes)) as { readonly targets: Record<string, unknown> };
+	// The phone reads each interaction state's nodes whole.
+	const style = readDragonStyleExport(bytes);
 	const target = style.targets[platform];
 	if (target === undefined) throw new Error(`${name}: the style export has no ${platform} target`);
 	return new TextEncoder().encode(JSON.stringify({ ...style, targets: { [platform]: target } }));
