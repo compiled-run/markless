@@ -14,7 +14,7 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		"A prerendered page's head script, before any runtime exists, stops removing the served arm at the compiler-emitted end anchor the plan names.",
 	'packages/web/src/inline/storage-paint.ts :: if (node.nodeType === 8) {':
 		"A prerendered page's head script swaps in the arm the plan names when the parser adds that arm's compiler-emitted start anchor.",
-	'packages/web/src/inline/storage-paint.ts :: for (const element of template.content.querySelectorAll(`[${CSS.escape(spotName)}]`)) {':
+	'packages/web/src/inline/storage-paint.ts :: for (const element of content.querySelectorAll(`[${CSS.escape(spotName)}]`)) {':
 		'The head script fills the spots the build marked inside an arm it is about to insert, in that detached template only, never the page.',
 	'packages/web/src/event-only-lean/row.ts :: const text = element?.textContent ?? element?.text ?? element?.innerHTML;':
 		'Lean payload decoding accepts innerHTML only as a legacy script-text fallback.',
