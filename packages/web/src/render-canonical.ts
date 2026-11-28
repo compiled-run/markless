@@ -3,6 +3,11 @@ import type { CsrRenderArtifact, CsrRenderOutput, RenderTarget } from './render.
 import { materializeDomLocators } from './resume-locators.ts';
 import type { PrerenderDataSurface } from './prerender/evaluator.ts';
 
+// Installed by a compiled module whose tree reaches a storage() cell.
+type StoragePlaneHost = {
+	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
+};
+
 const scopeIndexByTarget = new Map<RenderTarget, number>();
 
 // A second live root on the page mints its element() ids under a segment of its own.
@@ -35,7 +40,7 @@ export async function renderCanonicalClientOutput(
 		const scoped = elementIdScope ? { ...authored, elementIdScope } : authored;
 		// A client render has the visitor's saved storage() values at hand, so it renders with them.
 		const surface = declaresStorage(scoped)
-			? (await import('./storage-plane.ts')).withSavedStorageValues(scoped)
+			? (await (globalThis as StoragePlaneHost).__marklessStoragePlane!()).withSavedStorageValues(scoped)
 			: scoped;
 		const loadSymbol = component.loadSymbol ?? missingCanonicalSymbol;
 		const output = await (
@@ -55,7 +60,7 @@ export async function renderCanonicalClientOutput(
 	}
 	const output = await component.renderSsr(undefined, {
 		...(elementIdScope ? { elementIdScope } : {}),
-		...(await import('./storage-plane.ts')).savedStorageRenderContext,
+		...(await (globalThis as StoragePlaneHost).__marklessStoragePlane?.())?.savedStorageRenderContext,
 	});
 	return clientOutputFromHtml(ownerDocument, output.html, {
 		state: output.state,

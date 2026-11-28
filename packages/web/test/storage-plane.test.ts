@@ -2,7 +2,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { createRuntimeGraph } from '@markless/runtime';
 import { STORAGE_SLOT_SYMBOL_KEY } from '@markless/serializer';
 import { createRuntimeGraphFromStatePayload } from '../src/payload-graph-construct.ts';
-import { createStoragePlane } from '../src/storage-plane.ts';
+import { createStoragePlane } from '../src/fns/storage-plane.ts';
+import { installStoragePlaneLoader } from './storage-plane-loader.ts';
+
+installStoragePlaneLoader();
 
 const storageSlotSymbol = Symbol.for(STORAGE_SLOT_SYMBOL_KEY);
 
