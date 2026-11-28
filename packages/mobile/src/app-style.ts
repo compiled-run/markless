@@ -91,6 +91,36 @@ export type DragonStyleExport = {
 	readonly slots?: ReadonlyArray<Json>;
 };
 
+/**
+ * A Dragon export file read back: a target without groups writes each distinct node of its interaction states once
+ * (`interactionNodes`), and each state's nodes as indices into it. Each state is given its nodes again, shared, not copied.
+ */
+export function readDragonStyleExport(bytes: Uint8Array): DragonStyleExport {
+	const read = JSON.parse(new TextDecoder().decode(bytes)) as DragonStyleExport;
+	const targets = Object.fromEntries(
+		Object.entries(read.targets).map(([name, target]) => {
+			const { interactionNodes: pool, ...rest } = target as DragonTarget & {
+				readonly interactionNodes?: ReadonlyArray<DragonNode>;
+			};
+			if (pool === undefined) return [name, target];
+			const node = (k: unknown, what: string): DragonNode =>
+				(typeof k === 'number' ? pool[k] : undefined) ??
+				fail(`${read.component}: the ${name} export's ${what} names node ${String(k)}, which interactionNodes has not`);
+			const levels = (rest.interaction?.levels ?? []).map((level, i) => ({
+				...level,
+				states: level.states.map((state, k) => ({
+					...state,
+					nodes: (state.nodes as ReadonlyArray<unknown>).map((n) =>
+						node(n, `assignment ${i} interaction state ${k}`),
+					),
+				})),
+			}));
+			return [name, { ...rest, interaction: { ...rest.interaction, levels } }];
+		}),
+	);
+	return { ...read, targets };
+}
+
 type InternedNode = Omit<DragonNode, 'writes'> & { readonly writes: number };
 
 type InternedAssignment = {

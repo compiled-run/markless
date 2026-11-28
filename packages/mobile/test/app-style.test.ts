@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { nativeAppStyle, nativeAppStyleSize, type DragonStyleExport } from '../src/app-style.ts';
+import {
+	nativeAppStyle,
+	nativeAppStyleSize,
+	readDragonStyleExport,
+	type DragonStyleExport,
+} from '../src/app-style.ts';
 
 const tag = [
 	{
@@ -234,4 +239,36 @@ test("a factored page's route keeps each table, its states written once, and the
 			expect((interned.interaction?.states ?? []).map((s) => s.nodes.map(expand))).toEqual((original.interaction?.states ?? []).map((s) => s.nodes));
 		}
 	}
+});
+
+test("a Dragon export file's interaction states read back with their nodes, shared from the file's pool", () => {
+	const node = (id: string, red: number) => ({
+		id,
+		parent: id === 'h0' ? null : 'h0',
+		writes: [{ kind: 'background-color', key: 'backgroundColor', color: { r: red, g: 0, b: 0, alpha: 255 } }],
+	});
+	const full = page('Links', 1);
+	const ios = full.targets.ios!;
+	const file = {
+		...full,
+		targets: {
+			ios: {
+				...ios,
+				interactionNodes: [node('h0', 1), node('h1', 2), node('h1', 3)],
+				interaction: { levels: [{ addresses: ['h1'], states: [{ values: {}, canvas: null, nodes: [0, 1] }, { values: {}, canvas: null, nodes: [0, 2] }] }] },
+			},
+		},
+	};
+	const read = readDragonStyleExport(new TextEncoder().encode(JSON.stringify(file)));
+	const states = read.targets.ios!.interaction!.levels[0]!.states;
+	expect(states.map((state) => state.nodes)).toEqual([
+		[node('h0', 1), node('h1', 2)],
+		[node('h0', 1), node('h1', 3)],
+	]);
+	expect(states[0]!.nodes[0]).toBe(states[1]!.nodes[0]);
+	expect('interactionNodes' in read.targets.ios!).toBe(false);
+	const broken = { ...file, targets: { ios: { ...file.targets.ios, interaction: { levels: [{ states: [{ nodes: [7] }] }] } } } };
+	expect(() => readDragonStyleExport(new TextEncoder().encode(JSON.stringify(broken)))).toThrow(
+		"Links: the ios export's assignment 0 interaction state 0 names node 7, which interactionNodes has not",
+	);
 });
