@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 345,
-	guided: 59,
+	total: 346,
+	guided: 60,
 	groups: [
 		{
 			area: 'state',
@@ -58,6 +58,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'a handler is a method read off state markless_state_class_method_unbound an event handler is a method read off a class instance in state.',
+				},
+				{
+					code: 'MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED',
+					title: 'A saved value shows late on a prerendered page',
+					chip: 'warning',
+					kind: 'runtime warning',
+					guided: true,
+					words: 'a saved value shows late on a prerendered page markless_storage_first_paint_unprepared a prerendered page shows a storage() value in a way the build cannot fill in ahead of time.',
 				},
 				{
 					code: 'MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT',

@@ -19,15 +19,26 @@ const NOT_CONSTANT: ConstantValue = { ok: false };
 
 export type ConstantNameResolver = (identifier: AnyNode) => ConstantValue;
 
+/** Evaluates node kinds plain data has no rule for; `undefined` leaves the node to the plain rules. */
+export type ConstantExtension = (
+	node: AnyNode,
+	evaluate: (node: AnyNode | undefined) => ConstantValue,
+) => ConstantValue | undefined;
+
 export function evaluateConstantExpression(
 	rawNode: AnyNode | undefined,
 	resolveName: ConstantNameResolver,
+	extend?: ConstantExtension,
 ): ConstantValue {
 	const node = unwrapTypeAssertion(rawNode);
 	if (!node) return NOT_CONSTANT;
+	if (extend) {
+		const extended = extend(node, (child) => evaluateConstantExpression(child, resolveName, extend));
+		if (extended) return extended;
+	}
 	switch (node.type) {
 		case 'ChainExpression':
-			return evaluateConstantExpression(node.expression as AnyNode | undefined, resolveName);
+			return evaluateConstantExpression(node.expression as AnyNode | undefined, resolveName, extend);
 		case 'Literal':
 			return literalValue(node);
 		case 'TemplateLiteral': {
@@ -43,6 +54,7 @@ export function evaluateConstantExpression(
 			const argument = evaluateConstantExpression(
 				node.argument as AnyNode | undefined,
 				resolveName,
+				extend,
 			);
 			if (!argument.ok) return NOT_CONSTANT;
 			if (node.operator === '!') return { ok: true, value: !argument.value };
@@ -52,11 +64,11 @@ export function evaluateConstantExpression(
 			return NOT_CONSTANT;
 		}
 		case 'ArrayExpression':
-			return arrayValue(node, resolveName);
+			return arrayValue(node, resolveName, extend);
 		case 'ObjectExpression':
-			return objectValue(node, resolveName);
+			return objectValue(node, resolveName, extend);
 		case 'MemberExpression':
-			return memberValue(node, resolveName);
+			return memberValue(node, resolveName, extend);
 		default:
 			return NOT_CONSTANT;
 	}
@@ -73,7 +85,11 @@ function literalValue(node: AnyNode): ConstantValue {
 	return NOT_CONSTANT;
 }
 
-function arrayValue(node: AnyNode, resolveName: ConstantNameResolver): ConstantValue {
+function arrayValue(
+	node: AnyNode,
+	resolveName: ConstantNameResolver,
+	extend?: ConstantExtension,
+): ConstantValue {
 	const values: unknown[] = [];
 	for (const element of node.elements as ReadonlyArray<AnyNode | null>) {
 		if (!element) return NOT_CONSTANT;
@@ -81,12 +97,13 @@ function arrayValue(node: AnyNode, resolveName: ConstantNameResolver): ConstantV
 			const spread = evaluateConstantExpression(
 				element.argument as AnyNode | undefined,
 				resolveName,
+				extend,
 			);
 			if (!spread.ok || !Array.isArray(spread.value)) return NOT_CONSTANT;
 			values.push(...(spread.value as unknown[]));
 			continue;
 		}
-		const value = evaluateConstantExpression(element, resolveName);
+		const value = evaluateConstantExpression(element, resolveName, extend);
 		// JSON has no undefined array slot; the page would read null instead.
 		if (!value.ok || value.value === undefined) return NOT_CONSTANT;
 		values.push(value.value);
@@ -94,13 +111,18 @@ function arrayValue(node: AnyNode, resolveName: ConstantNameResolver): ConstantV
 	return { ok: true, value: values };
 }
 
-function objectValue(node: AnyNode, resolveName: ConstantNameResolver): ConstantValue {
+function objectValue(
+	node: AnyNode,
+	resolveName: ConstantNameResolver,
+	extend?: ConstantExtension,
+): ConstantValue {
 	const output: Record<string, unknown> = {};
 	for (const property of asNodes(node.properties)) {
 		if (property.type === 'SpreadElement') {
 			const spread = evaluateConstantExpression(
 				property.argument as AnyNode | undefined,
 				resolveName,
+				extend,
 			);
 			if (!spread.ok || !isPlainObject(spread.value)) return NOT_CONSTANT;
 			for (const [key, value] of Object.entries(spread.value)) setOwn(output, key, value);
@@ -109,11 +131,12 @@ function objectValue(node: AnyNode, resolveName: ConstantNameResolver): Constant
 		if (property.type !== 'Property' || property.kind !== 'init' || property.method === true) {
 			return NOT_CONSTANT;
 		}
-		const key = propertyKey(property, resolveName);
+		const key = propertyKey(property, resolveName, extend);
 		if (key === null || key === '__proto__') return NOT_CONSTANT;
 		const value = evaluateConstantExpression(
 			property.value as AnyNode | undefined,
 			resolveName,
+			extend,
 		);
 		if (!value.ok || value.value === undefined) return NOT_CONSTANT;
 		setOwn(output, key, value.value);
@@ -121,11 +144,15 @@ function objectValue(node: AnyNode, resolveName: ConstantNameResolver): Constant
 	return { ok: true, value: output };
 }
 
-function propertyKey(property: AnyNode, resolveName: ConstantNameResolver): string | null {
+function propertyKey(
+	property: AnyNode,
+	resolveName: ConstantNameResolver,
+	extend?: ConstantExtension,
+): string | null {
 	const key = property.key as AnyNode | undefined;
 	if (!key) return null;
 	if (property.computed === true) {
-		const computed = evaluateConstantExpression(key, resolveName);
+		const computed = evaluateConstantExpression(key, resolveName, extend);
 		return computed.ok &&
 			(typeof computed.value === 'string' || typeof computed.value === 'number')
 			? String(computed.value)
@@ -141,13 +168,17 @@ function propertyKey(property: AnyNode, resolveName: ConstantNameResolver): stri
 	return null;
 }
 
-function memberValue(node: AnyNode, resolveName: ConstantNameResolver): ConstantValue {
-	const object = evaluateConstantExpression(node.object as AnyNode | undefined, resolveName);
+function memberValue(
+	node: AnyNode,
+	resolveName: ConstantNameResolver,
+	extend?: ConstantExtension,
+): ConstantValue {
+	const object = evaluateConstantExpression(node.object as AnyNode | undefined, resolveName, extend);
 	if (!object.ok) return NOT_CONSTANT;
 	const property = node.property as AnyNode | undefined;
 	let key: string | number | null = null;
 	if (node.computed === true) {
-		const computed = evaluateConstantExpression(property, resolveName);
+		const computed = evaluateConstantExpression(property, resolveName, extend);
 		if (
 			computed.ok &&
 			(typeof computed.value === 'string' || typeof computed.value === 'number')

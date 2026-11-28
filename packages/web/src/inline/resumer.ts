@@ -152,6 +152,8 @@ export type InlineWakeSources = {
 	readonly returnWake: string;
 	readonly storageWake: string;
 	readonly moduleLoader: string;
+	/** The head script that fills in a prerendered page's saved storage() values, minified. */
+	readonly storagePaint?: string;
 };
 
 export function authoredInlineWakeSources(): InlineWakeSources {

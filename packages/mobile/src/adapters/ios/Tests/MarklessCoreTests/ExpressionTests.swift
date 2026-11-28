@@ -69,6 +69,25 @@ private func field(_ value: JSONValue, _ key: String) -> JSONValue? {
 	#expect(try NativeRuntime(payload: payload, store: store).texts().map(\.text) == ["1"])
 }
 
+@Test func aSavedValueShowsInEverySpotTheFirstTimeTheScreenIsRead() throws {
+	let payload = try NativeViewPayload.decode(Data("""
+		{"version":"markless.native-view/0","component":"T","cells":[{"id":"storage:mode","name":"mode","initial":"day","storage":{"key":"mode"}}],
+		"nodes":[{"kind":"element","id":"h0","element":"div","parent":null,
+		"bindings":[{"attribute":"aria-pressed","value":{"binary":"===","left":{"cell":"storage:mode"},"right":{"literal":"night"}}}]},
+		{"kind":"text","id":"h0:text0","parent":"h0","parts":[{"expr":{"if":{"binary":"===","left":{"cell":"storage:mode"},"right":{"literal":"night"}},"whenTrue":{"literal":"Night"},"whenFalse":{"literal":"Day"}}}]},
+		{"kind":"branch","id":"branch-site:0","parent":"h0","test":{"binary":"===","left":{"cell":"storage:mode"},"right":{"literal":"night"}},"arms":1},
+		{"kind":"text","id":"h0:text1","parent":"h0","parts":[{"text":"moon"}],"arm":{"branch":"branch-site:0","index":0}}],
+		"events":[],"handlers":[]}
+		""".utf8))
+	let saved = try NativeRuntime(payload: payload, store: MemoryStore(["mode": .string("night")]))
+	#expect(try saved.attributes().map(\.value) == ["true"])
+	#expect(try saved.texts().map(\.text) == ["Night", "moon"])
+	#expect(try saved.arms().map(\.index) == [0])
+	let unsaved = try NativeRuntime(payload: payload, store: MemoryStore())
+	#expect(try unsaved.texts().map(\.text) == ["Day"])
+	#expect(try unsaved.arms().map(\.index) == [nil])
+}
+
 @Test func nestedArmsShowOnlyUnderAShownBranch() throws {
 	let runtime = NativeRuntime(payload: try NativeViewPayload.decode(Data("""
 		{"version":"markless.native-view/0","component":"N","cells":[{"id":"state:a","name":"a","initial":false},{"id":"state:b","name":"b","initial":true}],
