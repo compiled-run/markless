@@ -1,0 +1,41 @@
+appId: ${APP_ID}
+name: s69-grouped-page-sheet
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Ship to nowhere yet
+- assertVisible: A off
+- assertVisible: B off
+- assertVisible: Choose city
+- assertNotVisible: Choose a city
+- assertNotVisible: Osaka
+- assertVisible: Grouped sheet
+- tapOn: A off
+- assertNotVisible: A off
+- assertVisible: A on
+- assertVisible: B off
+- assertNotVisible: A off
+- assertNotVisible: Choose a city
+- tapOn: Choose city
+- assertVisible: Choose a city
+- assertVisible: Choose a city
+- assertVisible: Osaka
+- assertVisible: Porto
+- tapOn: Porto
+- assertNotVisible: Choose a city
+- assertVisible: Ship to Porto
+- assertVisible: A on
+- assertVisible: E off
+- assertVisible: Choose city
+- assertNotVisible: Choose a city
+- assertNotVisible: Ship to nowhere yet
+- tapOn: E off
+- assertNotVisible: E off
+- assertVisible: E on
+- assertVisible: A on
+- assertVisible: Ship to Porto
+- assertNotVisible: E off
