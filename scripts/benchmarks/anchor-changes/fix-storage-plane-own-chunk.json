@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -755,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -755,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -755,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 9,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 25,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 34,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 51,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 83,
+			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
+			"date": "2026-11-28"
+		}
+	]
+}
