@@ -1,0 +1,18 @@
+{
+	"perPage": {
+		"/": 775351,
+		"/ sheet:component-edge:0 at 1": 15872
+	},
+	"perPageTotal": 791223,
+	"app": 747735,
+	"targets": {
+		"ios": {
+			"writeLists": 13,
+			"writeListReferences": 27
+		},
+		"android": {
+			"writeLists": 13,
+			"writeListReferences": 27
+		}
+	}
+}

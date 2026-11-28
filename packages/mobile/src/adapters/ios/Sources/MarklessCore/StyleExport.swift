@@ -613,6 +613,20 @@ public struct StyleExport: Sendable {
 			}
 			return try decodeTarget(try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend)
 		}
+		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
+		let sheetStyles = { (sheets: Reader) throws -> [SheetStyle] in
+			try sheets.array().map { sheet in
+				let s = try sheet.object(["node", "heights"])
+				let heights = try s["heights"].array().map { height in
+					let h = try height.object(
+						required: ["snapPoint", "viewport", "readiness", "states", "initial", "next", "assignments"],
+						optional: ["bands", "plan", "planNames", "planRepeats"])
+					return (snapPoint: try h["snapPoint"].number(), style: try expanded(height, h, try raw(h, "viewport")))
+				}
+				guard !heights.isEmpty else { throw sheet.fail("a sheet's styles need at least one resting height") }
+				return SheetStyle(node: try s["node"].string(), heights: heights)
+			}
+		}
 		for route in try targetFields["routes"].array() {
 			let f = try route.object(
 				required: ["pattern", "component", "compiler", "readiness", "states", "initial", "next", "assignments"],
@@ -621,7 +635,7 @@ public struct StyleExport: Sendable {
 			_ = (try f["component"].string(), try f["compiler"].string())
 			guard routes[pattern] == nil else { throw route.fail("route \(pattern) is listed twice") }
 			if f.has("groups") {
-				guard !f.has("sheets"), !f.has("slots") else { throw route.fail("\(pattern): a factored page has no system sheets or slots yet") }
+				guard !f.has("slots") else { throw route.fail("\(pattern): a factored page has no slots yet") }
 				guard try targetFields["backend"].string() == backend else { throw PayloadError(path: chosen.path + ".backend", reason: "expected backend \(backend)") }
 				let viewport = try targetFields["viewport"].object(["width", "height"])
 				let listed = { (node: Reader) throws -> StyleNode in
@@ -634,25 +648,14 @@ public struct StyleExport: Sendable {
 					f, fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()), dpr: try targetFields["dpr"].number(),
 					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed)
 				style.systemFaces = systemFaces
+				if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 				routes[pattern] = style
 				continue
 			}
 			var style = try expanded(route, f, try raw(targetFields, "viewport"))
 			style.systemFaces = systemFaces
 			if f.has("slots") { style.slots = try decodeSlots(f["slots"], plan: style.plan) }
-			if f.has("sheets") {
-				style.sheets = try f["sheets"].array().map { sheet in
-					let s = try sheet.object(["node", "heights"])
-					let heights = try s["heights"].array().map { height in
-						let h = try height.object(
-							required: ["snapPoint", "viewport", "readiness", "states", "initial", "next", "assignments"],
-							optional: ["bands", "plan", "planNames", "planRepeats"])
-						return (snapPoint: try h["snapPoint"].number(), style: try expanded(height, h, try raw(h, "viewport")))
-					}
-					guard !heights.isEmpty else { throw sheet.fail("a sheet's styles need at least one resting height") }
-					return SheetStyle(node: try s["node"].string(), heights: heights)
-				}
-			}
+			if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 			routes[pattern] = style
 		}
 		return routes

@@ -1,0 +1,82 @@
+{
+	"version": "markless.native-style-input/0",
+	"component": "AppSheet0",
+	"nodes": [
+		{
+			"kind": "element",
+			"id": "h0",
+			"element": "main",
+			"parent": null,
+			"attributes": {
+				"class": "mk-ynz7mh"
+			},
+			"boxless": true
+		},
+		{
+			"kind": "element",
+			"id": "h10",
+			"element": "div",
+			"parent": "h0",
+			"attributes": {
+				"class": "picker mk-ynz7mh"
+			}
+		},
+		{
+			"kind": "element",
+			"id": "h11",
+			"element": "h2",
+			"parent": "h10",
+			"attributes": {
+				"class": "heading mk-ynz7mh"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h11:text0",
+			"parent": "h11",
+			"text": "Choose a city"
+		},
+		{
+			"kind": "element",
+			"id": "h12",
+			"element": "button",
+			"parent": "h10",
+			"attributes": {
+				"class": "city mk-ynz7mh"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h12:text0",
+			"parent": "h12",
+			"text": "Osaka"
+		},
+		{
+			"kind": "element",
+			"id": "h13",
+			"element": "button",
+			"parent": "h10",
+			"attributes": {
+				"class": "city mk-ynz7mh"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h13:text0",
+			"parent": "h13",
+			"text": "Porto"
+		}
+	],
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\nmain.mk-ynz7mh { padding: 16px; }\n\t\t\t.toggles.mk-ynz7mh { display: flex; flex-wrap: wrap; gap: 8px; }\n\t\t\t.t.mk-ynz7mh { padding: 8px 12px; border: 2px solid #44403c; border-radius: 8px; background: #f5f5f4; color: #1c1917; font-family: inherit; font-size: 16px; }\n\t\t\t.t.on.mk-ynz7mh { border-color: #166534; background: #dcfce7; color: #14532d; }\n\t\t\t.open.mk-ynz7mh { display: block; margin-top: 16px; padding: 12px 20px; border: 2px solid #1d1b16; border-radius: 12px; background: #ffd166; color: #1d1b16; font-family: inherit; font-size: 18px; }\n\t\t\t.picker.mk-ynz7mh { padding: 24px; background: #e9f5f2; }\n\t\t\t.heading.mk-ynz7mh { font-size: 24px; font-weight: 700; color: #1b4332; }\n\t\t\t.city.mk-ynz7mh { display: block; width: 100%; margin-top: 12px; padding: 14px 16px; border: 2px solid #1b4332; border-radius: 10px; background: #ffffff; color: #1b4332; font-family: inherit; font-size: 18px; text-align: left; }",
+	"states": [],
+	"viewports": {
+		"ios": {
+			"width": 402,
+			"height": 778
+		},
+		"android": {
+			"width": 411,
+			"height": 790
+		}
+	}
+}
