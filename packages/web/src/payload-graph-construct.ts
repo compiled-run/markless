@@ -99,10 +99,10 @@ export async function decodeStateCells(
 	);
 	const storage = payload.storage ?? [];
 	if (storage.length === 0) return cells;
-	return (await (globalThis as StoragePlaneHost).__marklessStoragePlane!()).applyStorageReadInitializers(
-		cells,
-		storage,
-	);
+	// A navigation decodes the arriving page before its resume module installs the loader; its fragment was
+	// rendered with the request's cookie, so its served values are already the saved ones.
+	const load = (globalThis as StoragePlaneHost).__marklessStoragePlane;
+	return load ? (await load()).applyStorageReadInitializers(cells, storage) : cells;
 }
 
 // A sync computed has no compute node here — `readGraph` answers it from the cells
