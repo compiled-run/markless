@@ -236,15 +236,13 @@ function evaluateOperator(
 			const [a, b] = [left.value, right.value];
 			switch (node.operator) {
 				case '===':
-				case '==':
-					return isPrimitiveOrOther(a) && isPrimitiveOrOther(b)
-						? { ok: true, value: looselyEqual(a, b) }
-						: NOT_CONSTANT;
 				case '!==':
-				case '!=':
-					return isPrimitiveOrOther(a) && isPrimitiveOrOther(b)
-						? { ok: true, value: !looselyEqual(a, b) }
-						: NOT_CONSTANT;
+				case '==':
+				case '!=': {
+					if (!isPrimitiveOrOther(a) || !isPrimitiveOrOther(b)) return NOT_CONSTANT;
+					const equal = (node.operator as string).length === 3 ? a === b : looselyEqual(a, b);
+					return { ok: true, value: (node.operator as string).startsWith('!') ? !equal : equal };
+				}
 				case '+':
 					return (typeof a === 'string' || typeof a === 'number') &&
 						(typeof b === 'string' || typeof b === 'number')

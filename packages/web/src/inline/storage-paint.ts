@@ -59,6 +59,8 @@ export function marklessStoragePaint(slotKey: string, plan: StoragePaintPlan): v
 	if (!slot) return;
 	const saved = keys.map(([key, fallback]) => (Object.hasOwn(slot, key) ? slot[key]! : fallback));
 	if (saved.every((value, index) => value === keys[index]![1])) return;
+	// A key into a fixed object that names one of Object's own members reads that member, which no table holds.
+	if (saved.some((value) => value in Object.prototype)) return;
 	const root = document.documentElement;
 	let shown: StoragePaintCase = 0;
 	if (structure) {
@@ -121,7 +123,8 @@ export function marklessStoragePaint(slotKey: string, plan: StoragePaintPlan): v
 		const deferred: StoragePaintSpot[] = [];
 		for (const index of marked.split(' ')) {
 			const spot = spots[+index];
-			if (spot?.[1] === 0) deferred.push(spot);
+			// A property such as a select's value takes only once the element's children are there.
+			if (spot && spot[1] !== 1) deferred.push(spot);
 			else if (spot) write(element, spot);
 		}
 		return deferred;
@@ -132,14 +135,18 @@ export function marklessStoragePaint(slotKey: string, plan: StoragePaintPlan): v
 			const arm = arms.get((node as Comment).data);
 			if (!arm) return;
 			arms.delete(arm[0]);
+			// An arm inside <svg> is parsed inside one, so its elements get that namespace.
 			const template = document.createElement('template');
-			template.innerHTML = arm[2];
-			for (const element of template.content.querySelectorAll(`[${CSS.escape(spotName)}]`)) {
+			const foreign = (node.parentNode as Element).namespaceURI === 'http://www.w3.org/2000/svg';
+			template.innerHTML = foreign ? `<svg>${arm[2]}</svg>` : arm[2];
+			const content = template.content;
+			if (foreign) content.replaceChildren(...content.firstChild!.childNodes);
+			for (const element of content.querySelectorAll(`[${CSS.escape(spotName)}]`)) {
 				for (const spot of mark(element)) write(element, spot);
 				element.removeAttribute(spotName);
 			}
-			const last = template.content.lastChild ?? node;
-			node.parentNode!.insertBefore(template.content, node.nextSibling);
+			const last = content.lastChild ?? node;
+			node.parentNode!.insertBefore(content, node.nextSibling);
 			open.push({ last, end: arm[1] });
 			sweep();
 			return;

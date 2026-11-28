@@ -42,14 +42,16 @@ const pages: Record<string, string> = {
 		`<p data-spot title={mode} style={{ color: mode === 'night' ? 'white' : 'black' }}>{mode}</p>
 		<button type="button" data-spot disabled={mode === 'night'}>{icon}</button>
 		<Badge mode={mode} />
-		<Label />`,
+		<Label />
+		<select data-select value={mode}><option value="day">Day</option><option value="night">Night</option><option value="dusk">Dusk</option></select>`,
 		"const icon = computed(() => ({ night: 'moon', day: 'sun' })[mode] ?? 'none');",
 		"import Badge from '../../src/badge.tsrx';\nimport Label from '../../src/label.tsrx';",
 	),
 	branches: pageSource(
 		`@if (mode === 'night') { <p data-spot>Moon</p> } @else if (mode === 'dusk') { <p data-spot>Dusk</p> } @else { <p data-spot>Sun</p> }
 		@switch (mode) { @case 'night': { <b data-spot>N</b> } @default: { <b data-spot>D</b> } }
-		@if (mode !== 'day') { <section data-spot><Label /></section> }`,
+		@if (mode !== 'day') { <section data-spot><Label /></section> }
+		<svg data-svg width="10" height="10">@if (mode === 'night') { <circle r="4" cx="5" cy="5" /> }</svg>`,
 		'',
 		"import Label from '../../src/label.tsrx';",
 	),
@@ -171,13 +173,17 @@ const dom = (page: Page) =>
 	page.evaluate(() => {
 		const copy = document.querySelector('main')!.cloneNode(true) as Element;
 		for (const element of [copy, ...copy.querySelectorAll('*')]) {
-			const attributes = [...element.attributes].filter((attribute) => !['m:on', 'm:s'].includes(attribute.name));
+			// A select's choice is its live value, which the runtime writes as a property and the checks below read.
+			const live = element.localName === 'select' || element.localName === 'option' ? ['value', 'selected'] : [];
+			const attributes = [...element.attributes].filter(
+				(attribute) => !['m:on', 'm:s', ...live].includes(attribute.name) || element.localName === 'option' && attribute.name === 'value',
+			);
 			while (element.attributes.length) element.removeAttribute(element.attributes[0]!.name);
 			for (const attribute of attributes.sort((a, b) => a.name.localeCompare(b.name)))
 				element.setAttribute(attribute.name, attribute.value);
 		}
 		copy.querySelector('[data-seen]')?.replaceChildren();
-		return copy.outerHTML;
+		return copy.outerHTML + (document.querySelector('select')?.value ?? '');
 	});
 
 // A frame shows the starting value when some spot is drawn as the starting render draws it and the saved one does not.
@@ -272,6 +278,12 @@ for (const browserType of [chromium, webkit])
 							expect({ name, saved, wrong: wrong.slice(0, 3) }).toEqual({ name, saved, wrong: [] });
 							expect(opened.frames).toContain(want.shown);
 							expect(await dom(opened.page)).toBe(want.dom);
+							expect(await opened.page.evaluate(() => document.querySelector('select')?.value)).toBe(
+								name === 'values' ? saved : undefined,
+							);
+							expect(
+								await opened.page.evaluate(() => document.querySelector('[data-svg] circle')?.namespaceURI),
+							).toBe(name === 'branches' && saved === 'night' ? 'http://www.w3.org/2000/svg' : undefined);
 							expect(opened.ran).toEqual([]);
 							expect(opened.errors).toEqual([]);
 						} finally {
@@ -342,6 +354,18 @@ for (const browserType of [chromium, webkit])
 					}
 				}
 		}, 240_000);
+
+		test("a saved value that names one of Object's own members is left to the wake and still ends right", async () => {
+			const opened = await open(browser, 'values', 'constructor', profiles[0]!);
+			try {
+				// `({ night: 'moon', day: 'sun' })[mode]` reads Object.prototype.constructor here, which no table holds.
+				await expect.poll(() => opened.page.locator('button[data-spot]').textContent()).toMatch(/^function Object\(\)/);
+				await expect.poll(() => opened.page.locator('p[data-spot]').getAttribute('title')).toBe('constructor');
+				expect(opened.errors).toEqual([]);
+			} finally {
+				await opened.context.close();
+			}
+		}, 60_000);
 
 		test('a list worked out from the value keeps its correction and never duplicates a row', async () => {
 			const opened = await open(browser, 'list', 'night', profiles[0]!);

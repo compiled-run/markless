@@ -248,6 +248,11 @@ export async function planStoragePaint(input: StoragePaintInput): Promise<Storag
 		const ons = reads
 			.map((read) => depend(read.graphNodeId))
 			.filter((on) => on.kind !== 'none');
+		// Text an arm shows with no element of its own is refreshed through the arm's range, which nothing here writes.
+		const contentRead = ((branch.contentReads ?? []) as ReadonlyArray<{ readonly graphNodeId: string }>).find(
+			(read) => depend(read.graphNodeId).kind !== 'none',
+		);
+		if (contentRead) return refuse(keyOf(depend(contentRead.graphNodeId)), undefined, 'arm');
 		const taken = (branch as { readonly takenArm?: number }).takenArm;
 		const shownArm = taken === undefined ? undefined : branch.armRecords?.[taken];
 		const steps = tree.blockSteps.get(branch.startAnchor.index);
@@ -352,9 +357,8 @@ export async function planStoragePaint(input: StoragePaintInput): Promise<Storag
 					(candidate) => candidate.kind === 'branch' && candidate.id === id,
 				);
 				if (!anchor) return refuse(key, undefined, 'arm');
-				// Rendered for no value the page names, the arm's own spots still show the stand-in value.
-				const html =
-					value === undefined ? armWithSpots(variant.view, id, anchor, depend, spots) : anchor.html;
+				// The arm was rendered with every other saved value at its start, and with a stand-in for "anything else".
+				const html = armWithSpots(variant.view, id, anchor, depend, spots, value === undefined ? undefined : key);
 				if (html === null) return refuse(key, undefined, 'arm');
 				const [start, end] = protocolBranchAnchorComments(id);
 				arms.push([start, end, html]);
@@ -517,13 +521,15 @@ function armWithSpots(
 	anchor: { readonly html: string; readonly elementStart: number; readonly elementEnd: number },
 	depend: (graphNodeId: string) => Dependence,
 	spots: StoragePaintSpot[],
+	// The key the arm was rendered with its saved value for, whose spots it already shows right.
+	exact?: number,
 ): string | null {
 	const tree = servedElementTree(anchor.html);
 	const marks = new Map<number, number[]>();
 	const branch = view.branches?.find((candidate) => candidate.id === branchId);
 	const add = (index: number | undefined, update: { readonly graphNodeId?: unknown; readonly target?: unknown }) => {
 		const on = depend(update.graphNodeId as string);
-		if (on.kind === 'none') return true;
+		if (on.kind === 'none' || on.key === exact) return true;
 		const spot = index === undefined || on.kind === 'refused' ? null : spotFor(on, update.target as never);
 		if (!spot) return false;
 		marks.set(index!, [...(marks.get(index!) ?? []), spots.push(spot) - 1]);

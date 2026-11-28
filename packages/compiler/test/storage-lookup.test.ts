@@ -159,3 +159,12 @@ export default function Plain() @{
 	});
 	expect(graph.graphBindings.some((binding) => binding.storageLookup)).toBe(false);
 });
+
+test('=== and !== compare without coercion, == and != with it', async () => {
+	const found = await lookups(
+		"const n = computed(() => (mode === 'night' ? 1 : 0));\n\tconst strict = computed(() => (n === '1' ? 'yes' : 'no'));\n\tconst loose = computed(() => (n == '1' ? 'yes' : 'no'));",
+		'<p>{strict}{loose}</p>',
+	);
+	expect(found.strict).toEqual({ kind: 'lookup', subject, cases: [['night', 'no']], otherwise: 'no' });
+	expect(found.loose).toEqual({ kind: 'lookup', subject, cases: [['night', 'yes']], otherwise: 'no' });
+});

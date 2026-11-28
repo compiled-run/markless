@@ -39,6 +39,8 @@ const sources: Record<string, string> = {
 	),
 	'/reshaped.tsrx': page('const loud = computed(() => mode.toUpperCase());', '<p>{loud}</p>'),
 	'/unread.tsrx': page('', '<p>Nothing shows the value</p>'),
+	'/hostless.tsrx': page('let open = state(true);', '@if (open) { <>{mode}</> }'),
+	'/two-keys.tsrx': page("let name = storage('name', 'Guest');", "@if (mode === 'night') { <b>{name}</b> }"),
 	'/plain.tsrx': `
 import { state } from '@markless/core';
 
@@ -194,4 +196,19 @@ test('only a server module carries the lookups; the browser build names none of 
 	expect(await transformed('server')).toContain('storageLookup');
 	expect(await transformed('client')).not.toContain('storageLookup');
 	expect(await transformed('client')).not.toContain('m-paint');
+});
+
+test('text an arm shows with no element of its own keeps the wake, with a warning', async () => {
+	const { html, warnings } = await render('/hostless.tsrx', true);
+	expect(plan(html)).toBeUndefined();
+	expect(html).toContain(storageWake);
+	expect(warnings).toEqual([expect.stringContaining("shows an `@if` or `@switch` arm the build cannot prepare")]);
+});
+
+test('an arm swapped in for one saved value still fills in the spots of another', async () => {
+	const { html } = await render('/two-keys.tsrx', true);
+	const [, spots, structure] = plan(html) as [unknown, unknown[], [number, string[], unknown[]]];
+	const [night] = structure[2] as [[Array<[string, string, string]>]];
+	expect(night[0][0]![2]).toMatch(/^<b m:s="\d+">Guest<\/b>$/);
+	expect(spots).toContainEqual([1, 0, null, 0]);
 });
