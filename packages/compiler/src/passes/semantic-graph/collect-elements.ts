@@ -142,6 +142,7 @@ import {
 	type StyleConstResolver,
 	type StyleObjectLowering,
 } from './style-object.ts';
+import { styleTextTree } from './storage-lookup.ts';
 import type {
 	MutableSemanticGraphArtifact,
 	PendingElementHandleIdref,
@@ -1963,7 +1964,18 @@ function mintStyleObjectComputed(
 	])!;
 	if (sources.length === 0) return null;
 
-	return mintTemplateExpressionComputed(lowering.expressionSource, sources, state);
+	return mintTemplateExpressionComputed(
+		lowering.expressionSource,
+		sources,
+		state,
+		undefined,
+		false,
+		undefined,
+		false,
+		false,
+		undefined,
+		definitions.length === 0 && inlinedNames.size === 0 ? styleTextTree(lowering.pieces) : undefined,
+	);
 }
 
 function collectDuplicateAttributeDiagnostics(

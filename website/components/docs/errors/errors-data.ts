@@ -18448,6 +18448,678 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED',
+		title: 'A saved value shows late on a prerendered page',
+		area: 'state',
+		packageName: '@markless/web',
+		stage: 'runtime',
+		severity: 'warning',
+		description:
+			'A prerendered page shows a storage() value in a way the build cannot fill in ahead of time.',
+		printed: [
+			"MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED: on the prerendered page <value>, <where> <why> from storage('<key>'), so a visitor with a saved value sees the starting value until the page wakes. To show the saved value in the first frame, <instead>.",
+		],
+		structured: false,
+		guide: {
+			summary:
+				'A prerendered page shows a storage() value in a way the build cannot fill in ahead of time.',
+			what: [
+				{
+					id: 's0',
+					text: 'A page built ahead of time is rendered with the starting value. For every spot that shows the saved value, Markless works out from your code what the spot shows for each value, and the page fills it in while it loads, before anything is painted. It can do that when the code uses the value as it is, compares it with fixed strings, or looks it up in a fixed object. It cannot when the code changes the value into something new (',
+				},
+				{
+					id: 's1',
+					text: 'mode.toUpperCase()',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ', a template string), passes it to a function, mixes it with another changing value, or builds a ',
+				},
+				{
+					id: 's3',
+					text: '@for',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ' list from it. That spot shows the starting value until the page wakes and corrects it, a moment later.',
+				},
+			],
+			how: [
+				{
+					id: 's0',
+					text: 'Compare the value with fixed strings: ',
+				},
+				{
+					id: 's1',
+					text: "mode === 'night' ? 'NIGHT' : 'DAY'",
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' instead of ',
+				},
+				{
+					id: 's3',
+					text: 'mode.toUpperCase()',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ', or look it up: ',
+				},
+				{
+					id: 's5',
+					text: "({ night: 'Moon', day: 'Sun' })[mode]",
+					code: true,
+				},
+				{
+					id: 's6',
+					text: '. For rows that depend on the value, show them with ',
+				},
+				{
+					id: 's7',
+					text: '@if',
+					code: true,
+				},
+				{
+					id: 's8',
+					text: ' arms. The page still works as written; only the first frame differs.',
+				},
+			],
+			example: [
+				{
+					id: 'l0',
+					runs: [
+						{
+							id: 'r0',
+							text: 'import',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' { computed, storage } ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'from',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: "'@markless/core'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r5',
+							text: ';',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l1',
+					runs: [],
+				},
+				{
+					id: 'l2',
+					runs: [
+						{
+							id: 'r0',
+							text: 'export',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'default',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: 'function',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r5',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r6',
+							text: 'Theme',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r7',
+							text: '() ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r8',
+							text: '@{',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+				{
+					id: 'l3',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'let',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' mode ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r4',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: 'storage',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r6',
+							text: '(',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: "'mode'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r8',
+							text: ', ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: "'day'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r10',
+							text: ');',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l4',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'const',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: 'label',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r4',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r6',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: 'computed',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r8',
+							text: '(() ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: '=>',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r10',
+							text: ' (mode ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r11',
+							text: '===',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r12',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r13',
+							text: "'night'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r14',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r15',
+							text: '?',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r16',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r17',
+							text: "'NIGHT'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r18',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r19',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r20',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r21',
+							text: "'DAY'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r22',
+							text: '));',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l5',
+					runs: [],
+				},
+				{
+					id: 'l6',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t<',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'p',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r2',
+							text: '>{label}</',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: 'p',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r4',
+							text: '>',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l7',
+					runs: [
+						{
+							id: 'r0',
+							text: '}',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+			],
+			before: [
+				{
+					id: 'l0',
+					runs: [
+						{
+							id: 'r0',
+							text: 'import',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' { computed, storage } ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'from',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: "'@markless/core'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r5',
+							text: ';',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l1',
+					runs: [],
+				},
+				{
+					id: 'l2',
+					runs: [
+						{
+							id: 'r0',
+							text: 'export',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'default',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: 'function',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r5',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r6',
+							text: 'Theme',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r7',
+							text: '() ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r8',
+							text: '@{',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+				{
+					id: 'l3',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'let',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' mode ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r4',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: 'storage',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r6',
+							text: '(',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: "'mode'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r8',
+							text: ', ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: "'day'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r10',
+							text: ');',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l4',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'const',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: 'label',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r4',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r6',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: 'computed',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r8',
+							text: '(() ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: '=>',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r10',
+							text: ' mode.',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r11',
+							text: 'toUpperCase',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r12',
+							text: '());',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l5',
+					runs: [],
+				},
+				{
+					id: 'l6',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t<',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'p',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r2',
+							text: '>{label}</',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: 'p',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r4',
+							text: '>',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l7',
+					runs: [
+						{
+							id: 'r0',
+							text: '}',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+			],
+		},
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/web/src/storage-paint.ts',
+				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/storage-paint.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_STORAGE_KEY_STATIC',
 		title: 'storage() needs a string key',
 		area: 'state',

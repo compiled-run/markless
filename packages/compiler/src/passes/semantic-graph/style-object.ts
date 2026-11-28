@@ -64,11 +64,17 @@ export type StyleObjectLowering =
 			readonly kind: 'dynamic';
 			readonly expressionSource: string;
 			readonly valueExpressions: ReadonlyArray<AnyNode>;
+			/** The CSS text in order: fixed declarations, and each value with the property it is written as. */
+			readonly pieces: ReadonlyArray<StyleTextPiece>;
 	  }
 	| {
 			readonly kind: 'unsupported';
 			readonly reason: string;
 	  };
+
+export type StyleTextPiece =
+	| string
+	| { readonly cssName: string; readonly bare: boolean; readonly value: AnyNode };
 
 export type StyleObjectLoweringOptions = {
 	readonly resolver: StyleConstResolver;
@@ -140,19 +146,29 @@ export function lowerStyleObject(
 
 	const parts: string[] = [];
 	const valueExpressions: AnyNode[] = [];
+	const pieces: StyleTextPiece[] = [];
 	for (const entry of ordered) {
 		if (entry.kind === 'static') {
-			if (entry.declaration) parts.push(escapeTemplateText(entry.declaration));
+			if (entry.declaration) {
+				parts.push(escapeTemplateText(entry.declaration));
+				pieces.push(entry.declaration);
+			}
 			continue;
 		}
 		valueExpressions.push(entry.valueNode);
 		parts.push(dynamicDeclaration(entry.cssName, entry.custom, entry.valueSource));
+		pieces.push({
+			cssName: entry.cssName,
+			bare: entry.custom || isUnitlessStyleProperty(entry.cssName),
+			value: entry.valueNode,
+		});
 	}
 
 	return {
 		kind: 'dynamic',
 		expressionSource: `\`${parts.join('')}\``,
 		valueExpressions,
+		pieces,
 	};
 }
 
@@ -382,6 +398,12 @@ function staticDeclaration(
 }
 
 const VALUE = 'marklessStyleValue';
+
+/** What `dynamicDeclaration`'s expression writes for one value, for a build that works it out ahead. */
+export function styleDeclarationText(cssName: string, bare: boolean, value: unknown): string {
+	if (value == null || value === '' || typeof value === 'boolean') return '';
+	return `${cssName}:${typeof value === 'number' && value !== 0 && !bare ? `${value}px` : String(value)};`;
+}
 
 function dynamicDeclaration(cssName: string, custom: boolean, valueSource: string): string {
 	const rendered =

@@ -14,6 +14,10 @@ import {
 	type StorageSeedMetadata,
 } from '@markless/serializer';
 import {
+	payloadScriptTexts,
+	type ProtocolStorageLookup,
+} from '../../serializer/src/payload-script-texts.ts';
+import {
 	encodeProtocolPayloadLists,
 	renderPayloadScripts,
 	serializeGraphValue,
@@ -74,13 +78,19 @@ import {
 import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
 import { createEarlyEventCaptureSource } from './inline/early-events.ts';
+import { INLINE_RESUMER_ATTRIBUTE, STORAGE_PAINTED_PROPERTY } from './inline/storage-paint.ts';
 import {
 	createEarlyGlobalEventCaptureSource,
 	createInlineGlobalRelaySource,
 	globalEventNames,
 } from './inline/global-relay.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
-import { servedElementTree, servedLocatorPaths, withElementAttributes } from './locator-paths.ts';
+import {
+	servedElementAt,
+	servedElementTree,
+	servedLocatorPaths,
+	withElementAttributes,
+} from './locator-paths.ts';
 
 export { prepareSsrResumeRecords } from './prerender/records.ts';
 export { CONTAINER_RETIRE_PROPERTY } from './payload-resume-registry.ts';
@@ -151,6 +161,8 @@ export type RenderToStringOptions = {
 	// Build-computed settled-arm templates plus their fill plan. Inert markup:
 	// it sits after the rendered page so no page element or comment index moves.
 	readonly armEmission?: string;
+	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
+	readonly storagePaint?: { readonly page: string };
 };
 
 export type ModulePreloadInput =
@@ -291,7 +303,8 @@ export async function assembleSsrContainer(
 					syncPolicy,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
-	const resumerScript =
+	// `painted`: the head script filled the page in on load, so only a page a navigation brings in still needs the wake.
+	const resumerFor = (storageWake: boolean | 'unpainted') =>
 		hasPayload && browserTriggers
 			? renderInlineResumerScript(
 					wakeChannelEnabled
@@ -324,9 +337,12 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
-						(selfWake
+						(selfWake || !storageWake
 							? ''
-							: storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes)) +
+							: guardedStorageWake(
+									storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes),
+									storageWake === 'unpainted',
+								)) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
 						(sendsFormInPlace(view) ? createInlineInPlaceCheckSource() : ''),
@@ -335,27 +351,86 @@ export async function assembleSsrContainer(
 				)
 			: '';
 	const policyTable = createSyncPolicyTable();
-	const pageHtml = resumerScript
+	const resumes = !!resumerFor(true);
+	const markedHtml = resumes
 		? withEventHostMarks(view, output.html, policyTable, output.structure?.anchors)
 		: output.html;
-	const storageSeedScript = renderStorageSeedScript(
-		artifactStorageSeeds(component),
-		options.nonce,
-	);
+	const storageSeeds = artifactStorageSeeds(component);
+	const painted =
+		options.storagePaint && resumes && storageSeeds?.length && state.storage?.length
+			? await (await import('./storage-paint.ts')).planStoragePaint({
+					state,
+					view,
+					lookups: renderedStorageLookups.get(output) ?? new Map(),
+					html: markedHtml,
+					seeds: storageSeeds,
+					wiring: storagePaintWiring(state, view),
+					scripts:
+						payloadRecords === requestRecords
+							? payloadScriptTexts({ state, view: servedView }, encodeWithPlainCells)
+							: [],
+					nonce: options.nonce,
+					page: options.storagePaint.page,
+					source: artifactSources?.wakes?.storagePaint,
+					render: async (key, value) => {
+						if (payloadRecords !== requestRecords || view.asyncBoundaries.length > 0) return null;
+						const seed = storageSeeds.find((candidate) => candidate.slotKey === key);
+						const rendered = await renderSsrOutput(component, options.props, {
+							[STORAGE_RENDER_CONTEXT_READER]: (driverKey: string) =>
+								driverKey === seed?.driverKey ? value : undefined,
+						});
+						const records = await prepareSsrResumeRecords(rendered);
+						const served = withNamedHostLocators(
+							executionLog === 'never' ? withoutReadSources(records.view) : records.view,
+						);
+						const html = withEventHostMarks(
+							records.view,
+							rendered.html,
+							policyTable,
+							rendered.structure?.anchors,
+						);
+						const scripts = renderPayloadScripts(
+							{ state: records.state, view: served },
+							encodeWithPlainCells,
+						);
+						return {
+							view: records.view,
+							anchors: rendered.structure?.anchors ?? [],
+							scripts: payloadScriptTexts({ state: records.state, view: served }, encodeWithPlainCells),
+							paths:
+								servedLocatorPaths(
+									[html, scripts.stateScript, scripts.viewScript, '<script></script>'].join(''),
+									served.locators,
+								) ?? null,
+							wiring: storagePaintWiring(records.state, records.view),
+						};
+					},
+				})
+			: undefined;
+	for (const warning of painted?.warnings ?? []) console.warn(warning);
+	// The head script writes each saved value into the state it serves, so that list stays a plain array there.
+	const servedPayloadScripts =
+		painted?.head && payloadScripts && payloadRecords === requestRecords
+			? renderPayloadScripts({ state, view: servedView }, encodeWithPlainCells)
+			: payloadScripts;
+	const resumerScript = resumerFor(!painted?.covered || (painted.head ? 'unpainted' : false));
+	const pageHtml = resumerScript ? (painted?.html ?? markedHtml) : output.html;
+	const storageSeedScript = renderStorageSeedScript(storageSeeds, options.nonce);
 
 	return [
 		resumerScript && selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource
 			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)))}</script>`
 			: '',
 		storageSeedScript,
+		painted?.head,
 		renderHeadInjections(artifactHeadInjections(component), options.nonce),
 		renderModulePreloadLinks(modulePreloads, options.nonce),
 		renderContainer(
 			options.containerId,
 			[
 				pageHtml,
-				payloadScripts?.stateScript,
-				payloadScripts?.viewScript,
+				servedPayloadScripts?.stateScript,
+				servedPayloadScripts?.viewScript,
 				renderSyncPolicyTableScript(policyTable.policies),
 				resumerScript,
 			],
@@ -460,7 +535,38 @@ export async function assemblePrerenderPageParts(
 
 // The optional render context is the per-request streaming channel: compiled
 // renderSsr threads it into child renders and async runners (T107).
+type LookedComputed = ProtocolStatePayload['computed'][number] & {
+	readonly storageLookup?: ProtocolStorageLookup;
+};
+
+// The compiler's storage lookups a server render carries, kept off the output the page is served from.
+const renderedStorageLookups = new WeakMap<SsrRenderOutput, ReadonlyMap<string, ProtocolStorageLookup>>();
+
 export async function renderSsrOutput(
+	component: SsrRenderable,
+	props: unknown,
+	renderContext: unknown,
+): Promise<SsrRenderOutput> {
+	const output = await renderSsrOutputWithLookups(component, props, renderContext);
+	const looked = (
+		output.state?.computed as ReadonlyArray<LookedComputed> | undefined
+	)?.filter((computed) => computed.storageLookup);
+	if (!looked?.length) return output;
+	const served = {
+		...output,
+		state: {
+			...output.state!,
+			computed: (output.state!.computed as ReadonlyArray<LookedComputed>).map((computed) => {
+				const { storageLookup: _, ...served } = computed;
+				return served;
+			}),
+		},
+	};
+	renderedStorageLookups.set(served, new Map(looked.map((computed) => [computed.graphNodeId, computed.storageLookup!])));
+	return served;
+}
+
+async function renderSsrOutputWithLookups(
 	component: SsrRenderable,
 	props: unknown,
 	renderContext: unknown,
@@ -667,6 +773,11 @@ function returnWakeSource(
 		view.asyncBoundaries.some((boundary) => boundary.asyncReads.some((read) => !!read.runnerSymbolId))
 		? createInlineResumerReturnWakeSource(resumeModuleUrl, CONTAINER_REASK_PROPERTY, wakes)
 		: '';
+}
+
+// The wake a painted page skips: its head script flagged this resumer, and a page a navigation brings in has no flag.
+function guardedStorageWake(source: string, unpainted: boolean): string {
+	return unpainted && source ? `;document.currentScript.${STORAGE_PAINTED_PROPERTY}||${source.slice(1)}` : source;
 }
 
 // Each storage cell's slot key and the value this render gave it.
@@ -987,20 +1098,6 @@ function servedChildren(tree: ReturnType<typeof servedElementTree>, of: number):
 	return lists[of]!;
 }
 
-// The served element an element address names below `from`; see marklessElementAt.
-function servedElementAt(
-	tree: ReturnType<typeof servedElementTree>,
-	steps: ReadonlyArray<number> | undefined,
-	address: ReadonlyArray<number>,
-): number | undefined {
-	let host: number | undefined;
-	for (const step of address) {
-		host = steps?.at(step);
-		steps = host === undefined || host < 0 ? undefined : tree.addressSteps[host];
-	}
-	return host === undefined || host < 0 ? undefined : host;
-}
-
 // The arm a plain @if painted, whose records address hosts from the steps between its anchors.
 function addPaintedArmPolicyMarks(
 	marks: EventHostMarks,
@@ -1144,6 +1241,30 @@ export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: st
 		});
 	});
 	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks);
+}
+
+// The served encoding with the state's cells left a plain list, which a prerendered page's head script edits.
+function encodeWithPlainCells<T extends object>(type: 'markless/state' | 'markless/view', payload: T): T {
+	const encoded = encodeProtocolPayloadLists(type, payload);
+	const cells = (payload as { readonly cells?: unknown }).cells;
+	return type === 'markless/state' && !Array.isArray((encoded as { readonly cells?: unknown }).cells)
+		? ({ ...encoded, cells } as T)
+		: encoded;
+}
+
+// What a page's inline scripts are built from; a page rendered for another saved value must agree on it.
+function storagePaintWiring(state: ProtocolStatePayload, view: ProtocolViewPayload): string {
+	return JSON.stringify([
+		inlineResumerPage(view),
+		elementEventNames(view),
+		deferredTriggerSource(view),
+		sendsFormInPlace(view),
+		hasSyncPolicies(view),
+		hasGraphSyncPolicies(view),
+		sharedWakeSource(state),
+		Object.keys(view.asyncRunners ?? {}),
+		hasUnsettledAsyncBoundaryRunner(view, state),
+	]);
 }
 
 function renderSyncPolicyTableScript(policies: ReadonlyArray<ProtocolSyncPolicy>): string {
@@ -1331,7 +1452,7 @@ function renderInlineResumerScript(
 	const body = rest.length
 		? `${first}${inlineDeferSource(deferFactory)}${rest.join('globalThis.__mDefer')}`
 		: first!;
-	return `<script data-async-resumer${nonceAttribute}${resumeModuleAttribute}${settleModuleAttribute}${selfWakeAttribute}>${escapeInlineScript(body)}</script>`;
+	return `<script ${INLINE_RESUMER_ATTRIBUTE}${nonceAttribute}${resumeModuleAttribute}${settleModuleAttribute}${selfWakeAttribute}>${escapeInlineScript(body)}</script>`;
 }
 
 /**

@@ -167,6 +167,20 @@ export function servedElementTree(html: string): ServedTree {
 }
 
 /** Writes `attribute="value"` on each element the map names by its index in servedElementTree(html). */
+// The served element an element address names below `from`; see marklessElementAt.
+export function servedElementAt(
+	tree: ServedTree,
+	steps: ReadonlyArray<number> | undefined,
+	address: ReadonlyArray<number>,
+): number | undefined {
+	let host: number | undefined;
+	for (const step of address) {
+		host = steps?.at(step);
+		steps = host === undefined || host < 0 ? undefined : tree.addressSteps[host];
+	}
+	return host === undefined || host < 0 ? undefined : host;
+}
+
 export function withElementAttributes(
 	html: string,
 	nameEnds: ReadonlyArray<number>,
