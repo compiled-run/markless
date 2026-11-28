@@ -23,3 +23,28 @@ export function App() @{
 	expect(resumeSource).toContain('marklessFullResumeHandoff');
 	expect(resumeSource).not.toContain('marklessResumeSpecializedScalarEvent');
 });
+
+const STORAGE_PLANE = '@markless/web/fns/storage-plane';
+const counter = (cell: string) => `
+import { state, storage } from '@markless/core';
+export function App() @{
+	let count = state(0);
+	let theme = ${cell};
+	<main data-theme={theme}>
+		<button onClick={() => count++}>Add</button>
+		<output>{count}</output>
+	</main>
+}
+`;
+
+test('only a module that reaches a storage() cell names the storage plane', async () => {
+	const transform = (source: string) =>
+		transformTsrxModule({ filename: '/workspace/app/src/App.tsrx', source, environment: 'client' });
+	const using = await transform(counter("storage('theme', 'light')"));
+	expect(using.code).toContain(STORAGE_PLANE);
+	expect(using.virtualModules.find((module) => module.type === 'resume')?.source).toContain(STORAGE_PLANE);
+
+	const free = await transform(counter("state('light')"));
+	expect(free.code).not.toContain(STORAGE_PLANE);
+	for (const module of free.virtualModules) expect(module.source).not.toContain('storage-plane');
+});
