@@ -327,36 +327,46 @@ async function insertToFrame(page: Page, insert: () => Promise<unknown>): Promis
 	return page.evaluate(() => (globalThis as { __shown?: Promise<number> }).__shown!);
 }
 
+// One sample swings by a frame or more when the runner preempts the page; the best of three
+// drops that spike and still fails a navigation that is slower on every run.
+const PAINT_SAMPLES = 3;
+
 test('the destination paints within two frames of a plain whole-page insert, with no view transition', async () => {
-	const { page } = await open('/alpha');
-	const fragment = await page.evaluate(async () =>
-		(await fetch('/_markless/fragment/beta')).text(),
-	);
-	const plain = await insertToFrame(page, () =>
-		page.evaluate((html) => {
-			const parsed = new DOMParser().parseFromString(html, 'text/html');
-			document.body.replaceWith(document.adoptNode(parsed.body));
-		}, fragment),
-	);
-	await page.close();
-	const { page: navigating, errors } = await open('/alpha');
-	await navigating.evaluate(() => {
-		const host = globalThis as { __transitions?: number };
-		host.__transitions = 0;
-		const start = document.startViewTransition?.bind(document);
-		if (start)
-			document.startViewTransition = ((update?: () => unknown) => {
-				host.__transitions!++;
-				return start(update as never);
-			}) as typeof document.startViewTransition;
-	});
-	const swapped = await insertToFrame(navigating, () => navigating.click('[data-side="1"]'));
-	expect(swapped).toBeLessThanOrEqual(plain + 34);
-	expect(
-		await navigating.evaluate(() => (globalThis as { __transitions?: number }).__transitions),
-	).toBe(0);
-	expect(errors).toEqual([]);
-	await navigating.close();
+	const plainRuns: number[] = [];
+	const swappedRuns: number[] = [];
+	for (let run = 0; run < PAINT_SAMPLES; run++) {
+		const { page } = await open('/alpha');
+		const fragment = await page.evaluate(async () =>
+			(await fetch('/_markless/fragment/beta')).text(),
+		);
+		plainRuns.push(
+			await insertToFrame(page, () =>
+				page.evaluate((html) => {
+					const parsed = new DOMParser().parseFromString(html, 'text/html');
+					document.body.replaceWith(document.adoptNode(parsed.body));
+				}, fragment),
+			),
+		);
+		await page.close();
+		const { page: navigating, errors } = await open('/alpha');
+		await navigating.evaluate(() => {
+			const host = globalThis as { __transitions?: number };
+			host.__transitions = 0;
+			const start = document.startViewTransition?.bind(document);
+			if (start)
+				document.startViewTransition = ((update?: () => unknown) => {
+					host.__transitions!++;
+					return start(update as never);
+				}) as typeof document.startViewTransition;
+		});
+		swappedRuns.push(await insertToFrame(navigating, () => navigating.click('[data-side="1"]')));
+		expect(
+			await navigating.evaluate(() => (globalThis as { __transitions?: number }).__transitions),
+		).toBe(0);
+		expect(errors).toEqual([]);
+		await navigating.close();
+	}
+	expect(Math.min(...swappedRuns)).toBeLessThanOrEqual(Math.min(...plainRuns) + 34);
 });
 
 test('the server marks a component both pages render identically as kept, and the element holding the page children as its own', async () => {
