@@ -2187,7 +2187,7 @@ class MarklessHost(
 			StyleWrite.BorderWidths -> if (s.borderWidths == null && !inline) throw MarklessHostError("\"${s.id}\" writes border widths but has none")
 			is StyleWrite.BorderStyles -> styles = w.styles
 			is StyleWrite.BorderColors -> colors = w.colors.map { it.argb }
-			is StyleWrite.BorderRadius -> radii = w.radii.map { it * dpr }
+			is StyleWrite.BorderRadius -> radii = w.cornerRadii(s.frame?.width ?: 0.0, s.frame?.height ?: 0.0, dpr)
 			is StyleWrite.Font -> (view as? TextView ?: throw MarklessHostError("font on \"${s.id}\", which is not text")).apply {
 				// Dragon shapes with fractional, unhinted advances, as Chrome does; hinted whole-pixel advances run wider and wrap.
 				paintFlags = paintFlags or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG

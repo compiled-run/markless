@@ -11,31 +11,36 @@ sealed interface Json {
 	data object Null : Json
 
 	companion object {
-		fun parse(bytes: ByteArray): Json = Parser(String(bytes, Charsets.UTF_8)).document()
-		fun parse(text: String): Json = Parser(text).document()
+		/** Reads the UTF-8 bytes as they are: a large style file is never held a second time as a String. */
+		fun parse(bytes: ByteArray): Json = Parser(bytes).document()
+		fun parse(text: String): Json = Parser(text.toByteArray(Charsets.UTF_8)).document()
 	}
 }
 
-private class Parser(private val s: String) {
+private class Parser(private val bytes: ByteArray) {
 	private var i = 0
+	private val length = bytes.size
+
+	// JSON's own characters are ASCII; a byte of a multi-byte UTF-8 character is never one of them.
+	private fun at(k: Int): Char = (bytes[k].toInt() and 0xFF).toChar()
 
 	fun document(): Json {
 		val v = value()
 		space()
-		if (i != s.length) fail("trailing data")
+		if (i != length) fail("trailing data")
 		return v
 	}
 
 	private fun fail(what: String): Nothing = throw MarklessDecodeError("invalid JSON at offset $i: $what")
 
 	private fun space() {
-		while (i < s.length && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) i++
+		while (i < length && (at(i) == ' ' || at(i) == '\n' || at(i) == '\r' || at(i) == '\t')) i++
 	}
 
 	private fun value(): Json {
 		space()
-		if (i >= s.length) fail("unexpected end")
-		return when (s[i]) {
+		if (i >= length) fail("unexpected end")
+		return when (at(i)) {
 			'{' -> obj()
 			'[' -> arr()
 			'"' -> Json.Str(str())
@@ -47,7 +52,7 @@ private class Parser(private val s: String) {
 	}
 
 	private fun word(w: String, v: Json): Json {
-		if (!s.startsWith(w, i)) fail("expected $w")
+		if (i + w.length > length || w.indices.any { at(i + it) != w[it] }) fail("expected $w")
 		i += w.length
 		return v
 	}
@@ -56,20 +61,20 @@ private class Parser(private val s: String) {
 		i++
 		val fields = LinkedHashMap<String, Json>()
 		space()
-		if (i < s.length && s[i] == '}') { i++; return Json.Obj(fields) }
+		if (i < length && at(i) == '}') { i++; return Json.Obj(fields) }
 		while (true) {
 			space()
-			if (i >= s.length || s[i] != '"') fail("expected key")
+			if (i >= length || at(i) != '"') fail("expected key")
 			val k = str()
 			if (fields.containsKey(k)) fail("duplicate key $k")
 			space()
-			if (i >= s.length || s[i] != ':') fail("expected :")
+			if (i >= length || at(i) != ':') fail("expected :")
 			i++
 			fields[k] = value()
 			space()
-			if (i >= s.length) fail("unexpected end")
-			if (s[i] == ',') { i++; continue }
-			if (s[i] == '}') { i++; return Json.Obj(fields) }
+			if (i >= length) fail("unexpected end")
+			if (at(i) == ',') { i++; continue }
+			if (at(i) == '}') { i++; return Json.Obj(fields) }
 			fail("expected , or }")
 		}
 	}
@@ -78,13 +83,13 @@ private class Parser(private val s: String) {
 		i++
 		val items = ArrayList<Json>()
 		space()
-		if (i < s.length && s[i] == ']') { i++; return Json.Arr(items) }
+		if (i < length && at(i) == ']') { i++; return Json.Arr(items) }
 		while (true) {
 			items.add(value())
 			space()
-			if (i >= s.length) fail("unexpected end")
-			if (s[i] == ',') { i++; continue }
-			if (s[i] == ']') { i++; return Json.Arr(items) }
+			if (i >= length) fail("unexpected end")
+			if (at(i) == ',') { i++; continue }
+			if (at(i) == ']') { i++; return Json.Arr(items) }
 			fail("expected , or ]")
 		}
 	}
@@ -93,43 +98,48 @@ private class Parser(private val s: String) {
 		i++
 		val b = StringBuilder()
 		while (true) {
-			if (i >= s.length) fail("unterminated string")
-			val c = s[i++]
+			// A run of plain bytes is decoded as UTF-8 at once.
+			val run = i
+			while (i < length && at(i) != '"' && at(i) != '\\' && at(i) >= ' ') i++
+			if (i > run) b.append(String(bytes, run, i - run, Charsets.UTF_8))
+			if (i >= length) fail("unterminated string")
+			val c = at(i++)
 			when {
 				c == '"' -> return b.toString()
 				c == '\\' -> {
-					if (i >= s.length) fail("bad escape")
-					when (val e = s[i++]) {
+					if (i >= length) fail("bad escape")
+					when (val e = at(i++)) {
 						'"' -> b.append('"'); '\\' -> b.append('\\'); '/' -> b.append('/')
 						'b' -> b.append('\b'); 'f' -> b.append('\u000C'); 'n' -> b.append('\n')
 						'r' -> b.append('\r'); 't' -> b.append('\t')
 						'u' -> {
-							if (i + 4 > s.length) fail("bad unicode escape")
-							b.append(s.substring(i, i + 4).toIntOrNull(16)?.toChar() ?: fail("bad unicode escape"))
+							if (i + 4 > length) fail("bad unicode escape")
+							b.append(String(bytes, i, 4, Charsets.ISO_8859_1).toIntOrNull(16)?.toChar() ?: fail("bad unicode escape"))
 							i += 4
 						}
 						else -> fail("bad escape \\$e")
 					}
 				}
-				c < ' ' -> fail("control character in string")
-				else -> b.append(c)
+				else -> fail("control character in string")
 			}
 		}
 	}
 
+	private fun digit(k: Int) = k < length && at(k) in '0'..'9'
+
 	private fun num(): Json {
 		val start = i
-		if (i < s.length && s[i] == '-') i++
-		if (i >= s.length || !s[i].isDigit()) fail("expected value")
-		if (s[i] == '0') i++ else while (i < s.length && s[i].isDigit()) i++
-		if (i < s.length && s[i] == '.') { i++; if (i >= s.length || !s[i].isDigit()) fail("bad number"); while (i < s.length && s[i].isDigit()) i++ }
-		if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
+		if (i < length && at(i) == '-') i++
+		if (!digit(i)) fail("expected value")
+		if (at(i) == '0') i++ else while (digit(i)) i++
+		if (i < length && at(i) == '.') { i++; if (!digit(i)) fail("bad number"); while (digit(i)) i++ }
+		if (i < length && (at(i) == 'e' || at(i) == 'E')) {
 			i++
-			if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
-			if (i >= s.length || !s[i].isDigit()) fail("bad number")
-			while (i < s.length && s[i].isDigit()) i++
+			if (i < length && (at(i) == '+' || at(i) == '-')) i++
+			if (!digit(i)) fail("bad number")
+			while (digit(i)) i++
 		}
-		return Json.Num(s.substring(start, i).toDouble())
+		return Json.Num(String(bytes, start, i - start, Charsets.ISO_8859_1).toDouble())
 	}
 }
 

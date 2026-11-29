@@ -39,7 +39,7 @@ internal class ShadowRaster private constructor() {
 	@Suppress("UNCHECKED_CAST")
 	private fun shape(b: ShadowBox, dpr: Double): List<Double> = call(
 		roundedShape, b.edges[0], b.edges[1], b.edges[2], b.edges[3], b.size[0], b.size[1], ArrayList(b.borders),
-		ArrayList(b.radii.map { radiusLength.newInstance(false, it) }), dpr, radiusFaults,
+		ArrayList(b.radii.map { (percent, value) -> radiusLength.newInstance(percent, value) }), dpr, radiusFaults,
 	) as List<Double>
 
 	private fun fill(b: ShadowBox, radii: List<Double>): Any = backdropFill.newInstance(

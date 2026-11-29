@@ -13,6 +13,8 @@ abstract class MarklessActivity : Activity() {
 
 	open fun styleExportBytes(): ByteArray? = null
 
+	open fun styleFileBytes(path: String): ByteArray = throw IllegalStateException("no style file $path")
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val label = JSONObject(String(payloadBytes())).optJSONObject("label")?.optString("android", "Tap") ?: "Tap"

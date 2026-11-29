@@ -28,4 +28,6 @@ class ProofActivity : MarklessActivity() {
 	} catch (_: FileNotFoundException) {
 		null
 	}
+
+	override fun styleFileBytes(path: String): ByteArray = assets.open(path).use { it.readBytes() }
 }

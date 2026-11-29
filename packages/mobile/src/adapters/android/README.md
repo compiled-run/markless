@@ -29,6 +29,8 @@ drawn and the main loop is idle (`warmsScriptEngine`); it logs `engine start <ms
 class MyActivity : MarklessActivity() {
 	override fun payloadBytes() = assets.open("markless/payload.json").use { it.readBytes() }
 	override fun styleExportBytes() = assets.open("markless/style.json").use { it.readBytes() } // optional
+	// An app style's index names each route's file; a screen reads only its own route's when it opens.
+	override fun styleFileBytes(path: String) = assets.open(path).use { it.readBytes() }
 }
 ```
 
