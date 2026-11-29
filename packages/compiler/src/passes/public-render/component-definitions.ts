@@ -80,6 +80,7 @@ export function collectPublicRenderComponentDefinitions(
 		captureAnalysis: input.captureAnalysis,
 		renderData: input.renderData,
 	});
+	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
 	return [...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
@@ -292,6 +293,14 @@ export function collectPublicRenderComponentDefinitions(
 					? [index]
 					: [],
 			);
+		// Ids, not positions: the evaluator every page loads then reads them with no lookup.
+		const pageCellIds = (
+			ownedNodes
+				? ownedNodes.cellIndexes.flatMap((index) => input.protocolState.cells[index] ?? [])
+				: input.protocolState.cells.filter(
+						(cell) => stateGraphNodeIds.length === 0 || stateGraphNodeIds.includes(cell.graphNodeId),
+					)
+		).flatMap((cell) => (pageSpaceGraphNodeIds.has(cell.graphNodeId) ? [cell.graphNodeId] : []));
 		const servedComputedIndexes = ownedComputedIndexes.filter((index) => {
 			const computed = input.protocolState.computed[index];
 			return !!computed && resumeReadComputedIds.has(computed.graphNodeId);
@@ -310,6 +319,7 @@ export function collectPublicRenderComponentDefinitions(
 						}
 					: {}),
 				...(servedComputedIndexes.length > 0 ? { servedComputedIndexes } : {}),
+				...(pageCellIds.length > 0 ? { pageCellIds } : {}),
 				view: input.protocolView,
 				rootChunkId: rootChunk.id,
 				chunks: nativeChunks,
@@ -572,4 +582,21 @@ function chunkGraphNodeIds(chunks: PublicRenderModuleInput['renderData']['chunks
 			return [];
 		}),
 	);
+}
+
+// storage() keys and shared() definitions outside subtree scope: one node per page, whoever reads it.
+function pageSpaceStateNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
+	const subtree = new Set(
+		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
+			definition.scope === 'subtree' ? [definition.id] : [],
+		),
+	);
+	return new Set([
+		...(input.protocolState.storage ?? []).map((record) => record.graphNodeId),
+		...input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId !== undefined && !subtree.has(binding.sharedDefinitionId)
+				? [binding.id]
+				: [],
+		),
+	]);
 }
