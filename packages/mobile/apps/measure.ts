@@ -2,9 +2,8 @@
 // each refusal the compiler reported: `node packages/mobile/apps/measure.ts [--out <file.json>] [--styles]`. With
 // `--styles`, each screen that builds also runs through Dragon (MARKLESS_DRAGON_DIR), since a styled screen reaches a
 // phone only with a style export.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { CompilerDiagnostic } from '@markless/compiler';
 import { buildRouteManifestFromFileIds } from '@markless/router';
@@ -16,6 +15,8 @@ import { readAppConfig, readRelativeStylesheet, readWorkspaceModule } from '../s
 export const APPS = ['notes', 'shop', 'checkin'] as const;
 export const appsDir = import.meta.dirname;
 const repoRoot = resolve(appsDir, '..', '..', '..');
+/** Each app's style inputs as measured, apart from the whole-app build's (`native-style-input`), which it clears first. */
+const MEASURE_STYLE_INPUTS = 'native-style-input-measure';
 
 export type Refusal = {
 	readonly code: string;
@@ -104,27 +105,26 @@ export async function measureApp(app: string, styles = false): Promise<ScreenRes
 	// Dragon's answer for each styled screen that builds, by route pattern.
 	const styledBy = new Map<string, true | string>();
 	if (styles) {
-		const scratch = mkdtempSync(join(tmpdir(), 'markless-measure-'));
-		try {
-			let written = 0;
-			for (const input of build.styleInputs) {
-				try {
-					for (const one of [input.input, ...input.sheets.map((sheet) => sheet.input)]) {
-						const file = join(scratch, `${written++}.json`);
-						writeFileSync(
-							file,
-							JSON.stringify(nativeStyleInputAt(one, (font) => relative(scratch, resolve(repoRoot, font)))),
-						);
-						await dragonStyleExport(file);
-					}
-					styledBy.set(input.pattern, true);
-				} catch (error) {
-					const reasons = (error as Error).message.split('\n').slice(1).join(' ').trim();
-					styledBy.set(input.pattern, reasons || (error as Error).message);
+		// At the same path in every checkout, so an export made in another checkout is reused (style-export.ts).
+		const inputs = join(dir, MEASURE_STYLE_INPUTS);
+		rmSync(inputs, { recursive: true, force: true });
+		for (const input of build.styleInputs) {
+			const base = join(inputs, relative('pages', input.page).slice(0, -'.tsrx'.length));
+			try {
+				for (const [k, one] of [input.input, ...input.sheets.map((sheet) => sheet.input)].entries()) {
+					const file = k === 0 ? `${base}.json` : `${base}.sheet-${k - 1}.json`;
+					mkdirSync(dirname(file), { recursive: true });
+					writeFileSync(
+						file,
+						JSON.stringify(nativeStyleInputAt(one, (font) => relative(dirname(file), resolve(repoRoot, font)))),
+					);
+					await dragonStyleExport(file);
 				}
+				styledBy.set(input.pattern, true);
+			} catch (error) {
+				const reasons = (error as Error).message.split('\n').slice(1).join(' ').trim();
+				styledBy.set(input.pattern, reasons || (error as Error).message);
 			}
-		} finally {
-			rmSync(scratch, { recursive: true, force: true });
 		}
 	}
 	return routes.map((route) => {
