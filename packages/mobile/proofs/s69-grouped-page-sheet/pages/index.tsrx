@@ -19,6 +19,8 @@ export default function App() @{
 			.picker { padding: 24px; background: #e9f5f2; }
 			.heading { font-size: 24px; font-weight: 700; color: #1b4332; }
 			.city { display: block; width: 100%; margin-top: 12px; padding: 14px 16px; border: 2px solid #1b4332; border-radius: 10px; background: #ffffff; color: #1b4332; font-family: inherit; font-size: 18px; text-align: left; }
+			.city:active { background: #b7e4c7; }
+			.city:focus-visible { outline: 3px solid #2d6a4f; outline-offset: 2px; }
 		</style>
 		<title>Grouped sheet</title>
 		<h1>Ship to {city}</h1>
