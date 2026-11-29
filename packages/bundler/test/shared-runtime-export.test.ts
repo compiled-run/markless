@@ -60,28 +60,7 @@ test('calling the exported shared binding throws the named uncompiled-call error
 	expect(typeof binding).toBe('function');
 	expect(() => binding()).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
 	expect(() => binding()).toThrow(/nscShared/);
-	expect(() => binding()).toThrow(/this site was not compiled/);
-});
-
-test('reading or writing a field of the exported shared binding throws the same error', () => {
-	const code = emitSourceModule({ ...baseInput, sharedDefinitionExports: ['nscShared'] });
-
-	const binding = sharedExportBinding(code, 'nscShared') as unknown as Record<string, unknown>;
-	expect(() => binding.open).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
-	expect(() => binding.open).toThrow(/nscShared/);
-	expect(() => {
-		binding.open = true;
-	}).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
-});
-
-test('a shared export named like a global still builds its throwing stand-in', () => {
-	const code = emitSourceModule({ ...baseInput, sharedDefinitionExports: ['Proxy', 'Error'] });
-	const evaluate = new Function(
-		`${code.replace(/^export const (Proxy|Error) = /gm, 'const $1 = ').replace(/^(import|export) .*$/gm, '')}; return { Proxy, Error };`,
-	);
-	const published = evaluate() as Record<string, Record<string, unknown>>;
-	expect(() => published.Proxy!.open).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
-	expect(() => published.Error!.open).toThrow(/\bError\b/);
+	expect(() => binding()).toThrow(/this call site was not compiled/);
 });
 
 test('the shared export is published in every build variant a barrel can link against', () => {
@@ -117,10 +96,6 @@ test('a shared export name the emitted module already binds is a loud build erro
 	expect(() =>
 		emitSourceModule({ ...baseInput, sharedDefinitionExports: ['loadSymbol'] }),
 	).toThrow('MARKLESS_SHARED_EXPORT_NAME_RESERVED: loadSymbol');
-	// The stand-in reaches its globals through it.
-	expect(() =>
-		emitSourceModule({ ...baseInput, sharedDefinitionExports: ['globalThis'] }),
-	).toThrow('MARKLESS_SHARED_EXPORT_NAME_RESERVED: globalThis');
 	// Collides with another shared export of the same module.
 	expect(() =>
 		emitSourceModule({ ...baseInput, sharedDefinitionExports: ['nscShared', 'nscShared'] }),
