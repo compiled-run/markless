@@ -410,6 +410,9 @@ function runInlineResumerStorageWake(
 		}
 		const key = (event as StorageEvent).key;
 		if (event.type === 'pageshow' && !(event as PageTransitionEvent).persisted) return;
+		// The user is typing: take every key once focus leaves the field, as a running page does.
+		if (document.hasFocus() && document.activeElement?.matches(':read-write'))
+			return document.addEventListener('focusout', changed, { once: true });
 		let moved = false;
 		for (const [index, [slotKey, , cellKey]] of cells.entries()) {
 			if (key != null && key !== cellKey) continue;
