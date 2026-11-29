@@ -285,7 +285,7 @@ class MarklessHost(
 	private val styledBranches = payload.nodes.filter { it is Node.Branch && it.row == null }.map { it.id }
 
 	/** One laid-out document (the page, or a sheet's content at one resting height) and the assignment it shows. */
-	private inner class Layout(export: StyleExport, everyCell: Boolean) {
+	private inner class Layout(export: StyleExport, everyCell: Boolean, val touches: Touches = pageTouches, val within: View? = null) {
 		var export = export
 			private set
 		var assignment = export.start(styledCells, runtime::value, isDark(context.resources.configuration), everyCell, styledBranches, runtime::styleArm, export.rowStates(payload))
@@ -296,7 +296,7 @@ class MarklessHost(
 		fun entryFor(id: String, template: String): Int {
 			if (shown == assignment || id == template) return shown
 			val key = id.substringAfter('@')
-			return if (key == pressedRow || key == focusedRow) shown else assignment
+			return if (key == touches.pressedRow || key == touches.focusedRow) shown else assignment
 		}
 		// Made per entry when read: a factored page's entries are composed only when shown.
 		var absolutes: List<Map<String, Pair<Double, Double>>> = originsOf(export)
@@ -328,17 +328,18 @@ class MarklessHost(
 		fun contentBottom(): Double = export.assignments[shown].nodes.maxOf { n -> (absolutes[shown][n.id]?.second ?: 0.0) + (n.frame?.height ?: 0.0) }
 	}
 
-	/** The pointer steps since the page opened, by the node each names, replayed through the current level's tables. */
-	private val interactionSteps = mutableListOf<Pair<String, String?>>()
-	/** The list row (`@<key>` of its copies) the finger is pressing, and the one the focused element is in. */
-	private var pressedRow: String? = null
+	/** One document's touches (the page's, or a styled sheet's): its pointer steps by the node each names, replayed through the current level's tables; the list row (`@<key>` of its copies) the finger is pressing and the one the focused element is in; where the touch began, to tell a tap from a scroll. */
+	private class Touches {
+		val steps = mutableListOf<Pair<String, String?>>()
+		var pressedRow: String? = null
+		var focusedRow: String? = null
+		var start: Pair<Float, Float>? = null
+	}
+	private val pageTouches = Touches()
 	/** A finger is on the page: no view changes parent until it lifts, since a view that leaves its parent loses the touch. */
 	private var fingerDown = false
 	/** A restack waited for the finger to lift, and runs once the touch is over. */
 	private var restackAfterTouch = false
-	private var focusedRow: String? = null
-	/** Where the current touch began, to tell a tap from a scroll. */
-	private var touchStart: Pair<Float, Float>? = null
 
 	private val page: Layout? = style?.let { Layout(it, everyCell = true) }
 	/** The page's transitions and animations, run by Dragon's animator while they run, one display frame at a time. */
@@ -469,7 +470,10 @@ class MarklessHost(
 			views[sheet.id] = content
 			style?.let { st ->
 				val heights = st.sheetHeights(sheet.id, sheet.snapPoints)
-				sheetLayouts[sheet.id] = SheetLayouts(sheet.snapPoints, heights, heights.map { Layout(it, everyCell = false) })
+				val touches = Touches()
+				val layouts = heights.map { Layout(it, everyCell = false, touches, content) }
+				sheetLayouts[sheet.id] = SheetLayouts(sheet.snapPoints, heights, layouts)
+				if (heights.any { it.interaction.isNotEmpty() }) content.onTouch = { e -> sheetLayout(sheet.id)?.let { interact(e, false, it) } }
 				content.setBackgroundColor(android.graphics.Color.WHITE)
 			}
 			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }) { closedByPlatform(sheet.id) }
@@ -683,54 +687,54 @@ class MarklessHost(
 	/** Reports a touch in window coordinates to the runtime as pointer events; call it before the views see the touch. True when a long press took the gesture. */
 	fun touch(event: android.view.MotionEvent): Boolean {
 		val pressedLong = overlays.touch(event)
-		interact(event, pressedLong)
+		page?.let { interact(event, pressedLong, it) }
 		return pressedLong
 	}
 
 
 	/** A touch on the page as Dragon's interaction runtime takes it: the element under the finger, then the state it selects. */
-	private fun interact(e: android.view.MotionEvent, pressedLong: Boolean) {
-		val p = page ?: return
+	private fun interact(e: android.view.MotionEvent, pressedLong: Boolean, p: Layout) {
 		if (p.export.interaction.isEmpty()) return
+		val t = p.touches
 		when (e.actionMasked) {
 			android.view.MotionEvent.ACTION_DOWN -> {
-				fingerDown = true
-				val at = touchedNode(e.rawX, e.rawY)
-				pressedRow = at?.second
-				touchStart = e.rawX to e.rawY
-				interactionSteps += "touch-down" to at?.first
+				if (p === page) fingerDown = true
+				val at = touchedNode(e.rawX, e.rawY, p.within)
+				t.pressedRow = at?.second
+				t.start = e.rawX to e.rawY
+				t.steps += "touch-down" to at?.first
 			}
 			android.view.MotionEvent.ACTION_MOVE -> {
 				// A finger that moves past the touch slop scrolls: Chrome cancels the press (pointercancel), and the lift focuses nothing.
-				val start = touchStart ?: return
+				val start = t.start ?: return
 				val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 				if (Math.hypot((e.rawX - start.first).toDouble(), (e.rawY - start.second).toDouble()) <= slop) return
-				touchStart = null
-				pressedRow = null
-				interactionSteps += "touch-cancel" to null
+				t.start = null
+				t.pressedRow = null
+				t.steps += "touch-cancel" to null
 			}
 			android.view.MotionEvent.ACTION_UP -> {
-				if (touchStart == null) return
-				touchStart = null
-				pressedRow = null
+				if (t.start == null) return
+				t.start = null
+				t.pressedRow = null
 				// After a long press the lift is not a tap, as in Chrome.
-				if (pressedLong) interactionSteps += "touch-cancel" to null
+				if (pressedLong) t.steps += "touch-cancel" to null
 				else {
-					val at = touchedNode(e.rawX, e.rawY)
-					interactionSteps += "touch-up" to at?.first
-					focusedRow = at?.second
+					val at = touchedNode(e.rawX, e.rawY, p.within)
+					t.steps += "touch-up" to at?.first
+					t.focusedRow = at?.second
 				}
 			}
 			android.view.MotionEvent.ACTION_CANCEL -> {
-				touchStart = null
-				pressedRow = null
-				interactionSteps += "touch-cancel" to null
+				t.start = null
+				t.pressedRow = null
+				t.steps += "touch-cancel" to null
 			}
 			else -> return
 		}
 		val lifted = e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL
 		// The views take the lift first; the boxes a pressed state left in place move once it is over.
-		if (lifted) root.post {
+		if (lifted && p === page) root.post {
 			fingerDown = false
 			if (restackAfterTouch && page === p) {
 				restackAfterTouch = false
@@ -744,11 +748,11 @@ class MarklessHost(
 	}
 
 	/** The payload node of the innermost shown view under the screen point, and the row copy it is in. */
-	private fun touchedNode(x: Float, y: Float): Pair<String, String?>? {
+	private fun touchedNode(x: Float, y: Float, within: View? = null): Pair<String, String?>? {
 		// Screen coordinates, as MotionEvent.raw* are: a window in split screen is not at the screen's origin.
 		val at = IntArray(2)
 		val hit = views.entries.filter { (_, v) ->
-			v.isShown && v.width > 0 && v.height > 0 && run {
+			v.isShown && v.width > 0 && v.height > 0 && (within == null || v === within || generateSequence(v.parent) { it.parent }.any { it === within }) && run {
 				v.getLocationOnScreen(at)
 				x >= at[0] && x < at[0] + v.width && y >= at[1] && y < at[1] + v.height
 			}
@@ -779,7 +783,7 @@ class MarklessHost(
 			}
 			return -1
 		}
-		val steps = interactionSteps.joinToString(",") { (op, node) -> if (op == "touch-cancel") "[\"touch-cancel\"]" else "[\"$op\",${index(node)}]" }
+		val steps = l.touches.steps.joinToString(",") { (op, node) -> if (op == "touch-cancel") "[\"touch-cancel\"]" else "[\"$op\",${index(node)}]" }
 		val out = Json.parse(library("[\"rt-interaction\",${level.tables},${level.entries.size},[$steps]]")).arr("rt-interaction")
 		if ((out.getOrNull(0) as? Json.Str)?.value != "ok") throw MarklessHostError("Dragon's interaction runtime refused the page's tables: ${out.firstOrNull()?.text()}")
 		val last = (out[1] as Json.Arr).items.lastOrNull()?.arr("rt-interaction step") ?: return
@@ -1095,6 +1099,7 @@ class MarklessHost(
 		}
 		if (at == s.current) return
 		s.current = at
+		reselect(layout)
 		repaint()
 		Log.i(TAG, "sheet $id at $snapPoint, style assignment ${layout.assignment}")
 	}
