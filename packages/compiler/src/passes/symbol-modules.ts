@@ -409,7 +409,11 @@ function foreignFactoryScopeCarry(
 						source: [...carry.scope.importLines, ...carry.scope.declarations, '', module.source].join('\n'),
 					};
 		}
-		if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'state-initializer')
+		if (
+			symbol?.kind !== 'sync-computed-derive' &&
+			symbol?.kind !== 'state-initializer' &&
+			symbol?.kind !== 'async-computed-runner'
+		)
 			return module;
 		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
 		if (definedIn === null || definedIn === moduleIdOf(source)) return module;

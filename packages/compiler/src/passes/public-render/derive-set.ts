@@ -660,7 +660,22 @@ function factoryComputedGraphNodeIds(
 
 /** The factory expressions this module's server render copies out of another file. */
 function foreignCopiedBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
-	return [...foreignComputedBodies(input), ...foreignStateSeedBodies(input)];
+	return [
+		...foreignComputedBodies(input),
+		...foreignStateSeedBodies(input),
+		...foreignAsyncRunnerBodies(input),
+	];
+}
+
+// A shared() async computed the server runs from a copy of its authored function.
+function foreignAsyncRunnerBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
+	return input.symbolResolver.symbols.flatMap((symbol) => {
+		if (symbol.kind !== 'async-computed-runner') return [];
+		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
+		return definedIn === null || definedIn === moduleIdOf(input.source)
+			? []
+			: [{ graphNodeId: symbol.graphNodeId, name: symbol.name, source: symbol.source, definedIn }];
+	});
 }
 
 // A shared state's initializer the server render evaluates in place when its value could not be folded.

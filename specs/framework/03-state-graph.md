@@ -1053,6 +1053,14 @@ inside one `.tsrx` module:
   only `cartState` still resolves the reads, in the same file or another. A
   component's own local of the same name never resolves to the factory's
   instance. Only `app`-scoped composition is exercised so far.
+- **An async `computed()` in the factory is read like any async value.** A
+  `@try` that reads `account.name`, directly or inside an expression such as
+  `account.name || 'Sign in'`, settles on that computed's runner. A page in
+  another file runs it from a copy of its authored function that brings the
+  imports and module-scope declarations of the definition's file it names,
+  before the page is shown and in the browser. A name the copy cannot bring,
+  such as a helper declared inside the `shared()` callback, fails the compile
+  with `MARKLESS_SHARED_COMPUTED_CROSS_MODULE`.
 - **A returned `element()` handle is a handle through the instance.** A factory
   may declare `const triggerEl = element()` and return it; `el={s.triggerEl}` on
   a part binds that element node. The IDREF positions (`for`,
