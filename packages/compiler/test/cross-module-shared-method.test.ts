@@ -429,7 +429,7 @@ export default function Hall() @{
 	const refusals = errors(results.at(-1)!).filter((item) => item.code === CROSS_MODULE_CODE);
 	expect(refusals).toHaveLength(1);
 	expect(refusals[0]?.message).toContain('"tone"');
-	expect(refusals[0]?.suggestions[0]?.message).toContain('module scope of src/chime.tsrx');
+	expect(refusals[0]?.suggestions[0]?.message).toContain('In src/chime.tsrx, move "tone" to module scope');
 });
 
 test('two adopted methods are each carried only what their own body names', async () => {

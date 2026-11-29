@@ -13604,29 +13604,20 @@ export const errorEntries: readonly ErrorEntry[] = [
 	},
 	{
 		code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
-		title: 'A shared() method\'s "<name>" clashes with this file\'s own (<methods>)',
+		title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 		area: 'state',
 		packageName: '@markless/compiler',
 		stage: 'compile',
 		severity: 'error',
 		description:
-			'A shared() method\'s "<name>" clashes with this file\'s own (<methods>): a Markless build error.',
+			'A shared() method\'s "<name>" cannot be carried into this file (<methods>): a Markless build error.',
 		printed: [
-			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The event-handler module for <symbolId> copies the body of <methods> from <definedIn>. That body names "<name>" as <definedIn> binds it, and this file already binds "<name>" as <text>. One module cannot hold both, so the copy would call this file\'s "<name>" instead.',
-			"Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
-			'Move "<name>" into a module of its own and import it in <definedIn>; an import is carried as the import, so every handler shares the one value.',
-			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The event-handler module for <symbolId> copies the body of <methods> from <definedIn>. That body uses "<name>", a module-scope value of <definedIn> that can change, and a copy of it in each handler module would give every handler its own "<name>".',
-			"Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
-			'Rename this file\'s "<name>", or import it under another local name, so the one <definedIn> means can be carried in beside the copy.',
-			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The event-handler module for <symbolId> copies the body of <methods> from <definedIn>. That body names "<name>", and nothing <definedIn> binds at module scope supplies it.',
-			"Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
-			'Move "<name>" into a module of its own and import it in <definedIn>; an import is carried as the import, so every handler shares the one value.',
+			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The handler module for <symbolId> copies <methods> from <files>, whose body uses "<name>". <reason>',
+			'A copied method body brings the imports and module-scope constants of its file with it, but not a name this file binds differently, a name declared inside the shared() callback, or a value that would split into one per handler.',
 			'https://markless.dev/errors/MARKLESS_SHARED_METHOD_CROSS_MODULE',
 		],
 		structured: true,
-		why: "Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
-		suggestion:
-			'Move "<name>" into a module of its own and import it in <definedIn>; an import is carried as the import, so every handler shares the one value.',
+		why: 'A copied method body brings the imports and module-scope constants of its file with it, but not a name this file binds differently, a name declared inside the shared() callback, or a value that would split into one per handler.',
 		sources: [
 			{
 				id: 'f0',

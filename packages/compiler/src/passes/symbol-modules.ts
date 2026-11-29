@@ -526,26 +526,36 @@ function foreignMethodScopeDiagnostic(
 			(declaration) => declaration.stateful && declaration.names.includes(name),
 		),
 	);
+	const reason = held
+		? `This file already binds it as ${held.text}, and one module cannot hold both.`
+		: stateful
+			? `It is a module value that can change, and a copy per handler would give each its own.`
+			: `Nothing at module scope there supplies it.`;
+	const advice = stateful
+		? `Move "${name}" out of ${body.definedIn} into a module of its own, and import it there.`
+		: `Rename this file's "${name}", or import it under another name.`;
+	return methodCarryRefusal({ symbolId: module.symbolId, methods, files: body.definedIn, name, reason, advice });
+}
+
+function methodCarryRefusal(input: {
+	readonly symbolId: string;
+	readonly methods: string;
+	readonly files: string;
+	readonly name: string;
+	readonly reason: string;
+	readonly advice: string;
+}): SymbolModulesDiagnostic {
+	const { symbolId, methods, files, name, reason, advice } = input;
 	return {
 		code: SHARED_METHOD_CROSS_MODULE_CODE,
 		severity: 'error',
 		phase: 'public-render',
 		passId: 'symbol-modules',
 		artifactKeys: ['symbolModules'],
-		title: `A shared() method's "${name}" clashes with this file's own (${methods})`,
-		message: held
-			? `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}" as ${body.definedIn} binds it, and this file already binds "${name}" as ${held.text}. One module cannot hold both, so the copy would call this file's "${name}" instead.`
-			: stateful
-				? `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body uses "${name}", a module-scope value of ${body.definedIn} that can change, and a copy of it in each handler module would give every handler its own "${name}".`
-				: `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}", and nothing ${body.definedIn} binds at module scope supplies it.`,
-		why: "Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
-		suggestions: [
-			{
-				message: stateful
-					? `Move "${name}" into a module of its own and import it in ${body.definedIn}; an import is carried as the import, so every handler shares the one value.`
-					: `Rename this file's "${name}", or import it under another local name, so the one ${body.definedIn} means can be carried in beside the copy.`,
-			},
-		],
+		title: `A shared() method's "${name}" cannot be carried into this file (${methods})`,
+		message: `The handler module for ${symbolId} copies ${methods} from ${files}, whose body uses "${name}". ${reason}`,
+		why: "A copied method body brings the imports and module-scope constants of its file with it, but not a name this file binds differently, a name declared inside the shared() callback, or a value that would split into one per handler.",
+		suggestions: [{ message: advice }],
 		docsUrl: `https://markless.dev/errors/${SHARED_METHOD_CROSS_MODULE_CODE}`,
 	};
 }
@@ -1281,32 +1291,19 @@ function sharedMethodCrossModuleDiagnostic(
 	where: string,
 ): SymbolModulesDiagnostic {
 	const mark = reference.crossModuleInline;
-	const methods = (mark?.methods ?? []).map((method) => `\`${method}()\``).join(', ');
-	const files = (mark?.definitionFilenames ?? []).join(', ');
-	const captured = mark?.captured === true;
-	const what = captured
-		? `The import of "${reference.name}" in this file was matched against that copied text by name alone, so the copied body calls THIS module's "${reference.name}" rather than the one the definition file means.`
-		: `"${reference.name}" is a name the copied body expects from ${files}, but it is neither an import nor a module-scope declaration there, so nothing brings it along and this module would throw a ReferenceError the first time it runs.`;
-
-	return {
-		code: SHARED_METHOD_CROSS_MODULE_CODE,
-		severity: 'error',
-		phase: 'public-render',
-		passId: 'symbol-modules',
-		artifactKeys: ['symbolModules'],
-		title: `A shared() method uses a name its copy cannot bring along (${methods || 'a shared() method'})`,
-		message: `The emitted ${reference.kind} module for ${reference.symbolId} was built by copying the body of ${methods || 'a shared() method'} out of ${files} into this file. ${where} ${what}`,
-		why: "Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. The imports and module-scope declarations of the definition's file that the body names are emitted beside the copy. A name declared anywhere else, such as a helper inside the shared() callback, has no place to be copied from, so the build refuses instead of shipping a handler that throws on the first gesture.",
-		suggestions: [
-			{
-				message: `Move "${reference.name}" to the module scope of ${files}, or import it there, so it is emitted beside the copy.`,
-			},
-			{
-				message: `Or have this module write the state directly instead of going through the method — a plain assignment to a field of the shared instance is lowered to a graph write and needs no body to copy.`,
-			},
-		],
-		docsUrl: `https://markless.dev/errors/${SHARED_METHOD_CROSS_MODULE_CODE}`,
-	};
+	const name = reference.name;
+	return methodCarryRefusal({
+		symbolId: reference.symbolId,
+		methods: (mark?.methods ?? []).map((method) => `\`${method}()\``).join(', ') || 'a shared() method',
+		files: (mark?.definitionFilenames ?? []).join(', '),
+		name,
+		reason: mark?.captured
+			? `This file's import of "${name}" was matched to it by name alone, so the copy would call this file's one. ${where}`
+			: `It is neither an import nor a module-scope declaration there, so nothing brings it along. ${where}`,
+		advice: mark?.captured
+			? `Rename this file's "${name}", or import it under another name.`
+			: `In ${(mark?.definitionFilenames ?? []).join(', ')}, move "${name}" to module scope or import it.`,
+	});
 }
 
 /**
