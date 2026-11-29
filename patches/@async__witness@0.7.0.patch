@@ -104,7 +104,7 @@ index cacf0c6df0cdefd7d000ba41804308c88f7307f0..7c8e5fe571ea8b676444c316989a30e3
  		}
  		await projectRuntime.restoreAll();
 diff --git a/dist/witness.mjs b/dist/witness.mjs
-index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e53c5beb3f 100755
+index 8d5c052916c1b0a0565a34dba70799457f8ac51c..95c5058f0781968ac82823e8df1823343501a070 100755
 --- a/dist/witness.mjs
 +++ b/dist/witness.mjs
 @@ -275,9 +275,10 @@ function spawnWithNode(childProcess, executable, args) {
@@ -207,7 +207,21 @@ index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e5
  })()`;
  }
  function decodeBase64(data) {
-@@ -759,9 +790,27 @@ async function createCdpPage(wiring) {
+@@ -754,14 +785,41 @@ function decodeBase64(data) {
+ 	for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+ 	return bytes;
+ }
++// The script frames that started a request, async parents included, so a receipt names the code behind each fetch.
++function initiatorFrames(stack) {
++	const frames = [];
++	for (let link = stack; link && frames.length < 12; link = link.parent) {
++		if (link.description) frames.push(`-- ${link.description} --`);
++		for (const frame of link.callFrames ?? []) frames.push(`${frame.functionName || "(anonymous)"} ${frame.url}:${frame.lineNumber + 1}:${frame.columnNumber + 1}`);
++	}
++	return frames.length === 0 ? null : frames.slice(0, 12);
++}
+ async function createCdpPage(wiring) {
+ 	const { pageConnection, browserConnection, targetId, writeBinaryFile } = wiring;
  	await Promise.all([
  		pageConnection.send("Page.enable"),
  		pageConnection.send("Runtime.enable"),
@@ -236,7 +250,7 @@ index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e5
  	const loadWaiters = /* @__PURE__ */ new Set();
  	pageConnection.on("Page.loadEventFired", () => {
  		const waiters = [...loadWaiters];
-@@ -802,11 +851,11 @@ async function createCdpPage(wiring) {
+@@ -802,11 +860,11 @@ async function createCdpPage(wiring) {
  		};
  	};
  	const evaluateExpression = async (expression) => {
@@ -250,7 +264,17 @@ index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e5
  		const exceptionDetails = evaluation.exceptionDetails;
  		if (exceptionDetails !== void 0) throw new Error(pageExceptionMessage(exceptionDetails));
  		return evaluation.result?.value;
-@@ -876,15 +925,21 @@ async function createCdpPage(wiring) {
+@@ -851,7 +909,8 @@ async function createCdpPage(wiring) {
+ 			mimeType: null,
+ 			encodedDataLength: null,
+ 			failedReason: null,
+-			initiatorType: initiator?.type ?? null
++			initiatorType: initiator?.type ?? null,
++			initiatorStack: initiatorFrames(initiator?.stack)
+ 		});
+ 	});
+ 	pageConnection.on("Network.responseReceived", (params) => {
+@@ -876,15 +935,21 @@ async function createCdpPage(wiring) {
  		goto: (url) => navigateAndAwaitLoad(`goto ${url}`, () => pageConnection.send("Page.navigate", { url })),
  		reload: () => navigateAndAwaitLoad("reload", () => pageConnection.send("Page.reload")),
  		content: async () => {
@@ -276,7 +300,7 @@ index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e5
  		waitForExpression: async (expression, timeoutMs) => {
  			await waitForInPagePredicate({
  				predicateExpression: `!!(${expression})`,
-@@ -916,7 +971,7 @@ async function createCdpPage(wiring) {
+@@ -916,7 +981,7 @@ async function createCdpPage(wiring) {
  				...mouseEvent,
  				type: "mouseReleased"
  			});
@@ -285,7 +309,7 @@ index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e5
  		},
  		onConsoleMessage: (listener) => {
  			pageConnection.on("Runtime.consoleAPICalled", (params) => {
-@@ -931,6 +986,7 @@ async function createCdpPage(wiring) {
+@@ -931,6 +996,7 @@ async function createCdpPage(wiring) {
  			pageConnection.on("Runtime.exceptionThrown", (params) => {
  				listener({ message: pageExceptionMessage(params.exceptionDetails ?? {}) });
  			});
@@ -293,7 +317,7 @@ index 8d5c052916c1b0a0565a34dba70799457f8ac51c..e7e5b05f879e059c8caa8d914203b2e5
  		},
  		onRequestFailed: (listener) => {
  			pageConnection.on("Network.loadingFailed", (params) => {
-@@ -1056,6 +1112,9 @@ function createHostBrowser(options = {}) {
+@@ -1056,6 +1122,9 @@ function createHostBrowser(options = {}) {
  	};
  	return {
  		name: "chromium",
