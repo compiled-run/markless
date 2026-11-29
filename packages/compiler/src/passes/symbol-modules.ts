@@ -69,6 +69,7 @@ import {
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
+import { tsrxExportMissingInBrowser, tsrxExportNotInBrowserDiagnostic } from './tsrx-browser-imports.ts';
 import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
@@ -341,61 +342,28 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	};
 }
 
-// A .tsrx file's browser build carries its components and shared() definitions, so browser code importing anything else from it is refused by name.
+// A browser symbol module importing a .tsrx export its browser build does not carry is refused by name.
 function tsrxValueImportDiagnostics(input: SymbolModulesInput): ReadonlyArray<SymbolModulesDiagnostic> {
 	const interfaces = input.source?.importedModuleInterfaces;
-	if (!interfaces) return [];
 	const reported = new Set<string>();
-	return input.symbolResolver.symbols.flatMap((symbol) => {
-		const moduleImports = 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [];
-		return moduleImports.flatMap((moduleImport) => {
-			if (moduleImport.typeOnly === true || moduleImport.kind === 'namespace') return [];
-			const moduleInterface = interfaces[moduleImport.source];
-			if (!moduleInterface || !TSRX_SPECIFIER.test(moduleImport.source)) return [];
-			const name =
-				moduleImport.kind === 'default' ? 'default' : (moduleImport.importedName ?? moduleImport.localName);
-			const carried =
-				moduleInterface.render.components.some((component) => component.exportName === name) ||
-				(moduleInterface.sharedDefinitions ?? []).some((definition) => definition.exportName === name) ||
-				(moduleInterface.reexports ?? []).some(
-					(reexport) => reexport.exportName === name || reexport.exportName === '*',
-				);
+	return input.symbolResolver.symbols.flatMap((symbol) =>
+		('moduleImports' in symbol ? (symbol.moduleImports ?? []) : []).flatMap((moduleImport) => {
+			const name = tsrxExportMissingInBrowser(moduleImport, interfaces);
 			const key = `${moduleImport.source}#${name}`;
-			if (carried || reported.has(key)) return [];
+			if (name === null || reported.has(key)) return [];
 			reported.add(key);
-			return [tsrxValueImportDiagnostic(symbol.id, symbol.kind, moduleImport.localName, name, moduleImport.source)];
-		});
-	});
+			return [
+				tsrxExportNotInBrowserDiagnostic({
+					where: `The ${symbol.kind} module for ${symbol.id}`,
+					localName: moduleImport.localName,
+					name,
+					source: moduleImport.source,
+					passId: 'symbol-modules',
+				}) as SymbolModulesDiagnostic,
+			];
+		}),
+	);
 }
-
-const TSRX_SPECIFIER = /\.tsrx$/;
-
-function tsrxValueImportDiagnostic(
-	symbolId: string,
-	kind: PlannedSymbol['kind'],
-	localName: string,
-	name: string,
-	source: string,
-): SymbolModulesDiagnostic {
-	return {
-		code: TSRX_EXPORT_NOT_IN_BROWSER_CODE,
-		severity: 'error',
-		phase: 'public-render',
-		passId: 'symbol-modules',
-		artifactKeys: ['symbolModules'],
-		title: `"${name}" from a .tsrx file is used in browser code`,
-		message: `The ${kind} module for ${symbolId} imports "${localName}" from ${source}. A .tsrx file's browser build carries only its components and shared() definitions, so "${name}" is not there and the browser module could not load.`,
-		why: 'Markless compiles a .tsrx file into render and resume code for its components; its other exports exist only where the server renders. Browser code that imports one would fail to bundle with a missing export.',
-		suggestions: [
-			{
-				message: `Move "${name}" into a .ts file, for example ${source.replace(TSRX_SPECIFIER, '.ts')}, and import it from there in both files.`,
-			},
-		],
-		docsUrl: `https://markless.dev/errors/${TSRX_EXPORT_NOT_IN_BROWSER_CODE}`,
-	};
-}
-
-export const TSRX_EXPORT_NOT_IN_BROWSER_CODE = 'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER' as const;
 
 // State lowering already refused these writes by name, so the free row item they leave is not reported twice.
 function readOnlyRowWriteNames(graph: SemanticGraphArtifact | undefined): ReadonlySet<string> {

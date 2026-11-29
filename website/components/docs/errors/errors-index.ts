@@ -1318,10 +1318,10 @@ export const errorIndex: ErrorIndex = {
 				{
 					code: 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER',
 					title: 'This <label> renders <shown> in the browser when it changes',
-					chip: 'warning',
-					kind: 'compile warning',
+					chip: 'error',
+					kind: 'compile error or warning',
 					guided: false,
-					words: 'this <label> renders <shown> in the browser when it changes markless_branch_arm_renders_in_browser this <label> renders <shown> in the browser when it changes: a markless build warning.',
+					words: 'this <label> renders <shown> in the browser when it changes markless_branch_arm_renders_in_browser this <label> renders <shown> in the browser when it changes: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STYLE_OBJECT_UNSUPPORTED',
