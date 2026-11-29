@@ -163,7 +163,7 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 		);
 		if (moved.length === 0 && chosen.size === 0) return undefined;
 		for (const ancestor of ancestors)
-			if (ancestor.valueInputs?.some((input) => moved.includes(input)) || chosen.has(ancestor)) ancestor.pinned = true;
+			if (ancestor.valueInputs?.some((input) => moved.includes(input)) || chosen.has(ancestor)) (ancestor.pinned ??= new Set()).add(dependencies);
 
 		const movedIds = new Set(moved.map(inputId));
 		// A conservative, coarse hold needs a sibling still live to justify it; a rejected one alone does not.

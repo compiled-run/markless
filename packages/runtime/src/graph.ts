@@ -52,6 +52,8 @@ export type AsyncComputedPlaneInternals = {
 	readonly computedNodes: ReadonlyMap<string, RuntimeComputedNode>;
 	readonly readGraph: RuntimeGraphRead;
 	readonly markDirtyPath: (graphNodeId: string, path: ReadonlyArray<string>) => void;
+	/** Paths the next pass runs subscriptions for; a push here moves no reader and starts no run. */
+	readonly dirtyPaths: Array<{ readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>;
 	readonly scheduleFlush: () => void;
 	readonly reconcile?: Pick<DerivedReconcilePlane, 'publishAsync'>;
 	/** No handler statement follows an async answer, so what it dirties lands in the pass, past the write observers. */
