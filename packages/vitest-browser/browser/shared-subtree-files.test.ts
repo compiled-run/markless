@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import Page from './shared-subtree-files/page.tsrx';
 import SplitPage from './shared-subtree-files/split-page.tsrx';
+import BadgePage from './shared-subtree-files/badge-page.tsrx';
 
 // A subtree shared() value declared in a file of its own and used by a widget in another file.
 afterEach(() => cleanup());
@@ -35,4 +36,18 @@ test.fails("SSR: the widget's parts in two more files still share one value per 
 test.fails("CSR: the widget's parts in two more files still share one value per widget", async () => {
 	const { container } = await render(SplitPage);
 	await pressFirst(container);
+});
+
+test('SSR: a part that is not the first user, rendered alone, re-derives a computed after a write', async () => {
+	const { container } = await renderSSR(BadgePage);
+	expect(text(container, '[data-badge]')).toBe('2');
+	container.querySelector<HTMLButtonElement>('[data-bump]')!.click();
+	await expect.poll(() => text(container, '[data-badge]')).toBe('4');
+});
+
+test('CSR: a part that is not the first user, rendered alone, re-derives a computed after a write', async () => {
+	const { container } = await render(BadgePage);
+	expect(text(container, '[data-badge]')).toBe('2');
+	container.querySelector<HTMLButtonElement>('[data-bump]')!.click();
+	await expect.poll(() => text(container, '[data-badge]')).toBe('4');
 });
