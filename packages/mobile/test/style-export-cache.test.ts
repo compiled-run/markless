@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { dragonMachineFonts, styleExportKey, type DragonMachineFonts } from '../src/style-export.ts';
+import {
+	dragonMachineFonts,
+	styleExportKey,
+	styleInputName,
+	type DragonMachineFonts,
+} from '../src/style-export.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'style-export-key-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -128,6 +133,23 @@ describe('the Dragon style export cache key', () => {
 		expect(read(3).android).toMatch(/^unavailable: /);
 		write(imageFile, 'image');
 		write(iosBuild, '24B8117');
+	});
+
+	test('names an input inside the checkout from its root, and one outside by its absolute path', () => {
+		expect(styleInputName(input, scratch)).toBe('app/native-style-input/index.json');
+		expect(styleInputName(input, join(scratch, 'dragon'))).toBe(input);
+		expect(styleInputName(join(scratch, '..x', 'a.json'), scratch)).toBe('..x/a.json');
+	});
+
+	test('is the same for the same input at the same place in another checkout, and not at another place', () => {
+		const other = join(scratch, 'other');
+		const moved = join(other, 'app', 'native-style-input', 'index.json');
+		write(moved, inputText());
+		write(join(other, 'app', 'styles', 'fonts', 'Face.woff2'), 'font bytes');
+		write(join(other, 'app', 'public', 'photo.png'), 'image bytes');
+		const here = styleExportKey(input, dragon, true, {}, machine, scratch);
+		expect(styleExportKey(moved, dragon, true, {}, machine, other)).toBe(here);
+		expect(styleExportKey(moved, dragon, true, {}, machine, scratch)).not.toBe(here);
 	});
 
 	test('is not given for a Dragon checkout with uncommitted changes', () => {
