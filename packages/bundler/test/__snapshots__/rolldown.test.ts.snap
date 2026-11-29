@@ -3,6 +3,7 @@
 exports[`browser-trigger prerender pages keep their resume emission byte-identical > browser-trigger prerender resume module 1`] = `
 "import { marklessPrerenderData } from 'virtual:markless:render-data:%2Fworkspace%2Fapp%2Fsrc%2FApp.tsrx';
 import { runtimeDemandMap as payloadRuntimeDemandMap } from 'virtual:markless:payload:%2Fworkspace%2Fapp%2Fsrc%2FApp.tsrx';
+globalThis.__marklessStoragePlane ??= () => import('@markless/web/fns/storage-plane');
 
 
 

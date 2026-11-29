@@ -955,6 +955,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						(record) => record.kind === 'overlay',
 					),
 					hasLiveSharedState,
+					storageCells,
 					hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
 					globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
 					runtimeDemandMap: compiled.runtimeDemandMap,

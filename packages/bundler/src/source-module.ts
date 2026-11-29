@@ -323,6 +323,8 @@ export function emitSourceModule(input: {
 	readonly asyncPlanes?: AsyncPlanesDemand;
 	readonly hasOverlayMarks?: boolean;
 	readonly hasLiveSharedState?: boolean;
+	/** The module's tree reaches a storage() cell, its own or an imported child's. */
+	readonly storageCells?: boolean;
 	readonly hasIdleEvents?: boolean;
 	/** The document and window record names this module's own elements own (`document.keydown`). */
 	readonly globalEventNames?: ReadonlyArray<string>;
@@ -419,6 +421,9 @@ export function emitSourceModule(input: {
 			: null,
 		input.environment === 'client' && input.hasLiveSharedState === true
 			? emitSharedInstancesLoaderInstall()
+			: null,
+		input.environment === 'client' && input.storageCells === true
+			? emitStoragePlaneLoaderInstall()
 			: null,
 		// And for `onIdle`: a CSR mount gets the idle wake only from an app module with an idle record.
 		input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly
@@ -658,6 +663,11 @@ export function emitOverlayLoaderInstall(): string {
  * construction, resume start and CSR mount sit in modules every app loads, so the
  * specifier lives only in a module whose state declares a non-widget definition.
  */
+/** Only a module whose tree reaches a storage() cell names the storage plane, so no other page downloads it. */
+export function emitStoragePlaneLoaderInstall(): string {
+	return "globalThis.__marklessStoragePlane ??= () => import('@markless/web/fns/storage-plane');";
+}
+
 export function emitSharedInstancesLoaderInstall(): string {
 	return "globalThis.__marklessSharedInstances ??= () => import('@markless/web/fns/shared-start');";
 }
@@ -1016,6 +1026,10 @@ export function emitResumeModule(input: {
 		input.hasLiveSharedState === true ||
 		hasLiveSharedDefinitions(input.payloadState as Parameters<typeof hasLiveSharedDefinitions>[0])
 			? emitSharedInstancesLoaderInstall()
+			: null,
+		input.storageCells === true ||
+		((input.payloadState as { readonly storage?: ReadonlyArray<unknown> } | undefined)?.storage?.length ?? 0) > 0
+			? emitStoragePlaneLoaderInstall()
 			: null,
 		input.hasIdleEvents ? emitIdleTriggerInstall() : null,
 		// Row building is pay-per-use the same way: this module is the ONLY place

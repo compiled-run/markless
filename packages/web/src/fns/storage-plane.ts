@@ -5,10 +5,10 @@ import {
 	storageCookieAssignment,
 	storageCookieName,
 	storageSlotEntryKeyFromGraphNodeId,
-} from '../../serializer/src/storage-slot.ts';
+} from '../../../serializer/src/storage-slot.ts';
 import type { ProtocolStatePayload } from '@markless/serializer/protocol';
 import type { RuntimeGraph } from '@markless/runtime';
-import type { PrerenderDataDefinition, PrerenderDataSurface } from './prerender/evaluator.ts';
+import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
 
 export type StoragePlane = {
 	readonly dispose: () => void;
@@ -21,20 +21,7 @@ type DecodedStateCell = {
 	readonly readInitializer?: () => unknown;
 };
 
-// Load contract (progressive execution): the resume runtime imports this module
-// only when the payload actually declares storage cells — see the
-// `hasStorageCells` gate in resume-runtime.ts. That gate reads the same signal
-// the compiler uses: protocol-state omits the `storage` field entirely when a
-// view has no cells, and runtime-demand-map's `storageRequiresFullResume` keys
-// off that same emptiness to decide a page needs the full resume path. So an
-// empty list is authoritative — no storage cell can appear on that page later,
-// and loading this module there would be a fetch the page can never use.
-//
-// The gate is load-time only, never behavior-changing: on a page that does have
-// cells the plane is awaited before the start wiring runs, so its driver
-// subscriptions see every write a handler makes. The resume runtime commits the
-// saved values itself, once everything derived from them is subscribed.
-
+// Loaded only through the loader a compiled module that reaches a storage() cell installs.
 export function createStoragePlane(input: {
 	readonly graph: RuntimeGraph;
 	readonly state?: ProtocolStatePayload;
@@ -70,11 +57,6 @@ export function createStoragePlane(input: {
 	};
 }
 
-// Wake-time slot override. Lives here, not in payload-graph-construct, because
-// payload-graph-construct is in every resuming page's static closure while this
-// module is imported only when the payload actually declares storage cells (the
-// same `hasStorageCells` gate documented above). A storage-free page therefore
-// never fetches or executes any of this.
 export function applyStorageReadInitializers(
 	cells: ReadonlyArray<DecodedStateCell>,
 	storage: StorageRecords,
@@ -85,13 +67,7 @@ export function applyStorageReadInitializers(
 		if (!record) return cell;
 		const slotKey = storageSlotEntryKeyFromGraphNodeId(record.graphNodeId);
 		if (slot && Object.hasOwn(slot, slotKey)) {
-			// Keep the cell at its SSR fallback value so the mounted DOM matches;
-			// deliver the seeded value through a read initializer, which marks the
-			// cell dirty on first read and reconciles the SSR text to the seeded
-			// value. Reads from the slot (already populated by the seed script), so
-			// no extra driver read occurs. Setting cell.value directly would be
-			// Object.is-suppressed against the SSR-rendered text and never
-			// reconcile — the warm/write-remount bug.
+			// Through a read initializer, not cell.value: an equal-looking write would never reconcile the served text.
 			const seeded = slot[slotKey];
 			return {
 				...cell,
