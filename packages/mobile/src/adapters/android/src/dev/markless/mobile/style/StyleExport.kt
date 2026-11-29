@@ -351,6 +351,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	val plan: LayoutPlan? = null,
 	/** Dragon's animator tables for the page's transitions and animations (JSON text), which the host runs with the plan. */
 	val anim: String? = null,
+	/** A factored page with [anim]: the whole plan and the product's combinations (JSON text), each assignment of the tables. */
+	val animGroups: Pair<String, String>? = null,
 	/** Per assignment: each Dragon id the plan's geometry names, with the export's id for it (empty: no ids differ). */
 	val planNames: List<Map<String, String>> = emptyList(),
 	/** The payload slots the plan reads, in the order [laidOut] takes their values. */
@@ -974,7 +976,6 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		 * the table that owns each node ([composedNodes]) when it is first read; it lays out from the page's plan entry with each group's.
 		 */
 		private fun grouped(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode): StyleExport {
-			if (t["anim"] != null) throw MarklessDecodeError("$target: a factored page runs no transitions or animations yet")
 			if ((t["planRepeats"]?.arr("$target.planRepeats") ?: emptyList()).isNotEmpty()) throw MarklessDecodeError("$target: a factored page has no list rows yet")
 			val planJson = t["plan"]?.obj("$target.plan") ?: throw MarklessDecodeError("$target: a factored page is laid out from Dragon's plan, and the export has none")
 			val groupsJson = t.field("groups", target).arr("$target.groups").map { it.obj("$target.groups[]") }
@@ -1059,8 +1060,14 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val renamed = planNames[entry]
 				p.indices.flatMap { k -> (perPlanEntry.getOrNull(p[k]) ?: emptySet()).filter { (boxOwner[it] ?: 0) == k } }.map { renamed[it] ?: it }.toSet()
 			}
+			// The animator's tables run over the combinations, each laid out from its tables' entries in the whole plan.
+			val anim = t["anim"]?.let { a ->
+				a.obj("$target.anim")
+				a.text()
+			}
+			val animGroups = anim?.let { Json.Obj(LinkedHashMap(planJson)).text() to product.field("assignments", at).text() }
 			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided,
-				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned), planNames = planNames, interaction = interaction, inlineBoxes = inline)
+				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline)
 		}
 
 		private fun bands(v: Json, what: String): Bands {
