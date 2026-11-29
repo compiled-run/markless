@@ -231,3 +231,14 @@ export function PanelTrigger({ children }) @{
 	expect(toggle).toBeGreaterThan(flip);
 	expect(handler.indexOf('state:panel')).toBeGreaterThan(handler.indexOf('slot:onChange'));
 });
+
+test('a page reading the composing definition directly by name derives from the account', async () => {
+	const { pageModule } = await compileApp(`import { cartState } from './cart.tsrx';
+export default function Home() @{
+	<button onClick={() => cartState.add()}>{cartState.label}</button>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain('shared:src/account.tsrx#accountState/computed:signedIn');
+});

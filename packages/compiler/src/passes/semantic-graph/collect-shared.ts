@@ -296,7 +296,7 @@ export function collectDirectSharedReferences(component: AnyNode, state: WalkSta
 			return;
 		}
 
-		if (target.published) adoptSharedDefinition(target.published, state);
+		if (target.published) adoptSharedDefinition(target.published, state.graph);
 		const instance: SemanticSharedInstance = {
 			definitionId: target.definition.id,
 			definitionName: target.definition.name,
