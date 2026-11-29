@@ -723,7 +723,7 @@ function inlineSharedMethodCalls(
 					invocation.definitionId === definition.id &&
 					method.body.includes(invocation.calleeSource),
 			);
-			const arrow = `(${dispatches ? 'async ' : ''}(${method.parameters}) => {${method.body}})`;
+			const arrow = `(${dispatches || property.async ? 'async ' : ''}(${method.parameters}) => {${method.body}})`;
 			// The dispatching body is awaited where the authored call stood, so the
 			// statements the author wrote after it still run after it. Left
 			// unawaited, the call is fire-and-forget: the rest of the handler races
