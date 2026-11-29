@@ -8,10 +8,9 @@ import { buildSemanticGraph } from '../../src/index.ts';
  * every read of the instance stayed authored text, and the attribute residue that
  * text landed in threw `ReferenceError` at render, CSR and SSR alike.
  *
- * The two shapes now lower identically. The one shape that still cannot is an
- * inline call in return position: a node id is spelled from the name it was
- * declared with, and `return state({…})` declares none — refused by name rather
- * than compiled into a throw.
+ * The two shapes now lower identically, and so does an inline `return state({…})`,
+ * whose node is named for the definition's value. A returned `computed()` still
+ * has no name to spell its node from and is refused by name.
  */
 
 const UNNAMED = 'MARKLESS_SHARED_RETURN_UNNAMED';
@@ -94,8 +93,8 @@ test('a factory whose whole body is the returned object publishes it', async () 
 	expect(codes(graph)).not.toContain(UNNAMED);
 });
 
-test('a returned state() call is refused by name instead of compiling to an unbound read', async () => {
-	const graph = await graphFor('direct', [
+test('a returned state() call publishes the same properties as naming it first', async () => {
+	const direct = await graphFor('direct', [
 		"import { shared, state } from '@markless/core';",
 		"export const directState = shared(() => state({ tone: 'plain' }), { scope: 'subtree' });",
 		'export function DirectRoot({ children }) @{',
@@ -104,10 +103,10 @@ test('a returned state() call is refused by name instead of compiling to an unbo
 		'}',
 	]);
 
-	const refusal = graph.diagnostics.find((diagnostic) => diagnostic.code === UNNAMED);
-	expect(refusal?.severity).toBe('error');
-	expect(refusal?.message).toContain('directState');
-	expect(refusal?.message).toContain('state()');
+	expect(codes(direct)).not.toContain(UNNAMED);
+	expect(returnedGraphProperties(direct)).toEqual([
+		{ name: 'tone', graphNodeId: 'shared:/app/direct.tsrx#directState/state:value', path: ['tone'] },
+	]);
 });
 
 test('a returned computed() call is refused the same way', async () => {
