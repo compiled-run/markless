@@ -47,16 +47,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SHARED_SUBTREE_SPLIT: {
 		summary: 'A part of a subtree shared() widget sits in another file and would start a second copy inside the widget.',
 		what: 'A subtree value defined in a file with no component of its own is rooted separately in each file that uses it. A part rendered from another file therefore starts its own copy instead of joining the widget around it.',
-		how: 'Move the part into the file of the component that renders it, so both are parts of one widget.',
-		before: [
-			'// tabs-ui.tsrx',
-			"import { tabs } from './tabs.tsrx';",
-			"import { Panel } from './panel.tsrx';",
-			'',
-			'export function Tabs() @{',
-			'\t<div><button onClick={() => (tabs.open = tabs.open + 1)}>Next</button><Panel /></div>',
-			'}',
-		],
+		how: 'Move the part into the file of the component that renders it, so both are parts of one widget. For example, a `Panel` that `Tabs` rendered from `panel.tsrx` moves into `tabs-ui.tsrx`:',
 		example: [
 			'// tabs-ui.tsrx',
 			"import { tabs } from './tabs.tsrx';",

@@ -15063,7 +15063,43 @@ export const errorEntries: readonly ErrorEntry[] = [
 			how: [
 				{
 					id: 's0',
-					text: 'Move the part into the file of the component that renders it, so both are parts of one widget.',
+					text: 'Move the part into the file of the component that renders it, so both are parts of one widget. For example, a ',
+				},
+				{
+					id: 's1',
+					text: 'Panel',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' that ',
+				},
+				{
+					id: 's3',
+					text: 'Tabs',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ' rendered from ',
+				},
+				{
+					id: 's5',
+					text: 'panel.tsrx',
+					code: true,
+				},
+				{
+					id: 's6',
+					text: ' moves into ',
+				},
+				{
+					id: 's7',
+					text: 'tabs-ui.tsrx',
+					code: true,
+				},
+				{
+					id: 's8',
+					text: ':',
 				},
 			],
 			example: [
@@ -15356,257 +15392,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 					],
 				},
 			],
-			before: [
-				{
-					id: 'l0',
-					runs: [
-						{
-							id: 'r0',
-							text: '// tabs-ui.tsrx',
-							style: 'color:#6a737d;--shiki-dark:var(--syntax-comment)',
-						},
-					],
-				},
-				{
-					id: 'l1',
-					runs: [
-						{
-							id: 'r0',
-							text: 'import',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r1',
-							text: ' { tabs } ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r2',
-							text: 'from',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r3',
-							text: ' ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r4',
-							text: "'./tabs.tsrx'",
-							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
-						},
-						{
-							id: 'r5',
-							text: ';',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-					],
-				},
-				{
-					id: 'l2',
-					runs: [
-						{
-							id: 'r0',
-							text: 'import',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r1',
-							text: ' { Panel } ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r2',
-							text: 'from',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r3',
-							text: ' ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r4',
-							text: "'./panel.tsrx'",
-							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
-						},
-						{
-							id: 'r5',
-							text: ';',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-					],
-				},
-				{
-					id: 'l3',
-					runs: [],
-				},
-				{
-					id: 'l4',
-					runs: [
-						{
-							id: 'r0',
-							text: 'export',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r1',
-							text: ' ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r2',
-							text: 'function',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r3',
-							text: ' ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r4',
-							text: 'Tabs',
-							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-						},
-						{
-							id: 'r5',
-							text: '() ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r6',
-							text: '@{',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-					],
-				},
-				{
-					id: 'l5',
-					runs: [
-						{
-							id: 'r0',
-							text: '\t<',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r1',
-							text: 'div',
-							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
-						},
-						{
-							id: 'r2',
-							text: '><',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r3',
-							text: 'button',
-							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
-						},
-						{
-							id: 'r4',
-							text: ' ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r5',
-							text: 'onClick',
-							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-						},
-						{
-							id: 'r6',
-							text: '=',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r7',
-							text: '{() ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r8',
-							text: '=>',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r9',
-							text: ' (tabs.open ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r10',
-							text: '=',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r11',
-							text: ' tabs.open ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r12',
-							text: '+',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-						{
-							id: 'r13',
-							text: ' ',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r14',
-							text: '1',
-							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
-						},
-						{
-							id: 'r15',
-							text: ')}>Next</',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r16',
-							text: 'button',
-							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
-						},
-						{
-							id: 'r17',
-							text: '><',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r18',
-							text: 'Panel',
-							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
-						},
-						{
-							id: 'r19',
-							text: ' /></',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-						{
-							id: 'r20',
-							text: 'div',
-							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
-						},
-						{
-							id: 'r21',
-							text: '>',
-							style: 'color:var(--ink);--shiki-dark:var(--ink)',
-						},
-					],
-				},
-				{
-					id: 'l6',
-					runs: [
-						{
-							id: 'r0',
-							text: '}',
-							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-						},
-					],
-				},
-			],
+			before: [],
 		},
 		sources: [
 			{
