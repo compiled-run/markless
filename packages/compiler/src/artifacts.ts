@@ -665,6 +665,9 @@ export type ModuleGraphInterfaceSharedDefinition = {
 	readonly methodStateWrites?: ReadonlyArray<SemanticStateWrite>;
 	/** True when no component of the declaring module uses the definition. */
 	readonly unusedInDeclaringModule?: true;
+	/** The instances this definition's factory resolves, and the definitions they name, so an importer reads through them. */
+	readonly composedInstances?: ReadonlyArray<SemanticSharedInstance>;
+	readonly composedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 };
 
 export type ModuleGraphInterfaceArtifact = {
@@ -1061,6 +1064,8 @@ export type SemanticSharedInstance = {
 	// The component whose body resolved the definition; subtree scope needs it to
 	// decide which composed instances belong to one rendered widget.
 	readonly componentName?: string;
+	/** The definition whose factory resolved this one; only that factory's own expressions read through it. */
+	readonly composedBy?: string;
 	readonly source: string;
 	readonly sourceSpan?: SourceSpan;
 };

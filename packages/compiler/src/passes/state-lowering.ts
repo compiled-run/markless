@@ -693,9 +693,13 @@ function resolveStateGraphPath(
 ): ResolvedStateGraphPath | null {
 	const direct = resolveGraphPath(source, lookup.bindings, lookup.aliases);
 	if (direct) return direct;
-	if (sharedDefinitionId) return null;
 
-	return resolveSharedInstanceGraphPath(source, input.semanticGraph, componentName);
+	return resolveSharedInstanceGraphPath(
+		source,
+		input.semanticGraph,
+		componentName,
+		sharedDefinitionId,
+	);
 }
 
 export function staticTemplateReadDiagnostic(
