@@ -697,6 +697,58 @@ or in a component body; both follow the same contract.
   sets the `<html>` data attribute, so the first paint and everything derived
   from the value are right with no runtime start. A component with storage
   cells always renders through the full runtime, which saves its writes.
+- **Only a page that reaches a storage cell downloads the storage code.** The
+  code that saves and restores values loads through a loader that only a
+  compiled module whose tree declares or reads a storage cell installs, so a
+  page without one neither preloads nor fetches it.
+
+#### Open tabs follow each other
+
+A write to a storage cell in one tab shows in every other open tab of the
+same origin and browser profile, in every spot that depends on the cell
+(text, attributes, classes, styles, computeds, `@if`/`@switch`/`@for`, child
+props, spots in other modules), with nothing written by the author.
+
+- **The saved value is what `localStorage` holds.** When writes from two tabs
+  cross, the one the browser applies to `localStorage` last wins, in every tab.
+  A tab that hears of a change (the platform `storage` event, which fires only
+  in other tabs) reads the key back from `localStorage` instead of trusting
+  the event's value, adopts it, and rewrites the cookie from it. Adopting never
+  changes `localStorage` (it writes back the value already there, which the
+  platform ignores), so tabs cannot echo or ping-pong, and the tab that wrote
+  never reacts to its own write. Once the writes stop, every tab, the cookie
+  and `localStorage` hold the same value. Removing a key from `localStorage`
+  by hand (or clearing it) is not a change: open tabs keep their value and
+  the next write saves it again.
+- **A tab not yet running its runtime** (a prerendered page nobody has
+  touched) listens from its startup script. On a change to a key it follows,
+  it stores the value read back in the storage slot and, when visible, starts
+  its runtime at once (not at idle), which renders from the slot. Until a
+  per-spot update plan exists for a page, this start is how a visible dormant
+  tab shows the value.
+- **Hidden tabs run nothing.** A change that reaches a hidden tab only notes
+  that it is stale; it reads the saved value once, and updates, when it
+  becomes visible. A page restored from the back/forward cache reads it once
+  too.
+- **Typing is never overwritten.** While this tab's document has focus and a
+  text field (`<input>` that takes text, `<textarea>`, or a contenteditable
+  element) is focused, a change from another tab waits; when focus leaves the
+  field the tab reads the saved value once. Whatever the user typed meanwhile
+  was saved by their own writes, so it is that value unless another tab wrote
+  later.
+- **There is no opt-out.** Every `storage()` value follows other tabs.
+  `storage()` takes a key and a fallback or only a fallback; a third argument
+  is a build error (`MARKLESS_STORAGE_EXTRA_ARGUMENT`). The typing rule above is
+  what makes following safe for a value the reader is editing.
+- **Where tabs cannot share, nothing changes.** Without `localStorage`
+  (blocked, private modes that give each tab its own storage, partitioned
+  third-party frames) no tab is told of a change and none throws; a value
+  saved only in the cookie reaches another tab when that tab reloads.
+- **Native has no tabs.** Nothing about following tabs is emitted for iOS and
+  Android.
+- **Cost.** Only pages that render a storage cell carry the listener in their
+  startup script, and only those pages download the storage code that holds
+  the runtime listener.
 
 ### Shared state — `shared()`
 

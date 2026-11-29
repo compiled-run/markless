@@ -18448,6 +18448,67 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_STORAGE_EXTRA_ARGUMENT',
+		title: 'storage() gets a third argument',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: 'storage() gets more than a key and a fallback.',
+		printed: [
+			'MARKLESS_STORAGE_EXTRA_ARGUMENT: storage() takes a key and a fallback, or only a fallback; this call passes a third argument.',
+			"A saved value always follows the reader's other open tabs and takes no options, so a third argument would be silently ignored.",
+			"Remove the third argument: `storage('theme', 'light')`.",
+			'https://markless.dev/errors/MARKLESS_STORAGE_EXTRA_ARGUMENT',
+		],
+		structured: true,
+		why: "A saved value always follows the reader's other open tabs and takes no options, so a third argument would be silently ignored.",
+		suggestion: "Remove the third argument: `storage('theme', 'light')`.",
+		guide: {
+			summary: 'storage() gets more than a key and a fallback.',
+			what: [
+				{
+					id: 's0',
+					text: 'A ',
+				},
+				{
+					id: 's1',
+					text: 'storage()',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' value takes a key and a fallback, or only a fallback. It has no options: it always follows your other open tabs of the site.',
+				},
+			],
+			how: [
+				{
+					id: 's0',
+					text: 'Remove the third argument, like ',
+				},
+				{
+					id: 's1',
+					text: "storage('theme', 'light')",
+					code: true,
+				},
+				{
+					id: 's2',
+					text: '.',
+				},
+			],
+			example: [],
+			before: [],
+		},
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED',
 		title: 'A saved value shows late on a prerendered page',
 		area: 'state',

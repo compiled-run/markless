@@ -100,9 +100,9 @@ function plan(html: string): unknown[] | undefined {
 	return JSON.parse(html.slice(start, html.indexOf(')</script>', start)));
 }
 
-const storageWake = '("tsrx.storage/1",[["mode","day"]]';
-// A filled-in page keeps the wake only for when a navigation brings it in unfilled.
-const painted = 'document.currentScript.__mPainted||';
+const storageWake = '("tsrx.storage/1",[["mode","day","mode"]]';
+// A filled-in page corrects saved values only when a navigation brings it in unfilled: the wake reads the head script's flag.
+const painted = ',"__mPainted");';
 
 test('each kind of spot becomes data the head script fills in, and the page wakes only when it was not filled in', async () => {
 	const text = await render('/text.tsrx', true);

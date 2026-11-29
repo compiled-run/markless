@@ -474,3 +474,15 @@ test('render body lowering treats storage metadata as a state initializer', () =
 		'\treturn root;',
 	]);
 });
+
+test('storage refuses a third argument instead of ignoring it', async () => {
+	const graph = await buildSemanticGraph({
+		filename: 'src/settings.tsrx',
+		source: "import { storage } from '@markless/core';\nconst theme = storage('theme-mode', 'light', { tabs: 'own' });",
+	});
+
+	expect(graph.graphBindings).toEqual([]);
+	expect(graph.diagnostics).toEqual([
+		expect.objectContaining({ code: 'MARKLESS_STORAGE_EXTRA_ARGUMENT', severity: 'error' }),
+	]);
+});
