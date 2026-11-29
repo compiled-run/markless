@@ -80,6 +80,7 @@ each('a failed link in a chain shows the chain as it last settled, its @catch af
 	await expect.poll(() => text(container, '[data-failed]'), poll).toBe('no route');
 	await expect.poll(() => container.querySelectorAll('[aria-busy="true"]').length, poll).toBe(0);
 	expect(chainShows(container)).toEqual(['north-depot', 'north-depot-route', 'north-depot-route-eta']);
+	expect(text(container, '[data-depot-name]'), 'a sync computed over a link is not matched').toBe('SOUTH-DEPOT');
 	expect(asked.slice(before)).toEqual(['depot:south', 'route:south-depot']);
 	const settledFrames = stop().shown.filter((frame) => frame.startsWith(' | '));
 	expect(settledFrames, 'frames with nothing busy').toEqual([' | north-depot | north-depot-route | north-depot-route-eta']);

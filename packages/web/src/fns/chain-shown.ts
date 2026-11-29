@@ -22,8 +22,8 @@ export function keepChainMatched(
 	releases: Array<() => void>,
 ): void {
 	if (!boundary.showsChain) return;
-	const ids = boundary.asyncReads.map((read) => read.graphNodeId);
 	const plane = input.graph.asyncPlane?.();
+	const ids = boundary.asyncReads.flatMap((read) => (plane?.nodes.has(read.graphNodeId) ? [read.graphNodeId] : []));
 	const above = new Map<string, string[]>();
 	for (const id of ids) {
 		const inputs = (plane?.withInputs([id]) ?? []).flatMap((node) =>
