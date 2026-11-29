@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { collectTsrxModuleDiagnostics } from '../src/index.ts';
+import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support.ts';
 
 // A shared() factory that calls another definition reads and writes through that instance.
@@ -183,4 +183,51 @@ export default function Home() @{
 	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
 	expect(handler?.source).toContain("account.signIn('handed')");
 	expect(handler?.source).not.toContain('shared:src/account.tsrx#accountState/state:user');
+});
+
+test('a method calling a composed method that awaits a dispatch is awaited where it is called', async () => {
+	const compiled = await compileTsrxModule({
+		filename: 'src/box.tsrx',
+		symbols: [],
+		source: `import { shared, state } from '@markless/core';
+export const boxState = shared(
+	() => {
+		const box = state({ checked: false });
+		return {
+			...box,
+			onChange: undefined as ((next: boolean) => void) | undefined,
+			toggle() {
+				const next = box.checked === true ? false : true;
+				box.checked = next;
+				box.onChange?.(next);
+			},
+		};
+	},
+	{ scope: 'subtree' },
+);
+export const panelState = shared(() => {
+	const box = boxState();
+	const panel = state({ flips: 0 });
+	return { ...panel, flip() { box.toggle(); panel.flips = panel.flips + 1; } };
+}, { scope: 'subtree' });
+
+export function BoxRoot({ checked = false, onChange, children }) @{
+	const box = boxState();
+	box.onChange = onChange;
+	box.checked = checked;
+	<div ui-checked={box.checked}>{children}</div>
+}
+
+export function PanelTrigger({ children }) @{
+	const panel = panelState();
+	<button onClick={() => panel.flip()}>{children}</button>
+}`,
+	});
+	expect(errors(compiled)).toEqual([]);
+	const handler = compiled.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
+	const flip = handler.indexOf('await (async () => {');
+	const toggle = handler.indexOf('await (async () => {', flip + 1);
+	expect(flip).toBeGreaterThan(-1);
+	expect(toggle).toBeGreaterThan(flip);
+	expect(handler.indexOf('state:panel')).toBeGreaterThan(handler.indexOf('slot:onChange'));
 });
