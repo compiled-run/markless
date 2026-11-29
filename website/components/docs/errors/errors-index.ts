@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 352,
+	total: 353,
 	guided: 63,
 	groups: [
 		{
@@ -1635,6 +1635,14 @@ export const errorIndex: ErrorIndex = {
 			icon: 'gear',
 			blurb: 'Markless checking itself. If you see one, it is a Markless bug: please open an issue.',
 			codes: [
+				{
+					code: 'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER',
+					title: '"<name>" from a .tsrx file is used in browser code',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: '"<name>" from a .tsrx file is used in browser code markless_tsrx_export_not_in_browser "<name>" from a .tsrx file is used in browser code: a markless build error.',
+				},
 				{
 					code: 'MARKLESS_CATCH_RESET_GRAPH_MISSING',
 					title: 'A @catch reset has no graph to re-run values in',

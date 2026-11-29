@@ -20138,6 +20138,32 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER',
+		title: '"<name>" from a .tsrx file is used in browser code',
+		area: 'internal',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: '"<name>" from a .tsrx file is used in browser code: a Markless build error.',
+		printed: [
+			'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER: The <kind> module for <symbolId> imports "<localName>" from <source>. A .tsrx file\'s browser build carries only its components and shared() definitions, so "<name>" is not there and the browser module could not load.',
+			'Markless compiles a .tsrx file into render and resume code for its components; its other exports exist only where the server renders. Browser code that imports one would fail to bundle with a missing export.',
+			'Move "<name>" into a .ts file, for example <source>, and import it from there in both files.',
+			'https://markless.dev/errors/MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER',
+		],
+		structured: true,
+		why: 'Markless compiles a .tsrx file into render and resume code for its components; its other exports exist only where the server renders. Browser code that imports one would fail to bundle with a missing export.',
+		suggestion:
+			'Move "<name>" into a .ts file, for example <source>, and import it from there in both files.',
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/symbol-modules.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_TYPE_STRIP_FAILED',
 		title: 'TypeScript syntax could not be removed',
 		area: 'build',
