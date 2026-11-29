@@ -423,7 +423,8 @@ across all three cases:
   showed every link settled, so no new answer sits beside an old one from the
   same chain. The new answers show once the failed link is asked again (a
   reset or a new key). Not covered: a sync computed or template expression
-  over a link (only a binding that reads the link itself is matched), two
+  over a link and a keyed list of a link's rows (only a text or attribute
+  binding that reads the link itself is matched), two
   values in one block that share a key input without one reading the other,
   the same link shown in another block, and a block inside an MDX page's
   island (its route installs the async planes from the state alone).
