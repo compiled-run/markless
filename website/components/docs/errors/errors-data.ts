@@ -2162,9 +2162,9 @@ export const errorEntries: readonly ErrorEntry[] = [
 		area: 'components',
 		packageName: '@markless/compiler',
 		stage: 'compile',
-		severity: 'warning',
+		severity: 'error-or-warning',
 		description:
-			'This <label> renders <shown> in the browser when it changes: a Markless build warning.',
+			'This <label> renders <shown> in the browser when it changes: a Markless build error.',
 		printed: [
 			"MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER: when <testSource> changes, the browser renders this <label>'s content by running <shown>, instead of rebuilding it from compiled markup. Each time the content appears, <shown> starts fresh: anything it kept from the last time it was shown is gone.",
 			'A flip rebuilds plain markup and value reads without running anything. Content that only running a component can produce is rendered in the browser the way the server rendered it, which loads that component and its records on the first flip.',
@@ -20146,7 +20146,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 		severity: 'error',
 		description: '"<name>" from a .tsrx file is used in browser code: a Markless build error.',
 		printed: [
-			'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER: The <kind> module for <symbolId> imports "<localName>" from <source>. A .tsrx file\'s browser build carries only its components and shared() definitions, so "<name>" is not there and the browser module could not load.',
+			'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER: <where> imports "<localName>" from <source>. A .tsrx file\'s browser build carries only its components and shared() definitions, so "<name>" is not there and the browser module could not load.',
 			'Markless compiles a .tsrx file into render and resume code for its components; its other exports exist only where the server renders. Browser code that imports one would fail to bundle with a missing export.',
 			'Move "<name>" into a .ts file, for example <source>, and import it from there in both files.',
 			'https://markless.dev/errors/MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER',
@@ -20158,7 +20158,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 		sources: [
 			{
 				id: 'f0',
-				file: 'packages/compiler/src/passes/symbol-modules.ts',
+				file: 'packages/compiler/src/passes/tsrx-browser-imports.ts',
 			},
 		],
 		moreSources: 0,

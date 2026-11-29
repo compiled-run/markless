@@ -55,12 +55,12 @@ export default function Home() @{
 	).toEqual([]);
 });
 
-test('a value import used only while rendering is not refused', async () => {
-	expect(
-		await compilePage(`import { LABEL } from './lib.tsrx';
+test('a value read in markup is refused too, since the browser render reads it', async () => {
+	const errors = await compilePage(`import { LABEL } from './lib.tsrx';
 export default function Home() @{
 	<p>{LABEL}</p>
 }
-`),
-	).toEqual([]);
+`);
+	expect(errors.map((item) => item.code)).toEqual(['MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER']);
+	expect(errors[0]?.message).toContain('"LABEL"');
 });

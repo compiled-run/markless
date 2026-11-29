@@ -2,7 +2,11 @@ import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
-import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
+import type {
+	PublicRenderModuleInput,
+	SemanticMarkupResidue,
+	SemanticModuleImport,
+} from '../../artifacts.ts';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { sharedInstanceVisibleFrom } from '../semantic-graph/collect-shared.ts';
@@ -934,6 +938,8 @@ export function emitClientResidueReaderPrelude(
 ): {
 	readonly imports: ReadonlyArray<{ readonly source: string; readonly line: string }>;
 	readonly declarations: ReadonlyArray<string>;
+	/** The authored imports those lines bind, for checks over what the browser module carries. */
+	readonly importedBindings: ReadonlyArray<SemanticModuleImport>;
 } {
 	const componentAsts = componentAstsForResidueReaders(
 		input.source.source,
@@ -960,6 +966,7 @@ export function emitClientResidueReaderPrelude(
 	).filter((moduleImport) => moduleImport.source !== '@markless/core');
 	const kept: string[] = [];
 	const keptImports: Array<{ readonly source: string; readonly line: string }> = [];
+	const importedBindings: SemanticModuleImport[] = [];
 	const dependencies: ReturnType<typeof readDependencies>[] = [];
 	const reads = (name: string) =>
 		componentReads.some((read) => read(name)) ||
@@ -979,12 +986,14 @@ export function emitClientResidueReaderPrelude(
 			if (keptImports.some((entry) => entry.line === line) || !reads(moduleImport.localName))
 				continue;
 			keptImports.push({ source: moduleImport.source, line });
+			importedBindings.push(moduleImport);
 			changed = true;
 		}
 	}
 	// Kept in source order: a declaration found through a later one still has to run before it.
 	return {
 		imports: keptImports,
+		importedBindings,
 		declarations: declarations.flatMap((declaration) =>
 			kept.includes(declaration.source) ? [declaration.source] : [],
 		),
