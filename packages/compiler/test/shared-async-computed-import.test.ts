@@ -114,3 +114,27 @@ export const accountState = shared(() => {
 		'import { loadAccountName } from "./load-account.ts";',
 	);
 });
+
+test('a @try reading the definition directly by name settles on the same runner', async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/load-account.ts', source: helper, importSource: './load-account.ts' },
+		{ filename: 'src/account.tsrx', source: account(), importSource: './account.tsrx' },
+		{
+			filename: 'src/page.tsrx',
+			source: `import { accountState } from './account.tsrx';
+export default function Home() @{
+	<main>
+		@try {
+			<p>{accountState.name}</p>
+		} @pending {
+			<p>loading</p>
+		}
+	</main>
+}
+`,
+		},
+	]);
+	const compiled = results.at(-1)!;
+	expect(errors(compiled)).toEqual([]);
+	expect(runner(compiled)).toContain('import { loadAccountName } from "./load-account.ts";');
+});
