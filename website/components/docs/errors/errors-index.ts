@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 347,
+	total: 350,
 	guided: 61,
 	groups: [
 		{
@@ -298,6 +298,30 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'a shared() uses a name markless reserves markless_shared_export_name_reserved a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',
+					title: 'A shared() value is hidden by a local of the same name',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value is hidden by a local of the same name markless_shared_reference_shadowed a shared() value is hidden by a local of the same name: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT',
+					title: 'A shared() value is read outside a component',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value is read outside a component markless_shared_reference_outside_component a shared() value is read outside a component: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_NAMESPACE_REFERENCE',
+					title: 'A shared() value read through a namespace import',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value read through a namespace import markless_shared_namespace_reference a shared() value read through a namespace import: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
