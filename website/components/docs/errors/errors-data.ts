@@ -66,7 +66,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -129,7 +128,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -202,7 +200,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -223,7 +220,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-commit-arm.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-commit-arm.ts',
 			},
 		],
 		moreSources: 0,
@@ -244,7 +240,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-commit-arm.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-commit-arm.ts',
 			},
 		],
 		moreSources: 0,
@@ -270,7 +265,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/delegate-children.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/delegate-children.ts',
 			},
 		],
 		moreSources: 0,
@@ -296,7 +290,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/delegate-children.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/delegate-children.ts',
 			},
 		],
 		moreSources: 0,
@@ -550,7 +543,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -577,12 +569,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/compile-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/compile-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -619,7 +609,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -855,7 +844,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -882,12 +870,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/compile-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/compile-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -1185,7 +1171,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1204,7 +1189,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/payload-graph-construct.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/payload-graph-construct.ts',
 			},
 		],
 		moreSources: 0,
@@ -1434,7 +1418,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1473,7 +1456,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1492,7 +1474,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-async-wiring.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-async-wiring.ts',
 			},
 		],
 		moreSources: 0,
@@ -1511,7 +1492,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-async-wiring.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-async-wiring.ts',
 			},
 		],
 		moreSources: 0,
@@ -1538,7 +1518,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1743,7 +1722,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1768,7 +1746,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1797,7 +1774,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1824,7 +1800,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -1850,7 +1825,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -2158,7 +2132,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/compile-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/compile-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -2179,7 +2152,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-branches.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-branches.ts',
 			},
 		],
 		moreSources: 0,
@@ -2219,7 +2191,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 		],
 		moreSources: 0,
@@ -2258,12 +2229,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/prop-flow.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/prop-flow.ts',
 			},
 		],
 		moreSources: 0,
@@ -2702,12 +2671,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/compile-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/compile-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -2735,7 +2702,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -2762,7 +2728,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -2790,7 +2755,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -2830,7 +2794,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -2852,7 +2815,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/callback-slot.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/callback-slot.ts',
 			},
 		],
 		moreSources: 0,
@@ -2871,7 +2833,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-canonical.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-canonical.ts',
 			},
 		],
 		moreSources: 0,
@@ -2890,7 +2851,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-canonical.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-canonical.ts',
 			},
 		],
 		moreSources: 0,
@@ -2917,7 +2877,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/module-link.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/module-link.ts',
 			},
 		],
 		moreSources: 0,
@@ -3185,7 +3144,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -3204,7 +3162,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-resolver-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-resolver-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -3231,7 +3188,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -3265,7 +3221,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -3286,7 +3241,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/catch-reset.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/catch-reset.ts',
 			},
 		],
 		moreSources: 0,
@@ -3314,7 +3268,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -3335,7 +3288,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/resolve-load.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/resolve-load.ts',
 			},
 		],
 		moreSources: 0,
@@ -3396,7 +3348,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -3417,7 +3368,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/separate-client-build.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/separate-client-build.ts',
 			},
 		],
 		moreSources: 0,
@@ -3438,7 +3388,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/separate-client-build.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/separate-client-build.ts',
 			},
 		],
 		moreSources: 0,
@@ -3459,7 +3408,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/separate-client-build.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/separate-client-build.ts',
 			},
 		],
 		moreSources: 0,
@@ -3504,7 +3452,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/transform.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/transform.ts',
 			},
 		],
 		moreSources: 0,
@@ -3526,7 +3473,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/pass-graph.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/pass-graph.ts',
 			},
 		],
 		moreSources: 0,
@@ -3553,12 +3499,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/module-link.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/module-link.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/link-driver.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/link-driver.ts',
 			},
 		],
 		moreSources: 0,
@@ -3577,7 +3521,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -3978,7 +3921,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/transform-link.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/transform-link.ts',
 			},
 		],
 		moreSources: 0,
@@ -3999,7 +3941,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-to-string.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-to-string.ts',
 			},
 		],
 		moreSources: 0,
@@ -4027,7 +3968,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4054,7 +3994,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4125,7 +4064,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4153,7 +4091,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4180,7 +4117,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4201,7 +4137,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/composition.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/composition.ts',
 			},
 		],
 		moreSources: 0,
@@ -4222,7 +4157,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/protocol-state.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/protocol-state.ts',
 			},
 		],
 		moreSources: 0,
@@ -4241,12 +4175,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/composition.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/composition.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/fns/ssr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/ssr.ts',
 			},
 		],
 		moreSources: 0,
@@ -4299,7 +4231,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4370,12 +4301,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/derive-set.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/derive-set.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/foreign-scope.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/foreign-scope.ts',
 			},
 		],
 		moreSources: 0,
@@ -4403,7 +4332,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4430,7 +4358,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -4449,7 +4376,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-csr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-csr.ts',
 			},
 		],
 		moreSources: 0,
@@ -4468,7 +4394,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-csr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-csr.ts',
 			},
 		],
 		moreSources: 0,
@@ -4490,7 +4415,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-csr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-csr.ts',
 			},
 		],
 		moreSources: 0,
@@ -4509,7 +4433,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-csr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-csr.ts',
 			},
 		],
 		moreSources: 0,
@@ -4528,7 +4451,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -4555,7 +4477,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4576,7 +4497,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/index.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/index.ts',
 			},
 		],
 		moreSources: 0,
@@ -4597,7 +4517,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/debug-channel.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/debug-channel.ts',
 			},
 		],
 		moreSources: 0,
@@ -4618,7 +4537,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-runtime.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-runtime.ts',
 			},
 		],
 		moreSources: 0,
@@ -4637,7 +4555,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/ssr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/ssr.ts',
 			},
 		],
 		moreSources: 0,
@@ -4664,7 +4581,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/delegate-children.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/delegate-children.ts',
 			},
 		],
 		moreSources: 0,
@@ -4685,7 +4601,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/packing-option.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/packing-option.ts',
 			},
 		],
 		moreSources: 0,
@@ -4713,7 +4628,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -4734,7 +4648,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/index.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/index.ts',
 			},
 		],
 		moreSources: 0,
@@ -4753,7 +4666,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/environment.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/environment.ts',
 			},
 		],
 		moreSources: 0,
@@ -4772,7 +4684,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/dev-prerender.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/dev-prerender.ts',
 			},
 		],
 		moreSources: 0,
@@ -4791,12 +4702,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/dev-error/index.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/dev-error/index.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/dev-error/client-asset.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/dev-error/client-asset.ts',
 			},
 		],
 		moreSources: 0,
@@ -4822,7 +4731,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/mobile/src/permissions.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/mobile/src/permissions.ts',
 			},
 		],
 		moreSources: 0,
@@ -4849,7 +4757,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/device-target.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/device-target.ts',
 			},
 		],
 		moreSources: 0,
@@ -4941,7 +4848,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/direct-eval.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/direct-eval.ts',
 			},
 		],
 		moreSources: 0,
@@ -4960,12 +4866,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/html.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/html.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -4992,7 +4896,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5018,7 +4921,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5048,7 +4950,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5074,7 +4975,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5102,7 +5002,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5130,7 +5029,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5157,7 +5055,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5185,7 +5082,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5206,7 +5102,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/inline/resume-errors.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/inline/resume-errors.ts',
 			},
 		],
 		moreSources: 0,
@@ -5232,7 +5127,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5260,7 +5154,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5288,7 +5181,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5350,7 +5242,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5525,7 +5416,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5564,7 +5454,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5583,7 +5472,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/residue-reader.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/residue-reader.ts',
 			},
 		],
 		moreSources: 0,
@@ -5610,7 +5498,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5945,12 +5832,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/element-only-attributes.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/element-only-attributes.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/router/src/vite/anchor-transform.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/anchor-transform.ts',
 			},
 		],
 		moreSources: 0,
@@ -5977,7 +5862,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/element-address-diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/element-address-diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -5996,7 +5880,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/emit-codegen.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/emit-codegen.ts',
 			},
 		],
 		moreSources: 0,
@@ -6015,7 +5898,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/emit-codegen.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/emit-codegen.ts',
 			},
 		],
 		moreSources: 0,
@@ -6034,7 +5916,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/emit-codegen.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/emit-codegen.ts',
 			},
 		],
 		moreSources: 0,
@@ -6053,7 +5934,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/emit-codegen.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/emit-codegen.ts',
 			},
 		],
 		moreSources: 0,
@@ -6074,7 +5954,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/resume-events.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-events.ts',
 			},
 		],
 		moreSources: 0,
@@ -6162,7 +6041,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -6490,7 +6368,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/collect-elements.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/collect-elements.ts',
 			},
 		],
 		moreSources: 0,
@@ -6516,7 +6393,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -6858,7 +6734,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -6944,7 +6819,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/core/src/framework-api.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/core/src/framework-api.ts',
 			},
 		],
 		moreSources: 0,
@@ -7224,7 +7098,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -7983,7 +7856,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -8211,7 +8083,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -8664,7 +8535,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -8719,7 +8589,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -8971,7 +8840,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -8998,7 +8866,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/module-link.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/module-link.ts',
 			},
 		],
 		moreSources: 0,
@@ -9019,7 +8886,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/transform-link.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/transform-link.ts',
 			},
 		],
 		moreSources: 0,
@@ -9038,7 +8904,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/inline-resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/inline-resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -9057,7 +8922,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/inline/resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/inline/resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -9076,7 +8940,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/inline-resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/inline-resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -9095,7 +8958,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/inline-resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/inline-resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -9114,7 +8976,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/inline/resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/inline/resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -9133,7 +8994,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/inline-resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/inline-resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -9154,7 +9014,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/index.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/index.ts',
 			},
 		],
 		moreSources: 0,
@@ -9181,7 +9040,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -9217,12 +9075,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/prop-flow.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/prop-flow.ts',
 			},
 		],
 		moreSources: 0,
@@ -9249,7 +9105,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -9280,7 +9135,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -9307,7 +9161,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -9326,12 +9179,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/event-only-lean/row.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/event-only-lean/row.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/event-only-lean/scalar-core.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/event-only-lean/scalar-core.ts',
 			},
 		],
 		moreSources: 0,
@@ -9352,7 +9203,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/payload-document-common.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/payload-document-common.ts',
 			},
 		],
 		moreSources: 0,
@@ -9371,7 +9221,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/mdx-route.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/mdx-route.ts',
 			},
 		],
 		moreSources: 0,
@@ -9390,7 +9239,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/mdx-route.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/mdx-route.ts',
 			},
 		],
 		moreSources: 0,
@@ -9418,7 +9266,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 		],
 		moreSources: 0,
@@ -9454,7 +9301,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9490,7 +9336,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9513,7 +9358,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9536,7 +9380,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9573,7 +9416,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9610,7 +9452,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9633,7 +9474,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9657,7 +9497,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9680,7 +9519,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9703,7 +9541,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 		],
 		moreSources: 0,
@@ -9728,12 +9565,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/native-view.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/native-view.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/mobile/src/page-scroll.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/mobile/src/page-scroll.ts',
 			},
 		],
 		moreSources: 0,
@@ -9932,7 +9767,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/vite/browser-node-guard.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/browser-node-guard.ts',
 			},
 		],
 		moreSources: 0,
@@ -9959,7 +9793,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -9986,7 +9819,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10042,7 +9874,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/compile-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/compile-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -10069,32 +9900,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/protocol-client.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/protocol-client.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/serializer/src/protocol-validation.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/protocol-validation.ts',
 			},
 			{
 				id: 'f2',
 				file: 'packages/web/src/event-only-lean/lean-shared.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/event-only-lean/lean-shared.ts',
 			},
 			{
 				id: 'f3',
 				file: 'packages/web/src/event-only-lean/scalar-core.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/event-only-lean/scalar-core.ts',
 			},
 			{
 				id: 'f4',
 				file: 'packages/web/src/payload-document-common.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/payload-document-common.ts',
 			},
 			{
 				id: 'f5',
 				file: 'packages/web/src/fns/scalar-specialized.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/scalar-specialized.ts',
 			},
 		],
 		moreSources: 0,
@@ -10113,7 +9938,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 		],
 		moreSources: 0,
@@ -10132,12 +9956,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/branch-arm.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/branch-arm.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 		],
 		moreSources: 0,
@@ -10156,7 +9978,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 		],
 		moreSources: 0,
@@ -10175,12 +9996,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/prerender/row-component-render.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/row-component-render.ts',
 			},
 		],
 		moreSources: 0,
@@ -10199,12 +10018,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/build/prerender.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/build/prerender.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/vite/dev-prerender.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/dev-prerender.ts',
 			},
 		],
 		moreSources: 0,
@@ -10223,12 +10040,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/prerender/row-component-render.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/row-component-render.ts',
 			},
 		],
 		moreSources: 0,
@@ -10247,7 +10062,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 		],
 		moreSources: 0,
@@ -10266,12 +10080,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/shared-seed.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/shared-seed.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 		],
 		moreSources: 0,
@@ -10290,12 +10102,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/build/prerender.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/build/prerender.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/vite/dev-prerender.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/vite/dev-prerender.ts',
 			},
 		],
 		moreSources: 0,
@@ -10314,7 +10124,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/inline-resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/inline-resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -10333,7 +10142,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/inline-resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/inline-resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -10354,7 +10162,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 		],
 		moreSources: 0,
@@ -10375,7 +10182,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -10394,12 +10200,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/prerender/row-component-render.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/row-component-render.ts',
 			},
 		],
 		moreSources: 0,
@@ -10420,7 +10224,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/transform.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/transform.ts',
 			},
 		],
 		moreSources: 0,
@@ -10439,17 +10242,14 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/prerender/row-component-render.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/row-component-render.ts',
 			},
 			{
 				id: 'f2',
 				file: 'packages/compiler/src/passes/public-render/residue-reader.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/residue-reader.ts',
 			},
 		],
 		moreSources: 0,
@@ -10476,7 +10276,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/claim-manifest.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/claim-manifest.ts',
 			},
 		],
 		moreSources: 0,
@@ -10495,7 +10294,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/transform-emit.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/transform-emit.ts',
 			},
 		],
 		moreSources: 0,
@@ -10522,7 +10320,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10541,7 +10338,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/projection-arms.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/projection-arms.ts',
 			},
 		],
 		moreSources: 0,
@@ -10562,12 +10358,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/projection-arms.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/projection-arms.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -10588,7 +10382,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -10614,12 +10407,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/protocol-client.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/protocol-client.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/serializer/src/protocol-validation.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/protocol-validation.ts',
 			},
 		],
 		moreSources: 0,
@@ -10644,7 +10435,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10683,7 +10473,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10708,7 +10497,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10733,7 +10521,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10754,7 +10541,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/transform.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/transform.ts',
 			},
 		],
 		moreSources: 0,
@@ -10782,7 +10568,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/render-data/manifest.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/render-data/manifest.ts',
 			},
 		],
 		moreSources: 0,
@@ -10803,7 +10588,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/resolve-load.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/resolve-load.ts',
 			},
 		],
 		moreSources: 0,
@@ -10831,7 +10615,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10859,12 +10642,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/collect-repeat.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/collect-repeat.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -10885,7 +10666,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -10906,7 +10686,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -10927,7 +10706,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/empty-arm-slots.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/empty-arm-slots.ts',
 			},
 		],
 		moreSources: 0,
@@ -10948,7 +10726,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -10975,7 +10752,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -11016,22 +10792,18 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/direct.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/direct.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/fns/repeats.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/repeats.ts',
 			},
 			{
 				id: 'f2',
 				file: 'packages/web/src/repeat-runtime.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/repeat-runtime.ts',
 			},
 			{
 				id: 'f3',
 				file: 'packages/web/src/resume-keyed-repeats.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-keyed-repeats.ts',
 			},
 		],
 		moreSources: 0,
@@ -11255,7 +11027,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -11668,7 +11439,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -11695,7 +11465,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -11716,7 +11485,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11737,7 +11505,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11758,7 +11525,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11779,7 +11545,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11800,7 +11565,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11821,7 +11585,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11842,7 +11605,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11863,7 +11625,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11884,7 +11645,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-component-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-component-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11909,7 +11669,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -11928,12 +11687,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-branch-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-branch-mint.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/fns/row-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11954,7 +11711,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-mint.ts',
 			},
 		],
 		moreSources: 0,
@@ -11973,12 +11729,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-slot-mint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-slot-mint.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/resume-keyed-repeats.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-keyed-repeats.ts',
 			},
 		],
 		moreSources: 0,
@@ -12006,7 +11760,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -12032,7 +11785,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/claim-manifest.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/claim-manifest.ts',
 			},
 		],
 		moreSources: 0,
@@ -12053,7 +11805,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/resolve-load.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/resolve-load.ts',
 			},
 		],
 		moreSources: 0,
@@ -12079,7 +11830,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/payload-resume-registry.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/payload-resume-registry.ts',
 			},
 		],
 		moreSources: 0,
@@ -12098,7 +11848,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -12119,12 +11868,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/locator-miss.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/locator-miss.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/inline/resume-errors.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/inline/resume-errors.ts',
 			},
 		],
 		moreSources: 0,
@@ -12145,32 +11892,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/locator-miss.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/locator-miss.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/inline/resume-errors.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/inline/resume-errors.ts',
 			},
 			{
 				id: 'f2',
 				file: 'packages/web/src/resume-arm-records.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-arm-records.ts',
 			},
 			{
 				id: 'f3',
 				file: 'packages/web/src/resume-async-boundaries.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-async-boundaries.ts',
 			},
 			{
 				id: 'f4',
 				file: 'packages/web/src/resume-branches.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-branches.ts',
 			},
 			{
 				id: 'f5',
 				file: 'packages/web/src/resume-commit-arm.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/resume-commit-arm.ts',
 			},
 		],
 		moreSources: 1,
@@ -12189,12 +11930,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/resume-record-delta.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/resume-record-delta.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/serializer/src/resume-record-merge.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/resume-record-merge.ts',
 			},
 		],
 		moreSources: 0,
@@ -12213,7 +11952,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-to-string.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-to-string.ts',
 			},
 		],
 		moreSources: 0,
@@ -12232,7 +11970,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/resume-record-delta.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/resume-record-delta.ts',
 			},
 		],
 		moreSources: 0,
@@ -12253,12 +11990,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/resume-record-delta.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/resume-record-delta.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/serializer/src/resume-record-merge.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/resume-record-merge.ts',
 			},
 		],
 		moreSources: 0,
@@ -12277,7 +12012,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/resume-record-delta.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/resume-record-delta.ts',
 			},
 		],
 		moreSources: 0,
@@ -12305,7 +12039,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -12324,32 +12057,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/roster-position.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/roster-position.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/fns/roster-resume.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/roster-resume.ts',
 			},
 			{
 				id: 'f2',
 				file: 'packages/web/src/prerender/evaluator.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/evaluator.ts',
 			},
 			{
 				id: 'f3',
 				file: 'packages/web/src/prerender/island-roster.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/island-roster.ts',
 			},
 			{
 				id: 'f4',
 				file: 'packages/web/src/prerender/shared-seed-slot.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/prerender/shared-seed-slot.ts',
 			},
 			{
 				id: 'f5',
 				file: 'packages/web/src/render-to-string.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-to-string.ts',
 			},
 		],
 		moreSources: 1,
@@ -12376,7 +12103,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/claim-manifest.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/claim-manifest.ts',
 			},
 		],
 		moreSources: 0,
@@ -12504,7 +12230,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/index.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/index.ts',
 			},
 		],
 		moreSources: 0,
@@ -12525,7 +12250,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/document-handlers.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/document-handlers.ts',
 			},
 		],
 		moreSources: 0,
@@ -12546,7 +12270,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/create-server-entry.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/create-server-entry.ts',
 			},
 		],
 		moreSources: 0,
@@ -12567,7 +12290,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/create-server-entry.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/create-server-entry.ts',
 			},
 		],
 		moreSources: 0,
@@ -12586,7 +12308,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/index.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/index.ts',
 			},
 		],
 		moreSources: 0,
@@ -12605,7 +12326,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/fragment-navigation.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/fragment-navigation.ts',
 			},
 		],
 		moreSources: 0,
@@ -12624,7 +12344,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/fragment-navigation.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/fragment-navigation.ts',
 			},
 		],
 		moreSources: 0,
@@ -12643,7 +12362,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/fragment-navigation.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/fragment-navigation.ts',
 			},
 		],
 		moreSources: 0,
@@ -12664,7 +12382,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/navigate.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/navigate.ts',
 			},
 		],
 		moreSources: 0,
@@ -12685,7 +12402,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/route-renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/route-renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -12741,7 +12457,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/page-http.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/page-http.ts',
 			},
 		],
 		moreSources: 0,
@@ -12762,7 +12477,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/spa-navigation.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/spa-navigation.ts',
 			},
 		],
 		moreSources: 0,
@@ -12799,12 +12513,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/prop-flow.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/prop-flow.ts',
 			},
 		],
 		moreSources: 0,
@@ -12826,7 +12538,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/ssr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/ssr.ts',
 			},
 		],
 		moreSources: 0,
@@ -12853,7 +12564,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -12872,7 +12582,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/row-item-path.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/row-item-path.ts',
 			},
 		],
 		moreSources: 0,
@@ -12900,7 +12609,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -12919,7 +12627,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/runtime-error-reporting.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/runtime-error-reporting.ts',
 			},
 		],
 		moreSources: 0,
@@ -12938,12 +12645,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/event-only-lean/lean-shared.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/event-only-lean/lean-shared.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/event-only-lean/scalar-core.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/event-only-lean/scalar-core.ts',
 			},
 		],
 		moreSources: 0,
@@ -12962,7 +12667,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/router/src/vite/runtime/mdx-scalar.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/router/src/vite/runtime/mdx-scalar.ts',
 			},
 		],
 		moreSources: 0,
@@ -12981,17 +12685,14 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/closure-action.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/closure-action.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/fns/scalar-specialized.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/scalar-specialized.ts',
 			},
 			{
 				id: 'f2',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -13010,7 +12711,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -13029,7 +12729,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -13048,7 +12747,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/write-scalar.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/write-scalar.ts',
 			},
 		],
 		moreSources: 0,
@@ -13067,7 +12765,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/write-scalar.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/write-scalar.ts',
 			},
 		],
 		moreSources: 0,
@@ -13086,7 +12783,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/write-scalar.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/write-scalar.ts',
 			},
 		],
 		moreSources: 0,
@@ -13113,7 +12809,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/seed-children-diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/seed-children-diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -13177,12 +12872,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/serializer/src/protocol-state.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/protocol-state.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/serializer/src/value.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/serializer/src/value.ts',
 			},
 		],
 		moreSources: 0,
@@ -13209,7 +12902,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -13538,7 +13230,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/server-only-props.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/server-only-props.ts',
 			},
 		],
 		moreSources: 0,
@@ -13557,7 +13248,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/settle-kernel.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/settle-kernel.ts',
 			},
 		],
 		moreSources: 0,
@@ -13576,7 +13266,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/settle-plan.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/settle-plan.ts',
 			},
 		],
 		moreSources: 0,
@@ -13595,7 +13284,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/inline/resumer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/inline/resumer.ts',
 			},
 		],
 		moreSources: 0,
@@ -13621,12 +13309,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/compile-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/compile-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -13647,7 +13333,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -13674,7 +13359,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/collect-shared.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/collect-shared.ts',
 			},
 		],
 		moreSources: 0,
@@ -13705,12 +13389,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/foreign-scope.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/foreign-scope.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 		],
 		moreSources: 0,
@@ -13738,7 +13420,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -13757,7 +13438,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/source-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/source-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -13784,7 +13464,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -13866,7 +13545,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -13894,7 +13572,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 		],
 		moreSources: 0,
@@ -13921,7 +13598,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -13949,7 +13625,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 		],
 		moreSources: 0,
@@ -13975,7 +13650,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -14005,7 +13679,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -14361,7 +14034,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -14388,7 +14060,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -14415,7 +14086,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -14442,7 +14112,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -14463,7 +14132,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/shared-instances.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/shared-instances.ts',
 			},
 		],
 		moreSources: 0,
@@ -14490,7 +14158,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/link/claim-manifest.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/link/claim-manifest.ts',
 			},
 		],
 		moreSources: 0,
@@ -14511,7 +14178,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/module-metadata-registry.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/module-metadata-registry.ts',
 			},
 		],
 		moreSources: 0,
@@ -14532,7 +14198,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/module-metadata-registry.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/module-metadata-registry.ts',
 			},
 		],
 		moreSources: 0,
@@ -14570,7 +14235,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -14589,7 +14253,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/ssr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/ssr.ts',
 			},
 		],
 		moreSources: 0,
@@ -14608,7 +14271,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14627,12 +14289,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14651,7 +14311,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -14670,7 +14329,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14689,7 +14347,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -14708,7 +14365,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -14727,7 +14383,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14746,7 +14401,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14765,7 +14419,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14784,7 +14437,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/ssr.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/ssr.ts',
 			},
 		],
 		moreSources: 0,
@@ -14803,7 +14455,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -14822,7 +14473,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -14841,7 +14491,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/ssr-data/renderer.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/ssr-data/renderer.ts',
 			},
 		],
 		moreSources: 0,
@@ -14860,12 +14509,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/render-body.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/render-body.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/public-render/ssr-module.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/ssr-module.ts',
 			},
 		],
 		moreSources: 0,
@@ -14884,7 +14531,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/render-body.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/render-body.ts',
 			},
 		],
 		moreSources: 0,
@@ -14903,7 +14549,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/authored-strip.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/authored-strip.ts',
 			},
 		],
 		moreSources: 0,
@@ -15745,7 +15390,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -15879,7 +15523,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -16018,7 +15661,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -16437,7 +16079,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -16552,7 +16193,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -16579,7 +16219,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -17048,12 +16687,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17080,7 +16717,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17107,7 +16743,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17134,12 +16769,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17166,7 +16799,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -17193,7 +16825,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -17218,7 +16849,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17246,7 +16876,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17623,7 +17252,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -17743,7 +17371,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -17796,7 +17423,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17824,7 +17450,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/capture-analysis.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/capture-analysis.ts',
 			},
 		],
 		moreSources: 0,
@@ -17881,7 +17506,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -17908,7 +17532,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -17935,7 +17558,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -18294,7 +17916,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -18336,7 +17957,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 		],
 		moreSources: 0,
@@ -18398,7 +18018,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -18442,7 +18061,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -18503,7 +18121,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -18597,7 +18214,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/storage-paint.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/storage-paint.ts',
 			},
 		],
 		moreSources: 0,
@@ -18671,7 +18287,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -18692,7 +18307,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/transform.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/transform.ts',
 			},
 		],
 		moreSources: 0,
@@ -18711,7 +18325,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-to-stream.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-to-stream.ts',
 			},
 		],
 		moreSources: 0,
@@ -18733,7 +18346,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-to-stream.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-to-stream.ts',
 			},
 		],
 		moreSources: 0,
@@ -18752,7 +18364,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/render-to-stream.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/render-to-stream.ts',
 			},
 		],
 		moreSources: 0,
@@ -18778,7 +18389,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -18805,7 +18415,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -18833,7 +18442,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/symbol-modules.ts',
 			},
 		],
 		moreSources: 0,
@@ -18852,7 +18460,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/symbol-unknown.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/symbol-unknown.ts',
 			},
 		],
 		moreSources: 0,
@@ -18873,7 +18480,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/hooks/resolve-load.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/hooks/resolve-load.ts',
 			},
 		],
 		moreSources: 0,
@@ -18897,7 +18503,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/collect-sync-policy.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/collect-sync-policy.ts',
 			},
 		],
 		moreSources: 0,
@@ -18923,7 +18528,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/collect-sync-policy.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/collect-sync-policy.ts',
 			},
 		],
 		moreSources: 0,
@@ -18985,7 +18589,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -19192,12 +18795,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/state-lowering.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/state-lowering.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/prop-flow.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/prop-flow.ts',
 			},
 		],
 		moreSources: 0,
@@ -19225,7 +18826,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -19252,7 +18852,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/public-render/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/public-render/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -19271,7 +18870,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/update-text.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/update-text.ts',
 			},
 		],
 		moreSources: 0,
@@ -19292,7 +18890,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/bundler/src/transform.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/bundler/src/transform.ts',
 			},
 		],
 		moreSources: 0,
@@ -19494,12 +19091,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 			{
 				id: 'f1',
 				file: 'packages/compiler/src/passes/semantic-graph/parameter-properties.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/parameter-properties.ts',
 			},
 		],
 		moreSources: 0,
@@ -19526,7 +19121,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -19547,7 +19141,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/instance-scope.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/instance-scope.ts',
 			},
 		],
 		moreSources: 0,
@@ -19566,7 +19159,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/web/src/fns/write-through.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/web/src/fns/write-through.ts',
 			},
 		],
 		moreSources: 0,
