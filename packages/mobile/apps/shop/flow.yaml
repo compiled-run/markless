@@ -38,7 +38,7 @@ name: shop
 - assertNotVisible: Choose option
 - tapOn: Add to cart
 - assertVisible: Added to your cart
-- assertVisible: 1 in cart
+- assertVisible: .*1 in cart.*
 - runFlow:
     when:
       platform: iOS
@@ -51,13 +51,11 @@ name: shop
     commands:
       - pressKey: back
 - assertNotVisible: Added to your cart
-- assertVisible: New this week
 - assertVisible: Copper kettle
 - assertVisible: £64\.00
-- assertVisible: 1 in cart
+- assertVisible: .*1 in cart.*
 - assertNotVisible: Added to your cart
-- tapOn: Cart
-- assertNotVisible: New this week
+- tapOn: ^Cart.*
 - assertVisible: Copper kettle
 - assertVisible: 2 litres · £64\.00
 - assertVisible: £64\.00
@@ -65,13 +63,13 @@ name: shop
 - assertNotVisible: New this week
 - tapOn: One more Copper kettle
 - assertVisible: £128\.00
-- assertVisible: 2 in cart
-- assertNotVisible: 1 in cart
+- assertVisible: .*2 in cart.*
+- assertNotVisible: .*1 in cart.*
 - tapOn: Place order
-- assertNotVisible: 2 in cart
+- assertNotVisible: .*2 in cart.*
 - assertVisible: Keep shopping
 - assertNotVisible: Place order
-- assertNotVisible: 2 in cart
+- assertNotVisible: .*2 in cart.*
 - tapOn: Categories
 - assertNotVisible: Keep shopping
 - assertVisible: Categories

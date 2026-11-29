@@ -111,6 +111,35 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	try stateGroups("state-groups-stacked", combinations: 16)
 }
 
+@Test func aFactoredEntrysRuntimeImageIsPlacedAtItsContentBoxAsAnUngroupedOnesIs() throws {
+	let u = dragonLayoutUnitsPerPx
+	let image: [String: Any] = [
+		"kind": "runtime-image", "fit": "cover", "position": [["kind": "percent", "value": 50], ["kind": "percent", "value": 50]], "layer": true,
+		"pixelated": false, "absent": NSNull(), "key": "dragonRuntimeImage", "content": ["x": 30 * u, "y": 40 * u, "width": 60 * u, "height": 20 * u],
+	]
+	var root = try JSONSerialization.jsonObject(with: try fixture("state-groups.native-style")) as! [String: Any]
+	var targets = root["targets"] as! [String: Any]
+	var ios = targets["ios"] as! [String: Any]
+	var groups = ios["groups"] as! [[String: Any]]
+	groups[0]["assignments"] = (groups[0]["assignments"] as! [[String: Any]]).map { assignment in
+		var assignment = assignment
+		assignment["nodes"] = (assignment["nodes"] as! [[String: Any]]).map { node in
+			guard node["id"] as? String == "h1" else { return node }
+			var node = node
+			node["writes"] = (node["writes"] as! [[String: Any]]) + [image]
+			return node
+		}
+		return assignment
+	}
+	ios["groups"] = groups
+	targets["ios"] = ios
+	root["targets"] = targets
+	let style = try StyleExport.decode(try JSONSerialization.data(withJSONObject: root))
+	let h1 = try #require(try style.assignments.element(0).nodes.first { $0.id == "h1" })
+	let place = try #require(h1.runtimeImagePlace)
+	#expect(place.content == Frame(x: 30, y: 40, width: 60, height: 20))
+}
+
 @Test func aFactoredEntryLaysOutFromEachTablesPlanEntry() throws {
 	let style = try StyleExport.decode(try fixture("state-groups.native-style"))
 	var lines: [String] = []

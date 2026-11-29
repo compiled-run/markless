@@ -164,6 +164,9 @@ data class TransformLength(val kind: String, val px: Double, val percent: Double
 /** One transform function: [fn] is translate, translateX, translateY, rotate, scale, scaleX or scaleY; [angle] in degrees. */
 data class TransformFunction(val fn: String, val x: TransformLength, val y: TransformLength, val angle: Double, val sx: Double, val sy: Double)
 
+/** The plan layout's box kinds that have no border box: the compiler keeps an inline box borderless, and a `<br>` has none. */
+internal val BORDERLESS_PLAN_KINDS = setOf("inline", "br")
+
 private val TRANSFORM_FUNCTIONS = listOf("translate", "translateX", "translateY", "rotate", "scale", "scaleX", "scaleY")
 
 /** The outline styles Dragon draws natively: solid and double rings, the others with Blink's side painter. */
@@ -440,9 +443,13 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		return to
 	}
 
+	/** The imgs of assignment [k] whose height follows their image: the only natural sizes its layout reads. */
+	fun imageFollowers(k: Int): List<String> =
+		assignments[k].nodes.filter { it.runtimeImage?.follows == true && it.frame != null }.map { it.id }.sorted()
+
 	/** Each img of assignment [k] whose height follows its image, by Dragon id: its natural size in CSS px, or null while it has none. */
 	private fun naturalsText(k: Int, dragonId: Map<String, String>, naturals: Map<String, List<Double>>): String {
-		val followers = assignments[k].nodes.filter { it.runtimeImage?.follows == true && it.frame != null }.map { it.id }.sorted()
+		val followers = imageFollowers(k)
 		if (followers.isEmpty()) return ""
 		return ",\"naturals\":" + Json.Obj(LinkedHashMap(followers.associate { id -> (dragonId[id] ?: id) to (naturals[id]?.let { n -> Json.Arr(n.map { Json.Num(it) }) } ?: Json.Null) })).text()
 	}
@@ -791,11 +798,11 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			return style.copy(plan = plan, planNames = names, planRepeats = repeats, anim = anim, inlineBoxes = inline)
 		}
 
-		/** Each plan assignment's variant's layout tree, read for the boxes whose kind is `inline` (Dragon ids). */
+		/** Each plan assignment's variant's layout tree, read for the boxes it gives no border box: kind `inline`, and `br` (Dragon ids). */
 		private fun inlineBoxes(plan: Json, what: String): List<Set<String>> {
 			fun collect(box: Json, at: String, into: MutableSet<String>) {
 				val o = box.obj(at)
-				if (o.field("kind", at).str("$at.kind") == "inline") into.add(o.field("id", at).str("$at.id"))
+				if (o.field("kind", at).str("$at.kind") in BORDERLESS_PLAN_KINDS) into.add(o.field("id", at).str("$at.id"))
 				o["children"]?.arr("$at.children")?.forEachIndexed { i, child -> collect(child, "$at.children[$i]", into) }
 			}
 			val p = plan.obj(what)

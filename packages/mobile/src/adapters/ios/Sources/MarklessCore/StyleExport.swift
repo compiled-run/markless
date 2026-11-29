@@ -6,7 +6,7 @@ private let dragonStyleExportUnits = [
 	"frames and borderWidths in device px, frames relative to the parent box; lengths inside writes in CSS px",
 ]
 
-public struct RGBA: Equatable, Sendable {
+public struct RGBA: Hashable, Sendable {
 	public let r: Double, g: Double, b: Double, alpha: Double
 }
 
@@ -484,6 +484,12 @@ public struct StyleExport: Sendable {
 	/// The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it.
 	public func assignmentOf(entry: Int) -> Int {
 		interaction.firstIndex { $0.entries.contains(entry) } ?? entry
+	}
+
+	/// The imgs of `entry` whose height follows their image: the only natural sizes its layout reads.
+	public func imageFollowers(_ entry: Int) throws -> [String] {
+		guard assignments.indices.contains(entry) else { return [] }
+		return try assignments.element(entry).nodes.filter { $0.runtimeImage?.follows == true && $0.frame != nil }.map(\.id).sorted()
 	}
 
 	/// `entry` and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown.
@@ -1119,7 +1125,8 @@ public struct StyleExport: Sendable {
 			let (a, st) = flatEntries[entry]
 			let tuple = tuples[a]
 			let shown = try tuple.indices.map { k in try shownOf(k, tuple[k], st?[k] ?? -1) }
-			let nodes = try composedNodes(shown) { owner[$0] ?? 0 }
+			// Placed as an ungrouped target's nodes are: each runtime image at its write's content box.
+			let nodes = try StyleExport.placingRuntimeImages(try composedNodes(shown) { owner[$0] ?? 0 }, exported: true)
 			return (try valuesOf.element(a), nodes, shown[rootPaint].canvas, shown[rootPaint].body)
 		}
 		// A combination's names: the page's entry's, then each group's where it names a box otherwise.
@@ -1230,7 +1237,7 @@ public struct StyleExport: Sendable {
 			}
 			// Each img of this assignment whose height follows its image, by Dragon id: its decoded natural size in CSS px, or null while
 			// it has none (laid out 0 by 0).
-			let followers = assignments[k].nodes.filter { $0.runtimeImage?.follows == true && $0.frame != nil }.map(\.id)
+			let followers = try imageFollowers(k)
 			if !followers.isEmpty {
 				line += ",\"naturals\":" + JSONValue.object(followers.sorted().map { id in
 					(dragonId[id] ?? id, naturals[id].map { JSONValue.array($0.map { .number($0) }) } ?? .null)
