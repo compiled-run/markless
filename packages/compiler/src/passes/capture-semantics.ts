@@ -466,14 +466,14 @@ export function statementFreeNames(source: string): ReadonlySet<string> | null {
 	});
 }
 
-const runnerSemantics = createSymbolSourceSemanticsReader();
+const runnerFreeNamesMemo = createSourceMemo<SymbolSourceSemantics>(2048);
 
 // The emitters bind each dependency's local from the graph, so only the rest can need the defining file's scope.
 export function asyncRunnerScopeNames(symbol: {
 	readonly source: string;
 	readonly dependencies?: ReadonlyArray<{ readonly local: { readonly name: string } }>;
 }): ReadonlySet<string> | undefined {
-	const semantics = runnerSemantics.read(symbol.source);
+	const semantics = runnerFreeNamesMemo('', symbol.source, () => symbolSourceSemantics(symbol.source));
 	if (semantics.analysisFailed) return undefined;
 	const locals = new Set((symbol.dependencies ?? []).map((dependency) => dependency.local.name));
 	return new Set([...semantics.freeNames].filter((name) => !locals.has(name)));
