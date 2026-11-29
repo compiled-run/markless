@@ -18,7 +18,6 @@ import type {
 	Segment,
 } from '../components/docs/errors/types.ts';
 
-export const REPO_URL = 'https://github.com/compiled-run/markless/blob/main';
 export const DOCS_URL = 'https://markless.dev/errors/';
 const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const repoRoot = resolve(websiteRoot, '..');
@@ -929,7 +928,6 @@ export async function buildErrorData(
 		const sources = e.sourceFiles.slice(0, MAX_SOURCES).map((file, index) => ({
 			id: `f${index}`,
 			file,
-			url: `${REPO_URL}/${file}`,
 		}));
 		entries.push({
 			code: e.code,
