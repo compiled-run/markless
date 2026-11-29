@@ -1,4 +1,5 @@
 import type {
+	RuntimeGraphComputedDependency,
 	AsyncComputedPlane,
 	AsyncComputedPlaneInternals,
 	RuntimeGraphAsyncComputed,
@@ -86,8 +87,8 @@ export type RuntimeAsyncComputedNode = RuntimeGraphAsyncComputed & {
 	priorAnswers?: ReadonlyArray<RuntimeAsyncAnswer>;
 	/** Async values some reader reads beside this one. */
 	readWith?: Set<RuntimeAsyncComputedNode>;
-	/** A reader read an input as `valueInputs` holds it, so the landing must reach that reader. */
-	pinned?: boolean;
+	/** The dependencies of each reader that read an input as `valueInputs` holds it, so the landing must reach those readers. */
+	pinned?: Set<ReadonlyArray<RuntimeGraphComputedDependency>>;
 	/** The key a served value was fetched with; its snapshot carries none. */
 	servedKey?: { readonly key: unknown };
 	/** The key of the run on held inputs, in flight or landed, while its async inputs still refresh. */
