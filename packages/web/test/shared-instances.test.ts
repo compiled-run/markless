@@ -89,3 +89,8 @@ test('arrays of different lengths are different values, holes included', () => {
 	expect(sameValue(new Map([['a', 1]]), new Map([['a', 2]]))).toBe(false);
 	expect(sameValue(new Date(1), new Date(1))).toBe(true);
 });
+
+test('a decoded set of objects equals the set it was served from', () => {
+	expect(sameValue(new Set([{ id: 1 }, 'a']), new Set(['a', { id: 1 }]))).toBe(true);
+	expect(sameValue(new Set([{ id: 1 }]), new Set([{ id: 2 }]))).toBe(false);
+});

@@ -369,7 +369,13 @@ export function sameValue(left: unknown, right: unknown, seen = new Map<object, 
 			left instanceof Set &&
 			right instanceof Set &&
 			left.size === right.size &&
-			[...left].every((value) => right.has(value))
+			[...left].every(
+				(value) =>
+					right.has(value) ||
+					(typeof value === 'object' &&
+						value !== null &&
+						[...right].some((other) => sameValue(value, other, seen))),
+			)
 		);
 	if (!isPlain(left) || !isPlain(right) || Array.isArray(left) !== Array.isArray(right))
 		return false;
