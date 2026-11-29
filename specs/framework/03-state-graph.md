@@ -993,6 +993,11 @@ inside one `.tsrx` module:
   would go stale. A default
   on destructured state (`const { title = 'Untitled' } = menu`) is refused with
   the same code when the graph is built.
+- **A whole list or `Set` is the instance.** A factory that returns one
+  `state()` whose value is a list, a `Set` or another value with no fields
+  (`const trophies = state<string[]>([]); return trophies;`) makes the
+  instance that node: `trophies.length` reads it and `trophies.push(x)` writes
+  it, in any file.
 - **A type assertion in the factory is transparent.** `state({ checked: false as
   boolean | 'mixed' })` declares the same known initial value as
   `state({ checked: false })`. `as`, `satisfies`, and `!` are unwrapped before
