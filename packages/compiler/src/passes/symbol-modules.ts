@@ -469,7 +469,7 @@ function carryAdoptedMethodScope(
 		(name) => !isPlatformGlobal(name) && !CROSS_MODULE_KNOWN_GLOBALS.has(name),
 	);
 	const names = new Set<string>();
-	const bodies = mark.definitionIds.flatMap((definitionId) => {
+	const bodies = mark.adopted.flatMap(({ definitionId, freeNames: read }) => {
 		const definition = definitions.find((item) => item.id === definitionId);
 		const definedIn = sharedDefinitionFilename(`${definitionId}/`);
 		if (!definition || definedIn === null) return [];
@@ -477,7 +477,9 @@ function carryAdoptedMethodScope(
 			...(definition.factoryModuleImports ?? []).map((moduleImport) => moduleImport.localName),
 			...(definition.factoryModuleScope ?? []).flatMap((declaration) => declaration.names),
 		]);
-		const freeNames = new Set(unbound.filter((name) => bound.has(name)));
+		const freeNames = new Set(
+			unbound.filter((name) => bound.has(name) && (read === undefined || read.includes(name))),
+		);
 		if (freeNames.size === 0) return [];
 		for (const name of freeNames) names.add(name);
 		return [
