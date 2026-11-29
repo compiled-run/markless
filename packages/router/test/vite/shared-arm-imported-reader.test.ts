@@ -70,6 +70,42 @@ export function Header() @{
 	</header>
 }
 `,
+	'components/list.tsrx': `import { shared, state } from '@markless/core';
+
+export const listState = shared(() => {
+	const list = state({ items: [] as string[] });
+	return list;
+});
+`,
+	'components/late.tsrx': `import { listState } from './list.tsrx';
+
+export function Late() @{
+	const list = listState();
+	<div data-late>
+		<button type="button" data-pick onClick={() => list.items.push('one')}>pick</button>
+		<ul>
+			@for (const item of list.items; index i; key i) {
+				<li data-got>got {item}</li>
+			} @empty {
+				<li>none yet</li>
+			}
+		</ul>
+	</div>
+}
+`,
+	'pages/late.tsrx': `import { state } from '@markless/core';
+import { Late } from '../components/late.tsrx';
+
+export default function LatePage() @{
+	let on = state(false);
+	<section>
+		<button type="button" data-show onClick={() => (on = !on)}>show</button>
+		@if (on) {
+			<Late />
+		}
+	</section>
+}
+`,
 	'pages/index.tsrx': `import { Header } from '../components/header.tsrx';
 
 export default function Home() @{
@@ -160,6 +196,19 @@ test('the next page shows the avatar with the live name', async () => {
 	await page.click('[data-other]');
 	await expect.poll(() => page.textContent('[data-page]')).toBe('other');
 	await expect.poll(() => avatar(page)).toBe('ada!');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test("a component an @if shows writes the shared value on its first press", async () => {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(String(error)));
+	await page.goto(`${origin}/late`);
+	await page.click('[data-show]');
+	await page.waitForSelector('[data-pick]');
+	await page.click('[data-pick]');
+	await expect.poll(() => page.textContent('[data-late] ul')).toBe('got one');
 	expect(errors).toEqual([]);
 	await page.close();
 });
