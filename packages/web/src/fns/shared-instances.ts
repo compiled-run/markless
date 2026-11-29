@@ -99,7 +99,7 @@ export async function bindRunningGraph(
 			const now = graph.read(id, []);
 			agreed.set(id, now);
 			// A cell that moved since it was served was written here, whether or not its subscription has run yet.
-			if (written.has(id) || (base.has(id) && !sameValue(base.get(id), now))) {
+			if (written.has(id) || (!derived.has(id) && base.has(id) && !sameValue(base.get(id), now))) {
 				// Another container may have written other fields while this one's binding loaded.
 				const merged = mergeWrite(base.get(id), binding.instance.cells[id], now);
 				if (!sameValue(merged, now))
