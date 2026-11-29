@@ -23,6 +23,7 @@ export const cartState = shared(() => {
 		label,
 		add() { cart.count = cart.count + (account.signedIn ? 10 : 1); },
 		claim() { account.signIn('cart'); },
+		transfer(account: { signIn(name: string): void }) { account.signIn('handed'); },
 	};
 });
 `;
@@ -169,4 +170,17 @@ export default function Home() @{
 	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
 	expect(handler?.source).toContain('shared:src/account.tsrx#accountState/state:user');
 	expect(handler?.source).not.toContain('shared:src/other-account.tsrx#accountState/state:other');
+});
+
+test('a method parameter that shadows the composed instance is left to the caller', async () => {
+	const { pageModule } = await compileApp(`import { cartState } from './cart.tsrx';
+export default function Home() @{
+	const cart = cartState();
+	<button onClick={() => cart.transfer({ signIn() {} })}>{cart.label}</button>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain("account.signIn('handed')");
+	expect(handler?.source).not.toContain('shared:src/account.tsrx#accountState/state:user');
 });
