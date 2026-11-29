@@ -40,7 +40,7 @@ import {
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding } from './collect-state.ts';
+import { collectComputedBinding, evaluateSyncPolicyConstant } from './collect-state.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -148,6 +148,7 @@ function carryableModuleScopeDeclarations(
 			return [];
 		const names = moduleDeclaredNames(declaration);
 		if (names.length === 0) return [];
+		const stateful = isStatefulModuleDeclaration(declaration);
 		if (
 			declaration.type === 'VariableDeclaration' &&
 			asNodes(declaration.declarations).some(
@@ -159,7 +160,25 @@ function carryableModuleScopeDeclarations(
 			)
 		)
 			return [];
-		return [{ names, source: expressionSource(declaration, state.source) }];
+		return [
+			{
+				names,
+				source: expressionSource(declaration, state.source),
+				...(stateful ? { stateful: true as const } : {}),
+			},
+		];
+	});
+}
+
+// A `let`, or a `const` holding anything but a primitive or a function, can change after the file loads.
+function isStatefulModuleDeclaration(declaration: AnyNode): boolean {
+	if (declaration.type !== 'VariableDeclaration') return false;
+	if (declaration.kind !== 'const') return true;
+	return asNodes(declaration.declarations).some((declarator) => {
+		const init = declarator.init as AnyNode | undefined;
+		if (init?.type === 'ArrowFunctionExpression' || init?.type === 'FunctionExpression') return false;
+		const constant = evaluateSyncPolicyConstant(init);
+		return !constant.ok || (typeof constant.value === 'object' && constant.value !== null);
 	});
 }
 

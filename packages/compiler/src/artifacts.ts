@@ -1014,6 +1014,8 @@ export type SemanticSharedModuleDeclaration = {
 	readonly names: ReadonlyArray<string>;
 	/** The declaration as authored, without an `export` keyword. */
 	readonly source: string;
+	/** Its value can change at run time, so a copy per handler module would not be the one value the file holds. */
+	readonly stateful?: true;
 };
 
 export type SemanticSharedDefinition = {
