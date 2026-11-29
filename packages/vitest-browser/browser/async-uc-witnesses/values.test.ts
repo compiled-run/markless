@@ -147,8 +147,7 @@ async function pickNewSubject(container: HTMLElement) {
 	expect(editors(container)).toEqual(['b:Body of b']);
 }
 
-// Gap: a row keyed by the picked id mounts at the click, before the new document lands, and seeds its draft from undefined.
-each('a child keyed by the picked id starts from the new subject’s data', { csr: () => render(KeyedByInput), ssr: () => renderSSR(KeyedByInput) }, pickNewSubject, test.fails);
+each('a child keyed by the picked id starts from the new subject’s data', { csr: () => render(KeyedByInput), ssr: () => renderSSR(KeyedByInput) }, pickNewSubject);
 
 each('a child keyed by the fetched document starts from the new subject’s data', { csr: () => render(KeyedByData), ssr: () => renderSSR(KeyedByData) }, pickNewSubject);
 

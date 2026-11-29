@@ -293,6 +293,12 @@ const item = computed(() => items[picked.id]);
     the answers the block last showed with every link settled, until the
     failed link is asked again (12-arm-rendering D8, Failed refresh). While
     the chain loads, each link shows its own answer as it lands.
+  - A keyed list whose rows hand a component an async value reads its own
+    collection beside that value (2026-11-29, async-dx UC13): a list keyed
+    by the picked id (`@for (const id of [docId]; key id)` with
+    `<Editor doc={doc} />`) keeps the shown row while `doc` refreshes, and
+    the new row mounts with the new document, so a child keyed by the
+    picked id starts from that subject's data, not from nothing.
   - Mixing on purpose: read an input the fetch does not read. A search box
     that writes both `query` and `searched`, with the fetch reading
     `searched`, can compare `results.q !== query` to dim stale results.
