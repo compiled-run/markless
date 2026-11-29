@@ -323,6 +323,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		statements,
 		moduleId,
 		sharedDefinitions: graph.sharedDefinitions,
+		sharedInstances: graph.sharedInstances,
 		graphBindings: graph.graphBindings,
 		aliases: graph.aliases,
 		stateReads: graph.stateReads,

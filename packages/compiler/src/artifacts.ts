@@ -663,6 +663,8 @@ export type ModuleGraphInterfaceSharedDefinition = {
 	readonly methodAliases?: ReadonlyArray<SemanticGraphAlias>;
 	readonly methodStateReads?: ReadonlyArray<SemanticStateRead>;
 	readonly methodStateWrites?: ReadonlyArray<SemanticStateWrite>;
+	/** True when no component of the declaring module uses the definition. */
+	readonly unusedInDeclaringModule?: true;
 };
 
 export type ModuleGraphInterfaceArtifact = {
@@ -1039,6 +1041,12 @@ export type SemanticSharedDefinition = {
 	 * instance have a value to pass whole, such as `flip(s)`.
 	 */
 	readonly instanceGraphNodeId?: string;
+	/**
+	 * A subtree definition adopted from a module none of whose components uses
+	 * it: its widget root is in the importing modules, which root it by the same
+	 * rule a declaring module would.
+	 */
+	readonly rootedByImporters?: true;
 	readonly sourceSpan?: SourceSpan;
 };
 

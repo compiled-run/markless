@@ -381,7 +381,8 @@ export function childrenWidgetRootMarkerLine(
  * A definition this module merely adopted from an import is the declaring
  * module's to root: a consumer component that reads one is a part of somebody
  * else's widget, not the start of a widget of its own, and rooting it here would
- * spawn a second instance beside the one it meant to read.
+ * spawn a second instance beside the one it meant to read. A definition whose
+ * own module has no component using it (`rootedByImporters`) is rooted here.
  */
 export function widgetRootComponents(input: PublicRenderModuleInput): Map<string, string> {
 	const seedingComponent = seedingComponents(input);
@@ -450,7 +451,9 @@ function declaredWidgetDefinitions(input: PublicRenderModuleInput) {
 	return input.semanticGraph.sharedDefinitions.filter(
 		(definition) =>
 			definition.scope === 'subtree' &&
-			definition.id === sharedDefinitionId(input.semanticGraph.moduleId, definition.exportedName),
+			(definition.rootedByImporters === true ||
+				definition.id ===
+					sharedDefinitionId(input.semanticGraph.moduleId, definition.exportedName)),
 	);
 }
 
@@ -554,6 +557,7 @@ export function adoptedWidgetDefinitionIds(
 	return new Set(
 		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
 			definition.scope === 'subtree' &&
+			definition.rootedByImporters !== true &&
 			definition.id !== sharedDefinitionId(input.semanticGraph.moduleId, definition.exportedName)
 				? [definition.id]
 				: [],

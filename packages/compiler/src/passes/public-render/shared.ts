@@ -872,10 +872,22 @@ export function componentOwnedStateNodes(
 	// outermost adopter, which is the only instance of the family on the page,
 	// is one of them.
 	const adopted = adoptedWidgetDefinitionIds(input);
-	const rendersAdoptedComputed = (graphNodeId: string, index: number) =>
-		owner.computed[index] === undefined &&
-		adopted.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/'))) &&
-		readGraphNodeIds.has(graphNodeId);
+	// An importer-rooted family's carriers are parts in this module, so one that renders its computed carries it too.
+	const importerRooted = new Set(
+		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
+			definition.rootedByImporters === true ? [definition.id] : [],
+		),
+	);
+	const rendersAdoptedComputed = (graphNodeId: string, index: number) => {
+		const definitionId = graphNodeId.slice(0, graphNodeId.lastIndexOf('/'));
+		return (
+			owner.computed[index] !== componentName &&
+			(adopted.has(definitionId)
+				? owner.computed[index] === undefined
+				: importerRooted.has(definitionId) && carriesFallbackCells(graphNodeId)) &&
+			readGraphNodeIds.has(graphNodeId)
+		);
+	};
 	return {
 		cellIndexes,
 		computedIndexes: input.protocolState.computed.flatMap((computed, index) =>
