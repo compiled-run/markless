@@ -41,7 +41,6 @@ export const toaster = shared(() => {
 
 export default function Family() @{
 	const s = toaster();
-	s.label = '';
 	<div data-family>
 		<button onClick={() => s.show('own')}>own</button>
 		{s.label}
@@ -296,7 +295,6 @@ export function showFromAnywhere(text) {
 
 export default function Family() @{
 	const s = toaster();
-	s.label = '';
 	<div data-family>{s.label}</div>
 }
 `,
@@ -334,7 +332,6 @@ export function Named() @{
 
 export default function Family() @{
 	const s = toaster();
-	s.label = '';
 	<div data-family>
 		<button onClick={() => s.show('x')}>go</button>
 		{s.label}

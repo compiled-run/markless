@@ -1065,10 +1065,10 @@ inside one `.tsrx` module:
   start a second copy inside the widget, so the compile fails with
   `MARKLESS_SHARED_SUBTREE_SPLIT`, which says to move the part into the file of
   the component that renders it. When two or more components use a subtree
-  definition and none of them sets its starting value, renders the others or
-  takes them as `children`, nothing can be the widget root, and the compile
-  fails with `MARKLESS_SHARED_SUBTREE_ROOT_MISSING`, naming them and the
-  component that wraps them. A widget nested inside
+  definition, none of them sets its starting value, renders the others or
+  takes them as `children`, and a component of the file wraps parts without
+  mentioning the value, nothing can be the widget root, and the compile fails
+  with `MARKLESS_SHARED_SUBTREE_ROOT_MISSING`, naming them and that wrapper. A widget nested inside
   another widget's content owns its own root path; two widgets of one family
   nested inside one another resolve to the outermost of the two, which is what
   "the outermost component that resolves the definition" means above.
