@@ -81,3 +81,19 @@ export function Plain() @{
 	expect(errors(compiled)).toEqual([]);
 	expect(pageCellIds(compiled, 'Plain')).toBeUndefined();
 });
+
+test('a component reading the definition directly by name lists the same page cell', async () => {
+	const [, compiled] = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/account.tsrx', source: account(''), importSource: './account.tsrx' },
+		{
+			filename: 'src/avatar.tsrx',
+			source: `import { accountState } from './account.tsrx';
+export function Avatar() @{
+	<span>{accountState.name}</span>
+}
+`,
+		},
+	]);
+	expect(errors(compiled!)).toEqual([]);
+	expect(pageCellIds(compiled!, 'Avatar')).toEqual(['shared:src/account.tsrx#accountState/state:user']);
+});
