@@ -1815,6 +1815,7 @@ function collectReturnedObjectProperties(input: {
 				name,
 				source: propertySource,
 				sourceSpan: sourceSpan(property, input.state.filename),
+				...(value.async === true ? { async: true as const } : {}),
 				...(nativeStatements
 					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value as never) }
 					: {}),

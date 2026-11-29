@@ -1016,6 +1016,14 @@ inside one `.tsrx` module:
   whose name is also a collection method (`add`, `delete`, `set`, `push`,
   `clear`) is still a call to that method, because the factory's returned
   methods decide it, not the name.
+- **An `async` method is inlined as an async function.** `async login(creds) {
+  ... await ... }` is copied in as `(async (creds) => { ... })(creds)`, so the
+  call means what it means in plain JavaScript: it returns a promise, the writes
+  before its first `await` belong to the handler's own run, the writes after it
+  land when the awaited work does, and a handler that writes
+  `await s.login(creds)` waits for it before its own next statement. Writes
+  after an `await` follow the event-handler rules in 12-arm-rendering D8. This
+  holds for a call from the defining file and from another file.
 - **A method body may hold locals and several statements.** Every read in the
   body is rewritten to its graph node, not only the read on the right of an
   assignment, so `toggle() { const next = s.checked !== true; s.checked = next; }`

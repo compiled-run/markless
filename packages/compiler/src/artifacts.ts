@@ -971,6 +971,8 @@ export type SemanticSharedReturnProperty =
 			readonly name: string;
 			readonly source: string;
 			readonly sourceSpan?: SourceSpan;
+			/** Written `async`, so the inlined body is an async function. */
+			readonly async?: true;
 			/** The method's body as statements and its parameter names, for native builds only (`nativeFacts`). */
 			readonly nativeStatements?: ReadonlyArray<SemanticHandlerStatement>;
 			readonly parameters?: ReadonlyArray<string>;
