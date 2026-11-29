@@ -539,7 +539,36 @@ export type SemanticGraphBinding = {
 	readonly enclosingArms?: ReadonlyArray<SemanticBranchArm>;
 	// state() only: each `new X()` the initializer spells where X resolves to anything but a built-in the serializer encodes.
 	readonly classInstances?: ReadonlyArray<SemanticStateClassInstance>;
+	/** A computed over one value: what it is for each value its body names, or why that cannot be worked out. */
+	readonly storageLookup?: SemanticStorageLookup;
 };
+
+/**
+ * A computed's value as data over the one value it reads (`subject`), from its syntax: `value`
+ * passes it through, `lookup` gives the result for each fixed string its body compares the value
+ * with or keys a fixed object by, and `otherwise` for any other value. `refused` says why not.
+ */
+export type SemanticStorageLookup =
+	| {
+			readonly kind: 'value';
+			readonly subject: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
+			/** Written inside fixed text: `before` + value + `after`, or `empty` for the empty string. */
+			readonly format?: { readonly before: string; readonly after: string; readonly empty: string };
+	  }
+	| {
+			readonly kind: 'lookup';
+			readonly subject: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
+			readonly cases: ReadonlyArray<readonly [string, unknown]>;
+			readonly otherwise: unknown;
+	  }
+	| {
+			readonly kind: 'refused';
+			readonly subject: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
+			readonly reason: 'reshapes' | 'other-reads' | 'call';
+			/** The computed's source and its line:column, for the build's warning. */
+			readonly source: string;
+			readonly at: string;
+	  };
 
 export type SemanticStateClassInstance = {
 	/** The member path the instance sits at; empty for the whole value. */

@@ -37,6 +37,7 @@ import {
 	type ProtocolViewPayload,
 	hasLiveSharedDefinitions,
 } from '@markless/serializer';
+import type { ProtocolStorageLookup } from '../../serializer/src/payload-script-texts.ts';
 import type {
 	MarklessTransformManifest,
 	MarklessVirtualModule,
@@ -663,6 +664,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			type: 'payload',
 			source: payloadModule({
 				...compiled.payloadScripts,
+				// Only a server render reads them: it fills in a prerendered page's saved storage() values.
+				...(input.environment === 'server' && {
+					state: withStorageLookups(compiled.payloadScripts.state, compiled.semanticGraph.graphBindings),
+				}),
 				runtimeDemandMap: compiled.runtimeDemandMap,
 			}),
 		},
@@ -1104,6 +1109,26 @@ function servedDefinition(
 }
 
 // Imported children whose linked interface says their tree serves storage() cells; each child's artifact carries its own collected seeds.
+function withStorageLookups(
+	state: ProtocolStatePayload,
+	bindings: ReadonlyArray<{ readonly id: string; readonly kind: string; readonly storageLookup?: unknown }>,
+): ProtocolStatePayload {
+	const lookups = new Map(
+		bindings.flatMap((binding) =>
+			binding.kind === 'computed' && binding.storageLookup ? [[binding.id, binding.storageLookup] as const] : [],
+		),
+	);
+	if (lookups.size === 0) return state;
+	return {
+		...state,
+		computed: state.computed.map((computed) =>
+			lookups.has(computed.graphNodeId)
+				? { ...computed, storageLookup: lookups.get(computed.graphNodeId) as ProtocolStorageLookup }
+				: computed,
+		),
+	};
+}
+
 function importedStorageSeedSources(
 	edges: CompileTsrxModuleResult['semanticGraph']['componentEdges'],
 	importedModuleInterfaces: TransformTsrxModuleInput['importedModuleInterfaces'],

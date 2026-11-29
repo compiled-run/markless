@@ -10,6 +10,12 @@ const doctrine =
 // Every sanctioned native scan/read is named with its narrow non-component purpose.
 // Exact source keys make additions and semantic changes require a conscious review here.
 const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
+	'packages/web/src/inline/storage-paint.ts :: if (next.nodeType === 8 && (next as Comment).data === range.end) {':
+		"A prerendered page's head script, before any runtime exists, stops removing the served arm at the compiler-emitted end anchor the plan names.",
+	'packages/web/src/inline/storage-paint.ts :: if (node.nodeType === 8) {':
+		"A prerendered page's head script swaps in the arm the plan names when the parser adds that arm's compiler-emitted start anchor.",
+	'packages/web/src/inline/storage-paint.ts :: for (const element of content.querySelectorAll(`[${CSS.escape(spotName)}]`)) {':
+		'The head script fills the spots the build marked inside an arm it is about to insert, in that detached template only, never the page.',
 	'packages/web/src/event-only-lean/row.ts :: const text = element?.textContent ?? element?.text ?? element?.innerHTML;':
 		'Lean payload decoding accepts innerHTML only as a legacy script-text fallback.',
 	'packages/web/src/event-only-lean/scalar-core.ts :: const text = element?.textContent ?? element?.text ?? element?.innerHTML;':

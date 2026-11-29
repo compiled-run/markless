@@ -1,3 +1,4 @@
+import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -243,6 +244,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	finalizeComputedDependencies(state);
+	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
 	collectInPlaceForms(
 		graph,

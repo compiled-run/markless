@@ -17,6 +17,7 @@ import type {
 	SemanticEvent,
 	SemanticGraphAlias,
 	SemanticGraphBinding,
+	SemanticGraphDependency,
 	SemanticGraphDiagnostic,
 	ModuleGraphInterfaceArtifact,
 	SemanticModuleImport,
@@ -248,6 +249,11 @@ export type WalkState = {
 	// Lazily created once per file: style attributes that reference same-file
 	// consts resolve through it.
 	styleConstResolver: StyleConstResolver | null;
+	/** Each computed's body, read once every binding is known to work out its storage lookup. */
+	readonly computedBodies: Map<
+		string,
+		{ readonly body: AnyNode; readonly dependencies?: ReadonlyArray<SemanticGraphDependency> }
+	>;
 	pendingComputedDependencies: Array<{
 		readonly graphNodeId: string;
 		readonly body: AnyNode | undefined;
@@ -415,6 +421,7 @@ export function createWalkState(input: {
 		helperFunctions: new Map(),
 		memberTagTargets: new Map(),
 		styleConstResolver: null,
+		computedBodies: new Map(),
 		pendingComputedDependencies: [],
 		componentLocalBindings: new Map(),
 		resolvedComponentLocalBindingsBySpan: new Map(),

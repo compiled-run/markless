@@ -57,6 +57,7 @@ import {
 } from './diagnostics.ts';
 import { inlineRenderLocals, writesOutside } from './render-local-inline.ts';
 import { ownedModuleAst, type ModuleSemantics } from './shared-ast.ts';
+import { rememberComputedBody } from './storage-lookup.ts';
 import type { WalkState } from './types.ts';
 import { collectSharedInstance, resolveSharedCall } from './collect-shared.ts';
 import { collectStorageBinding } from './collect-storage.ts';
@@ -486,6 +487,7 @@ export function collectComputedBinding(input: {
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);
+	if (body && definitions.length === 0 && !isAsync) rememberComputedBody(state, binding, body);
 	for (const read of [body, ...definitions])
 		state.pendingComputedDependencies.push({
 			graphNodeId: binding.id,
