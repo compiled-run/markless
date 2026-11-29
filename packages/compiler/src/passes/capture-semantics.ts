@@ -1,4 +1,5 @@
 import { analyze } from '@tsrx/yuku';
+import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 
 type Module = ReturnType<typeof analyze>;
 
@@ -447,4 +448,20 @@ function firstAbsentUse(module: Module, name: string, key: string | undefined): 
 		if (!flowsSafely(root)) return useAt('use', parent ?? root);
 	}
 	return null;
+}
+
+const statementFreeNamesMemo = createSourceMemo<ReadonlySet<string> | null>(2048);
+
+/** The names a module-scope statement reads without declaring, as the analyzer resolves them; null when it cannot be read. */
+export function statementFreeNames(source: string): ReadonlySet<string> | null {
+	return statementFreeNamesMemo('', source, () => {
+		try {
+			const module = analyze(source, { path: SYMBOL_SOURCE_PATH });
+			return module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
+				? null
+				: freeValueNames(module);
+		} catch {
+			return null;
+		}
+	});
 }

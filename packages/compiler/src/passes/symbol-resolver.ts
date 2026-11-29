@@ -750,8 +750,11 @@ function inlineSharedMethodCalls(
 			const definitionFilename =
 				property.sourceSpan?.filename ?? definition.sourceSpan?.filename;
 			if (definitionFilename !== undefined && definitionFilename !== semanticGraph.filename) {
+				const semantics = semanticsReader.read(`(${method.parameters}) => {${method.body}}`);
 				foreignBodies.push({
 					filename: definitionFilename,
+					definitionId: definition.id,
+					...(semantics.analysisFailed ? {} : { freeNames: semantics.freeNames }),
 					method: `${instance.localName}.${property.name}`,
 					body: method.body,
 				});
@@ -765,6 +768,8 @@ function inlineSharedMethodCalls(
 /** One shared() method body spliced in from a file other than the compiled one. */
 type ForeignInlinedBody = {
 	readonly filename: string;
+	readonly definitionId: string;
+	readonly freeNames?: ReadonlySet<string>;
 	readonly method: string;
 	readonly body: string;
 };
@@ -790,6 +795,12 @@ function crossModuleInlineMark(
 	const sortedUnique = (values: ReadonlyArray<string>) => [...new Set(values)].sort();
 	return {
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
+		adopted: sortedUnique(foreignBodies.map((item) => item.definitionId)).map((definitionId) => {
+			const bodies = foreignBodies.filter((item) => item.definitionId === definitionId);
+			return bodies.every((item) => item.freeNames)
+				? { definitionId, freeNames: sortedUnique(bodies.flatMap((item) => [...item.freeNames!])) }
+				: { definitionId };
+		}),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
 		capturedImportNames: sortedUnique(
 			referencedModuleImports(moduleImports, foreignText).map((item) => item.localName),
