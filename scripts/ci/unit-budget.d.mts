@@ -22,6 +22,21 @@ export declare function descendants(
 	pageSize: number,
 ): Array<{ readonly pid: number; readonly ppid: number; readonly rss: number }>;
 export declare function suiteKey(budget: { readonly suite?: unknown }): string | null;
+export declare function anchorsKey(budget: { readonly anchors?: { readonly shards?: unknown } | null }): string | null;
+export declare function deriveSuiteMargin<Budget extends object>(
+	budget: Budget,
+	runs: ReadonlyArray<{ readonly source: string; readonly measurements: readonly object[] }>,
+	reason: string,
+	date?: string,
+	window?: number,
+	minimumRuns?: number,
+	landed?: ReadonlySet<string> | null,
+): Budget & {
+	margin: {
+		suite: { files: number; everyFile: number; anchored: string | null; window: number; readings: number };
+	};
+	history: Array<Record<string, unknown>>;
+};
 export declare const SLOT_HOLDER_MB: number;
 export declare const SLOT_HOLDER_FAIL_MB: number;
 export declare const SLOT_HOLDER_STALE_MB: number;
