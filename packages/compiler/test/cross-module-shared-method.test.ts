@@ -5,11 +5,10 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 // Calling a shared() method compiles by copying the method's authored body into
 // the calling handler's own module. Inside the defining module that is sound:
 // the text lands back in the scope it was written in. Across modules the body's
-// state reads and writes travel with the definition, so a body that touches only
-// the definition's own state compiles. A body that names the definition's imports
-// or module scope does not: those stay behind, and it used to fail silently in two
-// different ways, so the build refuses it instead of shipping a handler that
-// throws or misbehaves on the first gesture.
+// state reads and writes travel with the definition, and so do the imports and
+// module-scope declarations the body names: they are emitted beside the copy. A
+// name the calling file already binds to something else cannot be, so that one
+// clash is refused instead of calling the calling file's binding.
 //
 // This is not the same question as `namespace-shared-call.test.ts`, which pins
 // resolving the DEFINITION from another module — `family.state()` reaching the
@@ -100,10 +99,8 @@ test('the family module still inlines its own shared() method', async () => {
 	expect(handler?.source).toContain('from "./family-helpers.ts"');
 });
 
-// Shape one: the definition module's own import does not travel with the copied
-// body, so the emitted module names something nothing binds. Before the
-// refusal this compiled clean and threw a ReferenceError on the first click.
-test('a consumer calling a shared() method is refused, naming the absent identifier', async () => {
+// The definition module's own import travels with the copied body, rebased to the consumer.
+test("a consumer calling a shared() method carries the definition file's import", async () => {
 	const { consumer } = await compileWithFamily(
 		'src/absent.tsrx',
 		`
@@ -116,26 +113,87 @@ export default function Page() @{
 `,
 	);
 
-	const refusals = errors(consumer).filter((item) => item.code === CROSS_MODULE_CODE);
-	expect(refusals.length).toBeGreaterThan(0);
-	const named = refusals.map((item) => item.message).join('\n');
-	// The identifier the copied body expects and this module never binds.
-	expect(named).toContain('"announce"');
-	// The call that dragged it in, and the file it came from.
-	expect(named).toContain('s.show()');
-	expect(named).toContain('src/family.tsrx');
-	// The refusal says plainly what is not supported, and offers the interim.
-	expect(refusals[0]?.title).toContain('cannot be called from another module yet');
-	expect(refusals[0]?.suggestions.map((item) => item.message).join('\n')).toContain(
-		'src/family.tsrx',
-	);
+	expect(errors(consumer)).toEqual([]);
+	const handler = consumer.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain('import { announce } from "./family-helpers.ts";');
+	expect(handler?.source).toContain('value: announce(text)');
 });
 
-// Shape two: the consumer owns a binding with the same local name, so the
-// import filter matches it against the copied text and carries it in. The
-// emitted module then calls the CONSUMER's `announce` from the family's body —
-// no crash, no diagnostic, just the wrong function. That is the worse half.
-test('a consumer import captured by the copied body is refused as a capture', async () => {
+test('a consumer in another folder gets the import rebased to its own path', async () => {
+	const { consumer } = await compileWithFamily(
+		'src/pages/deep.tsrx',
+		`
+import { toaster } from '../family.tsrx';
+
+export default function Page() @{
+	const s = toaster();
+	<button onClick={() => s.show('hi')}>go</button>
+}
+`,
+	);
+
+	expect(errors(consumer)).toEqual([]);
+	const handler = consumer.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain('import { announce } from "../family-helpers.ts";');
+});
+
+test('a consumer that imports the same binding itself compiles with one import of it', async () => {
+	const { consumer } = await compileWithFamily(
+		'src/same.tsrx',
+		`
+import { toaster } from './family.tsrx';
+import { announce } from './family-helpers.ts';
+
+export default function Page() @{
+	const s = toaster();
+	<button onClick={() => { announce('own'); s.show('hi'); }}>go</button>
+}
+`,
+	);
+
+	expect(errors(consumer)).toEqual([]);
+	const handler = consumer.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source.match(/import \{ announce \}/g)).toHaveLength(1);
+});
+
+test("a method naming the definition file's module-scope constant carries it", async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/bell.tsrx',
+			importSource: './bell.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+
+const PREFIX = 'ring:';
+
+export const bell = shared(() => {
+	const s = state({ last: '' });
+	return { ...s, ring(name: string) { s.last = PREFIX + name; } };
+});
+`,
+		},
+		{
+			filename: 'src/door.tsrx',
+			source: `
+import { bell } from './bell.tsrx';
+
+export default function Door() @{
+	const b = bell();
+	<button onClick={() => b.ring('door')}>{b.last}</button>
+}
+`,
+		},
+	]);
+
+	const door = results.at(-1)!;
+	expect(errors(door)).toEqual([]);
+	const handler = door.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain("const PREFIX = 'ring:';");
+});
+
+// The consumer owns a different binding with the same local name. One module
+// cannot hold both, and by name alone the copy would call the consumer's.
+test('a consumer import of another binding under the same name is refused', async () => {
 	const { consumer } = await compileWithFamily(
 		'src/capture.tsrx',
 		`
@@ -150,19 +208,14 @@ export default function Page() @{
 	);
 
 	const refusals = errors(consumer).filter((item) => item.code === CROSS_MODULE_CODE);
-	const captured = refusals.filter((item) => item.message.includes('matched against that copied'));
-	expect(captured.length).toBeGreaterThan(0);
-	expect(captured[0]?.message).toContain('"announce"');
-	expect(captured[0]?.message).toContain('src/family.tsrx');
-	// The emitted module really did carry the consumer's import into the family's
-	// body — the fact the refusal is about.
-	const handler = consumer.symbolModules.modules.find((item) => item.kind === 'event-handler');
-	expect(handler?.source).toContain('from "./consumer-helpers.ts"');
+	expect(refusals).toHaveLength(1);
+	expect(refusals[0]?.message).toContain('"announce"');
+	expect(refusals[0]?.message).toContain('src/family.tsrx');
+	expect(refusals[0]?.message).toContain('./consumer-helpers.ts');
 });
 
-// A callback prop is inlined by the same code path as an event handler, so the
-// same refusal has to reach it.
-test('a callback prop calling a foreign shared() method is refused too', async () => {
+// A callback prop is inlined by the same code path as an event handler, so the carry reaches it too.
+test('a callback prop calling a foreign shared() method carries the import too', async () => {
 	const child = `
 export default function Child({ onPick }) @{
 	<button onClick={onPick}>pick</button>
@@ -190,9 +243,10 @@ export default function Page() @{
 		},
 	]);
 
-	const refusals = errors(results.at(-1)!).filter((item) => item.code === CROSS_MODULE_CODE);
-	expect(refusals.length).toBeGreaterThan(0);
-	expect(refusals.map((item) => item.message).join('\n')).toContain('"announce"');
+	const page = results.at(-1)!;
+	expect(errors(page)).toEqual([]);
+	const callback = page.symbolModules.modules.find((item) => item.kind === 'callback-prop');
+	expect(callback?.source).toContain('import { announce } from "./family-helpers.ts";');
 });
 
 // A body that touches only the definition's own state needs nothing this module
@@ -342,4 +396,38 @@ export default function Family() @{
 	});
 
 	expect(errors(compiled)).toEqual([]);
+});
+
+test('a helper declared inside the shared() callback is still refused, naming it', async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/chime.tsrx',
+			importSource: './chime.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+
+export const chime = shared(() => {
+	const s = state({ last: '' });
+	const tone = (name: string) => 'ding:' + name;
+	return { ...s, ring(name: string) { s.last = tone(name); } };
+});
+`,
+		},
+		{
+			filename: 'src/hall.tsrx',
+			source: `
+import { chime } from './chime.tsrx';
+
+export default function Hall() @{
+	const c = chime();
+	<button onClick={() => c.ring('hall')}>{c.last}</button>
+}
+`,
+		},
+	]);
+
+	const refusals = errors(results.at(-1)!).filter((item) => item.code === CROSS_MODULE_CODE);
+	expect(refusals).toHaveLength(1);
+	expect(refusals[0]?.message).toContain('"tone"');
+	expect(refusals[0]?.suggestions[0]?.message).toContain('module scope of src/chime.tsrx');
 });

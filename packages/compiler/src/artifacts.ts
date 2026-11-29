@@ -2660,6 +2660,8 @@ export type SymbolResolverInput = {
 export type PlannedSymbolCrossModuleInline = {
 	/** The files the adopted bodies were authored in. */
 	readonly definitionFilenames: ReadonlyArray<string>;
+	/** The definitions whose methods were adopted, so their module scope can travel with the copy. */
+	readonly definitionIds: ReadonlyArray<string>;
 	/** The `instance.method` calls whose bodies were adopted. */
 	readonly methods: ReadonlyArray<string>;
 	/** This module's import locals whose names occur in the adopted text. */
