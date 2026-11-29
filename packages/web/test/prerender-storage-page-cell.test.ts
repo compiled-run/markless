@@ -47,6 +47,7 @@ const surface = {
 			view: { version: 1, locators: [], events: [], domUpdates: [], behaviors: [], elementHandles: [] },
 			rootChunkId: 'template:Window',
 			stateGraphNodeIds: ['storage:room', 'state:taps'],
+			pageCellIds: ['storage:room'],
 			initialValues: [
 				{ graphNodeId: 'storage:room', value: { kind: 'constant', value: 'off' } },
 				{ graphNodeId: 'state:taps', value: { kind: 'constant', value: 0 } },
