@@ -153,6 +153,8 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_COMPONENT_ROOT_CONDITIONAL: 'A component returns markup from two places',
 	MARKLESS_BRANCH_ELSE_SPELLING: 'else is missing its @',
 	MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: 'A shared() has no scope',
+	MARKLESS_SHARED_SUBTREE_ROOT_MISSING: 'A subtree shared() widget has no root',
+	MARKLESS_SHARED_SUBTREE_SPLIT: 'A subtree shared() widget is split across files',
 	MARKLESS_SHARED_SCOPE_RENAMED: 'A shared() scope was renamed',
 	MARKLESS_SERIALIZE_UNSUPPORTED_VALUE: 'State holds a value the server cannot send',
 	MARKLESS_COMPUTED_DEPENDENCY_CYCLE: 'A computed() reads itself',
