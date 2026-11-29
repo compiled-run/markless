@@ -96,6 +96,8 @@ export type PrerenderDataDefinition = {
 	readonly stateSharedSeedIndexes?: ReadonlyArray<number>;
 	// Positions into `state.computed` whose derived value travels with the payload, for resume's first read.
 	readonly servedComputedIndexes?: ReadonlyArray<number>;
+	// storage() and non-subtree shared() cells: one node per page, so no instance path spells them.
+	readonly pageCellIds?: ReadonlyArray<string>;
 	readonly initialValues?: PrerenderRenderData['initialValues'];
 	readonly initialValueKinds?: Readonly<Record<string, string>>;
 	readonly initializerResidues?: Readonly<Record<string, string>>;
@@ -941,9 +943,8 @@ function ownedComputed(definition: PrerenderDataDefinition): ProtocolStatePayloa
 	);
 }
 
-// A storage() key is one page cell for every declaration of it, so no instance path spells it.
 function pageSpaceCellIds(definition: PrerenderDataDefinition): ReadonlySet<string> {
-	return new Set((definition.state.storage ?? []).map((record) => record.graphNodeId));
+	return new Set(definition.pageCellIds);
 }
 
 function ownedStateCells(definition: PrerenderDataDefinition): ProtocolStatePayload['cells'] {

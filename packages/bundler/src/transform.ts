@@ -1086,6 +1086,7 @@ const UNEVALUATED_DEFINITION_FIELDS = [
 	'stateComputedIndexes',
 	'stateSharedSeedIndexes',
 	'servedComputedIndexes',
+	'pageCellIds',
 	'view',
 	'initialValues',
 	'initialValueKinds',
