@@ -15,7 +15,6 @@ import type {
 	SemanticSharedModuleDeclaration,
 	SemanticSharedReturnProperty,
 	SemanticSharedScope,
-	SemanticStateRead,
 	SemanticStateWrite,
 	SourceSpan,
 } from '../../artifacts.ts';
@@ -244,7 +243,7 @@ export function collectSharedInstance(input: {
 		return;
 	}
 
-	if (resolved?.published) adoptSharedDefinition(resolved.published, input.state);
+	if (resolved?.published) adoptSharedDefinition(resolved.published, input.state.graph);
 
 	const instance: SemanticSharedInstance = {
 		definitionId: target.id,
@@ -252,6 +251,9 @@ export function collectSharedInstance(input: {
 		localName: input.localName,
 		...(input.state.currentComponentName
 			? { componentName: input.state.currentComponentName }
+			: {}),
+		...(input.state.currentSharedDefinitionId
+			? { composedBy: input.state.currentSharedDefinitionId }
 			: {}),
 		source: expressionSource(input.init, input.state.source),
 		sourceSpan: sourceSpan(input.init, input.state.filename),
@@ -816,33 +818,47 @@ function interfaceForSource(
 	return candidates.length === 1 ? candidates[0] : undefined;
 }
 
+const adoptedSharedDefinitions = new WeakMap<
+	SemanticGraphArtifact,
+	Map<string, ModuleGraphInterfaceSharedDefinition>
+>();
+
 // The definition and its factory nodes become this module's own, so every
 // consumer of the graph — instance qualification, returned-property lowering,
 // seeding — reads a cross-module call exactly the way it reads a same-module one.
 function adoptSharedDefinition(
 	published: ModuleGraphInterfaceSharedDefinition,
-	state: WalkState,
+	graph: WalkState['graph'],
 ): void {
-	if (!state.graph.sharedDefinitions.some((item) => item.id === published.definition.id)) {
-		state.graph.sharedDefinitions.push(
+	let adopted = adoptedSharedDefinitions.get(graph);
+	if (!adopted) adoptedSharedDefinitions.set(graph, (adopted = new Map()));
+	if (adopted.has(published.definition.id)) return;
+	adopted.set(published.definition.id, published);
+
+	if (!graph.sharedDefinitions.some((item) => item.id === published.definition.id)) {
+		graph.sharedDefinitions.push(
 			published.unusedInDeclaringModule
 				? { ...published.definition, rootedByImporters: true }
 				: published.definition,
 		);
 	}
 	for (const binding of published.graphBindings) {
-		if (state.graph.graphBindings.some((item) => item.id === binding.id)) continue;
-		state.graph.graphBindings.push(binding);
+		if (graph.graphBindings.some((item) => item.id === binding.id)) continue;
+		graph.graphBindings.push(binding);
 	}
 	for (const alias of published.methodAliases ?? []) {
-		if (!state.graph.aliases.includes(alias)) state.graph.aliases.push(alias);
+		if (!graph.aliases.includes(alias)) graph.aliases.push(alias);
 	}
 	for (const read of published.methodStateReads ?? []) {
-		if (!state.graph.stateReads.includes(read)) state.graph.stateReads.push(read);
+		if (!graph.stateReads.includes(read)) graph.stateReads.push(read);
 	}
 	for (const write of published.methodStateWrites ?? []) {
-		if (!state.graph.stateWrites.includes(write)) state.graph.stateWrites.push(write);
+		if (!graph.stateWrites.includes(write)) graph.stateWrites.push(write);
 	}
+	for (const instance of published.composedInstances ?? []) {
+		if (!graph.sharedInstances.includes(instance)) graph.sharedInstances.push(instance);
+	}
+	for (const composed of published.composedDefinitions ?? []) adoptSharedDefinition(composed, graph);
 }
 
 /**
@@ -1000,67 +1016,105 @@ function staticCalleePath(node: AnyNode | undefined | null): ReadonlyArray<strin
 export function moduleInterfaceSharedDefinitions(input: {
 	readonly statements: ReadonlyArray<AnyNode>;
 	readonly moduleId: string;
-	readonly sharedDefinitions: ReadonlyArray<SemanticSharedDefinition>;
-	readonly sharedInstances: ReadonlyArray<SemanticSharedInstance>;
-	readonly graphBindings: ReadonlyArray<SemanticGraphBinding>;
-	readonly aliases: ReadonlyArray<SemanticGraphAlias>;
-	readonly stateReads: ReadonlyArray<SemanticStateRead>;
-	readonly stateWrites: ReadonlyArray<SemanticStateWrite>;
+	readonly graph: SemanticGraphArtifact;
 }): ReadonlyArray<ModuleGraphInterfaceSharedDefinition> {
-	const exportNames = exportedLocalNames(input.statements);
-
-	return input.sharedDefinitions.flatMap((definition) => {
-		// A definition this module adopted from an import is that module's to
-		// publish; republishing it here would give one definition two owners.
-		if (definition.id !== sharedDefinitionId(input.moduleId, definition.exportedName))
-			return [];
-
-		const inMethod = methodSpanTest(definition);
-		const ownState = ownStateTest(input, definition.id);
-		const methodAliases = input.aliases.filter(
-			(alias) => alias.sharedDefinitionId === definition.id && inMethod(alias.sourceSpan),
+	const { graph } = input;
+	// A definition this module adopted from an import is that module's to
+	// publish; republishing it here would give one definition two owners.
+	const ownDefinitions = graph.sharedDefinitions.filter(
+		(definition) => definition.id === sharedDefinitionId(input.moduleId, definition.exportedName),
+	);
+	const adopted = adoptedSharedDefinitions.get(graph);
+	const records = new Map<string, ModuleGraphInterfaceSharedDefinition>();
+	const record = (
+		definition: SemanticSharedDefinition,
+		exportName: string,
+	): ModuleGraphInterfaceSharedDefinition => {
+		const composedInstances = graph.sharedInstances.filter(
+			(instance) => instance.composedBy === definition.id,
 		);
-		const methodStateReads = input.stateReads.filter(
-			(read) =>
-				read.sharedDefinitionId === definition.id &&
-				inMethod(read.sourceSpan) &&
-				ownState(read.source),
-		);
-		// A write to a method's own local stays plain JavaScript in the copy, so only state writes travel.
-		const methodStateWrites = input.stateWrites.filter(
-			(write) =>
-				write.sharedDefinitionId === definition.id &&
-				inMethod(write.targetSpan) &&
-				ownState(writtenStateSource(write)),
-		);
-		return (exportNames.get(definition.name) ?? []).map((exportName) => ({
+		const composedDefinitions = [
+			...new Set(composedInstances.map((instance) => instance.definitionId)),
+		].flatMap((id) => {
+			const composed = composedRecord(id);
+			return composed ? [composed] : [];
+		});
+		return {
 			exportName,
-			definition,
-			graphBindings: input.graphBindings.filter(
-				(binding) => binding.sharedDefinitionId === definition.id,
-			),
-			...(methodAliases.length > 0 ? { methodAliases } : {}),
-			...(methodStateReads.length > 0 ? { methodStateReads } : {}),
-			...(methodStateWrites.length > 0 ? { methodStateWrites } : {}),
+			...publishedSharedDefinition(graph, definition),
+			...(composedInstances.length > 0 ? { composedInstances } : {}),
+			...(composedDefinitions.length > 0 ? { composedDefinitions } : {}),
 			...(definition.scope === 'subtree' &&
-			!input.sharedInstances.some(
+			!graph.sharedInstances.some(
 				(instance) => instance.definitionId === definition.id && instance.componentName,
 			)
 				? { unusedInDeclaringModule: true as const }
 				: {}),
-		}));
-	});
+		};
+	};
+	// Cycles are refused by the cycle diagnostic; the guard only keeps publishing finite.
+	const composedRecord = (id: string): ModuleGraphInterfaceSharedDefinition | undefined => {
+		const fromImport = adopted?.get(id);
+		if (fromImport) return fromImport;
+		if (records.has(id)) return records.get(id);
+		const definition = ownDefinitions.find((item) => item.id === id);
+		if (!definition) return undefined;
+		records.set(id, undefined as never);
+		const published = record(definition, definition.exportedName);
+		records.set(id, published);
+		return published;
+	};
+	const exportNames = exportedLocalNames(input.statements);
+
+	return ownDefinitions.flatMap((definition) =>
+		(exportNames.get(definition.name) ?? []).map((exportName) => record(definition, exportName)),
+	);
 }
 
+function publishedSharedDefinition(
+	graph: SemanticGraphArtifact,
+	definition: SemanticSharedDefinition,
+): Omit<ModuleGraphInterfaceSharedDefinition, 'exportName'> {
+	const inMethod = methodSpanTest(definition);
+	const ownState = ownStateTest(graph, definition.id);
+	const methodAliases = graph.aliases.filter(
+		(alias) => alias.sharedDefinitionId === definition.id && inMethod(alias.sourceSpan),
+	);
+	const methodStateReads = graph.stateReads.filter(
+		(read) =>
+			read.sharedDefinitionId === definition.id &&
+			inMethod(read.sourceSpan) &&
+			ownState(read.source),
+	);
+	// A write to a method's own local stays plain JavaScript in the copy, so only state writes travel.
+	const methodStateWrites = graph.stateWrites.filter(
+		(write) =>
+			write.sharedDefinitionId === definition.id &&
+			inMethod(write.targetSpan) &&
+			ownState(writtenStateSource(write)),
+	);
+	return {
+		definition,
+		graphBindings: graph.graphBindings.filter(
+			(binding) => binding.sharedDefinitionId === definition.id,
+		),
+		...(methodAliases.length > 0 ? { methodAliases } : {}),
+		...(methodStateReads.length > 0 ? { methodStateReads } : {}),
+		...(methodStateWrites.length > 0 ? { methodStateWrites } : {}),
+	};
+}
+
+// The definition's own state, or state of a definition its factory resolves.
 function ownStateTest(
-	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'aliases'>,
+	graph: SemanticGraphArtifact,
 	definitionId: string,
 ): (source: string | null) => boolean {
 	const bindings = graphBindingMap(graph, definitionId);
 	const aliases = semanticAliasMap(graph, definitionId);
 	return (source) =>
 		source !== null &&
-		resolveGraphPath(source, bindings, aliases)?.binding.sharedDefinitionId === definitionId;
+		(resolveGraphPath(source, bindings, aliases)?.binding.sharedDefinitionId === definitionId ||
+			resolveSharedInstanceGraphPath(source, graph, undefined, definitionId) !== null);
 }
 
 function writtenStateSource(write: SemanticStateWrite): string | null {
@@ -1653,8 +1707,12 @@ function sharedInstancePathAlias(
 export function sharedInstanceVisibleFrom(
 	instance: SemanticSharedInstance,
 	componentName: string | null | undefined,
+	factoryId?: string | null,
 ): boolean {
+	if (factoryId)
+		return instance.composedBy === factoryId || (instance.composedBy === undefined && instance.componentName === undefined);
 	if (componentName === undefined || componentName === null) return true;
+	if (instance.composedBy !== undefined) return false;
 	return instance.componentName === undefined || instance.componentName === componentName;
 }
 
@@ -1668,13 +1726,15 @@ export function findSharedInstance(
 	localName: string,
 	graph: Pick<SharedInstanceGraph, 'sharedDefinitions' | 'sharedInstances'>,
 	componentName?: string | null,
+	factoryId?: string | null,
 ): {
 	readonly instance: SemanticSharedInstance;
 	readonly definition: SemanticSharedDefinition;
 } | null {
 	const instance = findLast(
 		graph.sharedInstances,
-		(item) => item.localName === localName && sharedInstanceVisibleFrom(item, componentName),
+		(item) =>
+			item.localName === localName && sharedInstanceVisibleFrom(item, componentName, factoryId),
 	);
 	if (!instance) return null;
 
@@ -1689,6 +1749,7 @@ export function resolveSharedInstanceGraphPath(
 	source: string,
 	graph: SharedInstanceGraph,
 	componentName?: string | null,
+	factoryId?: string | null,
 ): ResolvedGraphPath | null {
 	const segments = splitStaticGraphPath(source);
 	if (segments.length === 0) return null;
@@ -1696,7 +1757,7 @@ export function resolveSharedInstanceGraphPath(
 	// `const days = cal.days` puts the whole instance path behind one name, so the
 	// alias is substituted before the head is read as an instance local. Bare
 	// `days` is the shape a repeat header and a template read both take.
-	const aliased = sharedInstancePathAlias(segments[0]!, graph, componentName);
+	const aliased = factoryId ? null : sharedInstancePathAlias(segments[0]!, graph, componentName);
 	if (aliased) {
 		return resolveSharedInstanceGraphPath(
 			[aliased, ...segments.slice(1)].join('.'),
@@ -1706,7 +1767,7 @@ export function resolveSharedInstanceGraphPath(
 	}
 	if (segments.length === 1) {
 		if (source !== segments[0]) return null;
-		const nodeId = findSharedInstance(segments[0]!, graph, componentName)?.definition
+		const nodeId = findSharedInstance(segments[0]!, graph, componentName, factoryId)?.definition
 			.instanceGraphNodeId;
 		const binding = nodeId ? graph.graphBindings.find((item) => item.id === nodeId) : undefined;
 		return binding ? { binding, path: [] } : null;
@@ -1715,7 +1776,7 @@ export function resolveSharedInstanceGraphPath(
 	const [localName, propertyName, ...propertyPath] = segments;
 	if (!localName || !propertyName) return null;
 
-	const resolved = findSharedInstance(localName, graph, componentName);
+	const resolved = findSharedInstance(localName, graph, componentName, factoryId);
 	if (!resolved) return null;
 
 	const property = findLast(

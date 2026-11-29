@@ -138,14 +138,12 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		}
 
 		if (!frameworkApi) {
-			if (!state.currentSharedDefinitionId) {
-				collectSharedInstance({
-					localName: name,
-					declaration: id,
-					init,
-					state,
-				});
-			}
+			collectSharedInstance({
+				localName: name,
+				declaration: id,
+				init,
+				state,
+			});
 		}
 
 		const localBindingAlias = aliasedLocalBinding(init, state);

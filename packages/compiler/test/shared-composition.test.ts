@@ -1,0 +1,108 @@
+import { expect, test } from 'vitest';
+import { collectTsrxModuleDiagnostics } from '../src/index.ts';
+import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support.ts';
+
+// A shared() factory that calls another definition reads and writes through that instance.
+
+const account = `import { computed, shared, state } from '@markless/core';
+export const accountState = shared(() => {
+	const user = state({ name: '' });
+	const signedIn = computed(() => user.name !== '');
+	return { ...user, signedIn, signIn(name: string) { user.name = name; } };
+});
+`;
+
+const cart = `import { computed, shared, state } from '@markless/core';
+import { accountState } from './account.tsrx';
+export const cartState = shared(() => {
+	const account = accountState();
+	const cart = state({ count: 0 });
+	const label = computed(() => (account.signedIn ? account.name : 'guest') + cart.count);
+	return {
+		...cart,
+		label,
+		add() { cart.count = cart.count + (account.signedIn ? 10 : 1); },
+	};
+});
+`;
+
+const cartOnlyPage = `import { cartState } from './cart.tsrx';
+export default function Home() @{
+	const cart = cartState();
+	<main>
+		<p>{cart.label}</p>
+		<button onClick={() => cart.add()}>add</button>
+	</main>
+}
+`;
+
+const errors = (result: Parameters<typeof collectTsrxModuleDiagnostics>[0]) =>
+	collectTsrxModuleDiagnostics(result).filter((item) => item.severity === 'error');
+
+async function compileApp(page: string) {
+	const [, cartModule, pageModule] = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/account.tsrx', source: account, importSource: './account.tsrx' },
+		{ filename: 'src/cart.tsrx', source: cart, importSource: './cart.tsrx' },
+		{ filename: 'src/page.tsrx', source: page },
+	]);
+	return { cartModule: cartModule!, pageModule: pageModule! };
+}
+
+test("a factory computed depends on the composed definition's nodes", async () => {
+	const { cartModule } = await compileApp(cartOnlyPage);
+	const label = cartModule.semanticGraph.graphBindings.find(
+		(binding) => binding.id === 'shared:src/cart.tsrx#cartState/computed:label',
+	);
+	expect(label?.dependencies?.map(({ graphNodeId, path }) => [graphNodeId, path])).toEqual([
+		['shared:src/account.tsrx#accountState/computed:signedIn', []],
+		['shared:src/account.tsrx#accountState/state:user', ['name']],
+		['shared:src/cart.tsrx#cartState/state:cart', ['count']],
+	]);
+});
+
+test('the definition publishes the instance it composes and the definition behind it', async () => {
+	const { cartModule } = await compileApp(cartOnlyPage);
+	const [published] = cartModule.moduleGraphInterface.sharedDefinitions ?? [];
+	expect(published?.composedInstances).toEqual([
+		expect.objectContaining({
+			localName: 'account',
+			definitionId: 'shared:src/account.tsrx#accountState',
+			composedBy: 'shared:src/cart.tsrx#cartState',
+		}),
+	]);
+	expect(published?.composedDefinitions?.map((item) => item.definition.id)).toEqual([
+		'shared:src/account.tsrx#accountState',
+	]);
+	expect(published?.methodStateReads?.map((read) => read.source)).toContain('account.signedIn');
+});
+
+test('a page that imports only the composing definition compiles its reads and its method call', async () => {
+	const { pageModule } = await compileApp(cartOnlyPage);
+	expect(errors(pageModule)).toEqual([]);
+	expect(
+		pageModule.semanticGraph.graphBindings.some(
+			(binding) => binding.id === 'shared:src/account.tsrx#accountState/computed:signedIn',
+		),
+	).toBe(true);
+});
+
+test("a component's own instance of the same local name is not the factory's", async () => {
+	const { pageModule } = await compileApp(`import { shared, state } from '@markless/core';
+import { cartState } from './cart.tsrx';
+export const otherState = shared(() => {
+	const other = state({ name: 'x' });
+	return { ...other };
+});
+export default function Home() @{
+	const cart = cartState();
+	const account = otherState();
+	<main>
+		<p data-label>{cart.label}</p>
+		<p data-other>{account.name}</p>
+	</main>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const otherRead = pageModule.stateLowering.reads.find((read) => read.source === 'account.name');
+	expect(otherRead?.graphNodeId).toBe('shared:src/page.tsrx#otherState/state:other');
+});

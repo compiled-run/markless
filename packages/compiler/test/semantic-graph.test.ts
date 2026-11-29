@@ -1055,6 +1055,18 @@ test('buildSemanticGraph records same-module shared definition dependencies', as
 	);
 	expect(graph.sharedInstances).toEqual([
 		{
+			definitionId: 'shared:src/cart.tsrx#session',
+			definitionName: 'session',
+			localName: 's',
+			composedBy: 'shared:src/cart.tsrx#cart',
+			source: 'session()',
+			sourceSpan: {
+				filename: 'src/cart.tsrx',
+				start: dependencyStart,
+				end: dependencyStart + 'session()'.length,
+			},
+		},
+		{
 			definitionId: 'shared:src/cart.tsrx#cart',
 			definitionName: 'cart',
 			localName: 'activeCart',
