@@ -1032,7 +1032,9 @@ inside one `.tsrx` module:
   the calling file binds that name to something else, one module cannot hold
   both, and the compile fails with `MARKLESS_SHARED_METHOD_CROSS_MODULE`; it
   also fails for a name declared inside the `shared()` callback rather than at
-  module scope, which has no place to be copied from.
+  module scope, which has no place to be copied from, and for a module-scope
+  value that can change (a `let`, or a `const` holding an object), because a
+  copy in each handler module would give every handler its own.
 - **A method body may hold locals and several statements.** Every read in the
   body is rewritten to its graph node, not only the read on the right of an
   assignment, so `toggle() { const next = s.checked !== true; s.checked = next; }`

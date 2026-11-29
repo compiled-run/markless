@@ -400,7 +400,7 @@ function foreignFactoryScopeCarry(
 			const carry = carryAdoptedMethodScope(module, mark, definitions, origins, moduleIdOf(source));
 			methodScopeNames.set(module.symbolId, carry.names);
 			for (const refusal of carry.scope.refusals)
-				diagnostics.push(foreignMethodScopeDiagnostic(refusal, module, mark));
+				diagnostics.push(foreignMethodScopeDiagnostic(refusal, module, mark, definitions));
 			return carry.scope.importLines.length === 0 && carry.scope.declarations.length === 0
 				? module
 				: {
@@ -495,7 +495,17 @@ function carryAdoptedMethodScope(
 	return {
 		scope: carryForeignFactoryScope({
 			bodies,
-			sharedDefinitions: definitions,
+			// A stateful declaration copied into each handler module would be one value per handler, so it stays behind and is refused.
+			sharedDefinitions: definitions.map((definition) =>
+				definition.factoryModuleScope?.some((declaration) => declaration.stateful)
+					? {
+							...definition,
+							factoryModuleScope: definition.factoryModuleScope.filter(
+								(declaration) => !declaration.stateful,
+							),
+						}
+					: definition,
+			),
 			consumerOrigins: origins,
 			consumerModuleId,
 		}),
@@ -507,9 +517,15 @@ function foreignMethodScopeDiagnostic(
 	refusal: ForeignScopeRefusal,
 	module: GeneratedSymbolModule,
 	mark: PlannedSymbolCrossModuleInline,
+	definitions: ReadonlyArray<SemanticSharedDefinition>,
 ): SymbolModulesDiagnostic {
 	const { body, name, held } = refusal;
 	const methods = mark.methods.map((method) => `\`${method}()\``).join(', ');
+	const stateful = definitions.some((definition) =>
+		definition.factoryModuleScope?.some(
+			(declaration) => declaration.stateful && declaration.names.includes(name),
+		),
+	);
 	return {
 		code: SHARED_METHOD_CROSS_MODULE_CODE,
 		severity: 'error',
@@ -519,11 +535,15 @@ function foreignMethodScopeDiagnostic(
 		title: `A shared() method's "${name}" clashes with this file's own (${methods})`,
 		message: held
 			? `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}" as ${body.definedIn} binds it, and this file already binds "${name}" as ${held.text}. One module cannot hold both, so the copy would call this file's "${name}" instead.`
-			: `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}", and nothing ${body.definedIn} binds at module scope supplies it.`,
+			: stateful
+				? `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body uses "${name}", a module-scope value of ${body.definedIn} that can change, and a copy of it in each handler module would give every handler its own "${name}".`
+				: `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}", and nothing ${body.definedIn} binds at module scope supplies it.`,
 		why: "Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
 		suggestions: [
 			{
-				message: `Rename this file's "${name}", or import it under another local name, so the one ${body.definedIn} means can be carried in beside the copy.`,
+				message: stateful
+					? `Move "${name}" into a module of its own and import it in ${body.definedIn}; an import is carried as the import, so every handler shares the one value.`
+					: `Rename this file's "${name}", or import it under another local name, so the one ${body.definedIn} means can be carried in beside the copy.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SHARED_METHOD_CROSS_MODULE_CODE}`,

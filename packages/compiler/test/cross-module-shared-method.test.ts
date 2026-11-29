@@ -484,3 +484,46 @@ export default function Both() @{
 	expect(handler?.source).toContain('import { fmt } from "./fmt-a.ts";');
 	expect(handler?.source).not.toContain('fmt-b');
 });
+
+test.each([
+	['a let counter', 'let sequence = 0;', 'sequence = sequence + 1; s.last = String(sequence);', 'sequence'],
+	['a const object', 'const counter = { n: 0 };', 'counter.n = counter.n + 1; s.last = String(counter.n);', 'counter'],
+])('a method using %s of its module is refused, since each handler would get its own', async (_label, declaration, body, name) => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/ticket.tsrx',
+			importSource: './ticket.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+
+${declaration}
+
+export const ticket = shared(() => {
+	const s = state({ last: '' });
+	return { ...s, next() { ${body} } };
+});
+`,
+		},
+		{
+			filename: 'src/counter.tsrx',
+			source: `
+import { ticket } from './ticket.tsrx';
+
+export default function Counter() @{
+	const t = ticket();
+	<div>
+		<button onClick={() => t.next()}>a</button>
+		<button onClick={() => t.next()}>b</button>
+	</div>
+}
+`,
+		},
+	]);
+
+	const refusals = errors(results.at(-1)!).filter((item) => item.code === CROSS_MODULE_CODE);
+	expect(refusals.length).toBeGreaterThan(0);
+	expect(refusals[0]?.message).toContain(`"${name}"`);
+	expect(refusals[0]?.message).toContain('can change');
+	const handlers = results.at(-1)!.symbolModules.modules.filter((item) => item.kind === 'event-handler');
+	for (const handler of handlers) expect(handler.source).not.toContain(declaration);
+});
