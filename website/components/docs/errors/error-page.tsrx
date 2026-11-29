@@ -8,7 +8,7 @@ import Segments from './segments.tsrx';
 import { errorIndex } from './errors-index.ts';
 import { findError } from './lookup.ts';
 import { AREAS } from './titles.ts';
-import type { ErrorEntry } from './types.ts';
+import { SOURCE_REPO_URL, type ErrorEntry } from './types.ts';
 
 const SEVERITY: Readonly<Record<ErrorEntry['severity'], string>> = {
 	error: 'error',
@@ -149,7 +149,7 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 					<ul>
 						@for (const source of sources; key source.id) {
 							<li>
-								<a href={source.url}>{source.file}</a>
+								<a href={SOURCE_REPO_URL + '/' + source.file}>{source.file}</a>
 							</li>
 						}
 					</ul>
