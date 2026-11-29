@@ -51,6 +51,9 @@ const cartDefinition = `export const cartState = shared(() => {
 		add() {
 			cart.count = cart.count + (account.signedIn ? 10 : 1);
 		},
+		claim() {
+			account.signIn('cy');
+		},
 	};
 });
 `;
@@ -74,6 +77,7 @@ export default function CartOnly() @{
 	<main>
 		<p data-label>{cart.label}</p>
 		<button type="button" data-add onClick={() => cart.add()}>add</button>
+		<button type="button" data-claim onClick={() => cart.claim()}>claim</button>
 		<Link href="/" data-home>home</Link>
 	</main>
 }
@@ -161,6 +165,30 @@ for (const [name, files] of Object.entries(layouts)) {
 			await expect.poll(() => label(page)).toBe('ada has 1');
 			await page.click('[data-add]');
 			await expect.poll(() => label(page)).toBe('ada has 11');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test("a cart method that calls the account's own method signs the account in, as the first press", async () => {
+			const page = await browser!.newPage();
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(String(error)));
+			await page.goto(`${origin}/cart`);
+			await page.click('[data-claim]');
+			await expect.poll(() => label(page)).toBe('cy has 0');
+			await page.click('[data-add]');
+			await expect.poll(() => label(page)).toBe('cy has 10');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('signing in as the first press updates the label', async () => {
+			const page = await browser!.newPage();
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(String(error)));
+			await page.goto(origin);
+			await page.click('[data-sign-in]');
+			await expect.poll(() => label(page)).toBe('ada has 0');
 			expect(errors).toEqual([]);
 			await page.close();
 		});

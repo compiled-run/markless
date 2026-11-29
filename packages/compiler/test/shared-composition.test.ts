@@ -22,6 +22,7 @@ export const cartState = shared(() => {
 		...cart,
 		label,
 		add() { cart.count = cart.count + (account.signedIn ? 10 : 1); },
+		claim() { account.signIn('cart'); },
 	};
 });
 `;
@@ -150,4 +151,22 @@ export default function Home() @{
 	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
 	expect(handler?.source).toContain('shared:src/other-account.tsrx#accountState/state:other');
 	expect(handler?.source).not.toContain('shared:src/account.tsrx#accountState/state:user');
+});
+
+test("a cart method that calls the composed account's method writes that account, not the page's own", async () => {
+	const { pageModule } = await compileApp(`import { cartState } from './cart.tsrx';
+import { accountState } from './other-account.tsrx';
+export default function Home() @{
+	const cart = cartState();
+	const account = accountState();
+	<main>
+		<button onClick={() => cart.claim()}>{cart.label}</button>
+		<p>{account.name}</p>
+	</main>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain('shared:src/account.tsrx#accountState/state:user');
+	expect(handler?.source).not.toContain('shared:src/other-account.tsrx#accountState/state:other');
 });
