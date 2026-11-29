@@ -317,7 +317,7 @@ function sharedFactoryOwner(
 		)?.name ?? null;
 }
 
-// Own definitions, and imports whose module publishes at least one definition.
+// Own definitions, named imports that resolve to one, and namespace imports of a module publishing one.
 const candidateNamesByState = new WeakMap<WalkState, ReadonlySet<string>>();
 
 function directSharedCandidateNames(state: WalkState): ReadonlySet<string> {
@@ -329,13 +329,18 @@ function directSharedCandidateNames(state: WalkState): ReadonlySet<string> {
 			names.add(definition.name);
 	for (const moduleImport of state.graph.moduleImports) {
 		if (moduleImport.typeOnly) continue;
-		const publishes = reachableSharedExportPaths({
-			moduleInterface: interfaceForSource(moduleImport.source, state),
-			state,
-			prefix: [],
-			seen: new Set(),
-		});
-		if (publishes.length > 0) names.add(moduleImport.localName);
+		const moduleInterface = interfaceForSource(moduleImport.source, state);
+		const publishes =
+			moduleImport.kind === 'namespace'
+				? reachableSharedExportPaths({ moduleInterface, state, prefix: [], seen: new Set() })
+						.length > 0
+				: resolvePublishedSharedDefinition({
+						moduleInterface,
+						exportPath: importExportPath(moduleImport, []),
+						state,
+						seen: new Set(),
+					}) !== null;
+		if (publishes) names.add(moduleImport.localName);
 	}
 	candidateNamesByState.set(state, names);
 	return names;
