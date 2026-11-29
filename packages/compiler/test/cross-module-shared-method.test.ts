@@ -595,3 +595,49 @@ export default function Door() @{
 	expect(errors(door)).toEqual([]);
 	expect(handler).toContain('import { format } from "./fmt.ts";');
 });
+
+test('an async method that awaits an imported client compiles when called from another file', async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/auth-client.ts',
+			importSource: './auth-client.ts',
+			source: `export const authClient = { async signIn(email: string) { return { name: email }; } };\n`,
+		},
+		{
+			filename: 'src/account.tsrx',
+			importSource: './account.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+import { authClient } from './auth-client.ts';
+
+export const accountState = shared(() => {
+	const user = state({ name: '' });
+	return {
+		...user,
+		async signIn(email: string) {
+			const { name } = await authClient.signIn(email);
+			user.name = name;
+		},
+	};
+});
+`,
+		},
+		{
+			filename: 'src/header.tsrx',
+			source: `
+import { accountState } from './account.tsrx';
+
+export default function Header() @{
+	const account = accountState();
+	<button onClick={() => account.signIn('ada@example.com')}>{account.name}</button>
+}
+`,
+		},
+	]);
+
+	const header = results.at(-1)!;
+	expect(errors(header)).toEqual([]);
+	const handler = header.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
+	expect(handler).toContain('import { authClient } from "./auth-client.ts";');
+	expect(handler).toContain('(async (email) => {');
+});
