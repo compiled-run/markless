@@ -12,11 +12,13 @@ export function pairRowCollectionsWithRowValues(
 ): void {
 	const bindings = new Map(graph.graphBindings.map((binding) => [binding.id, binding]));
 	const keyInputsOf = asyncKeyInputs(bindings);
-	const reads = (from: string, target: string, seen = new Set<string>()): boolean =>
-		(bindings.get(from)?.dependencies ?? []).some(
-			({ graphNodeId }) => graphNodeId === target || (!seen.has(graphNodeId) && !!seen.add(graphNodeId) && reads(graphNodeId, target, seen)),
-		);
 	const added = new Map<string, SemanticGraphBinding[]>();
+	const inputsOf = (id: string) => [
+		...(bindings.get(id)?.dependencies ?? []).map((dependency) => dependency.graphNodeId),
+		...(added.get(id) ?? []).map((value) => value.id),
+	];
+	const reads = (from: string, target: string, seen = new Set<string>()): boolean =>
+		inputsOf(from).some((id) => id === target || (!seen.has(id) && !!seen.add(id) && reads(id, target, seen)));
 	for (const repeat of graph.keyedRepeats) {
 		const collection = repeat.collectionGraphNodeId && bindings.get(repeat.collectionGraphNodeId);
 		if (!collection || collection.kind !== 'computed' || collection.async) continue;
