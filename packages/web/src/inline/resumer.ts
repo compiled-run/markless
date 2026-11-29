@@ -329,17 +329,17 @@ export function createInlineResumerReturnWakeSource(
 	return `;(${wakes.returnWake})(${JSON.stringify(reaskProperty)},${JSON.stringify(resumeModuleUrl)},${wakes.moduleLoader});`;
 }
 
-// Appended only to a page that renders storage() cells. The head seed script has
-// already put each saved value in the slot; the page starts its runtime at idle,
-// exactly as an unsettled async page does, only when one of them differs from the
-// value this page was rendered with. `renderedJson` is script-safe JSON.
+// Appended only to a page that renders storage() cells: starts the runtime at idle when a saved value differs from
+// the rendered one, and on a change another tab makes to a key it follows. `cellsJson` is script-safe JSON.
 export function createInlineResumerStorageWakeSource(
 	resumeModuleUrl: string | undefined,
 	slotSymbolKey: string,
-	renderedJson: string,
+	cellsJson: string,
 	wakes: InlineWakeSources = authoredInlineWakeSources(),
+	comparesRendered = true,
+	paintedProperty?: string,
 ): string {
-	return `;(${wakes.storageWake})(${JSON.stringify(slotSymbolKey)},${renderedJson},()=>${selfWakeCall(resumeModuleUrl, wakes)});`;
+	return `;(${wakes.storageWake})(${JSON.stringify(slotSymbolKey)},${cellsJson},${JSON.stringify(resumeModuleUrl)},${wakes.moduleLoader}${comparesRendered ? `,${inlineDeferSource()}${paintedProperty ? `,${JSON.stringify(paintedProperty)}` : ''}` : ''});`;
 }
 
 // The window property holding the in-place submit check, written only by pages with a form the runtime sends in place.
@@ -362,14 +362,71 @@ export function createInlineResumerSharedWakeSource(
 
 function runInlineResumerStorageWake(
 	slotSymbolKey: string,
-	rendered: ReadonlyArray<readonly [slotKey: string, value: string]>,
-	wake: () => void,
+	cells: ReadonlyArray<readonly [slotKey: string, rendered: string | null, key: string]>,
+	fallbackResumeModuleUrl: string | undefined,
+	loadModule: (url: string) => Promise<InlineResumeModule>,
+	// Absent on a page that wakes itself anyway, which carries no rendered values to compare.
+	defer?: MarklessDefer,
+	// Set when the head script may have painted the saved values in, which then needs no correction.
+	paintedProperty?: string,
 ): void {
 	const slot = (globalThis as Record<symbol, Record<string, unknown> | undefined>)[
 		Symbol.for(slotSymbolKey)
 	];
-	if (slot && rendered.some(([key, value]) => Object.hasOwn(slot, key) && slot[key] !== value))
-		wake();
+	const script = document.currentScript as HTMLScriptElement | null;
+	const root = script?.closest<InlineRoot>('[data-async-container]');
+	const resumeModuleUrl =
+		script?.getAttribute?.('data-markless-resume-module') ?? fallbackResumeModuleUrl;
+	if (!slot || !root || !resumeModuleUrl) return;
+	const life = (root.__mL ||= {});
+	// The runtime renders from the slot. A preload may already hold the module without having started it.
+	const start = () => {
+		if (root.__asyncResumeRuntimeStarted || root.__mL !== life) return;
+		root.__marklessDelegatedDispatch = true;
+		void (root.__mResume ||= loadModule(resumeModuleUrl).catch((error) => {
+			throw ((root.__mResume = undefined), error);
+		})).then((module) => root.__mL === life && module.resumeContainerEvent({ root, event: 0 }));
+	};
+	// A saved value other than the rendered one starts the runtime once the page has loaded and is idle.
+	if (
+		!(paintedProperty && (script as unknown as Record<string, unknown>)[paintedProperty]) &&
+		cells.some(([key, value]) => value !== null && Object.hasOwn(slot, key) && slot[key] !== value)
+	)
+		defer?.idle(root, start);
+	// What this container last saw, apart from the slot every container on the page shares.
+	const seen = cells.map(([key]) => slot[key]);
+	const shown = () => {
+		if (document.hidden) return;
+		document.removeEventListener('visibilitychange', shown);
+		start();
+	};
+	// Another tab saved one of these keys: read it back into the slot and, once visible, start now rather than at idle.
+	// Kept for the page's life: some entries mark the runtime started before its storage plane listens.
+	const changed = (event: Event) => {
+		if (root.__mL !== life) {
+			removeEventListener('storage', changed);
+			removeEventListener('pageshow', changed);
+			return;
+		}
+		const key = (event as StorageEvent).key;
+		if (event.type === 'pageshow' && !(event as PageTransitionEvent).persisted) return;
+		let moved = false;
+		for (const [index, [slotKey, , cellKey]] of cells.entries()) {
+			if (key != null && key !== cellKey) continue;
+			let value: string | null = null;
+			try {
+				value = localStorage.getItem(cellKey);
+			} catch {}
+			if (value === null || seen[index] === value) continue;
+			seen[index] = slot[slotKey] = value;
+			moved = true;
+		}
+		if (!moved) return;
+		if (document.hidden) document.addEventListener('visibilitychange', shown);
+		else start();
+	};
+	addEventListener('storage', changed);
+	addEventListener('pageshow', changed);
 }
 
 /**

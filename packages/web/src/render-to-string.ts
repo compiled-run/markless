@@ -337,12 +337,7 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
-						(selfWake || !storageWake
-							? ''
-							: guardedStorageWake(
-									storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes),
-									storageWake === 'unpainted',
-								)) +
+						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
 						(sendsFormInPlace(view) ? createInlineInPlaceCheckSource() : ''),
@@ -502,7 +497,7 @@ export async function assemblePrerenderPageParts(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
-						(selfWake ? '' : storageWakeSource(state, resumeModuleUrl, wakes)) +
+						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes),
 					artifactInlineResumerSources(component)?.defer,
@@ -775,31 +770,29 @@ function returnWakeSource(
 		: '';
 }
 
-// The wake a painted page skips: its head script flagged this resumer, and a page a navigation brings in has no flag.
-function guardedStorageWake(source: string, unpainted: boolean): string {
-	return unpainted && source ? `;document.currentScript.${STORAGE_PAINTED_PROPERTY}||${source.slice(1)}` : source;
-}
-
-// Each storage cell's slot key and the value this render gave it.
+// Each storage cell's slot key, the value this render gave it when the page corrects one at idle, and its key.
 function storageWakeSource(
 	state: ProtocolStatePayload,
 	resumeModuleUrl: string | undefined,
 	wakes: InlineWakeSources | undefined,
+	// 'unpainted': only when the head script did not paint the saved values in.
+	corrects: boolean | 'unpainted',
 ): string {
-	const rendered = (state.storage ?? []).flatMap((record) => {
-		const value = renderedCellValue(
-			state.cells.find((cell) => cell.graphNodeId === record.graphNodeId),
-		);
-		return value === undefined
-			? []
-			: [[storageSlotEntryKeyFromGraphNodeId(record.graphNodeId), value] as const];
-	});
-	if (rendered.length === 0) return '';
+	const cells = (state.storage ?? []).map((record) => [
+		storageSlotEntryKeyFromGraphNodeId(record.graphNodeId),
+		(corrects
+			? renderedCellValue(state.cells.find((cell) => cell.graphNodeId === record.graphNodeId))
+			: undefined) ?? null,
+		record.key,
+	]);
+	if (cells.length === 0) return '';
 	return createInlineResumerStorageWakeSource(
 		resumeModuleUrl,
 		STORAGE_SLOT_SYMBOL_KEY,
-		escapeScriptJson(JSON.stringify(rendered)),
+		escapeScriptJson(JSON.stringify(cells)),
 		wakes,
+		cells.some((cell) => cell[1] !== null),
+		corrects === 'unpainted' ? STORAGE_PAINTED_PROPERTY : undefined,
 	);
 }
 

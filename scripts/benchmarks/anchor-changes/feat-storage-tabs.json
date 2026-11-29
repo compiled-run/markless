@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 684,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 441,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 684,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 441,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 1037,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 441,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 165,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 216,
+			"reason": "storage() pages follow other open tabs: the storage plane listens for changes from other tabs, holds them while a hidden tab or a typed field waits, and records what it adopted",
+			"date": "2026-11-28"
+		}
+	]
+}

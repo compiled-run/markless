@@ -14,6 +14,13 @@ export type StoragePlane = {
 	readonly dispose: () => void;
 };
 
+// Following other tabs: a read lands in current, or waits until the tab is shown or typing in a field ends; anything
+// moves to disposed, which nothing leaves.
+const CURRENT = 0,
+	UNTIL_SHOWN = 1,
+	UNTIL_TYPING_ENDS = 2,
+	DISPOSED = 3;
+
 type StorageRecords = NonNullable<ProtocolStatePayload['storage']>;
 type DecodedStateCell = {
 	readonly graphNodeId: string;
@@ -21,19 +28,30 @@ type DecodedStateCell = {
 	readonly readInitializer?: () => unknown;
 };
 
+// Per page and cell: absent until its first read commits it, then the value it just took from storage (whose write
+// saves nothing, so adopting never undoes a newer write) or null once that write has run. A page decoded without the
+// saved-value pass has no entry, and its cells count as committed.
+const adoptedByPage = new WeakMap<StorageRecords, Map<string, string | null>>();
+
 // Loaded only through the loader a compiled module that reaches a storage() cell installs.
 export function createStoragePlane(input: {
 	readonly graph: RuntimeGraph;
 	readonly state?: ProtocolStatePayload;
 }): StoragePlane {
 	const records = input.state?.storage ?? [];
+	const adopted =
+		adoptedByPage.get(records) ?? new Map(records.map((record) => [record.graphNodeId, null] as const));
+	let phase =
+		records.length > 0 && typeof globalThis.document?.addEventListener === 'function' ? CURRENT : DISPOSED;
 	const releases = records.map((record) =>
 		input.graph.subscribe({
 			id: `storage:${record.graphNodeId}`,
 			graphNodeId: record.graphNodeId,
 			run(value) {
+				const pending = adopted.get(record.graphNodeId);
+				if (pending != null) adopted.set(record.graphNodeId, null);
 				try {
-					globalThis.localStorage.setItem(record.key, String(value));
+					if (pending !== String(value)) globalThis.localStorage.setItem(record.key, String(value));
 				} catch {}
 				try {
 					globalThis.document.cookie = storageCookieAssignment(
@@ -50,11 +68,67 @@ export function createStoragePlane(input: {
 		}),
 	);
 
+	// The saved value is what localStorage holds, read once this tab's own pending writes are saved; null reads every key.
+	const read = async (key: string | null) => {
+		await input.graph.flush();
+		if (phase === DISPOSED) return;
+		if (globalThis.document.hidden) return void (phase = UNTIL_SHOWN);
+		if (typingInField()) return void (phase = UNTIL_TYPING_ENDS);
+		phase = CURRENT;
+		const slot = storageSlot();
+		for (const record of records) {
+			if (key !== null && record.key !== key) continue;
+			let value: string | null = null;
+			try {
+				value = globalThis.localStorage.getItem(record.key);
+			} catch {}
+			if (value === null) continue;
+			if (!adopted.has(record.graphNodeId)) {
+				if (slot) slot[storageSlotEntryKeyFromGraphNodeId(record.graphNodeId)] = value;
+				continue;
+			}
+			if (input.graph.read(record.graphNodeId) === value) continue;
+			adopted.set(record.graphNodeId, value);
+			input.graph.write({ graphNodeId: record.graphNodeId, value });
+		}
+	};
+	// A tab that waits reads every key once it may, so until then a change adds nothing to do.
+	const changed = (event: StorageEvent) => {
+		if (phase === CURRENT) void read(event.key);
+	};
+	const shown = () => {
+		if (phase === UNTIL_SHOWN) void read(null);
+	};
+	const typed = () => {
+		if (phase === UNTIL_TYPING_ENDS) void read(null);
+	};
+	const restored = (event: PageTransitionEvent) => {
+		if (event.persisted && phase !== DISPOSED) void read(null);
+	};
+	const listening = new AbortController();
+	if (phase !== DISPOSED) {
+		const options = { signal: listening.signal };
+		globalThis.addEventListener('storage', changed, options);
+		globalThis.addEventListener('pageshow', restored, options);
+		globalThis.document.addEventListener('visibilitychange', shown, options);
+		globalThis.document.addEventListener('focusout', typed, options);
+	}
+
 	return {
 		dispose() {
 			for (const release of releases.splice(0)) release();
+			phase = DISPOSED;
+			listening.abort();
 		},
 	};
+}
+
+// Only while this document has focus can its user be typing in an editable field; a change waits rather than replace it.
+function typingInField(): boolean {
+	return (
+		globalThis.document.hasFocus() &&
+		globalThis.document.activeElement?.matches(':read-write') === true
+	);
 }
 
 export function applyStorageReadInitializers(
@@ -62,25 +136,27 @@ export function applyStorageReadInitializers(
 	storage: StorageRecords,
 ): DecodedStateCell[] {
 	const slot = storageSlot();
+	const adopted = new Map<string, string | null>();
+	adoptedByPage.set(storage, adopted);
 	return cells.map((cell) => {
 		const record = storage.find((entry) => entry.graphNodeId === cell.graphNodeId);
 		if (!record) return cell;
 		const slotKey = storageSlotEntryKeyFromGraphNodeId(record.graphNodeId);
-		if (slot && Object.hasOwn(slot, slotKey)) {
-			// Through a read initializer, not cell.value: an equal-looking write would never reconcile the served text.
-			const seeded = slot[slotKey];
+		const adopt = (value: unknown) => {
+			adopted.set(cell.graphNodeId, String(value));
+			return value;
+		};
+		// Through a read initializer, not cell.value: an equal-looking write would never reconcile the served text.
+		// Read at commit, so a value another tab saved while this runtime loaded is the one it starts from.
+		if (slot)
 			return {
 				...cell,
-				readInitializer() {
-					return seeded;
-				},
+				readInitializer: () => adopt(Object.hasOwn(slot, slotKey) ? slot[slotKey] : cell.value),
 			};
-		}
-		if (slot) return cell;
 		const fallback = cell.value;
 		return {
 			...cell,
-			readInitializer: () => readSavedStorageValue(record.key) ?? fallback,
+			readInitializer: () => adopt(readSavedStorageValue(record.key) ?? fallback),
 		};
 	});
 }

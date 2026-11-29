@@ -64,6 +64,21 @@ export function storageKeyStaticDiagnostic(input: {
 	});
 }
 
+export function storageExtraArgumentDiagnostic(input: {
+	readonly argument: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_STORAGE_EXTRA_ARGUMENT',
+		title: 'storage() takes at most two arguments',
+		message: 'storage() takes a key and a fallback, or only a fallback; this call passes a third argument.',
+		why: 'A saved value always follows the reader\'s other open tabs and takes no options, so a third argument would be silently ignored.',
+		span: sourceSpan(input.argument, input.filename),
+		suggestion: "Remove the third argument: `storage('theme', 'light')`.",
+		docsUrl: 'https://markless.dev/errors/MARKLESS_STORAGE_EXTRA_ARGUMENT',
+	});
+}
+
 export function frameworkImportRequiredDiagnostic(
 	apiName: FrameworkApiName,
 	call: AnyNode,
