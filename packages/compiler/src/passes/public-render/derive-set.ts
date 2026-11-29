@@ -2,6 +2,7 @@ import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
 import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import { moduleIdOf } from '../../module-id.ts';
+import { asyncRunnerScopeNames } from '../capture-semantics.ts';
 import {
 	carryForeignFactoryScope,
 	computedReadCallRefusals,
@@ -672,11 +673,20 @@ function foreignAsyncRunnerBodies(input: PublicRenderModuleInput): ReadonlyArray
 	return input.symbolResolver.symbols.flatMap((symbol) => {
 		if (symbol.kind !== 'async-computed-runner') return [];
 		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
-		return definedIn === null || definedIn === moduleIdOf(input.source)
-			? []
-			: [{ graphNodeId: symbol.graphNodeId, name: symbol.name, source: symbol.source, definedIn }];
+		if (definedIn === null || definedIn === moduleIdOf(input.source)) return [];
+		const freeNames = asyncRunnerScopeNames(symbol);
+		return [
+			{
+				graphNodeId: symbol.graphNodeId,
+				name: symbol.name,
+				source: symbol.source,
+				definedIn,
+				...(freeNames ? { freeNames } : {}),
+			},
+		];
 	});
 }
+
 
 // A shared state's initializer the server render evaluates in place when its value could not be folded.
 function foreignStateSeedBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
