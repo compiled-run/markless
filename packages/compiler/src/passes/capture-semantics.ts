@@ -1,4 +1,5 @@
 import { analyze } from '@tsrx/yuku';
+import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 
 type Module = ReturnType<typeof analyze>;
 
@@ -449,20 +450,18 @@ function firstAbsentUse(module: Module, name: string, key: string | undefined): 
 	return null;
 }
 
-const statementFreeNamesMemo = new Map<string, ReadonlySet<string> | null>();
+const statementFreeNamesMemo = createSourceMemo<ReadonlySet<string> | null>(2048);
 
 /** The names a module-scope statement reads without declaring, as the analyzer resolves them; null when it cannot be read. */
 export function statementFreeNames(source: string): ReadonlySet<string> | null {
-	let names = statementFreeNamesMemo.get(source);
-	if (names !== undefined) return names;
-	try {
-		const module = analyze(source, { path: SYMBOL_SOURCE_PATH });
-		names = module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
-			? null
-			: freeValueNames(module);
-	} catch {
-		names = null;
-	}
-	statementFreeNamesMemo.set(source, names);
-	return names;
+	return statementFreeNamesMemo('', source, () => {
+		try {
+			const module = analyze(source, { path: SYMBOL_SOURCE_PATH });
+			return module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
+				? null
+				: freeValueNames(module);
+		} catch {
+			return null;
+		}
+	});
 }
