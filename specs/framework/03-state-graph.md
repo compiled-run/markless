@@ -1060,6 +1060,9 @@ inside one `.tsrx` module:
   refuse a handle reached through an instance, because nothing mints or emits the
   id yet; the refusal is deliberate, since a recorded relationship that renders
   no attribute would be invisible.
+- **A file may hold only definitions.** A `.tsrx` module that declares
+  `shared()` definitions and no component renders nothing by design, so it
+  builds without the "no renderable component root" warning.
 - **App scope is the default.** Omitting `scope` resolves the definition to one
   instance for the app, which in the browser lives for the document (see
   "Where an instance lives"). `'app'`, `'container'`, and `'subtree'` are
