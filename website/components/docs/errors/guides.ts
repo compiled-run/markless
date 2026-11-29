@@ -531,16 +531,6 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'A prerendered page shows a storage() value in a way the build cannot fill in ahead of time.',
 		what: 'A page built ahead of time is rendered with the starting value. For every spot that shows the saved value, Markless works out from your code what the spot shows for each value, and the page fills it in while it loads, before anything is painted. It can do that when the code uses the value as it is, compares it with fixed strings, or looks it up in a fixed object. It cannot when the code changes the value into something new (`mode.toUpperCase()`, a template string), passes it to a function, mixes it with another changing value, or builds a `@for` list from it. That spot shows the starting value until the page wakes and corrects it, a moment later.',
 		how: "Compare the value with fixed strings: `mode === 'night' ? 'NIGHT' : 'DAY'` instead of `mode.toUpperCase()`, or look it up: `({ night: 'Moon', day: 'Sun' })[mode]`. For rows that depend on the value, show them with `@if` arms. The page still works as written; only the first frame differs.",
-		example: [
-			"import { computed, storage } from '@markless/core';",
-			'',
-			'export default function Theme() @{',
-			"\tlet mode = storage('mode', 'day');",
-			"\tconst label = computed(() => (mode === 'night' ? 'NIGHT' : 'DAY'));",
-			'',
-			'\t<p>{label}</p>',
-			'}',
-		],
 	},
 	MARKLESS_CAPTURE_OPAQUE_PROP: {
 		summary: 'An event handler uses a prop whose value the browser cannot get back.',
