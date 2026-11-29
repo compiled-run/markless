@@ -1064,7 +1064,7 @@ export type SemanticSharedInstance = {
 	// The component whose body resolved the definition; subtree scope needs it to
 	// decide which composed instances belong to one rendered widget.
 	readonly componentName?: string;
-	/** The definition whose factory resolved this one; only that factory's own expressions read through it. */
+	/** The definition whose factory resolved this one. */
 	readonly composedBy?: string;
 	readonly source: string;
 	readonly sourceSpan?: SourceSpan;
@@ -2226,6 +2226,8 @@ export type SemanticGraphArtifact = {
 	readonly graphBindings: ReadonlyArray<SemanticGraphBinding>;
 	readonly sharedDefinitions: ReadonlyArray<SemanticSharedDefinition>;
 	readonly sharedInstances: ReadonlyArray<SemanticSharedInstance>;
+	/** Instances a shared() factory resolves; only that factory's own expressions read through them. */
+	readonly composedSharedInstances?: ReadonlyArray<SemanticSharedInstance>;
 	readonly sharedCallbackInvocations: ReadonlyArray<SemanticSharedCallbackInvocation>;
 	readonly sharedCallbackBindings: ReadonlyArray<SemanticSharedCallbackBinding>;
 	readonly hostNodes: ReadonlyArray<SemanticHostNode>;
