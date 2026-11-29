@@ -1076,6 +1076,8 @@ class MarklessHost(
 			l.advance(BAND_KEY, band)
 			changed = true
 		}
+		// A style change event the animator follows; a band changes no transitioned value, so it starts nothing to run now.
+		if (changed) page?.let { animation?.moved(it.assignment) }
 		return changed
 	}
 

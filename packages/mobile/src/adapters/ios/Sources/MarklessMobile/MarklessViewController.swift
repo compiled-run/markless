@@ -149,6 +149,8 @@ public final class MarklessViewController: UIViewController {
 			try tree?.apply([.state(cell: StyleBands.state, value: .number(Double(now)))])
 			self.band = now
 			paintCanvas()
+			// A style change event the animator follows; a band changes no transitioned value, so it starts nothing to run now.
+			if let tree { animation?.moved(to: tree.assignment) }
 		} catch {
 			hostFailed("\(error)")
 		}
