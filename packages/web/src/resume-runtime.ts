@@ -18,6 +18,10 @@ import type {
 type SharedInstancesHost = {
 	readonly __marklessSharedInstances?: () => Promise<typeof import('./fns/shared-start.ts')>;
 };
+// Installed by a compiled module whose tree reaches a storage() cell.
+type StoragePlaneHost = {
+	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
+};
 const SHARED_PATCH_EVENT_TYPE = 'async:shared-patch';
 type RuntimeShared = ReturnType<
 	(typeof import('./resume-runtime-shared.ts'))['createResumeRuntimeShared']
@@ -36,7 +40,7 @@ export function createResumeRuntime(
 	) => void,
 ): ResumeRuntime {
 	const { elementsByHostId, elementHandles } = prepared;
-	let storagePlane: import('./storage-plane.ts').StoragePlane | undefined;
+	let storagePlane: import('./fns/storage-plane.ts').StoragePlane | undefined;
 	const hasStorageCells = (input.state?.storage?.length ?? 0) > 0;
 	// Lifetime: 0 starting, 1 capture listeners live, 2 disposed; nothing leaves 2.
 	let phase = 0,
@@ -472,7 +476,7 @@ export function createResumeRuntime(
 	}
 	async function start(): Promise<void> {
 		if (hasStorageCells && !storagePlane)
-			storagePlane = (await import('./storage-plane.ts')).createStoragePlane({
+			storagePlane = (await (globalThis as StoragePlaneHost).__marklessStoragePlane!()).createStoragePlane({
 				graph: input.graph,
 				state: input.state,
 			});

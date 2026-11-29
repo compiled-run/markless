@@ -4,6 +4,11 @@ import { asyncPlanes, derivedReconcilePlane } from './reconcile-plane-slot.ts';
 import { hasLiveSharedDefinitions } from '../../serializer/src/protocol-shared-instances.ts';
 import type { ResumeDomElement, ResumeRuntimeInput } from './resume.ts';
 
+// Installed by a compiled module whose tree reaches a storage() cell, so no other page names the plane.
+type StoragePlaneHost = {
+	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
+};
+
 type RuntimeModule = typeof import('@markless/runtime');
 type RuntimeGraph = import('@markless/runtime').RuntimeGraph;
 
@@ -94,10 +99,10 @@ export async function decodeStateCells(
 	);
 	const storage = payload.storage ?? [];
 	if (storage.length === 0) return cells;
-	// Storage-free pages must carry none of the storage surface: the slot-override
-	// pass lives in the demand-loaded storage plane, behind the same emptiness
-	// signal the resume runtime's `hasStorageCells` gate reads.
-	return (await import('./storage-plane.ts')).applyStorageReadInitializers(cells, storage);
+	// A navigation decodes the arriving page before its resume module installs the loader; its fragment was
+	// rendered with the request's cookie, so its served values are already the saved ones.
+	const load = (globalThis as StoragePlaneHost).__marklessStoragePlane;
+	return load ? (await load()).applyStorageReadInitializers(cells, storage) : cells;
 }
 
 // A sync computed has no compute node here — `readGraph` answers it from the cells

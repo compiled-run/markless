@@ -3,6 +3,9 @@ import { STORAGE_SLOT_SYMBOL_KEY } from '@markless/serializer';
 import { createResumeRuntime } from '../src/index.ts';
 import { marklessSsrServeComputed } from '../src/fns/state-payload.ts';
 import { createRuntimeGraphFromResumePayload } from '../src/payload-graph-construct.ts';
+import { installStoragePlaneLoader } from './storage-plane-loader.ts';
+
+installStoragePlaneLoader();
 
 // A page served with one storage value wakes holding another in the slot; what it derives must follow the slot.
 const slotSymbol = Symbol.for(STORAGE_SLOT_SYMBOL_KEY);

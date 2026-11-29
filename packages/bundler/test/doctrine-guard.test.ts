@@ -89,6 +89,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Source emission creates symbol routes only for a client module shape.',
 	"packages/bundler/src/source-module.ts :: (input.environment === 'client' &&":
 		'Source emission omits render-data imports for the resolved client-only shape.',
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.storageCells === true":
+		'Only client output installs the storage plane loader, and only for a module whose tree reaches a storage() cell.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.executionLog !== 'never'":
 		'Source emission includes execution logging only in client output.',
 	"packages/bundler/src/source-module.ts :: input.devResumeReexport && input.environment === 'client'":
