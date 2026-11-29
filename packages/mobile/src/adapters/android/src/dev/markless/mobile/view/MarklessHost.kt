@@ -1076,8 +1076,12 @@ class MarklessHost(
 			l.advance(BAND_KEY, band)
 			changed = true
 		}
-		// A style change event the animator follows; a band changes no transitioned value, so it starts nothing to run now.
-		if (changed) page?.let { animation?.moved(it.assignment) }
+		// A style change event, which starts a transition where the band changes a transitioned value (as Chrome does on a media
+		// change); run after the layout that may have called this.
+		if (changed && page != null && animation != null) {
+			animation.moved(page.assignment)
+			root.post { runAnimation() }
+		}
 		return changed
 	}
 
