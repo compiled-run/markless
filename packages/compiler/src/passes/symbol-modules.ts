@@ -18,6 +18,7 @@ import type {
 	LoweredWriteThrough,
 	PlannedSymbol,
 	PlannedSymbolCrossModuleInline,
+	SemanticSharedDefinition,
 	RenderDataArtifact,
 	RenderDataBranch,
 	SemanticElementRosterCount,
@@ -63,6 +64,7 @@ import {
 	sharedDefinitionFilename,
 	SHARED_COMPUTED_CROSS_MODULE_CODE,
 	type BindingOrigin,
+	type CarriedForeignScope,
 	type ForeignScopeRefusal,
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
@@ -326,7 +328,11 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			)
 				.filter(
 					(reference) =>
-						!(reference.rowLocal === true && refusedRowItemNames.has(reference.name)),
+						!(reference.rowLocal === true && refusedRowItemNames.has(reference.name)) &&
+						!(
+							reference.crossModuleInline &&
+							foreignScope.methodScopeNames.get(reference.symbolId)?.has(reference.name)
+						),
 				)
 				.map(unresolvedGraphReferenceDiagnostic),
 		],
@@ -368,11 +374,15 @@ function foreignFactoryScopeCarry(
 ): {
 	readonly modules: ReadonlyArray<GeneratedSymbolModule>;
 	readonly diagnostics: ReadonlyArray<SymbolModulesDiagnostic>;
+	/** Per handler symbol, the names the carry answered for: carried, already bound alike, or refused. */
+	readonly methodScopeNames: ReadonlyMap<string, ReadonlySet<string>>;
 } {
 	const source = input.source;
 	const semanticGraph = input.semanticGraph;
 	const definitions = semanticGraph?.sharedDefinitions ?? [];
-	if (!source || !semanticGraph || definitions.length === 0) return { modules, diagnostics: [] };
+	const methodScopeNames = new Map<string, ReadonlySet<string>>();
+	if (!source || !semanticGraph || definitions.length === 0)
+		return { modules, diagnostics: [], methodScopeNames };
 
 	const symbolsById = new Map(input.symbolResolver.symbols.map((symbol) => [symbol.id, symbol]));
 	const diagnostics: SymbolModulesDiagnostic[] = [];
@@ -380,6 +390,24 @@ function foreignFactoryScopeCarry(
 
 	const carried = modules.map((module) => {
 		const symbol = symbolsById.get(module.symbolId);
+		const mark = crossModuleInlineOf(symbol);
+		if (mark) {
+			origins ??= bindingOrigins({
+				moduleId: moduleIdOf(source),
+				declarations: consumerModuleScopeDeclarations(source),
+				imports: semanticGraph.moduleImports,
+			});
+			const carry = carryAdoptedMethodScope(module, mark, definitions, origins, moduleIdOf(source));
+			methodScopeNames.set(module.symbolId, carry.names);
+			for (const refusal of carry.scope.refusals)
+				diagnostics.push(foreignMethodScopeDiagnostic(refusal, module, mark));
+			return carry.scope.importLines.length === 0 && carry.scope.declarations.length === 0
+				? module
+				: {
+						...module,
+						source: [...carry.scope.importLines, ...carry.scope.declarations, '', module.source].join('\n'),
+					};
+		}
 		if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'state-initializer')
 			return module;
 		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
@@ -420,7 +448,84 @@ function foreignFactoryScopeCarry(
 		};
 	});
 
-	return { modules: carried, diagnostics };
+	return { modules: carried, diagnostics, methodScopeNames };
+}
+
+/**
+ * A handler that inlined a method body from another file still names that file's
+ * imports and module-scope declarations. Each one the handler module leaves free,
+ * or binds from this file under the same local name, is asked of the definition's
+ * own carried scope: carried in, kept when this file binds the same thing, refused
+ * when this file binds something else.
+ */
+function carryAdoptedMethodScope(
+	module: GeneratedSymbolModule,
+	mark: PlannedSymbolCrossModuleInline,
+	definitions: ReadonlyArray<SemanticSharedDefinition>,
+	origins: ReadonlyMap<string, BindingOrigin>,
+	consumerModuleId: string,
+): { readonly scope: CarriedForeignScope; readonly names: ReadonlySet<string> } {
+	const unbound = [...freeIdentifierNames(module), ...mark.capturedImportNames].filter(
+		(name) => !isPlatformGlobal(name) && !CROSS_MODULE_KNOWN_GLOBALS.has(name),
+	);
+	const names = new Set<string>();
+	const bodies = mark.definitionIds.flatMap((definitionId) => {
+		const definition = definitions.find((item) => item.id === definitionId);
+		const definedIn = sharedDefinitionFilename(`${definitionId}/`);
+		if (!definition || definedIn === null) return [];
+		const bound = new Set([
+			...(definition.factoryModuleImports ?? []).map((moduleImport) => moduleImport.localName),
+			...(definition.factoryModuleScope ?? []).flatMap((declaration) => declaration.names),
+		]);
+		const freeNames = new Set(unbound.filter((name) => bound.has(name)));
+		if (freeNames.size === 0) return [];
+		for (const name of freeNames) names.add(name);
+		return [
+			{
+				graphNodeId: `${definitionId}/`,
+				name: mark.methods.join(', '),
+				source: '',
+				definedIn,
+				freeNames,
+			},
+		];
+	});
+	return {
+		scope: carryForeignFactoryScope({
+			bodies,
+			sharedDefinitions: definitions,
+			consumerOrigins: origins,
+			consumerModuleId,
+		}),
+		names,
+	};
+}
+
+function foreignMethodScopeDiagnostic(
+	refusal: ForeignScopeRefusal,
+	module: GeneratedSymbolModule,
+	mark: PlannedSymbolCrossModuleInline,
+): SymbolModulesDiagnostic {
+	const { body, name, held } = refusal;
+	const methods = mark.methods.map((method) => `\`${method}()\``).join(', ');
+	return {
+		code: SHARED_METHOD_CROSS_MODULE_CODE,
+		severity: 'error',
+		phase: 'public-render',
+		passId: 'symbol-modules',
+		artifactKeys: ['symbolModules'],
+		title: `A shared() method's "${name}" clashes with this file's own (${methods})`,
+		message: held
+			? `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}" as ${body.definedIn} binds it, and this file already binds "${name}" as ${held.text}. One module cannot hold both, so the copy would call this file's "${name}" instead.`
+			: `The event-handler module for ${module.symbolId} copies the body of ${methods} from ${body.definedIn}. That body names "${name}", and nothing ${body.definedIn} binds at module scope supplies it.`,
+		why: "Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
+		suggestions: [
+			{
+				message: `Rename this file's "${name}", or import it under another local name, so the one ${body.definedIn} means can be carried in beside the copy.`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${SHARED_METHOD_CROSS_MODULE_CODE}`,
+	};
 }
 
 /**
@@ -1148,19 +1253,7 @@ function elementHandleReferenceDiagnostic(
 	};
 }
 
-/**
- * The refusal for a shared() method called from a module other than the one that
- * defines it.
- *
- * The call is compiled by copying the method's authored text into this module's
- * handler. Within the defining module that is sound: the text lands back in the
- * scope it was written in. Across modules it does not — the defining module's
- * imports and module-scope declarations stay behind, and this module's imports
- * are matched against the copied text by name, so a name that happens to match
- * binds to the consumer's value instead of the author's. Neither half is
- * detectable at runtime before it misbehaves: the first throws on the first
- * gesture, the second quietly calls the wrong function.
- */
+// A copied method body still names something its definition file's imports and module scope cannot supply.
 function sharedMethodCrossModuleDiagnostic(
 	reference: UnresolvedGraphReference,
 	where: string,
@@ -1171,7 +1264,7 @@ function sharedMethodCrossModuleDiagnostic(
 	const captured = mark?.captured === true;
 	const what = captured
 		? `The import of "${reference.name}" in this file was matched against that copied text by name alone, so the copied body calls THIS module's "${reference.name}" rather than the one the definition file means.`
-		: `"${reference.name}" is a name the copied body expects from ${files}, and nothing in this module binds it, so this module would throw a ReferenceError the first time it runs.`;
+		: `"${reference.name}" is a name the copied body expects from ${files}, but it is neither an import nor a module-scope declaration there, so nothing brings it along and this module would throw a ReferenceError the first time it runs.`;
 
 	return {
 		code: SHARED_METHOD_CROSS_MODULE_CODE,
@@ -1179,12 +1272,12 @@ function sharedMethodCrossModuleDiagnostic(
 		phase: 'public-render',
 		passId: 'symbol-modules',
 		artifactKeys: ['symbolModules'],
-		title: `A shared() method cannot be called from another module yet (${methods || 'a shared() method'})`,
+		title: `A shared() method uses a name its copy cannot bring along (${methods || 'a shared() method'})`,
 		message: `The emitted ${reference.kind} module for ${reference.symbolId} was built by copying the body of ${methods || 'a shared() method'} out of ${files} into this file. ${where} ${what}`,
-		why: "Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. Copying text moves the statements but not the scope they were written in, so the copy only means what the author wrote while the definition and the call are in one file. Across files the definition module's imports and module-scope declarations do not travel, and the calling module's imports are matched against the copied text by name, which can capture a same-named binding that means something else entirely. Both failures are invisible until the gesture runs, so this build refuses instead.",
+		why: "Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. The imports and module-scope declarations of the definition's file that the body names are emitted beside the copy. A name declared anywhere else, such as a helper inside the shared() callback, has no place to be copied from, so the build refuses instead of shipping a handler that throws on the first gesture.",
 		suggestions: [
 			{
-				message: `Call ${methods || 'the method'} from a part the family itself publishes, in ${files}, and compose that part here. Inside its own module the same call compiles and runs today.`,
+				message: `Move "${reference.name}" to the module scope of ${files}, or import it there, so it is emitted beside the copy.`,
 			},
 			{
 				message: `Or have this module write the state directly instead of going through the method — a plain assignment to a field of the shared instance is lowered to a graph write and needs no body to copy.`,

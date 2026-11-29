@@ -752,6 +752,7 @@ function inlineSharedMethodCalls(
 			if (definitionFilename !== undefined && definitionFilename !== semanticGraph.filename) {
 				foreignBodies.push({
 					filename: definitionFilename,
+					definitionId: definition.id,
 					method: `${instance.localName}.${property.name}`,
 					body: method.body,
 				});
@@ -765,6 +766,7 @@ function inlineSharedMethodCalls(
 /** One shared() method body spliced in from a file other than the compiled one. */
 type ForeignInlinedBody = {
 	readonly filename: string;
+	readonly definitionId: string;
 	readonly method: string;
 	readonly body: string;
 };
@@ -790,6 +792,7 @@ function crossModuleInlineMark(
 	const sortedUnique = (values: ReadonlyArray<string>) => [...new Set(values)].sort();
 	return {
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
+		definitionIds: sortedUnique(foreignBodies.map((item) => item.definitionId)),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
 		capturedImportNames: sortedUnique(
 			referencedModuleImports(moduleImports, foreignText).map((item) => item.localName),

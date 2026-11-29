@@ -13604,23 +13604,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 	},
 	{
 		code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
-		title: 'A shared() method cannot be called from another module yet (<shared>)',
+		title: 'A shared() method\'s "<name>" clashes with this file\'s own (<methods>)',
 		area: 'state',
 		packageName: '@markless/compiler',
 		stage: 'compile',
 		severity: 'error',
 		description:
-			'A shared() method cannot be called from another module yet (<shared>): a Markless build error.',
+			'A shared() method\'s "<name>" clashes with this file\'s own (<methods>): a Markless build error.',
 		printed: [
-			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The emitted <kind> module for <symbolId> was built by copying the body of <shared> out of <files> into this file. <where> <what>',
-			"Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. Copying text moves the statements but not the scope they were written in, so the copy only means what the author wrote while the definition and the call are in one file. Across files the definition module's imports and module-scope declarations do not travel, and the calling module's imports are matched against the copied text by name, which can capture a same-named binding that means something else entirely. Both failures are invisible until the gesture runs, so this build refuses instead.",
-			'Call <value> from a part the family itself publishes, in <files>, and compose that part here. Inside its own module the same call compiles and runs today.',
+			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The event-handler module for <symbolId> copies the body of <methods> from <definedIn>. That body names "<name>" as <definedIn> binds it, and this file already binds "<name>" as <text>. One module cannot hold both, so the copy would call this file\'s "<name>" instead.',
+			"Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
+			'Rename this file\'s "<name>", or import it under another local name, so the one <definedIn> means can be carried in beside the copy.',
+			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The event-handler module for <symbolId> copies the body of <methods> from <definedIn>. That body names "<name>", and nothing <definedIn> binds at module scope supplies it.',
+			"Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
+			'Rename this file\'s "<name>", or import it under another local name, so the one <definedIn> means can be carried in beside the copy.',
 			'https://markless.dev/errors/MARKLESS_SHARED_METHOD_CROSS_MODULE',
 		],
 		structured: true,
-		why: "Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. Copying text moves the statements but not the scope they were written in, so the copy only means what the author wrote while the definition and the call are in one file. Across files the definition module's imports and module-scope declarations do not travel, and the calling module's imports are matched against the copied text by name, which can capture a same-named binding that means something else entirely. Both failures are invisible until the gesture runs, so this build refuses instead.",
+		why: "Calling a shared() method copies its body into the calling handler, together with the imports and module-scope declarations of the definition's file that the body uses. A name the calling file already binds to something else cannot be carried beside it, and matching by name alone would silently use the calling file's binding.",
 		suggestion:
-			'Call <value> from a part the family itself publishes, in <files>, and compose that part here. Inside its own module the same call compiles and runs today.',
+			'Rename this file\'s "<name>", or import it under another local name, so the one <definedIn> means can be carried in beside the copy.',
 		sources: [
 			{
 				id: 'f0',
