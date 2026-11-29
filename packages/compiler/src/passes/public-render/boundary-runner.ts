@@ -1,3 +1,4 @@
+import { resolveSharedInstanceGraphPath } from '../semantic-graph/collect-shared.ts';
 import type { SemanticGraphArtifact, SemanticGraphBinding } from '../../artifacts.ts';
 import {
 	graphBindingMap,
@@ -276,7 +277,12 @@ function collectBoundaryGateReads(
 					? { binding: composite, path: [] }
 					: named
 						? { binding: named, path: read.path ?? [] }
-						: resolveGraphPath(templateReadPath(read), bindings, aliases);
+						: (resolveGraphPath(templateReadPath(read), bindings, aliases) ??
+							resolveSharedInstanceGraphPath(
+								templateReadPath(read),
+								semanticGraph,
+								boundary.componentName,
+							));
 				if (!resolved) {
 					if (!read.branchTest && !read.attachRead) unresolvedSources.push(read.source);
 					// A @pending or @catch read waits on nothing the @try arm shows.
