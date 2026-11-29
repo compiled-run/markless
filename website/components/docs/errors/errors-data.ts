@@ -13651,7 +13651,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -13677,7 +13676,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
@@ -13705,7 +13703,6 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
-				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,
