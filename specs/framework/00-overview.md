@@ -59,7 +59,12 @@ JSX/TSX is explicitly **not** supported.
    "Signal" is an implementation detail of compiled output, never API vocabulary.
 4. **TSRX-only.** State and reactivity are language features of `.tsrx` files,
    surfaced through compiler-rewritten imports from `@markless/core`, not a
-   runtime library usable from arbitrary TS.
+   runtime library usable from arbitrary TS. A `.tsrx` file's browser build
+   carries its components and `shared()` definitions only; a value it also
+   exports (a client object, a constant, a helper) exists where the server
+   renders, so browser code importing one fails the build with
+   `MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER`. Values browser code needs live in
+   plain `.ts` modules.
 5. **First-class async.** Async dataflow is a compiler-tracked graph feature, not
    an effect/task/resource wrapper. Pending/error UI is expressed with TSRX
    boundaries, and async dependencies are serializable and resumable.
