@@ -26,3 +26,25 @@ import Testing
 	#expect(!second.busy)
 	#expect(lines.last?.contains(#""initial":0,"steps":[["event",1],["advance",250]]"#) == true)
 }
+
+// A factored page's run sends the product's combinations, whose assignments its tables run over; a page without groups sends none.
+@Test func aFactoredPagesAnimationRunSendsTheProductsCombinations() throws {
+	let fixture = try Data(contentsOf: try #require(Bundle.module.url(forResource: "Fixtures/s21-styled-rows.native-app-style", withExtension: "json")))
+	var style = try #require(try StyleExport.decodeApp(fixture)["/"])
+	style.plan = "{}"
+	style.anim = "{}"
+	var lines: [String] = []
+	let answer = #"["ok",[],[],[],[],false]"#
+	_ = try AnimationRun(style: style, initial: 0) { line in
+		lines.append(line)
+		return answer
+	}.next(dpr: 3, width: 402, height: 874)
+	style.animCombinations = "[[0,0],[0,1]]"
+	_ = try AnimationRun(style: style, initial: 0) { line in
+		lines.append(line)
+		return answer
+	}.next(dpr: 3, width: 402, height: 874)
+	#expect(lines.count == 2)
+	#expect(lines[0].contains("combinations") == false)
+	#expect(lines[1].hasSuffix(#""steps":[],"combinations":[[0,0],[0,1]]}"#))
+}

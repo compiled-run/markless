@@ -41,7 +41,7 @@ public final class AnimationRun {
 	/// Runs the animator over every step so far: the events it has not given yet, and whether it still runs.
 	public func next(dpr: Double, width: Double, height: Double) throws -> (events: [AnimationEvent], busy: Bool) {
 		guard let plan = style.plan, let anim = style.anim else { return ([], false) }
-		let line = "{\"dpr\":\(JSONValue.number(dpr).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"plan\":\(plan),\"anim\":\(anim),\"initial\":\(initial),\"steps\":[\(steps.joined(separator: ","))]}"
+		let line = "{\"dpr\":\(JSONValue.number(dpr).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"plan\":\(plan),\"anim\":\(anim),\"initial\":\(initial),\"steps\":[\(steps.joined(separator: ","))]\(style.animCombinations.map { ",\"combinations\":\($0)" } ?? "")}"
 		let answer = try Reader(JSONValue.parse(Data(run(line).utf8)), at: "animation").array()
 		guard answer.count == 6, try answer[0].string() == "ok" else {
 			throw PayloadError(path: "animation", reason: "Dragon's animator failed: \(String(run(line).prefix(300)))")
