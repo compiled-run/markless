@@ -1,5 +1,6 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import type {
+	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
 	BoundSymbolResolverInput,
 	BoundSymbolResolverRow,
@@ -704,12 +705,35 @@ function inlineSharedMethodCalls(
 
 	const spans: SourceSpan[] = [];
 	const foreignBodies: ForeignInlinedBody[] = [];
+	const emitted = inlineInstanceMethodCalls(
+		source,
+		semanticGraph.sharedInstances,
+		{ semanticGraph, semanticsReader, spans, foreignBodies },
+		[],
+	);
+	return { source: emitted, spans, foreignBodies };
+}
+
+type MethodInlineContext = {
+	readonly semanticGraph: SymbolResolverInput['semanticGraph'];
+	readonly semanticsReader: SymbolSourceSemanticsReader;
+	readonly spans: SourceSpan[];
+	readonly foreignBodies: ForeignInlinedBody[];
+};
+
+function inlineInstanceMethodCalls(
+	source: string,
+	instances: ReadonlyArray<SemanticSharedInstance>,
+	context: MethodInlineContext,
+	composing: ReadonlyArray<string>,
+): string {
+	const { semanticGraph, semanticsReader, spans, foreignBodies } = context;
 	let emitted = source;
-	for (const instance of semanticGraph.sharedInstances) {
+	for (const instance of instances) {
 		const definition = semanticGraph.sharedDefinitions.find(
 			(item) => item.id === instance.definitionId,
 		);
-		if (!definition) continue;
+		if (!definition || composing.includes(definition.id)) continue;
 		for (const property of definition.returnProperties ?? []) {
 			if (property.kind !== 'method' || !property.source) continue;
 			const callee = `${instance.localName}.${property.name}`;
@@ -723,7 +747,15 @@ function inlineSharedMethodCalls(
 					invocation.definitionId === definition.id &&
 					method.body.includes(invocation.calleeSource),
 			);
-			const arrow = `(${dispatches || property.async ? 'async ' : ''}(${method.parameters}) => {${method.body}})`;
+			// A call on an instance this definition's factory composes is inlined inside the copy, from that instance.
+			const arrow = inlineInstanceMethodCalls(
+				`(${dispatches || property.async ? 'async ' : ''}(${method.parameters}) => {${method.body}})`,
+				(semanticGraph.composedSharedInstances ?? []).filter(
+					(composed) => composed.composedBy === definition.id,
+				),
+				context,
+				[...composing, definition.id],
+			);
 			// The dispatching body is awaited where the authored call stood, so the
 			// statements the author wrote after it still run after it. Left
 			// unawaited, the call is fire-and-forget: the rest of the handler races
@@ -761,8 +793,7 @@ function inlineSharedMethodCalls(
 			}
 		}
 	}
-
-	return { source: emitted, spans, foreignBodies };
+	return emitted;
 }
 
 /** One shared() method body spliced in from a file other than the compiled one. */
