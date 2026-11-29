@@ -138,3 +138,42 @@ export default function Home() @{
 	expect(errors(compiled)).toEqual([]);
 	expect(runner(compiled)).toContain('import { loadAccountName } from "./load-account.ts";');
 });
+
+test("a carried helper's import travels even when the page imports it for something else", async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/load-account.ts', source: helper, importSource: './load-account.ts' },
+		{
+			filename: 'src/account.tsrx',
+			source: `import { computed, shared } from '@markless/core';
+import { loadAccountName } from './load-account.ts';
+const fetchName = () => loadAccountName();
+export const accountState = shared(() => {
+	const name = computed(async () => fetchName());
+	return { name };
+});
+`,
+			importSource: './account.tsrx',
+		},
+		{
+			filename: 'src/page.tsrx',
+			source: `import { accountState } from './account.tsrx';
+import { loadAccountName } from './load-account.ts';
+export default function Home() @{
+	const account = accountState();
+	<main>
+		<button onClick={() => { void loadAccountName(); }}>load</button>
+		@try {
+			<p>{account.name}</p>
+		} @pending {
+			<p>loading</p>
+		}
+	</main>
+}
+`,
+		},
+	]);
+	const compiled = results.at(-1)!;
+	expect(errors(compiled)).toEqual([]);
+	expect(runner(compiled)).toContain('import { loadAccountName } from "./load-account.ts";');
+	expect(runner(compiled)).toContain('const fetchName = () => loadAccountName();');
+});

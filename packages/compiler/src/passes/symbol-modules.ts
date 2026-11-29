@@ -387,7 +387,6 @@ function foreignFactoryScopeCarry(
 
 	const symbolsById = new Map(input.symbolResolver.symbols.map((symbol) => [symbol.id, symbol]));
 	const diagnostics: SymbolModulesDiagnostic[] = [];
-	let origins: ReadonlyMap<string, BindingOrigin> | undefined;
 
 	const carried = modules.map((module) => {
 		const symbol = symbolsById.get(module.symbolId);
@@ -427,10 +426,11 @@ function foreignFactoryScopeCarry(
 					: undefined;
 		if (freeNames?.size === 0) return module;
 
-		origins ??= bindingOrigins({
+		// Only the imports this module emits bind a name in it; the file's other imports are not there.
+		const copyOrigins = bindingOrigins({
 			moduleId: moduleIdOf(source),
 			declarations: consumerModuleScopeDeclarations(source),
-			imports: semanticGraph.moduleImports,
+			imports: 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [],
 		});
 		const scope = carryForeignFactoryScope({
 			bodies: [
@@ -443,7 +443,7 @@ function foreignFactoryScopeCarry(
 				},
 			],
 			sharedDefinitions: definitions,
-			consumerOrigins: origins,
+			consumerOrigins: copyOrigins,
 			consumerModuleId: moduleIdOf(source),
 		});
 		for (const refusal of scope.refusals)
