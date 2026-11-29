@@ -1162,6 +1162,16 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes
 
+            # A failed box's receipt (its click and request timeline, each request's timings and initiator frames) is the only evidence of what it saw.
+            - name: Upload the box receipts of a failed run
+              if: steps.lane.outputs.run == 'true' && failure()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: box-receipts-website
+                  path: website/.witness/receipts/
+                  include-hidden-files: true
+                  retention-days: 14
+
             - name: Mark the website box lane complete
               if: steps.lane.outputs.run == 'true'
               run: echo ok > website-boxes-completed.txt
