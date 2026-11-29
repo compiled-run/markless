@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, fail, hold, release, reset } from '../matched-values/gates.ts';
 import { ChainMarks } from './chain-marks.tsrx';

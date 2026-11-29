@@ -12,6 +12,10 @@ export function pairRowCollectionsWithRowValues(
 ): void {
 	const bindings = new Map(graph.graphBindings.map((binding) => [binding.id, binding]));
 	const keyInputsOf = asyncKeyInputs(bindings);
+	const reads = (from: string, target: string, seen = new Set<string>()): boolean =>
+		(bindings.get(from)?.dependencies ?? []).some(
+			({ graphNodeId }) => graphNodeId === target || (!seen.has(graphNodeId) && !!seen.add(graphNodeId) && reads(graphNodeId, target, seen)),
+		);
 	const added = new Map<string, SemanticGraphBinding[]>();
 	for (const repeat of graph.keyedRepeats) {
 		const collection = repeat.collectionGraphNodeId && bindings.get(repeat.collectionGraphNodeId);
@@ -23,6 +27,8 @@ export function pairRowCollectionsWithRowValues(
 				const value = prop.kind === 'graph-reference' && prop.graphNodeId ? bindings.get(prop.graphNodeId) : undefined;
 				if (!value?.async || (collection.dependencies ?? []).some((read) => read.graphNodeId === value.id)) continue;
 				if (![...keyInputsOf(value.id)].some((input) => collectionInputs.has(input))) continue;
+				// A value fetched from the collection itself would close a cycle.
+				if (reads(value.id, collection.id)) continue;
 				const values = added.get(collection.id) ?? [];
 				if (!values.includes(value)) added.set(collection.id, [...values, value]);
 			}
