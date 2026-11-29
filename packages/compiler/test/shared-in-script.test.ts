@@ -66,3 +66,20 @@ export const b = (shared as typeof shared)(() => ({}));
 `).map((item) => item.code),
 	).toEqual(['MARKLESS_SHARED_DEFINITION_IN_SCRIPT', 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT']);
 });
+
+test('a satisfies-wrapped call and a namespace call of shared() are refused too', () => {
+	expect(
+		diagnose(`import { shared } from '@markless/core';
+import * as core from '@markless/core';
+export const a = (shared satisfies typeof shared)(() => ({}));
+export const b = core.shared(() => ({}));
+export const c = core.state;
+`).map((item) => item.code),
+	).toEqual(['MARKLESS_SHARED_DEFINITION_IN_SCRIPT', 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT']);
+});
+
+test('a namespace of another package with a shared member is not the framework', () => {
+	expect(diagnose(`import * as lib from './lib.ts';
+export const a = lib.shared(() => ({}));
+`)).toEqual([]);
+});

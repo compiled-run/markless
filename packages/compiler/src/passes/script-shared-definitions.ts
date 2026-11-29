@@ -2,9 +2,17 @@ import { asNodes, getIdentifierName, walkNode, type AnyNode } from '../ast/nodes
 import { sourceSpan } from '../ast/source.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
 import { parseModule } from '../js-ast.ts';
-import { collectImports } from './semantic-graph/imports.ts';
+import { collectImports, frameworkApiSources } from './semantic-graph/imports.ts';
 import { resolvedSymbolAt } from './semantic-graph/collect-expressions.ts';
 import { moduleSemantics } from './semantic-graph/shared-ast.ts';
+
+const TRANSPARENT_WRAPPERS = new Set([
+	'ParenthesizedExpression',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+	'TSNonNullExpression',
+	'TSTypeAssertion',
+]);
 
 export const SHARED_DEFINITION_IN_SCRIPT_CODE = 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT';
 
@@ -25,7 +33,19 @@ export function collectScriptSharedDefinitionDiagnostics(input: {
 	}
 	const statements = asNodes(ast.body);
 	const imports = collectImports(statements);
-	if (![...imports.values()].includes('shared')) return [];
+	const sources = frameworkApiSources();
+	// `import * as core from '@markless/core'`: `core.shared(...)` is the same call.
+	const namespaceDeclarations = new Set<number>();
+	for (const statement of statements) {
+		if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') continue;
+		if (!sources.has(String((statement.source as AnyNode | undefined)?.value))) continue;
+		for (const specifier of asNodes(statement.specifiers)) {
+			const local = specifier.local as AnyNode | undefined;
+			if (specifier.type === 'ImportNamespaceSpecifier' && typeof local?.start === 'number')
+				namespaceDeclarations.add(local.start);
+		}
+	}
+	if (![...imports.values()].includes('shared') && namespaceDeclarations.size === 0) return [];
 
 	const declaredNames = new Map<AnyNode, string>();
 	for (const statement of statements) {
@@ -53,14 +73,23 @@ export function collectScriptSharedDefinitionDiagnostics(input: {
 		}
 	}
 	const semantic = moduleSemantics(input.source, input.filename);
+	const declaredAt = (identifier: AnyNode): number | undefined => {
+		if (typeof identifier.start !== 'number') return undefined;
+		const symbolId = resolvedSymbolAt(semantic, identifier.start);
+		return symbolId === null ? undefined : semantic.bindings[symbolId]?.declarations[0]?.start;
+	};
 	const callsImport = (node: AnyNode): boolean => {
 		if (node.type !== 'CallExpression') return false;
 		let callee = node.callee as AnyNode | undefined;
-		while (callee?.type === 'ParenthesizedExpression' || callee?.type === 'TSAsExpression' || callee?.type === 'TSNonNullExpression')
+		while (callee && TRANSPARENT_WRAPPERS.has(String(callee.type)))
 			callee = callee.expression as AnyNode | undefined;
-		if (callee?.type !== 'Identifier' || typeof callee.start !== 'number') return false;
-		const symbolId = resolvedSymbolAt(semantic, callee.start);
-		const declared = symbolId === null ? undefined : semantic.bindings[symbolId]?.declarations[0]?.start;
+		if (callee?.type === 'MemberExpression' && callee.computed !== true) {
+			if (getIdentifierName(callee.property as AnyNode | undefined) !== 'shared') return false;
+			const object = callee.object as AnyNode | undefined;
+			return object?.type === 'Identifier' && declaredAt(object) !== undefined && namespaceDeclarations.has(declaredAt(object)!);
+		}
+		if (callee?.type !== 'Identifier') return false;
+		const declared = declaredAt(callee);
 		return declared !== undefined && importDeclarations.has(declared);
 	};
 
