@@ -42,3 +42,23 @@ export function Pane() @{
 `),
 	).toEqual(['state:tag']);
 });
+
+test('a value fetched from the list itself is not paired, so no cycle is made', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Pane.tsrx',
+		source: `
+import { computed, state } from '@markless/core';
+function Editor({ subject, doc }: { subject: string; doc: { body: string } }) @{
+	<p>{subject} {doc.body}</p>
+}
+export function Pane() @{
+	let docId = state('a');
+	const ids = computed(() => [docId]);
+	const doc = computed(async () => ({ body: 'Body of ' + ids[0] }));
+	<section>@try { <div>@for (const id of ids; key id) { <Editor subject={id} doc={doc} /> }</div> } @pending { <p>Loading</p> }</section>
+}
+`,
+		symbols: [],
+	});
+	expect(result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error').map((diagnostic) => diagnostic.code)).toEqual([]);
+});
