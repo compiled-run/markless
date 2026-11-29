@@ -66,6 +66,13 @@ so `--all` and `--affected` do not run them.
   records, per screen, whether it builds and every error diagnostic (code, message, file, line). When
   `compileNativeApp` throws, every screen of that app records the message under the code `THROWN`. `yardstick.json` is
   that output.
+- Guard: `node packages/mobile/apps/guard.ts measure --pages notes,checkin,shop --whole notes,shop --out <report.json>`
+  (with `MARKLESS_DRAGON_DIR`) counts each app's pages that build with no refusal and with Dragon's style export, and
+  builds each named app whole as the phone runner does (both payloads and the whole-app style export, no phone;
+  `HEAVY_WORKERS` sets how many Dragon exports run at once). `guard.ts check --record <record.json> <report.json>...`
+  fails when an app has fewer such pages than the record, or a whole-app build the record says passes now fails, and
+  names a better number as a record to raise. Dragon's full test runs it on every batch head against
+  `scripts/markless-apps.json` in the Dragon repository. `check` needs no install.
 - Ranking: `node packages/mobile/apps/rank.ts yardstick.json [#<pr>=<report.json> ...]` groups refusals by code and
   message, with the names a message quotes between backticks and node ids left out (so "the function `parseNotes`" and
   "the function `parseCheckIns`" are one refusal), and counts the screens each blocks. With branch reports (the same
