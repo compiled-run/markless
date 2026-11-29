@@ -549,7 +549,7 @@ export function mintTemplateExpressionComputed(
 		return null;
 
 	// A value reading only module constants never goes stale under a test that stopped holding.
-	const guard = scope || dependencies.length === 0 ? null : armShownGuard(state);
+	const guard = scope || dependencies.length === 0 ? null : armShownGuard(state, dependencies);
 	const index = state.graph.graphBindings.filter((binding) =>
 		binding.id.startsWith('computed:templateExpression:'),
 	).length;
