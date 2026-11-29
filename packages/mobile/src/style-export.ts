@@ -13,7 +13,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import { arch, homedir, platform, release, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { cacheRoot } from './harness/tools.ts';
 import pin from '../dragon.json' with { type: 'json' };
@@ -43,7 +43,18 @@ export function assertDragonPin(dir: string = dragonDir()): void {
 }
 
 /** Part of every style export cache key; bumped when what the key covers or the cached folder's layout changes. */
-export const STYLE_EXPORT_CACHE_FORMAT = 'style-export-cache/2';
+export const STYLE_EXPORT_CACHE_FORMAT = 'style-export-cache/3';
+
+const repoRoot = resolve(import.meta.dirname, '..', '..', '..');
+
+/**
+ * The path Dragon is given for an input: relative to the checkout's root when the input is inside it, so the export (which names
+ * its input, and digests that name) is the same in every checkout; absolute otherwise.
+ */
+export function styleInputName(inputPath: string, root: string = repoRoot): string {
+	const name = relative(root, resolve(inputPath));
+	return name === '..' || name.startsWith(`..${sep}`) || isAbsolute(name) ? resolve(inputPath) : name;
+}
 
 /** The machine's fonts Dragon measures with, as the Dragon checkout itself finds them: the iOS simulator runtime and the Android image. */
 export type DragonMachineFonts = { readonly ios: string; readonly android: string };
@@ -101,8 +112,9 @@ type InputFiles = {
 
 /**
  * What Dragon's export of one input depends on: Dragon's commit, the flags and DRAGON_* settings, the machine's system fonts
- * (macOS by OS release, iOS by simulator runtime, Android by system image), the input's path (the export names it) and bytes,
- * and the bytes of every font and image file the input names. No key for a Dragon checkout with uncommitted changes.
+ * (macOS by OS release, iOS by simulator runtime, Android by system image), the name Dragon is given for the input (the export
+ * names it; styleInputName) and its bytes, and the bytes of every font and image file the input names. No key for a Dragon
+ * checkout with uncommitted changes.
  */
 export function styleExportKey(
 	inputPath: string,
@@ -110,6 +122,7 @@ export function styleExportKey(
 	plan: boolean,
 	env: NodeJS.ProcessEnv = process.env,
 	machineFonts: (dir: string, env: NodeJS.ProcessEnv) => DragonMachineFonts = dragonMachineFonts,
+	root: string = repoRoot,
 ): string | undefined {
 	// A git hook's GIT_DIR and GIT_INDEX_FILE would point these at the hook's repository, not Dragon's.
 	const gitEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('GIT_')));
@@ -123,7 +136,7 @@ export function styleExportKey(
 	const input = readFileSync(inputPath);
 	const fonts = machineFonts(dir, env);
 	const hash = createHash('sha256').update(
-		`${STYLE_EXPORT_CACHE_FORMAT}\0${git(['rev-parse', 'HEAD'])}\0${plan}\0${JSON.stringify(dragonSettings(env))}\0${platform()} ${release()} ${arch()}\0${fonts.ios}\0${fonts.android}\0${resolve(inputPath)}\0`,
+		`${STYLE_EXPORT_CACHE_FORMAT}\0${git(['rev-parse', 'HEAD'])}\0${plan}\0${JSON.stringify(dragonSettings(env))}\0${platform()} ${release()} ${arch()}\0${fonts.ios}\0${fonts.android}\0${styleInputName(inputPath, root)}\0`,
 	);
 	hash.update(input).update('\0');
 	const named = JSON.parse(input.toString('utf8')) as InputFiles;
@@ -179,11 +192,12 @@ export async function dragonStyleExport(
 					'run',
 					DRAGON_STYLE_SCRIPT,
 					'--',
-					resolve(inputPath),
+					styleInputName(inputPath),
 					out,
 					...(plan ? ['--plan'] : []),
 				],
-				{ encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+				// Dragon resolves a relative input against INIT_CWD, which pnpm keeps when a caller set it.
+				{ cwd: repoRoot, env: { ...process.env, INIT_CWD: repoRoot }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
 			);
 		} catch (error) {
 			const failed = error as { stdout?: string; stderr?: string };

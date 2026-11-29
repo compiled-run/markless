@@ -1,3 +1,5 @@
 # Written by a phone build of an app rung (phones submit packages/mobile/apps/<app>).
 */native-style-input/
 */style-size.json
+# Written by measure.ts --styles.
+*/native-style-input-measure/
