@@ -277,11 +277,11 @@ export const errorIndex: ErrorIndex = {
 				},
 				{
 					code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
-					title: 'A shared() method\'s "<name>" clashes with this file\'s own (<methods>)',
+					title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'a shared() method\'s "<name>" clashes with this file\'s own (<methods>) markless_shared_method_cross_module a shared() method\'s "<name>" clashes with this file\'s own (<methods>): a markless build error.',
+					words: 'a shared() method\'s "<name>" cannot be carried into this file (<methods>) markless_shared_method_cross_module a shared() method\'s "<name>" cannot be carried into this file (<methods>): a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SHARED_SEED_UNRESOLVED_VALUE',
