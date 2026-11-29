@@ -1044,6 +1044,15 @@ inside one `.tsrx` module:
   body is rewritten to its graph node, not only the read on the right of an
   assignment, so `toggle() { const next = s.checked !== true; s.checked = next; }`
   and any longer body lower with no factory local surviving into the browser.
+- **A factory may resolve another definition.** `const account = accountState()`
+  inside `cartState`'s factory is an instance local of that factory only: a
+  `computed()` or method in the factory that reads `account.signedIn` reads
+  `accountState`'s own node, the one every other reader of `accountState` reads,
+  so a write to the account re-derives the cart's computed. The definition
+  publishes that instance and the definition behind it, so a page that imports
+  only `cartState` still resolves the reads, in the same file or another. A
+  component's own local of the same name never resolves to the factory's
+  instance. Only `app`-scoped composition is exercised so far.
 - **A returned `element()` handle is a handle through the instance.** A factory
   may declare `const triggerEl = element()` and return it; `el={s.triggerEl}` on
   a part binds that element node. The IDREF positions (`for`,

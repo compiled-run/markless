@@ -90,6 +90,8 @@ export async function bindRunningGraph(
 	const base = new Map(served.map((cell) => [cell.graphNodeId, cell.value]));
 	const { bound } = bindDefinitions(placesOf(root), state, served, root, true);
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	// A computed follows the cells this loop reconciles; writing its served value back would pin a stale derive.
+	const derived = new Set(state.computed.map((computed) => computed.graphNodeId));
 	const agreed = new Map<string, unknown>();
 	const published: Array<[Bound, string]> = [];
 	for (const binding of bound)
@@ -104,7 +106,7 @@ export async function bindRunningGraph(
 				agreed.set(id, merged);
 				binding.instance.cells[id] = cloneValue(merged);
 				published.push([binding, id]);
-			} else if (!seeded.has(id) && !sameValue(binding.instance.cells[id], now)) {
+			} else if (!seeded.has(id) && !derived.has(id) && !sameValue(binding.instance.cells[id], now)) {
 				agreed.set(id, binding.instance.cells[id]);
 				graph.write({ graphNodeId: id, value: cloneValue(binding.instance.cells[id]) });
 			}
