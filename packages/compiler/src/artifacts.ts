@@ -1016,6 +1016,8 @@ export type SemanticSharedModuleDeclaration = {
 	readonly names: ReadonlyArray<string>;
 	/** The declaration as authored, without an `export` keyword. */
 	readonly source: string;
+	/** Its value can change at run time, so a copy per handler module would not be the one value the file holds. */
+	readonly stateful?: true;
 };
 
 export type SemanticSharedDefinition = {
@@ -2668,6 +2670,11 @@ export type SymbolResolverInput = {
 export type PlannedSymbolCrossModuleInline = {
 	/** The files the adopted bodies were authored in. */
 	readonly definitionFilenames: ReadonlyArray<string>;
+	/** Each definition whose methods were adopted, with the names those bodies read freely (absent when unreadable). */
+	readonly adopted: ReadonlyArray<{
+		readonly definitionId: string;
+		readonly freeNames?: ReadonlyArray<string>;
+	}>;
 	/** The `instance.method` calls whose bodies were adopted. */
 	readonly methods: ReadonlyArray<string>;
 	/** This module's import locals whose names occur in the adopted text. */

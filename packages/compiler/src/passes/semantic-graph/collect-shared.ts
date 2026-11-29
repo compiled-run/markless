@@ -148,6 +148,7 @@ function carryableModuleScopeDeclarations(
 			return [];
 		const names = moduleDeclaredNames(declaration);
 		if (names.length === 0) return [];
+		const stateful = isStatefulModuleDeclaration(declaration);
 		if (
 			declaration.type === 'VariableDeclaration' &&
 			asNodes(declaration.declarations).some(
@@ -159,8 +160,52 @@ function carryableModuleScopeDeclarations(
 			)
 		)
 			return [];
-		return [{ names, source: expressionSource(declaration, state.source) }];
+		return [
+			{
+				names,
+				source: expressionSource(declaration, state.source),
+				...(stateful ? { stateful: true as const } : {}),
+			},
+		];
 	});
+}
+
+// A `let`, or a `const` whose value may be an object, can change after the file loads.
+function isStatefulModuleDeclaration(declaration: AnyNode): boolean {
+	if (declaration.type !== 'VariableDeclaration') return false;
+	if (declaration.kind !== 'const') return true;
+	return asNodes(declaration.declarations).some(
+		(declarator) => !holdsPrimitiveOrFunction(declarator.init as AnyNode | undefined),
+	);
+}
+
+// By the expression's shape alone: a name read inside it is a primitive's operand, not its value.
+function holdsPrimitiveOrFunction(node: AnyNode | undefined): boolean {
+	switch (node?.type) {
+		case 'Literal':
+		case 'TemplateLiteral':
+		case 'BinaryExpression':
+		case 'UnaryExpression':
+		case 'ArrowFunctionExpression':
+		case 'FunctionExpression':
+			return true;
+		case 'ParenthesizedExpression':
+		case 'TSAsExpression':
+		case 'TSSatisfiesExpression':
+			return holdsPrimitiveOrFunction(node.expression as AnyNode | undefined);
+		case 'ConditionalExpression':
+			return (
+				holdsPrimitiveOrFunction(node.consequent as AnyNode | undefined) &&
+				holdsPrimitiveOrFunction(node.alternate as AnyNode | undefined)
+			);
+		case 'LogicalExpression':
+			return (
+				holdsPrimitiveOrFunction(node.left as AnyNode | undefined) &&
+				holdsPrimitiveOrFunction(node.right as AnyNode | undefined)
+			);
+		default:
+			return false;
+	}
 }
 
 function moduleDeclaredNames(declaration: AnyNode): ReadonlyArray<string> {

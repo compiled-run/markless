@@ -13604,23 +13604,20 @@ export const errorEntries: readonly ErrorEntry[] = [
 	},
 	{
 		code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
-		title: 'A shared() method cannot be called from another module yet (<shared>)',
+		title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 		area: 'state',
 		packageName: '@markless/compiler',
 		stage: 'compile',
 		severity: 'error',
 		description:
-			'A shared() method cannot be called from another module yet (<shared>): a Markless build error.',
+			'A shared() method\'s "<name>" cannot be carried into this file (<methods>): a Markless build error.',
 		printed: [
-			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The emitted <kind> module for <symbolId> was built by copying the body of <shared> out of <files> into this file. <where> <what>',
-			"Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. Copying text moves the statements but not the scope they were written in, so the copy only means what the author wrote while the definition and the call are in one file. Across files the definition module's imports and module-scope declarations do not travel, and the calling module's imports are matched against the copied text by name, which can capture a same-named binding that means something else entirely. Both failures are invisible until the gesture runs, so this build refuses instead.",
-			'Call <value> from a part the family itself publishes, in <files>, and compose that part here. Inside its own module the same call compiles and runs today.',
+			'MARKLESS_SHARED_METHOD_CROSS_MODULE: The handler module for <symbolId> copies <methods> from <files>, whose body uses "<name>". <reason>',
+			'A copied method body brings the imports and module-scope constants of its file with it, but not a name this file binds differently, a name declared inside the shared() callback, or a value that would split into one per handler.',
 			'https://markless.dev/errors/MARKLESS_SHARED_METHOD_CROSS_MODULE',
 		],
 		structured: true,
-		why: "Calling a shared() method compiles to copying the method's authored body into the calling handler, because no shared instance exists inside a handler module to call the method on. Copying text moves the statements but not the scope they were written in, so the copy only means what the author wrote while the definition and the call are in one file. Across files the definition module's imports and module-scope declarations do not travel, and the calling module's imports are matched against the copied text by name, which can capture a same-named binding that means something else entirely. Both failures are invisible until the gesture runs, so this build refuses instead.",
-		suggestion:
-			'Call <value> from a part the family itself publishes, in <files>, and compose that part here. Inside its own module the same call compiles and runs today.',
+		why: 'A copied method body brings the imports and module-scope constants of its file with it, but not a name this file binds differently, a name declared inside the shared() callback, or a value that would split into one per handler.',
 		sources: [
 			{
 				id: 'f0',
