@@ -1242,10 +1242,19 @@ export function collectSharedFactoryGraph(
 		state.currentSharedDefinitionId = previousSharedDefinitionId;
 		reportUnnamedSharedReturn({ factory: declaration.factory, definition, state });
 		reportUnresolvedSharedSeeds({ factory: declaration.factory, definition, state });
-		if (returnProperties.length === 0) continue;
+		const collection =
+			returnProperties.length === 0 ? wholeCollectionReturn(declaration.factory, definition.id, state) : null;
+		if (returnProperties.length === 0 && !collection) continue;
 
 		const index = state.graph.sharedDefinitions.findIndex((item) => item.id === definition.id);
 		if (index === -1) continue;
+		if (collection) {
+			state.graph.sharedDefinitions[index] = {
+				...state.graph.sharedDefinitions[index],
+				instanceGraphNodeId: collection,
+			};
+			continue;
+		}
 
 		const instanceGraphNodeId = wholeStateReturn(returnProperties, state.graph.graphBindings);
 		state.graph.sharedDefinitions[index] = {
@@ -1254,6 +1263,19 @@ export function collectSharedFactoryGraph(
 			...(instanceGraphNodeId ? { instanceGraphNodeId } : {}),
 		};
 	}
+}
+
+// `return trophies` where that state holds a list, a Set or another value with no fields to name: the instance is the node.
+function wholeCollectionReturn(
+	factory: AnyNode | undefined,
+	definitionId: string,
+	state: WalkState,
+): string | null {
+	const returns = sharedReturnExpressions(factory);
+	if (returns.length !== 1 || returns[0]?.type !== 'Identifier') return null;
+	const binding = graphBindingMap(state.graph, definitionId).get(getIdentifierName(returns[0]) ?? '');
+	if (binding?.kind !== 'state' || binding.sharedDefinitionId !== definitionId) return null;
+	return binding.valueKind === 'object' && !binding.classInstances?.length ? null : binding.id;
 }
 
 // `return box` and `return { ...box }`: every field of one state object, each under its own name.
@@ -1793,6 +1815,11 @@ export function resolveSharedInstanceGraphPath(
 		resolved.definition.returnProperties ?? [],
 		(item) => item.name === propertyName,
 	);
+	// A definition whose whole value is one collection node reads its members through that node.
+	if (!property && !resolved.definition.returnProperties?.length && resolved.definition.instanceGraphNodeId) {
+		const whole = graph.graphBindings.find((item) => item.id === resolved.definition.instanceGraphNodeId);
+		return whole ? { binding: whole, path: [propertyName, ...propertyPath] } : null;
+	}
 	if (property?.kind !== 'graph') return null;
 
 	const binding = graph.graphBindings.find((item) => item.id === property.graphNodeId);
