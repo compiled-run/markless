@@ -74,6 +74,9 @@ import {
 	collectDirectSharedReferencesOutsideComponents,
 	collectSharedDefinitionDependencies,
 	collectImplicitFamilyScopeDiagnostics,
+	collectSubtreeRootDiagnostics,
+	collectSplitSubtreeDiagnostics,
+	importerRootedWidgetRoots,
 	collectSharedCallbackBindings,
 	collectSharedCallbackInvocations,
 	collectSharedFactoryGraph,
@@ -246,6 +249,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		importedModuleInterfaces: state.importedModuleInterfaces,
 	});
 	collectImplicitFamilyScopeDiagnostics(state);
+	collectSubtreeRootDiagnostics(state);
+	collectSplitSubtreeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	finalizeComputedDependencies(state);
 	collectStorageLookups(state);
@@ -353,6 +358,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
+	const importerRootedRoots = importerRootedWidgetRoots(graph);
 	const relayedProps = moduleRelayedProps({
 		componentNames: graph.components.map((component) => component.name),
 		events: graph.events,
@@ -439,6 +445,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
+						...(importerRootedRoots.get(component.name)
+							? { importerRootedWidgets: importerRootedRoots.get(component.name)! }
+							: {}),
 						...(containerRepeats.has(component.name)
 							? { containerRepeat: true as const }
 							: {}),

@@ -1475,6 +1475,65 @@ export function implicitFamilyScopeDiagnostic(input: {
 	};
 }
 
+export function subtreeRootMissingDiagnostic(input: {
+	readonly definitionName: string;
+	readonly componentNames: ReadonlyArray<string>;
+	readonly wrapperName?: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	const quoted = input.componentNames.map((name) => `"${name}"`);
+	const users =
+		quoted.length === 2
+			? `${quoted[0]} and ${quoted[1]}`
+			: `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
+	const wrapper = input.wrapperName ? ` (for example <${input.wrapperName}>)` : '';
+	return {
+		code: 'MARKLESS_SHARED_SUBTREE_ROOT_MISSING',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A subtree shared() value has no component that can be its widget root',
+		message: `${users} share the subtree value "${input.definitionName}", but none of them wraps the others, so the build cannot tell where one widget ends.`,
+		why: 'Each widget root starts its own copy of a subtree value and the parts inside it share that copy. Without a root, every part would start a copy of its own.',
+		primarySpan: input.span,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.definitionName,
+		suggestions: [
+			{
+				message: `Read "${input.definitionName}" in the component that wraps them${wrapper}, or give it { scope: 'app' } if the whole page should share it.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_SUBTREE_ROOT_MISSING',
+	};
+}
+
+export function subtreeSplitAcrossFilesDiagnostic(input: {
+	readonly definitionName: string;
+	readonly parentName: string;
+	readonly childName: string;
+	readonly childSource: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return {
+		code: 'MARKLESS_SHARED_SUBTREE_SPLIT',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A subtree shared() widget is split across files',
+		message: `"${input.childName}" from ${JSON.stringify(input.childSource)} starts its own copy of the subtree value "${input.definitionName}" inside "${input.parentName}", so one widget would hold two copies.`,
+		why: 'A subtree value defined in a file with no component of its own is rooted separately in each file that uses it, so a part in another file starts a copy instead of joining the widget it is rendered in.',
+		primarySpan: input.span,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.definitionName,
+		suggestions: [
+			{
+				message: `Move "${input.childName}" into the file of "${input.parentName}", so both are parts of one widget.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_SUBTREE_SPLIT',
+	};
+}
+
 export function callbackSlotSourceDiagnostic(input: {
 	readonly slotName: string;
 	readonly componentName: string;

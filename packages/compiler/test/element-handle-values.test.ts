@@ -59,6 +59,7 @@ export const tabs = shared(
 
 export function Panel() @{
 	const t = tabs();
+	t.hits = 0;
 	<div el={t.panelEl}>panel</div>
 }
 

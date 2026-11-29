@@ -725,6 +725,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly liveShared?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
 			readonly widgets?: true;
+			/** Subtree definitions from a file with no component of their own that this component roots for its file. */
+			readonly importerRootedWidgets?: ReadonlyArray<string>;
 			readonly seedsFromProps?: ReadonlyArray<ModuleGraphInterfaceSeedFromProp>;
 			readonly propSpends?: ReadonlyArray<ModuleGraphInterfacePropSpend>;
 			/**
@@ -1314,6 +1316,8 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_SHARED_SCOPE_INVALID'
 		| 'MARKLESS_SHARED_SCOPE_RENAMED'
 		| 'MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT'
+		| 'MARKLESS_SHARED_SUBTREE_ROOT_MISSING'
+		| 'MARKLESS_SHARED_SUBTREE_SPLIT'
 		| 'MARKLESS_ELEMENT_HANDLE_REQUIRED'
 		| 'MARKLESS_ELEMENT_ONLY_ATTRIBUTE_MISPLACED'
 		| 'MARKLESS_ELEMENT_HANDLE_DUPLICATE'
