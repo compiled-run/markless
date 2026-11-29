@@ -473,6 +473,8 @@ public struct StyleExport: Sendable {
 	public var planRepeats: [PlanRepeat] = []
 	/// Dragon's animator tables for the page's transitions and animations (JSON text), which the host runs with the plan.
 	public var anim: String?
+	/// A factored page with `anim`: the product's combinations (JSON text), each an assignment of the tables, laid out from `plan`.
+	public var animCombinations: String?
 	/// Per assignment, its interaction states (`:hover`, `:active`, `:focus`): the runtime tables and the entries the states are,
 	/// after the assignments in `assignments`, `pageScrolls` and the plan. Empty when the page has none.
 	public var interaction: [StyleInteractionLevel] = []
@@ -977,7 +979,6 @@ public struct StyleExport: Sendable {
 		pageScrollUndecided: String?, nodeOf: (Reader) throws -> StyleNode
 	) throws -> StyleExport {
 		let at = t.reader.path
-		if t.has("anim") { throw t.reader.fail("a factored page runs no transitions or animations yet") }
 		if t.has("planRepeats"), try !t["planRepeats"].array().isEmpty { throw t.reader.fail("a factored page has no list rows yet") }
 		let plan = try t["plan"]
 		guard try plan.field("version").string() == dragonMarklessPlanVersion else {
@@ -1146,6 +1147,11 @@ public struct StyleExport: Sendable {
 		style.planNames = planNames
 		style.inlineBoxes = inline
 		style.groupNodes = entries.flatMap { $0.flatMap(\.assignment.nodes) } + interactions.flatMap { $0?.pool.flatMap(\.nodes) ?? [] }
+		// The animator's tables run over the combinations, each laid out from its tables' entries in the whole plan.
+		if t.has("anim") {
+			style.anim = try t["anim"].value.jsonText
+			style.animCombinations = try product["assignments"].value.jsonText
+		}
 		return style
 	}
 
