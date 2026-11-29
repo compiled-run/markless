@@ -747,11 +747,17 @@ function inlineInstanceMethodCalls(
 					invocation.definitionId === definition.id &&
 					method.body.includes(invocation.calleeSource),
 			);
-			// A call on an instance this definition's factory composes is inlined inside the copy, from that instance.
+			const copy = `(${dispatches || property.async ? 'async ' : ''}(${method.parameters}) => {${method.body}})`;
+			// A call on an instance this definition's factory composes is inlined inside the copy, from that instance,
+			// unless the copy binds that name itself (a parameter or local shadows it).
+			const copied = semanticsReader.read(copy);
 			const arrow = inlineInstanceMethodCalls(
-				`(${dispatches || property.async ? 'async ' : ''}(${method.parameters}) => {${method.body}})`,
+				copy,
 				(semanticGraph.composedSharedInstances ?? []).filter(
-					(composed) => composed.composedBy === definition.id,
+					(composed) =>
+						composed.composedBy === definition.id &&
+						!copied.analysisFailed &&
+						copied.freeNames.has(composed.localName),
 				),
 				context,
 				[...composing, definition.id],
