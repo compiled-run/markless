@@ -149,8 +149,12 @@ public final class MarklessViewController: UIViewController {
 			try tree?.apply([.state(cell: StyleBands.state, value: .number(Double(now)))])
 			self.band = now
 			paintCanvas()
-			// A style change event the animator follows; a band changes no transitioned value, so it starts nothing to run now.
-			if let tree { animation?.moved(to: tree.assignment) }
+			// A style change event, which starts a transition where the band changes a transitioned value (as Chrome does on a
+			// media change); run after the relayout that may have called this.
+			if let tree, let animation {
+				animation.moved(to: tree.assignment)
+				DispatchQueue.main.async { [weak self] in self?.runAnimation() }
+			}
 		} catch {
 			hostFailed("\(error)")
 		}
