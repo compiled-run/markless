@@ -376,6 +376,10 @@ export function createAsyncPlane(
 			withRefresh((loaded) => loaded.advance(node, revalidate ? 'revalidate' : undefined), node);
 			return true;
 		},
+		readAnswer(graphNodeId, value, path) {
+			const node = nodes.get(graphNodeId);
+			return node && peek({ ...node, snapshot: { ...node.snapshot, value } as RuntimeGraphAsyncSnapshot }, path);
+		},
 		withInputs(graphNodeIds) {
 			const ordered: RuntimeAsyncComputedNode[] = [];
 			const seen = new Set<string>();

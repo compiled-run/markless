@@ -130,7 +130,7 @@ export function handlerCatchBoundaryIds(
 	return ids;
 }
 
-// One read settles the boundary alone when every other read is in its dependency closure.
+// One read settles the boundary alone when it reaches every other read through sync computeds only; an async value keeps its last answer past a failed input.
 function coveringGateRead(
 	reads: ReadonlyArray<BoundaryRunnerRead>,
 	bindingsById: ReadonlyMap<string, SemanticGraphBinding>,
@@ -138,13 +138,15 @@ function coveringGateRead(
 	return reads.find((candidate) => {
 		const closure = new Set<string>();
 		const visit = (graphNodeId: string): void => {
-			for (const dependency of bindingsById.get(graphNodeId)?.dependencies ?? []) {
+			const binding = bindingsById.get(graphNodeId);
+			if (binding?.async === true && graphNodeId !== candidate.graphNodeId) return;
+			for (const dependency of binding?.dependencies ?? []) {
 				if (closure.has(dependency.graphNodeId)) continue;
 				closure.add(dependency.graphNodeId);
 				visit(dependency.graphNodeId);
 			}
 		};
-		visit(candidate.graphNodeId);
+		if (bindingsById.get(candidate.graphNodeId)?.async !== true) visit(candidate.graphNodeId);
 		return reads.every(
 			(read) => read === candidate || closure.has(read.graphNodeId),
 		);

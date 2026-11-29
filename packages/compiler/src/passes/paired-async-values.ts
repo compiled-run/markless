@@ -72,6 +72,24 @@ export function pairedAsyncValues(
 	return paired;
 }
 
+/** Whether a block shows an async value fetched, through any computeds, from another async value it shows. */
+export function showsAsyncChain(computed: ReadonlyMap<string, ComputedNode>, reads: Iterable<string>): boolean {
+	const { isAsync, dependencyIds } = asyncReach(computed);
+	const shown = new Set([...reads].filter(isAsync));
+	return [...shown].some((graphNodeId) => {
+		const seen = new Set([graphNodeId]);
+		const pending = dependencyIds(graphNodeId);
+		while (pending.length > 0) {
+			const next = pending.pop()!;
+			if (seen.has(next)) continue;
+			if (shown.has(next)) return true;
+			seen.add(next);
+			pending.push(...dependencyIds(next));
+		}
+		return false;
+	});
+}
+
 /** What each component edge hands its child: a child may read those props together. */
 export function componentEdgeReads(
 	edges: ReadonlyArray<{

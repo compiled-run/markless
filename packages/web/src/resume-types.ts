@@ -155,6 +155,7 @@ export type ResumeAsyncBoundaryRecord = {
 	readonly endAnchor: ResumeDomComment;
 	readonly asyncReads: ProtocolViewPayload['asyncBoundaries'][number]['asyncReads'];
 	readonly asyncSources?: ProtocolViewPayload['asyncBoundaries'][number]['asyncSources'];
+	readonly showsChain?: true;
 	readonly armRecords?: ResumeArmRecordSet | ReadonlyArray<unknown>;
 	readonly composedInstancePath?: string;
 	readonly composedGraphProps?: ProtocolViewPayload['asyncBoundaries'][number]['composedGraphProps'];

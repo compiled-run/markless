@@ -498,6 +498,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const asyncPlanes = payloadAsyncPlanes(
 		compiled.payloadScripts.state,
 		compiled.moduleGraphInterface.asyncPlanes,
+		compiled.payloadScripts.view,
 	);
 	const hasLiveSharedState =
 		hasLiveSharedDefinitions(compiled.payloadScripts.state) ||

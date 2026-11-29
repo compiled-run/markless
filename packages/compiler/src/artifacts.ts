@@ -911,7 +911,7 @@ export type ModuleGraphInterfaceElementCount = number | 'unknown';
  * importer that cannot see a component's tree must refuse rather than assume -
  * an unseen chunk could hold a boundary, so `'unknown'` outranks `'branches'`.
  */
-export type ModuleAsyncPlanes = { readonly async?: true; readonly held?: true };
+export type ModuleAsyncPlanes = { readonly async?: true; readonly held?: true; readonly chain?: true };
 
 export type ModuleGraphInterfaceConstructReach =
 	| 'free'

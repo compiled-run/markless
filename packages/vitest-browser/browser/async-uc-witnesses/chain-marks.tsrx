@@ -12,6 +12,7 @@ export function ChainMarks() @{
 		const from = depot.id;
 		return answer(`route:${from}`, { id: `${from}-route` });
 	});
+	const depotName = computed(() => depot.id.toUpperCase());
 	const eta = computed(async () => {
 		const along = route.id;
 		return answer(`eta:${along}`, { id: `${along}-eta` });
@@ -37,11 +38,15 @@ export function ChainMarks() @{
 				<p data-depot>{depot.id}</p>
 				<p data-route>{route.id}</p>
 				<p data-eta>{eta.id}</p>
+				<p data-depot-name>{depotName}</p>
 			</div>
 		} @pending {
 			<p data-pending>Loading</p>
-		} @catch (error) {
-			<p data-failed>{error.message}</p>
+		} @catch (error, reset) {
+			<p>
+				<span data-failed>{error.message}</span>
+				<button type="button" data-retry onClick={reset}>Retry</button>
+			</p>
 		}
 	</section>
 }

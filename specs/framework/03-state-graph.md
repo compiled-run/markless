@@ -288,6 +288,11 @@ const item = computed(() => items[picked.id]);
     nearest one enclosing the text) reads the state that control's own
     handlers write as written, while the async parts of the same text stay
     as shown. See 12-arm-rendering D8.
+  - A block that shows a chain (one async value fetched from another it
+    also shows) keeps it matched after a failed link: the links above it show
+    the answers the block last showed with every link settled, until the
+    failed link is asked again (12-arm-rendering D8, Failed refresh). While
+    the chain loads, each link shows its own answer as it lands.
   - Mixing on purpose: read an input the fetch does not read. A search box
     that writes both `query` and `searched`, with the fetch reading
     `searched`, can compare `results.q !== query` to dim stale results.

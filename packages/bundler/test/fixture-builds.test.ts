@@ -223,6 +223,7 @@ const ASYNC_PLANES = [
 	'runtime/graph-async-refresh',
 	'runtime/graph-held',
 	'web/fns/async-plane',
+	'web/fns/chain-shown',
 	'web/fns/held-inputs-plane',
 ];
 
