@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { styleExportKey } from '../src/style-export.ts';
+import { dragonMachineFonts, styleExportKey, type DragonMachineFonts } from '../src/style-export.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'style-export-key-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -27,6 +27,19 @@ const git = (...args: string[]) =>
 		},
 	});
 write(join(dragon, 'package.json'), '{}');
+// Dragon's own readers of the machine's fonts, at the paths the key reads them from, answering from files the tests change.
+const imageFile = join(scratch, 'system.img');
+const iosBuild = join(scratch, 'ios-build.txt');
+write(imageFile, 'image');
+write(iosBuild, '24B8117');
+write(
+	join(dragon, 'packages/parity/src/system-fonts/coretext.ts'),
+	`import { readFileSync } from 'node:fs';\nexport const iosRuntimeRoot = () => ({ root: '/mnt/random', build: readFileSync(${JSON.stringify(iosBuild)}, 'utf8') });\n`,
+);
+write(
+	join(dragon, 'packages/parity/src/system-fonts/android.ts'),
+	`export const androidSystemImagePath = () => ${JSON.stringify(imageFile)};\n`,
+);
 git('init', '-q');
 git('add', '.');
 git('commit', '-q', '-m', 'one');
@@ -36,9 +49,13 @@ const inputText = (extra = '') =>
 	JSON.stringify({
 		component: `AllNotes${extra}`,
 		fonts: [{ url: './fonts/Face.woff2', file: '../styles/fonts/Face.woff2' }],
+		images: [{ src: '/photo.png', file: '../public/photo.png' }],
 	});
 write(input, inputText());
 write(font, 'font bytes');
+const image = join(scratch, 'app', 'public', 'photo.png');
+write(image, 'image bytes');
+const machine = (): DragonMachineFonts => ({ ios: 'i', android: 'a' });
 
 describe('the Dragon style export cache key', () => {
 	test('changes with the input, a font file it names, the plan flag and the Dragon commit', () => {
@@ -60,6 +77,57 @@ describe('the Dragon style export cache key', () => {
 		git('add', '.');
 		git('commit', '-q', '-m', 'two');
 		expect(styleExportKey(input, dragon, true)).not.toBe(before);
+	});
+
+	test('changes with an image file the input names', () => {
+		const before = styleExportKey(input, dragon, true);
+		write(image, 'other image bytes');
+		expect(styleExportKey(input, dragon, true)).not.toBe(before);
+		write(image, 'image bytes');
+		expect(styleExportKey(input, dragon, true)).toBe(before);
+	});
+
+	test('changes with the iOS simulator runtime and the Android system image Dragon measures with', () => {
+		const at = { ios: '24B8117', android: '/sdk/system.img 100 1' };
+		const keyWith = (fonts: DragonMachineFonts) => styleExportKey(input, dragon, true, {}, () => fonts);
+		const before = keyWith(at);
+		expect(keyWith({ ...at })).toBe(before);
+		expect(keyWith({ ...at, ios: '24C5089' })).not.toBe(before);
+		expect(keyWith({ ...at, android: '/sdk/system.img 100 2' })).not.toBe(before);
+		expect(keyWith({ ...at, ios: 'unavailable: no runtime' })).not.toBe(before);
+	});
+
+	test.each(['DRAGON_PLAN_HEIGHT_CHECK', 'DRAGON_STATE_GROUPS', 'DRAGON_EXPORT_MAX_MB', 'DRAGON_ANDROID_SYSTEM_IMAGE'])(
+		'changes with %s',
+		(name) => {
+			const before = styleExportKey(input, dragon, true, {}, machine);
+			const always = styleExportKey(input, dragon, true, { [name]: 'always' }, machine);
+			expect(always).not.toBe(before);
+			expect(styleExportKey(input, dragon, true, { [name]: 'other' }, machine)).not.toBe(always);
+		},
+	);
+
+	test('does not change with DRAGON_EXPORT_TRACE, which only writes stage lines to stderr', () => {
+		expect(styleExportKey(input, dragon, true, { DRAGON_EXPORT_TRACE: '1' }, machine)).toBe(
+			styleExportKey(input, dragon, true, {}, machine),
+		);
+	});
+
+	test("reads the runtime and the image with the Dragon checkout's own code", () => {
+		// Each read names a different setting, so none is the process's memo of another.
+		const read = (n: number) => dragonMachineFonts(dragon, { ...process.env, DRAGON_TEST_READ: String(n) });
+		const first = read(1);
+		expect(first.ios).toBe('24B8117');
+		expect(first.android.startsWith(`${imageFile} 5 `)).toBe(true);
+		write(iosBuild, '24C5089');
+		write(imageFile, 'a larger image');
+		const second = read(2);
+		expect(second.ios).toBe('24C5089');
+		expect(second.android).not.toBe(first.android);
+		rmSync(imageFile);
+		expect(read(3).android).toMatch(/^unavailable: /);
+		write(imageFile, 'image');
+		write(iosBuild, '24B8117');
 	});
 
 	test('is not given for a Dragon checkout with uncommitted changes', () => {

@@ -43,7 +43,49 @@ export function assertDragonPin(dir: string = dragonDir()): void {
 }
 
 /** Part of every style export cache key; bumped when what the key covers or the cached folder's layout changes. */
-export const STYLE_EXPORT_CACHE_FORMAT = 'style-export-cache/1';
+export const STYLE_EXPORT_CACHE_FORMAT = 'style-export-cache/2';
+
+/** The machine's fonts Dragon measures with, as the Dragon checkout itself finds them: the iOS simulator runtime and the Android image. */
+export type DragonMachineFonts = { readonly ios: string; readonly android: string };
+
+// Runs in the Dragon checkout, so the runtime and the image are the ones its own code picks.
+const MACHINE_FONTS_PROGRAM = `
+import { statSync } from 'node:fs';
+const fact = async (read) => { try { return await read(); } catch (e) { return 'unavailable: ' + e.message; } };
+const ios = await fact(async () => (await import('./packages/parity/src/system-fonts/coretext.ts')).iosRuntimeRoot().build);
+const android = await fact(async () => {
+	const path = (await import('./packages/parity/src/system-fonts/android.ts')).androidSystemImagePath();
+	const st = statSync(path);
+	return path + ' ' + st.size + ' ' + st.mtimeMs;
+});
+process.stdout.write(JSON.stringify({ ios, android }));
+`;
+
+const machineFontsOf = new Map<string, DragonMachineFonts>();
+
+/** The fonts Dragon would measure with from the checkout at `dir`, read once per process. */
+export function dragonMachineFonts(dir: string, env: NodeJS.ProcessEnv = process.env): DragonMachineFonts {
+	const key = `${dir}\0${JSON.stringify(dragonSettings(env))}\0${env.ANDROID_HOME ?? ''}\0${env.ANDROID_SDK_ROOT ?? ''}`;
+	let facts = machineFontsOf.get(key);
+	if (facts === undefined) {
+		facts = JSON.parse(
+			execFileSync(
+				process.execPath,
+				['--conditions=dragon-internal', '--input-type=module', '-e', MACHINE_FONTS_PROGRAM],
+				{ cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+			),
+		) as DragonMachineFonts;
+		machineFontsOf.set(key, facts);
+	}
+	return facts;
+}
+
+/** The DRAGON_* settings an export runs with; DRAGON_EXPORT_TRACE only writes stage lines to stderr. */
+function dragonSettings(env: NodeJS.ProcessEnv): Array<[string, string]> {
+	return Object.entries(env)
+		.filter((entry): entry is [string, string] => entry[0].startsWith('DRAGON_') && entry[0] !== 'DRAGON_EXPORT_TRACE' && entry[1] !== undefined)
+		.sort(([a], [b]) => (a < b ? -1 : 1));
+}
 
 type ExportedFonts = {
 	readonly fonts?: ReadonlyArray<{
@@ -52,35 +94,45 @@ type ExportedFonts = {
 		readonly from: string;
 	}>;
 };
-type InputFonts = { readonly fonts?: ReadonlyArray<{ readonly file: string }> };
+type InputFiles = {
+	readonly fonts?: ReadonlyArray<{ readonly file: string }>;
+	readonly images?: ReadonlyArray<{ readonly file: string }>;
+};
 
 /**
- * What Dragon's export of one input depends on: Dragon's commit, the flags, the machine's system fonts (by OS release), the
- * input's path (the export names it) and bytes, and the bytes of every font file the input names. No key for a Dragon checkout
- * with uncommitted changes.
+ * What Dragon's export of one input depends on: Dragon's commit, the flags and DRAGON_* settings, the machine's system fonts
+ * (macOS by OS release, iOS by simulator runtime, Android by system image), the input's path (the export names it) and bytes,
+ * and the bytes of every font and image file the input names. No key for a Dragon checkout with uncommitted changes.
  */
-export function styleExportKey(inputPath: string, dir: string, plan: boolean): string | undefined {
+export function styleExportKey(
+	inputPath: string,
+	dir: string,
+	plan: boolean,
+	env: NodeJS.ProcessEnv = process.env,
+	machineFonts: (dir: string, env: NodeJS.ProcessEnv) => DragonMachineFonts = dragonMachineFonts,
+): string | undefined {
 	// A git hook's GIT_DIR and GIT_INDEX_FILE would point these at the hook's repository, not Dragon's.
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
-	);
+	const gitEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('GIT_')));
 	const git = (args: string[]) =>
 		execFileSync('git', ['-C', dir, ...args], {
 			encoding: 'utf8',
-			env,
+			env: gitEnv,
 			stdio: ['ignore', 'pipe', 'ignore'],
 		}).trim();
 	if (git(['status', '--porcelain']).length > 0) return undefined;
 	const input = readFileSync(inputPath);
+	const fonts = machineFonts(dir, env);
 	const hash = createHash('sha256').update(
-		`${STYLE_EXPORT_CACHE_FORMAT}\0${git(['rev-parse', 'HEAD'])}\0${plan}\0${platform()} ${release()} ${arch()}\0${resolve(inputPath)}\0`,
+		`${STYLE_EXPORT_CACHE_FORMAT}\0${git(['rev-parse', 'HEAD'])}\0${plan}\0${JSON.stringify(dragonSettings(env))}\0${platform()} ${release()} ${arch()}\0${fonts.ios}\0${fonts.android}\0${resolve(inputPath)}\0`,
 	);
 	hash.update(input).update('\0');
-	for (const font of (JSON.parse(input.toString('utf8')) as InputFonts).fonts ?? []) {
-		const file = resolve(dirname(inputPath), font.file);
-		hash.update(`${font.file}\0`);
-		hash.update(existsSync(file) ? readFileSync(file) : 'missing').update('\0');
-	}
+	const named = JSON.parse(input.toString('utf8')) as InputFiles;
+	for (const [kind, files] of [['font', named.fonts], ['image', named.images]] as const)
+		for (const { file: name } of files ?? []) {
+			const file = resolve(dirname(inputPath), name);
+			hash.update(`${kind} ${name}\0`);
+			hash.update(existsSync(file) ? readFileSync(file) : 'missing').update('\0');
+		}
 	return hash.digest('hex');
 }
 

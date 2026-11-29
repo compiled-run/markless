@@ -17,8 +17,10 @@ screenshot after every step and before every action to `<rung>/screenshots/{ios,
 
 A styled rung or app page gets its style export from Dragon (`MARKLESS_DRAGON_DIR`). An app's pages export at once, up to one
 per worker the machine queue gives (`HEAVY_WORKERS`). Each export is cached under `~/.cache/markless-proof/style-exports` by
-a hash of Dragon's commit, `--plan`, the OS release (the system fonts), the input file's path and bytes, and every font file it
-names; a Dragon checkout with uncommitted changes is never cached. A rebuild with nothing changed takes about a second.
+a hash of Dragon's commit, `--plan`, every `DRAGON_*` setting but `DRAGON_EXPORT_TRACE`, the system fonts Dragon measures with
+(the OS release for macOS, the iOS simulator runtime's build and the Android system image's path, size and time, as the Dragon
+checkout's own code picks them), the input file's path and bytes, and every font and image file it names; a Dragon checkout
+with uncommitted changes is never cached. A rebuild with nothing changed takes about a second.
 It exits 1 unless every rung passes on both platforms; there is no way to run one platform alone.
 
 | What                     | Where                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
