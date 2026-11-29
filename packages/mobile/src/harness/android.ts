@@ -58,6 +58,31 @@ async function waitForBoot(tools: AndroidTools, serial: string): Promise<void> {
 		['shell', 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'],
 		300_000,
 	);
+	// sys.boot_completed is set before the boot broadcasts are delivered; the host tests and rungs start once they are.
+	await adb(tools, serial, ['shell', 'am', 'wait-for-broadcast-idle'], 300_000);
+}
+
+const EVIDENCE: readonly (readonly [string, readonly string[]])[] = [
+	['logcat.txt', ['logcat', '-d', '-b', 'main,system,events,crash']],
+	['activity-processes.txt', ['shell', 'dumpsys', 'activity', 'processes']],
+	['meminfo.txt', ['shell', 'dumpsys', 'meminfo']],
+	['cpuinfo.txt', ['shell', 'dumpsys', 'cpuinfo']],
+];
+
+/** Writes the emulator's logs and its process, memory and CPU state into `dir`, for a rung that failed on it. */
+export async function saveEmulatorEvidence(
+	tools: AndroidTools,
+	serial: string,
+	dir: string,
+): Promise<void> {
+	mkdirSync(dir, { recursive: true });
+	for (const [file, args] of EVIDENCE) {
+		const result = await exec(tools.adb, ['-s', serial, ...args], {
+			allowFailure: true,
+			timeoutMs: 60_000,
+		}).catch((error: unknown) => ({ stdout: '', stderr: String(error) }));
+		writeFileSync(join(dir, file), `${result.stdout}${result.stderr}`);
+	}
 }
 
 /** Whether the emulator still answers: an adb `device` that finished booting. */
