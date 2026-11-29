@@ -544,8 +544,8 @@ export function emitSourceModule(input: {
 export const MARKLESS_SHARED_CALL_UNCOMPILED = 'MARKLESS_SHARED_CALL_UNCOMPILED';
 
 /**
- * One real ES named export per authored shared definition, bound to a value
- * that throws when it is called or a field of it is read or written.
+ * One real ES named export per authored shared definition, bound to a callable
+ * that only ever throws.
  *
  * The export exists for two reasons, and neither is "run the definition".
  * Linking first: a `.ts` barrel writing `export { nscShared as state } from
@@ -568,15 +568,13 @@ function emitSharedDefinitionExports(
 	// to find.
 	const taken = new Set<string>([
 		...RESERVED_MODULE_BINDINGS,
-		'globalThis',
 		...ssrComponents.map((component) => component.exportName),
 	]);
 	return sharedExports.map((name) => {
 		if (taken.has(name)) throw new Error(`MARKLESS_SHARED_EXPORT_NAME_RESERVED: ${name}`);
 		taken.add(name);
-		const message = `${MARKLESS_SHARED_CALL_UNCOMPILED}: ${name} — a shared definition can only be read or called from a compiled component; this site was not compiled.`;
-		const thrown = `throw new globalThis.Error(${JSON.stringify(message)});`;
-		return `export const ${name} = new globalThis.Proxy(() => { ${thrown} }, { get(_, key) { if (typeof key === 'symbol') return undefined; ${thrown} }, set() { ${thrown} } });`;
+		const message = `${MARKLESS_SHARED_CALL_UNCOMPILED}: ${name} — a shared definition can only be called from a compiled module; this call site was not compiled.`;
+		return `export const ${name} = () => { throw new Error(${JSON.stringify(message)}); };`;
 	});
 }
 

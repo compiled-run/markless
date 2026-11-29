@@ -933,9 +933,9 @@ inside one `.tsrx` module:
   (`MARKLESS_SHARED_NAMESPACE_REFERENCE`, which says to import the definition by
   name), and a read outside every component body, at module scope, in a plain
   function or in another definition's callback
-  (`MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT`). The runtime export of a
-  definition throws `MARKLESS_SHARED_CALL_UNCOMPILED` when a module the build did
-  not compile reads, writes or calls it.
+  (`MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT`). A plain `.ts` module that
+  reads a definition is not refused yet: its runtime export only throws
+  `MARKLESS_SHARED_CALL_UNCOMPILED` when called.
 - **A returned `computed()` is named by its property.** The factory may declare
   the computed as a const and return it by name, or write `computed(...)` inline
   in the returned object literal. Both spell the same node,

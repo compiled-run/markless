@@ -294,8 +294,7 @@ test('the published shared binding refuses an uncompiled call by name', async ()
 	expect(typeof sel).toBe('function');
 	expect(() => sel()).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
 	expect(() => sel()).toThrow(/\bsel\b/);
-	expect(() => sel()).toThrow(/this site was not compiled/);
-	expect(() => (sel as unknown as { open: unknown }).open).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
+	expect(() => sel()).toThrow(/this call site was not compiled/);
 });
 
 test('a component exported under a name this module already binds is a loud error', async () => {

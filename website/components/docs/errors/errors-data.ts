@@ -13326,7 +13326,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 		severity: 'error',
 		description: 'A Markless build tooling error from @markless/bundler.',
 		printed: [
-			'MARKLESS_SHARED_CALL_UNCOMPILED: <name> — a shared definition can only be read or called from a compiled component; this site was not compiled.',
+			'MARKLESS_SHARED_CALL_UNCOMPILED: <name> — a shared definition can only be called from a compiled module; this call site was not compiled.',
 		],
 		structured: false,
 		sources: [
