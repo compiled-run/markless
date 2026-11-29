@@ -249,8 +249,6 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		importedModuleInterfaces: state.importedModuleInterfaces,
 	});
 	collectImplicitFamilyScopeDiagnostics(state);
-	collectSubtreeRootDiagnostics(state);
-	collectSplitSubtreeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	finalizeComputedDependencies(state);
 	collectStorageLookups(state);
@@ -296,6 +294,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		foldedTexts: state.foldedTexts,
 		absentComponents,
 	});
+	collectSubtreeRootDiagnostics(state);
+	collectSplitSubtreeDiagnostics(state);
 	const childrenAlways = childrenAlwaysFacts({
 		chunks: graph.markup.chunks,
 		componentEdges: graph.componentEdges,

@@ -1468,15 +1468,30 @@ export function collectSplitSubtreeDiagnostics(state: WalkState): void {
 	}
 }
 
+// Destructured `{ children }`, or a markup read of `props.children`.
 function takesChildren(
-	graph: Pick<SemanticGraphArtifact, 'componentPropBindings'>,
+	graph: Pick<SemanticGraphArtifact, 'componentPropBindings' | 'markup'>,
 	componentName: string,
 ): boolean {
-	return graph.componentPropBindings.some(
-		(binding) =>
-			binding.componentName === componentName &&
-			binding.propPath.length === 1 &&
-			binding.propPath[0] === 'children',
+	return (
+		graph.componentPropBindings.some(
+			(binding) =>
+				binding.componentName === componentName &&
+				binding.propPath.length === 1 &&
+				binding.propPath[0] === 'children',
+		) ||
+		graph.markup.chunks.some(
+			(chunk) =>
+				chunk.componentName === componentName &&
+				chunk.slots.some((slot) => {
+					const residue = (slot as { readonly residue?: { kind: string; graphNodeId?: string; path?: ReadonlyArray<string> } }).residue;
+					return (
+						residue?.kind === 'graph-read' &&
+						residue.graphNodeId === 'prop:props' &&
+						residue.path?.[0] === 'children'
+					);
+				}),
+		)
 	);
 }
 

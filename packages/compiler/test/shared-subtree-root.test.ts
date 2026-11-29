@@ -118,3 +118,20 @@ export function SplitTabs() @{
 	]);
 	expect(errors(results[2]!).map((item) => item.code)).toEqual(['MARKLESS_SHARED_SUBTREE_SPLIT']);
 });
+
+test('a root that reads props.children counts as wrapping the parts, and as the unmentioning wrapper', async () => {
+	const reads = `${definition}
+export function Tabs(props: { children?: Children }) @{
+	<div data-open={tabs.open}>{props.children}</div>
+}
+${parts}`;
+	expect(errors(await compile(reads))).toEqual([]);
+	const silent = `${definition}
+export function Tabs(props: { children?: Children }) @{
+	<div>{props.children}</div>
+}
+${parts}`;
+	expect(errors(await compile(silent)).map((item) => item.code)).toEqual([
+		'MARKLESS_SHARED_SUBTREE_ROOT_MISSING',
+	]);
+});
