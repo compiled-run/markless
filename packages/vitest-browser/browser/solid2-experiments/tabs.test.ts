@@ -152,10 +152,16 @@ each(
 	held,
 	async (container) => {
 		hold('notes:files');
+		const stop = watch(container, {
+			filesPanel: () => (container.querySelector('[data-files-panel]') ? text(container, '[data-body]') : null),
+		});
 		click(container, '[data-files]');
 		await expect.poll(() => busy(container, '[data-heading]'), poll).toBe(true);
-		expect(container.querySelector('[data-files-panel]'), 'the files panel waits for the files notes').toBeNull();
-		expect(text(container, '[data-body]')).toBe('Notes for photos');
+		// A resumed page loads the arm's code before it flips, so the wait gives that load time.
+		await new Promise((resolve) => setTimeout(resolve, 1_000));
+		release('notes:files');
+		await expect.poll(() => text(container, '[data-heading]'), poll).toBe('files: Notes for files');
+		expect(stop().filesPanel, 'the files panel only ever shows the files notes').toEqual([null, 'Notes for files']);
 	},
 	// Fails on main: the @if flips to the files panel at once, with the photos notes in it.
 	test.fails,
