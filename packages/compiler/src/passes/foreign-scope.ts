@@ -373,7 +373,7 @@ function isRelativeSpecifier(specifier: string): boolean {
 }
 
 /** A relative specifier as a path from the project root; anything else unchanged. */
-function resolveSpecifier(specifier: string, importerModuleId: string): string {
+export function resolveSpecifier(specifier: string, importerModuleId: string): string {
 	if (!isRelativeSpecifier(specifier)) return specifier;
 	return normalizePathSegments([
 		...importerModuleId.split('/').slice(0, -1),
