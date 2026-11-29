@@ -44,6 +44,7 @@ import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
 import { armEscalationCandidateSiteIds } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
+import { showsAsyncChain } from './paired-async-values.ts';
 import { componentEdgeInstanceSegment } from '../component-edge-instance.ts';
 
 function renderDataOf(input: ProtocolViewPayloadInput): RenderDataArtifact {
@@ -157,6 +158,7 @@ export function createProtocolViewPayload(
 			({ kind: _kind, anchorOrder: _order, armRecords, ...boundary }) => ({
 				...boundary,
 				...boundaryAsyncSources(input, protocolAsyncBoundaryReads(input, boundary)),
+				...boundaryShowsChain(input, protocolAsyncBoundaryReads(input, boundary)),
 				armRecords: armRecords.map((set, arm) =>
 					wiredArmRecordSet(input, set, boundary.id, arm, keyedRepeats),
 				),
@@ -270,6 +272,14 @@ function boundaryAsyncSources(
 		if (sources.size > 0) asyncSources[computed.graphNodeId] = [...sources];
 	}
 	return Object.keys(asyncSources).length > 0 ? { asyncSources } : {};
+}
+
+function boundaryShowsChain(
+	input: ProtocolViewPayloadInput,
+	reads: ReadonlyArray<{ readonly graphNodeId: string }>,
+): { readonly showsChain?: true } {
+	const computed = new Map(input.payloadArena.state.computed.map((node) => [node.graphNodeId, node]));
+	return showsAsyncChain(computed, reads.map((read) => read.graphNodeId)) ? { showsChain: true } : {};
 }
 
 function optionalAsyncRunnerRegistry(

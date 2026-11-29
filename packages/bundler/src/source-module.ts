@@ -589,12 +589,13 @@ function payloadHasComputed(payloadState: unknown): boolean {
 	return Array.isArray(computed) && computed.length > 0;
 }
 
-export type AsyncPlanesDemand = { readonly async: boolean; readonly held: boolean };
+export type AsyncPlanesDemand = { readonly async: boolean; readonly held: boolean; readonly chain?: boolean };
 
 // The only place the async and matched-value planes are named, so an app that serves neither emits neither; it installs them for composed components too.
 export function payloadAsyncPlanes(
 	payloadState: unknown,
-	composed?: { readonly async?: boolean; readonly held?: boolean },
+	composed?: { readonly async?: boolean; readonly held?: boolean; readonly chain?: boolean },
+	payloadView?: unknown,
 ): AsyncPlanesDemand {
 	const computed =
 		(payloadState as { readonly computed?: ReadonlyArray<{ async?: boolean; holds?: boolean }> })
@@ -602,6 +603,11 @@ export function payloadAsyncPlanes(
 	return {
 		async: !!composed?.async || computed.some((record) => record.async === true),
 		held: !!composed?.held || computed.some((record) => record.holds === true),
+		chain:
+			!!composed?.chain ||
+			!!(payloadView as { readonly asyncBoundaries?: ReadonlyArray<{ showsChain?: true }> } | undefined)?.asyncBoundaries?.some(
+				(boundary) => boundary.showsChain,
+			),
 	};
 }
 
@@ -615,6 +621,9 @@ function emitAsyncPlanesInstall(planes: AsyncPlanesDemand | undefined): string |
 					"import { installMarklessHeldInputs } from '@markless/web/fns/held-inputs-plane';",
 					'installMarklessHeldInputs();',
 				]
+			: []),
+		...(planes.chain
+			? ["import { installMarklessShownChain } from '@markless/web/fns/chain-shown';", 'installMarklessShownChain();']
 			: []),
 	].join('\n');
 }
@@ -1005,7 +1014,7 @@ export function emitResumeModule(input: {
 		// evaluation so the plane is in place before any resume entry builds the
 		// graph. The call is explicit because `@markless/web` declares
 		// `sideEffects: false`, which would drop a bare side-effect import.
-		emitAsyncPlanesInstall(input.asyncPlanes ?? payloadAsyncPlanes(input.payloadState)),
+		emitAsyncPlanesInstall(input.asyncPlanes ?? payloadAsyncPlanes(input.payloadState, undefined, input.payloadView)),
 		payloadHasComputed(input.payloadState)
 			? [
 					"import { installMarklessDerivedReconcile } from '@markless/web/fns/reconcile-plane';",

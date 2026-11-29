@@ -120,6 +120,46 @@ export function Kiln() @{
 	expect(runner).toBe('computed:label');
 });
 
+test('a chain of async values one block shows settles on a gate over every link, never on the last link', async () => {
+	const { codes, runner, gate, agreed } = await boundaryGate(
+		'src/Ferry.tsrx',
+		`
+import { computed, state } from '@markless/core';
+export function Ferry() @{
+	let port = state('a');
+	const dock = computed(async () => ({ id: port + '-dock' }));
+	const slot = computed(() => dock.id + '-slot');
+	const crossing = computed(async () => ({ minutes: slot.length }));
+	<section>@try { <><b>{crossing.minutes}</b><i>{dock.id}</i></> } @pending { <p>Boarding</p> } @catch { <p>Cancelled</p> }</section>
+}
+`,
+	);
+	expect(codes).toEqual([]);
+	expect(runner?.startsWith(ASYNC_GATE_GRAPH_NODE_PREFIX)).toBe(true);
+	expect(gate?.dependencies?.map((dependency) => dependency.graphNodeId).sort()).toEqual([
+		'computed:crossing',
+		'computed:dock',
+	]);
+	expect(agreed).toBe(true);
+});
+
+test('a sync computed over a chain covers it only through sync computeds', async () => {
+	const { codes, runner } = await boundaryGate(
+		'src/Loom.tsrx',
+		`
+import { computed } from '@markless/core';
+export function Loom() @{
+	const warp = computed(async () => ({ threads: 12 }));
+	const weft = computed(async () => ({ rows: warp.threads * 2 }));
+	const cloth = computed(() => weft.rows + 1);
+	<div>@try { <><span>{cloth}</span><em>{warp.threads}</em></> } @pending { <span>Weaving</span> } @catch { <span>Torn</span> }</div>
+}
+`,
+	);
+	expect(codes).toEqual([]);
+	expect(runner?.startsWith(ASYNC_GATE_GRAPH_NODE_PREFIX)).toBe(true);
+});
+
 test('one async value read twice mints no gate', async () => {
 	const { codes, runner } = await boundaryGate(
 		'src/Orchard.tsrx',

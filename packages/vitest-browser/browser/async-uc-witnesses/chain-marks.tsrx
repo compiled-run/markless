@@ -40,8 +40,11 @@ export function ChainMarks() @{
 			</div>
 		} @pending {
 			<p data-pending>Loading</p>
-		} @catch (error) {
-			<p data-failed>{error.message}</p>
+		} @catch (error, reset) {
+			<p>
+				<span data-failed>{error.message}</span>
+				<button type="button" data-retry onClick={reset}>Retry</button>
+			</p>
 		}
 	</section>
 }

@@ -238,6 +238,7 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 			});
 			releases.push(subscribed);
 		}
+		asyncPlanes.chain?.(input, boundary, releases);
 		for (const read of boundary.rerenderReads ?? [])
 			releases.push(
 				input.graph.subscribe({

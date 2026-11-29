@@ -85,6 +85,8 @@ export type AsyncComputedPlane = {
 	readonly rerun: (graphNodeId: string, revalidate?: boolean) => boolean;
 	/** The listed async values and every async value they read through sync computeds, each input before its readers. */
 	readonly withInputs: (graphNodeIds: Iterable<string>) => RuntimeAsyncComputedNode[];
+	/** Reads `path` of an async value as `read` does, with `value` standing in for its answer. */
+	readonly readAnswer: (graphNodeId: string, value: unknown, path: ReadonlyArray<string>) => unknown;
 	/** After a write, loudly re-asks each value still at the version it had when the writes settled, in the order given; a read still in flight starts over. Resolves once every re-asked value has settled and that commit has flushed. */
 	readonly refreshAfterWrite: (versions: ReadonlyMap<string, number>, started?: () => void) => Promise<void>;
 	/** Publishes a `rejected` snapshot for a handler's own rejection, standing in for the async value's own run; a no-op when the node does not exist. */
