@@ -6,16 +6,15 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { exec } from './exec.ts';
-import { ANDROID_SHELL_ACTIVITY, PROOF_APP_ID, PROOF_STYLE_PATH, type ProofPlatform } from './proof-app.ts';
+import { ANDROID_SHELL_ACTIVITY, PROOF_APP_ID, shippedStyle, type ProofPlatform } from './proof-app.ts';
 import type { ProofRung } from './rung.ts';
 
 type Level = { readonly states: readonly unknown[]; readonly matches: readonly { readonly active: readonly string[]; readonly focus: string | null; readonly hover: readonly string[] }[] };
 type Dump = { readonly assignment: number; readonly shown?: number };
 
 /** The entry of the state of `level` in which only `node`'s chain is active: the states follow the assignments, level by level. */
-export function pressedEntry(style: Uint8Array, assignment: number, node: string): number {
-	const parsed = JSON.parse(new TextDecoder().decode(style)) as { targets: Record<string, { routes: { assignments: unknown[]; interaction?: { levels: Level[] } }[] }> };
-	const route = Object.values(parsed.targets)[0]?.routes[0];
+export function pressedEntry(shipped: ReturnType<typeof shippedStyle>, assignment: number, node: string): number {
+	const route = shipped?.routes?.[0] as { assignments: unknown[]; interaction?: { levels: Level[] } } | undefined;
 	const levels = route?.interaction?.levels;
 	if (route === undefined || levels === undefined) throw new Error('the style export has no interaction states');
 	let entry = route.assignments.length;
@@ -40,7 +39,7 @@ export async function heldCheck(input: {
 }): Promise<string[]> {
 	const held = input.rung.expected.held ?? [];
 	if (held.length === 0) return [];
-	const style = input.rung.assets[input.platform].get(PROOF_STYLE_PATH);
+	const style = shippedStyle(input.rung.assets[input.platform]);
 	if (style === undefined) return ['a held check needs a styled page'];
 	mkdirSync(input.work, { recursive: true });
 	const failures: string[] = [];

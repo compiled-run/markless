@@ -111,6 +111,8 @@ class ShellActivity : MarklessActivity() {
 			null
 		}
 
+	override fun styleFileBytes(path: String): ByteArray = assets.open(path).use { it.readBytes() }
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val bottom = (32 * resources.displayMetrics.density).toInt()

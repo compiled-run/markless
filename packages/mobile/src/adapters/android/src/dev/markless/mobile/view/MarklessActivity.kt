@@ -76,6 +76,9 @@ abstract class MarklessActivity : Activity() {
 
 	open fun styleExportBytes(): ByteArray? = null
 
+	/** A file the app style's index names: one route's styles, read when a screen of that route opens. */
+	open fun styleFileBytes(path: String): ByteArray = throw MarklessHostError("this app carries no style file $path")
+
 	/** Whether a screen whose page has a script starts the engine once its first frame is up and the main loop is idle. */
 	open val warmsScriptEngine: Boolean get() = true
 
@@ -153,9 +156,9 @@ abstract class MarklessActivity : Activity() {
 			return
 		}
 		val (route, params) = app.match(path) ?: throw MarklessHostError("$path is not a route of this app")
-		val styles = styleExportBytes()?.let { StyleExport.decodeApp(it) } ?: emptyMap()
-		for (pattern in styles.keys) if (app.routes.none { it.route.pattern == pattern }) throw MarklessHostError("the app style has styles for $pattern, which is not a route of this app")
-		show(MarklessHost(this, route.page, styles[route.route.pattern], params = params, device = device, search = intent.getStringExtra(SEARCH) ?: ""))
+		val styles = styleExportBytes()?.let { StyleExport.openApp(it, read = ::styleFileBytes) }
+		for (pattern in styles?.patterns ?: emptySet()) if (app.routes.none { it.route.pattern == pattern }) throw MarklessHostError("the app style has styles for $pattern, which is not a route of this app")
+		show(MarklessHost(this, route.page, styles?.route(route.route.pattern), params = params, device = device, search = intent.getStringExtra(SEARCH) ?: ""))
 		title = host.runtime.title() ?: ""
 		host.onTitle = { title = it }
 		host.onNavigate = { entry ->

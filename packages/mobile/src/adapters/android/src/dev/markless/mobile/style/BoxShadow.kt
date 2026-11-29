@@ -9,7 +9,7 @@ data class Shadow(val inset: Boolean, val x: Double, val y: Double, val blur: Do
  * A box in page device px: its snapped border box (left, top, right, bottom), its size before snapping, its border widths (top,
  * right, bottom, left), its eight corner radii in CSS px and its background.
  */
-data class ShadowBox(val edges: List<Double>, val size: List<Double>, val borders: List<Double>, val radii: List<Double>, val background: Rgba)
+data class ShadowBox(val edges: List<Double>, val size: List<Double>, val borders: List<Double>, val radii: List<Pair<Boolean, Double>>, val background: Rgba)
 
 /**
  * A box's `box-shadow` and everything Dragon's translated painter (paint-shadow.ts) reads to raster it as Chrome does: the box,
@@ -20,7 +20,7 @@ data class ShadowPaint(val shadows: List<Shadow>, val box: ShadowBox, val backdr
 	val hasInset: Boolean get() = shadows.any { it.inset }
 
 	companion object {
-		private val SQUARE = List(8) { 0.0 }
+		private val SQUARE = List(8) { false to 0.0 }
 
 		/** The shadow of [node] in an assignment (frames in device px, relative to the parent box); null without one. */
 		fun of(node: StyledNode, styled: Assignment, dpr: Double): ShadowPaint? {
