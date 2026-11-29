@@ -207,9 +207,7 @@ function renderRowComponentEdge(
 					marklessSsrSpreadProps(read(prop.graphNodeId, prop.path ?? []), prop.excludeNames),
 				);
 			} else if (prop.kind === 'graph-reference' && prop.graphNodeId) {
-				// An async value hands its answer, not its snapshot, as a composition route does.
-				const [routed] = runtimeEdgeProps([prop], definition.state.computed);
-				childProps[prop.name] = read(routed!.graphNodeId!, routed!.path ?? []);
+				childProps[prop.name] = read(prop.graphNodeId, prop.path ?? []);
 			} else if (
 				prop.kind === 'element-handle-id' &&
 				prop.graphNodeId &&

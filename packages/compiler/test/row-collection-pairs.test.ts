@@ -87,3 +87,25 @@ export function Pane() @{
 	});
 	expect(result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error').map((diagnostic) => diagnostic.code)).toEqual([]);
 });
+
+test('a row component handed an async value reads it through a sync computed whose value is the answer', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Pane.tsrx',
+		source: `
+import { computed, state } from '@markless/core';
+function Editor({ doc }: { doc: { body: string } }) @{
+	<p>{doc.body}</p>
+}
+export function Pane() @{
+	let docId = state('a');
+	const doc = computed(async () => ({ body: 'Body of ' + docId }));
+	<section><Editor doc={doc} />@try { <div>@for (const id of [docId]; key id) { <Editor doc={doc} /> }</div> } @pending { <p>Loading</p> }</section>
+}
+`,
+		symbols: [],
+	});
+	const [outside, inRow] = result.semanticGraph.componentEdges.map((edge) => edge.props.find((prop) => prop.name === 'doc'));
+	expect(outside).toMatchObject({ kind: 'graph-reference', graphNodeId: 'computed:doc' });
+	const routed = result.semanticGraph.graphBindings.find((binding) => binding.id === (inRow as { graphNodeId?: string }).graphNodeId);
+	expect(routed).toMatchObject({ kind: 'computed', async: false, dependencies: [expect.objectContaining({ graphNodeId: 'computed:doc' })] });
+});

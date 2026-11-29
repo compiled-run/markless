@@ -1,4 +1,4 @@
-import type { SemanticGraphArtifact, SemanticGraphBinding } from '../../artifacts.ts';
+import type { SemanticComponentEdge, SemanticGraphArtifact, SemanticGraphBinding } from '../../artifacts.ts';
 import { asyncKeyInputs } from '../paired-async-values.ts';
 
 /**
@@ -8,6 +8,16 @@ import { asyncKeyInputs } from '../paired-async-values.ts';
  * stay the ones its shown answer belongs to.
  */
 export function pairRowCollectionsWithRowValues(
+	graph: Omit<SemanticGraphArtifact, 'graphBindings' | 'componentEdges'> & {
+		graphBindings: SemanticGraphBinding[];
+		componentEdges: SemanticComponentEdge[];
+	},
+): void {
+	pairCollections(graph);
+	routeRowAsyncProps(graph);
+}
+
+function pairCollections(
 	graph: Omit<SemanticGraphArtifact, 'graphBindings'> & { graphBindings: SemanticGraphBinding[] },
 ): void {
 	const bindings = new Map(graph.graphBindings.map((binding) => [binding.id, binding]));
@@ -52,5 +62,45 @@ export function pairRowCollectionsWithRowValues(
 				})),
 			],
 		};
+	});
+}
+
+const ROW_PROP_GRAPH_NODE_PREFIX = 'computed:rowProp:';
+
+/** A row component handed an async value reads it through a sync computed, whose value is the answer: a row built in the browser hands its props by graph read. */
+function routeRowAsyncProps(
+	graph: Omit<SemanticGraphArtifact, 'graphBindings' | 'componentEdges'> & {
+		graphBindings: SemanticGraphBinding[];
+		componentEdges: SemanticComponentEdge[];
+	},
+): void {
+	const bindings = new Map(graph.graphBindings.map((binding) => [binding.id, binding]));
+	const minted = new Map<string, string>();
+	graph.componentEdges = graph.componentEdges.map((edge) => {
+		if (edge.keyedRepeatScopeIds.length === 0) return edge;
+		let changed = false;
+		const props = edge.props.map((prop) => {
+			const value = prop.kind === 'graph-reference' && prop.graphNodeId ? bindings.get(prop.graphNodeId) : undefined;
+			if (!value?.async) return prop;
+			let graphNodeId = minted.get(value.id);
+			if (!graphNodeId) {
+				graphNodeId = `${ROW_PROP_GRAPH_NODE_PREFIX}${value.id.slice(value.id.indexOf(':') + 1)}`;
+				minted.set(value.id, graphNodeId);
+				graph.graphBindings.push({
+					id: graphNodeId,
+					name: `marklessRowProp${minted.size}`,
+					kind: 'computed',
+					writable: false,
+					async: false,
+					asyncCapable: true,
+					functionSource: `() => ${value.name}`,
+					dependencies: [{ source: value.name, graphNodeId: value.id, path: [], local: { name: value.name, members: [] } }],
+					...(value.componentName ? { componentName: value.componentName } : {}),
+				});
+			}
+			changed = true;
+			return { ...prop, graphNodeId };
+		});
+		return changed ? { ...edge, props } : edge;
 	});
 }
