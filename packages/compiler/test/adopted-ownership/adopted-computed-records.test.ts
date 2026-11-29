@@ -69,7 +69,8 @@ test('a family carrying no element() handle is adopted the same way', async () =
 		{
 			filename: 'src/box.tsrx',
 			source: `import { computed, shared, state } from '@markless/core';
-export const box = shared(() => { const b = state({ label: 'quiet' }); const loud = computed(() => b.label.toUpperCase()); return { ...b, loud }; }, { scope: 'subtree' });`,
+export const box = shared(() => { const b = state({ label: 'quiet' }); const loud = computed(() => b.label.toUpperCase()); return { ...b, loud }; }, { scope: 'subtree' });
+export function BoxPanel({ children }) @{ const b = box(); <div data-label={b.label}>{children}</div> }`,
 			importSource: './box.tsrx',
 		},
 		{

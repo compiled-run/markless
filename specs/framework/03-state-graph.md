@@ -1050,7 +1050,11 @@ inside one `.tsrx` module:
   longest registered widget-root prefix of its own instance path. The instance id
   is the definition id qualified by the widget-root path
   (`c0:shared:select.tsrx#select/state:s`), so a subtree-scoped `shared:` id is
-  the one page-space family composition does qualify. A widget nested inside
+  the one page-space family composition does qualify. A definition declared in a file
+  none of whose components uses it is rooted by each file that uses it, by the
+  same rule, so a widget written in one file around a definition kept in another
+  gets a graph per rendered widget. Not yet: a widget whose parts sit in two such
+  files roots each file's part separately. A widget nested inside
   another widget's content owns its own root path; two widgets of one family
   nested inside one another resolve to the outermost of the two, which is what
   "the outermost component that resolves the definition" means above.

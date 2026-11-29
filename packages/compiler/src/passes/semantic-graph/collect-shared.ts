@@ -776,7 +776,11 @@ function adoptSharedDefinition(
 	state: WalkState,
 ): void {
 	if (!state.graph.sharedDefinitions.some((item) => item.id === published.definition.id)) {
-		state.graph.sharedDefinitions.push(published.definition);
+		state.graph.sharedDefinitions.push(
+			published.unusedInDeclaringModule
+				? { ...published.definition, rootedByImporters: true }
+				: published.definition,
+		);
 	}
 	for (const binding of published.graphBindings) {
 		if (state.graph.graphBindings.some((item) => item.id === binding.id)) continue;
@@ -949,6 +953,7 @@ export function moduleInterfaceSharedDefinitions(input: {
 	readonly statements: ReadonlyArray<AnyNode>;
 	readonly moduleId: string;
 	readonly sharedDefinitions: ReadonlyArray<SemanticSharedDefinition>;
+	readonly sharedInstances: ReadonlyArray<SemanticSharedInstance>;
 	readonly graphBindings: ReadonlyArray<SemanticGraphBinding>;
 	readonly aliases: ReadonlyArray<SemanticGraphAlias>;
 	readonly stateReads: ReadonlyArray<SemanticStateRead>;
@@ -989,6 +994,12 @@ export function moduleInterfaceSharedDefinitions(input: {
 			...(methodAliases.length > 0 ? { methodAliases } : {}),
 			...(methodStateReads.length > 0 ? { methodStateReads } : {}),
 			...(methodStateWrites.length > 0 ? { methodStateWrites } : {}),
+			...(definition.scope === 'subtree' &&
+			!input.sharedInstances.some(
+				(instance) => instance.definitionId === definition.id && instance.componentName,
+			)
+				? { unusedInDeclaringModule: true as const }
+				: {}),
 		}));
 	});
 }
