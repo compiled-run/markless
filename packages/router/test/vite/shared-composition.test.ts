@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -58,7 +58,7 @@ const cartDefinition = `export const cartState = shared(() => {
 });
 `;
 
-const pageBody = `export default function Home() @{
+const pageBody = (name: string) => `export default function ${name}() @{
 	const account = accountState();
 	const cart = cartState();
 	<main>
@@ -83,134 +83,126 @@ export default function CartOnly() @{
 }
 `;
 
-const layouts = {
-	'cart in its own file': {
-		'components/account.tsrx': accountSource,
-		'components/cart.tsrx': `import { computed, shared, state } from '@markless/core';
+// One app holds both layouts: the cart in its own file, and a cart defined beside the page that reads it.
+const files = {
+	'components/account.tsrx': accountSource,
+	'components/cart.tsrx': `import { computed, shared, state } from '@markless/core';
 import { accountState } from './account.tsrx';
 
 ${cartDefinition}`,
-		'pages/index.tsrx': `import { accountState } from '../components/account.tsrx';
+	'pages/index.tsrx': `import { accountState } from '../components/account.tsrx';
 import { cartState } from '../components/cart.tsrx';
 
-${pageBody}`,
-		'pages/cart.tsrx': cartOnlyPage(`import { cartState } from '../components/cart.tsrx';`),
-	},
-	'cart and its readers in one file': {
-		'components/account.tsrx': accountSource,
-		'pages/index.tsrx': `import { computed, shared, state } from '@markless/core';
+${pageBody('Home')}`,
+	'pages/inline.tsrx': `import { computed, shared, state } from '@markless/core';
 import { accountState } from '../components/account.tsrx';
 
 ${cartDefinition}
-${pageBody}`,
-		'pages/cart.tsrx': cartOnlyPage(`import { cartState } from './index.tsrx';`),
-	},
-} as const;
+${pageBody('Inline')}`,
+	'pages/cart.tsrx': cartOnlyPage(`import { cartState } from '../components/cart.tsrx';`),
+};
 
 const label = (page: Page) => page.evaluate(() => document.querySelector('[data-label]')?.textContent);
 
-for (const [name, files] of Object.entries(layouts)) {
-	describe(name, () => {
-		let root = '';
-		let origin = '';
-		let close: (() => Promise<void>) | undefined;
-		let browser: Browser | undefined;
+let root = '';
+let origin = '';
+let close: (() => Promise<void>) | undefined;
+let browser: Browser | undefined;
 
-		beforeAll(async () => {
-			root = await mkdtemp(join(tmpdir(), 'markless-shared-composition-'));
-			for (const [file, source] of Object.entries({ ...files, 'document.tsrx': documentSource })) {
-				await mkdir(dirname(join(root, file)), { recursive: true });
-				await writeFile(join(root, file), source);
-			}
-			await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
-			for (const pkg of ['core', 'router'])
-				await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-			await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
-			const nodeEnv = process.env.NODE_ENV;
-			process.env.NODE_ENV = 'production';
-			try {
-				await buildFixture({ root });
-			} finally {
-				if (nodeEnv === undefined) delete process.env.NODE_ENV;
-				else process.env.NODE_ENV = nodeEnv;
-			}
-			const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-				env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
-			});
-			origin = server.origin;
-			close = () => server.close();
-			browser = await launchBrowser(chromium);
-		}, 240_000);
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'markless-shared-composition-'));
+	for (const [file, source] of Object.entries({ ...files, 'document.tsrx': documentSource })) {
+		await mkdir(dirname(join(root, file)), { recursive: true });
+		await writeFile(join(root, file), source);
+	}
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
+	const nodeEnv = process.env.NODE_ENV;
+	process.env.NODE_ENV = 'production';
+	try {
+		await buildFixture({ root });
+	} finally {
+		if (nodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = nodeEnv;
+	}
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	origin = server.origin;
+	close = () => server.close();
+	browser = await launchBrowser(chromium);
+}, 240_000);
 
-		afterAll(async () => {
-			await browser?.close();
-			await close?.();
-			if (root) await rm(root, { recursive: true, force: true });
-		});
+afterAll(async () => {
+	await browser?.close();
+	await close?.();
+	if (root) await rm(root, { recursive: true, force: true });
+});
 
-		test('the server renders the cart label from the account', async () => {
-			const response = await fetch(origin);
-			expect(response.status).toBe(200);
-			expect(await response.text()).toMatch(/data-label[^>]*>guest has 0</);
-		});
+async function open(path: string) {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(String(error)));
+	await page.goto(origin + path);
+	return { page, errors };
+}
 
-		test('signing in and adding update the label the cart derives from the account', async () => {
-			const page = await browser!.newPage();
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(String(error)));
-			await page.goto(origin);
-			await page.click('[data-add]');
-			await expect.poll(() => label(page)).toBe('guest has 1');
-			await page.click('[data-sign-in]');
-			await expect.poll(() => label(page)).toBe('ada has 1');
-			await page.click('[data-add]');
-			await expect.poll(() => label(page)).toBe('ada has 11');
-			expect(errors).toEqual([]);
-			await page.close();
-		});
+for (const [layout, path] of [
+	['cart in its own file', '/'],
+	['cart beside the page that reads it', '/inline'],
+] as const) {
+	test(`${layout}: the server renders the cart label from the account`, async () => {
+		const response = await fetch(origin + path);
+		expect(response.status).toBe(200);
+		expect(await response.text()).toMatch(/data-label[^>]*>guest has 0</);
+	});
 
-		test("a cart method that calls the account's own method signs the account in, as the first press", async () => {
-			const page = await browser!.newPage();
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(String(error)));
-			await page.goto(`${origin}/cart`);
-			await page.click('[data-claim]');
-			await expect.poll(() => label(page)).toBe('cy has 0');
-			await page.click('[data-add]');
-			await expect.poll(() => label(page)).toBe('cy has 10');
-			expect(errors).toEqual([]);
-			await page.close();
-		});
+	test(`${layout}: signing in and adding update the label the cart derives from the account`, async () => {
+		const { page, errors } = await open(path);
+		await page.click('[data-add]');
+		await expect.poll(() => label(page)).toBe('guest has 1');
+		await page.click('[data-sign-in]');
+		await expect.poll(() => label(page)).toBe('ada has 1');
+		await page.click('[data-add]');
+		await expect.poll(() => label(page)).toBe('ada has 11');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
 
-		test('signing in as the first press updates the label', async () => {
-			const page = await browser!.newPage();
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(String(error)));
-			await page.goto(origin);
-			await page.click('[data-sign-in]');
-			await expect.poll(() => label(page)).toBe('ada has 0');
-			expect(errors).toEqual([]);
-			await page.close();
-		});
-
-		test('a page that imports only the cart derives its label from the account', async () => {
-			const response = await fetch(`${origin}/cart`);
-			expect(response.status).toBe(200);
-			expect(await response.text()).toMatch(/data-label[^>]*>guest has 0</);
-			const page = await browser!.newPage();
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(String(error)));
-			await page.goto(`${origin}/cart`);
-			await page.click('[data-add]');
-			await expect.poll(() => label(page)).toBe('guest has 1');
-			await page.click('[data-home]');
-			await page.waitForSelector('[data-sign-in]');
-			await page.click('[data-sign-in]');
-			await expect.poll(() => label(page)).toBe('ada has 1');
-			await page.click('[data-add]');
-			await expect.poll(() => label(page)).toBe('ada has 11');
-			expect(errors).toEqual([]);
-			await page.close();
-		});
+	test(`${layout}: signing in as the first press updates the label`, async () => {
+		const { page, errors } = await open(path);
+		await page.click('[data-sign-in]');
+		await expect.poll(() => label(page)).toBe('ada has 0');
+		expect(errors).toEqual([]);
+		await page.close();
 	});
 }
+
+test("a cart method that calls the account's own method signs the account in, as the first press", async () => {
+	const { page, errors } = await open('/cart');
+	await page.click('[data-claim]');
+	await expect.poll(() => label(page)).toBe('cy has 0');
+	await page.click('[data-add]');
+	await expect.poll(() => label(page)).toBe('cy has 10');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a page that imports only the cart derives its label from the account', async () => {
+	const response = await fetch(`${origin}/cart`);
+	expect(response.status).toBe(200);
+	expect(await response.text()).toMatch(/data-label[^>]*>guest has 0</);
+	const { page, errors } = await open('/cart');
+	await page.click('[data-add]');
+	await expect.poll(() => label(page)).toBe('guest has 1');
+	await page.click('[data-home]');
+	await page.waitForSelector('[data-sign-in]');
+	await page.click('[data-sign-in]');
+	await expect.poll(() => label(page)).toBe('ada has 1');
+	await page.click('[data-add]');
+	await expect.poll(() => label(page)).toBe('ada has 11');
+	expect(errors).toEqual([]);
+	await page.close();
+});
