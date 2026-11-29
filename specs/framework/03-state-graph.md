@@ -1122,7 +1122,10 @@ How the browser keeps one instance per document:
   its container to the record's dormant list from its startup script (one
   push; no listener runs), and a write wakes each listed container whose state
   resolves that definition. A client-rendered mount listens on the instance
-  until its runtime starts.
+  until its runtime starts. A container whose runtime started before any
+  instance held values binds on its first write; every cell whose value moved
+  since it was served counts as that container's own write, so one press that
+  writes two definitions publishes both.
 - **The router binds before the swap.** When a runtime has bound an instance
   on the document (or on the container), the router hands the next page to
   `bindSharedSwap` from `@markless/web/shared-swap`, which loads that page's
