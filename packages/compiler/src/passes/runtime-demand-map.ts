@@ -105,6 +105,8 @@ const ASYNC_BOUNDARY = [
 const REFRESH_MARKS = ['web/fns/busy-elements', 'web/fns/refresh-announcer', 'web/fns/async-refresh'];
 // Matched values load only where a reader pairs an async value with an input of its key.
 const HELD_INPUTS = ['web/fns/held-inputs-plane'];
+// A chain one block shows, kept matched after a failed link.
+const SHOWN_CHAIN = ['web/fns/chain-shown'];
 const BEHAVIOR = ['web/resume-behaviors'];
 // A shared() instance that outlives the page: its binding at wake.
 const SHARED_INSTANCES = ['web/fns/shared-instances'];
@@ -118,6 +120,7 @@ export const RUNTIME_CAPABILITY_MODULE_IDS: ReadonlyArray<string> = [
 	...BEHAVIOR,
 	...ASYNC_BOUNDARY,
 	...HELD_INPUTS,
+	...SHOWN_CHAIN,
 	...SHARED_INSTANCES,
 	...ARM_GATE,
 	...OWNER_PLACEMENT,
@@ -502,6 +505,7 @@ function capabilityModuleIds(
 		...(behavior ? BEHAVIOR : []),
 		...(asyncBoundary ? ASYNC_BOUNDARY : []),
 		...(state.computed.some((computed) => computed.holds) ? HELD_INPUTS : []),
+		...((view.asyncBoundaries ?? []).some((boundary) => boundary.showsChain) ? SHOWN_CHAIN : []),
 		...(hasLiveSharedDefinitions(state) ? SHARED_INSTANCES : []),
 		...(viewGatesArms(view) ? ARM_GATE : []),
 	];

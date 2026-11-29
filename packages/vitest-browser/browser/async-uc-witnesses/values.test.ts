@@ -65,7 +65,7 @@ each('a poll\'s refresh down a chain marks no value', chainMounts, async (contai
 const chainShows = (container: HTMLElement) =>
 	[text(container, '[data-depot]'), text(container, '[data-route]'), text(container, '[data-eta]')];
 
-each('a failed link in a chain keeps the content and the values below it stop being busy', chainMounts, async (container) => {
+each('a failed link in a chain shows the chain as it last settled, its @catch after it, and a retry lands the new chain', chainMounts, async (container) => {
 	await expect.poll(() => text(container, '[data-eta]'), poll).toBe('north-depot-route-eta');
 	hold('depot:south', 'route:south-depot');
 	const before = asked.length;
@@ -75,10 +75,21 @@ each('a failed link in a chain keeps the content and the values below it stop be
 	release('depot:south');
 	await expect.poll(() => asked.includes('route:south-depot'), poll).toBe(true);
 	expect(chainBusy(container)).toBe('route eta');
+	const stop = watch(container, { shown: () => [chainBusy(container), ...chainShows(container)].join(' | ') });
 	fail('route:south-depot', 'no route');
+	await expect.poll(() => text(container, '[data-failed]'), poll).toBe('no route');
 	await expect.poll(() => container.querySelectorAll('[aria-busy="true"]').length, poll).toBe(0);
-	expect(chainShows(container)).toEqual(['south-depot', 'north-depot-route', 'north-depot-route-eta']);
+	expect(chainShows(container)).toEqual(['north-depot', 'north-depot-route', 'north-depot-route-eta']);
 	expect(asked.slice(before)).toEqual(['depot:south', 'route:south-depot']);
+	const settledFrames = stop().shown.filter((frame) => frame.startsWith(' | '));
+	expect(settledFrames, 'frames with nothing busy').toEqual([' | north-depot | north-depot-route | north-depot-route-eta']);
+
+	click(container, '[data-retry]');
+	await expect.poll(() => text(container, '[data-eta]'), poll).toBe('south-depot-route-eta');
+	expect(chainShows(container)).toEqual(['south-depot', 'south-depot-route', 'south-depot-route-eta']);
+	expect(container.querySelector('[data-failed]')).toBeNull();
+	expect(asked.slice(before + 2)).toContain('route:south-depot');
+	expect(asked.slice(before + 2)).not.toContain('route:north-depot');
 });
 
 each('a failed first link keeps the content and stops every value below it being busy', chainMounts, async (container) => {
@@ -95,7 +106,6 @@ each('a failed first link keeps the content and stops every value below it being
 	expect(asked.slice(before).filter((name) => name.includes('south'))).toEqual(['depot:south']);
 });
 
-// Gap: a failed refresh of a value other than the one the block's update renders from draws @pending or the kept @try content, never @catch.
 each('a failed link in a chain shows its @catch after the kept content', chainMounts, async (container) => {
 	await expect.poll(() => text(container, '[data-eta]'), poll).toBe('north-depot-route-eta');
 	hold('depot:south');
@@ -104,7 +114,7 @@ each('a failed link in a chain shows its @catch after the kept content', chainMo
 	fail('depot:south', 'no depot');
 	await expect.poll(() => text(container, '[data-failed]'), poll).toBe('no depot');
 	expect(text(container, '[data-eta]')).toBe('north-depot-route-eta');
-}, test.fails);
+});
 
 each('values below a link that answers the same id stop being busy when it lands', chainMounts, async (container) => {
 	await expect.poll(() => text(container, '[data-eta]'), poll).toBe('north-depot-route-eta');

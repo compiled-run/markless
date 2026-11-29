@@ -37,7 +37,7 @@ import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callb
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
 import { armMaterialField } from './arm-material.ts';
 import { componentConstructReach, componentRootBoundary } from '../construct-reach.ts';
-import { componentEdgeReads, pairedAsyncValues } from '../paired-async-values.ts';
+import { componentEdgeReads, pairedAsyncValues, showsAsyncChain } from '../paired-async-values.ts';
 import {
 	chunkElementCount,
 	componentAddressSteps,
@@ -101,7 +101,7 @@ import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals } from './render-local-inline.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
-import { mintAsyncBoundaryGates } from '../public-render/boundary-runner.ts';
+import { mintAsyncBoundaryGates, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './rejecting-handlers.ts';
 import {
 	collectAsyncInputBesideValueDiagnostics,
@@ -1020,5 +1020,11 @@ function moduleAsyncPlanes(
 			...computed.map((binding) => (binding.dependencies ?? []).map((read) => read.graphNodeId)),
 			...componentEdgeReads(graph.componentEdges),
 		]).size > 0;
-	return { async: true, ...(held ? { held: true as const } : {}) };
+	const bindings = new Map(computed.map((binding) => [binding.id, binding]));
+	const chain =
+		fromImports.some((planes) => planes.chain) ||
+		[...resolveBoundaryRunners(graph).values()].some((runner) =>
+			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
+		);
+	return { async: true, ...(held ? { held: true as const } : {}), ...(chain ? { chain: true as const } : {}) };
 }
