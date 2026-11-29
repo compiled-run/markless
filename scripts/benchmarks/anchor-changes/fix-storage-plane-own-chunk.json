@@ -95,6 +95,17 @@
 			"delta": 83,
 			"reason": "a page without storage() no longer downloads the storage plane in the shared runtime chunk",
 			"date": "2026-11-28"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": -1,
+			"reason": "a storage-free app no longer reaches the storage plane module from the runtime",
+			"date": "2026-11-29"
 		}
 	]
 }
