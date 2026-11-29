@@ -13,9 +13,8 @@ const isText = (value: unknown): value is LadderText =>
 	(typeof value === 'object' &&
 		value !== null &&
 		Object.keys(value).length === 1 &&
-		'startsWith' in value &&
-		typeof value.startsWith === 'string' &&
-		value.startsWith !== '');
+		(('startsWith' in value && typeof value.startsWith === 'string' && value.startsWith !== '') ||
+			('contains' in value && typeof value.contains === 'string' && value.contains !== '')));
 
 const isTextList = (value: unknown): value is ReadonlyArray<LadderText> =>
 	Array.isArray(value) && value.every(isText);
@@ -70,7 +69,7 @@ export function readProofExpected(json: unknown, source: string): LadderRung {
 			fail(`step ${index} "tapAt" is not { "point": [x, y] in percent, "on": <text> }`);
 		for (const key of ['tap', 'doubleTap'] as const) {
 			if (action?.[key] !== undefined && !isText(action[key]))
-				fail(`step ${index} "${key}" is neither a text nor { "startsWith": <text> }`);
+				fail(`step ${index} "${key}" is neither a text nor { "startsWith": <text> } nor { "contains": <text> }`);
 		}
 	});
 	const held = (json as { held?: unknown }).held;

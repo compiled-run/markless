@@ -42,6 +42,45 @@ abstract class MarklessActivity : Activity() {
 	lateinit var host: MarklessHost
 		private set
 
+	/** The page's scroll view, once [show] built it. */
+	private var pageView: PageScrollView? = null
+
+	/**
+	 * A screen the system destroyed and builds again gives its page scroll back, as a browser restores it on back: waiting until the
+	 * page is tall enough to hold it (its content may load after the first frame), or settled once given back or once a finger scrolls.
+	 */
+	private sealed interface ScrollRestore {
+		data class Waiting(val x: Int, val y: Int) : ScrollRestore
+
+		data object Settled : ScrollRestore
+	}
+
+	private var scrollRestore: ScrollRestore = ScrollRestore.Settled
+
+	private fun scrollRestoreMoved(next: ScrollRestore) {
+		check((scrollRestore is ScrollRestore.Waiting) == (next is ScrollRestore.Settled)) { "page scroll restore cannot move from $scrollRestore to $next" }
+		scrollRestore = next
+	}
+
+	/** Gives the waiting scroll back once the page can scroll that far. */
+	private fun restoreScroll() {
+		val waiting = scrollRestore as? ScrollRestore.Waiting ?: return
+		val page = pageView ?: return
+		val content = page.getChildAt(0) ?: return
+		val reach = content.height - (page.height - page.paddingTop - page.paddingBottom)
+		if (reach < waiting.y) return
+		page.scrollTo(waiting.x, waiting.y)
+		scrollRestoreMoved(ScrollRestore.Settled)
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		val page = pageView ?: return
+		val waiting = scrollRestore as? ScrollRestore.Waiting
+		outState.putInt(SCROLL_X, waiting?.x ?: page.scrollX)
+		outState.putInt(SCROLL_Y, waiting?.y ?: page.scrollY)
+	}
+
 	/** A touch that starts outside the focused text field takes its focus and keyboard away, as a tap elsewhere does on the web. */
 	// Pointer events reach the runtime before the views, so a press is reported before the click it ends in.
 	override fun dispatchTouchEvent(e: MotionEvent): Boolean {
@@ -155,6 +194,7 @@ abstract class MarklessActivity : Activity() {
 			overridePendingTransition(0, 0)
 			return
 		}
+		if (savedInstanceState?.containsKey(SCROLL_Y) == true) scrollRestoreMoved(ScrollRestore.Waiting(savedInstanceState.getInt(SCROLL_X), savedInstanceState.getInt(SCROLL_Y)))
 		val (route, params) = app.match(path) ?: throw MarklessHostError("$path is not a route of this app")
 		val styles = styleExportBytes()?.let { StyleExport.openApp(it, read = ::styleFileBytes) }
 		for (pattern in styles?.patterns ?: emptySet()) if (app.routes.none { it.route.pattern == pattern }) throw MarklessHostError("the app style has styles for $pattern, which is not a route of this app")
@@ -251,7 +291,15 @@ abstract class MarklessActivity : Activity() {
 	private fun show(next: MarklessHost) {
 		host = next
 		// The page's own scroll view, as a browser's viewport: its content starts inside the system bars and scrolls under them.
-		val page = PageScrollView(this).apply { isFillViewport = true; clipToPadding = false; onTake = next::scrollTookTouches }
+		val page = PageScrollView(this).apply {
+			isFillViewport = true
+			clipToPadding = false
+			onTake = {
+				if (scrollRestore is ScrollRestore.Waiting) scrollRestoreMoved(ScrollRestore.Settled)
+				next.scrollTookTouches()
+			}
+		}
+		pageView = page
 		val content = object : FrameLayout(this) {
 			override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
 				val f = host.rootFrame
@@ -293,6 +341,7 @@ abstract class MarklessActivity : Activity() {
 		page.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom -> if (bottom != oldBottom) host.focusedField()?.let { host.bringIntoView(it, FOCUS_INTO_VIEW) } }
 		content.addView(host.root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		page.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> page.post(::restoreScroll) }
 		host.canvasColor?.let(page::setBackgroundColor)
 		host.onCanvas = { color ->
 			page.setBackgroundColor(color)
@@ -360,5 +409,7 @@ abstract class MarklessActivity : Activity() {
 		const val SEARCH = "markless.search"
 		/** A deep link's host: `markless-proof://app/<path>`; a test build's device links use another. */
 		const val APP_LINK_HOST = "app"
+		private const val SCROLL_X = "markless.scrollX"
+		private const val SCROLL_Y = "markless.scrollY"
 	}
 }

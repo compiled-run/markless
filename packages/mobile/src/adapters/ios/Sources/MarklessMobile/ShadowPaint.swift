@@ -9,9 +9,21 @@ import DragonLayout
 /// paint order is CSS's), the inset shadows on a layer at the bottom of the box's own, over its background and under its border.
 @MainActor
 final class ShadowLayers {
+	/// No shadow; a shadow rastering off the main thread (the layers keep the last one drawn); or a shadow drawn.
+	private enum State: Equatable {
+		case none, rastering(BoxShadow), drawn(BoxShadow)
+
+		var shadow: BoxShadow? {
+			switch self {
+			case .none: nil
+			case let .rastering(s), let .drawn(s): s
+			}
+		}
+	}
+
 	private let outer = CALayer()
 	private let inset = CALayer()
-	private var drawn: BoxShadow?
+	private var state = State.none
 	/// The outer bitmap's rect in points from the box's frame origin.
 	private var outerRect = CGRect.zero
 
@@ -24,25 +36,54 @@ final class ShadowLayers {
 		inset.zPosition = -1_000_000
 	}
 
-	/// Rasters the shadows again when the box or anything beneath it moved or changed, and keeps the layers at the box.
-	func apply(_ shadow: BoxShadow, to view: UIView) throws {
+	/// Draws the shadows of `shadow` when the box or anything beneath it moved or changed, and keeps the layers at the box. A shadow
+	/// not rastered before is rastered off the main thread; the last one drawn stays until it lands.
+	func apply(_ shadow: BoxShadow, to view: UIView) {
+		if state.shadow != shadow {
+			if let bitmaps = ShadowRasters.shared.kept(shadow) {
+				draw(bitmaps, of: shadow)
+			} else {
+				move(to: .rastering(shadow))
+				ShadowRasters.shared.request(shadow) { [weak self, weak view] bitmaps in
+					guard let self, self.state == .rastering(shadow) else { return }
+					self.draw(bitmaps, of: shadow)
+					if let view { self.place(at: view) }
+				}
+			}
+		}
+		place(at: view)
+	}
+
+	private func draw(_ bitmaps: ShadowBitmaps, of shadow: BoxShadow) {
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
-		defer { CATransaction.commit() }
-		if shadow != drawn {
-			let bitmaps = try rasterShadow(shadow)
-			outer.contents = bitmaps.outer.image
-			outerRect = bitmaps.outer.rect
-			inset.contents = bitmaps.inset.image
-			inset.frame = bitmaps.inset.rect
-			drawn = shadow
-		}
+		outer.contents = bitmaps.outer.image
+		outerRect = bitmaps.outer.rect
+		inset.contents = bitmaps.inset.image
+		inset.frame = bitmaps.inset.rect
+		CATransaction.commit()
+		move(to: .drawn(shadow))
+	}
+
+	private func place(at view: UIView) {
+		CATransaction.begin()
+		CATransaction.setDisableActions(true)
 		if inset.superlayer !== view.layer { view.layer.insertSublayer(inset, at: 0) }
+		CATransaction.commit()
 		restack(beneath: view)
 	}
 
+	/// The one place the state changes; a raster lands only on the shadow it was started for, or one already kept.
+	private func move(to next: State) {
+		precondition(next != state, "shadow layers moved to the state they are in: \(next)")
+		if case let .rastering(started) = state, case let .drawn(shadow) = next, shadow != started {
+			precondition(ShadowRasters.shared.kept(shadow) != nil, "a raster of another shadow landed")
+		}
+		state = next
+	}
+
 	func restack(beneath view: UIView) {
-		guard drawn != nil, let superlayer = view.layer.superlayer else { return }
+		guard state != .none, let superlayer = view.layer.superlayer else { return }
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
 		outer.isHidden = view.isHidden
@@ -55,14 +96,70 @@ final class ShadowLayers {
 	func remove() {
 		outer.removeFromSuperlayer()
 		inset.removeFromSuperlayer()
-		drawn = nil
+		if state != .none { move(to: .none) }
 	}
 }
 
 /// Each shadow layer as a premultiplied image and its rect in points from the box's frame origin.
-struct ShadowBitmaps {
+struct ShadowBitmaps: Sendable {
 	var outer: (image: CGImage?, rect: CGRect)
 	var inset: (image: CGImage?, rect: CGRect)
+
+	var bytes: Int { (outer.image.map { $0.bytesPerRow * $0.height } ?? 0) + (inset.image.map { $0.bytesPerRow * $0.height } ?? 0) }
+}
+
+/// Each distinct shadow rastered once, off the main thread, and kept while it fits in `maxBytes`. The key is the painter's whole
+/// input, positions included: it rasters in Chrome's tiles, so the same box elsewhere on the page is not the same pixels.
+@MainActor
+final class ShadowRasters {
+	static let shared = ShadowRasters(maxBytes: 64 << 20)
+
+	private let maxBytes: Int
+	/// One raster at a time, below the main thread: the painter allocates heavily, and the page's own work comes first.
+	private nonisolated let queue = DispatchQueue(label: "markless-shadow", qos: .utility)
+	private var kept: [BoxShadow: ShadowBitmaps] = [:]
+	/// Kept shadows, least recently used first.
+	private var order: [BoxShadow] = []
+	private var keptBytes = 0
+	private var waiting: [BoxShadow: [(ShadowBitmaps) -> Void]] = [:]
+
+	init(maxBytes: Int) { self.maxBytes = maxBytes }
+
+	func kept(_ shadow: BoxShadow) -> ShadowBitmaps? {
+		guard let bitmaps = kept[shadow] else { return nil }
+		if let at = order.firstIndex(of: shadow) { order.append(order.remove(at: at)) }
+		return bitmaps
+	}
+
+	/// Rasters `shadow` off the main thread and gives its layers to `landed` on it; one raster per shadow in flight.
+	func request(_ shadow: BoxShadow, landed: @escaping (ShadowBitmaps) -> Void) {
+		if waiting[shadow] != nil { return waiting[shadow]!.append(landed) }
+		waiting[shadow] = [landed]
+		queue.async {
+			let result = Result { try rasterShadow(shadow) }
+			DispatchQueue.main.async {
+				MainActor.assumeIsolated {
+					let bitmaps: ShadowBitmaps
+					do { bitmaps = try result.get() } catch { hostFailed("\(error)") }
+					self.keep(shadow, bitmaps)
+					for done in self.waiting.removeValue(forKey: shadow) ?? [] { done(bitmaps) }
+				}
+			}
+		}
+	}
+
+	private func keep(_ shadow: BoxShadow, _ bitmaps: ShadowBitmaps) {
+		if let old = kept.updateValue(bitmaps, forKey: shadow) {
+			keptBytes -= old.bytes
+			order.removeAll { $0 == shadow }
+		}
+		order.append(shadow)
+		keptBytes += bitmaps.bytes
+		while keptBytes > maxBytes, order.count > 1, let eldest = order.first {
+			order.removeFirst()
+			keptBytes -= kept.removeValue(forKey: eldest)?.bytes ?? 0
+		}
+	}
 }
 
 /// The outer and inset shadow layers of Dragon's translated paint-shadow.ts (its *Over layers: each shadow blitted onto the

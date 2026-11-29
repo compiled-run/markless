@@ -1,6 +1,6 @@
 import { parseAllDocuments } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { flowSteps, renderFlow, selector, type LadderRung } from '../proofs/ladder.ts';
+import { describeText, flowSteps, readsAs, renderFlow, selector, type LadderRung } from '../proofs/ladder.ts';
 import { readProofExpected } from '../src/harness/expected.ts';
 import { instrumentFlow } from '../src/harness/flow.ts';
 
@@ -114,6 +114,20 @@ describe('a text named by how it starts', () => {
 		expect(selector('Groceries')).toBe('Groceries');
 	});
 
+	it('matches a part of a label anywhere in it, escaped, as Maestro reads it', () => {
+		const pattern = selector({ contains: '1 in cart' });
+		expect(pattern).toBe('.*1 in cart.*');
+		const maestro = new RegExp(`^(?:${pattern})$`, 'is');
+		expect(maestro.test('Cart 1 in cart')).toBe(true);
+		expect(maestro.test('1 in cart')).toBe(true);
+		expect(maestro.test('Cart 2 in cart')).toBe(false);
+		expect(selector({ contains: '£64.00 (2)' })).toBe('.*£64\\.00 \\(2\\).*');
+		expect(readsAs('Cart 1 in cart', { contains: '1 in cart' })).toBe(true);
+		expect(readsAs('Cart', { contains: '1 in cart' })).toBe(false);
+		expect(describeText({ contains: '1 in cart' })).toBe('"…1 in cart…"');
+		expect(() => readProofExpected({ steps: [{ visible: [{ contains: '1 in cart' }] }] }, 'e.json')).not.toThrow();
+	});
+
 	it('refuses any other object in place of a text', () => {
 		const launch = { visible: ['x'] };
 		for (const bad of [
@@ -121,6 +135,8 @@ describe('a text named by how it starts', () => {
 			{ startsWith: '' },
 			{ startsWith: 1 },
 			{ startsWith: 'a', endsWith: 'b' },
+			{ contains: '' },
+			{ contains: 'a', startsWith: 'a' },
 		]) {
 			expect(() => readProofExpected({ steps: [{ visible: [bad] }] }, 'e.json')).toThrow(
 				'no "visible" text list',

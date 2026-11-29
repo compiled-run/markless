@@ -495,10 +495,16 @@ public final class MarklessViewController: UIViewController {
 			let pageRows = Dictionary(payload.nodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
 			let texts = Dictionary(try runtime.texts().filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
 			guard size.width > 0, size.height > 0, !layingOut else { return }
-			let same = !rowsMoved && size == laidOutFor?.size && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern) && texts == laidOutFor?.texts
-				&& (followsStale || naturals == laidOutFor?.naturals)
 			// The shown entries, at every @media band: the band this size selects is only decided once the page is laid out at it.
-			let needed = style.bandTwins(of: tree.assignment).union(style.bandTwins(of: tree.shown))
+			// And the entry the cells' values select now, which the resolve starts in: mid-journal the tree may not have reached it yet.
+			let start = try style.startEntry(
+				for: payload, value: runtime.value(of:), arm: runtime.styleArm(of:), dark: traitCollection.userInterfaceStyle == .dark)
+			let needed = style.bandTwins(of: tree.assignment).union(style.bandTwins(of: tree.shown)).union(style.bandTwins(of: start))
+			// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
+			let reading = Set(try needed.flatMap { try style.imageFollowers($0) })
+			let read = naturals.filter { reading.contains($0.key) }
+			let same = !rowsMoved && size == laidOutFor?.size && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern) && texts == laidOutFor?.texts
+				&& (followsStale || read == laidOutFor?.naturals)
 			if same && needed.isSubset(of: laidEntries) { return }
 			if !same {
 				laidEntries = []
@@ -532,7 +538,7 @@ public final class MarklessViewController: UIViewController {
 				dark: traitCollection.userInterfaceStyle == .dark)
 			laidEntries.formUnion(entries)
 			laidExport = relaid
-			laidOutFor = (size, slots, texts, naturals)
+			laidOutFor = (size, slots, texts, read)
 			layingOut = true
 			defer { layingOut = false }
 			let followers = before(followersOf: now, in: tree)
@@ -560,8 +566,10 @@ public final class MarklessViewController: UIViewController {
 	}
 
 	/// Each shown img whose height follows its image, with its top and height in the page's content before the layout, in points.
+	/// Read from the entries the tree shows, as Android reads the assignment it lays out: a factored page resolves an entry only when shown.
 	private func before(followersOf now: StyleLayout, in tree: ViewTree) -> [(UIView, top: Double, height: Double)] {
-		Set(now.assignments.flatMap { styles in styles.compactMap { $0.value.runtimeImage?.image.follows == true ? $0.key : nil } }).sorted().compactMap { id in
+		let shown = Set([tree.assignment, tree.shown]).filter { now.assignments.indices.contains($0) }
+		return Set(shown.flatMap { now.assignments[$0].compactMap { $0.value.runtimeImage?.image.follows == true ? $0.key : nil } }).sorted().compactMap { id in
 			guard let view = tree.elements[id], view.window != nil else { return nil }
 			let r = view.convert(view.bounds, to: tree.page)
 			return (view, Double(r.minY), Double(r.height))

@@ -1190,7 +1190,7 @@ final class ViewTree {
 		if style.clipRect != nil { throw HostError("\(id): box-shadow on a box with a clip-path is not implemented on iOS") }
 		let layers = shadows[id] ?? ShadowLayers()
 		shadows[id] = layers
-		try layers.apply(shadow, to: view)
+		layers.apply(shadow, to: view)
 	}
 
 	/// Moves a box whose stacking context paints it past ancestors with later siblings into the view of its `stackingParent`, where
@@ -1751,6 +1751,8 @@ final class ViewTree {
 					// A text field clips its value to the editor box itself; a view over it would take its touches.
 					if !(view is TextField), !(view is TextArea), style.childClip != nil || layout?.clipsPastBordersInAnyEntry(id, template: template) == true {
 						let clip = PaddingClipView()
+						// Over a button's whole box: a view that took the touch would keep it from the button, as any child of a button would.
+						clip.isUserInteractionEnabled = !(view is UIButton) && context.button == nil
 						view.addSubview(clip)
 						clipViews[id] = clip
 					}
@@ -2773,6 +2775,8 @@ private func paint(_ view: UIView, _ style: ResolvedStyle, faces: [String: UIFon
 	view.layer.borderWidth = style.borderWidth
 	view.layer.borderColor = style.borderColor.map(uiColor)?.cgColor
 	view.layer.cornerRadius = style.cornerRadius
+	let corners: [CACornerMask] = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner, .layerMinXMaxYCorner]
+	view.layer.maskedCorners = CACornerMask(zip(corners, style.roundedCorners).filter(\.1).map(\.0))
 	// A replaced element's content is clipped to its (rounded) box, as CSS clips a camera's or an image's picture.
 	view.clipsToBounds = (style.clipsChildren && style.childClip == nil) || view is CameraPreviewView
 	// Siblings draw by zPosition: in-flow boxes at 0, negative z-index below them, positioned boxes above in their context's order.

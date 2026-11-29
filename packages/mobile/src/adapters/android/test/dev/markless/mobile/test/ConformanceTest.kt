@@ -1220,6 +1220,9 @@ private fun flattenedInline(fixtures: File) {
 	val paintedPage = StyleExport.decodeApp(painted.toByteArray()).getValue("/")
 	val err = runCatching { checkFlattenedInline("h3:text0", "h3", "h2", paintedPage.assignments[paintedPage.initial], inline) { parents[it] } }.exceptionOrNull()?.message
 	check("a text in a span that paints a background is refused by name", err == "\"h3:text0\": its inline box h3 paints a background, which Android does not draw on a box Dragon lays out flat in h2") { "$err" }
+	// A <br> in the plan, as shop's account page has: no border box either, so its border-widths write is not a missing box.
+	val withBreak = StyleExport.decodeApp(text.replace("\"kind\":\"inline\",\"id\":\"h9\"", "\"kind\":\"br\",\"id\":\"h9\"").toByteArray()).getValue("/")
+	check("the plan's <br> boxes are borderless as its inline boxes are", withBreak.inlineBoxes[withBreak.initial] == setOf("h3", "h5", "h7", "h9")) { "${withBreak.inlineBoxes[withBreak.initial]}" }
 }
 
 /** The S47 rung's: a keyed @for row <li><p>text <span>text</span> text</p></li>, with one row's copy ("<id>@a") as the live rows layout adds it. */
