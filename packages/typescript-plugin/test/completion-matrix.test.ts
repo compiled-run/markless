@@ -794,6 +794,22 @@ test('M11 real tsserver hovers and defines component tags in authored TSRX sourc
 	expect(displayText(localInfo)).toMatch(/LocalBadge\([\s\S]*text: string/);
 }, 20_000);
 
+test('a shared() value read directly checks clean, completes its fields and goes to their definition', async () => {
+	const fixture = openFixture('shared-direct.tsrx');
+	const [semantic, completion, definition] = await Promise.all([
+		server.semanticDiagnosticsSync(fixture.file),
+		server.completionInfo(fixture.file, positionAfterMarker(fixture.marked, '/*SHARED_MEMBER*/')),
+		server.definitionAndBoundSpan(fixture.file, positionAtSearch(fixture.source, 'won.length')),
+	]);
+	const definitionSource = realpathSync(fixturePath(project, 'shared-direct-trophies.tsrx'));
+
+	expect(semantic).toEqual([]);
+	expect(completionNames(completion)).toEqual(expect.arrayContaining(['won', 'title', 'award']));
+	expect(definition?.definitions?.map((item: any) => realpathSync(item.file))).toEqual([
+		definitionSource,
+	]);
+}, 20_000);
+
 test('M10a intrinsic class attribute is accepted', async () => {
 	const fixture = openFixture('intrinsic-class.tsrx');
 	const generated = compileTsrxForTypeService(fixture.source, fixture.file, { loose: true });

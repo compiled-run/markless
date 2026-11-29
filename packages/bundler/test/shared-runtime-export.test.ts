@@ -60,7 +60,18 @@ test('calling the exported shared binding throws the named uncompiled-call error
 	expect(typeof binding).toBe('function');
 	expect(() => binding()).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
 	expect(() => binding()).toThrow(/nscShared/);
-	expect(() => binding()).toThrow(/this call site was not compiled/);
+	expect(() => binding()).toThrow(/this site was not compiled/);
+});
+
+test('reading or writing a field of the exported shared binding throws the same error', () => {
+	const code = emitSourceModule({ ...baseInput, sharedDefinitionExports: ['nscShared'] });
+
+	const binding = sharedExportBinding(code, 'nscShared') as unknown as Record<string, unknown>;
+	expect(() => binding.open).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
+	expect(() => binding.open).toThrow(/nscShared/);
+	expect(() => {
+		binding.open = true;
+	}).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
 });
 
 test('the shared export is published in every build variant a barrel can link against', () => {
