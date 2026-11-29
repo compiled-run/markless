@@ -17,6 +17,13 @@ import dev.markless.mobile.style.PaddingBox
 /** The element view: children stack vertically until a style export assigns frames, then each child sits at its frame. */
 open class MarklessBox(context: Context) : FrameLayout(context), SkipsBackdrop {
 	internal val frames = HashMap<View, Rect>()
+	/** Sees each touch on this box before its children do, without taking it: a styled sheet's interaction states follow it. */
+	internal var onTouch: ((android.view.MotionEvent) -> Unit)? = null
+
+	override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+		onTouch?.invoke(e)
+		return super.dispatchTouchEvent(e)
+	}
 	/** Each child's place in paint order: 0 in flow, below 0 under it, above 0 a positioned box in its stacking context's order. */
 	private val orderKeys = HashMap<View, Int>()
 

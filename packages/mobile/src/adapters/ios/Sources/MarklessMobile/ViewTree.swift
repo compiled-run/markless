@@ -426,6 +426,8 @@ final class ViewTree {
 	private var pressedRow: String?
 	private var focusedRow: String?
 	private var interactionWatcher: InteractionWatcher?
+	/// Per styled sheet: the pointer steps on its content, the rows they press and focus, and the entry its current height shows.
+	private var sheetTouches: [String: (steps: [(op: String, node: String?)], pressedRow: String?, focusedRow: String?, shown: Int?)] = [:]
 	/// A finger is on the page: a restack moves no view until it lifts (`restack`).
 	private var fingerDown = false
 	/// A restack waited for the finger to lift, and runs once the touch is over.
@@ -1314,6 +1316,29 @@ final class ViewTree {
 		repaintShown()
 	}
 
+	/// A touch on a styled sheet's content, taken as on the page but against that sheet's interaction tables.
+	private func interacted(_ phase: InteractionWatcher.Phase, at point: CGPoint, inSheet sheet: String, _ content: UIView?) {
+		guard var touch = sheetTouches[sheet] else { return }
+		let node = phase == .cancelled ? nil : touchedNode(at: point, in: content)
+		switch phase {
+		case .began:
+			touch.pressedRow = node?.row
+			touch.steps.append(("touch-down", node?.id))
+		case .ended:
+			touch.pressedRow = nil
+			touch.focusedRow = node?.row
+			touch.steps.append(("touch-up", node?.id))
+		case .cancelled:
+			touch.pressedRow = nil
+			touch.steps.append(("touch-cancel", nil))
+		}
+		let before = touch.shown
+		sheetTouches[sheet] = touch
+		reselect()
+		guard sheetTouches[sheet]?.shown != before else { return }
+		do { try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet } } catch { hostFailed("\(error)") }
+	}
+
 	private func touchOver() {
 		fingerDown = false
 		guard restackAfterTouch else { return }
@@ -1333,8 +1358,8 @@ final class ViewTree {
 	}
 
 	/// The payload node under `point` and, inside a list row, the row copy it is in.
-	private func touchedNode(at point: CGPoint) -> (id: String, row: String?)? {
-		guard let screen = page.superview, var view = screen.hitTest(point, with: nil) else { return nil }
+	private func touchedNode(at point: CGPoint, in area: UIView? = nil) -> (id: String, row: String?)? {
+		guard let screen = area ?? page.superview, var view = screen.hitTest(point, with: nil) else { return nil }
 		let ids = Dictionary(elements.map { (ObjectIdentifier($0.value), $0.key) }, uniquingKeysWith: { a, _ in a })
 		while true {
 			if let id = ids[ObjectIdentifier(view)] {
@@ -1349,10 +1374,20 @@ final class ViewTree {
 	/// The entry to show: the state `rt-interaction` selects over the steps in the assignment's level, or the assignment.
 	private func reselect() {
 		defer { onEntries?() }
-		shown = assignment
-		guard let layout, let library, layout.interaction.indices.contains(assignment) else { return }
+		shown = layout.map { selected($0, assignment, interactionSteps) } ?? assignment
+		for (sheet, styles) in sheetStyles {
+			guard var touch = sheetTouches[sheet] else { continue }
+			let index = styles.assignments[styles.height]
+			let entry = selected(styles.heights[styles.height].layout, index, touch.steps)
+			touch.shown = entry == index ? nil : entry
+			sheetTouches[sheet] = touch
+		}
+	}
+
+	private func selected(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)]) -> Int {
+		guard let library, layout.interaction.indices.contains(assignment) else { return assignment }
 		let level = layout.interaction[assignment]
-		guard !level.entries.isEmpty else { return }
+		guard !level.entries.isEmpty else { return assignment }
 		// A step names the nearest ancestor the level's tables address; one under none of them touches no element (-1).
 		let index = { (node: String?) -> Int in
 			var id = node
@@ -1369,16 +1404,20 @@ final class ViewTree {
 		guard let records = try? JSONValue.parse(Data(library(line).utf8)), case let .array(out) = records, out.count == 2,
 			case .string("ok") = out[0], case let .array(trace) = out[1], case let .array(last)? = trace.last, last.count == 6,
 			case let .string(bits) = last[5], let pattern = UInt64(bits, radix: 16)
-		else { return }
+		else { return assignment }
 		let state = Double(bitPattern: pattern)
-		if state >= 0, Int(state) < level.entries.count { shown = level.entries[Int(state)] }
+		return state >= 0 && Int(state) < level.entries.count ? level.entries[Int(state)] : assignment
 	}
 
 	private func style(of id: String) -> ResolvedStyle? {
 		guard let template = templates[id] else { return nil }
 		if let sheet = sheetOf[template] {
 			guard let styles = sheetStyles[sheet] else { return nil }
-			let entry = styles.heights[styles.height].layout.assignments[styles.assignments[styles.height]]
+			let assigned = styles.assignments[styles.height]
+			let touch = sheetTouches[sheet]
+			let row = id.firstIndex(of: "@").map { String(id[id.index(after: $0)...]) }
+			let shown = touch?.shown.flatMap { id != template && row != touch?.pressedRow && row != touch?.focusedRow ? nil : $0 } ?? assigned
+			let entry = styles.heights[styles.height].layout.assignments[shown]
 			return entry[id] ?? entry[template]
 		}
 		// An interaction state styles the row copy the touch was in; every other copy of that row keeps the assignment's look.
@@ -1408,6 +1447,7 @@ final class ViewTree {
 		guard height != styles.height else { return }
 		styles.height = height
 		sheetStyles[sheet] = styles
+		reselect()
 		try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet }
 	}
 
@@ -1786,7 +1826,14 @@ final class ViewTree {
 					if !dismissedBy.isEmpty { onAction(NativeAction(event: .dismiss, host: id)) }
 				}
 				sheet.content.accessibilityIdentifier = id
-				if sheetStyles[template] != nil {
+				if let styles = sheetStyles[template] {
+					if styles.heights.contains(where: { !$0.layout.interaction.isEmpty }) {
+						sheetTouches[template] = ([], nil, nil, nil)
+						let content = sheet.content
+						sheet.content.addGestureRecognizer(InteractionWatcher { [weak self, weak content] phase, point in
+							self?.interacted(phase, at: point, inSheet: template, content)
+						})
+					}
 					sheet.area = { [weak self] snapPoint in self?.sheetArea(template, at: snapPoint) }
 					sheet.onRest = { [weak self] snapPoint in
 						do { try self?.sheetRested(template, at: snapPoint) } catch { hostFailed("\(error)") }
