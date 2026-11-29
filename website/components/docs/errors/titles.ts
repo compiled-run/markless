@@ -165,6 +165,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_DIRECT_EVAL_UNSUPPORTED: 'eval() reads the component’s names',
 	MARKLESS_STORAGE_KEY_STATIC: 'storage() needs a string key',
 	MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED: 'A saved value shows late on a prerendered page',
+	MARKLESS_STORAGE_EXTRA_ARGUMENT: 'storage() gets a third argument',
 	MARKLESS_CAPTURE_OPAQUE_PROP: 'A handler uses a prop the browser cannot get back',
 	MARKLESS_CHILDREN_OPAQUE: 'Code maps or counts children',
 	MARKLESS_ALLOW_REASON_REQUIRED: 'markless-allow needs a reason',

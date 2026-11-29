@@ -588,7 +588,7 @@ test('a storage page carries the values it was rendered with to the idle wake ch
 
 	const page = await assemblePrerenderContainer(artifact, container('light'), {});
 	expect(page).toContain(
-		`${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)},[["src/App.tsrx#theme","light"]]`,
+		`${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)},[["src/App.tsrx#theme","light","theme"]]`,
 	);
 
 	const escaped = await assemblePrerenderContainer(artifact, container(hostile), {});

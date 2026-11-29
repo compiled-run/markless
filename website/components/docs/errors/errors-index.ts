@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 346,
-	guided: 60,
+	total: 347,
+	guided: 61,
 	groups: [
 		{
 			area: 'state',
@@ -162,6 +162,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'state() starts with another state() markless_state_nested_creation state() gets another state() call as its start value.',
+				},
+				{
+					code: 'MARKLESS_STORAGE_EXTRA_ARGUMENT',
+					title: 'storage() gets a third argument',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'storage() gets a third argument markless_storage_extra_argument storage() gets more than a key and a fallback.',
 				},
 				{
 					code: 'MARKLESS_STORAGE_KEY_STATIC',
