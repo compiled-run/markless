@@ -117,6 +117,10 @@ test('a shared export name the emitted module already binds is a loud build erro
 	expect(() =>
 		emitSourceModule({ ...baseInput, sharedDefinitionExports: ['loadSymbol'] }),
 	).toThrow('MARKLESS_SHARED_EXPORT_NAME_RESERVED: loadSymbol');
+	// The stand-in reaches its globals through it.
+	expect(() =>
+		emitSourceModule({ ...baseInput, sharedDefinitionExports: ['globalThis'] }),
+	).toThrow('MARKLESS_SHARED_EXPORT_NAME_RESERVED: globalThis');
 	// Collides with another shared export of the same module.
 	expect(() =>
 		emitSourceModule({ ...baseInput, sharedDefinitionExports: ['nscShared', 'nscShared'] }),

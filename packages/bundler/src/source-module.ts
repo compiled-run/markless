@@ -568,6 +568,7 @@ function emitSharedDefinitionExports(
 	// to find.
 	const taken = new Set<string>([
 		...RESERVED_MODULE_BINDINGS,
+		'globalThis',
 		...ssrComponents.map((component) => component.exportName),
 	]);
 	return sharedExports.map((name) => {
