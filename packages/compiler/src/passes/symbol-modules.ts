@@ -392,12 +392,13 @@ function foreignFactoryScopeCarry(
 		const symbol = symbolsById.get(module.symbolId);
 		const mark = crossModuleInlineOf(symbol);
 		if (mark) {
-			origins ??= bindingOrigins({
+			// Only the imports this handler module emits bind a name in it; the file's other imports are not there.
+			const handlerOrigins = bindingOrigins({
 				moduleId: moduleIdOf(source),
 				declarations: consumerModuleScopeDeclarations(source),
-				imports: semanticGraph.moduleImports,
+				imports: symbol && 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [],
 			});
-			const carry = carryAdoptedMethodScope(module, mark, definitions, origins, moduleIdOf(source));
+			const carry = carryAdoptedMethodScope(module, mark, definitions, handlerOrigins, moduleIdOf(source));
 			methodScopeNames.set(module.symbolId, carry.names);
 			for (const refusal of carry.scope.refusals)
 				diagnostics.push(foreignMethodScopeDiagnostic(refusal, module, mark, definitions));

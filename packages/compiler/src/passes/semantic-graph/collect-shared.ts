@@ -40,7 +40,7 @@ import {
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding, evaluateSyncPolicyConstant } from './collect-state.ts';
+import { collectComputedBinding } from './collect-state.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -170,16 +170,42 @@ function carryableModuleScopeDeclarations(
 	});
 }
 
-// A `let`, or a `const` holding anything but a primitive or a function, can change after the file loads.
+// A `let`, or a `const` whose value may be an object, can change after the file loads.
 function isStatefulModuleDeclaration(declaration: AnyNode): boolean {
 	if (declaration.type !== 'VariableDeclaration') return false;
 	if (declaration.kind !== 'const') return true;
-	return asNodes(declaration.declarations).some((declarator) => {
-		const init = declarator.init as AnyNode | undefined;
-		if (init?.type === 'ArrowFunctionExpression' || init?.type === 'FunctionExpression') return false;
-		const constant = evaluateSyncPolicyConstant(init);
-		return !constant.ok || (typeof constant.value === 'object' && constant.value !== null);
-	});
+	return asNodes(declaration.declarations).some(
+		(declarator) => !holdsPrimitiveOrFunction(declarator.init as AnyNode | undefined),
+	);
+}
+
+// By the expression's shape alone: a name read inside it is a primitive's operand, not its value.
+function holdsPrimitiveOrFunction(node: AnyNode | undefined): boolean {
+	switch (node?.type) {
+		case 'Literal':
+		case 'TemplateLiteral':
+		case 'BinaryExpression':
+		case 'UnaryExpression':
+		case 'ArrowFunctionExpression':
+		case 'FunctionExpression':
+			return true;
+		case 'ParenthesizedExpression':
+		case 'TSAsExpression':
+		case 'TSSatisfiesExpression':
+			return holdsPrimitiveOrFunction(node.expression as AnyNode | undefined);
+		case 'ConditionalExpression':
+			return (
+				holdsPrimitiveOrFunction(node.consequent as AnyNode | undefined) &&
+				holdsPrimitiveOrFunction(node.alternate as AnyNode | undefined)
+			);
+		case 'LogicalExpression':
+			return (
+				holdsPrimitiveOrFunction(node.left as AnyNode | undefined) &&
+				holdsPrimitiveOrFunction(node.right as AnyNode | undefined)
+			);
+		default:
+			return false;
+	}
 }
 
 function moduleDeclaredNames(declaration: AnyNode): ReadonlyArray<string> {
