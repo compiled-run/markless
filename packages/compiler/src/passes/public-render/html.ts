@@ -1,4 +1,5 @@
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
+import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts';
 import { stripAuthoredExpression } from './authored-strip.ts';
 import { resolveBoundaryRunners, TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from './boundary-runner.ts';
 
@@ -90,6 +91,7 @@ export function collectSsrAsyncRunnerDefinitions(
 			binding.sharedDefinitionId !== undefined ? [binding.id] : [],
 		),
 	);
+	const asyncComputedIds = asyncComputedGraphNodeIds(input.semanticGraph);
 	return new Map(
 		input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'async-computed-runner' ||
@@ -103,6 +105,7 @@ export function collectSsrAsyncRunnerDefinitions(
 										registeredGraphNodeIds,
 										input.source.filename,
 										sharedGraphNodeIds,
+										asyncComputedIds,
 									),
 								dependencies: (
 									computedByGraphNode.get(symbol.graphNodeId)?.dependencies ?? []
@@ -128,6 +131,7 @@ function ssrAsyncRunnerSource(
 	registeredGraphNodeIds: ReadonlySet<string>,
 	filename: string,
 	stateGraphNodeIds: ReadonlySet<string> = new Set(),
+	asyncComputedIds: ReadonlySet<string> = new Set(),
 ): string {
 	// One local per read root. A dependency whose node sits BELOW that root (a
 	// shared instance's `allChecked` resolves to the computed itself) contributes
@@ -143,9 +147,11 @@ function ssrAsyncRunnerSource(
 			registered
 				? `read(${JSON.stringify(dependency.graphNodeId)},${JSON.stringify(path)})`
 				: `marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(dependency.graphNodeId)}),${JSON.stringify(path)})`;
-		const rootPathLength = dependency.path.length - sourceMembers.length;
-		if (rootPathLength >= 0) {
-			entry.root ??= read(dependency.path.slice(0, rootPathLength));
+		// An async computed's read starts at its snapshot's `value`, which no authored member names.
+		const snapshotSegments =
+			asyncComputedIds.has(dependency.graphNodeId) && dependency.path[0] === 'value' ? 1 : 0;
+		if (dependency.path.length - snapshotSegments >= sourceMembers.length) {
+			entry.root ??= read(dependency.path.slice(0, dependency.path.length - sourceMembers.length));
 			continue;
 		}
 		const member = sourceMembers[0];

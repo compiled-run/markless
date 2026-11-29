@@ -68,6 +68,7 @@ import {
 	type ForeignScopeRefusal,
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
+import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
@@ -386,7 +387,6 @@ function foreignFactoryScopeCarry(
 
 	const symbolsById = new Map(input.symbolResolver.symbols.map((symbol) => [symbol.id, symbol]));
 	const diagnostics: SymbolModulesDiagnostic[] = [];
-	let origins: ReadonlyMap<string, BindingOrigin> | undefined;
 
 	const carried = modules.map((module) => {
 		const symbol = symbolsById.get(module.symbolId);
@@ -409,7 +409,11 @@ function foreignFactoryScopeCarry(
 						source: [...carry.scope.importLines, ...carry.scope.declarations, '', module.source].join('\n'),
 					};
 		}
-		if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'state-initializer')
+		if (
+			symbol?.kind !== 'sync-computed-derive' &&
+			symbol?.kind !== 'state-initializer' &&
+			symbol?.kind !== 'async-computed-runner'
+		)
 			return module;
 		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
 		if (definedIn === null || definedIn === moduleIdOf(source)) return module;
@@ -417,13 +421,16 @@ function foreignFactoryScopeCarry(
 		const freeNames =
 			symbol.kind === 'sync-computed-derive'
 				? unboundForeignBodyNames(symbol, captureSlotsBySymbol.get(symbol.id) ?? [])
-				: undefined;
+				: symbol.kind === 'async-computed-runner'
+					? asyncRunnerScopeNames(symbol)
+					: undefined;
 		if (freeNames?.size === 0) return module;
 
-		origins ??= bindingOrigins({
+		// Only the imports this module emits bind a name in it; the file's other imports are not there.
+		const copyOrigins = bindingOrigins({
 			moduleId: moduleIdOf(source),
 			declarations: consumerModuleScopeDeclarations(source),
-			imports: semanticGraph.moduleImports,
+			imports: 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [],
 		});
 		const scope = carryForeignFactoryScope({
 			bodies: [
@@ -436,7 +443,7 @@ function foreignFactoryScopeCarry(
 				},
 			],
 			sharedDefinitions: definitions,
-			consumerOrigins: origins,
+			consumerOrigins: copyOrigins,
 			consumerModuleId: moduleIdOf(source),
 		});
 		for (const refusal of scope.refusals)
