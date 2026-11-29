@@ -583,3 +583,15 @@ export default function Door() @{
 	expect(errors(door)).toEqual([]);
 	expect(handler).toContain('import { format } from "./fmt.ts";');
 });
+
+test('a method called on the definition directly, with no call to it, carries the import too', async () => {
+	const { door, handler } = await compileDecorated(`
+import { bell } from './bell.tsrx';
+
+export default function Door() @{
+	<button onClick={() => bell.ring('door')}>{bell.last}</button>
+}
+`);
+	expect(errors(door)).toEqual([]);
+	expect(handler).toContain('import { format } from "./fmt.ts";');
+});
