@@ -431,3 +431,56 @@ export default function Hall() @{
 	expect(refusals[0]?.message).toContain('"tone"');
 	expect(refusals[0]?.suggestions[0]?.message).toContain('module scope of src/chime.tsrx');
 });
+
+test('two adopted methods are each carried only what their own body names', async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/fmt-a.ts', importSource: './fmt-a.ts', source: `export const fmt = (t) => 'a:' + t;\n` },
+		{ filename: 'src/fmt-b.ts', importSource: './fmt-b.ts', source: `export const fmt = (t) => 'b:' + t;\n` },
+		{
+			filename: 'src/left.tsrx',
+			importSource: './left.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+import { fmt } from './fmt-a.ts';
+
+export const left = shared(() => {
+	const s = state({ last: '' });
+	return { ...s, ring(name: string) { s.last = fmt(name); } };
+});
+`,
+		},
+		{
+			filename: 'src/right.tsrx',
+			importSource: './right.tsrx',
+			source: `
+import { computed, shared, state } from '@markless/core';
+import { fmt } from './fmt-b.ts';
+
+export const right = shared(() => {
+	const s = state({ last: '' });
+	const shown = computed(() => fmt(s.last));
+	return { ...s, shown, ring(name: string) { s.last = name; } };
+});
+`,
+		},
+		{
+			filename: 'src/both.tsrx',
+			source: `
+import { left } from './left.tsrx';
+import { right } from './right.tsrx';
+
+export default function Both() @{
+	const l = left();
+	const r = right();
+	<button onClick={() => { l.ring('x'); r.ring('y'); }}>{l.last}</button>
+}
+`,
+		},
+	]);
+
+	const both = results.at(-1)!;
+	expect(errors(both)).toEqual([]);
+	const handler = both.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain('import { fmt } from "./fmt-a.ts";');
+	expect(handler?.source).not.toContain('fmt-b');
+});
