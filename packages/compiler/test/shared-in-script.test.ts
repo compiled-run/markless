@@ -57,3 +57,12 @@ export function inner() {
 `),
 	).toEqual([]);
 });
+
+test('a parenthesized or asserted call of the import is refused too', () => {
+	expect(
+		diagnose(`import { shared } from '@markless/core';
+export const a = (shared)(() => ({}));
+export const b = (shared as typeof shared)(() => ({}));
+`).map((item) => item.code),
+	).toEqual(['MARKLESS_SHARED_DEFINITION_IN_SCRIPT', 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT']);
+});

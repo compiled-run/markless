@@ -2,7 +2,7 @@ import { asNodes, getIdentifierName, walkNode, type AnyNode } from '../ast/nodes
 import { sourceSpan } from '../ast/source.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
 import { parseModule } from '../js-ast.ts';
-import { collectImports, getFrameworkApiForCall } from './semantic-graph/imports.ts';
+import { collectImports } from './semantic-graph/imports.ts';
 import { resolvedSymbolAt } from './semantic-graph/collect-expressions.ts';
 import { moduleSemantics } from './semantic-graph/shared-ast.ts';
 
@@ -54,8 +54,11 @@ export function collectScriptSharedDefinitionDiagnostics(input: {
 	}
 	const semantic = moduleSemantics(input.source, input.filename);
 	const callsImport = (node: AnyNode): boolean => {
-		const callee = node.callee as AnyNode | undefined;
-		if (typeof callee?.start !== 'number') return false;
+		if (node.type !== 'CallExpression') return false;
+		let callee = node.callee as AnyNode | undefined;
+		while (callee?.type === 'ParenthesizedExpression' || callee?.type === 'TSAsExpression' || callee?.type === 'TSNonNullExpression')
+			callee = callee.expression as AnyNode | undefined;
+		if (callee?.type !== 'Identifier' || typeof callee.start !== 'number') return false;
 		const symbolId = resolvedSymbolAt(semantic, callee.start);
 		const declared = symbolId === null ? undefined : semantic.bindings[symbolId]?.declarations[0]?.start;
 		return declared !== undefined && importDeclarations.has(declared);
@@ -63,7 +66,7 @@ export function collectScriptSharedDefinitionDiagnostics(input: {
 
 	const diagnostics: CompilerDiagnostic[] = [];
 	walkNode(ast, (node) => {
-		if (getFrameworkApiForCall(node, imports) !== 'shared' || !callsImport(node)) return;
+		if (!callsImport(node)) return;
 		diagnostics.push(
 			sharedDefinitionInScriptDiagnostic({
 				filename: input.filename,
