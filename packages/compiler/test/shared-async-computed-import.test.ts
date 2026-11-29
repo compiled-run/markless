@@ -95,3 +95,22 @@ test('a copy naming a helper declared inside the shared() callback is refused at
 	expect(refusals.length).toBeGreaterThan(0);
 	expect(refusals.map((item) => item.message).join('\n')).toContain('"shout"');
 });
+
+test('an async computed that reads its own factory state still carries only the import', async () => {
+	const compiled = await compilePage(
+		'account.name',
+		`import { computed, shared, state } from '@markless/core';
+import { loadAccountName } from './load-account.ts';
+export const accountState = shared(() => {
+	const s = state({ id: 'a1' });
+	const name = computed(async () => (await loadAccountName()) + s.id);
+	return { ...s, name };
+});
+`,
+	);
+	expect(errors(compiled)).toEqual([]);
+	expect(runner(compiled)).toContain('import { loadAccountName } from "./load-account.ts";');
+	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
+		'import { loadAccountName } from "./load-account.ts";',
+	);
+});

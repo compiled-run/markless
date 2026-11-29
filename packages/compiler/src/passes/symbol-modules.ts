@@ -68,6 +68,7 @@ import {
 	type ForeignScopeRefusal,
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
+import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
@@ -421,7 +422,9 @@ function foreignFactoryScopeCarry(
 		const freeNames =
 			symbol.kind === 'sync-computed-derive'
 				? unboundForeignBodyNames(symbol, captureSlotsBySymbol.get(symbol.id) ?? [])
-				: undefined;
+				: symbol.kind === 'async-computed-runner'
+					? asyncRunnerScopeNames(symbol)
+					: undefined;
 		if (freeNames?.size === 0) return module;
 
 		origins ??= bindingOrigins({
