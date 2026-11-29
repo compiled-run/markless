@@ -39,9 +39,17 @@ export default function Home() @{
 const errors = (result: Parameters<typeof collectTsrxModuleDiagnostics>[0]) =>
 	collectTsrxModuleDiagnostics(result).filter((item) => item.severity === 'error');
 
+const otherAccount = `import { shared, state } from '@markless/core';
+export const accountState = shared(() => {
+	const other = state({ name: 'x' });
+	return { ...other, signIn(name: string) { other.name = name; } };
+});
+`;
+
 async function compileApp(page: string) {
-	const [, cartModule, pageModule] = await compileTsrxModulesWithInterfaces([
+	const [, , cartModule, pageModule] = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/account.tsrx', source: account, importSource: './account.tsrx' },
+		{ filename: 'src/other-account.tsrx', source: otherAccount, importSource: './other-account.tsrx' },
 		{ filename: 'src/cart.tsrx', source: cart, importSource: './cart.tsrx' },
 		{ filename: 'src/page.tsrx', source: page },
 	]);
@@ -105,4 +113,41 @@ export default function Home() @{
 	expect(errors(pageModule)).toEqual([]);
 	const otherRead = pageModule.stateLowering.reads.find((read) => read.source === 'account.name');
 	expect(otherRead?.graphNodeId).toBe('shared:src/page.tsrx#otherState/state:other');
+});
+
+test("a call of a definition the page imports is not captured by a same-named one the cart composes", async () => {
+	const { pageModule } = await compileApp(`import { cartState } from './cart.tsrx';
+import { accountState } from './other-account.tsrx';
+export default function Home() @{
+	const cart = cartState();
+	const mine = accountState();
+	<main>
+		<p>{cart.label}</p>
+		<p>{mine.name}</p>
+	</main>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const instance = pageModule.semanticGraph.sharedInstances.find((item) => item.localName === 'mine');
+	expect(instance?.definitionId).toBe('shared:src/other-account.tsrx#accountState');
+	const read = pageModule.stateLowering.reads.find((item) => item.source === 'mine.name');
+	expect(read?.graphNodeId).toBe('shared:src/other-account.tsrx#accountState/state:other');
+});
+
+test("a component's method call is not inlined from the instance the cart composes under the same name", async () => {
+	const { pageModule } = await compileApp(`import { cartState } from './cart.tsrx';
+import { accountState } from './other-account.tsrx';
+export default function Home() @{
+	const cart = cartState();
+	const account = accountState();
+	<main>
+		<p>{cart.label}</p>
+		<button onClick={() => account.signIn('bo')}>{account.name}</button>
+	</main>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const handler = pageModule.symbolModules.modules.find((item) => item.kind === 'event-handler');
+	expect(handler?.source).toContain('shared:src/other-account.tsrx#accountState/state:other');
+	expect(handler?.source).not.toContain('shared:src/account.tsrx#accountState/state:user');
 });

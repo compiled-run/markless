@@ -74,6 +74,7 @@ export type MutableSemanticGraphArtifact = {
 	graphBindings: SemanticGraphBinding[];
 	sharedDefinitions: SemanticSharedDefinition[];
 	sharedInstances: SemanticSharedInstance[];
+	composedSharedInstances: SemanticSharedInstance[];
 	sharedCallbackInvocations: SemanticSharedCallbackInvocation[];
 	sharedCallbackBindings: SemanticSharedCallbackBinding[];
 	hostNodes: SemanticHostNode[];
@@ -314,6 +315,7 @@ export function createMutableSemanticGraphArtifact(
 		graphBindings: [],
 		sharedDefinitions: [],
 		sharedInstances: [],
+		composedSharedInstances: [],
 		sharedCallbackInvocations: [],
 		sharedCallbackBindings: [],
 		hostNodes: [],

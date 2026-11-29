@@ -258,7 +258,8 @@ export function collectSharedInstance(input: {
 		source: expressionSource(input.init, input.state.source),
 		sourceSpan: sourceSpan(input.init, input.state.filename),
 	};
-	input.state.graph.sharedInstances.push(instance);
+	if (instance.composedBy) input.state.graph.composedSharedInstances.push(instance);
+	else input.state.graph.sharedInstances.push(instance);
 	if (typeof input.declaration.start === 'number') {
 		let byStart = sharedInstancesByDeclarationStart.get(input.state);
 		if (!byStart) {
@@ -668,8 +669,11 @@ export function resolveSharedCall(init: AnyNode, state: WalkState): ResolvedShar
 	if (!rootName) return null;
 
 	if (memberPath.length === 0) {
+		// Only a definition this module declares: one adopted through another is reached by its import.
 		const sameModuleDefinition = state.graph.sharedDefinitions.find(
-			(shared) => shared.name === rootName,
+			(shared) =>
+				shared.name === rootName &&
+				shared.id === sharedDefinitionId(state.moduleId, shared.exportedName),
 		);
 		if (sameModuleDefinition) return { definition: sameModuleDefinition };
 	}
@@ -856,7 +860,7 @@ function adoptSharedDefinition(
 		if (!graph.stateWrites.includes(write)) graph.stateWrites.push(write);
 	}
 	for (const instance of published.composedInstances ?? []) {
-		if (!graph.sharedInstances.includes(instance)) graph.sharedInstances.push(instance);
+		if (!graph.composedSharedInstances.includes(instance)) graph.composedSharedInstances.push(instance);
 	}
 	for (const composed of published.composedDefinitions ?? []) adoptSharedDefinition(composed, graph);
 }
@@ -1030,7 +1034,7 @@ export function moduleInterfaceSharedDefinitions(input: {
 		definition: SemanticSharedDefinition,
 		exportName: string,
 	): ModuleGraphInterfaceSharedDefinition => {
-		const composedInstances = graph.sharedInstances.filter(
+		const composedInstances = (graph.composedSharedInstances ?? []).filter(
 			(instance) => instance.composedBy === definition.id,
 		);
 		const composedDefinitions = [
@@ -1666,6 +1670,7 @@ export type SharedInstanceGraph = {
 	readonly graphBindings: ReadonlyArray<SemanticGraphBinding>;
 	readonly sharedDefinitions: ReadonlyArray<SemanticSharedDefinition>;
 	readonly sharedInstances: ReadonlyArray<SemanticSharedInstance>;
+	readonly composedSharedInstances?: ReadonlyArray<SemanticSharedInstance>;
 	readonly aliases?: ReadonlyArray<SemanticGraphAlias>;
 };
 
@@ -1707,12 +1712,8 @@ function sharedInstancePathAlias(
 export function sharedInstanceVisibleFrom(
 	instance: SemanticSharedInstance,
 	componentName: string | null | undefined,
-	factoryId?: string | null,
 ): boolean {
-	if (factoryId)
-		return instance.composedBy === factoryId || (instance.composedBy === undefined && instance.componentName === undefined);
 	if (componentName === undefined || componentName === null) return true;
-	if (instance.composedBy !== undefined) return false;
 	return instance.componentName === undefined || instance.componentName === componentName;
 }
 
@@ -1724,18 +1725,27 @@ export function sharedInstanceVisibleFrom(
  */
 export function findSharedInstance(
 	localName: string,
-	graph: Pick<SharedInstanceGraph, 'sharedDefinitions' | 'sharedInstances'>,
+	graph: Pick<SharedInstanceGraph, 'sharedDefinitions' | 'sharedInstances' | 'composedSharedInstances'>,
 	componentName?: string | null,
 	factoryId?: string | null,
 ): {
 	readonly instance: SemanticSharedInstance;
 	readonly definition: SemanticSharedDefinition;
 } | null {
-	const instance = findLast(
-		graph.sharedInstances,
-		(item) =>
-			item.localName === localName && sharedInstanceVisibleFrom(item, componentName, factoryId),
-	);
+	// A factory sees its own composed instances, then module scope; never a component's locals.
+	const instance = factoryId
+		? (findLast(
+				graph.composedSharedInstances ?? [],
+				(item) => item.localName === localName && item.composedBy === factoryId,
+			) ??
+			findLast(
+				graph.sharedInstances,
+				(item) => item.localName === localName && item.componentName === undefined,
+			))
+		: findLast(
+				graph.sharedInstances,
+				(item) => item.localName === localName && sharedInstanceVisibleFrom(item, componentName),
+			);
 	if (!instance) return null;
 
 	const definition = graph.sharedDefinitions.find((item) => item.id === instance.definitionId);
