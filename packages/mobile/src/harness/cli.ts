@@ -290,6 +290,13 @@ async function main(argv: string[]): Promise<number> {
 					`tcp:${ECHO_SERVER_PORT}`,
 				]);
 			try {
+				const keepFailure = async (platform: ProofPlatform) => {
+					if (!values['keep-failures']) return;
+					const kept = join(values['keep-failures'], `${rung.name}-${platform}`);
+					const maestroOut = join(work, `${platform}-flow`, 'maestro');
+					if (existsSync(maestroOut)) cpSync(maestroOut, join(kept, 'maestro'), { recursive: true });
+					if (platform === 'android') await saveEmulatorEvidence(tools!, emulator!.serial, kept);
+				};
 				// One Maestro run at a time: beside a second Maestro run, Android's run lost its device connection.
 				for (const [at, platform] of platforms.entries()) {
 					const installed = installs[at]!;
@@ -314,6 +321,9 @@ async function main(argv: string[]): Promise<number> {
 							workDir: join(work, `${platform}-flow`),
 							screenshotDir: join(rung.dir, 'screenshots', platform),
 							reinstallDriver: !driverInstalled.has(platform),
+						}).catch(async (error: unknown) => {
+							await keepFailure(platform);
+							throw error;
 						});
 						driverInstalled.add(platform);
 						outcome = {
@@ -352,12 +362,7 @@ async function main(argv: string[]): Promise<number> {
 								};
 						}
 					}
-					if (outcome.failure && values['keep-failures']) {
-						const kept = join(values['keep-failures'], `${rung.name}-${platform}`);
-						const maestroOut = join(work, `${platform}-flow`, 'maestro');
-						if (existsSync(maestroOut)) cpSync(maestroOut, join(kept, 'maestro'), { recursive: true });
-						if (platform === 'android') await saveEmulatorEvidence(tools!, emulator!.serial, kept);
-					}
+					if (outcome.failure) await keepFailure(platform);
 					results.get(platform)!.push({ name: rung.name, ...outcome });
 					const timing = `install ${fixed(outcome.installSeconds)} s, flow ${fixed(outcome.flowSeconds)} s`;
 					if (!outcome.failure) console.log(`PASS ${rung.name} ${platform} (${timing})`);
