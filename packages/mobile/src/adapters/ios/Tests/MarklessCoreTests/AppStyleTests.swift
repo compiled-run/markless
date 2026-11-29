@@ -34,6 +34,20 @@ private func settings() throws -> (StyleExport, NativeViewPayload) {
 	#expect(reached == dark.start)
 }
 
+@Test func theStartEntryIsTheOneTheResolveStartsIn() throws {
+	let (style, page) = try settings()
+	let runtime = NativeRuntime(payload: page)
+	for dark in [false, true] {
+		let layout = try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:), dark: dark)
+		#expect(try style.startEntry(for: page, value: runtime.value(of:), dark: dark) == layout.start)
+	}
+	// A cell's value the tree has not followed yet, as mid-journal: the entry is the one those values select.
+	let on = { (cell: String) throws -> NativeValue in cell == "state:on" ? .bool(true) : try runtime.value(of: cell) }
+	let moved = try style.resolve(for: page, initialTexts: try runtime.texts(), value: on)
+	#expect(try style.startEntry(for: page, value: on) == moved.start)
+	#expect(moved.start != (try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:))).start)
+}
+
 @Test func aUiAttributeFollowsItsCell() throws {
 	let (style, page) = try settings()
 	let runtime = NativeRuntime(payload: page)

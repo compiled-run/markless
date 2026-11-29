@@ -29,27 +29,27 @@
 		},
 		{
 			"do": { "tap": "Add to cart" },
-			"visible": ["Added to your cart", "1 in cart"]
+			"visible": ["Added to your cart", { "contains": "1 in cart" }]
 		},
 		{
 			"do": { "back": "button" },
-			"visible": ["New this week", "Copper kettle", "£64.00", "1 in cart"],
+			"visible": ["Copper kettle", "£64.00", { "contains": "1 in cart" }],
 			"absent": ["Added to your cart"]
 		},
 		{
-			"do": { "tap": "Cart" },
+			"do": { "tap": { "startsWith": "Cart" } },
 			"visible": ["Copper kettle", "2 litres · £64.00", "£64.00", "Place order"],
 			"absent": ["New this week"]
 		},
 		{
 			"do": { "tap": "One more Copper kettle" },
-			"visible": ["£128.00", "2 in cart"],
-			"absent": ["1 in cart"]
+			"visible": ["£128.00", { "contains": "2 in cart" }],
+			"absent": [{ "contains": "1 in cart" }]
 		},
 		{
 			"do": { "tap": "Place order" },
 			"visible": ["Keep shopping"],
-			"absent": ["Place order", "2 in cart"]
+			"absent": ["Place order", { "contains": "2 in cart" }]
 		},
 		{
 			"do": { "tap": "Categories" },

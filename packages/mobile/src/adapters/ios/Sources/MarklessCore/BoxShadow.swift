@@ -1,21 +1,21 @@
 /// A box's `box-shadow` and everything Dragon's translated painter (paint-shadow.ts) reads to raster it as Chrome does: the box,
 /// and the backgrounds beneath it that each shadow is blitted onto.
-public struct BoxShadow: Equatable, Sendable {
+public struct BoxShadow: Hashable, Sendable {
 	/// One computed shadow: CSS px at zoom 1 and an sRGB RGBA8 colour.
-	public struct Shadow: Equatable, Sendable {
+	public struct Shadow: Hashable, Sendable {
 		public let inset: Bool
 		public let x: Double, y: Double, blur: Double, spread: Double
 		public let color: RGBA
 	}
 
-	public struct RadiusLength: Equatable, Sendable {
+	public struct RadiusLength: Hashable, Sendable {
 		public let percent: Bool
 		public let value: Double
 	}
 
 	/// A box in page device px: its snapped border box (left, top, right, bottom), its size before snapping, its border widths
 	/// (top, right, bottom, left), its eight corner radius lengths (CSS px or percent) and its background.
-	public struct Box: Equatable, Sendable {
+	public struct Box: Hashable, Sendable {
 		public let edges: [Double]
 		public let size: [Double]
 		public let borders: [Double]

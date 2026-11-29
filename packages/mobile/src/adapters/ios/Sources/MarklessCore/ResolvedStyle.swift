@@ -7,6 +7,8 @@ public struct ResolvedStyle: Equatable, Sendable {
 	public var borderWidth: Double = 0
 	public var borderColor: RGBA?
 	public var cornerRadius: Double = 0
+	/// The corners `cornerRadius` rounds (top left, top right, bottom right, bottom left); the others are square.
+	public var roundedCorners = [true, true, true, true]
 	/// Solid sides that differ (top, right, bottom, left; width in points, 0 for none); on a rounded box they share one colour. Nil when uniform.
 	public var sides: [Side]?
 	public var font: (family: String, size: Double)?
@@ -55,7 +57,7 @@ public struct ResolvedStyle: Equatable, Sendable {
 
 	public static func == (a: ResolvedStyle, b: ResolvedStyle) -> Bool {
 		a.frame == b.frame && a.background == b.background && a.borderWidth == b.borderWidth && a.borderColor == b.borderColor
-			&& a.cornerRadius == b.cornerRadius && a.font?.family == b.font?.family && a.font?.size == b.font?.size
+			&& a.cornerRadius == b.cornerRadius && a.roundedCorners == b.roundedCorners && a.font?.family == b.font?.family && a.font?.size == b.font?.size
 			&& a.textColor == b.textColor && a.lines == b.lines && a.linesText == b.linesText && a.sides == b.sides && a.dashedBorder == b.dashedBorder && a.scroll == b.scroll && a.hidden == b.hidden
 			&& a.clipsChildren == b.clipsChildren && a.childClip == b.childClip && a.clipRect == b.clipRect
 			&& a.paintOrder?.bucket == b.paintOrder?.bucket && a.paintOrder?.rank == b.paintOrder?.rank && a.stackingParent == b.stackingParent && a.shadow == b.shadow
@@ -265,11 +267,17 @@ extension StyleExport {
 		return roots
 	}
 
-	private func layout(
-		for payload: NativeViewPayload, nodes: [NativeNode], root: String?, everyStyledCell: Bool,
-		initialTexts: [(node: String, text: String)], value: (String) throws -> NativeValue,
-		arm: (String) throws -> NativeValue?, dark: Bool
-	) throws -> StyleLayout {
+	/// The entry `resolve` starts the page in for the cells' values now: the one a layout must have laid out with the page's texts.
+	public func startEntry(
+		for payload: NativeViewPayload, value: (String) throws -> NativeValue, arm: (String) throws -> NativeValue? = { _ in nil }, dark: Bool = false
+	) throws -> Int {
+		try startState(for: payload, everyStyledCell: true, value: value, arm: arm, dark: dark).start
+	}
+
+	/// The payload cell each style state follows, and the assignment the cells' values select.
+	private func startState(
+		for payload: NativeViewPayload, everyStyledCell: Bool, value: (String) throws -> NativeValue, arm: (String) throws -> NativeValue?, dark: Bool
+	) throws -> (stateCells: [String], start: Int) {
 		// A style case is a state of the export as a styled cell is; the runtime answers its value.
 		let styledCells = payload.cells.filter(\.styled).map(\.id) + payload.styleCases.map(\.id)
 		// An @if or @try outside list rows: its style state is the arm it shows.
@@ -306,6 +314,15 @@ extension StyleExport {
 		guard let start = matches(initial) ? initial : next.indices.first(where: matches) else {
 			throw styleError("no assignment of the style export matches the cells' values \(current.map(\.jsonText))")
 		}
+		return (stateCells, start)
+	}
+
+	private func layout(
+		for payload: NativeViewPayload, nodes: [NativeNode], root: String?, everyStyledCell: Bool,
+		initialTexts: [(node: String, text: String)], value: (String) throws -> NativeValue,
+		arm: (String) throws -> NativeValue?, dark: Bool
+	) throws -> StyleLayout {
+		let (stateCells, start) = try startState(for: payload, everyStyledCell: everyStyledCell, value: value, arm: arm, dark: dark)
 		let picker = payload.pickerContent
 		let grouped = groupedPlan != nil
 		// A factored page's entries are composed and resolved only when shown; the starting one now, so its errors are thrown here.
@@ -667,11 +684,28 @@ extension StyleExport {
 					guard let frame = style.frame else { return 0 }
 					return length.value / 100 * (k < 4 ? frame.width : frame.height)
 				}
-				guard resolved.allSatisfy({ $0 == resolved[0] }) else {
-					throw styleError("\(node.id): only one uniform corner radius is implemented on iOS")
+				let rounded = (0..<4).map { resolved[$0] != 0 || resolved[$0 + 4] != 0 }
+				let radii = (0..<4).filter { rounded[$0] }.flatMap { [resolved[$0], resolved[$0 + 4]] }
+				let radius = radii.first ?? 0
+				guard radii.allSatisfy({ $0 == radius }) else {
+					throw styleError("\(node.id): only one circular corner radius, the same on each rounded corner, is implemented on iOS")
 				}
-				// CSS shrinks radii that overlap until they fit; Core Animation draws no background at all past half the shorter side.
-				style.cornerRadius = style.frame.map { min(resolved[0], $0.width / 2, $0.height / 2) } ?? resolved[0]
+				guard rounded.contains(false), radius > 0 else {
+					// CSS shrinks radii that overlap until they fit; Core Animation draws no background at all past half the shorter side.
+					style.cornerRadius = style.frame.map { min(radius, $0.width / 2, $0.height / 2) } ?? radius
+					style.roundedCorners = [true, true, true, true]
+					break
+				}
+				// css-backgrounds-3 §5.5 over the rounded corners on each side (top, right, bottom, left).
+				let frame = style.frame ?? Frame(x: 0, y: 0, width: .infinity, height: .infinity)
+				let perSide = [(rounded[0], rounded[1], frame.width), (rounded[1], rounded[2], frame.height), (rounded[2], rounded[3], frame.width), (rounded[3], rounded[0], frame.height)]
+				let scale = perSide.map { a, b, length in length / (radius * Double((a ? 1 : 0) + (b ? 1 : 0))) }.filter(\.isFinite).reduce(1, min)
+				let css = radius * scale
+				guard css <= min(frame.width, frame.height) / 2 else {
+					throw styleError("\(node.id): a corner radius past half the box's shorter side, on some corners only, is not implemented on iOS")
+				}
+				style.cornerRadius = css
+				style.roundedCorners = rounded
 			case let .font(family, size): style.font = (family, size)
 			case let .textColor(color): style.textColor = color
 			case .syntheticBold: throw styleError("\(node.id): synthetic-bold is not implemented on iOS")
@@ -748,6 +782,13 @@ extension StyleExport {
 					style.sides = zip(widths, borderColors).map { ResolvedStyle.Side(width: $0 / dpr, color: $1) }
 				}
 			}
+		}
+		if style.roundedCorners.contains(false) {
+			let with = [
+				(style.borderWidth > 0 || style.sides != nil || style.dashedBorder != nil, "a border"), (style.clipsChildren, "an overflow clip"),
+				(style.scroll != nil, "scrolling"), (style.runtimeImage != nil, "an image"), (style.group != nil, "an opacity group"), (style.outline != nil, "an outline"),
+			].first { $0.0 }
+			if let with { throw styleError("\(node.id): a box rounded on some corners only, with \(with.1), is not implemented on iOS") }
 		}
 		// A box that is not visible paints none of its own decorations; its children paint as their own visibility says.
 		if style.hidden {

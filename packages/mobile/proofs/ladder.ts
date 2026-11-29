@@ -3,16 +3,24 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { PROOF_URL_SCHEME } from '../src/harness/proof-app.ts';
 
-/** A visible text or accessible name, whole or by how it starts (`{ "startsWith": "Groceries" }`, for a text ending in a run's date). */
-export type LadderText = string | { readonly startsWith: string };
+/**
+ * A visible text or accessible name, whole, by how it starts (`{ "startsWith": "Groceries" }`, for a text ending in a run's date),
+ * or by a part of it (`{ "contains": "1 in cart" }`, for a name inside a control's: iOS names a button from all its content, as the
+ * web names a link, where Android keeps each part its own node).
+ */
+export type LadderText = string | { readonly startsWith: string } | { readonly contains: string };
 
 /** Whether a text a screen shows is the one `text` names. */
 export const readsAs = (shown: string, text: LadderText): boolean =>
-	typeof text === 'string' ? shown === text : shown.startsWith(text.startsWith);
+	typeof text === 'string' ? shown === text : 'startsWith' in text ? shown.startsWith(text.startsWith) : shown.includes(text.contains);
 
-/** `text` as a message names it: in quotes, or `"Groceries…"` for a text named by how it starts. */
+/** `text` as a message names it: in quotes, `"Groceries…"` for a text named by how it starts, `"…1 in cart…"` by a part. */
 export const describeText = (text: LadderText): string =>
-	typeof text === 'string' ? JSON.stringify(text) : `${JSON.stringify(text.startsWith).slice(0, -1)}…"`;
+	typeof text === 'string'
+		? JSON.stringify(text)
+		: 'startsWith' in text
+			? `${JSON.stringify(text.startsWith).slice(0, -1)}…"`
+			: `"…${JSON.stringify(text.contains).slice(1, -1)}…"`;
 
 /** One person's action between two looks at the screen. Every target is a visible text or an accessible name. */
 export type LadderAction =
@@ -368,7 +376,11 @@ const escapeSelector = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 /** `text` as a regular expression over a whole label, the way Maestro (with DOT_MATCHES_ALL) reads a selector. */
 export const selector = (text: LadderText): string =>
-	typeof text === 'string' ? escapeSelector(text) : `^${escapeSelector(text.startsWith)}.*`;
+	typeof text === 'string'
+		? escapeSelector(text)
+		: 'startsWith' in text
+			? `^${escapeSelector(text.startsWith)}.*`
+			: `.*${escapeSelector(text.contains)}.*`;
 
 const textKey = (text: LadderText): string => JSON.stringify(text);
 

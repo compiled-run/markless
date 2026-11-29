@@ -35,7 +35,8 @@ private func resolved(_ edit: (String) -> String = { $0 }) throws -> StyleLayout
 
 /// u18's export with the clipping span given solid borders (device px, top right bottom left), a radius (16 px) and side colours.
 private func bordered(
-	_ widths: [Double], colors: [[String: Int]]? = nil, radius: Double = 16, percent: Bool = false, size: (width: Double, height: Double) = (300, 150)
+	_ widths: [Double], colors: [[String: Int]]? = nil, radius: Double = 16, percent: Bool = false, size: (width: Double, height: Double) = (300, 150),
+	corners: [Double]? = nil, clips: Bool = true
 ) throws -> StyleLayout {
 	try resolved { text in
 		var root = try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
@@ -48,12 +49,13 @@ private func bordered(
 				var node = node
 				node["frame"] = ["x": 42, "y": 197, "width": size.width, "height": size.height]
 				node["borderWidths"] = ["top": widths[0], "right": widths[1], "bottom": widths[2], "left": widths[3]]
-				var writes = (node["writes"] as! [[String: Any]]).filter { $0["kind"] as? String != "clip-path-inset" }
+				var writes = (node["writes"] as! [[String: Any]]).filter { $0["kind"] as? String != "clip-path-inset" && (clips || $0["kind"] as? String != "padding-box-clip") }
 				for k in writes.indices {
 					if writes[k]["kind"] as? String == "border-styles" { writes[k]["styles"] = ["solid", "solid", "solid", "solid"] }
 					if writes[k]["kind"] as? String == "border-colors", let colors { writes[k]["colors"] = colors.map { $0.merging(["alpha": 255]) { a, _ in a } } }
 				}
-				writes.append(["kind": "border-radius", "lengths": Array(repeating: ["percent": percent, "value": radius], count: 8), "key": "dragonRadius.radiiPx"])
+				let lengths = corners.map { values in values.map { ["percent": percent, "value": $0] } } ?? Array(repeating: ["percent": percent, "value": radius], count: 8)
+				writes.append(["kind": "border-radius", "lengths": lengths, "key": "dragonRadius.radiiPx"])
 				node["writes"] = writes
 				return node
 			}
@@ -86,6 +88,29 @@ private func bordered(
 
 @Test func aPercentRadiusThatIsNotOneUniformRadiusIsRefusedByName() throws {
 	#expect(throws: (any Error).self) { try bordered([0, 0, 0, 0], radius: 50, percent: true, size: (300, 150)) }
+}
+
+@Test func aSheetRoundedOnItsTopCornersOnlyRoundsThoseCorners() throws {
+	// border-radius: 20px 20px 0 0, in CSS px: horizontal radii then vertical, top left first.
+	let sheet = try #require(try bordered([0, 0, 0, 0], size: (300, 150), corners: [20, 20, 0, 0, 20, 20, 0, 0], clips: false).styles["component-edge:0/h0"])
+	#expect(sheet.cornerRadius == 20)
+	#expect(sheet.roundedCorners == [true, true, false, false])
+	let all = try #require(try bordered([0, 0, 0, 0], clips: false).styles["component-edge:0/h0"])
+	#expect(all.roundedCorners == [true, true, true, true])
+}
+
+@Test func aBoxRoundedOnSomeCornersOnlyShrinksThemAsCSSOverlappingCornersDo() throws {
+	// Only the top corners share the top side; the left and right sides each hold one rounded corner.
+	let pill = try #require(try bordered([0, 0, 0, 0], size: (60, 150), corners: [999, 999, 0, 0, 999, 999, 0, 0], clips: false).styles["component-edge:0/h0"])
+	#expect(pill.cornerRadius == 10)
+	#expect(pill.roundedCorners == [true, true, false, false])
+}
+
+@Test func someCornersRoundedIsRefusedByNameWhereTheHostRoundsAllFour() throws {
+	#expect(throws: (any Error).self) { try bordered([3, 3, 3, 3], corners: [20, 20, 0, 0, 20, 20, 0, 0], clips: false) }
+	#expect(throws: (any Error).self) { try bordered([0, 0, 0, 0], corners: [20, 20, 0, 0, 20, 20, 0, 0]) }
+	#expect(throws: (any Error).self) { try bordered([0, 0, 0, 0], corners: [20, 10, 0, 0, 20, 10, 0, 0], clips: false) }
+	#expect(throws: (any Error).self) { try bordered([0, 0, 0, 0], corners: [20, 20, 0, 0, 10, 10, 0, 0], clips: false) }
 }
 
 @Test func aPillRadiusShrinksToHalfTheShorterSideAsCSSOverlappingCornersDo() throws {

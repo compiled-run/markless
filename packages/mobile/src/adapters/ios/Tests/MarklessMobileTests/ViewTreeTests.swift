@@ -547,6 +547,39 @@ private func scrollingCounterExport() throws -> Data {
 	#expect(views.page.contentOffset.y + inset == 100)
 }
 
+/// The counter's payload in a styled export where its button clips its children inside a 3 device px border, as a card link
+/// with `overflow: hidden` and a border does.
+private func clippingButtonCounterExport() throws -> Data {
+	let side = #"{"r":0,"g":0,"b":0,"alpha":255}"#
+	let border = #""borderWidths":{"top":3,"right":3,"bottom":3,"left":3},"writes":[{"kind":"padding-box-clip","key":"dragonClip.frame"},{"kind":"border-widths","key":"dragonBorder.widths"},{"kind":"border-styles","styles":["solid","solid","solid","solid"],"key":"dragonBorder.styles"},{"kind":"border-colors","colors":[\#(side),\#(side),\#(side),\#(side)],"key":"dragonBorder.colors"}]"#
+	let none = #""borderWidths":{"top":0,"right":0,"bottom":0,"left":0},"writes":[]"#
+	let nodes = [
+		#"{"id":"h0","parent":null,"kind":"element","native":"DragonBoxView","text":null,"frame":{"x":0,"y":0,"width":1206,"height":600},\#(none)}"#,
+		#"{"id":"h1","parent":"h0","kind":"element","native":"DragonBoxView","text":null,"frame":{"x":0,"y":0,"width":1206,"height":60},\#(none)}"#,
+		#"{"id":"h1:text0","parent":"h1","kind":"text","native":"DragonTextView","text":"Counter","frame":{"x":0,"y":0,"width":300,"height":60},"borderWidths":null,"writes":[]}"#,
+		#"{"id":"h2","parent":"h0","kind":"element","native":"DragonBoxView","text":null,"frame":{"x":0,"y":300,"width":600,"height":120},\#(border)}"#,
+		#"{"id":"h2:text0","parent":"h2","kind":"text","native":"DragonTextView","text":"Count 0","frame":{"x":3,"y":3,"width":300,"height":60},"borderWidths":null,"writes":[]}"#,
+	].joined(separator: ",")
+	return Data(#"""
+		{"schema":"dragon.native-style-export/1","units":"device px; frames relative to the parent box","fonts":[],"targets":{"ios":{"backend":"uikit","viewport":{"width":402,"height":778},"dpr":3,
+		"states":[],"initial":0,"assignments":[{"values":{},"pageScroll":{"minX":0,"maxX":0,"minY":0,"maxY":0},"nodes":[\#(nodes)]}],"next":[[]]}}}
+		"""#.utf8)
+}
+
+@MainActor @Test func aButtonThatClipsItsChildrenTakesATouchAnywhereInIt() throws {
+	let controller = try MarklessViewController(payload: counterPayload(), style: try clippingButtonCounterExport(), store: MemoryStore())
+	let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 778))
+	window.rootViewController = controller
+	window.makeKeyAndVisible()
+	controller.view.layoutIfNeeded()
+	let views = try tree(controller)
+	let button = try #require(views.elements["h2"] as? UIButton)
+	#expect(button.subviews.contains { $0 is PaddingClipView })
+	for point in [CGPoint(x: 100, y: 20), CGPoint(x: 10, y: 10), CGPoint(x: 190, y: 30)] {
+		#expect(window.hitTest(button.convert(point, to: window), with: nil) === button, "\(point)")
+	}
+}
+
 @MainActor @Test func aLiveRegionWhoseAttributesFollowStateSpeaksAsTheyReadNow() throws {
 	var spoken: [(text: String, assertive: Bool)] = []
 	let controller = try MarklessViewController(payload: vectorPayload("live-follows"), store: MemoryStore())
