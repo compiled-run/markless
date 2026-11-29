@@ -19,8 +19,11 @@ function browser(saved: Record<string, string>) {
 	const document = {
 		hidden: false,
 		currentScript: null as unknown,
-		hasFocus: () => false,
-		activeElement: null,
+		focused: false,
+		hasFocus() {
+			return this.focused;
+		},
+		activeElement: null as { matches(selector: string): boolean } | null,
 		addEventListener: listen,
 		removeEventListener: () => {},
 		documentElement: { setAttribute: () => {} },
@@ -126,4 +129,30 @@ test('a starting value that equals the served one leaves no adoption behind to s
 	await graph.flush();
 	expect(setItem.mock.calls.map(([, value]) => value)).toEqual(['dark', 'light']);
 	expect(saved.theme).toBe('light');
+});
+
+test('a dormant tab takes no change while its user types in a field, and takes it once focus leaves', async () => {
+	const saved: Record<string, string> = { theme: 'light' };
+	const { document, fire } = browser(saved);
+	const slot = { 'page#theme': 'light' };
+	(globalThis as Record<symbol, unknown>)[slotSymbol] = slot;
+	const wake = new Function(`return ${authoredInlineWakeSources().storageWake}`)() as (...args: unknown[]) => void;
+	const woken: string[] = [];
+	document.currentScript = { closest: () => ({}), getAttribute: () => null };
+	wake(STORAGE_SLOT_SYMBOL_KEY, [['page#theme', null, 'theme']], '/resume.js', async () => {
+		woken.push('page');
+		return { resumeContainerEvent: () => {} };
+	});
+	document.focused = true;
+	document.activeElement = { matches: (selector) => selector === ':read-write' };
+	saved.theme = 'dark';
+	fire('storage', { key: 'theme' });
+	await Promise.resolve();
+	expect(slot['page#theme']).toBe('light');
+	expect(woken).toEqual([]);
+	document.activeElement = { matches: () => false };
+	fire('focusout', {});
+	await Promise.resolve();
+	expect(slot['page#theme']).toBe('dark');
+	expect(woken).toEqual(['page']);
 });
