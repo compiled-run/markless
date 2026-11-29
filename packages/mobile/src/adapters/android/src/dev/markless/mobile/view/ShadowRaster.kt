@@ -1,10 +1,13 @@
 package dev.markless.mobile.view
 
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import dev.markless.mobile.style.ShadowBox
 import dev.markless.mobile.style.ShadowPaint
 import java.lang.reflect.InvocationTargetException
 import java.nio.ByteBuffer
+import java.util.concurrent.Executors
 
 /** A shadow layer as a premultiplied bitmap at a device px offset from the box's top-left; null when nothing shows. */
 typealias ShadowBitmap = Triple<Bitmap, Int, Int>
@@ -85,5 +88,68 @@ internal class ShadowRaster private constructor() {
 				null
 			}
 		}
+	}
+}
+
+/** A shadow's outer and inset layers. */
+typealias ShadowLayers = Pair<ShadowBitmap?, ShadowBitmap?>
+
+/** A box's shadow: its paint rastering off the main thread (the last one drawn stays meanwhile), or drawn. */
+internal sealed interface ShadowState {
+	val paint: ShadowPaint
+
+	data class Rastering(override val paint: ShadowPaint) : ShadowState
+
+	data class Drawn(override val paint: ShadowPaint) : ShadowState
+}
+
+/**
+ * Each distinct shadow rastered once, off the main thread, and kept while it fits in [maxBytes]. The key is the painter's whole
+ * input, positions included: it rasters in Chrome's tiles, so the same box elsewhere on the page is not the same pixels.
+ */
+internal class ShadowRasters(private val raster: ShadowRaster, private val maxBytes: Long) {
+	private val main = Handler(Looper.getMainLooper())
+	// One raster at a time at background priority: the painter allocates heavily, and parallel rasters stalled the main thread in GC.
+	private val pool = Executors.newSingleThreadExecutor { r ->
+		Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "markless-shadow").apply { isDaemon = true }
+	}
+	private val kept = LinkedHashMap<ShadowPaint, ShadowLayers>(16, 0.75f, true)
+	private var keptBytes = 0L
+	private val waiting = HashMap<ShadowPaint, MutableList<(ShadowLayers) -> Unit>>()
+
+	/** The layers of [paint] if they were rastered and are still kept. Main thread only. */
+	fun kept(paint: ShadowPaint): ShadowLayers? = kept[paint]
+
+	/** Rasters [paint] on a background thread and gives its layers to [landed] on the main thread; one raster per paint in flight. */
+	fun request(paint: ShadowPaint, landed: (ShadowLayers) -> Unit) {
+		waiting[paint]?.let { it.add(landed); return }
+		waiting[paint] = mutableListOf(landed)
+		pool.execute {
+			val result = runCatching { raster.raster(paint) }
+			main.post {
+				val layers = result.getOrThrow()
+				keep(paint, layers)
+				waiting.remove(paint)?.forEach { it(layers) }
+			}
+		}
+	}
+
+	private fun keep(paint: ShadowPaint, layers: ShadowLayers) {
+		kept.put(paint, layers)?.let { keptBytes -= bytes(it) }
+		keptBytes += bytes(layers)
+		val eldest = kept.entries.iterator()
+		while (keptBytes > maxBytes && eldest.hasNext()) {
+			val e = eldest.next()
+			if (e.key == paint) continue
+			keptBytes -= bytes(e.value)
+			eldest.remove()
+		}
+	}
+
+	private fun bytes(layers: ShadowLayers): Long = (layers.first?.first?.byteCount ?: 0).toLong() + (layers.second?.first?.byteCount ?: 0)
+
+	companion object {
+		/** Null when the app is built without Dragon's engine; an eighth of the heap for kept layers. */
+		val dragon: ShadowRasters? by lazy { ShadowRaster.dragon?.let { ShadowRasters(it, Runtime.getRuntime().maxMemory() / 8) } }
 	}
 }

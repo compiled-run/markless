@@ -256,8 +256,8 @@ class MarklessHost(
 	private val glyphLines = HashMap<TextView, GlyphLines>()
 	/** Each styled text view's node and its frame origin inside the view, for drawing its lines again when its text changes. */
 	private val lineSources = HashMap<TextView, Pair<StyledNode, Pair<Double, Double>>>()
-	/** The shadow each box's bitmaps were rastered for. */
-	private val shadowsDrawn = HashMap<View, ShadowPaint>()
+	/** Each shadowed box's shadow, moved only by [shadowMoved]. */
+	private val shadows = HashMap<View, ShadowState>()
 	/** Each outlined box's outline view, in the box of its outline's host. */
 	private val outlineViews = HashMap<String, OutlineView>()
 	/** Without a style export, text flows in paragraphs (one text view each); with one, Dragon lays out every text node. */
@@ -994,8 +994,11 @@ class MarklessHost(
 		val pageTextNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val texts = runtime.texts().filter { it.first in pageTextNodes }.toMap()
 		val at = Triple(widthPx, heightPx, planned.slots.map { slotValues.getValue(it.id) } to texts)
-		val same = !rowsMoved && laidOutFor == at && (followsStale || laidOutNaturals == naturals)
 		val needed = entriesShown(p, planned)
+		// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
+		val followers = needed.flatMap { planned.imageFollowers(it) }.toSet()
+		val read = naturals.filterKeys { it in followers }
+		val same = !rowsMoved && laidOutFor == at && (followsStale || laidOutNaturals == read)
 		if (layingOut || (same && laidEntries.containsAll(needed))) return false
 		if (!same) {
 			laidEntries.clear()
@@ -1024,7 +1027,7 @@ class MarklessHost(
 		laidEntries += entries
 		laidExport = next
 		laidOutFor = at
-		laidOutNaturals = HashMap(naturals)
+		laidOutNaturals = HashMap(read)
 		layingOut = true
 		try {
 			p.relaid(next)
@@ -2034,20 +2037,28 @@ class MarklessHost(
 		val shadow = ShadowPaint.of(s, styled, dpr)
 		val parent = view.parent as? MarklessBox
 		if (shadow == null) {
-			shadowsDrawn.remove(view)
+			shadowMoved(view, null)
 			parent?.childShadow(view, null)
 			(view as? MarklessBox)?.insetShadow = null
 			return
 		}
-		if (shadowsDrawn[view] == shadow) return
+		if (shadows[view]?.paint == shadow) return
 		if (shadow.hasOuter && parent == null) throw MarklessHostError("\"${s.id}\" has an outer box-shadow outside any box; not implemented on Android")
 		if (shadow.hasInset && view !is MarklessBox) throw MarklessHostError("\"${s.id}\" has an inset box-shadow on a ${view.javaClass.simpleName}; not implemented on Android")
 		if (shadow.hasOuter && (view as? MarklessBox)?.clip != null) throw MarklessHostError("\"${s.id}\" has a box-shadow and a clip-path; not implemented on Android")
-		val raster = ShadowRaster.dragon ?: throw MarklessHostError("box-shadow is rastered by Dragon's translated painter, which this build does not link")
-		val (outer, inset) = raster.raster(shadow)
+		val rasters = ShadowRasters.dragon ?: throw MarklessHostError("box-shadow is rastered by Dragon's translated painter, which this build does not link")
+		rasters.kept(shadow)?.let { return drawShadow(view, shadow, it) }
+		// The last shadow drawn stays until this one's raster lands.
+		shadowMoved(view, ShadowState.Rastering(shadow))
+		rasters.request(shadow) { layers -> if (shadows[view] == ShadowState.Rastering(shadow)) drawShadow(view, shadow, layers) }
+	}
+
+	private fun drawShadow(view: View, shadow: ShadowPaint, layers: ShadowLayers) {
+		val (outer, inset) = layers
+		val parent = view.parent as? MarklessBox
 		parent?.childShadow(view, outer)
 		(view as? MarklessBox)?.insetShadow = inset
-		shadowsDrawn[view] = shadow
+		shadowMoved(view, ShadowState.Drawn(shadow))
 		// The shadow reaches past its box: each box around it up to one that clips its overflow lets its children draw outside them.
 		var at: ViewParent? = parent
 		while (outer != null && at is MarklessBox && at.childClip == null) {
@@ -2055,6 +2066,21 @@ class MarklessHost(
 			around.clipChildren = false
 			at = around
 		}
+	}
+
+	/** The one place a box's shadow state changes: to a paint rastering, to a paint drawn, or to none. */
+	private fun shadowMoved(view: View, next: ShadowState?) {
+		val now = shadows[view]
+		if (next == null) {
+			shadows.remove(view)
+			return
+		}
+		// A paint already drawn, or already rastering, is never started again; a raster lands only on its own paint.
+		check(now != next) { "shadow of $view moved to the state it is in: $next" }
+		if (now is ShadowState.Rastering && next is ShadowState.Drawn && next.paint != now.paint) {
+			check(ShadowRasters.dragon?.kept(next.paint) != null) { "a raster of another paint landed on $view" }
+		}
+		shadows[view] = next
 	}
 
 	/** Shows a pre-composited opacity group's composite over its view, or takes it away. */
