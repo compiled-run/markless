@@ -57,3 +57,27 @@ describe('an app-wide shared()', () => {
 		]);
 	});
 });
+
+describe('a shared() read directly', () => {
+	it('gives the same screen as the call form', async () => {
+		const direct = SOURCE.replace('const countState = shared', 'const count      = shared').replaceAll(
+			'const count = countState();',
+			' '.repeat('const count = countState();'.length),
+		);
+		const view = async (source: string) =>
+			createNativeViewPayload(
+				await buildSemanticGraph({
+					filename: 'src/App.tsrx',
+					source,
+					nativeFacts: NATIVE_FACT_COLLECTORS,
+				}),
+				{ readSource: (file) => (file === 'src/App.tsrx' ? source : undefined) },
+			);
+		const [fromDirect, fromCall] = await Promise.all([view(direct), view(SOURCE)]);
+		expect(fromDirect.diagnostics).toEqual([]);
+		expect(fromDirect.payload!.cells.filter((cell) => cell.name === 'count.taps')).toHaveLength(1);
+		expect(JSON.stringify(fromDirect.payload)).toBe(
+			JSON.stringify(fromCall.payload).replaceAll('countState', 'count'),
+		);
+	});
+});
