@@ -188,7 +188,7 @@ export async function dragonStyleExport(
 				[
 					'--silent',
 					'--dir',
-					dir,
+					resolve(dir),
 					'run',
 					DRAGON_STYLE_SCRIPT,
 					'--',
