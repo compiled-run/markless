@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
 	bootEmulator,
 	buildAndroidShell,
 	installProofApk,
+	saveEmulatorEvidence,
 	settleEmulator,
 	stopEmulator,
 	type BootedEmulator,
@@ -56,6 +57,7 @@ failure there stops the run. \`host-tests\` runs only those.
   --platform ios|android run one platform only (CI runs iOS on macOS and Android on Linux); not a proof by itself
   --report <dir>         write <dir>/<platform>.json for each platform run
   --keep-devices         leave the devices this run booted running
+  --keep-failures <dir>  copy each failed rung's Maestro output (and the emulator's logs and state) to <dir>/<rung>-<platform>/
   --held-check           after each rung's flow, hold each of its expected.json "held" texts and check the pressed state shows
   --layout-check portrait[,landscape]
                          after each rung's flow, open every styled page again in each orientation and compare every box the
@@ -150,6 +152,7 @@ async function main(argv: string[]): Promise<number> {
 			platform: { type: 'string' },
 			report: { type: 'string' },
 			'keep-devices': { type: 'boolean', default: false },
+			'keep-failures': { type: 'string' },
 			'host-tests-simulator': { type: 'string' },
 			'layout-check': { type: 'string' },
 			'held-check': { type: 'boolean', default: false },
@@ -348,6 +351,12 @@ async function main(argv: string[]): Promise<number> {
 									},
 								};
 						}
+					}
+					if (outcome.failure && values['keep-failures']) {
+						const kept = join(values['keep-failures'], `${rung.name}-${platform}`);
+						const maestroOut = join(work, `${platform}-flow`, 'maestro');
+						if (existsSync(maestroOut)) cpSync(maestroOut, join(kept, 'maestro'), { recursive: true });
+						if (platform === 'android') await saveEmulatorEvidence(tools!, emulator!.serial, kept);
 					}
 					results.get(platform)!.push({ name: rung.name, ...outcome });
 					const timing = `install ${fixed(outcome.installSeconds)} s, flow ${fixed(outcome.flowSeconds)} s`;

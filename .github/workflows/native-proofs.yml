@@ -104,7 +104,7 @@ jobs:
                   MARKLESS_PROOF_SIMULATOR: iPhone 16
                   MARKLESS_DRAGON_DIR: ${{ github.workspace }}/dragon
               working-directory: packages/mobile
-              run: node src/harness/cli.ts --platform ios --report "$RUNNER_TEMP/proof-reports" $RUNGS
+              run: node src/harness/cli.ts --platform ios --report "$RUNNER_TEMP/proof-reports" --keep-failures "$RUNNER_TEMP/proof-failures" $RUNGS
             - name: Keep the passing iOS report under its inputs' key
               if: needs.ios-inputs.outputs.key != ''
               run: |
@@ -123,6 +123,7 @@ jobs:
                   path: |
                       ${{ runner.temp }}/proof-reports/ios.json
                       packages/mobile/proofs/*/screenshots/ios/
+                      ${{ runner.temp }}/proof-failures/
 
     android:
         runs-on: ubuntu-26.04
@@ -172,7 +173,7 @@ jobs:
               env:
                   MARKLESS_DRAGON_DIR: ${{ github.workspace }}/dragon
               working-directory: packages/mobile
-              run: node src/harness/cli.ts --platform android --report "$RUNNER_TEMP/proof-reports" $RUNGS
+              run: node src/harness/cli.ts --platform android --report "$RUNNER_TEMP/proof-reports" --keep-failures "$RUNNER_TEMP/proof-failures" $RUNGS
             - uses: actions/upload-artifact@v4
               if: always()
               with:
@@ -181,6 +182,7 @@ jobs:
                       ${{ runner.temp }}/proof-reports/android.json
                       packages/mobile/proofs/*/screenshots/android/
                       ~/.cache/markless-proof/logs/
+                      ${{ runner.temp }}/proof-failures/
 
     verdict:
         needs: [ios-inputs, ios, android]
