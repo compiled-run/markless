@@ -1,0 +1,44 @@
+import { expect, test } from 'vitest';
+import { compileTsrxModule } from '../src/index.ts';
+
+async function collectionDependencies(source: string) {
+	const result = await compileTsrxModule({ filename: 'src/Pane.tsrx', source, symbols: [] });
+	const repeat = result.semanticGraph.keyedRepeats[0]!;
+	return result.protocolState.computed
+		.find((computed) => computed.graphNodeId === repeat.collectionGraphNodeId)
+		?.dependencies?.map((dependency) => dependency.graphNodeId)
+		.sort();
+}
+
+test('a list keyed by an input reads it beside the async value its row components are handed', async () => {
+	expect(
+		await collectionDependencies(`
+import { computed, state } from '@markless/core';
+function Editor({ subject, doc }: { subject: string; doc: { body: string } }) @{
+	<p>{subject} {doc.body}</p>
+}
+export function Pane() @{
+	let docId = state('a');
+	const doc = computed(async () => ({ body: 'Body of ' + docId }));
+	<section>@try { <div>@for (const id of [docId]; key id) { <Editor subject={id} doc={doc} /> }</div> } @pending { <p>Loading</p> }</section>
+}
+`),
+	).toEqual(['computed:doc', 'state:docId']);
+});
+
+test('an async value the rows are handed that does not read the list input is not paired', async () => {
+	expect(
+		await collectionDependencies(`
+import { computed, state } from '@markless/core';
+function Card({ label, theme }: { label: string; theme: { tone: string } }) @{
+	<i>{label} {theme.tone}</i>
+}
+export function Pane() @{
+	let tag = state('x');
+	let mode = state('dark');
+	const theme = computed(async () => ({ tone: mode }));
+	<section>@try { <div>@for (const label of [tag]; key label) { <Card label={label} theme={theme} /> }</div> } @pending { <p>Loading</p> }</section>
+}
+`),
+	).toEqual(['state:tag']);
+});
