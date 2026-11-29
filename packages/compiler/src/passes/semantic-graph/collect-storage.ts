@@ -1,7 +1,7 @@
 import { asNodes, type AnyNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
-import { storageKeyStaticDiagnostic } from './diagnostics.ts';
+import { storageExtraArgumentDiagnostic, storageKeyStaticDiagnostic } from './diagnostics.ts';
 import type { WalkState } from './types.ts';
 
 // storage(fallback) derives the persistence key from the AUTHORED identifier
@@ -20,6 +20,12 @@ export function collectStorageBinding(input: {
 	readonly scope?: { readonly componentId?: string; readonly componentName?: string };
 }): void {
 	const args = asNodes(input.init.arguments);
+	if (args.length > 2) {
+		input.state.graph.diagnostics.push(
+			storageExtraArgumentDiagnostic({ argument: args[2]!, filename: input.state.filename }),
+		);
+		return;
+	}
 	const explicit = args.length >= 2;
 	// Derived keys are never null; an explicit non-literal key falls through to
 	// the static-key diagnostic below.

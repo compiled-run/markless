@@ -532,6 +532,11 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'A page built ahead of time is rendered with the starting value. For every spot that shows the saved value, Markless works out from your code what the spot shows for each value, and the page fills it in while it loads, before anything is painted. It can do that when the code uses the value as it is, compares it with fixed strings, or looks it up in a fixed object. It cannot when the code changes the value into something new (`mode.toUpperCase()`, a template string), passes it to a function, mixes it with another changing value, or builds a `@for` list from it. That spot shows the starting value until the page wakes and corrects it, a moment later.',
 		how: "Compare the value with fixed strings: `mode === 'night' ? 'NIGHT' : 'DAY'` instead of `mode.toUpperCase()`, or look it up: `({ night: 'Moon', day: 'Sun' })[mode]`. For rows that depend on the value, show them with `@if` arms. The page still works as written; only the first frame differs.",
 	},
+	MARKLESS_STORAGE_EXTRA_ARGUMENT: {
+		summary: 'storage() gets more than a key and a fallback.',
+		what: 'A `storage()` value takes a key and a fallback, or only a fallback. It has no options: it always follows your other open tabs of the site.',
+		how: "Remove the third argument, like `storage('theme', 'light')`.",
+	},
 	MARKLESS_CAPTURE_OPAQUE_PROP: {
 		summary: 'An event handler uses a prop whose value the browser cannot get back.',
 		what: 'An event handler runs in the browser after the page loads, so every prop it uses needs a value the build can hand it there: state, a constant, or a callback the parent passed. A received callback works anywhere, even straight on an element: `<button onClick={onPress}>` runs the callback this instance was given, with the event, and runs nothing if it was given none. The build stops when the prop is something else, like the result of a function call or a `let`, or when a handler calls a prop the parent never passes without `?.`.',
