@@ -134,6 +134,14 @@ payload (`markless/style.json` in the proof shells).
   refused by Dragon (the hosts draw no `html` or `body` box).
 - A node's `writes` is an index into its target's `writes`. Expanding every index gives back Dragon's per-page export
   exactly; a host may decode a route into the per-page `StyleExport` it already applies.
+- An ungrouped route's interaction states that lay out alike share one plan entry: each level's `planAssignments` names
+  an entry after the assignments' own, and `planNames` has one list per plan entry, not per state. A host lays a state out
+  as the entry its level names.
+- What a phone ships (`nativeAppStyleFiles`): one file per target. `markless/style.json` is the index: the fields above,
+  the target's `writes` and `nodes`, and each route as `{ "pattern", "file" }`. Each route's styles are in its own file
+  (`markless/styles/<k>.json`), the route entry above. The host reads the index at launch and a route's file the first
+  time a screen of that route opens, so it never holds the pages it has not opened. A route may still be written inline,
+  as the hosts' test fixtures are.
 
 ## 4. What the host does
 

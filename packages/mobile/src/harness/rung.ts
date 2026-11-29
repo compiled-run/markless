@@ -18,6 +18,7 @@ import { APP_SERVER_PORT, type LadderRung } from '../../proofs/ladder.ts';
 import {
 	appStyleFonts,
 	nativeAppStyle,
+	nativeAppStyleFiles,
 	nativeAppStyleSize,
 	readDragonStyleExport,
 	type DragonStyleExport,
@@ -42,6 +43,7 @@ import {
 	PROOF_PAYLOAD_PATH,
 	PROOF_PLATFORMS,
 	PROOF_STYLE_PATH,
+	PROOF_STYLE_ROUTES_FOLDER,
 	type ProofPlatform,
 } from './proof-app.ts';
 
@@ -397,7 +399,7 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 		join(dir, STYLE_SIZE),
 		`${JSON.stringify(nativeAppStyleSize(pages, style), null, '\t')}\n`,
 	);
-	return { bytes: new TextEncoder().encode(JSON.stringify(style)), fonts: appStyleFonts(pages) };
+	return { style, fonts: appStyleFonts(pages) };
 }
 
 /** A styled page whose scroll range Dragon cannot decide is a build error naming the file and the element. */
@@ -428,17 +430,17 @@ function styleFor(bytes: Uint8Array, platform: ProofPlatform, name: string): Uin
 }
 
 /**
- * The style file and every font face it names, checked against the face's `sha256:` id: a face `from` the input is a file of
- * the rung, relative to `dir`; any other is in the Dragon checkout.
+ * The style files and every font face they name, checked against the face's `sha256:` id: a face `from` the input is a file
+ * of the rung, relative to `dir`; any other is in the Dragon checkout.
  */
 function styleAssets(
-	bytes: Uint8Array,
+	files: ReadonlyArray<[string, Uint8Array]>,
 	fonts: ReadonlyArray<StyleFont>,
 	name: string,
 	dir: string,
 ): Array<[string, Uint8Array]> {
 	const dragon = dragonDir();
-	const assets: Array<[string, Uint8Array]> = [[PROOF_STYLE_PATH, bytes]];
+	const assets: Array<[string, Uint8Array]> = [...files];
 	for (const font of fonts) {
 		const file = resolve(font.from === 'input' ? dir : dragon, font.file);
 		if (!existsSync(file)) {
@@ -548,7 +550,7 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 						(JSON.parse(new TextDecoder().decode(style)) as StyleExportFonts).fonts ??
 						[];
 					for (const phone of PROOF_PLATFORMS)
-						assets[phone].push(...styleAssets(styleFor(style, phone, name), fonts, name, dir));
+						assets[phone].push(...styleAssets([[PROOF_STYLE_PATH, styleFor(style, phone, name)]], fonts, name, dir));
 				}
 			}
 		}
@@ -584,7 +586,12 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 				const style = await appStyle(dir, name, build.styleInputs);
 				for (const phone of PROOF_PLATFORMS)
 					assets[phone].push(
-						...styleAssets(styleFor(style.bytes, phone, name), style.fonts, name, dir),
+						...styleAssets(
+							nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER),
+							style.fonts,
+							name,
+							dir,
+						),
 					);
 			}
 		}

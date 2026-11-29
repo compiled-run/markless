@@ -465,6 +465,8 @@ public struct StyleExport: Sendable {
 	/// Per assignment: the Dragon ids of the inline boxes in the plan's layout tree, whose texts and boxes the export parents to
 	/// their block container (empty without a plan).
 	public var inlineBoxes: LazyList<Set<String>> = []
+	/// Per assignment, the plan entry it lays out as; interaction states that lay out alike share one (empty: each its own).
+	public var planEntries: [Int] = []
 	/// The slots `laidOut` takes values for, in the order it takes them; empty when no style follows a slot.
 	public var slots: [StyleSlot] = []
 	/// Each list whose rows the phone lays out: the box its rows hang from and the Dragon ids of one row's top boxes, in order.
@@ -556,8 +558,21 @@ public struct StyleExport: Sendable {
 		return slots
 	}
 
-	/// Reads an app's `markless.native-app-style/0` for one target: each styled route's styles, by route pattern.
+	/// Reads an app's `markless.native-app-style/0` whose routes are all in it, for one target: each styled route's styles.
 	public static func decodeApp(_ data: Data, target: String = "ios", backend: String = "uikit") throws -> [String: StyleExport] {
+		let app = try openApp(data, target: target, backend: backend) { file in
+			throw PayloadError(path: "style.routes", reason: "the app style names the file \(file), and none was given to read it")
+		}
+		var routes: [String: StyleExport] = [:]
+		for pattern in app.patterns { routes[pattern] = try app.route(pattern) }
+		return routes
+	}
+
+	/// An app style's index for one target: its write lists and nodes decoded once, and each route's styles decoded when a screen
+	/// of the route asks. A route the index names by `file` is read then with `read`, so the phone holds only the pages it opens.
+	public static func openApp(
+		_ data: Data, target: String = "ios", backend: String = "uikit", read: @escaping (String) throws -> Data
+	) throws -> AppStyle {
 		let root = try Reader(JSONValue.parse(data), at: "style")
 		let fields = try root.object(required: ["version", "units", "warnings", "fonts", "targets"], optional: ["systemFonts"])
 		let systemFaces = fields.has("systemFonts") ? try decodeSystemFonts(fields["systemFonts"], target: target) : [:]
@@ -581,37 +596,30 @@ public struct StyleExport: Sendable {
 			guard writes.indices.contains(index) else { throw node.fail("writes \(index) is not in the target's writes") }
 			return .object(entries.map { $0.0 == "writes" ? ("writes", writes[index]) : $0 })
 		}
-		let pool: [JSONValue] = targetFields.has("nodes") ? try targetFields["nodes"].array().map(withWrites) : []
-		var routes: [String: StyleExport] = [:]
+		// Each node of the target's pool decoded once; an assignment or state that names it by index shares it.
+		let pool: [StyleNode] = targetFields.has("nodes")
+			? try targetFields["nodes"].array().map { try decodeNode(try Reader(try withWrites($0), at: $0.path)) } : []
+		let listed = { (node: Reader) throws -> StyleNode in
+			guard case .number = node.value else { return try decodeNode(try Reader(try withWrites(node), at: node.path)) }
+			let index = Int(try node.number())
+			guard pool.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
+			return pool[index]
+		}
 		let raw = { (fields: Fields, key: String) throws -> (String, JSONValue) in (key, try fields[key].value) }
 		let expanded = { (reader: Reader, f: Fields, viewport: (String, JSONValue)) throws -> StyleExport in
-			let expandAssignment = { (assignment: Reader) throws -> JSONValue in
-				let a = try assignment.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"])
-				let nodes: [JSONValue] = try a["nodes"].array().map { node in
-					guard case .number = node.value else { return try withWrites(node) }
-					let index = Int(try node.number())
-					guard pool.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
-					return pool[index]
-				}
-				let body: [(String, JSONValue)] = a.has("bodyBackground") ? [("bodyBackground", try a["bodyBackground"].value)] : []
-				return .object([("values", try a["values"].value), ("nodes", .array(nodes)), ("canvas", try a["canvas"].value)] + body)
-			}
-			let assignments: [JSONValue] = try f["assignments"].array().map(expandAssignment)
+			let canvassed = { (assignment: Reader) throws in _ = try assignment.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"]) }
+			try f["assignments"].array().forEach(canvassed)
 			var page: [(String, JSONValue)] = [
 				try raw(targetFields, "backend"), viewport, try raw(targetFields, "dpr"),
-				try raw(f, "readiness"), try raw(f, "states"), try raw(f, "initial"), ("assignments", .array(assignments)), try raw(f, "next"),
+				try raw(f, "readiness"), try raw(f, "states"), try raw(f, "initial"), try raw(f, "assignments"), try raw(f, "next"),
 			]
 			if f.has("bands") { page.append(("bands", try f["bands"].value)) }
 			for key in ["plan", "planNames", "planRepeats", "anim"] where f.has(key) { page.append((key, try f[key].value)) }
 			if f.has("interaction") {
-				let levels: [JSONValue] = try f["interaction"].object(["levels"])["levels"].array().map { level in
-					guard case let .object(entries) = level.value else { throw level.fail("expected an object") }
-					let states = try level.field("states").array().map(expandAssignment)
-					return .object(entries.map { $0.0 == "states" ? ("states", .array(states)) : $0 })
-				}
-				page.append(("interaction", .object([("levels", .array(levels))])))
+				for level in try f["interaction"].object(["levels"])["levels"].array() { try level.field("states").array().forEach(canvassed) }
+				page.append(try raw(f, "interaction"))
 			}
-			return try decodeTarget(try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend)
+			return try decodeTarget(try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed)
 		}
 		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
 		let sheetStyles = { (sheets: Reader) throws -> [SheetStyle] in
@@ -627,38 +635,44 @@ public struct StyleExport: Sendable {
 				return SheetStyle(node: try s["node"].string(), heights: heights)
 			}
 		}
-		for route in try targetFields["routes"].array() {
+		let decodeRoute = { (route: Reader, pattern: String) throws -> StyleExport in
 			let f = try route.object(
 				required: ["pattern", "component", "compiler", "readiness", "states", "initial", "next", "assignments"],
 				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "slots", "anim", "interaction", "groups", "product"])
-			let pattern = try f["pattern"].string()
+			guard try f["pattern"].string() == pattern else { throw route.fail("holds the styles of \(try f["pattern"].string()), not \(pattern)") }
 			_ = (try f["component"].string(), try f["compiler"].string())
-			guard routes[pattern] == nil else { throw route.fail("route \(pattern) is listed twice") }
 			if f.has("groups") {
 				guard !f.has("slots") else { throw route.fail("\(pattern): a factored page has no slots yet") }
 				guard try targetFields["backend"].string() == backend else { throw PayloadError(path: chosen.path + ".backend", reason: "expected backend \(backend)") }
 				let viewport = try targetFields["viewport"].object(["width", "height"])
-				let listed = { (node: Reader) throws -> StyleNode in
-					guard case .number = node.value else { return try decodeNode(try Reader(try withWrites(node), at: node.path)) }
-					let index = Int(try node.number())
-					guard pool.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
-					return try decodeNode(try Reader(pool[index], at: node.path))
-				}
 				var style = try grouped(
 					f, fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()), dpr: try targetFields["dpr"].number(),
 					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed)
 				style.systemFaces = systemFaces
 				if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
-				routes[pattern] = style
-				continue
+				return style
 			}
 			var style = try expanded(route, f, try raw(targetFields, "viewport"))
 			style.systemFaces = systemFaces
 			if f.has("slots") { style.slots = try decodeSlots(f["slots"], plan: style.plan) }
 			if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
-			routes[pattern] = style
+			return style
 		}
-		return routes
+		var entries: [(pattern: String, route: () throws -> Reader)] = []
+		for listedAt in try targetFields["routes"].array() {
+			let pattern = try listedAt.field("pattern").string()
+			guard !entries.contains(where: { $0.pattern == pattern }) else { throw listedAt.fail("route \(pattern) is listed twice") }
+			if try listedAt.keys().contains("file") {
+				let file = try listedAt.object(["pattern", "file"])["file"].string()
+				entries.append((pattern, { try Reader(JSONValue.parse(try read(file)), at: file) }))
+			} else {
+				entries.append((pattern, { listedAt }))
+			}
+		}
+		return AppStyle(patterns: entries.map(\.pattern)) { pattern in
+			guard let entry = entries.first(where: { $0.pattern == pattern }) else { return nil }
+			return try decodeRoute(try entry.route(), pattern)
+		}
 	}
 
 	/// `systemFonts`: each system face with this target's face; an entry without this target, or a face of an unknown kind, is an error,
@@ -735,7 +749,8 @@ public struct StyleExport: Sendable {
 	}
 
 	private static func decodeTarget(
-		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil
+		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil,
+		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode
 	) throws -> StyleExport {
 		let targetFields = try chosen.object(
 			required: perState ? ["backend", "viewport", "dpr", "states", "initial", "assignments", "next"] : ["backend", "viewport", "dpr", "nodes"],
@@ -747,7 +762,7 @@ public struct StyleExport: Sendable {
 		}
 		let viewport = try targetFields["viewport"].object(["width", "height"])
 		let checkedNodes = { (reader: Reader) throws -> [StyleNode] in
-			let nodes = try reader.array().map(decodeNode)
+			let nodes = try reader.array().map(nodeOf)
 			var seen = Set<String>()
 			for node in nodes {
 				guard seen.insert(node.id).inserted else { throw PayloadError(path: reader.path, reason: "duplicate node \(node.id)") }
@@ -763,6 +778,8 @@ public struct StyleExport: Sendable {
 		var next: [[[Int]]] = [[]]
 		var pageScrolls: [ScrollOffsetRange?] = []
 		var interaction: [StyleInteractionLevel] = []
+		var planEntries: [Int] = []
+		var planEntryCount: Int?
 		if perState {
 			states = try targetFields["states"].array().map { state in
 				let f = try state.object(["key", "domain"])
@@ -798,7 +815,8 @@ public struct StyleExport: Sendable {
 			guard shapeIsRight, assignments.indices.contains(initial) else {
 				throw PayloadError(path: chosen.path, reason: "the next table and initial do not match the assignments and states")
 			}
-			// Each assignment's interaction states are entries after the assignments, in level then state order, as the plan's are.
+			// Each assignment's interaction states are entries after the assignments, in level then state order; each names its plan entry.
+			planEntries = Array(assignments.indices)
 			if targetFields.has("interaction") {
 				let reader = try targetFields["interaction"]
 				let levelReaders = try reader.object(["levels"])["levels"].array()
@@ -819,7 +837,12 @@ public struct StyleExport: Sendable {
 					}
 					if l.has("planAssignments") {
 						let planned = try l["planAssignments"].array().map { Int(try $0.number()) }
-						guard planned == entries else { throw level.fail("the states' plan assignments are not the entries after the assignments") }
+						guard planned.count == entries.count, planned.allSatisfy({ $0 >= levelReaders.count }) else {
+							throw level.fail("each state needs a plan entry after the assignments'")
+						}
+						planEntries += planned
+					} else {
+						planEntries += entries
 					}
 					return StyleInteractionLevel(tables: try l["tables"].value.jsonText, addresses: addresses, rows: rows, entries: entries)
 				}
@@ -840,7 +863,16 @@ public struct StyleExport: Sendable {
 				throw PayloadError(path: plan.path + ".version", reason: "this host reads \(dragonMarklessPlanVersion)")
 			}
 			style.plan = plan.value.jsonText
-			style.inlineBoxes = LazyList(try inlineBoxes(ofPlan: plan))
+			if try plan.keys().contains("assignments") {
+				let entryCount = try plan.field("assignments").array().count
+				planEntryCount = entryCount
+				if let missing = planEntries.first(where: { $0 >= entryCount }) {
+					throw PayloadError(path: plan.path + ".assignments", reason: "an assignment lays out as plan entry \(missing), which the plan does not have")
+				}
+			}
+			style.planEntries = planEntries
+			let inline = try inlineBoxes(ofPlan: plan)
+			style.inlineBoxes = LazyList(inline.isEmpty ? [] : planEntries.map { inline[$0] })
 		} else if let node = assignments.lazy.flatMap(\.nodes).first(where: \.drawsSelectArrow) {
 			throw PayloadError(
 				path: chosen.path, reason: "\(node.id) draws a drop-down arrow, whose geometry only Dragon's plan layout gives, and the export has no plan")
@@ -849,11 +881,13 @@ public struct StyleExport: Sendable {
 				path: chosen.path, reason: "\(node.id) draws a themed checkbox, whose marks only Dragon's plan layout gives, and the export has no plan")
 		}
 		if targetFields.has("planNames") {
-			let perAssignment = try targetFields["planNames"]
-			style.planNames = LazyList(try decodeNames(perAssignment))
-			guard style.planNames.count == assignments.count else {
-				throw perAssignment.fail("names \(style.planNames.count) assignments; the export has \(assignments.count)")
+			let perEntry = try targetFields["planNames"]
+			let names = try decodeNames(perEntry)
+			let entries = style.planEntries.isEmpty ? Array(assignments.indices) : style.planEntries
+			guard names.count == planEntryCount ?? assignments.count else {
+				throw perEntry.fail("names \(names.count) plan entries; the export has \(planEntryCount ?? assignments.count)")
 			}
+			style.planNames = LazyList(entries.map { names[$0] })
 		}
 		if targetFields.has("anim") {
 			guard style.plan != nil else { throw try targetFields["anim"].fail("animator tables need a layout plan") }
@@ -1161,10 +1195,11 @@ public struct StyleExport: Sendable {
 			// An interaction state's rows are its assignment's; laid out in the state, a row of that assignment takes the state's look
 			// (the host shows it on the touched copy only).
 			let shown = !planRepeats.isEmpty ? try rows?(assignmentOf(entry: k)) : nil
+			let planEntry = { (a: Int) in self.groupedPlan == nil && a < self.planEntries.count ? self.planEntries[a] : a }
 			let rowEntry = { (a: Int) in a == self.assignmentOf(entry: k) ? k : a }
 			// A factored page sends only the plan entries an entry is laid out from.
 			let planText = groupedPlan.map { "\($0.plan(ofEntry: k))\($0.line)" } ?? plan
-			var line = "{\"assignment\":\(groupedPlan == nil ? k : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":\(planText)\(slotLine)"
+			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":\(planText)\(slotLine)"
 			if let shown {
 				let lists = planRepeats.map { r -> JSONValue in
 					// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
@@ -1174,7 +1209,7 @@ public struct StyleExport: Sendable {
 						("parent", .string(r.parent)), ("template", .array(r.template.map { .string($0) })),
 						("rows", .array((parentShown ? shown[r.id] ?? [] : []).map { row in
 							.object([
-								("key", .string(row.key)), ("assignment", .number(Double(rowEntry(row.assignment)))),
+								("key", .string(row.key)), ("assignment", .number(Double(planEntry(rowEntry(row.assignment))))),
 								("texts", .array(row.texts.sorted { $0.key < $1.key }.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) })),
 							] + (slotted ? [("slots", hex(zip(slots, values).map { row.slots[$0.id] ?? $1 }))] : []))
 						})),

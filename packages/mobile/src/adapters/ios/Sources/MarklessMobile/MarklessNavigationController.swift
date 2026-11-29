@@ -9,24 +9,25 @@ import UIKit
 public final class MarklessNavigationController: UINavigationController {
 	private let app: NativeAppPayload
 	private let store: NativeStore
-	private let styles: [String: StyleExport]
+	private let styles: AppStyle?
 	private let fonts: [String: Data]
 	private let images: [String: NativeImageAsset]
 	private let device: NativeDevice
 
 	/// `path`: where the app opens; the stack holds every route above it (`/`, `/orders`, `/orders/42`).
-	/// `style`: the app's `markless.native-app-style/0`, each styled route's styles; `fonts`: the faces it names, by id.
-	public init(app: Data, style: Data? = nil, fonts: [String: Data] = [:], images: [String: NativeImageAsset] = [:], path: String? = nil, store: NativeStore = UserDefaultsStore(),
-		device: NativeDevice? = nil
+	/// `style`: the app's `markless.native-app-style/0` index; `styleFile` reads a route's styles file it names, when a screen of the
+	/// route opens. `fonts`: the faces it names, by id.
+	public init(app: Data, style: Data? = nil, styleFile: @escaping (String) throws -> Data = MarklessRoot.noStyleFile, fonts: [String: Data] = [:],
+		images: [String: NativeImageAsset] = [:], path: String? = nil, store: NativeStore = UserDefaultsStore(), device: NativeDevice? = nil
 	) throws {
 		let decoded = try NativeAppPayload.decode(app)
 		self.app = decoded
 		self.store = store
-		styles = try style.map { try StyleExport.decodeApp($0) } ?? [:]
+		styles = try style.map { try StyleExport.openApp($0, read: styleFile) }
 		self.fonts = fonts
 		self.images = images
 		self.device = device ?? PlatformDevice()
-		if let unknown = styles.keys.first(where: { pattern in !decoded.routes.contains { $0.pattern == pattern } }) {
+		if let unknown = styles?.patterns.first(where: { pattern in !decoded.routes.contains { $0.pattern == pattern } }) {
 			throw HostError("the app style has a route \(unknown) that the app does not")
 		}
 		super.init(nibName: nil, bundle: nil)
@@ -48,7 +49,7 @@ public final class MarklessNavigationController: UINavigationController {
 	private func screen(_ route: String, _ params: [NativeRouteParam], _ search: String = "") throws -> MarklessViewController {
 		guard let entry = app.routes.first(where: { $0.pattern == route }) else { throw HostError("no page for \(route)") }
 		let controller = try MarklessViewController(
-			page: entry.page, params: params, search: search, store: store, style: styles[route], fonts: fonts, images: images, device: device)
+			page: entry.page, params: params, search: search, store: store, style: try styles?.route(route), fonts: fonts, images: images, device: device)
 		controller.navigator = { [weak self] route, params, search, replace in
 			guard let self else { return }
 			let next = try self.screen(route, params, search)

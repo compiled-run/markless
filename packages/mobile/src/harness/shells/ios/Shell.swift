@@ -272,7 +272,8 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 				fonts[name.count == 64 && name.allSatisfy(\.isHexDigit) ? "sha256:" + name : name] = try Data(contentsOf: file)
 			}
 			return try MarklessRoot.controller(
-				payload: payload, style: style, fonts: fonts, images: NativeImageAsset.bundled(in: bundle), path: path, device: ProofDevice.shared)
+				payload: payload, style: style, styleFile: { try Data(contentsOf: bundle.appending(path: $0)) }, fonts: fonts,
+				images: NativeImageAsset.bundled(in: bundle), path: path, device: ProofDevice.shared)
 		} catch {
 			NSLog("markless-shell: %@", "\(error)")
 			let controller = UIViewController()

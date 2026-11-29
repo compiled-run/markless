@@ -600,7 +600,7 @@ private fun boxShadows(fixtures: File) {
 		val inset = ShadowPaint.of(short.byId.getValue("h3"), short, e.dpr)
 		check("an inset shadow is only inset", inset?.hasInset == true && inset.hasOuter == false) { "$inset" }
 		val rounded = ShadowPaint.of(short.byId.getValue("h4"), short, e.dpr)
-		check("a rounded shadow has its radii and spread", rounded?.box?.radii == List(8) { 14.0 } && rounded.shadows.single().spread == 3.0) { "$rounded" }
+		check("a rounded shadow has its radii and spread", rounded?.box?.radii == List(8) { false to 14.0 } && rounded.shadows.single().spread == 3.0) { "$rounded" }
 		check("a box without box-shadow has none", ShadowPaint.of(short.byId.getValue("h5"), short, e.dpr) == null) { "" }
 		val tall = e.assignments[1]
 		check("the shadow follows the box into another assignment", ShadowPaint.of(tall.byId.getValue("h4"), tall, e.dpr) != rounded) { "" }
@@ -1049,6 +1049,62 @@ private fun styleSlots() {
 	check("an export with slots needs a plan", unplanned != null && "no layout plan" in unplanned) { "$unplanned" }
 }
 
+/** Dragon's radius components (horizontal then vertical, top-left first) as Android's corners: (x, y) per corner, in device px. */
+private fun cornerRadii() {
+	val circle = StyleWrite.BorderRadius(List(8) { true to 50.0 }).cornerRadii(120.0, 120.0, 3.0)
+	check("border-radius: 50% on a square is a circle", circle == List(8) { 60.0 }) { "$circle" }
+	val ellipse = StyleWrite.BorderRadius(List(8) { true to 50.0 }).cornerRadii(120.0, 60.0, 3.0)
+	check("a percentage takes its corner's axis of the box", ellipse == List(4) { listOf(60.0, 30.0) }.flatten()) { "$ellipse" }
+	val pairs = StyleWrite.BorderRadius(listOf(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0).map { false to it }).cornerRadii(400.0, 400.0, 2.0)
+	check("each corner pairs its horizontal and vertical radius", pairs == listOf(2.0, 10.0, 4.0, 12.0, 6.0, 14.0, 8.0, 16.0)) { "$pairs" }
+	val shrunk = StyleWrite.BorderRadius(List(8) { true to 100.0 }).cornerRadii(120.0, 120.0, 3.0)
+	check("radii that would overlap shrink until they fit", shrunk == List(8) { 60.0 }) { "$shrunk" }
+	val decoded = StyleExport.decode("""{"schema":"dragon.native-style-export/1","targets":{"android":{"backend":"android-views","viewport":{"width":100,"height":100},"dpr":1,"states":[],"initial":0,"next":[[]],"assignments":[{"values":{},"nodes":[{"id":"h0","parent":null,"kind":"element","frame":{"x":0,"y":0,"width":40,"height":40},"borderWidths":{"top":0,"right":0,"bottom":0,"left":0},"writes":[{"kind":"border-radius","key":"dragonRadius.radiiPx","lengths":${List(8) { """{"percent":true,"value":50}""" }}}]}]}]}}}""".toByteArray())
+	val write = decoded.assignments[0].nodes[0].writes.single() as StyleWrite.BorderRadius
+	check("a percentage radius is read, not refused", write.radii == List(8) { true to 50.0 }) { "${write.radii}" }
+}
+
+/** The S55 rung's app style, built at a Dragon whose ungrouped export shares the plan entry of interaction states that lay out alike. */
+private fun sharedPlanEntries(fixtures: File) {
+	val bytes = File(fixtures, "s55-shared-plan-entries.native-app-style.json").readBytes()
+	val file = Json.parse(bytes).obj("fixture").getValue("targets").obj("targets").getValue("android").obj("android").getValue("routes").arr("routes")[0].obj("route")
+	val entries = file.getValue("plan").obj("plan").getValue("assignments").arr("assignments").map { it.text() }
+	val planned = file.getValue("interaction").obj("interaction").getValue("levels").arr("levels").flatMap { l -> l.obj("level").getValue("planAssignments").arr("planAssignments").map { it.num("entry").toInt() } }
+	check("the fixture's interaction states share a plan entry", planned.toSet().size < planned.size) { "$planned" }
+	val style = StyleExport.decodeApp(bytes).getValue("/")
+	val states = style.interaction.flatMap { it.entries }
+	check("each state's names are its plan entry's", style.planNames.size == style.assignments.size) { "${style.planNames.size} of ${style.assignments.size}" }
+	for ((s, k) in states.withIndex())
+		check("state $k is laid out as the plan entry its level names", style.plan!!.of(listOf(k)).contains("\"assignments\":[${entries[planned[s]]}]")) { style.plan!!.of(listOf(k)).takeLast(200) }
+	val own = String(bytes).replaceFirst("\"planAssignments\":[${planned[0]}", "\"planAssignments\":[0")
+	val refused = runCatching { StyleExport.decodeApp(own.toByteArray()) }.exceptionOrNull()?.message
+	check("a state naming an assignment's own plan entry is refused", refused != null && "plan entry after the assignments'" in refused) { "$refused" }
+}
+
+/** The same app style shipped as an index and one file per route: a route's file is read when its screen asks, once. */
+private fun routeFiles(fixtures: File) {
+	val bytes = File(fixtures, "s55-shared-plan-entries.native-app-style.json").readBytes()
+	val root = Json.parse(bytes) as Json.Obj
+	val android = root.fields.getValue("targets").obj("targets").getValue("android") as Json.Obj
+	val routes = android.fields.getValue("routes").arr("routes")
+	val files = routes.withIndex().associate { (k, r) -> "markless/styles/$k.json" to r.text().toByteArray() }
+	val index = Json.Obj(LinkedHashMap(root.fields).apply {
+		put("targets", Json.Obj(linkedMapOf("android" to Json.Obj(LinkedHashMap(android.fields).apply {
+			put("routes", Json.Arr(routes.withIndex().map { (k, r) -> Json.Obj(linkedMapOf("pattern" to r.obj("route").getValue("pattern"), "file" to Json.Str("markless/styles/$k.json"))) }))
+		}))))
+	}).text().toByteArray()
+	val read = ArrayList<String>()
+	val app = StyleExport.openApp(index) { read.add(it); files.getValue(it) }
+	check("the index lists every route", app.patterns == setOf("/", "/notes/[id]")) { "${app.patterns}" }
+	check("no route file is read at launch", read.isEmpty()) { "$read" }
+	val opened = app.route("/notes/[id]")
+	app.route("/notes/[id]")
+	check("a route's file is read once, when its screen asks", read == listOf("markless/styles/1.json")) { "$read" }
+	val whole = StyleExport.decodeApp(bytes).getValue("/notes/[id]")
+	check("a route read from its file is the route the whole file gives", opened?.assignments?.map { a -> a.nodes.map { it.id } } == whole.assignments.map { a -> a.nodes.map { it.id } } && opened?.planNames == whole.planNames) { "differs" }
+	check("a route the index lacks has no styles", app.route("/missing") == null) { "styled" }
+}
+
 /** The S21 rung's app style and payload as the harness builds them (proofs/s21-styled-rows, Dragon branch cw/markless-rows). */
 private fun rowStyles(fixtures: File) {
 	val style = StyleExport.decodeApp(File(fixtures, "s21-styled-rows.native-app-style.json").readBytes()).getValue("/")
@@ -1309,6 +1365,9 @@ fun main(args: Array<String>) {
 	textLines(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	systemFonts(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	sheetStyles(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	cornerRadii()
+	sharedPlanEntries(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	routeFiles(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	rowStyles(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	rowPressedStyles(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	runtimeImages(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))

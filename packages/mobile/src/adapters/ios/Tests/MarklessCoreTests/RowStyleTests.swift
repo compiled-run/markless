@@ -68,4 +68,13 @@ private func notes() throws -> (StyleExport, NativeViewPayload) {
 	#expect(nodes.first { $0.id == "h1@a" }?.frame != nil)
 	#expect(nodes.first { $0.id == "h1:text0@b" }?.frame != nil)
 	#expect(nodes.first { $0.id == "h1:text0@b" }?.text == "Milk")
+	// An assignment that lays out as a shared plan entry sends that entry, for the page and its rows, and copies its own nodes.
+	var shared = style
+	shared.planEntries = [5]
+	var sent: [String] = []
+	let relaid = try shared.laidOut(width: 100, height: 100, scale: 2, layout: { _ in answer }, rows: rows, rowsLayout: { line in sent.append(line); return answer })
+	let line = try Reader(JSONValue.parse(Data(try #require(sent.first).utf8)), at: "line")
+	#expect(Int(try line.field("assignment").number()) == 5)
+	#expect(try line.field("rows").array()[0].field("rows").array().map { Int(try $0.field("assignment").number()) } == [5, 5])
+	#expect(relaid.assignments[0].nodes.first { $0.id == "h1:text0@b" }?.text == "Milk")
 }
