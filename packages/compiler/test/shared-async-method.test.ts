@@ -85,3 +85,15 @@ export default function Page() @{
 	expect(call).toBeGreaterThan(-1);
 	expect(source.indexOf("value: 'done'")).toBeGreaterThan(source.indexOf("value: 'in'"));
 });
+
+test('an async method called on the definition directly, with no call to it, compiles the same way', async () => {
+	const { pageModule } = await compileApp(`import { accountState } from './account.tsrx';
+export default function Page() @{
+	<button onClick={() => accountState.signIn('bo')}>{accountState.status}</button>
+}
+`);
+	expect(errors(pageModule)).toEqual([]);
+	const source = handlerSource(pageModule);
+	expect(source).toContain('(async (name) => {');
+	for (const part of awaitedWrites) expect(source).toContain(part);
+});
