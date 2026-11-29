@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
 	nativeAppStyle,
+	nativeAppStyleFiles,
 	nativeAppStyleSize,
 	readDragonStyleExport,
 	type DragonStyleExport,
+	type NativeAppStyle,
 } from '../src/app-style.ts';
 
 const tag = [
@@ -271,4 +273,23 @@ test("a Dragon export file's interaction states read back with their nodes, shar
 	expect(() => readDragonStyleExport(new TextEncoder().encode(JSON.stringify(broken)))).toThrow(
 		"Links: the ios export's assignment 0 interaction state 0 names node 7, which interactionNodes has not",
 	);
+});
+
+test("a phone's app style is an index with the pools and one file per route, each holding that route's styles", () => {
+	const style = nativeAppStyle([
+		{ pattern: '/', exported: page('Shelf', 1) },
+		{ pattern: '/basil', exported: page('Basil', 2) },
+	]);
+	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles'));
+	const read = (path: string) => JSON.parse(new TextDecoder().decode(files.get(path)!)) as Record<string, unknown>;
+	const index = read('app/style.json') as unknown as NativeAppStyle;
+	const ios = index.targets.ios!;
+	expect([...files.keys()]).toEqual(['app/style.json', 'app/styles/0.json', 'app/styles/1.json']);
+	expect(ios.routes).toEqual([
+		{ pattern: '/', file: 'app/styles/0.json' },
+		{ pattern: '/basil', file: 'app/styles/1.json' },
+	]);
+	expect([ios.writes, ios.nodes, index.fonts]).toEqual([style.targets.ios!.writes, style.targets.ios!.nodes, style.fonts]);
+	expect([read('app/styles/0.json'), read('app/styles/1.json')]).toEqual(style.targets.ios!.routes);
+	expect(() => nativeAppStyleFiles(style, 'android', 'app/style.json', 'app/styles')).toThrow('the app style has no android target');
 });

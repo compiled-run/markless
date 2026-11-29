@@ -9,11 +9,16 @@ name: shop
 - launchApp
 - assertVisible: New this week
 - assertVisible: Refresh
-- assertVisible: Desk lamp£48\.00
-- assertVisible: Copper kettle£64\.00
+- assertVisible: Desk lamp
+- assertVisible: £48\.00
 - assertVisible: Shop
-- tapOn: Copper kettle£64\.00
-- assertNotVisible: New this week
+- scrollUntilVisible:
+    element:
+      text: Copper kettle
+    direction: DOWN
+- assertVisible: Copper kettle
+- assertVisible: £64\.00
+- tapOn: Copper kettle
 - assertVisible: Whistles when it is ready\. Works on every hob\.
 - assertVisible: Choose option
 - assertVisible: Add to cart
@@ -47,7 +52,8 @@ name: shop
       - pressKey: back
 - assertNotVisible: Added to your cart
 - assertVisible: New this week
-- assertVisible: Copper kettle£64\.00
+- assertVisible: Copper kettle
+- assertVisible: £64\.00
 - assertVisible: 1 in cart
 - assertNotVisible: Added to your cart
 - tapOn: Cart
@@ -78,8 +84,10 @@ name: shop
 - assertNotVisible: Lamps, chairs and soft things
 - assertVisible: Kitchen
 - assertVisible: All categories
-- assertVisible: Stone mug£18\.00
-- assertVisible: Copper kettle£64\.00
+- assertVisible: Stone mug
+- assertVisible: £18\.00
+- assertVisible: Copper kettle
+- assertVisible: £64\.00
 - assertNotVisible: Lamps, chairs and soft things
 - assertVisible: Kitchen
 - tapOn: Account

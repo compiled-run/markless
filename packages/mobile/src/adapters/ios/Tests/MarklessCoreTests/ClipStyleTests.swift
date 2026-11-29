@@ -34,7 +34,9 @@ private func resolved(_ edit: (String) -> String = { $0 }) throws -> StyleLayout
 }
 
 /// u18's export with the clipping span given solid borders (device px, top right bottom left), a radius (16 px) and side colours.
-private func bordered(_ widths: [Double], colors: [[String: Int]]? = nil, radius: Double = 16) throws -> StyleLayout {
+private func bordered(
+	_ widths: [Double], colors: [[String: Int]]? = nil, radius: Double = 16, percent: Bool = false, size: (width: Double, height: Double) = (300, 150)
+) throws -> StyleLayout {
 	try resolved { text in
 		var root = try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
 		var targets = root["targets"] as! [String: Any]
@@ -44,14 +46,14 @@ private func bordered(_ widths: [Double], colors: [[String: Int]]? = nil, radius
 			assignment["nodes"] = (assignment["nodes"] as! [[String: Any]]).map { node in
 				guard node["id"] as? String == "component-edge:0/h0" else { return node }
 				var node = node
-				node["frame"] = ["x": 42, "y": 197, "width": 300, "height": 150]
+				node["frame"] = ["x": 42, "y": 197, "width": size.width, "height": size.height]
 				node["borderWidths"] = ["top": widths[0], "right": widths[1], "bottom": widths[2], "left": widths[3]]
 				var writes = (node["writes"] as! [[String: Any]]).filter { $0["kind"] as? String != "clip-path-inset" }
 				for k in writes.indices {
 					if writes[k]["kind"] as? String == "border-styles" { writes[k]["styles"] = ["solid", "solid", "solid", "solid"] }
 					if writes[k]["kind"] as? String == "border-colors", let colors { writes[k]["colors"] = colors.map { $0.merging(["alpha": 255]) { a, _ in a } } }
 				}
-				writes.append(["kind": "border-radius", "lengths": Array(repeating: ["percent": false, "value": radius], count: 8), "key": "dragonRadius.radiiPx"])
+				writes.append(["kind": "border-radius", "lengths": Array(repeating: ["percent": percent, "value": radius], count: 8), "key": "dragonRadius.radiiPx"])
 				node["writes"] = writes
 				return node
 			}
@@ -74,6 +76,16 @@ private func bordered(_ widths: [Double], colors: [[String: Int]]? = nil, radius
 	#expect(uneven.childClip?.corners.allSatisfy { $0 == PaddingBox.Corner(x: 6, y: 14) } == true)
 	#expect(uneven.sides?.map(\.width) == [2, 10, 2, 10])
 	#expect(try resolved().styles["component-edge:0/h0"]?.childClip == nil)
+}
+
+@Test func aFiftyPercentRadiusOnASquareBoxIsACircle() throws {
+	let round = try #require(try bordered([0, 0, 0, 0], radius: 50, percent: true, size: (120, 120)).styles["component-edge:0/h0"])
+	let side = try #require(round.frame?.width)
+	#expect(round.cornerRadius == side / 2)
+}
+
+@Test func aPercentRadiusThatIsNotOneUniformRadiusIsRefusedByName() throws {
+	#expect(throws: (any Error).self) { try bordered([0, 0, 0, 0], radius: 50, percent: true, size: (300, 150)) }
 }
 
 @Test func aPillRadiusShrinksToHalfTheShorterSideAsCSSOverlappingCornersDo() throws {

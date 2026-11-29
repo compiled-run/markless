@@ -19,4 +19,13 @@ test("an APK carries Dragon's text shaper when its styles lay rows out, or a pag
 	expect(stylesShapeText(app(fixed, [{ id: 'repeat:0' }]))).toBe(true);
 	expect(stylesShapeText(app(fixed))).toBe(false);
 	expect(stylesShapeText(new Map([[PROOF_PAYLOAD_PATH, bytes(growing)]]))).toBe(false);
+	// A route whose styles are in their own file is read from it.
+	const split = (planRepeats: unknown[]) =>
+		new Map([
+			[PROOF_STYLE_PATH, bytes({ targets: { android: { routes: [{ pattern: '/', file: 'markless/styles/0.json' }] } } })],
+			['markless/styles/0.json', bytes({ pattern: '/', planRepeats })],
+			[PROOF_PAYLOAD_PATH, bytes(fixed)],
+		]);
+	expect(stylesShapeText(split([{ id: 'repeat:0' }]))).toBe(true);
+	expect(stylesShapeText(split([]))).toBe(false);
 });

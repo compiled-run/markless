@@ -387,6 +387,29 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 	};
 }
 
+/** A route of the index a phone reads at launch: its styles are in `file`, which the phone reads when it opens the route. */
+export type NativeAppStyleRouteFile = { readonly pattern: string; readonly file: string };
+
+/**
+ * One phone's app style as the files it ships: the index (`index`), with the target's write lists and nodes and each route
+ * naming its file, and each route's styles in its own file under `folder`, so a phone reads only the page it opens.
+ */
+export function nativeAppStyleFiles(
+	style: NativeAppStyle,
+	platform: string,
+	index: string,
+	folder: string,
+): Array<[string, Uint8Array]> {
+	const target = style.targets[platform] ?? fail(`the app style has no ${platform} target`);
+	const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+	const files = target.routes.map((route, k) => [`${folder}/${k}.json`, route] as const);
+	const routes: NativeAppStyleRouteFile[] = files.map(([file, route]) => ({ pattern: route.pattern, file }));
+	return [
+		[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
+		...files.map(([file, route]): [string, Uint8Array] => [file, encode(route)]),
+	];
+}
+
 /** The font an entry rebuilds: a Core Text cascade face is its PostScript name, whichever base and text found it. */
 function rebuilt(face: StyleSystemFont): string {
 	const inner = (face["ios"] as { readonly face?: { readonly kind?: unknown; readonly postScriptName?: unknown } } | undefined)?.face;

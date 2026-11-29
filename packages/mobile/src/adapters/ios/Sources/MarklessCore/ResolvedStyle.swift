@@ -661,11 +661,17 @@ extension StyleExport {
 			case let .borderStyles(styles): borderStyles = styles
 			case let .borderColors(colors): borderColors = colors
 			case let .borderRadius(lengths):
-				guard lengths.allSatisfy({ !$0.percent && $0.value == lengths[0].value }) else {
-					throw styleError("\(node.id): only one uniform pixel corner radius is implemented on iOS")
+				// Dragon's components are horizontal then vertical, top-left first; a percentage is of the box's width or height.
+				let resolved = lengths.enumerated().map { k, length -> Double in
+					guard length.percent else { return length.value }
+					guard let frame = style.frame else { return 0 }
+					return length.value / 100 * (k < 4 ? frame.width : frame.height)
+				}
+				guard resolved.allSatisfy({ $0 == resolved[0] }) else {
+					throw styleError("\(node.id): only one uniform corner radius is implemented on iOS")
 				}
 				// CSS shrinks radii that overlap until they fit; Core Animation draws no background at all past half the shorter side.
-				style.cornerRadius = style.frame.map { min(lengths[0].value, $0.width / 2, $0.height / 2) } ?? lengths[0].value
+				style.cornerRadius = style.frame.map { min(resolved[0], $0.width / 2, $0.height / 2) } ?? resolved[0]
 			case let .font(family, size): style.font = (family, size)
 			case let .textColor(color): style.textColor = color
 			case .syntheticBold: throw styleError("\(node.id): synthetic-bold is not implemented on iOS")
