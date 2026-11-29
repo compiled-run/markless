@@ -1435,11 +1435,19 @@ export function collectSplitSubtreeDiagnostics(state: WalkState): void {
 		for (const definitionId of child?.importerRootedWidgets ?? []) {
 			const definition = subtree.get(definitionId);
 			if (!definition) continue;
-			const parentUses = state.graph.sharedInstances.some(
-				(instance) =>
-					instance.definitionId === definitionId &&
-					instance.componentName === edge.parentComponentName,
-			);
+			const users = [
+				...new Set(
+					state.graph.sharedInstances.flatMap((instance) =>
+						instance.definitionId === definitionId && instance.componentName
+							? [instance.componentName]
+							: [],
+					),
+				),
+			];
+			// The parent is a part when it uses the value or another user renders it.
+			const parentUses =
+				users.includes(edge.parentComponentName) ||
+				rendersWithin(state.graph.componentEdges, users, edge.parentComponentName);
 			const key = `${edge.parentComponentName}\0${edge.childComponentName}\0${definitionId}`;
 			if (!parentUses || reported.has(key)) continue;
 			reported.add(key);
