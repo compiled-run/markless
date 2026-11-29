@@ -62,3 +62,28 @@ export function Pane() @{
 	});
 	expect(result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error').map((diagnostic) => diagnostic.code)).toEqual([]);
 });
+
+test('two pairings that would close a cycle between them are not both made', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Pane.tsrx',
+		source: `
+import { computed, state } from '@markless/core';
+function Card({ id, value }: { id: string; value: { text: string } }) @{
+	<p>{id} {value.text}</p>
+}
+export function Pane() @{
+	let docId = state('a');
+	const left = computed(() => [docId]);
+	const right = computed(() => [docId]);
+	const fromRight = computed(async () => ({ text: 'r ' + right[0] }));
+	const fromLeft = computed(async () => ({ text: 'l ' + left[0] }));
+	<section>@try { <div>
+		<ul>@for (const id of left; key id) { <Card id={id} value={fromRight} /> }</ul>
+		<ol>@for (const id of right; key id) { <Card id={id} value={fromLeft} /> }</ol>
+	</div> } @pending { <p>Loading</p> }</section>
+}
+`,
+		symbols: [],
+	});
+	expect(result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error').map((diagnostic) => diagnostic.code)).toEqual([]);
+});
