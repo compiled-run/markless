@@ -11,7 +11,7 @@ export type ElementHandle<T extends Element | readonly Element[] | undefined = E
 /**
  * - `'app'` (the default): one copy per request on the server and per document in the browser, kept across in-place navigation.
  * - `'container'`: one copy per rendered container.
- * - `'subtree'`: one copy for the component that calls it first and everything inside it.
+ * - `'subtree'`: one copy for the outermost component that uses it and everything inside it.
  */
 export type SharedScope = 'app' | 'container' | 'subtree';
 
@@ -100,8 +100,12 @@ export function element<T extends Element | Element[] | undefined = Element>(): 
 	return frameworkApi<ElementHandle<T>>('element');
 }
 
-export type SharedDefinition<T> = () => T;
+/**
+ * Read the value directly, `cart.items`; the `cart()` call form is still accepted while code moves to the direct form.
+ */
+export type SharedDefinition<T> = T & (() => T);
 
+/** A value one request, container or rendered widget shares across every component that reads it. */
 export function shared<T>(create: () => T, options?: SharedOptions): SharedDefinition<T> {
 	return frameworkApi<SharedDefinition<T>>('shared', create, options);
 }

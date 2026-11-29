@@ -922,6 +922,20 @@ inside one `.tsrx` module:
   repaint from one write. Server rendering seeds that node's value into every
   component that reads it, and a `computed()` declared in the factory is derived
   from those seeded nodes instead of from a render-body local.
+- **A definition is read by its own name, with no call.** `session.status` in a
+  component body, where `session` is the definition this module declares or a
+  named import of it (renamed or through a re-export), resolves exactly as
+  `const s = session(); s.status` does: the component resolves the instance, and
+  every read, write, method call and seed lowers to the same graph nodes. The
+  call form is still accepted. Three uses fail the compile: a component that
+  also declares its own binding of that name
+  (`MARKLESS_SHARED_REFERENCE_SHADOWED`), a read through a namespace import
+  (`MARKLESS_SHARED_NAMESPACE_REFERENCE`, which says to import the definition by
+  name), and a read outside every component body, at module scope, in a plain
+  function or in another definition's callback
+  (`MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT`). The runtime export of a
+  definition throws `MARKLESS_SHARED_CALL_UNCOMPILED` when a module the build did
+  not compile reads, writes or calls it.
 - **A returned `computed()` is named by its property.** The factory may declare
   the computed as a const and return it by name, or write `computed(...)` inline
   in the returned object literal. Both spell the same node,

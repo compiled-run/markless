@@ -13326,7 +13326,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 		severity: 'error',
 		description: 'A Markless build tooling error from @markless/bundler.',
 		printed: [
-			'MARKLESS_SHARED_CALL_UNCOMPILED: <name> — a shared definition can only be called from a compiled module; this call site was not compiled.',
+			'MARKLESS_SHARED_CALL_UNCOMPILED: <name> — a shared definition can only be read or called from a compiled component; this site was not compiled.',
 		],
 		structured: false,
 		sources: [
@@ -13625,6 +13625,87 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f0',
 				file: 'packages/compiler/src/passes/symbol-modules.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
+		code: 'MARKLESS_SHARED_NAMESPACE_REFERENCE',
+		title: 'A shared() value read through a namespace import',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: 'A shared() value read through a namespace import: a Markless build error.',
+		printed: [
+			'MARKLESS_SHARED_NAMESPACE_REFERENCE: `<path>` reads the shared() value "<definitionName>" through a namespace import, which this build does not lower yet.',
+			'A shared() value is lowered from the binding a component reads it through. Through a namespace object there is no such binding, so the read would reach no graph node.',
+			"Import it by name from the module that exports it, then read it directly: `import { <definitionName> } from '<that module>'` and `<definitionName>.<field>`.",
+			'https://markless.dev/errors/MARKLESS_SHARED_NAMESPACE_REFERENCE',
+		],
+		structured: true,
+		why: 'A shared() value is lowered from the binding a component reads it through. Through a namespace object there is no such binding, so the read would reach no graph node.',
+		suggestion:
+			"Import it by name from the module that exports it, then read it directly: `import { <definitionName> } from '<that module>'` and `<definitionName>.<field>`.",
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
+		code: 'MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT',
+		title: 'A shared() value is read outside a component',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: 'A shared() value is read outside a component: a Markless build error.',
+		printed: [
+			'MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT: A shared() value is read outside a component',
+			'A shared() value belongs to a request, a container or a rendered widget, and only a component body knows which one. Read anywhere else, the code would reach the value before any request made it.',
+			'Call it inside the callback: `const <name>Value = <name>()`.',
+			'https://markless.dev/errors/MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT',
+		],
+		structured: true,
+		why: 'A shared() value belongs to a request, a container or a rendered widget, and only a component body knows which one. Read anywhere else, the code would reach the value before any request made it.',
+		suggestion: 'Call it inside the callback: `const <name>Value = <name>()`.',
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
+		code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',
+		title: 'A shared() value is hidden by a local of the same name',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description:
+			'A shared() value is hidden by a local of the same name: a Markless build error.',
+		printed: [
+			'MARKLESS_SHARED_REFERENCE_SHADOWED: "<componentName>" reads the shared() value "<name>" and also declares its own "<name>".',
+			'Reads of a shared() value lower to its graph nodes by name inside the component, so a second binding with that name would be read as the shared value too.',
+			'Rename the local in "<componentName>", for example `<name>Draft`, so "<name>" names only the shared() value.',
+			'https://markless.dev/errors/MARKLESS_SHARED_REFERENCE_SHADOWED',
+		],
+		structured: true,
+		why: 'Reads of a shared() value lower to its graph nodes by name inside the component, so a second binding with that name would be read as the shared value too.',
+		suggestion:
+			'Rename the local in "<componentName>", for example `<name>Draft`, so "<name>" names only the shared() value.',
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+				url: 'https://github.com/compiled-run/markless/blob/main/packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 			},
 		],
 		moreSources: 0,

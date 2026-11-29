@@ -32,6 +32,9 @@ import {
 	invalidSharedScopeDiagnostic,
 	renamedSharedScopeDiagnostic,
 	sharedDefinitionCycleDiagnostic,
+	sharedNamespaceReferenceDiagnostic,
+	sharedReferenceOutsideComponentDiagnostic,
+	sharedReferenceShadowedDiagnostic,
 	sharedSeedUnresolvedValueDiagnostic,
 	unboundCallbackSlotDiagnostic,
 	unboundSharedCallDiagnostic,
@@ -214,6 +217,325 @@ export function collectSharedInstance(input: {
 		}
 		byStart.set(input.declaration.start, instance);
 	}
+}
+
+/**
+ * `trophies.won` in a component body, where `trophies` is a shared() definition
+ * this module declares or imports by name: the component resolves that instance
+ * under the definition's own binding, the record a call would have made.
+ */
+export function collectDirectSharedReferences(component: AnyNode, state: WalkState): void {
+	const componentName = state.currentComponentName;
+	if (!componentName) return;
+	const recorded = new Set<string>();
+	forEachDirectSharedReference(component, state, (reference) => {
+		const { name, target } = reference;
+		if (recorded.has(name)) return;
+		recorded.add(name);
+
+		const shadow = componentShadowOf(name, component, state.semantic());
+		if (shadow) {
+			state.graph.diagnostics.push(
+				sharedReferenceShadowedDiagnostic({
+					name,
+					componentName,
+					span: sourceSpan(shadow, state.filename),
+				}),
+			);
+			return;
+		}
+
+		if (target.published) adoptSharedDefinition(target.published, state);
+		const instance: SemanticSharedInstance = {
+			definitionId: target.definition.id,
+			definitionName: target.definition.name,
+			localName: name,
+			componentName,
+			source: name,
+			sourceSpan: sourceSpan(reference.node, state.filename),
+		};
+		state.graph.sharedInstances.push(instance);
+		if (reference.declarationStart !== undefined) {
+			let byStart = sharedInstancesByDeclarationStart.get(state);
+			if (!byStart) {
+				byStart = new Map();
+				sharedInstancesByDeclarationStart.set(state, byStart);
+			}
+			byStart.set(reference.declarationStart, instance);
+		}
+	});
+}
+
+/**
+ * A direct read of a shared() value outside every component body: module
+ * scope, a plain function, or another definition's callback. Nothing resolves
+ * an instance there, so the emitted code would read the uncompiled export.
+ */
+export function collectDirectSharedReferencesOutsideComponents(
+	statements: ReadonlyArray<AnyNode>,
+	state: WalkState,
+): void {
+	for (const statement of statements) {
+		if (statement.type === 'ImportDeclaration' || getComponentFunction(statement)) continue;
+		if (statement.type === 'ExportNamedDeclaration' && !statement.declaration) continue;
+		if (
+			statement.type === 'ExportDefaultDeclaration' &&
+			(statement.declaration as AnyNode | undefined)?.type === 'Identifier'
+		)
+			continue;
+		const factoryOf = sharedFactoryOwner(statement, state);
+		forEachDirectSharedReference(statement, state, (reference) => {
+			const owner = factoryOf(reference.node);
+			state.graph.diagnostics.push(
+				sharedReferenceOutsideComponentDiagnostic({
+					name: reference.name,
+					definitionName: reference.target.definition.name,
+					...(owner ? { factoryName: owner } : {}),
+					span: sourceSpan(reference.node, state.filename),
+				}),
+			);
+		});
+	}
+}
+
+// The definition whose callback holds a node of this statement, if any.
+function sharedFactoryOwner(
+	statement: AnyNode,
+	state: WalkState,
+): (node: AnyNode) => string | null {
+	const declaration = moduleScopeVariableDeclaration(statement);
+	const factories = asNodes(declaration?.declarations).flatMap((declarator) => {
+		const init = declarator.init as AnyNode | undefined;
+		const name = getIdentifierName(declarator.id as AnyNode | undefined);
+		if (!name || getFrameworkApiForCall(init, state.frameworkApiImports) !== 'shared') return [];
+		return [{ name, start: init!.start ?? -1, end: init!.end ?? -1 }];
+	});
+	return (node) =>
+		factories.find(
+			(factory) =>
+				typeof node.start === 'number' && node.start >= factory.start && node.start < factory.end,
+		)?.name ?? null;
+}
+
+// Own definitions, and imports whose module publishes at least one definition.
+const candidateNamesByState = new WeakMap<WalkState, ReadonlySet<string>>();
+
+function directSharedCandidateNames(state: WalkState): ReadonlySet<string> {
+	const cached = candidateNamesByState.get(state);
+	if (cached) return cached;
+	const names = new Set<string>();
+	for (const definition of state.graph.sharedDefinitions)
+		if (definition.id === sharedDefinitionId(state.moduleId, definition.exportedName))
+			names.add(definition.name);
+	for (const moduleImport of state.graph.moduleImports) {
+		if (moduleImport.typeOnly) continue;
+		const publishes = reachableSharedExportPaths({
+			moduleInterface: interfaceForSource(moduleImport.source, state),
+			state,
+			prefix: [],
+			seen: new Set(),
+		});
+		if (publishes.length > 0) names.add(moduleImport.localName);
+	}
+	candidateNamesByState.set(state, names);
+	return names;
+}
+
+type DirectSharedReference = {
+	readonly node: AnyNode;
+	readonly name: string;
+	readonly declarationStart?: number;
+	readonly target: Extract<DirectSharedTarget, { kind: 'binding' }>;
+};
+
+// Every read of a shared() definition's binding under `root` that is not a call
+// of it; a read through a namespace import is refused here, once per path.
+function forEachDirectSharedReference(
+	root: AnyNode,
+	state: WalkState,
+	visit: (reference: DirectSharedReference) => void,
+): void {
+	const candidates = directSharedCandidateNames(state);
+	if (candidates.size === 0) return;
+	const semantic = state.semantic();
+	const refused = new Set<string>();
+	const parents = new WeakMap<AnyNode, AnyNode | null>();
+	parentsByState.set(state, parents);
+
+	visitWithParent(
+		root,
+		null,
+		(node, parent) => {
+			if (node.type !== 'Identifier' || typeof node.start !== 'number') return;
+			if (!candidates.has(node.name as string)) return;
+			const symbolId = resolvedSymbolAt(semantic, node.start);
+			if (symbolId === null) return;
+			const binding = semantic.bindings[symbolId]!;
+			if (binding.scope.kind !== 'module') return;
+			if (parent?.type === 'CallExpression' && parent.callee === node) return;
+
+			const target = directSharedTarget(binding.name, node, parent, state);
+			if (!target) return;
+			if (target.kind === 'namespace') {
+				if (refused.has(target.path)) return;
+				refused.add(target.path);
+				state.graph.diagnostics.push(
+					sharedNamespaceReferenceDiagnostic({
+						path: target.path,
+						definitionName: target.definition.name,
+						span: sourceSpan(node, state.filename),
+					}),
+				);
+				return;
+			}
+			const declarationStart = binding.declarations[0]?.start;
+			visit({
+				node,
+				name: binding.name,
+				...(typeof declarationStart === 'number' ? { declarationStart } : {}),
+				target,
+			});
+		},
+		parents,
+	);
+}
+
+type DirectSharedTarget =
+	| {
+			readonly kind: 'binding';
+			readonly definition: SemanticSharedDefinition;
+			readonly published?: ModuleGraphInterfaceSharedDefinition;
+	  }
+	| {
+			readonly kind: 'namespace';
+			readonly path: string;
+			readonly definition: SemanticSharedDefinition;
+	  };
+
+function directSharedTarget(
+	name: string,
+	node: AnyNode,
+	parent: AnyNode | null,
+	state: WalkState,
+): DirectSharedTarget | null {
+	const own = state.graph.sharedDefinitions.find(
+		(definition) =>
+			definition.name === name &&
+			definition.id === sharedDefinitionId(state.moduleId, definition.exportedName),
+	);
+	if (own) return { kind: 'binding', definition: own };
+
+	const moduleImport = state.graph.moduleImports.find(
+		(item) => item.localName === name && !item.typeOnly,
+	);
+	if (!moduleImport) return null;
+	const moduleInterface = interfaceForSource(moduleImport.source, state);
+
+	if (moduleImport.kind !== 'namespace') {
+		const published = resolvePublishedSharedDefinition({
+			moduleInterface,
+			exportPath: importExportPath(moduleImport, []),
+			state,
+			seen: new Set(),
+		});
+		return published
+			? { kind: 'binding', definition: published.definition, published }
+			: null;
+	}
+
+	// `fam.state.value`: the first member prefix that names a published
+	// definition; a prefix that is then called is the call form.
+	const members: string[] = [];
+	let current: AnyNode = node;
+	let outer: AnyNode | null = parent;
+	while (
+		outer?.type === 'MemberExpression' &&
+		outer.object === current &&
+		outer.computed !== true
+	) {
+		const property = getIdentifierName(outer.property as AnyNode | undefined);
+		if (!property) break;
+		members.push(property);
+		const published = resolvePublishedSharedDefinition({
+			moduleInterface,
+			exportPath: importExportPath(moduleImport, members),
+			state,
+			seen: new Set(),
+		});
+		if (published) {
+			const grand = parentOf(outer, state);
+			if (grand?.type === 'CallExpression' && grand.callee === outer) return null;
+			return {
+				kind: 'namespace',
+				path: [name, ...members].join('.'),
+				definition: published.definition,
+			};
+		}
+		current = outer;
+		outer = parentOf(outer, state);
+	}
+	return null;
+}
+
+const parentsByState = new WeakMap<WalkState, WeakMap<AnyNode, AnyNode | null>>();
+
+function parentOf(node: AnyNode, state: WalkState): AnyNode | null {
+	return parentsByState.get(state)?.get(node) ?? null;
+}
+
+function visitWithParent(
+	node: AnyNode,
+	parent: AnyNode | null,
+	visit: (node: AnyNode, parent: AnyNode | null) => void,
+	parents?: WeakMap<AnyNode, AnyNode | null>,
+): void {
+	parents?.set(node, parent);
+	visit(node, parent);
+	for (const key in node) {
+		if (nonChildKeys.has(key)) continue;
+		const value = node[key];
+		if (Array.isArray(value)) {
+			for (const item of value)
+				if (isAstNode(item)) visitWithParent(item, node, visit, parents);
+		} else if (isAstNode(value)) visitWithParent(value, node, visit, parents);
+	}
+}
+
+// Unlike `childNodes`, element attributes and binding patterns are walked: a
+// reference can sit in either.
+const nonChildKeys = new Set([
+	'comments',
+	'leadingComments',
+	'loc',
+	'metadata',
+	'parent',
+	'range',
+	'trailingComments',
+]);
+
+function isAstNode(value: unknown): value is AnyNode {
+	return typeof value === 'object' && value !== null && typeof (value as AnyNode).type === 'string';
+}
+
+// A binding of the same name declared inside the component: name-keyed lowering
+// could not tell its reads from the definition's.
+function componentShadowOf(
+	name: string,
+	component: AnyNode,
+	semantic: ReturnType<WalkState['semantic']>,
+): AnyNode | null {
+	if (typeof component.start !== 'number' || typeof component.end !== 'number') return null;
+	for (const binding of semantic.bindings) {
+		if (binding.name !== name || binding.scope.kind === 'module') continue;
+		const declaration = binding.declarations[0] as AnyNode | undefined;
+		if (
+			typeof declaration?.start === 'number' &&
+			declaration.start >= component.start &&
+			declaration.start < component.end
+		)
+			return declaration;
+	}
+	return null;
 }
 
 /**
@@ -434,7 +756,9 @@ function interfaceForSource(
 
 	const tail = source.replace(/^(?:\.\.?\/)+/, '');
 	const candidates = Object.values(state.importedModuleInterfaces).filter(
-		(candidate) => candidate.filename === tail || candidate.filename.endsWith(`/${tail}`),
+		(candidate) =>
+			candidate !== undefined &&
+			(candidate.filename === tail || candidate.filename.endsWith(`/${tail}`)),
 	);
 	return candidates.length === 1 ? candidates[0] : undefined;
 }

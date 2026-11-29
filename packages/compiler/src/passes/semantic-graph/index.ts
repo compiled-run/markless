@@ -70,6 +70,8 @@ import {
 import { collectModuleScopeGraphCreation } from './collect-module-scope.ts';
 import { bareArmInterpolationDiagnostic, submoduleUnsupportedDiagnostic } from './diagnostics.ts';
 import {
+	collectDirectSharedReferences,
+	collectDirectSharedReferencesOutsideComponents,
 	collectSharedDefinitionDependencies,
 	collectImplicitFamilyScopeDiagnostics,
 	collectSharedCallbackBindings,
@@ -219,6 +221,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		);
 		prepareComponentLocalBindings(componentFunction.node.body as AnyNode, state);
 		collectComponentProps(componentFunction.node, state);
+		collectDirectSharedReferences(componentFunction.node, state);
 		walk(componentFunction.node.body as AnyNode, state);
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
@@ -234,6 +237,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.currentStyleScopeClass = previousStyleScopeClass;
 	}
 
+	collectDirectSharedReferencesOutsideComponents(statements, state);
 	collectSharedCallbackBindings(state);
 	relayWidgetCallbackProps({
 		componentEdges: graph.componentEdges,

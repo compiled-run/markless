@@ -1292,6 +1292,94 @@ export function unboundSharedCallDiagnostic(input: {
 	};
 }
 
+export function sharedReferenceShadowedDiagnostic(input: {
+	readonly name: string;
+	readonly componentName: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return {
+		code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A shared() value is hidden by a local of the same name',
+		message: `"${input.componentName}" reads the shared() value "${input.name}" and also declares its own "${input.name}".`,
+		why: 'Reads of a shared() value lower to its graph nodes by name inside the component, so a second binding with that name would be read as the shared value too.',
+		primarySpan: input.span,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.name,
+		suggestions: [
+			{
+				message: `Rename the local in "${input.componentName}", for example \`${input.name}Draft\`, so "${input.name}" names only the shared() value.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_REFERENCE_SHADOWED',
+	};
+}
+
+export function sharedReferenceOutsideComponentDiagnostic(input: {
+	readonly name: string;
+	readonly definitionName: string;
+	readonly factoryName?: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	const message = input.factoryName
+		? `"${input.name}" is read directly inside the shared() callback of "${input.factoryName}". A callback reaches another definition only through a call.`
+		: `"${input.name}" is read outside every component, where no shared() value of "${input.definitionName}" exists.`;
+	return {
+		code: 'MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A shared() value is read outside a component',
+		message,
+		why: 'A shared() value belongs to a request, a container or a rendered widget, and only a component body knows which one. Read anywhere else, the code would reach the value before any request made it.',
+		primarySpan: input.span,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.name,
+		suggestions: input.factoryName
+			? [
+					{
+						message: `Call it inside the callback: \`const ${input.name}Value = ${input.name}()\`.`,
+					},
+				]
+			: [
+					{
+						message: `Read "${input.name}" in the component that shows it, and pass what a helper needs as an argument: \`label(${input.name}.name)\`.`,
+					},
+				],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT',
+	};
+}
+
+export function sharedNamespaceReferenceDiagnostic(input: {
+	readonly path: string;
+	readonly definitionName: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return {
+		code: 'MARKLESS_SHARED_NAMESPACE_REFERENCE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A shared() value read through a namespace import',
+		message: `\`${input.path}\` reads the shared() value "${input.definitionName}" through a namespace import, which this build does not lower yet.`,
+		why: 'A shared() value is lowered from the binding a component reads it through. Through a namespace object there is no such binding, so the read would reach no graph node.',
+		primarySpan: input.span,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.path,
+		suggestions: [
+			{
+				message: `Import it by name from the module that exports it, then read it directly: \`import { ${input.definitionName} } from '<that module>'\` and \`${input.definitionName}.<field>\`.`,
+			},
+			{
+				message: `Or keep the call form for now: \`const ${input.definitionName}Value = ${input.path}()\`.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_NAMESPACE_REFERENCE',
+	};
+}
+
 // A shared() node id is a wire key spelled from the authored declaration name,
 // so a returned cell set with no name has nothing to spell.
 export function unnamedSharedReturnDiagnostic(input: {
