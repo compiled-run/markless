@@ -1067,6 +1067,13 @@ test('buildSemanticGraph records same-module shared definition dependencies', as
 			},
 		},
 	]);
+	expect(graph.composedSharedInstances).toEqual([
+		expect.objectContaining({
+			definitionId: 'shared:src/cart.tsrx#session',
+			localName: 's',
+			composedBy: 'shared:src/cart.tsrx#cart',
+		}),
+	]);
 	expect(graph.diagnostics).toEqual([]);
 });
 

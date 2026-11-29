@@ -1,5 +1,6 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import type {
+	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
 	BoundSymbolResolverInput,
 	BoundSymbolResolverRow,
@@ -704,12 +705,36 @@ function inlineSharedMethodCalls(
 
 	const spans: SourceSpan[] = [];
 	const foreignBodies: ForeignInlinedBody[] = [];
+	const emitted = inlineInstanceMethodCalls(
+		source,
+		semanticGraph.sharedInstances,
+		{ semanticGraph, semanticsReader, spans, foreignBodies },
+		[],
+	);
+	return { source: emitted.source, spans, foreignBodies };
+}
+
+type MethodInlineContext = {
+	readonly semanticGraph: SymbolResolverInput['semanticGraph'];
+	readonly semanticsReader: SymbolSourceSemanticsReader;
+	readonly spans: SourceSpan[];
+	readonly foreignBodies: ForeignInlinedBody[];
+};
+
+function inlineInstanceMethodCalls(
+	source: string,
+	instances: ReadonlyArray<SemanticSharedInstance>,
+	context: MethodInlineContext,
+	composing: ReadonlyArray<string>,
+): { readonly source: string; readonly awaits: boolean } {
+	const { semanticGraph, semanticsReader, spans, foreignBodies } = context;
 	let emitted = source;
-	for (const instance of semanticGraph.sharedInstances) {
+	let awaits = false;
+	for (const instance of instances) {
 		const definition = semanticGraph.sharedDefinitions.find(
 			(item) => item.id === instance.definitionId,
 		);
-		if (!definition) continue;
+		if (!definition || composing.includes(definition.id)) continue;
 		for (const property of definition.returnProperties ?? []) {
 			if (property.kind !== 'method' || !property.source) continue;
 			const callee = `${instance.localName}.${property.name}`;
@@ -718,12 +743,31 @@ function inlineSharedMethodCalls(
 			if (method === null) continue;
 			// A method that dispatches to a consumer callback awaits that dispatch,
 			// so the inlined body has to be an async context.
-			const dispatches = semanticGraph.sharedCallbackInvocations.some(
+			const ownDispatch = semanticGraph.sharedCallbackInvocations.some(
 				(invocation) =>
 					invocation.definitionId === definition.id &&
 					method.body.includes(invocation.calleeSource),
 			);
-			const arrow = `(${dispatches || property.async ? 'async ' : ''}(${method.parameters}) => {${method.body}})`;
+			// A call on an instance this definition's factory composes is inlined inside the copy, from that instance,
+			// unless the copy binds that name itself (a parameter or local shadows it).
+			const body = `(${method.parameters}) => {${method.body}}`;
+			const copied = semanticsReader.read(body);
+			const inner = inlineInstanceMethodCalls(
+				`(${body})`,
+				(semanticGraph.composedSharedInstances ?? []).filter(
+					(composed) =>
+						composed.composedBy === definition.id &&
+						!copied.analysisFailed &&
+						copied.freeNames.has(composed.localName),
+				),
+				context,
+				[...composing, definition.id],
+			);
+			// A composed method that awaits a dispatch already made this copy async; it waits for it too.
+			const dispatches = ownDispatch || inner.awaits;
+			// An async method is an async copy, awaited only when it dispatches.
+			const arrow =
+				(ownDispatch || property.async) && !inner.awaits ? `(async ${inner.source.slice(1)}` : inner.source;
 			// The dispatching body is awaited where the authored call stood, so the
 			// statements the author wrote after it still run after it. Left
 			// unawaited, the call is fire-and-forget: the rest of the handler races
@@ -743,6 +787,7 @@ function inlineSharedMethodCalls(
 			// authored calls stand and fail the compile as unresolved references.
 			if (replaced === emitted) continue;
 			emitted = replaced;
+			if (dispatches) awaits = true;
 			if (property.sourceSpan) spans.push(property.sourceSpan);
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
@@ -761,8 +806,7 @@ function inlineSharedMethodCalls(
 			}
 		}
 	}
-
-	return { source: emitted, spans, foreignBodies };
+	return { source: emitted, awaits };
 }
 
 /** One shared() method body spliced in from a file other than the compiled one. */

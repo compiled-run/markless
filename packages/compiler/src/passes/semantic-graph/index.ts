@@ -324,16 +324,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	// Shared definitions publish here rather than with the rest of the interface:
 	// a definition's returned properties and the factory nodes they name are
 	// collected after that point, and a consumer adopts exactly those.
-	const sharedDefinitions = moduleInterfaceSharedDefinitions({
-		statements,
-		moduleId,
-		sharedDefinitions: graph.sharedDefinitions,
-		sharedInstances: graph.sharedInstances,
-		graphBindings: graph.graphBindings,
-		aliases: graph.aliases,
-		stateReads: graph.stateReads,
-		stateWrites: graph.stateWrites,
-	});
+	const sharedDefinitions = moduleInterfaceSharedDefinitions({ statements, moduleId, graph });
 	// Answered here, where this module's chunks and its own imported interfaces
 	// are both in hand; an importer has neither.
 	const constructReachInput = {
