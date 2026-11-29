@@ -262,6 +262,7 @@ export type AsyncPlaneSlot = {
 		readonly apply: typeof apply;
 		readonly afterRange: typeof afterRange;
 	};
+	chain?: typeof import('./chain-shown.ts').keepChainMatched;
 };
 
 // Busy marks: the per-element marks load with the first refresh over shown content.

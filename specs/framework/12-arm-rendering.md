@@ -412,6 +412,22 @@ across all three cases:
   or not; a nested boundary's failure is handled by that boundary and never
   reaches an outer `@catch`, because the outer boundary does not read the
   inner one's async values.
+  A block decides its status across every async value it reads: one async
+  value never stands for the block alone, because a value below a failed link
+  keeps its last answer. A chain the block shows (2026-11-29, async-dx Errors
+  UC13: one async value fetched from another the same block shows) stays
+  matched on a failed link. While the chain refreshes, each link shows its own
+  answer as it lands and stays marked until then. When a link fails, `@catch`
+  opens after the kept content, and every link above the failed one that
+  landed a new answer shows again the answer it had when the block last
+  showed every link settled, so no new answer sits beside an old one from the
+  same chain. The new answers show once the failed link is asked again (a
+  reset or a new key). Not covered: a sync computed or template expression
+  over a link and a keyed list of a link's rows (only a text or attribute
+  binding that reads the link itself is matched), two
+  values in one block that share a key input without one reading the other,
+  the same link shown in another block, and a block inside an MDX page's
+  island (its route installs the async planes from the state alone).
 - Reset: `@catch (error, reset)` binds `reset` to a function an event handler
   in that arm may name or call (`onClick={reset}`, `() => reset()`). The
   compiler lowers it to a call that retries the boundary's async reads with

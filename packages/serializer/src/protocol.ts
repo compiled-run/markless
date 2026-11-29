@@ -948,6 +948,8 @@ export type ProtocolViewPayload = {
 		 * Absent when no sync computed sits between a binding and an async read.
 		 */
 		readonly asyncSources?: Readonly<Record<string, ReadonlyArray<string>>>;
+		/** Set when one async read is fetched from another this boundary reads: a chain the block keeps matched after a failed link. */
+		readonly showsChain?: true;
 		/** As on a branch: the part instance that authored this boundary and where its live props now live, for the arm its own module re-renders on settle. */
 		readonly composedInstancePath?: string;
 		readonly composedGraphProps?: ReadonlyArray<ProtocolComposedGraphProp>;
