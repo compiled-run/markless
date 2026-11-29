@@ -23,7 +23,13 @@ import {
 } from '../link-driver.ts';
 import { isReExportOnlySource } from '../build/undemanded-runtime.ts';
 import { yieldToEventLoop } from '../event-loop.ts';
-import { MARKLESS_VIRTUAL_PREFIX, throwIfLinkPending, transformTsrxModule } from '../transform.ts';
+import {
+	MARKLESS_VIRTUAL_PREFIX,
+	throwIfBlocked,
+	throwIfLinkPending,
+	transformTsrxModule,
+} from '../transform.ts';
+import { collectScriptSharedDefinitionDiagnostics } from '@markless/compiler';
 import type {
 	MarklessEnvironment,
 	TransformTsrxModuleInput,
@@ -155,6 +161,16 @@ function reportCompilerWarnings(request: TransformRequest, transformed: Transfor
 
 // Non-TSRX modules never compile, but the client build still accounts and hooks
 // them for the execution log.
+const APP_SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+
+// shared() is compiled only in .tsrx, so an app script module that defines one fails here by name.
+function refuseScriptSharedDefinitions(code: string, id: string): void {
+	if (id.startsWith('\0') || id.includes('/node_modules/')) return;
+	const filename = pathname(id);
+	if (!APP_SCRIPT_FILE.test(filename)) return;
+	throwIfBlocked({ filename, source: code }, collectScriptSharedDefinitionDiagnostics({ filename, source: code }));
+}
+
 function transformNonTsrxModule(
 	ctx: MarklessHookContext,
 	pluginContext: TransformPluginContext,
@@ -164,6 +180,7 @@ function transformNonTsrxModule(
 ) {
 	const { internalOptions } = ctx;
 	const { executionLogEstimatedSizes, executionLogEmittedIds } = ctx.state;
+	refuseScriptSharedDefinitions(code, id);
 	if (
 		currentEnvironment === 'client' &&
 		internalOptions.dev !== true &&
