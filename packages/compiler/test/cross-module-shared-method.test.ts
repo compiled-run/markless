@@ -527,3 +527,59 @@ export default function Counter() @{
 	const handlers = results.at(-1)!.symbolModules.modules.filter((item) => item.kind === 'event-handler');
 	for (const handler of handlers) expect(handler.source).not.toContain(declaration);
 });
+
+const decorated = `
+import { shared, state } from '@markless/core';
+import { format } from './fmt.ts';
+
+const BASE = 'ring';
+const PREFIX = BASE + ':';
+const decorate = (value: string) => [value].map((format) => format)[0] + format(value);
+
+export const bell = shared(() => {
+	const s = state({ last: '' });
+	return { ...s, ring(name: string) { s.last = PREFIX + decorate(name); } };
+});
+`;
+
+async function compileDecorated(consumer: string) {
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/fmt.ts', importSource: './fmt.ts', source: `export const format = (t: string) => '<' + t + '>';\n` },
+		{ filename: 'src/bell.tsrx', importSource: './bell.tsrx', source: decorated },
+		{ filename: 'src/door.tsrx', source: consumer },
+	]);
+	const door = results.at(-1)!;
+	return { door, handler: door.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '' };
+}
+
+test('a constant built from another constant, and a helper whose callback shadows an import, both travel', async () => {
+	const { door, handler } = await compileDecorated(`
+import { bell } from './bell.tsrx';
+
+export default function Door() @{
+	const b = bell();
+	<button onClick={() => b.ring('door')}>{b.last}</button>
+}
+`);
+	expect(errors(door)).toEqual([]);
+	expect(handler).toContain("const PREFIX = BASE + ':';");
+	expect(handler).toContain("const BASE = 'ring';");
+	expect(handler).toContain('import { format } from "./fmt.ts";');
+});
+
+test("the calling file's own import of the same binding, unused by the handler, does not stop the carry", async () => {
+	const { door, handler } = await compileDecorated(`
+import { bell } from './bell.tsrx';
+import { format } from './fmt.ts';
+
+export default function Door() @{
+	const b = bell();
+	<main>
+		<p>{format('x')}</p>
+		<button onClick={() => b.ring('door')}>{b.last}</button>
+	</main>
+}
+`);
+	expect(errors(door)).toEqual([]);
+	expect(handler).toContain('import { format } from "./fmt.ts";');
+});

@@ -15,6 +15,7 @@ import {
 	publicRenderValueImports,
 } from './public-render/shared.ts';
 import { moduleIdOf } from '../module-id.ts';
+import { statementFreeNames } from './capture-semantics.ts';
 
 /** This pass owns the code; readers import it rather than restating the string. */
 export const SHARED_COMPUTED_CROSS_MODULE_CODE = 'MARKLESS_SHARED_COMPUTED_CROSS_MODULE';
@@ -431,12 +432,12 @@ export function isPlatformGlobal(name: string): boolean {
 
 /** Every name the copied expression uses and does not itself bind. */
 function freeIdentifierNames(source: string): ReadonlySet<string> {
-	return freeNamesOfParse(`(${source})`);
+	return statementFreeNames(`(${source});`) ?? freeNamesOfParse(`(${source})`);
 }
 
 /** The same, for a carried module-scope statement rather than an expression. */
 function freeDeclarationNames(source: string): ReadonlySet<string> {
-	return freeNamesOfParse(source);
+	return statementFreeNames(source) ?? freeNamesOfParse(source);
 }
 
 function freeNamesOfParse(source: string): ReadonlySet<string> {
