@@ -64,3 +64,41 @@ export default function Home() @{
 	expect(errors.map((item) => item.code)).toEqual(['MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER']);
 	expect(errors[0]?.message).toContain('"LABEL"');
 });
+
+test('a name a wildcard re-export does not provide is refused, and one it does provide is not', async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/lib.tsrx', source: lib, importSource: './lib.tsrx' },
+		{
+			filename: 'src/barrel.tsrx',
+			importSource: './barrel.tsrx',
+			source: `export * from './lib.tsrx';\nexport const client = { go() { return 3; } };\n`,
+		},
+		{
+			filename: 'src/page.tsrx',
+			source: `import { state } from '@markless/core';
+import { client, Badge } from './barrel.tsrx';
+export default function Home() @{
+	const s = state({ v: 0 });
+	<main>
+		<Badge />
+		<button onClick={() => { s.v = client.go(); }}>{s.v}</button>
+	</main>
+}
+`,
+		},
+	]);
+	const errors = collectTsrxModuleDiagnostics(results.at(-1)!).filter((item) => item.severity === 'error');
+	expect(errors.map((item) => item.code)).toEqual(['MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER']);
+	expect(errors[0]?.message).toContain('"client"');
+});
+
+test('a function a handler calls by passing it on is refused too', async () => {
+	const errors = await compilePage(`import { state } from '@markless/core';
+import { helper } from './lib.tsrx';
+export default function Home() @{
+	const s = state({ v: 0 });
+	<button onClick={() => { s.v = [1].map(helper)[0] ?? 0; }}>{s.v}</button>
+}
+`);
+	expect(errors.map((item) => item.code)).toEqual(['MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER']);
+});

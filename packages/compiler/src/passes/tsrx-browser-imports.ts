@@ -1,5 +1,6 @@
 import type { ModuleGraphInterfaceArtifact, SemanticModuleImport } from '../artifacts.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
+import { resolveSpecifier } from './foreign-scope.ts';
 
 export const TSRX_EXPORT_NOT_IN_BROWSER_CODE = 'MARKLESS_TSRX_EXPORT_NOT_IN_BROWSER' as const;
 
@@ -19,13 +20,45 @@ export function tsrxExportMissingInBrowser(
 	if (!moduleInterface) return null;
 	const name =
 		moduleImport.kind === 'default' ? 'default' : (moduleImport.importedName ?? moduleImport.localName);
-	const carried =
+	const carried = carriedInBrowser(moduleInterface, name, Object.values(interfaces), new Set());
+	return carried === false ? name : null;
+}
+
+// True when the browser build carries `name`, false when it does not, null when a re-export leads somewhere unknown.
+function carriedInBrowser(
+	moduleInterface: ModuleGraphInterfaceArtifact,
+	name: string,
+	known: ReadonlyArray<ModuleGraphInterfaceArtifact>,
+	seen: Set<ModuleGraphInterfaceArtifact>,
+): boolean | null {
+	if (seen.has(moduleInterface)) return null;
+	seen.add(moduleInterface);
+	if (
 		moduleInterface.render.components.some((component) => component.exportName === name) ||
 		(moduleInterface.sharedDefinitions ?? []).some((definition) => definition.exportName === name) ||
-		(moduleInterface.reexports ?? []).some(
-			(reexport) => reexport.exportName === name || reexport.exportName === '*',
-		);
-	return carried ? null : name;
+		(moduleInterface.reexports ?? []).some((reexport) => reexport.exportName === name)
+	)
+		return true;
+	let unknown = false;
+	for (const reexport of moduleInterface.reexports ?? []) {
+		if (reexport.exportName !== '*') continue;
+		const target = reexportTarget(moduleInterface, reexport.source, known);
+		const answer = target ? carriedInBrowser(target, name, known, seen) : null;
+		if (answer === true) return true;
+		if (answer === null) unknown = true;
+	}
+	return unknown ? null : false;
+}
+
+// The interface `export * from source` names, by the path it resolves to from the re-exporting file.
+function reexportTarget(
+	from: ModuleGraphInterfaceArtifact,
+	source: string,
+	known: ReadonlyArray<ModuleGraphInterfaceArtifact>,
+): ModuleGraphInterfaceArtifact | undefined {
+	if (!source.startsWith('.')) return undefined;
+	const resolved = resolveSpecifier(source, from.moduleId ?? from.filename);
+	return known.find((candidate) => (candidate.moduleId ?? candidate.filename) === resolved);
 }
 
 export function tsrxExportNotInBrowserDiagnostic(input: {
