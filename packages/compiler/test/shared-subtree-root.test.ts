@@ -100,3 +100,21 @@ test('a widget whose parts sit in two files around a definition with no componen
 		],
 	]);
 });
+
+test('the split is refused when a component between the widget and the imported part does not use the value', async () => {
+	const throughWrapper = `import { tabs } from './tabs.tsrx';
+import { SplitPanel } from './split-panel.tsrx';
+function Frame() @{
+	<section><SplitPanel /></section>
+}
+export function SplitTabs() @{
+	<div><button onClick={() => (tabs.open = tabs.open + 1)}>Next</button><Frame /></div>
+}
+`;
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/tabs.tsrx', source: kept, importSource: './tabs.tsrx' },
+		{ filename: 'src/split-panel.tsrx', source: panelFile, importSource: './split-panel.tsrx' },
+		{ filename: 'src/split-tabs.tsrx', source: throughWrapper },
+	]);
+	expect(errors(results[2]!).map((item) => item.code)).toEqual(['MARKLESS_SHARED_SUBTREE_SPLIT']);
+});
