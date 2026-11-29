@@ -27,7 +27,10 @@ export type ErrorGuide = {
 	readonly before: readonly CodeLine[];
 };
 
-export type ErrorSource = { readonly id: string; readonly file: string; readonly url: string };
+/** Where each source file of an error links to; its path is appended. */
+export const SOURCE_REPO_URL = 'https://github.com/compiled-run/markless/blob/main';
+
+export type ErrorSource = { readonly id: string; readonly file: string };
 
 export type ErrorEntry = {
 	readonly code: string;

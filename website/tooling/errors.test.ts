@@ -182,9 +182,7 @@ describe('buildErrorData', () => {
 		expect(fail?.allow).toBeUndefined();
 		expect(fail?.printed).toEqual(['MARKLESS_B_FAIL: b failed.']);
 		expect(fail?.guide?.example[0]?.runs[0]?.text).toBe('retry();');
-		expect(fail?.sources[0]?.url).toBe(
-			'https://github.com/compiled-run/markless/blob/main/packages/web/src/b.ts',
-		);
+		expect(fail?.sources[0]).toEqual({ id: 'f0', file: 'packages/web/src/b.ts' });
 	});
 });
 
