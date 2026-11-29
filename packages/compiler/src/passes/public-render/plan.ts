@@ -23,6 +23,7 @@ import {
 import { collectKeyedRepeatRowMintDiagnostics } from './row-mint-diagnostics.ts';
 import { payloadRecordHosts } from '../row-mint.ts';
 import { selectPublicRenderRoot } from './template.ts';
+import { sharedDefinitionId } from '../semantic-graph/collect-shared.ts';
 
 // The compatibility plan now owns only fail-closed diagnostics and style
 // scopes. Render and resume facts are produced once by semantic-graph and
@@ -47,7 +48,10 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 	if (unsupportedBodyDiagnostics.length > 0) return emptyPlan(unsupportedBodyDiagnostics);
 
 	const selectedRoot = selectPublicRenderRoot(ast);
-	if (!selectedRoot) return emptyPlan(componentRootDiagnostics(ast, input.source.filename));
+	if (!selectedRoot)
+		return emptyPlan(
+			declaresOnlySharedDefinitions(input) ? [] : componentRootDiagnostics(ast, input.source.filename),
+		);
 
 	const repeatBindingConflictDiagnostics = collectRepeatBindingConflictDiagnostics({
 		root: ast,
@@ -129,3 +133,14 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 
 export { firstComponentRoot, selectPublicRenderRoot } from './template.ts';
 export type { PublicRenderRootSelection } from './template.ts';
+
+// A file of shared() definitions and no component renders nothing by design.
+function declaresOnlySharedDefinitions(input: PublicRenderPlanInput): boolean {
+	const moduleId = moduleIdOf(input.source);
+	return (
+		input.semanticGraph.components.length === 0 &&
+		input.semanticGraph.sharedDefinitions.some(
+			(definition) => definition.id === sharedDefinitionId(moduleId, definition.exportedName),
+		)
+	);
+}
