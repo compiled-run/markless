@@ -3,6 +3,8 @@ import { sourceSpan } from '../ast/source.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
 import { parseModule } from '../js-ast.ts';
 import { collectImports, getFrameworkApiForCall } from './semantic-graph/imports.ts';
+import { resolvedSymbolAt } from './semantic-graph/collect-expressions.ts';
+import { moduleSemantics } from './semantic-graph/shared-ast.ts';
 
 export const SHARED_DEFINITION_IN_SCRIPT_CODE = 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT';
 
@@ -39,9 +41,29 @@ export function collectScriptSharedDefinitionDiagnostics(input: {
 		}
 	}
 
+	// Where each local the `shared` import binds is declared, so a call is matched by binding, not by spelling.
+	const importDeclarations = new Set<number>();
+	for (const statement of statements) {
+		if (statement.type !== 'ImportDeclaration') continue;
+		for (const specifier of asNodes(statement.specifiers)) {
+			const local = specifier.local as AnyNode | undefined;
+			const name = getIdentifierName(local);
+			if (name && imports.get(name) === 'shared' && typeof local?.start === 'number')
+				importDeclarations.add(local.start);
+		}
+	}
+	const semantic = moduleSemantics(input.source, input.filename);
+	const callsImport = (node: AnyNode): boolean => {
+		const callee = node.callee as AnyNode | undefined;
+		if (typeof callee?.start !== 'number') return false;
+		const symbolId = resolvedSymbolAt(semantic, callee.start);
+		const declared = symbolId === null ? undefined : semantic.bindings[symbolId]?.declarations[0]?.start;
+		return declared !== undefined && importDeclarations.has(declared);
+	};
+
 	const diagnostics: CompilerDiagnostic[] = [];
 	walkNode(ast, (node) => {
-		if (getFrameworkApiForCall(node, imports) !== 'shared') return;
+		if (getFrameworkApiForCall(node, imports) !== 'shared' || !callsImport(node)) return;
 		diagnostics.push(
 			sharedDefinitionInScriptDiagnostic({
 				filename: input.filename,

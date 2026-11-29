@@ -45,3 +45,15 @@ test('a script that imports nothing from @markless/core, or only types, is untou
 	expect(diagnose(`import type { SharedDefinition } from '@markless/core';\nexport type A = SharedDefinition<number>;\n`)).toEqual([]);
 	expect(diagnose(`export const authClient = { signIn() {} };\n`)).toEqual([]);
 });
+
+test('a local function or parameter named like the import is not the import', () => {
+	expect(
+		diagnose(`import { shared } from '@markless/core';
+export function wrap(shared: () => number) { return shared(); }
+export function inner() {
+	const shared = () => 1;
+	return shared();
+}
+`),
+	).toEqual([]);
+});
