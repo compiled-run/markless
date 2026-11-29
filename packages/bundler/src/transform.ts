@@ -1509,7 +1509,7 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 	return diagnostics;
 }
 
-function throwIfBlocked(
+export function throwIfBlocked(
 	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
 ) {
