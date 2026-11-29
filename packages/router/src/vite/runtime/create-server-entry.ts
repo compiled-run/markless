@@ -102,6 +102,9 @@ import {
 	type RouterPrefetch,
 } from '../prefetch-policy.ts';
 
+
+// Nitro marks each request its prerenderer makes with this header.
+const NITRO_PRERENDER_HEADER = 'x-nitro-prerender';
 export interface ServerEntryOptions {
 	readonly dev?: boolean;
 	// The app's public base path; the shared link bridge module sits under it.
@@ -496,6 +499,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 		const renderOptions = {
 			cookie,
+			// A page the build renders ahead of time shows each saved storage() value before its first frame.
+			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>

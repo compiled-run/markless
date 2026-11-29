@@ -234,7 +234,15 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 		armCount: chain.tests.length + (chain.arms[chain.arms.length - 1] ? 1 : 0),
 		testSource: sources.join(', '),
 		armIndexSource: indexSource,
-		...armIndexTest(chain.tests, indexSource, state),
+		...armIndexTest(
+			chain.tests,
+			indexSource,
+			state,
+			armIndexTree(
+				chain.tests.map((test, index) => ({ index, test })),
+				chain.tests.length,
+			),
+		),
 		armTests: chain.arms.map((_, index) => index),
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
@@ -284,6 +292,14 @@ function switchArmIndexTest(
 			[...(discriminant ? [discriminant] : []), ...tests.map(({ test }) => test)],
 			indexSource,
 			state,
+			discriminant &&
+				armIndexTree(
+					tests.map(({ index, test }) => ({
+						index,
+						test: { type: 'BinaryExpression', operator: '===', left: discriminant, right: test, start: test.start, end: test.end },
+					})),
+					fallback,
+				),
 		),
 	};
 }
@@ -293,6 +309,8 @@ function armIndexTest(
 	reads: ReadonlyArray<AnyNode>,
 	indexSource: string,
 	state: WalkState,
+	// The index as one expression tree over the authored tests, for the value table a saved value shows from.
+	indexTree?: AnyNode,
 ): { readonly testComputedGraphNodeId?: string; readonly testReadsRowItem?: true } {
 	if (reads.some((read) => readsShadowingRowItem(read, state))) return { testReadsRowItem: true };
 	const readSources: GraphReadSource[] = [];
@@ -313,10 +331,30 @@ function armIndexTest(
 		undefined,
 		false,
 		BRANCH_CONDITION_READ_OPTIONS.readsIntoProps,
+		undefined,
+		indexTree,
 	);
 	if (minted) return { testComputedGraphNodeId: minted.graphNodeId };
 	refuseUnreadableFunctionCondition(reads, state);
 	return {};
+}
+
+// `t0 ? 0 : t1 ? 1 : fallback`, built from the authored test nodes.
+function armIndexTree(
+	tests: ReadonlyArray<{ readonly index: number; readonly test: AnyNode }>,
+	fallback: number,
+): AnyNode {
+	return tests.reduceRight<AnyNode>(
+		(alternate, { index, test }) => ({
+			type: 'ConditionalExpression',
+			test,
+			consequent: { type: 'Literal', value: index, start: test.start, end: test.end },
+			alternate,
+			start: test.start,
+			end: test.end,
+		}),
+		{ type: 'Literal', value: fallback },
+	);
 }
 
 function switchArmTests(node: AnyNode): ReadonlyArray<unknown> | null {

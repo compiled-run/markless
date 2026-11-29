@@ -387,3 +387,11 @@ Witness boxes prove the rule the same way they prove that component bodies do
 not run during resume: a page whose component body has an observable statement
 (a counter, a log, a storage write) resumes, takes a first interaction, and the
 statement's effect is absent.
+
+A prerendered page whose head script filled in a saved `storage()` value (see
+"Saved state" in 03-state-graph.md) resumes from served records like any other
+page: the script replaced the page's state and view records, before the runtime
+can read them, with the ones a render for the saved value serves, so the cells,
+the arm each branch shows and every locator already describe the DOM on
+screen. Resume adopts that DOM as it stands; nothing in the runtime knows the
+page was filled in.

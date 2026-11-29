@@ -27,6 +27,7 @@ import {
 	markArmGuardDependencies,
 } from './render-local-inline.ts';
 import type { WalkState } from './types.ts';
+import { rememberComputedBody } from './storage-lookup.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
 /**
@@ -533,6 +534,8 @@ export function mintTemplateExpressionComputed(
 	readsIntoProps = false,
 	/** The expression itself, whose tree a native build lowers (`nativeFacts`). */
 	node?: AnyNode,
+	/** The tree the value is worked out from, when `node` does not stand for it. */
+	lookupBody: AnyNode | undefined = node,
 ): { readonly graphNodeId: string } | null {
 	const dependencies = graphReadDependencies(readSources, state, scope);
 	if (!dependencies) return null;
@@ -553,7 +556,7 @@ export function mintTemplateExpressionComputed(
 	const graphNodeId = `computed:templateExpression:${index}`;
 	const nativeExpression =
 		NATIVE_FACTS && node && state.nativeFacts ? nativeCollectors(state.nativeFacts).expression(node as never) : undefined;
-	state.graph.graphBindings.push({
+	const binding: SemanticGraphBinding = {
 		id: graphNodeId,
 		name: `marklessTemplateExpression${index}`,
 		kind: 'computed',
@@ -567,7 +570,9 @@ export function mintTemplateExpressionComputed(
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-	});
+	};
+	state.graph.graphBindings.push(binding);
+	if (lookupBody) rememberComputedBody(state, binding, lookupBody, dependencies);
 	if (guard) {
 		for (const definition of new Set(guard.definitions)) collectDefinitionReads(definition, state);
 		markArmGuardDependencies(graphNodeId, dependencies, guard.reads, state);

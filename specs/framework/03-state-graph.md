@@ -638,18 +638,59 @@ or in a component body; both follow the same contract.
   from reusing a copy rendered for an older cookie. This applies whether or not
   the request carried a cookie, because a fallback render is equally wrong for
   a visitor who has one.
-- **Without a request the page corrects itself at idle, and only when needed.**
-  Prerendered output, and a request without the cookie from a visitor whose
-  value is only in `localStorage`, render the fallback. The head script reads
-  each saved value (cookie first, then `localStorage`) before paint and sets
-  the `<html>` data attribute; the startup script compares those values with
-  the ones the page was rendered with and, when any differs, starts the runtime
-  at idle on the same self-wake path unsettled async pages use, which brings
-  every binding to the saved value and writes the cookie. Every binding means
-  everything derived from the value too: function calls in markup, computeds,
-  attributes, `@if` and `@for`, and child props follow it as the text that
-  prints it does, with no interaction. When every saved value equals the
-  rendered one (including a visit with nothing saved), no extra code runs.
+- **Every spot that depends on a saved value shows the saved value in the
+  first frame the user sees, on every target, with nothing extra written by the
+  author.** A spot is any place markup reads the value: text, a class, an
+  attribute (boolean and ARIA ones included), an inline style property, an
+  `@if`/`@else if`/`@switch` arm, a `computed()` over it, a child prop, the same
+  key read in another module, and a component an `@if` shows. Native screens
+  read the saved value before their first view exists; the web meets the rule
+  as follows.
+- **A page built ahead of time fills in its spots before they are painted.**
+  Prerendered output renders the fallback. For each spot the compiler works out
+  from the author's code what the spot shows for every value: the value itself
+  (optionally inside fixed text, as an inline style writes it), or a table
+  "this fixed string gives this output, anything else gives that one" when the
+  code only compares the value with fixed strings (`===`, `!==`, `==`, `!=`,
+  combined with `&&`, `||`, `!` and `? :`), keys a fixed object by it, or
+  converts the result with `String`, `Boolean` or `Number`. The table is data
+  in the compiler's facts; the build never runs author code in the browser to
+  get it. For an arm the build renders the page once per fixed string the
+  tests name, plus once for any other value when the fallback is one of them,
+  and keeps the arm and the page's resume records for each. The page's head
+  carries one small script and that data, after the script that reads the
+  saved values (cookie first, then `localStorage`). While the HTML is parsed it
+  writes each attribute as its element arrives, writes text once its element
+  has closed (hiding just that element until then), swaps in the arm the saved
+  value shows, and replaces the page's state and view records with the ones a
+  render for that value serves, the saved value standing as each cell's value.
+  It needs no `eval`, no `document.write` and no runtime: no bundled module
+  runs on load, whether the saved value matches the fallback or not. It carries
+  the page's nonce, and with JavaScript disabled the page shows the fallback,
+  unchanged. A page with no spot carries none of it.
+- **Resuming such a page changes nothing on screen.** When the visitor first
+  interacts, the runtime resumes from those records: each storage cell starts
+  at the saved value, the arm on screen is the one its branch record names, and
+  every element is adopted where it stands. No spot is written again, no arm is
+  torn down and rebuilt, and the first handler reads the saved value.
+- **What the build cannot prepare keeps the correction, with a warning.** A
+  spot that works the value into something new (`mode.toUpperCase()`, a
+  template string, arithmetic), passes it to a function, combines it with
+  another changing value, builds an `@for` from it, reads it in a `@try`, or
+  decides arms from more than one saved value, cannot be filled in ahead of
+  time. The build warns with `MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED`, naming
+  the page, the spot and what to write instead, and that page keeps the head
+  script that compares the saved values with the rendered ones and, when one
+  differs, starts the runtime at idle on the same self-wake path unsettled
+  async pages use, bringing every binding to the saved value. A page that reads
+  a saved value in an effect keeps that wake too. A page that reads the value
+  in no spot needs neither.
+- **A page rendered per visit is unchanged.** The request's cookie already
+  rendered the saved value, so it carries no fill-in script; a visitor whose
+  value is only in `localStorage` gets the idle correction above.
+- **A client-side navigation into a page built ahead of time** commits the
+  fetched page as served (the fallback) and corrects it after the runtime
+  wakes; filling in its spots before the swap is not built yet.
 - **A client render reads the saved value as it renders.** `render(App, {
   target })` in the browser reads each storage cell's saved value the way the
   head script does (cookie first, then `localStorage`), renders with it, and
