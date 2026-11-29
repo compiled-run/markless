@@ -1,6 +1,6 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import Basic from './scenarios/basic.tsrx';
 import ClickOnly from './scenarios/click-only.tsrx';
 import ConditionalItem from './scenarios/conditional-item.tsrx';
@@ -703,8 +703,15 @@ test('CSR: brushing the next trigger on the way into an open panel keeps the pan
 	await userEvent.hover(el(ProductsTrigger));
 	await expect.poll(() => el(ProductsTrigger).getAttribute('aria-expanded')).toBe('true');
 
-	await userEvent.hover(el(DocsTrigger));
-	await userEvent.hover(el(KeyboardsLink));
+	// The page's clock stands still while the pointer is on Docs, so a slow runner cannot turn the brush into a rest.
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		await userEvent.hover(el(DocsTrigger));
+		expect(el(DocsTrigger).getAttribute('aria-expanded'), 'a brush shorter than the switch delay opens nothing').toBe('false');
+		await userEvent.hover(el(KeyboardsLink));
+	} finally {
+		vi.useRealTimers();
+	}
 	await new Promise((resolve) => setTimeout(resolve, 200));
 	expect(el(ProductsTrigger).getAttribute('aria-expanded')).toBe('true');
 	expect(el(DocsTrigger).getAttribute('aria-expanded')).toBe('false');
