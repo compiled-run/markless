@@ -1118,20 +1118,22 @@ export function deriveSuiteMargin(
 		if (!latest.size || validate([...latest.values()], budget).length) continue;
 		if (shardList(latest.keys()) !== shardList(Object.keys(budget.anchors.shards))) continue;
 		const counted = countShards(budget, latest);
-		if (counted.scale === null) continue;
 		read.push({ run: [...latest.values()][0].run ?? source, work: counted.work, scale: counted.scale });
 	}
 	read.sort((a, b) => Number(a.run) - Number(b.run));
 	const deviations = { work: [], scale: [] };
 	read.forEach((r, index) => {
-		const before = read.slice(0, index).filter((b) => !landed || landed.has(String(b.run))).slice(-window);
-		if (before.length < window) return;
+		if (r.scale === null) return;
+		// Main's baseline as mainBaseline reads it: its last `window` runs, then those of them counted by their test files.
+		const last = read.slice(0, index).filter((b) => !landed || landed.has(String(b.run))).slice(-window);
+		const before = last.filter((b) => b.scale !== null);
+		if (last.length < window || before.length < window / 2) return;
 		for (const key of ['work', 'scale'])
 			deviations[key].push(r[key] / median(before.map((b) => b[key])) - 1);
 	});
 	if (deviations.work.length < minimumRuns)
 		throw new Error(
-			`${read.length} runs counted by their own test files give ${deviations.work.length} readings against the ${window} before them; a margin needs ${minimumRuns}`,
+			`${read.filter((r) => r.scale !== null).length} runs counted by their own test files give ${deviations.work.length} readings against the ${window} before them; a margin needs ${minimumRuns}`,
 		);
 	// Upward only: a run fails only upward, and a landed win (#896's compile cache, -12%) is a step down, not noise.
 	const largest = (list) => Math.ceil(round(Math.max(0, ...list) * 1000, 6)) / 1000;

@@ -818,6 +818,14 @@ describe("the suite's own test files as the yardstick", () => {
 			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2).margin.suite.everyFile).toBe(0.112);
 			const landed = new Set(['20', '22']);
 			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2, landed).margin.suite.everyFile).toBe(0);
+			// As in main's baseline, a run without file timings fills a place in the window and gives no reading.
+			const untimed = measured(31, 100, 1000);
+			for (const m of untimed.measurements) delete (m as { fileMs?: unknown }).fileMs;
+			const mixed = [measured(30, 100, 1000), untimed, measured(32, 106, 1060)];
+			expect(deriveSuiteMargin(split, mixed, 'mixed', '2026-11-29', 2, 1).margin.suite).toMatchObject({
+				everyFile: 0.06,
+				readings: 1,
+			});
 		});
 	});
 
