@@ -276,9 +276,10 @@ export function collectAsyncBoundaryDiagnostics(
 export function collectGraphDependencies(
 	node: AnyNode | undefined,
 	state: WalkState,
-	componentName?: string | undefined,
+	componentName: string | undefined = state.currentComponentName ?? undefined,
 ): ReadonlyArray<SemanticGraphDependency> {
 	const dependencies: SemanticGraphDependency[] = [];
+	// A name resolves in the component reading it: a same-file component's prop of that name is another binding.
 	const bindings = graphBindingMap(state.graph, currentGraphScope(state), componentName);
 	const aliases = semanticAliasMap(state.graph, currentGraphScope(state), componentName);
 	const bodyRegion = readRegion(node);
