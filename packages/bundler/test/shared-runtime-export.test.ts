@@ -74,6 +74,16 @@ test('reading or writing a field of the exported shared binding throws the same 
 	}).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
 });
 
+test('a shared export named like a global still builds its throwing stand-in', () => {
+	const code = emitSourceModule({ ...baseInput, sharedDefinitionExports: ['Proxy', 'Error'] });
+	const evaluate = new Function(
+		`${code.replace(/^export const (Proxy|Error) = /gm, 'const $1 = ').replace(/^(import|export) .*$/gm, '')}; return { Proxy, Error };`,
+	);
+	const published = evaluate() as Record<string, Record<string, unknown>>;
+	expect(() => published.Proxy!.open).toThrow(MARKLESS_SHARED_CALL_UNCOMPILED);
+	expect(() => published.Error!.open).toThrow(/\bError\b/);
+});
+
 test('the shared export is published in every build variant a barrel can link against', () => {
 	for (const variant of [
 		{ environment: 'server' as const, clientOutput: 'full' as const },

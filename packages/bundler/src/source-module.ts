@@ -574,8 +574,8 @@ function emitSharedDefinitionExports(
 		if (taken.has(name)) throw new Error(`MARKLESS_SHARED_EXPORT_NAME_RESERVED: ${name}`);
 		taken.add(name);
 		const message = `${MARKLESS_SHARED_CALL_UNCOMPILED}: ${name} — a shared definition can only be read or called from a compiled component; this site was not compiled.`;
-		const thrown = `throw new Error(${JSON.stringify(message)});`;
-		return `export const ${name} = new Proxy(() => { ${thrown} }, { get(_, key) { if (typeof key === 'symbol') return undefined; ${thrown} }, set() { ${thrown} } });`;
+		const thrown = `throw new globalThis.Error(${JSON.stringify(message)});`;
+		return `export const ${name} = new globalThis.Proxy(() => { ${thrown} }, { get(_, key) { if (typeof key === 'symbol') return undefined; ${thrown} }, set() { ${thrown} } });`;
 	});
 }
 

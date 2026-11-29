@@ -150,6 +150,11 @@ export function Shelf() @{
 				source: `export { ${definitionName} as cabinet } from './trophies.tsrx';\n`,
 				importSource: './index.ts',
 			},
+			{
+				filename: 'src/outer.ts',
+				source: `export { cabinet as shelfPrize } from './index.ts';\n`,
+				importSource: './outer.ts',
+			},
 			{ filename: 'src/shelf.tsrx', source: shelfSource },
 		]);
 		return results.at(-1)!;
@@ -161,6 +166,7 @@ export function Shelf() @{
 	for (const [name, importLine] of Object.entries({
 		'imported under a new name': `import { trophies as prize } from './trophies.tsrx';`,
 		'through a re-export under a new name': `import { cabinet as prize } from './index.ts';`,
+		'through two re-exports': `import { shelfPrize as prize } from './outer.ts';`,
 	})) {
 		test(`${name} reads and writes the defining file's nodes, as the call form does`, async () => {
 			const direct = await compileShelf('trophies', shelf(importLine, 'prize', BLANK_LINE.slice(0, 30)));
