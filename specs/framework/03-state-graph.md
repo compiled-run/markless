@@ -1072,8 +1072,14 @@ inside one `.tsrx` module:
   the one page-space family composition does qualify. A definition declared in a file
   none of whose components uses it is rooted by each file that uses it, by the
   same rule, so a widget written in one file around a definition kept in another
-  gets a graph per rendered widget. Not yet: a widget whose parts sit in two such
-  files roots each file's part separately. A widget nested inside
+  gets a graph per rendered widget. A part rendered from another such file would
+  start a second copy inside the widget, so the compile fails with
+  `MARKLESS_SHARED_SUBTREE_SPLIT`, which says to move the part into the file of
+  the component that renders it. When two or more components use a subtree
+  definition, none of them sets its starting value, renders the others or
+  takes them as `children`, and a component of the file wraps parts without
+  mentioning the value, nothing can be the widget root, and the compile fails
+  with `MARKLESS_SHARED_SUBTREE_ROOT_MISSING`, naming them and that wrapper. A widget nested inside
   another widget's content owns its own root path; two widgets of one family
   nested inside one another resolve to the outermost of the two, which is what
   "the outermost component that resolves the definition" means above.

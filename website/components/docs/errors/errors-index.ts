@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 350,
-	guided: 61,
+	total: 352,
+	guided: 63,
 	groups: [
 		{
 			area: 'state',
@@ -82,6 +82,22 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'a shared() scope was renamed markless_shared_scope_renamed a shared() uses a scope name that markless renamed.',
+				},
+				{
+					code: 'MARKLESS_SHARED_SUBTREE_ROOT_MISSING',
+					title: 'A subtree shared() widget has no root',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a subtree shared() widget has no root markless_shared_subtree_root_missing the parts of a subtree shared() widget have no component that can be the widget root.',
+				},
+				{
+					code: 'MARKLESS_SHARED_SUBTREE_SPLIT',
+					title: 'A subtree shared() widget is split across files',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a subtree shared() widget is split across files markless_shared_subtree_split a part of a subtree shared() widget sits in another file and would start a second copy inside the widget.',
 				},
 				{
 					code: 'MARKLESS_STATE_CLASS_METHOD_CALL',

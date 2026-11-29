@@ -32,6 +32,8 @@ import {
 	invalidSharedScopeDiagnostic,
 	renamedSharedScopeDiagnostic,
 	sharedDefinitionCycleDiagnostic,
+	subtreeRootMissingDiagnostic,
+	subtreeSplitAcrossFilesDiagnostic,
 	sharedNamespaceReferenceDiagnostic,
 	sharedReferenceOutsideComponentDiagnostic,
 	sharedReferenceShadowedDiagnostic,
@@ -47,6 +49,7 @@ import { ownedModuleAst } from './shared-ast.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
+import { importedEdgeComponent } from '../link/component-target.ts';
 
 export function collectSharedDefinition(input: {
 	readonly name: string;
@@ -1383,6 +1386,207 @@ export function collectImplicitFamilyScopeDiagnostics(state: WalkState): void {
 			}),
 		);
 	}
+}
+
+/**
+ * A subtree widget needs a component that can be its root: one that sets its
+ * starting value, renders the other users, or takes them as `children`. When
+ * the users have none and a component that wraps parts never mentions the
+ * value, each part would start its own copy, so the build refuses it.
+ */
+export function collectSubtreeRootDiagnostics(state: WalkState): void {
+	for (const definition of state.graph.sharedDefinitions) {
+		if (definition.scope !== 'subtree') continue;
+		const declared = definition.id === sharedDefinitionId(state.moduleId, definition.exportedName);
+		if (!declared && definition.rootedByImporters !== true) continue;
+		const users = [
+			...new Set(
+				state.graph.sharedInstances.flatMap((instance) =>
+					instance.definitionId === definition.id && instance.componentName
+						? [instance.componentName]
+						: [],
+				),
+			),
+		];
+		if (users.length < 2) continue;
+		if (subtreeAssigningComponents(state.graph, definition.id).length > 0) continue;
+		const outermost = users.filter(
+			(name) => !rendersWithin(state.graph.componentEdges, users, name),
+		);
+		if (outermost.length <= 1) continue;
+		if (outermost.some((name) => takesChildren(state.graph, name))) continue;
+		// Only a wrapper that never mentions the value makes this a widget missing its
+		// root; with none, the users may each be a whole widget of their own.
+		const wrappers = state.graph.components
+			.map((component) => component.name)
+			.filter((name) => !users.includes(name) && takesChildren(state.graph, name));
+		if (wrappers.length === 0) continue;
+		state.graph.diagnostics.push(
+			subtreeRootMissingDiagnostic({
+				definitionName: definition.name,
+				componentNames: outermost,
+				...(wrappers.length === 1 ? { wrapperName: wrappers[0]! } : {}),
+				span: definition.sourceSpan,
+			}),
+		);
+	}
+}
+
+/**
+ * The component of this module that roots each subtree definition it roots
+ * for its importers' sake, by the order public-render applies: a component
+ * that assigns to it, else the first user no other user renders.
+ */
+export function importerRootedWidgetRoots(
+	graph: SharedInstanceGraph &
+		Pick<
+			SemanticGraphArtifact,
+			'stateWrites' | 'sharedCallbackBindings' | 'componentEdges'
+		>,
+): ReadonlyMap<string, ReadonlyArray<string>> {
+	const roots = new Map<string, string[]>();
+	for (const definition of graph.sharedDefinitions) {
+		if (definition.scope !== 'subtree' || definition.rootedByImporters !== true) continue;
+		const users = [
+			...new Set(
+				graph.sharedInstances.flatMap((instance) =>
+					instance.definitionId === definition.id && instance.componentName
+						? [instance.componentName]
+						: [],
+				),
+			),
+		];
+		const root =
+			subtreeAssigningComponents(graph, definition.id)[0] ??
+			users.find((name) => !rendersWithin(graph.componentEdges, users, name)) ??
+			users[0];
+		if (root) roots.set(root, [...(roots.get(root) ?? []), definition.id]);
+	}
+	return roots;
+}
+
+/**
+ * A part of a widget that renders, from another file, a component which roots
+ * the same subtree value for its own file: the child would start a second
+ * copy inside the widget, so the build refuses it.
+ */
+export function collectSplitSubtreeDiagnostics(state: WalkState): void {
+	const subtree = new Map(
+		state.graph.sharedDefinitions.flatMap((definition) =>
+			definition.scope === 'subtree' ? [[definition.id, definition] as const] : [],
+		),
+	);
+	if (subtree.size === 0) return;
+	const reported = new Set<string>();
+	for (const edge of state.graph.componentEdges) {
+		if (!edge.importSource) continue;
+		const child = importedEdgeComponent(edge, interfaceForSource(edge.importSource, state));
+		for (const definitionId of child?.importerRootedWidgets ?? []) {
+			const definition = subtree.get(definitionId);
+			if (!definition) continue;
+			const users = [
+				...new Set(
+					state.graph.sharedInstances.flatMap((instance) =>
+						instance.definitionId === definitionId && instance.componentName
+							? [instance.componentName]
+							: [],
+					),
+				),
+			];
+			// The parent is a part when it uses the value or another user renders it.
+			const parentUses =
+				users.includes(edge.parentComponentName) ||
+				rendersWithin(state.graph.componentEdges, users, edge.parentComponentName);
+			const key = `${edge.parentComponentName}\0${edge.childComponentName}\0${definitionId}`;
+			if (!parentUses || reported.has(key)) continue;
+			reported.add(key);
+			state.graph.diagnostics.push(
+				subtreeSplitAcrossFilesDiagnostic({
+					definitionName: definition.name,
+					parentName: edge.parentComponentName,
+					childName: edge.childComponentName,
+					childSource: edge.importSource,
+					span: edge.sourceSpan,
+				}),
+			);
+		}
+	}
+}
+
+// Destructured `{ children }`, or a markup read of `props.children`.
+function takesChildren(
+	graph: Pick<SemanticGraphArtifact, 'componentPropBindings' | 'markup'>,
+	componentName: string,
+): boolean {
+	return (
+		graph.componentPropBindings.some(
+			(binding) =>
+				binding.componentName === componentName &&
+				binding.propPath.length === 1 &&
+				binding.propPath[0] === 'children',
+		) ||
+		graph.markup.chunks.some(
+			(chunk) =>
+				chunk.componentName === componentName &&
+				chunk.slots.some((slot) => {
+					const residue = (slot as { readonly residue?: { kind: string; graphNodeId?: string; path?: ReadonlyArray<string> } }).residue;
+					return (
+						residue?.kind === 'graph-read' &&
+						residue.graphNodeId === 'prop:props' &&
+						residue.path?.[0] === 'children'
+					);
+				}),
+		)
+	);
+}
+
+// Components whose body assigns to the definition: a seed of a cell, or a callback slot filled from a prop.
+function subtreeAssigningComponents(
+	graph: SharedInstanceGraph &
+		Pick<SemanticGraphArtifact, 'stateWrites' | 'sharedCallbackBindings'>,
+	definitionId: string,
+): ReadonlyArray<string> {
+	const names = new Set<string>();
+	for (const write of graph.stateWrites) {
+		const seed = componentSharedSeedWrite(write, graph);
+		if (seed?.resolved.binding.sharedDefinitionId === definitionId) names.add(seed.componentName);
+	}
+	for (const binding of graph.sharedCallbackBindings)
+		if (binding.definitionId === definitionId) names.add(binding.componentName);
+	return [...names];
+}
+
+// Whether another of `users` renders `name` in this module, directly or through components between them.
+function rendersWithin(
+	edges: ReadonlyArray<{
+		readonly parentComponentName: string;
+		readonly childComponentName: string;
+		readonly importSource?: string;
+	}>,
+	users: ReadonlyArray<string>,
+	name: string,
+): boolean {
+	const children = new Map<string, string[]>();
+	for (const edge of edges)
+		if (edge.importSource === undefined)
+			children.set(edge.parentComponentName, [
+				...(children.get(edge.parentComponentName) ?? []),
+				edge.childComponentName,
+			]);
+	return users.some((other) => {
+		if (other === name) return false;
+		const seen = new Set([other]);
+		const queue = [other];
+		while (queue.length > 0)
+			for (const child of children.get(queue.pop()!) ?? []) {
+				if (child === name) return true;
+				if (!seen.has(child)) {
+					seen.add(child);
+					queue.push(child);
+				}
+			}
+		return false;
+	});
 }
 
 export function sharedDefinitionId(moduleId: string, exportedName: string): string {
