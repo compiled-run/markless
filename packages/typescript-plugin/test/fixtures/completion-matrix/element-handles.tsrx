@@ -1,4 +1,4 @@
-import { element, shared, type Children } from '@markless/core';
+import { element, shared } from '@markless/core';
 
 // The array TYPE ARGUMENT is the whole declaration of plurality, matching the
 // authoring form the compiler implements in
@@ -14,12 +14,6 @@ const eh = shared(
 	},
 	{ scope: 'subtree' },
 );
-
-export function EhRoot({ children }: { readonly children?: Children }) @{
-	const _s = eh();
-
-	<div>{children}</div>
-}
 
 export function EhContent() @{
 	const s = eh();

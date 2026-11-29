@@ -1345,8 +1345,9 @@ export function collectImplicitFamilyScopeDiagnostics(state: WalkState): void {
 
 /**
  * A subtree widget needs a component that can be its root: one that sets its
- * starting value, renders the other users, or takes them as `children`. With
- * none, the users would each start their own copy, so the build refuses it.
+ * starting value, renders the other users, or takes them as `children`. When
+ * the users have none and a component that wraps parts never mentions the
+ * value, each part would start its own copy, so the build refuses it.
  */
 export function collectSubtreeRootDiagnostics(state: WalkState): void {
 	for (const definition of state.graph.sharedDefinitions) {
@@ -1369,9 +1370,12 @@ export function collectSubtreeRootDiagnostics(state: WalkState): void {
 		);
 		if (outermost.length <= 1) continue;
 		if (outermost.some((name) => takesChildren(state.graph, name))) continue;
+		// Only a wrapper that never mentions the value makes this a widget missing its
+		// root; with none, the users may each be a whole widget of their own.
 		const wrappers = state.graph.components
 			.map((component) => component.name)
 			.filter((name) => !users.includes(name) && takesChildren(state.graph, name));
+		if (wrappers.length === 0) continue;
 		state.graph.diagnostics.push(
 			subtreeRootMissingDiagnostic({
 				definitionName: definition.name,
