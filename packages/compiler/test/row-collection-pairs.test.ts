@@ -109,3 +109,25 @@ export function Pane() @{
 	const routed = result.semanticGraph.graphBindings.find((binding) => binding.id === (inRow as { graphNodeId?: string }).graphNodeId);
 	expect(routed).toMatchObject({ kind: 'computed', async: false, dependencies: [expect.objectContaining({ graphNodeId: 'computed:doc' })] });
 });
+
+test('a route is named apart from an authored binding of the same name', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Pane.tsrx',
+		source: `
+import { computed, state } from '@markless/core';
+function Editor({ doc }: { doc: { body: string } }) @{
+	<p>{doc.body}</p>
+}
+export function Pane() @{
+	let marklessRowProp1 = state(['a']);
+	const doc = computed(async () => ({ body: 'Body of ' + marklessRowProp1[0] }));
+	<section>@try { <div>@for (const id of marklessRowProp1; key id) { <Editor doc={doc} /> }</div> } @pending { <p>Loading</p> }</section>
+}
+`,
+		symbols: [],
+	});
+	const routes = result.semanticGraph.graphBindings.filter((binding) => binding.id.startsWith('computed:rowProp:'));
+	expect(routes).toHaveLength(1);
+	expect(routes[0]!.name).not.toBe('marklessRowProp1');
+	expect(result.semanticGraph.graphBindings.filter((binding) => binding.name === 'marklessRowProp1').map((binding) => binding.kind)).toEqual(['state']);
+});
