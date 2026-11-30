@@ -40,7 +40,9 @@ public final class MarklessNavigationController: UINavigationController {
 		// UIKit's back swipes stop with a hidden bar unless the stack itself decides when they may begin.
 		guard !app.navigationBar else { return }
 		interactivePopGestureRecognizer?.delegate = self
+		#if compiler(>=6.2)
 		if #available(iOS 26, *) { interactiveContentPopGestureRecognizer?.delegate = self }
+		#endif
 	}
 
 	@available(*, unavailable)
