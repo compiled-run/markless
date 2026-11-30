@@ -6,7 +6,6 @@ import {
 	storageAttributeName,
 	storageCookieName,
 	storageSlotEntryKeyFromGraphNodeId,
-	type ProtocolEventAction,
 	type ProtocolSyncPolicy,
 	type ProtocolSyncPolicyCondition,
 	type ProtocolStatePayload,
@@ -25,6 +24,7 @@ import {
 } from '@markless/serializer';
 import {
 	type ProtocolArmRecordSet,
+	type ProtocolEventRecord,
 	protocolEventDispatchesMarkless,
 	PROTOCOL_IDLE_EVENT_NAME,
 	PROTOCOL_LOCATOR_PATHS_ATTRIBUTE,
@@ -864,18 +864,9 @@ function hasBrowserTriggers(view: ProtocolViewPayload, state: ProtocolStatePaylo
 		) ||
 		// Keyed repeat row events live on rowEvents, not view.events.
 		(view.keyedRepeats ?? []).some((repeat) => repeat.rowEvents.length > 0) ||
-		// Branch arm events live on armRecords, not view.events.
-		(view.branches ?? []).some(
-			(branch) =>
-				(branch.armRecords ?? []).some((arm) =>
-					arm.events.some(protocolEventDispatchesMarkless),
-				) || branchServedArmEventNames(branch).length > 0,
-		) ||
-		// Async boundary arm events also nest under armRecords (D3).
-		view.asyncBoundaries.some((boundary) => boundaryArmEventNames(boundary).length > 0) ||
-		boundaryArmBranches(view.asyncBoundaries).some(
-			(branch) => branchServedArmEventNames(branch).length > 0,
-		)
+		// Branch and async boundary arm events live on armRecords, not view.events (D3).
+		(view.branches ?? []).some((branch) => branchEventNames(branch).length > 0) ||
+		view.asyncBoundaries.some((boundary) => armEventNames(boundary.armRecords).length > 0)
 	);
 }
 
@@ -906,32 +897,44 @@ function hasUnsettledAsyncBoundaryRunner(
 	return false;
 }
 
-// In-arm event names from a boundary's armized record set. CSR-composed pages
-// may still carry the compile-time per-arm array, which is not wake-relevant.
-function boundaryArmEventNames(
-	boundary: ProtocolViewPayload['asyncBoundaries'][number],
-): ReadonlyArray<string> {
-	const armRecords = (
-		boundary as {
-			readonly armRecords?: {
-				readonly events?: ReadonlyArray<{
-					readonly eventName: string;
-					readonly action?: ProtocolEventAction;
-				}>;
-				readonly keyedRepeats?: ProtocolViewPayload['keyedRepeats'];
-			};
-		}
-	).armRecords;
-	if (!armRecords || Array.isArray(armRecords)) return [];
-	return [
-		...(armRecords.events ?? [])
-			.filter(protocolEventDispatchesMarkless)
-			.map((event) => event.eventName),
-		...(armRecords.keyedRepeats ?? []).flatMap((repeat) =>
-			repeat.rowEvents.map((event) => event.eventName),
-		),
-	];
+type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'>;
+type ArmEvents = { readonly events: ArmEvent[]; readonly rowEvents: ArmEvent[] };
+
+// Every event an arm can paint: its own, its rows', and those of each @if and @try block inside it.
+// CSR-composed pages may still carry the compile-time per-arm array, which is not wake-relevant.
+function armEvents(
+	armRecords: ProtocolArmRecordSet | ReadonlyArray<unknown> | undefined,
+	found: ArmEvents = { events: [], rowEvents: [] },
+): ArmEvents {
+	if (!armRecords || Array.isArray(armRecords)) return found;
+	const set = armRecords as ProtocolArmRecordSet;
+	found.events.push(...(set.events ?? []));
+	for (const repeat of set.keyedRepeats ?? []) found.rowEvents.push(...repeat.rowEvents);
+	for (const branch of set.branches ?? []) branchEvents(branch, found);
+	for (const boundary of set.asyncBoundaries ?? []) armEvents(boundary.armRecords, found);
+	return found;
 }
+
+// An @if's events are on the page whenever one of its arms is: the compiler's per-arm plan, and the arm an escalating branch served.
+function branchEvents(
+	branch: {
+		readonly armRecords?: ReadonlyArray<{ readonly events: ReadonlyArray<ArmEvent> }>;
+		readonly servedArmRecords?: ProtocolArmRecordSet;
+	},
+	found: ArmEvents = { events: [], rowEvents: [] },
+): ArmEvents {
+	for (const arm of branch.armRecords ?? []) found.events.push(...arm.events);
+	return armEvents(branch.servedArmRecords, found);
+}
+
+const eventNamesOf = ({ events, rowEvents }: ArmEvents): ReadonlyArray<string> => [
+	...events.filter(protocolEventDispatchesMarkless).map((event) => event.eventName),
+	...rowEvents.map((event) => event.eventName),
+];
+const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
+	eventNamesOf(armEvents(armRecords));
+const branchEventNames = (branch: Parameters<typeof branchEvents>[0]) =>
+	eventNamesOf(branchEvents(branch));
 
 // A child's @if in a @try arm is filed under that arm; its painted arm is on the page as much as the arm's own events are.
 function boundaryArmBranches(
@@ -951,19 +954,28 @@ function boundaryArmBranches(
 	}) as unknown as NonNullable<ProtocolViewPayload['branches']>;
 }
 
-// An escalating branch's served arm holds the events the page actually painted;
-// they are the wake set for that arm just as a boundary's armized events are.
-function branchServedArmEventNames(
-	branch: NonNullable<ProtocolViewPayload['branches']>[number],
-): ReadonlyArray<string> {
-	const armRecords = branch.servedArmRecords;
-	if (!armRecords) return [];
+type PaintedArmBranch = {
+	readonly id: string;
+	readonly takenArm?: number;
+	readonly armRecords?: ReadonlyArray<{
+		readonly events: ReadonlyArray<ArmEvent & { readonly hostPath: ReadonlyArray<number> }>;
+	}>;
+};
+
+// The plain @if blocks a @try arm painted, its nested @try blocks' included; each addresses hosts from its own painted arm.
+function paintedArmBranches(
+	armRecords: ProtocolArmRecordSet | ReadonlyArray<unknown> | undefined,
+): ReadonlyArray<PaintedArmBranch> {
+	if (!armRecords || Array.isArray(armRecords)) return [];
+	const set = armRecords as ProtocolArmRecordSet;
 	return [
-		...armRecords.events
-			.filter(protocolEventDispatchesMarkless)
-			.map((event) => event.eventName),
-		...(armRecords.keyedRepeats ?? []).flatMap((repeat) =>
-			repeat.rowEvents.map((event) => event.eventName),
+		...(
+			(set.branches ?? []) as ReadonlyArray<
+				PaintedArmBranch & { readonly servedArmRecords?: unknown }
+			>
+		).filter((branch) => !branch.servedArmRecords),
+		...(set.asyncBoundaries ?? []).flatMap((boundary) =>
+			paintedArmBranches(boundary.armRecords),
 		),
 	];
 }
@@ -1209,6 +1221,24 @@ export function withEventHostMarks(
 					});
 			}
 		}
+		for (const branch of paintedArmBranches(boundary.armRecords)) {
+			const anchor = anchors.find(
+				(candidate) => candidate.kind === 'arm-branch' && candidate.id === branch.id,
+			);
+			const set =
+				branch.takenArm === undefined ? undefined : branch.armRecords?.[branch.takenArm];
+			if (!anchor || !set) continue;
+			const painted = servedElementTree(anchor.html);
+			for (const event of set.events) {
+				const policy = policyTable.entry(event.syncPolicy);
+				const host = servedElementAt(painted, painted.addressSteps[0], event.hostPath);
+				if (policy !== undefined && host !== undefined)
+					addEventHostEntry(marks, offset + anchor.elementStart - armStart + host - 1, {
+						name: event.eventName,
+						policy,
+					});
+			}
+		}
 	}
 	for (const branch of view.branches ?? [])
 		if (!branch.servedArmRecords) addPaintedArmPolicyMarks(marks, tree, branch, policyTable);
@@ -1320,16 +1350,8 @@ function deferredEventNames(view: ProtocolViewPayload): ReadonlyArray<string> {
 			...(view.keyedRepeats ?? []).flatMap((repeat) =>
 				repeat.rowEvents.map((event) => event.eventName),
 			),
-			...(view.branches ?? []).flatMap((branch) => [
-				...(branch.armRecords ?? []).flatMap((arm) =>
-					arm.events
-						.filter(protocolEventDispatchesMarkless)
-						.map((event) => event.eventName),
-				),
-				...branchServedArmEventNames(branch),
-			]),
-			...view.asyncBoundaries.flatMap(boundaryArmEventNames),
-			...boundaryArmBranches(view.asyncBoundaries).flatMap(branchServedArmEventNames),
+			...(view.branches ?? []).flatMap(branchEventNames),
+			...view.asyncBoundaries.flatMap((boundary) => armEventNames(boundary.armRecords)),
 		]),
 	];
 }
@@ -1457,42 +1479,13 @@ function renderInlineResumerScript(
  * page can apply it.
  */
 function viewSyncPolicies(view: ProtocolViewPayload): ReadonlyArray<ProtocolSyncPolicy> {
-	return [
-		...view.events,
-		...(view.keyedRepeats ?? []).flatMap((repeat) => repeat.rowEvents),
-		...view.asyncBoundaries.flatMap((boundary) => {
-			const armRecords = boundary.armRecords as
-				| {
-						readonly events?: ProtocolViewPayload['events'];
-						readonly keyedRepeats?: ProtocolViewPayload['keyedRepeats'];
-				  }
-				| ReadonlyArray<unknown>
-				| undefined;
-			return armRecords && !Array.isArray(armRecords)
-				? [
-						...((armRecords as { readonly events?: ProtocolViewPayload['events'] })
-							.events ?? []),
-						...(
-							(
-								armRecords as {
-									readonly keyedRepeats?: ProtocolViewPayload['keyedRepeats'];
-								}
-							).keyedRepeats ?? []
-						).flatMap((repeat) => repeat.rowEvents),
-					]
-				: [];
-		}),
-		// An @if arm's events cancel at once too, from its painted arm or its served records.
-		...[...(view.branches ?? []), ...boundaryArmBranches(view.asyncBoundaries)].flatMap(
-			(branch) => [
-				...(branch.armRecords ?? []).flatMap((arm) => arm.events),
-				...(branch.servedArmRecords?.events ?? []),
-				...(branch.servedArmRecords?.keyedRepeats ?? []).flatMap(
-					(repeat) => repeat.rowEvents,
-				),
-			],
-		),
-	].flatMap((event) => (event.syncPolicy ? [event.syncPolicy] : []));
+	const found: ArmEvents = { events: [...view.events], rowEvents: [] };
+	for (const repeat of view.keyedRepeats ?? []) found.rowEvents.push(...repeat.rowEvents);
+	for (const boundary of view.asyncBoundaries) armEvents(boundary.armRecords, found);
+	for (const branch of view.branches ?? []) branchEvents(branch, found);
+	return [...found.events, ...found.rowEvents].flatMap((event) =>
+		event.syncPolicy ? [event.syncPolicy] : [],
+	);
 }
 
 function hasSyncPolicies(view: ProtocolViewPayload): boolean {
