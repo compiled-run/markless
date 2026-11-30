@@ -31,6 +31,7 @@ export function isPageParts(value: unknown): value is PageParts {
 	const imports = (parts?.importMap as { imports?: unknown } | undefined)?.imports;
 	return (
 		!!parts &&
+		(parts.containerId === undefined || typeof parts.containerId === 'string') &&
 		typeof parts.version === 'string' &&
 		typeof parts.base === 'string' &&
 		typeof parts.head === 'string' &&

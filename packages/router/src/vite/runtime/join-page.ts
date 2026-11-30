@@ -59,11 +59,11 @@ function joinedContainerHtml(page: SsrContainerParts, lead: ReadonlyArray<string
 	return `<div ${CONTAINER_ATTRIBUTE}${located}>${[...lead, ...page.data].join('')}<!--${PROTOCOL_CONTAINER_START_COMMENT}-->${markup}${page.run.join('')}</div>`;
 }
 
-// The values of the page's shared() state that is not subtree-scoped, by graph node id, as this request rendered them.
+// The values of the page's app-scoped shared() state, by graph node id, as this request rendered them; other scopes stop at their container.
 function servedSharedValues(state: SsrContainerParts['state']): ReadonlyMap<string, unknown> {
 	const ids = new Set(
 		(state?.sharedDefinitions ?? []).flatMap((definition) =>
-			definition.scope === 'subtree' ? [] : definition.graphNodeIds,
+			(definition.scope ?? 'app') === 'app' ? definition.graphNodeIds : [],
 		),
 	);
 	return new Map(
