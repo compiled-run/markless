@@ -38,6 +38,13 @@ export function isPageParts(value: unknown): value is PageParts {
 		isStrings(parts.data) &&
 		isStrings(parts.run) &&
 		Array.isArray(parts.locators) &&
+		parts.locators.every(
+			(locator: unknown) =>
+				!!locator &&
+				typeof (locator as { index?: unknown }).index === 'number' &&
+				Number.isInteger((locator as { index: number }).index) &&
+				(locator as { index: number }).index >= 0,
+		) &&
 		!!imports &&
 		typeof imports === 'object' &&
 		Object.values(imports).every((url) => typeof url === 'string')
@@ -64,10 +71,8 @@ export function sharedValuesBody(values: ReadonlyMap<string, unknown>): string {
 
 /** The values a joining page sent, checked as served state cells are before any is decoded. */
 export async function sharedValuesOf(request: Request): Promise<ReadonlyMap<string, unknown> | undefined> {
-	const text = await request.text();
+	const text = await boundedText(request);
 	if (!text) return undefined;
-	if (text.length > SHARED_VALUES_LIMIT)
-		throw new Error(`Markless Router refused a page-parts request: its shared() values exceed ${SHARED_VALUES_LIMIT} characters.`);
 	const { shared } = JSON.parse(text) as { readonly shared?: unknown };
 	if (!Array.isArray(shared)) throw new Error('Markless Router refused a page-parts request: its body names no shared() values.');
 	const cells = shared.map((entry: unknown, index) => {
@@ -77,4 +82,27 @@ export async function sharedValuesOf(request: Request): Promise<ReadonlyMap<stri
 		return cell;
 	});
 	return new Map(cells.map((cell) => [cell.graphNodeId, deserializeGraphValue(cell.value!)]));
+}
+
+// Read as it arrives and dropped the moment it passes the limit, so an oversized body is never held whole.
+async function boundedText(request: Request): Promise<string> {
+	if (!request.body) return '';
+	const reader = request.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (let read = await reader.read(); !read.done; read = await reader.read()) {
+		size += read.value.byteLength;
+		if (size > SHARED_VALUES_LIMIT) {
+			await reader.cancel();
+			throw new Error(`Markless Router refused a page-parts request: its shared() values exceed ${SHARED_VALUES_LIMIT} bytes.`);
+		}
+		chunks.push(read.value);
+	}
+	const bytes = new Uint8Array(size);
+	let at = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, at);
+		at += chunk.byteLength;
+	}
+	return new TextDecoder().decode(bytes);
 }
