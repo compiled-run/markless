@@ -170,11 +170,27 @@ function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<stri
 		...input.symbolResolver.symbols.flatMap(authoredHandlerReads),
 		...flippedArmReadGraphNodeIds(input),
 		...rowSlotReadGraphNodeIds(input),
+		...asyncKeyComputedGraphNodeIds(input),
 		// A lifted collection's derive can read a constant prop no browser graph holds.
 		...keyedCollectionGraphNodeIds(input).filter((id) =>
 			id.startsWith(TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX),
 		),
 	];
+}
+
+// The sync computeds a served async value's key reads: with their served values the browser knows that key, so an equal re-derive asks nothing again.
+function asyncKeyComputedGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	const computed = new Map(input.protocolState.computed.map((record) => [record.graphNodeId, record]));
+	const found = new Set<string>();
+	const visit = (graphNodeId: string): void => {
+		const record = computed.get(graphNodeId);
+		if (!record || record.async || found.has(graphNodeId)) return;
+		found.add(graphNodeId);
+		for (const dependency of record.dependencies ?? []) visit(dependency.graphNodeId);
+	};
+	for (const record of input.protocolState.computed)
+		if (record.async) for (const dependency of record.dependencies ?? []) visit(dependency.graphNodeId);
+	return [...found];
 }
 
 function keyedCollectionGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {

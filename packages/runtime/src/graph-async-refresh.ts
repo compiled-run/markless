@@ -19,7 +19,7 @@ import {
 	type RunCause,
 	type RuntimeAsyncComputedNode,
 } from './graph-async-load.ts';
-import { lastGood } from './graph-kept.ts';
+import { keysEqual, lastGood } from './graph-kept.ts';
 
 // The publish that ends a save's mark: a failure says so, and a page left behind ends it without a word.
 function saysOutcome(snapshot: RuntimeGraphAsyncSnapshot, outcome: SavesOutcome): RuntimeGraphAsyncSnapshot {
@@ -293,6 +293,16 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		}
 
 		const nextKey = node.key(readGraph);
+		// A write that leaves a served value's key as it was served moves nothing it was fetched with.
+		if (
+			cause === 'write' &&
+			node.phase === NODE_SETTLED &&
+			node.snapshot.status === 'fulfilled' &&
+			node.snapshot.key == null &&
+			node.servedKey &&
+			keysEqual(nextKey, node.servedKey.key)
+		)
+			return;
 		// A run a write ended while its arm was undecided starts again on the same key.
 		if (
 			node.phase >= NODE_RUNNING &&
