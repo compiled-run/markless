@@ -19,6 +19,8 @@
 		"@markless/serializer": "workspace:*"
 	},
 	"publishConfig": {
-		"marklessShipsSource": true
+		"access": "public",
+		"marklessShipsSource": true,
+		"provenance": true
 	}
 }
