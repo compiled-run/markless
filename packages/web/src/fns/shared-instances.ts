@@ -357,13 +357,12 @@ export function sameValue(left: unknown, right: unknown, seen = new Map<object, 
 	if (Object.is(left, right)) return true;
 	if (left instanceof Date || right instanceof Date)
 		return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
-	if (left instanceof Map || right instanceof Map)
-		return (
-			left instanceof Map &&
-			right instanceof Map &&
-			left.size === right.size &&
-			[...left].every(([key, value]) => right.has(key) && sameValue(value, right.get(key), seen))
-		);
+	if (left instanceof Map || right instanceof Map) {
+		if (!(left instanceof Map) || !(right instanceof Map) || left.size !== right.size) return false;
+		if (seen.get(left) === right) return true;
+		seen.set(left, right);
+		return [...left].every(([key, value]) => right.has(key) && sameValue(value, right.get(key), seen));
+	}
 	if (left instanceof Set || right instanceof Set) {
 		if (!(left instanceof Set) || !(right instanceof Set) || left.size !== right.size) return false;
 		if (seen.get(left) === right) return true;

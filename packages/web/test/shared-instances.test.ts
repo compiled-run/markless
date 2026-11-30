@@ -105,4 +105,10 @@ test('a decoded set of objects equals the set it was served from', () => {
 		return set;
 	};
 	expect(sameValue(cyclic(), cyclic())).toBe(true);
+	const cyclicMap = () => {
+		const map = new Map<string, unknown>();
+		map.set('self', map);
+		return new Set([map]);
+	};
+	expect(sameValue(cyclicMap(), cyclicMap())).toBe(true);
 });
