@@ -24,7 +24,7 @@
 			"title": "Settings"
 		},
 		{
-			"do": { "tap": "Change▾" },
+			"do": { "tap": "Change" },
 			"visible": ["Pump house", "East fence", "Loading dock"]
 		},
 		{
