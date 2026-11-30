@@ -19,7 +19,13 @@ import {
 	type NativeViewPayload,
 } from '@markless/serializer/native-view';
 import { androidLibraries } from './android-libraries.ts';
-import { focusedWindowIn, waitButtonIn } from './emulator-screen.ts';
+import {
+	BROADCAST_IDLE_FILES,
+	broadcastIdleExit,
+	detachedBroadcastIdle,
+	focusedWindowIn,
+	waitButtonIn,
+} from './emulator-screen.ts';
 import { exec } from './exec.ts';
 import {
 	ANDROID_SHELL_ACTIVITY,
@@ -59,8 +65,27 @@ async function waitForBoot(tools: AndroidTools, serial: string): Promise<void> {
 		300_000,
 	);
 	// sys.boot_completed is set before the boot broadcasts are delivered; the host tests and rungs start once they are.
-	await adb(tools, serial, ['shell', 'am', 'wait-for-broadcast-idle'], 300_000);
+	await adb(tools, serial, ['shell', detachedBroadcastIdle()], 20_000);
+	const deadline = Date.now() + BROADCAST_IDLE_MS;
+	for (;;) {
+		const poll = await exec(tools.adb, ['-s', serial, 'shell', 'cat', BROADCAST_IDLE_FILES.code], {
+			allowFailure: true,
+			timeoutMs: 20_000,
+		}).catch(() => ({ code: 1, stdout: '' }));
+		const exit = broadcastIdleExit(poll);
+		if (exit === 0) return;
+		if (exit !== undefined) {
+			const log = await shell(tools, serial, `tail -c 2000 ${BROADCAST_IDLE_FILES.log}`);
+			throw new Error(`${serial}: am wait-for-broadcast-idle exited ${exit}: ${log ?? 'its log could not be read'}`);
+		}
+		if (Date.now() > deadline) {
+			throw new Error(`${serial}: the boot broadcasts were not idle within ${BROADCAST_IDLE_MS / 1000} s`);
+		}
+		await new Promise((done) => setTimeout(done, 2000));
+	}
 }
+
+const BROADCAST_IDLE_MS = 300_000;
 
 const EVIDENCE: readonly (readonly [string, readonly string[]])[] = [
 	['logcat.txt', ['logcat', '-d', '-b', 'main,system,events,crash']],

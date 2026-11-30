@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { focusedWindowIn, waitButtonIn } from '../src/harness/emulator-screen.ts';
+import {
+	BROADCAST_IDLE_FILES,
+	broadcastIdleExit,
+	detachedBroadcastIdle,
+	focusedWindowIn,
+	waitButtonIn,
+} from '../src/harness/emulator-screen.ts';
 
 describe('emulator settling', () => {
 	it('reads the focused window from dumpsys, and none while focus is null', () => {
@@ -27,5 +33,20 @@ describe('emulator settling', () => {
 				'<hierarchy rotation="0"><node index="0" bounds="[0,0][1080,2400]" /></hierarchy>',
 			),
 		).toBeUndefined();
+	});
+
+	it('starts the broadcast-idle wait in its own session, writing its exit code where the polls read it', () => {
+		const command = detachedBroadcastIdle();
+		expect(command.startsWith(`rm -f ${BROADCAST_IDLE_FILES.log} ${BROADCAST_IDLE_FILES.code}; setsid sh -c `)).toBe(true);
+		expect(command).toContain(`am wait-for-broadcast-idle > ${BROADCAST_IDLE_FILES.log} 2>&1; echo $? > ${BROADCAST_IDLE_FILES.code}`);
+		expect(command.endsWith(' &')).toBe(true);
+	});
+
+	it("reads the wait's exit code, and nothing while it runs or the poll's connection dropped", () => {
+		expect(broadcastIdleExit({ code: 0, stdout: '0\n' })).toBe(0);
+		expect(broadcastIdleExit({ code: 0, stdout: '224\n' })).toBe(224);
+		expect(broadcastIdleExit({ code: 1, stdout: '' })).toBeUndefined();
+		expect(broadcastIdleExit({ code: 0, stdout: '' })).toBeUndefined();
+		expect(broadcastIdleExit({ code: 255, stdout: 'error: device offline' })).toBeUndefined();
 	});
 });
