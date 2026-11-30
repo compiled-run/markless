@@ -15,5 +15,5 @@ const SLOT_KEY = globalThis.crypto.randomUUID();
 
 /** The text app() renders, which the joining server replaces with the app's page. */
 export function appSlot(name: string): string {
-	return `markless-app:${SLOT_KEY}:${name}`;
+	return `markless-app:${SLOT_KEY}:${name}:`;
 }
