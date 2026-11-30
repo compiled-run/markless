@@ -25,7 +25,15 @@ export default box(
 				.length !== 1
 		)
 			throw new Error('UI sidebar reloaded the document');
-		await expect.page.outcome(page, { consoleErrors: 0, failedRequests: 0 }, WAIT);
+		await expect.page.outcome(page, { consoleErrors: 0 }, WAIT);
+		// A press cancels the fetch-ahead a hover started, which Chrome reports as ERR_ABORTED; only other failures are failures.
+		const failed = (await page.networkRequests()).filter(
+			(request) => request.failedReason !== null && request.failedReason !== 'net::ERR_ABORTED',
+		);
+		if (failed.length > 0)
+			throw new Error(
+				`UI sidebar requests failed: ${failed.map((request) => `${request.url} (${request.failedReason})`).join(', ')}`,
+			);
 		await receipt.capture('UI sidebar rendered combobox from select without reloading');
 	},
 );
