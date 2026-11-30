@@ -3,6 +3,9 @@
 export const PROTOCOL_SHARED_INSTANCES_PROPERTY = '__mShared';
 export const PROTOCOL_SHARED_INSTANCES_VERSION = 1;
 
+/** The render-context property holding a request's values of shared() state that is not subtree-scoped, by graph node id. */
+export const MARKLESS_SHARED_INSTANCE_VALUES_KEY = 'marklessSharedInstanceValues';
+
 export type ProtocolSharedInstanceListener = {
 	readonly root: object;
 	// false: the listener's container is gone, so it is dropped.

@@ -254,6 +254,8 @@ export type SsrContainerParts = {
 	/** The inline resumer, which runs as it is parsed and so follows the page. */
 	readonly run: ReadonlyArray<string>;
 	readonly locators: ProtocolViewPayload['locators'];
+	/** The state the render produced, before it was served. */
+	readonly state?: ProtocolStatePayload;
 };
 
 /** The container element holding a page's parts, as the page serves it. */
@@ -468,6 +470,7 @@ async function assembleSsrContainerParts(
 		]),
 		run: present([resumerScript]),
 		locators: resumerScript ? servedView.locators : [],
+		...(output.state ? { state: output.state } : {}),
 	};
 }
 

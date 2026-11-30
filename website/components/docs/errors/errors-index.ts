@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 352,
+	total: 356,
 	guided: 63,
 	groups: [
 		{
@@ -2300,6 +2300,22 @@ export const errorIndex: ErrorIndex = {
 					words: 'an @try lost its place on the page markless_arm_commit_anchors_missing a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_APP_UNREACHABLE',
+					title: 'An app the page shows did not answer',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'an app the page shows did not answer markless_app_unreachable a markless runtime error from @markless/router.',
+				},
+				{
+					code: 'MARKLESS_APP_VERSION_MISMATCH',
+					title: 'An app the page shows was built with another Markless version',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'an app the page shows was built with another markless version markless_app_version_mismatch a markless runtime error from @markless/router.',
+				},
+				{
 					code: 'MARKLESS_RESUME_LOCATOR_MISSING',
 					title: 'An element the server sent is gone',
 					chip: 'error',
@@ -2434,6 +2450,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'an update’s element is missing markless_csr_dom_journal_target_missing a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_APP_NAME_INVALID',
+					title: 'app() names an app with a character it cannot use',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'app() names an app with a character it cannot use markless_app_name_invalid a markless runtime error from @markless/router.',
 				},
 				{
 					code: 'MARKLESS_RENDER_DATA_UNPUBLISHED',
@@ -2858,6 +2882,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'this route cannot be prerendered markless_prerender_wake_route_ineligible a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_APP_BASE_TAKEN',
+					title: 'Two apps on one page use the same base',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'two apps on one page use the same base markless_app_base_taken a markless runtime error from @markless/router.',
 				},
 				{
 					code: 'MARKLESS_RESOLVER_CLAIMS_DIVERGED',
