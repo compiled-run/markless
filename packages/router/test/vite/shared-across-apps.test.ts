@@ -1,0 +1,245 @@
+import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'pathe';
+import { chromium, firefox, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { buildFixture } from '../support/fixture-build.ts';
+
+// Separately built apps on one page share one shared() definition from a common package (spec 03, micro-frontend state).
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+const fixtures = resolve(import.meta.dirname, '../fixtures/across-apps');
+let scratch = '';
+const servers: BuiltServer[] = [];
+const hosts: Server[] = [];
+const origins: Record<string, string> = {};
+const browsers: Browser[] = [];
+
+async function link(from: string, to: string) {
+	await mkdir(resolve(to, '..'), { recursive: true });
+	await symlink(from, to, 'dir');
+}
+
+async function buildApp(name: string, fixture: string, base: string, statePackage = 'state') {
+	const root = join(scratch, name);
+	await cp(join(fixtures, fixture), root, { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await link(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg));
+	await link(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'));
+	await link(join(scratch, statePackage), join(root, 'node_modules/@acme/state'));
+	await buildFixture({ root, base });
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	servers.push(server);
+	origins[name] = server.origin;
+}
+
+type ImportMap = { readonly imports: Record<string, string> };
+type Served = { head: string; bodyAttributes: string; body: string; importMap: ImportMap };
+
+// Stands in for the page-joining helper: cuts each app's served page into the parts a joined document needs.
+function cut(html: string): Served {
+	const mapOpen = '<script type="importmap">';
+	const mapAt = html.indexOf(mapOpen);
+	const mapEnd = html.indexOf('</script>', mapAt);
+	const bodyAt = html.indexOf('<body');
+	const bodyOpenEnd = html.indexOf('>', bodyAt);
+	return {
+		importMap: JSON.parse(html.slice(mapAt + mapOpen.length, mapEnd)) as ImportMap,
+		head: html.slice(mapEnd + '</script>'.length, html.indexOf('</head>')),
+		bodyAttributes: html.slice(bodyAt + '<body'.length, bodyOpenEnd),
+		body: html.slice(bodyOpenEnd + 1, html.lastIndexOf('</body>')),
+	};
+}
+
+type Host = {
+	readonly shell: string;
+	readonly shellPath?: string;
+	readonly embedded: ReadonlyArray<{ readonly name: string; readonly base: string }>;
+};
+
+const HOSTS = {
+	shop: {
+		shell: 'shop',
+		embedded: [
+			{ name: 'widget', base: '/widget/' },
+			{ name: 'badge', base: '/badge/' },
+		],
+	},
+	mismatch: { shell: 'shop', embedded: [{ name: 'widgetV2', base: '/v2/' }] },
+	seeded: { shell: 'shop', shellPath: '/seeded', embedded: [{ name: 'widget', base: '/widget/' }] },
+} satisfies Record<string, Host>;
+
+// Each app's import map is scoped to its own base, so the names two builds share resolve to each build's own files.
+function hostDocument(shell: Served, embedded: ReadonlyArray<{ served: Served; base: string }>) {
+	const map = {
+		imports: shell.importMap.imports,
+		scopes: Object.fromEntries(embedded.map((app) => [app.base, app.served.importMap.imports])),
+	};
+	return [
+		'<!doctype html><html lang="en"><head><meta charset="utf-8">',
+		`<script type="importmap">${JSON.stringify(map)}</script>`,
+		shell.head,
+		...embedded.map((app) => app.served.head),
+		`</head><body${shell.bodyAttributes}>${shell.body}`,
+		...embedded.map((app) => `<div${app.served.bodyAttributes}>${app.served.body}</div>`),
+		'</body></html>',
+	].join('');
+}
+
+// Each app's server serves its files at its root; on the host they sit under the app's base.
+function upstream(host: Host, url: string): Promise<Response> {
+	const app = host.embedded.find((candidate) => url.startsWith(candidate.base));
+	return app ? fetch(origins[app.name] + url.slice(app.base.length - 1)) : fetch(origins[host.shell] + url);
+}
+
+async function startHost(host: Host) {
+	const served = async (name: string, path = '/') => cut(await (await fetch(`${origins[name]}${path}`)).text());
+	const server = createServer(async (request, response) => {
+		const url = request.url ?? '/';
+		if (url === '/') {
+			const document = hostDocument(
+				await served(host.shell, host.shellPath),
+				await Promise.all(host.embedded.map(async (app) => ({ served: await served(app.name), base: app.base }))),
+			);
+			response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+			response.end(document);
+			return;
+		}
+		const answer = await upstream(host, url);
+		response.writeHead(answer.status, {
+			'content-type': answer.headers.get('content-type') ?? 'application/octet-stream',
+		});
+		response.end(Buffer.from(await answer.arrayBuffer()));
+	});
+	hosts.push(server);
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	return `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+}
+
+const hostOrigins: Partial<Record<keyof typeof HOSTS, string>> = {};
+
+beforeAll(async () => {
+	scratch = await mkdtemp(join(tmpdir(), 'markless-across-apps-'));
+	for (const pkg of ['state', 'state-v2']) {
+		await cp(join(fixtures, pkg), join(scratch, pkg), { recursive: true });
+		await link(join(packagesRoot, 'core'), join(scratch, pkg, 'node_modules/@markless/core'));
+	}
+	const nodeEnv = process.env.NODE_ENV;
+	process.env.NODE_ENV = 'production';
+	try {
+		await Promise.all([
+			buildApp('shop', 'shop', '/'),
+			buildApp('widget', 'widget', '/widget/'),
+			buildApp('badge', 'badge', '/badge/'),
+			buildApp('widgetV2', 'widget', '/v2/', 'state-v2'),
+		]);
+	} finally {
+		if (nodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = nodeEnv;
+	}
+	for (const [name, host] of Object.entries(HOSTS))
+		hostOrigins[name as keyof typeof HOSTS] = await startHost(host);
+}, 300_000);
+
+afterAll(async () => {
+	await Promise.all(browsers.map((browser) => browser.close()));
+	for (const host of hosts) host.close();
+	await Promise.all(servers.map((server) => server.close()));
+	if (scratch) await rm(scratch, { recursive: true, force: true });
+});
+
+const shown = (page: Page) =>
+	page.evaluate(() =>
+		Object.fromEntries(
+			[...document.querySelectorAll('[data-app]')].map((app) => [
+				app.getAttribute('data-app'),
+				(app.matches('[data-count]') ? app : app.querySelector('[data-count]'))?.textContent,
+			]),
+		),
+	);
+
+const launched = new Map<BrowserType, Promise<Browser>>();
+async function open(type: BrowserType, host: keyof typeof HOSTS) {
+	let browser = launched.get(type);
+	if (!browser) {
+		browser = launchBrowser(type);
+		launched.set(type, browser);
+		browsers.push(await browser);
+	}
+	const page = await (await browser).newPage();
+	const problems: string[] = [];
+	page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+	// Firefox prints a logged Error as "Error"; its message is read from the argument.
+	page.on('console', async (message) => {
+		if (message.type() !== 'error') return;
+		const args = await Promise.all(
+			message.args().map((arg) => arg.evaluate((value) => (value instanceof Error ? value.message : String(value)))),
+		).catch(() => [message.text()]);
+		problems.push(`console: ${args.join(' ') || message.text()}`);
+	});
+	page.on('response', (response) => response.status() >= 400 && problems.push(`${response.status()}: ${response.url()}`));
+	await page.goto(hostOrigins[host]!);
+	return { page, problems };
+}
+
+const browserTypes = [
+	['chromium', chromium],
+	['webkit', webkit],
+	['firefox', firefox],
+] as const;
+
+for (const [label, type] of browserTypes) {
+	test(`${label}: a write in any app shows in every app, both ways, through the definition's own function`, async () => {
+		const { page, problems } = await open(type, 'shop');
+		expect(await shown(page)).toEqual({ shop: '0', widget: '0', badge: '0' });
+		await page.click('[data-app="shop"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '1', widget: '1', badge: '1' });
+		await page.click('[data-app="widget"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '6', widget: '6', badge: '6' });
+		await page.click('[data-app="shop"] [data-set]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '10', widget: '10', badge: '10' });
+		expect(problems).toEqual([]);
+		await page.close();
+	});
+
+	test(`${label}: an app that has not started shows another app's write, and a reload starts every app again`, async () => {
+		const { page, problems } = await open(type, 'shop');
+		await page.click('[data-app="widget"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '5', widget: '5', badge: '5' });
+		await page.reload();
+		expect(await shown(page)).toEqual({ shop: '0', widget: '0', badge: '0' });
+		await page.click('[data-app="shop"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '1', widget: '1', badge: '1' });
+		expect(problems).toEqual([]);
+		await page.close();
+	});
+
+	test(`${label}: apps served different values keep their own and say so`, async () => {
+		const { page, problems } = await open(type, 'seeded');
+		expect(await shown(page)).toEqual({ shop: '3', widget: '0' });
+		await page.click('[data-app="widget"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '3', widget: '5' });
+		await page.click('[data-app="shop"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '4', widget: '5' });
+		expect(problems.filter((problem) => problem.includes('MARKLESS_SHARED_SERVED_VALUES_DIFFER'))).toHaveLength(1);
+		expect(problems.filter((problem) => !problem.includes('MARKLESS_SHARED_SERVED_VALUES_DIFFER'))).toEqual([]);
+		await page.close();
+	});
+
+	test(`${label}: an app built from another shape of the definition keeps its own and says so`, async () => {
+		const { page, problems } = await open(type, 'mismatch');
+		await page.click('[data-app="shop"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '1', widget: '0' });
+		await page.click('[data-app="widget"] [data-add]');
+		await expect.poll(() => shown(page)).toEqual({ shop: '1', widget: '5' });
+		expect(problems.filter((problem) => problem.includes('MARKLESS_SHARED_SHAPE_MISMATCH'))).toHaveLength(1);
+		await page.close();
+	});
+}

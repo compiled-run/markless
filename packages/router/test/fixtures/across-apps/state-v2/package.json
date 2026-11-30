@@ -1,0 +1,11 @@
+{
+	"name": "@acme/state",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	},
+	"publishConfig": {
+		"marklessShipsSource": true
+	}
+}

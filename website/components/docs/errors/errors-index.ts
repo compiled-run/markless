@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 352,
+	total: 353,
 	guided: 63,
 	groups: [
 		{
@@ -2858,6 +2858,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'this route cannot be prerendered markless_prerender_wake_route_ineligible a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_SHARED_SERVED_VALUES_DIFFER',
+					title: 'Two apps on one page were served different shared() values',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'two apps on one page were served different shared() values markless_shared_served_values_differ a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_RESOLVER_CLAIMS_DIVERGED',

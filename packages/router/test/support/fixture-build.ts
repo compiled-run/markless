@@ -17,6 +17,8 @@ export type FixtureBuild = {
 	readonly router?: MarklessRouterOptions;
 	readonly nitro?: Record<string, unknown>;
 	readonly build?: Record<string, unknown>;
+	/** Vite's `base`: the URL prefix every page and asset of the app lives under. */
+	readonly base?: string;
 	/** Kills the build and rejects with a `stalled` error once it runs this long. */
 	readonly stallMs?: number;
 };
