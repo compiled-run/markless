@@ -506,6 +506,14 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		}
 		check("$what: every entry is the one Dragon's reference composes", bad == 0) { "$bad of ${entries.size} differ; $first" }
 		check("$what: a factored page's layout line names each group's entry", got.plan!!.groupsLine == ",\"groups\":[0,0,0]") { got.plan!!.groupsLine }
+		// Each entry's band twins, read from the state program, are every assignment whose values differ from its only in the band.
+		check("$what: the fixture has @media bands", got.bandState >= 0) { "" }
+		val twinsWrong = got.assignments.indices.firstOrNull { k ->
+			val values = got.values(k)
+			val alike = got.next.indices.filter { a -> got.values(a).all { (key, value) -> key == BAND_KEY || values[key]?.let { Js.strictEquals(it, value) } == true } }.toSet() + k
+			got.bandTwins(k) != alike
+		}
+		check("$what: each entry's band twins are the assignments that differ from it only in the band", twinsWrong == null) { "entry $twinsWrong: ${twinsWrong?.let { got.bandTwins(it) }}" }
 	}
 }
 

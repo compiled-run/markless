@@ -527,14 +527,15 @@ public struct StyleExport: Sendable {
 	}
 
 	/// `entry` and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown.
+	/// Read from the state program: the assignments setting only the band reaches, not every assignment's values (a factored
+	/// page has thousands, and this runs on every layout pass).
 	public func bandTwins(of entry: Int) -> Set<Int> {
 		guard assignments.indices.contains(entry) else { return [entry] }
-		let values = values(of: entry)
-		return Set(next.indices.filter { k in
-			self.values(of: k).allSatisfy { key, value in
-				key == StyleBands.state || values[key].map { $0.strictlyEquals(value) } ?? false
-			}
-		}).union([entry])
+		let assignment = entry < next.count ? entry : assignmentOf(entry: entry)
+		var twins: Set<Int> = [entry, assignment]
+		guard let band = states.firstIndex(where: { $0.key == StyleBands.state }), next.indices.contains(assignment) else { return twins }
+		for k in next[assignment][band] where k >= 0 { twins.insert(k) }
+		return twins
 	}
 
 	/// Reads the target this host renders, by Dragon target name (`ios`) and the backend it must have been lowered for.

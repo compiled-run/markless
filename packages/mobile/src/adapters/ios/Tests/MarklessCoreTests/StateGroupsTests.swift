@@ -102,6 +102,15 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 		}
 		#expect(bad == 0, "\(what): \(bad) of \(entries.count) entries differ from Dragon's reference; \(first)")
 		#expect(groupedPlan.line == ",\"groups\":[0,0,0]", "\(what): a factored page's layout line names each group's entry")
+		// Each entry's band twins, read from the state program, are every assignment whose values differ from its only in the band.
+		#expect(got.states.contains { $0.key == StyleBands.state }, "\(what): the fixture has @media bands")
+		for k in got.assignments.indices {
+			let values = got.values(of: k)
+			let alike = Set(got.next.indices.filter { a in
+				got.values(of: a).allSatisfy { key, value in key == StyleBands.state || values[key].map { $0.strictlyEquals(value) } ?? false }
+			}).union([k])
+			#expect(got.bandTwins(of: k) == alike, "\(what): entry \(k)'s band twins")
+		}
 	}
 }
 
