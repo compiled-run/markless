@@ -10,7 +10,10 @@ export function app(name: string): string {
 	return appSlot(name);
 }
 
+// Fresh per server process, so text a page shows can never spell a slot.
+const SLOT_KEY = globalThis.crypto.randomUUID();
+
 /** The text app() renders, which the joining server replaces with the app's page. */
 export function appSlot(name: string): string {
-	return `markless-app:${name}:slot`;
+	return `markless-app:${SLOT_KEY}:${name}`;
 }

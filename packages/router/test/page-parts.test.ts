@@ -24,6 +24,8 @@ test('an answer is page parts only when it holds every part a joining page reads
 		expect(isPageParts(missing)).toBe(false);
 	}
 	expect(isPageParts({ ...parts, importMap: { imports: { a: 1 } } })).toBe(false);
+	expect(isPageParts({ ...parts, locators: [null] })).toBe(false);
+	expect(isPageParts({ ...parts, locators: [{ index: 2, hostNodeId: 'h1', tagName: 'p' }] })).toBe(true);
 	expect(isPageParts(null)).toBe(false);
 });
 
