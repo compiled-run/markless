@@ -67,8 +67,18 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		state.landWithoutObservers(() => {
 			const shown = asyncShownPaths(previous, snapshot);
 			const carried = asyncCarriesValue(previous, snapshot, kept);
-			if (landed && node.pinned) node.pinned = false;
-			else if (state.reconcile) return state.reconcile.publishAsync(node, previous, shown, carried);
+			const pinned = landed ? node.pinned : undefined;
+			if (pinned) {
+				node.pinned = undefined;
+				// A pinned reader's inputs may compare equal after the landing, so the reader is reached directly; nothing it reads runs again.
+				for (const dependencies of pinned) {
+					const reader = [...computedNodes.values()].find((computed) => computed.dependencies === dependencies);
+					if (reader) {
+						reader.dirty = true;
+						state.dirtyPaths.push({ graphNodeId: reader.graphNodeId, path: [] });
+					} else for (const { graphNodeId, path = [] } of dependencies) state.dirtyPaths.push({ graphNodeId, path });
+				}
+			} else if (state.reconcile) return state.reconcile.publishAsync(node, previous, shown, carried);
 			// A save's mark, a handler's failure and a failed save's end keep the shown value: only how the block shows is dirtied.
 			else if (kept && carried) return shown.forEach((path) => state.markDirtyPath(node.graphNodeId, path));
 			state.markDirtyPath(node.graphNodeId, []);
