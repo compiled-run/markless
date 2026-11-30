@@ -102,6 +102,7 @@ import { inlineNestedTemplateLocals } from './render-local-inline.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
 import { mintAsyncBoundaryGates, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
+import { pairRowCollectionsWithRowValues } from './row-collection-pairs.ts';
 import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './rejecting-handlers.ts';
 import {
 	collectAsyncInputBesideValueDiagnostics,
@@ -251,6 +252,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	finalizeComputedDependencies(state);
+	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
 	collectInPlaceForms(
