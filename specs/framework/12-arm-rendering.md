@@ -72,6 +72,11 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+A value an arm shows that is built only from constants the component declares
+(`const linkClass = 'block py-2'`, used as `class={linkClass}`) never goes
+stale, so a flip rebuilds it like a literal whatever the arm's tests read; it is
+never a reason to refuse the `@if`.
+
 ## D3. Arm-relative coordinate spaces
 
 All records inside an async boundary arm (locators, events, behaviors, nested
