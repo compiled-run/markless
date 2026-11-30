@@ -257,7 +257,7 @@ test('a page that shows an app built with another Markless version is refused be
 	expect(answer.status).toBe(500);
 	expect(await answer.text()).not.toContain('data-app="shop"');
 	const { version } = JSON.parse(readFileSync(join(packagesRoot, 'router/package.json'), 'utf8')) as { version: string };
-	expect(await serverOf.shop!.waitForOutput('MarklessAppVersionMismatch')).toContain(
+	expect(await serverOf.shop!.waitForOutput('MARKLESS_APP_VERSION_MISMATCH')).toContain(
 		`was built with Markless 0.0.0-other, and this app with Markless ${version}`,
 	);
 });
