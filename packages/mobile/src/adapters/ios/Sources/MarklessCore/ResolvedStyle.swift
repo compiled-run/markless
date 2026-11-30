@@ -188,11 +188,11 @@ public struct StyleLayout: Sendable {
 	public var styles: [String: ResolvedStyle] { assignments[start] }
 	public let viewport: (width: Double, height: Double)
 	/// Each assignment's page scroll range in points; nil when Dragon left it undecided.
-	public let pageScrolls: [ScrollOffsetRange?]
+	public let pageScrolls: EntryValues<ScrollOffsetRange?>
 	/// Why Dragon left the page scroll range undecided, when it says.
 	public let pageScrollUndecided: String?
 	/// Each assignment's sticky boxes, in device px, for Dragon's `runMarklessSticky` on every scroll.
-	public let pageSticky: [[StickyRow]]
+	public let pageSticky: EntryValues<[StickyRow]>
 	/// Device pixels per point the frames were laid out for; a screen with another scale is refused.
 	public let dpr: Double
 	public let fontFiles: [(id: String, file: String)]
@@ -357,7 +357,7 @@ extension StyleExport {
 			},
 			start: start, stateCells: stateCells, domains: states.map(\.domain), next: next,
 			viewport: viewport, pageScrolls: try pageScrolls.map { try $0.map(points) }, pageScrollUndecided: pageScrollUndecided,
-			pageSticky: pageSticky.isEmpty ? Array(repeating: [], count: assignments.count) : pageSticky,
+			pageSticky: pageSticky.count == 0 ? EntryValues(count: assignments.count, fill: []) : pageSticky,
 			dpr: dpr, fontFiles: fonts, systemFaces: systemFaces, bands: bands,
 			extents: try perEntry { index in
 				let assignment = try self.assignments.element(index)

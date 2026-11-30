@@ -472,9 +472,9 @@ public struct StyleExport: Sendable {
 	/// Only for a sheet with `@media`: its bands, selected by the state `@env#band`.
 	public let bands: StyleBands?
 	/// Each assignment's page scroll range in device px; nil when Dragon does not decide it (see `pageScrollUndecided`).
-	public private(set) var pageScrolls: [ScrollOffsetRange?]
+	public private(set) var pageScrolls: EntryValues<ScrollOffsetRange?>
 	/// POSX-s scroll: each assignment's sticky boxes as Dragon's plan layout wrote them (device px), which `runMarklessSticky` reads back.
-	public private(set) var pageSticky: [[StickyRow]] = []
+	public private(set) var pageSticky = EntryValues<[StickyRow]>(count: 0, fill: [])
 	/// Dragon's reason, for this target, when it leaves a page scroll range undecided.
 	public private(set) var pageScrollUndecided: String?
 	/// Each system sheet's content, laid out as its own document at every resting height (app style files only).
@@ -507,6 +507,8 @@ public struct StyleExport: Sendable {
 	public var groupNodes: [StyleNode] = []
 	/// Only for a factored page: an entry's state values, read without composing its nodes.
 	var groupedValues: (@Sendable (Int) -> [String: NativeValue])?
+	/// Only for a factored page: the combination an entry belongs to, by arithmetic.
+	var groupedAssignment: (@Sendable (Int) -> Int)?
 
 	/// An entry's state values; a factored page's come from its combination, so its nodes are not composed for them.
 	public func values(of entry: Int) -> [String: NativeValue] {
@@ -515,7 +517,7 @@ public struct StyleExport: Sendable {
 
 	/// The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it.
 	public func assignmentOf(entry: Int) -> Int {
-		interaction.firstIndex { $0.entries.contains(entry) } ?? entry
+		groupedAssignment?(entry) ?? interaction.firstIndex { $0.entries.contains(entry) } ?? entry
 	}
 
 	/// The imgs of `entry` whose height follows their image: the only natural sizes its layout reads.
@@ -893,7 +895,7 @@ public struct StyleExport: Sendable {
 		var style = StyleExport(
 			fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()),
 			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: LazyList(assignments), next: next, notReady: notReady,
-			bands: bands, pageScrolls: pageScrolls, pageScrollUndecided: pageScrollUndecided)
+			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
 		style.interaction = interaction
 		if targetFields.has("plan") {
 			let plan = try targetFields["plan"]
@@ -1120,18 +1122,29 @@ public struct StyleExport: Sendable {
 		if let levelOf, levelOf.count != tuples.count {
 			throw PayloadError(path: at + ".product.interaction", reason: "\(levelOf.count) levels for \(tuples.count) combinations")
 		}
-		// Each flat entry: a combination, or one of its interaction states as the state each table shows (-1: its entry).
-		var flat: [(combination: Int, states: [Int]?)] = tuples.indices.map { ($0, nil) }
+		// The entries: every combination, then each combination's interaction states in combination order, found by arithmetic
+		// (a page can have millions): `firstState[a]` is combination a's first interaction state.
+		var firstState = [tuples.count]
+		firstState.reserveCapacity(tuples.count + 1)
 		var interaction: [StyleInteractionLevel] = []
 		for (a, p) in (levelOf ?? []).enumerated() {
 			let l = pool[p]
-			let ids = l.shown.map { st in
-				flat.append((a, st))
-				return flat.count - 1
-			}
-			interaction.append(StyleInteractionLevel(tables: l.tables, addresses: l.addresses, rows: l.rows, entries: ids))
+			let first = firstState[a]
+			interaction.append(StyleInteractionLevel(tables: l.tables, addresses: l.addresses, rows: l.rows, entries: Array(first..<first + l.shown.count)))
+			firstState.append(first + l.shown.count)
 		}
-		let flatEntries = flat
+		let entryCount = firstState[firstState.count - 1]
+		let starts = firstState
+		// An entry's combination, and for an interaction state the state each table shows (-1: its entry).
+		let entryOf: @Sendable (Int) -> (combination: Int, states: [Int]?) = { entry in
+			guard entry >= tuples.count, let levelOf else { return (entry, nil) }
+			var low = 0, high = starts.count - 2
+			while low < high {
+				let mid = (low + high + 1) / 2
+				if starts[mid] <= entry { low = mid } else { high = mid - 1 }
+			}
+			return (low, pool[levelOf[low]].shown[entry - starts[low]])
+		}
 		let noInteraction = { (k: Int) in PayloadError(path: at, reason: "table \(k) has no interaction states") }
 		// What table k shows at entry e and state s (-1: the entry), and its plan entry for that.
 		let shownOf = { (k: Int, e: Int, s: Int) throws -> TableShown in
@@ -1148,19 +1161,23 @@ public struct StyleExport: Sendable {
 		}
 		let tableCount = tables.count
 		let parts: @Sendable (Int) -> [Int] = { entry in
-			let tuple = tuples[flatEntries[entry].combination]
-			let st = flatEntries[entry].states ?? Array(repeating: -1, count: tableCount)
+			let (a, states) = entryOf(entry)
+			let tuple = tuples[a]
+			let st = states ?? Array(repeating: -1, count: tableCount)
 			return tuple.indices.map { planOf($0, tuple[$0], st[$0]) }
 		}
-		// Every entry's part of every table checked without an array per entry: a page can have millions of entries.
-		for entry in flatEntries.indices {
-			let (a, st) = flatEntries[entry]
-			let tuple = tuples[a]
-			for k in tuple.indices where !planEntries.indices.contains(planOf(k, tuple[k], st?[k] ?? -1)) {
-				throw PayloadError(path: at + ".plan", reason: "entry \(entry) is laid out from a plan entry the plan does not have")
+		// Every entry's part of every table checked once per table, table entry and interaction level, not per entry.
+		var checked = Set<[Int]>()
+		for (a, tuple) in tuples.enumerated() {
+			let p = levelOf?[a] ?? -1
+			for k in tuple.indices where checked.insert([k, tuple[k], p]).inserted {
+				for s in [-1] + (p < 0 ? [] : pool[p].shown.map { $0[k] }) where !planEntries.indices.contains(planOf(k, tuple[k], s)) {
+					throw PayloadError(path: at + ".plan", reason: "table \(k)'s entry \(tuple[k]) is laid out from a plan entry the plan does not have")
+				}
 			}
 		}
-		let valuesOf = LazyList(count: tuples.count) { (a: Int) -> [String: NativeValue] in
+		// A combination's values, made when asked and not kept: bandTwins reads every combination's.
+		let valuesOf: @Sendable (Int) -> [String: NativeValue] = { a in
 			var values = entries[0][tuples[a][0]].assignment.values
 			for (g, keys) in groupStates.enumerated() {
 				let own = entries[g + 1][tuples[a][g + 1]].assignment.values
@@ -1168,29 +1185,29 @@ public struct StyleExport: Sendable {
 			}
 			return values
 		}
-		let assignments = LazyList(count: flatEntries.count) { (entry: Int) throws -> StyleAssignment in
-			let (a, st) = flatEntries[entry]
+		let assignments = LazyList(count: entryCount) { (entry: Int) throws -> StyleAssignment in
+			let (a, st) = entryOf(entry)
 			let tuple = tuples[a]
 			let shown = try tuple.indices.map { k in try shownOf(k, tuple[k], st?[k] ?? -1) }
 			// Placed as an ungrouped target's nodes are: each runtime image at its write's content box.
 			let nodes = try StyleExport.placingRuntimeImages(try composedNodes(shown) { owner[$0] ?? 0 }, exported: true)
-			return (try valuesOf.element(a), nodes, shown[rootPaint].canvas, shown[rootPaint].body)
+			return (valuesOf(a), nodes, shown[rootPaint].canvas, shown[rootPaint].body)
 		}
 		// A combination's names: the page's entry's, then each group's where it names a box otherwise.
-		let planNames = LazyList(count: flatEntries.count) { (entry: Int) -> [String: String] in
+		let planNames = LazyList(count: entryCount) { (entry: Int) -> [String: String] in
 			let p = parts(entry)
 			var out = names[0].indices.contains(p[0]) ? names[0][p[0]] : [:]
 			for g in 1..<p.count where names[g].indices.contains(p[g] - firsts[g]) { out.merge(names[g][p[g] - firsts[g]]) { _, b in b } }
 			return out
 		}
 		let perPlanEntry = try inlineBoxes(ofPlan: plan)
-		let inline = LazyList(count: flatEntries.count) { (entry: Int) -> Set<String> in
+		let inline = LazyList(count: entryCount) { (entry: Int) -> Set<String> in
 			let p = parts(entry)
 			return Set(p.indices.flatMap { k in (perPlanEntry.indices.contains(p[k]) ? perPlanEntry[p[k]] : []).filter { (boxOwner[$0] ?? 0) == k } })
 		}
 		var style = StyleExport(
 			fonts: fonts, viewport: viewport, dpr: dpr, states: states, initial: initial, assignments: assignments, next: next, notReady: notReady,
-			bands: try decodeBands(t, states: states, at: at), pageScrolls: Array(repeating: nil, count: flatEntries.count),
+			bands: try decodeBands(t, states: states, at: at), pageScrolls: EntryValues(count: entryCount, fill: nil),
 			pageScrollUndecided: pageScrollUndecided)
 		style.interaction = interaction
 		style.plan = plan.value.jsonText
@@ -1201,7 +1218,8 @@ public struct StyleExport: Sendable {
 		style.planNames = planNames
 		style.inlineBoxes = inline
 		style.groupNodes = entries.flatMap { $0.flatMap(\.assignment.nodes) } + interactions.flatMap { $0?.pool.flatMap(\.nodes) ?? [] }
-		style.groupedValues = { entry in valuesOf[flatEntries[entry].combination] }
+		style.groupedValues = { entry in valuesOf(entryOf(entry).combination) }
+		style.groupedAssignment = { entry in entryOf(entry).combination }
 		// The animator's tables run over the combinations, each laid out from its tables' entries in the whole plan.
 		if t.has("anim") {
 			style.anim = try t["anim"].value.jsonText
@@ -1527,7 +1545,7 @@ public struct StyleExport: Sendable {
 			guard let entries else { throw PayloadError(path: "plan layout", reason: "a factored page lays out only the entries it shows") }
 			var done: [Int: StyleAssignment] = [:]
 			var pages = kept.pageScrolls
-			var stickies = kept.pageSticky.isEmpty ? Array(repeating: [], count: assignments.count) : kept.pageSticky
+			var stickies = kept.pageSticky.count == 0 ? EntryValues(count: assignments.count, fill: []) : kept.pageSticky
 			for k in entries.sorted() {
 				let laid = try lay(k)
 				done[k] = laid.assignment
@@ -1553,8 +1571,8 @@ public struct StyleExport: Sendable {
 				stickies.append(laid.sticky)
 				return laid.assignment
 			})
-			out.pageScrolls = pages
-			out.pageSticky = stickies
+			out.pageScrolls = EntryValues(pages, fill: nil)
+			out.pageSticky = EntryValues(stickies, fill: [])
 		}
 		if let undecided { out.pageScrollUndecided = undecided }
 		out.viewport = (width, height)

@@ -368,13 +368,15 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	val inlineBoxes: List<Set<String>> = emptyList(),
 	/** Only for a factored page: an entry's state values, read without composing its nodes. */
 	val groupedValues: ((Int) -> Map<String, JsValue>)? = null,
+	/** Only for a factored page: the combination an entry belongs to, by arithmetic. */
+	val groupedAssignment: ((Int) -> Int)? = null,
 ) {
 
 	/** An entry's state values; a factored page's come from its combination, so its nodes are not composed for them. */
 	fun values(entry: Int): Map<String, JsValue> = groupedValues?.invoke(entry) ?: assignments[entry].values
 
 	/** The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it. */
-	fun assignmentOf(entry: Int): Int = interaction.indexOfFirst { entry in it.entries }.takeIf { it >= 0 } ?: entry
+	fun assignmentOf(entry: Int): Int = groupedAssignment?.invoke(entry) ?: interaction.indexOfFirst { entry in it.entries }.takeIf { it >= 0 } ?: entry
 
 	/** [entry] and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown. */
 	fun bandTwins(entry: Int): Set<Int> {
@@ -1044,13 +1046,27 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				k.num("$at.interaction.levels[]").toInt().also { if (it !in pool.indices) throw MarklessDecodeError("$at.interaction.levels: a combination names level $it of ${pool.size}") }
 			}
 			if (levelOf != null && levelOf.size != tuples.size) throw MarklessDecodeError("$at.interaction has ${levelOf.size} levels for ${tuples.size} combinations")
-			// Each flat entry: a combination, or one of its interaction states as the state each table shows (-1: its entry).
-			val flat = ArrayList<Pair<Int, List<Int>?>>()
-			tuples.indices.forEach { flat.add(it to null) }
+			// The entries: every combination, then each combination's interaction states in combination order, found by arithmetic
+			// (a page can have millions): `firstState[a]` is combination a's first interaction state.
+			val firstState = IntArray(tuples.size + 1).also { it[0] = tuples.size }
+			levelOf?.forEachIndexed { a, p -> firstState[a + 1] = firstState[a] + pool[p].states.size }
+			val entryCount = if (levelOf == null) tuples.size else firstState[tuples.size]
 			val interaction = levelOf?.mapIndexed { a, p ->
 				val l = pool[p]
-				InteractionLevel(l.tables, l.addresses, l.rows, l.states.map { st -> flat.size.also { flat.add(a to st) } })
+				InteractionLevel(l.tables, l.addresses, l.rows, EntrySpan(firstState[a], l.states.size))
 			} ?: emptyList()
+			// An entry's combination, and for an interaction state the state each table shows (null: each its entry).
+			fun combinationOf(entry: Int): Int {
+				if (entry < tuples.size || levelOf == null) return entry
+				var low = 0
+				var high = tuples.size - 1
+				while (low < high) {
+					val mid = (low + high + 1) / 2
+					if (firstState[mid] <= entry) low = mid else high = mid - 1
+				}
+				return low
+			}
+			fun statesAt(entry: Int): List<Int>? = if (entry < tuples.size || levelOf == null) null else combinationOf(entry).let { a -> pool[levelOf[a]].states[entry - firstState[a]] }
 			// What table k shows at entry e and state s (-1: the entry), and its plan entry for that.
 			fun shownOf(k: Int, e: Int, s: Int): TableShown {
 				val (a, o) = entries[k][e]
@@ -1060,28 +1076,32 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				return shownState(base, ti.pool[ti.levels[e][s]])
 			}
 			fun planOf(k: Int, e: Int, s: Int): Int = if (s < 0) firsts[k] + e else (interactions[k] ?: throw MarklessDecodeError("$target: table $k has no interaction states")).planAssignments[e][s]
-			fun statesOf(entry: Int): List<Int> = flat[entry].second ?: List(tablesJson.size) { -1 }
-			val valuesOf = LazyList(tuples.size) { a ->
+			// The count, not the tables' Json, so the route's parse tree is not kept.
+			val tableCount = tablesJson.size
+			fun statesOf(entry: Int): List<Int> = statesAt(entry) ?: List(tableCount) { -1 }
+			// A combination's values, made when asked and not kept: bandTwins reads every combination's.
+			fun valuesOf(a: Int): Map<String, JsValue> {
 				val values = LinkedHashMap(entries[0][tuples[a][0]].first.values)
 				groupStates.forEachIndexed { g, keys -> val own = entries[g + 1][tuples[a][g + 1]].first.values; for (key in keys) own[key]?.let { values[key] = it } }
-				values as Map<String, JsValue>
+				return values
 			}
-			val assignments = LazyList(flat.size) { entry ->
-				val (a, st) = flat[entry]
+			val assignments = LazyList(entryCount) { entry ->
+				val a = combinationOf(entry)
+				val st = statesAt(entry)
 				val tuple = tuples[a]
 				val shown = tuple.indices.map { k -> shownOf(k, tuple[k], st?.get(k) ?: -1) }
-				Assignment(valuesOf[a], composedNodes(shown) { id -> owner[id] ?: 0 }, shown[rootPaint].canvas, shown[rootPaint].body)
+				Assignment(valuesOf(a), composedNodes(shown) { id -> owner[id] ?: 0 }, shown[rootPaint].canvas, shown[rootPaint].body)
 			}
-			val parts = { entry: Int -> val tuple = tuples[flat[entry].first]; val st = statesOf(entry); tuple.indices.map { k -> planOf(k, tuple[k], st[k]) } }
+			val parts = { entry: Int -> val tuple = tuples[combinationOf(entry)]; val st = statesOf(entry); tuple.indices.map { k -> planOf(k, tuple[k], st[k]) } }
 			// A combination's names: the page's entry's, then each group's where it names a box otherwise.
-			val planNames = LazyList(flat.size) { entry ->
+			val planNames = LazyList(entryCount) { entry ->
 				val p = parts(entry)
 				val out = HashMap(names[0].getOrNull(p[0]) ?: emptyMap())
 				for (g in 1 until p.size) names[g].getOrNull(p[g] - firsts[g])?.let { out.putAll(it) }
 				out as Map<String, String>
 			}
 			val perPlanEntry = inlineBoxes(Json.Obj(LinkedHashMap(planJson)), "$target.plan")
-			val inline = LazyList(flat.size) { entry ->
+			val inline = LazyList(entryCount) { entry ->
 				val p = parts(entry)
 				val renamed = planNames[entry]
 				p.indices.flatMap { k -> (perPlanEntry.getOrNull(p[k]) ?: emptySet()).filter { (boxOwner[it] ?: 0) == k } }.map { renamed[it] ?: it }.toSet()
@@ -1094,7 +1114,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val animGroups = anim?.let { Json.Obj(LinkedHashMap(planJson)).text() to product.field("assignments", at).text() }
 			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided,
 				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned, boxOwner), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline,
-				groupedValues = { entry -> valuesOf[flat[entry].first] })
+				groupedValues = { entry -> valuesOf(combinationOf(entry)) }, groupedAssignment = ::combinationOf)
 		}
 
 		private fun bands(v: Json, what: String): Bands {
