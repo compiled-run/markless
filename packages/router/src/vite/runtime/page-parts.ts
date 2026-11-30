@@ -1,5 +1,9 @@
 import { serializeGraphValue, type SerializedGraphPayload } from '../../../../serializer/src/value.ts';
 import { deserializeGraphValue } from '../../../../serializer/src/value-decode.ts';
+import { assertProtocolStateCellPayload } from '../../../../serializer/src/protocol-validation.ts';
+
+// A joining page's shared() values are small; a body past this is refused before it is decoded.
+const SHARED_VALUES_LIMIT = 1 << 20;
 import type { SsrContainerMarkup } from '@markless/web/render-to-string';
 
 /** A POST carrying this header is answered with the page as parts, for a page that joins this app into its own. */
@@ -36,9 +40,19 @@ export function sharedValuesBody(values: ReadonlyMap<string, unknown>): string {
 	return JSON.stringify({ shared } satisfies SharedValuesBody);
 }
 
+/** The values a joining page sent, checked as served state cells are before any is decoded. */
 export async function sharedValuesOf(request: Request): Promise<ReadonlyMap<string, unknown> | undefined> {
 	const text = await request.text();
 	if (!text) return undefined;
-	const { shared } = JSON.parse(text) as SharedValuesBody;
-	return new Map(shared.map(([id, payload]) => [id, deserializeGraphValue(payload)]));
+	if (text.length > SHARED_VALUES_LIMIT)
+		throw new Error(`Markless Router refused a page-parts request: its shared() values exceed ${SHARED_VALUES_LIMIT} characters.`);
+	const { shared } = JSON.parse(text) as { readonly shared?: unknown };
+	if (!Array.isArray(shared)) throw new Error('Markless Router refused a page-parts request: its body names no shared() values.');
+	const cells = shared.map((entry: unknown, index) => {
+		const [graphNodeId, value] = Array.isArray(entry) ? entry : [];
+		const cell = { graphNodeId, name: '', valueKind: 'unknown', value };
+		assertProtocolStateCellPayload(cell, `page-parts shared[${index}]`);
+		return cell;
+	});
+	return new Map(cells.map((cell) => [cell.graphNodeId, deserializeGraphValue(cell.value!)]));
 }

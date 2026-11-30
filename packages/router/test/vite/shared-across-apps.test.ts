@@ -9,6 +9,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import type { MarklessRouterOptions } from '../../src/vite/index.ts';
+import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
 import { PAGE_PARTS_HEADER, type PageParts } from '../../src/vite/runtime/page-parts.ts';
 
 // Separately built apps on one page share one shared() definition from a common package (spec 03, micro-frontend state).
@@ -259,6 +260,21 @@ test('a page that shows an app built with another Markless version is refused be
 	expect(await serverOf.shop!.waitForOutput('MARKLESS_APP_VERSION_MISMATCH')).toContain(
 		`was built with Markless 0.0.0-other, and this app with Markless ${version}`,
 	);
+});
+
+test('a navigation that swaps in a page showing other apps is told to load it as a document instead', async () => {
+	expect((await fetch(`${origins.shop}${FRAGMENT_PATH_PREFIX}/joined`)).status).toBe(406);
+	expect((await fetch(`${origins.shop}${FRAGMENT_PATH_PREFIX}/`)).status).toBe(200);
+});
+
+test('an app refuses page-parts values that are not served state, before decoding any', async () => {
+	const forged = { version: 1, root: { $ref: 0 }, records: [{ id: 0, type: 'array-buffer', bytes: { length: 1e9 } }] };
+	const answer = await fetch(`${origins.widget}/`, {
+		method: 'POST',
+		headers: { [PAGE_PARTS_HEADER]: '1' },
+		body: JSON.stringify({ shared: [['shared:node_modules/@acme/state/cart.tsrx#cart/state:c', forged]] }),
+	});
+	expect(answer.status).toBe(500);
 });
 
 // CI's unit job installs Chromium and WebKit; Firefox runs where it is installed.
