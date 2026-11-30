@@ -44,10 +44,7 @@ export function marklessRowSlotReader(
 		// The graph a call reads, which a refreshing collection pairs with the rows it shows.
 		let at = graph;
 		const own = (graphNodeId: string, path: ReadonlyArray<string>) =>
-			at.read(
-				marklessComposedGraphNodeId(graphNodeId, instancePath, widgets),
-				repeat.rowTemplate?.asyncReads?.includes(graphNodeId) ? ['value', ...path] : path,
-			);
+			at.read(marklessComposedGraphNodeId(graphNodeId, instancePath, widgets), path);
 		// A prop the row reads follows the parent node composition routed it to.
 		const graphRead = (graphNodeId: string, path: ReadonlyArray<string> = []) => {
 			const whole = graphNodeId === PROPS;

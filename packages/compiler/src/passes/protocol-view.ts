@@ -1095,6 +1095,7 @@ function mintableRowTemplate(
 					expressionScope.graph,
 					expressionScope.componentName,
 					expressionScope.rowNames,
+					asyncComputedIds(input),
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
@@ -1144,38 +1145,23 @@ function mintableRowTemplate(
 			branch.arms.flatMap((arm) => [...(arm.textSlots ?? []), ...(arm.attributeSlots ?? [])]),
 		),
 	].some((slot) => 'source' in slot);
-	const asyncComputedIds = new Set(
-		input.payloadArena.state.computed.flatMap((computed) =>
-			computed.async === true ? [computed.graphNodeId] : [],
-		),
-	);
-	const asyncReads = [
-		...new Set(
-			[
-				...textSlots,
-				...attributeSlots,
-				...branchSlots.flatMap((branch) =>
-					branch.arms.flatMap((arm) => [...(arm.textSlots ?? []), ...(arm.attributeSlots ?? [])]),
-				),
-			].flatMap((slot) =>
-				'reads' in slot
-					? (slot.reads ?? []).flatMap((read) =>
-							asyncComputedIds.has(read.graphNodeId) ? [read.graphNodeId] : [],
-						)
-					: [],
-			),
-		),
-	];
 	return {
 		rowTemplate: {
 			html,
 			...(readsExpressions ? { componentName: chunk.componentName! } : {}),
-			...(asyncReads.length > 0 ? { asyncReads } : {}),
 			...(textSlots.length > 0 ? { textSlots } : {}),
 			...(attributeSlots.length > 0 ? { attributeSlots } : {}),
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
 		},
 	};
+}
+
+function asyncComputedIds(input: ProtocolViewPayloadInput): ReadonlySet<string> {
+	return new Set(
+		input.payloadArena.state.computed.flatMap((computed) =>
+			computed.async === true ? [computed.graphNodeId] : [],
+		),
+	);
 }
 
 type RowTemplateBranchSlot = NonNullable<MintableRowTemplate['branchSlots']>[number];
