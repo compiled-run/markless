@@ -25,10 +25,16 @@ export async function joinApps(input: JoinInput): Promise<{ readonly html: strin
 	const joined = await Promise.all(
 		shown.map(async ([name, url]) => [name, await appParts(name, url, body, input)] as const),
 	);
-	let markup = input.page.html;
-	for (const [name, parts] of joined) markup = fillSlots(markup, appSlot(name), parts ? ssrContainerHtml(parts) : '');
 	const scopes: Record<string, Readonly<Record<string, string>>> = {};
-	for (const [, parts] of joined) if (parts) scopes[parts.base] = parts.importMap.imports;
+	for (const [name, parts] of joined) {
+		if (!parts) continue;
+		if (Object.hasOwn(scopes, parts.base)) throw baseTaken(name, input.apps[name]!, parts.base);
+		scopes[parts.base] = parts.importMap.imports;
+	}
+	let markup = input.page.html;
+	// Its own element around each app, so no element of this page is ever taken for the app's container.
+	for (const [name, parts] of joined)
+		markup = fillSlots(markup, appSlot(name), parts ? `<markless-app>${ssrContainerHtml(parts)}</markless-app>` : '');
 	return {
 		html:
 			input.page.head +
@@ -51,11 +57,15 @@ async function appParts(name: string, url: string, body: string, input: JoinInpu
 		console.error(`MARKLESS_APP_UNREACHABLE: app("${name}") at ${url} did not answer (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
 		return undefined;
 	}
-	if (!answer.ok || !answer.headers.get('content-type')?.includes('application/json')) {
-		console.error(`MARKLESS_APP_UNREACHABLE: app("${name}") at ${url} answered ${answer.status} without its page parts, so the page shows nothing in its place.`);
+	let parts: PageParts;
+	try {
+		if (!answer.ok || !answer.headers.get('content-type')?.includes('application/json'))
+			throw new Error(`it answered ${answer.status} without its page parts`);
+		parts = (await answer.json()) as PageParts;
+	} catch (error) {
+		console.error(`MARKLESS_APP_UNREACHABLE: app("${name}") at ${url} did not answer with its page parts (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
 		return undefined;
 	}
-	const parts = (await answer.json()) as PageParts;
 	if (parts.version !== input.version)
 		throw Object.assign(
 			new Error(
@@ -63,14 +73,17 @@ async function appParts(name: string, url: string, body: string, input: JoinInpu
 			),
 			{ code: 'MARKLESS_APP_VERSION_MISMATCH' },
 		);
-	if (parts.base === input.base)
-		throw Object.assign(
-			new Error(
-				`MARKLESS_APP_BASE_TAKEN: app("${name}") at ${url} lives under the base ${parts.base}, which this app uses too. Give each app on a page its own base.`,
-			),
-			{ code: 'MARKLESS_APP_BASE_TAKEN' },
-		);
+	if (parts.base === input.base) throw baseTaken(name, url, parts.base);
 	return parts;
+}
+
+function baseTaken(name: string, url: string, base: string): Error {
+	return Object.assign(
+		new Error(
+			`MARKLESS_APP_BASE_TAKEN: app("${name}") at ${url} lives under the base ${base}, which another app on this page uses too. Give each app on a page its own base.`,
+		),
+		{ code: 'MARKLESS_APP_BASE_TAKEN' },
+	);
 }
 
 // indexOf/slice: an embedded page routinely holds '$' sequences that replace() would read as patterns.

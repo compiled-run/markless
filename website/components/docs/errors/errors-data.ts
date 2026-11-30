@@ -213,7 +213,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 		severity: 'error',
 		description: 'A Markless runtime error from @markless/router.',
 		printed: [
-			'MARKLESS_APP_BASE_TAKEN: app("<name>") at <url> lives under the base <base>, which this app uses too. Give each app on a page its own base.',
+			'MARKLESS_APP_BASE_TAKEN: app("<name>") at <url> lives under the base <base>, which another app on this page uses too. Give each app on a page its own base.',
 		],
 		structured: false,
 		sources: [

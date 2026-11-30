@@ -490,7 +490,10 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return new Response(fillDocumentChildren(shell, message), http.commit(status, headers));
 		}
 		const documentLoads = options.documentNavigation === 'document';
-		const joins = !fragment && !!options.apps && !!options.joinPages?.includes(file);
+		const joinsApps = !!options.apps && !!options.joinPages?.includes(file);
+		// The swap has no way to join apps, so a navigation to a page that shows them loads it as a document.
+		if (fragment && joinsApps) return new Response('', http.commit(406, { 'content-type': 'text/plain;charset=utf-8' }));
+		const joins = !fragment && joinsApps;
 		let routeScript = '';
 		const linkIntent = fragmentNavigation || prefetches(prefetchPolicy(options.prefetch));
 		// A document load or a fragment swap runs the destination's landing plan, not its client-navigation modules.
