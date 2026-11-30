@@ -12,7 +12,7 @@ export type SheetProps = {
 	readonly onChange?: (open: boolean) => void;
 	/**
 	 * Resting heights as fractions of the screen's height: `[1]` (the default), or two with the larger `1`, such as
-	 * `[0.5, 1]`.
+	 * `[0.5, 1]`. With one height, styled content shorter than it rests at its own height, as the web draws a drawer.
 	 */
 	readonly snapPoints?: readonly number[];
 	/** The person can close it the platform's way. Defaults to true. */
