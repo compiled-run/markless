@@ -9,6 +9,7 @@ import {
 	type ProtocolSharedInstances,
 } from '../../../serializer/src/protocol-shared-instances.ts';
 import type { RuntimePayloadType } from '../../../serializer/src/protocol-client.ts';
+import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-record-templates.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './container-region.ts';
 import { decodeServedComputedValues, decodeStateCells } from '../payload-graph-construct.ts';
 
@@ -249,7 +250,7 @@ function servedStateOf(root: object): ProtocolStatePayload | undefined {
 	const text = (root as DormantRoot).querySelector?.(`script[type="${STATE_SCRIPT}"]`)?.textContent;
 	if (!text) return undefined;
 	try {
-		return JSON.parse(text) as ProtocolStatePayload;
+		return decodeProtocolPayloadLists(STATE_SCRIPT, JSON.parse(text) as ProtocolStatePayload);
 	} catch {
 		return undefined;
 	}
