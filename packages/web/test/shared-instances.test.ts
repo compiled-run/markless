@@ -112,3 +112,13 @@ test('a decoded set of objects equals the set it was served from', () => {
 	};
 	expect(sameValue(cyclicMap(), cyclicMap())).toBe(true);
 });
+
+test('sets whose cycles differ in length compare without overflowing', () => {
+	const self = new Set<unknown>();
+	self.add(self);
+	const one = new Set<unknown>();
+	const two = new Set<unknown>([one]);
+	one.add(two);
+	expect(() => sameValue(self, one)).not.toThrow();
+	expect(sameValue(new Map([[{ k: 1 }, 1]]), new Map([[{ k: 1 }, 2]]))).toBe(false);
+});

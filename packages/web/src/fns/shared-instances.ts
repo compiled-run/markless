@@ -353,39 +353,33 @@ function shapeOf(value: unknown, seen = new Set<object>()): string {
 }
 
 // Plain data, dates, maps and sets compare by structure; any other object only by identity.
-export function sameValue(left: unknown, right: unknown, seen = new Map<object, object>()): boolean {
+// A pair met again on the current path is assumed equal, and the assumption ends with that comparison.
+export function sameValue(left: unknown, right: unknown, seen = new Map<object, Set<object>>()): boolean {
 	if (Object.is(left, right)) return true;
 	if (left instanceof Date || right instanceof Date)
 		return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
-	if (left instanceof Map || left instanceof Set || right instanceof Map || right instanceof Set) {
-		const both = left as Set<unknown>;
-		const other = right as Set<unknown>;
-		if (both?.constructor !== other?.constructor || both.size !== other.size) return false;
-		if (seen.get(both) === other) return true;
-		seen.set(both, other);
-		// A map's entries are matched like a set's members: each unmatched one of `other` stands for one of `both`, and a failed candidate leaves `seen` as it was.
-		const rest = [...other].filter((value) => !both.has(value));
-		return [...both].every(
-			(value) =>
-				other.has(value) ||
-				rest.splice(rest.findIndex((candidate) => sameValue(value, candidate, new Map(seen))) >>> 0, 1).length > 0,
-		);
-	}
-	if (!isPlain(left) || !isPlain(right) || Array.isArray(left) !== Array.isArray(right))
+	const a = left as Set<unknown> & Record<string, unknown>;
+	const b = right as Set<unknown> & Record<string, unknown>;
+	const collection = a instanceof Map || a instanceof Set || b instanceof Map || b instanceof Set;
+	if (
+		collection
+			? a?.constructor !== b?.constructor || a.size !== b.size
+			: !isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b) || (a as unknown as unknown[]).length !== (b as unknown as unknown[]).length || Object.keys(a).length !== Object.keys(b).length
+	)
 		return false;
-	if (Array.isArray(left) && left.length !== (right as unknown[]).length) return false;
-	if (seen.get(left) === right) return true;
-	seen.set(left, right);
-	const leftKeys = Object.keys(left);
-	const rightRecord = right as Record<string, unknown>;
-	return (
-		leftKeys.length === Object.keys(right).length &&
-		leftKeys.every(
-			(key) =>
-				Object.hasOwn(rightRecord, key) &&
-				sameValue((left as Record<string, unknown>)[key], rightRecord[key], seen),
-		)
-	);
+	const pairs = seen.get(a) ?? new Set<object>();
+	if (pairs.has(b)) return true;
+	seen.set(a, pairs.add(b));
+	try {
+		if (!collection) return Object.keys(a).every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key], seen));
+		// A map's entries match like a set's members: each unmatched one of `b` stands for one of `a`.
+		const rest = [...b].filter((value) => !a.has(value));
+		return [...a].every(
+			(value) => b.has(value) || rest.splice(rest.findIndex((other) => sameValue(value, other, seen)) >>> 0, 1).length > 0,
+		);
+	} finally {
+		pairs.delete(b);
+	}
 }
 
 function isPlain(value: unknown): value is object {
