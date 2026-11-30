@@ -44,7 +44,10 @@ import {
 	PROTOCOL_STREAM_OPEN_PROPERTY,
 	RESUME_MODULE_ATTRIBUTE,
 } from '@markless/web/fns/container-region';
-import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
+import {
+	hasLiveSharedDefinitions,
+	MARKLESS_SHARED_INSTANCE_VALUES_KEY,
+} from '../../../../serializer/src/protocol-shared-instances.ts';
 import {
 	installKeepParts,
 	PROTOCOL_KEEP_ATTRIBUTE,
@@ -430,15 +433,23 @@ export function createServerEntry(options: ServerEntryOptions) {
 			),
 			documentModule?.default?.headInjections ?? [],
 		);
-		const parts = await renderToStringParts(
+		const sharedValues = await sharedValuesOf(request);
+		const { state: _served, ...parts } = await renderToStringParts(
 			{
 				...pageArtifact,
 				...(options.prerenderWakeEntryPath ? { prerenderWakeModuleUrl: options.prerenderWakeEntryPath } : {}),
+				// The joining page's values replace this page's initial ones, read where the compiled page reads seeded values.
+				renderSsr: (props?: unknown, context?: unknown) =>
+					pageArtifact.renderSsr(
+						props,
+						sharedValues
+							? { ...(context as object), [MARKLESS_SHARED_INSTANCE_VALUES_KEY]: new Map(sharedValues) }
+							: context,
+					),
 			} as never,
 			{
 				cookie: request.headers.get('cookie'),
 				props: pageProps,
-				sharedValues: await sharedValuesOf(request),
 				resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 				modulePreloads: (_html: string, resumes: boolean) =>
 					landingModulePreloads(resumes ? options.routeSsrModulePreloads?.[file] : undefined),
