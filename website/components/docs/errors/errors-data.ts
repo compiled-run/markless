@@ -2162,9 +2162,9 @@ export const errorEntries: readonly ErrorEntry[] = [
 		area: 'components',
 		packageName: '@markless/compiler',
 		stage: 'compile',
-		severity: 'error-or-warning',
+		severity: 'warning',
 		description:
-			'This <label> renders <shown> in the browser when it changes: a Markless build error.',
+			'This <label> renders <shown> in the browser when it changes: a Markless build warning.',
 		printed: [
 			"MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER: when <testSource> changes, the browser renders this <label>'s content by running <shown>, instead of rebuilding it from compiled markup. Each time the content appears, <shown> starts fresh: anything it kept from the last time it was shown is gone.",
 			'A flip rebuilds plain markup and value reads without running anything. Content that only running a component can produce is rendered in the browser the way the server rendered it, which loads that component and its records on the first flip.',
