@@ -1,6 +1,7 @@
 import { PROTOCOL_ROW_ASYNC_VALUE_SOURCE_PREFIX } from '@markless/serializer';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { rowAsyncNames } from '../row-mint.ts';
+import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
@@ -922,8 +923,6 @@ export function emitClientResidueReader(
 			input,
 			componentName,
 			repeats,
-			new Set(rowNames.map((binding) => binding.name)),
-			evaluatedSources,
 			rowScoped,
 			withLocals,
 		),
@@ -937,8 +936,6 @@ function rowAsyncValueCases(
 	input: PublicRenderModuleInput,
 	componentName: string,
 	repeats: KeyedRepeats,
-	rowNames: ReadonlySet<string>,
-	evaluatedSources: ReadonlyArray<string>,
 	rowScoped: (source: string, body: string) => string,
 	withLocals: (entry: string, source: string) => string,
 ): string {
@@ -948,27 +945,38 @@ function rowAsyncValueCases(
 		),
 	);
 	if (asyncComputedIds.size === 0 || repeats.length === 0) return '';
-	const repeatIds = new Set(repeats.map((repeat) => repeat.id));
-	const rowSources = new Set<string>();
-	const visit = (chunkId: string, seen: Set<string>) => {
-		if (seen.has(chunkId)) return;
-		seen.add(chunkId);
-		const chunk = input.renderData.chunks.find((candidate) => candidate.id === chunkId);
-		for (const slot of chunk?.slots ?? []) {
-			if ((slot.kind === 'text' || slot.kind === 'attribute') && slot.residue.kind === 'authored-expression')
-				rowSources.add(slot.residue.source);
-			if (slot.kind === 'branch') for (const arm of slot.armTemplateIds) visit(arm, seen);
+	const literals = constantPropLiterals(input, componentName);
+	const named = new Map<string, ReadonlyArray<{ readonly name: string; readonly graphNodeId: string }>>();
+	// Each repeat answers its slots with its own row names, as its row template does.
+	for (const repeat of repeats) {
+		const render = input.renderData.repeats.find((candidate) => candidate.repeatId === repeat.id);
+		if (!render) continue;
+		const rowNames = new Set(rowBoundNames(repeat));
+		const sources = new Set<string>();
+		const visit = (chunkId: string, seen: Set<string>) => {
+			if (seen.has(chunkId)) return;
+			seen.add(chunkId);
+			const chunk = input.renderData.chunks.find((candidate) => candidate.id === chunkId);
+			for (const slot of chunk?.slots ?? []) {
+				if ((slot.kind === 'text' || slot.kind === 'attribute') && slot.residue.kind === 'authored-expression')
+					sources.add(slot.residue.source);
+				if (slot.kind !== 'branch') continue;
+				const branch = input.renderData.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
+				if (branch && branch.testReads.length !== 1) sources.add(branch.armIndexSource ?? branch.testSource);
+				for (const arm of slot.armTemplateIds) visit(arm, seen);
+			}
+		};
+		visit(render.rowChunkId, new Set());
+		for (const source of sources) {
+			if (named.has(source) || literals.has(source)) continue;
+			const names = rowAsyncNames(source, input.semanticGraph, componentName, rowNames, asyncComputedIds);
+			if (names.length > 0) named.set(source, names);
 		}
-	};
-	for (const repeat of input.renderData.repeats)
-		if (repeatIds.has(repeat.repeatId)) visit(repeat.rowChunkId, new Set());
-	return evaluatedSources
-		.flatMap((source) => {
-			if (!rowSources.has(source)) return [];
-			const named = rowAsyncNames(source, input.semanticGraph, componentName, rowNames, asyncComputedIds);
-			if (named.length === 0) return [];
+	}
+	return [...named]
+		.flatMap(([source, names]) => {
 			const bind = (_source: string, body: string) =>
-				`((${named.map((entry) => entry.name).join(',')})=>(${rowScoped(source, body)}))(${named
+				`((${names.map((entry) => entry.name).join(',')})=>(${rowScoped(source, body)}))(${names
 					.map((entry) => `${CONTEXT}.read(${JSON.stringify(entry.graphNodeId)},["value"])`)
 					.join(',')})`;
 			return authoredResidueReadCases(
