@@ -93,4 +93,16 @@ test('arrays of different lengths are different values, holes included', () => {
 test('a decoded set of objects equals the set it was served from', () => {
 	expect(sameValue(new Set([{ id: 1 }, 'a']), new Set(['a', { id: 1 }]))).toBe(true);
 	expect(sameValue(new Set([{ id: 1 }]), new Set([{ id: 2 }]))).toBe(false);
+	expect(sameValue(new Set([{ id: 1 }, { id: 1 }]), new Set([{ id: 1 }, { id: 2 }]))).toBe(false);
+	const x = { n: 1 };
+	const y = { n: 2 };
+	expect(
+		sameValue(new Set([{ a: x, b: 0 }, { a: x, b: 1 }]), new Set([{ a: y, b: 1 }, { a: x, b: 0 }])),
+	).toBe(false);
+	const cyclic = () => {
+		const set = new Set<unknown>();
+		set.add({ set });
+		return set;
+	};
+	expect(sameValue(cyclic(), cyclic())).toBe(true);
 });

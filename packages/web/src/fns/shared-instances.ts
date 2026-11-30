@@ -364,19 +364,21 @@ export function sameValue(left: unknown, right: unknown, seen = new Map<object, 
 			left.size === right.size &&
 			[...left].every(([key, value]) => right.has(key) && sameValue(value, right.get(key), seen))
 		);
-	if (left instanceof Set || right instanceof Set)
-		return (
-			left instanceof Set &&
-			right instanceof Set &&
-			left.size === right.size &&
-			[...left].every(
-				(value) =>
-					right.has(value) ||
-					(typeof value === 'object' &&
-						value !== null &&
-						[...right].some((other) => sameValue(value, other, seen))),
-			)
-		);
+	if (left instanceof Set || right instanceof Set) {
+		if (!(left instanceof Set) || !(right instanceof Set) || left.size !== right.size) return false;
+		if (seen.get(left) === right) return true;
+		seen.set(left, right);
+		// Each member of `right` matches one member of `left`; a failed candidate leaves `seen` as it was.
+		const unmatched = [...right].filter((value) => !left.has(value));
+		for (const value of left) {
+			if (right.has(value)) continue;
+			if (typeof value !== 'object' || value === null) return false;
+			const at = unmatched.findIndex((other) => sameValue(value, other, new Map(seen)));
+			if (at < 0) return false;
+			unmatched.splice(at, 1);
+		}
+		return true;
+	}
 	if (!isPlain(left) || !isPlain(right) || Array.isArray(left) !== Array.isArray(right))
 		return false;
 	if (Array.isArray(left) && left.length !== (right as unknown[]).length) return false;
