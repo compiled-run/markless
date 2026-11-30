@@ -23,6 +23,8 @@ internal class SystemSheet(
 	/** The sheet came to rest at a snap point, its scroll view [width] by [height] device px. */
 	private val onRest: (snapPoint: Double, width: Int, height: Int) -> Unit,
 	private val closedByPlatform: () -> Unit,
+	/** For styled content: how far its laid-out content reaches down at a snap point, in device px. */
+	private val extent: ((snapPoint: Double) -> Int?)? = null,
 ) {
 	private val dialog = BottomSheetDialog(context, com.google.android.material.R.style.Theme_Material3_Light_BottomSheetDialog)
 	private val twoHeights = node.snapPoints.size == 2
@@ -57,6 +59,7 @@ internal class SystemSheet(
 		dialog.window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 		dialog.setOnShowListener {
 			dialog.behavior.state = if (twoHeights) BottomSheetBehavior.STATE_HALF_EXPANDED else BottomSheetBehavior.STATE_EXPANDED
+			if (only != null) fitContent(only)
 			rest(dialog.behavior.state)
 		}
 		dialog.behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
@@ -64,6 +67,17 @@ internal class SystemSheet(
 			override fun onSlide(sheet: View, offset: Float) {}
 		})
 		dialog.setOnCancelListener { closedByPlatform() }
+	}
+
+	/** Styled content rests no taller than Dragon laid it out, as Chrome draws a drawer as tall as its content. */
+	private fun fitContent(snapPoint: Double) {
+		val reach = extent?.invoke(snapPoint) ?: return
+		val frame = dialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet) ?: return
+		scrollView.post {
+			val unused = scrollView.height - reach
+			if (unused <= 0) return@post
+			frame.layoutParams = frame.layoutParams.apply { height = frame.height - unused }
+		}
 	}
 
 	private fun rest(state: Int) {

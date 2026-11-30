@@ -1452,13 +1452,13 @@ final class ViewTree {
 	}
 
 	/// A styled sheet's content area at a resting height, and the size its document takes there.
-	private func sheetArea(_ sheet: String, at snapPoint: Double) -> (viewport: CGSize, content: CGSize)? {
+	private func sheetArea(_ sheet: String, at snapPoint: Double) -> (viewport: CGSize, content: CGSize, extent: Double)? {
 		guard let styles = sheetStyles[sheet], let index = styles.heights.firstIndex(where: { $0.snapPoint == snapPoint }) else { return nil }
 		let layout = styles.heights[index].layout
 		let extent = layout.extents[styles.assignments[index]]
 		return (
 			CGSize(width: layout.viewport.width, height: layout.viewport.height),
-			CGSize(width: layout.viewport.width, height: max(layout.viewport.height, extent)))
+			CGSize(width: layout.viewport.width, height: max(layout.viewport.height, extent)), extent)
 	}
 
 	private func settle(_ container: UIView, built: [String], _ context: Context) {
