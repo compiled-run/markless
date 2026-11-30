@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -189,10 +190,11 @@ async function open(type: BrowserType, host: keyof typeof HOSTS) {
 	return { page, problems };
 }
 
+// CI's unit job installs Chromium and WebKit; Firefox runs where it is installed.
 const browserTypes = [
 	['chromium', chromium],
 	['webkit', webkit],
-	['firefox', firefox],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 ] as const;
 
 for (const [label, type] of browserTypes) {
