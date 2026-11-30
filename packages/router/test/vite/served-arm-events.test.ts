@@ -1,4 +1,4 @@
-import { access, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { access, copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -25,58 +25,56 @@ const counters = [
 ];
 const prerendered = [...counters, '/async-confirm'];
 
-type App = { root: string; server: BuiltServer };
-const apps: { served?: App; prerendered?: App } = {};
+// One build serves each page as rendered per request and, under a pre- copy, as prerendered at build.
+const prerenderedPath = (path: string) => `/pre-${path.slice(1)}`;
+
+let root = '';
+let server: BuiltServer | undefined;
 let browser: Browser | undefined;
 
-async function buildApp(prerender: boolean): Promise<App> {
-	const root = await mkdtemp(join(tmpdir(), 'markless-served-arm-events-'));
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'markless-served-arm-events-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/served-arm-events-app'), root, {
 		recursive: true,
 	});
+	for (const path of prerendered)
+		await copyFile(
+			join(root, 'pages', `${path.slice(1)}.tsrx`),
+			join(root, 'pages', `${prerenderedPath(path).slice(1)}.tsrx`),
+		);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await buildFixture({
 		root,
-		...(prerender && {
-			nitro: {
-				routeRules: Object.fromEntries(
-					prerendered.map((path) => [path, { prerender: true }]),
-				),
-			},
-		}),
+		nitro: {
+			routeRules: Object.fromEntries(
+				prerendered.map((path) => [prerenderedPath(path), { prerender: true }]),
+			),
+		},
 	});
-	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+	server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
-	return { root, server };
-}
-
-beforeAll(async () => {
-	apps.served = await buildApp(false);
-	apps.prerendered = await buildApp(true);
 	browser = await launchBrowser(chromium);
 });
 
 afterAll(async () => {
 	await browser?.close();
-	for (const app of [apps.served, apps.prerendered]) {
-		await app?.server.close();
-		if (app) await rm(app.root, { recursive: true, force: true });
-	}
+	await server?.close();
+	if (root) await rm(root, { recursive: true, force: true });
 });
 
-async function open(app: App, path: string): Promise<{ page: Page; errors: string[] }> {
+async function open(path: string): Promise<{ page: Page; errors: string[] }> {
 	const page = await browser!.newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
-	await page.goto(`${app.server.origin}${path}`);
+	await page.goto(`${server!.origin}${path}`);
 	return { page, errors };
 }
 
-async function navigateTo(app: App, path: string): Promise<{ page: Page; errors: string[] }> {
-	const { page, errors } = await open(app, '/');
+async function navigateTo(path: string): Promise<{ page: Page; errors: string[] }> {
+	const { page, errors } = await open('/');
 	await page.click(`[data-to="${path}"]`);
 	await page.waitForFunction((target) => location.pathname === target, path);
 	await page.waitForSelector('[data-press]');
@@ -84,14 +82,14 @@ async function navigateTo(app: App, path: string): Promise<{ page: Page; errors:
 }
 
 const ways = {
-	'rendered on the server': (path: string) => open(apps.served!, path),
-	prerendered: (path: string) => open(apps.prerendered!, path),
-	'rendered in the browser after a link': (path: string) => navigateTo(apps.served!, path),
+	'rendered on the server': open,
+	prerendered: (path: string) => open(prerenderedPath(path)),
+	'rendered in the browser after a link': navigateTo,
 };
 
 test('the prerendered pages were written at build', async () => {
 	for (const path of prerendered)
-		await access(join(apps.prerendered!.root, '.output/public', path, 'index.html'));
+		await access(join(root, '.output/public', prerenderedPath(path), 'index.html'));
 });
 
 for (const [way, load] of Object.entries(ways))
@@ -108,8 +106,9 @@ for (const [way, load] of Object.entries(ways))
 		test('/async-confirm: the first press asks, the second submits', async () => {
 			const { page, errors } = await load('/async-confirm');
 			await page.click('[data-press]');
+			const shown = new URL(page.url()).pathname;
 			await expect.poll(() => page.textContent('[data-press]')).toBe('Are you sure?');
-			expect(new URL(page.url()).pathname).toBe('/async-confirm');
+			expect(new URL(page.url()).pathname).toBe(shown);
 			await page.click('[data-press]');
 			await page.waitForSelector('[data-done]');
 			expect(errors).toEqual([]);
