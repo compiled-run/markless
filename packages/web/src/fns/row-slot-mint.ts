@@ -36,8 +36,7 @@ export function marklessRowSlotReader(
 			componentName,
 			repeat.ownerHostNodeId ?? repeat.parentHostNodeId,
 		);
-		const definition = owner?.surface.components[componentName];
-		const read = definition?.readResidue;
+		const read = owner?.surface.components[componentName]?.readResidue;
 		if (!read) throw rowSlotReaderMissing(repeat, componentName);
 		const instancePath = repeat.instancePath ?? '';
 		const routes = repeat.propRoutes;
@@ -47,10 +46,7 @@ export function marklessRowSlotReader(
 		const own = (graphNodeId: string, path: ReadonlyArray<string>) =>
 			at.read(
 				marklessComposedGraphNodeId(graphNodeId, instancePath, widgets),
-				// Render data carries authored paths; an async computed's graph node is its snapshot.
-				definition.state?.computed.some((computed) => computed.async && computed.graphNodeId === graphNodeId)
-					? ['value', ...path]
-					: path,
+				repeat.rowTemplate?.asyncReads?.includes(graphNodeId) ? ['value', ...path] : path,
 			);
 		// A prop the row reads follows the parent node composition routed it to.
 		const graphRead = (graphNodeId: string, path: ReadonlyArray<string> = []) => {

@@ -718,6 +718,8 @@ export type ProtocolViewPayload = {
 			readonly html: string;
 			/** The component whose render-data reader answers `source` slots; present exactly when one is. */
 			readonly componentName?: string;
+			/** The async computeds `source` slots read, spelled as the reader spells them; their graph node holds a snapshot. Omitted when none. */
+			readonly asyncReads?: ReadonlyArray<string>;
 			readonly textSlots?: ReadonlyArray<
 				{
 					readonly path: ReadonlyArray<number>;
