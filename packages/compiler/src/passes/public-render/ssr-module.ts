@@ -704,7 +704,7 @@ function outerRowNameAliasLines(
 	);
 }
 
-// An authored residue that reads an async value runs once its @try has settled the value into the map.
+// An authored residue that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
 function asyncValueLocalLines(
 	input: PublicRenderModuleInput,
 	componentName: string,
@@ -716,7 +716,7 @@ function asyncValueLocalLines(
 	const read = residueSources.map((source) => readDependencies(source, 'expression'));
 	return input.semanticGraph.graphBindings.flatMap((binding) =>
 		binding.kind === 'computed' &&
-		binding.async === true &&
+		(binding.async === true || binding.asyncCapable === true) &&
 		!taken.includes(binding.name) &&
 		ownedGraphBinding(input, componentName, binding.name) === binding &&
 		read.some((dependencies) => residueReferences(dependencies, binding.name))
