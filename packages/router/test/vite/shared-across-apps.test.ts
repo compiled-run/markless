@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { PAGE_PARTS_HEADER, type PageParts } from '../../src/vite/runtime/page-parts.ts';
 
 // Separately built apps on one page share one shared() definition from a common package (spec 03, micro-frontend state).
 
@@ -187,6 +188,25 @@ async function open(type: BrowserType, host: keyof typeof HOSTS) {
 	await page.goto(hostOrigins[host]!);
 	return { page, problems };
 }
+
+test('an app serves its page as the parts another page joins: import map, head, markup, payload and version', async () => {
+	const answer = await fetch(`${origins.widget}/`, { method: 'POST', headers: { [PAGE_PARTS_HEADER]: '1' } });
+	expect(answer.headers.get('content-type')).toContain('application/json');
+	const parts = (await answer.json()) as PageParts;
+	const served = cut(await (await fetch(`${origins.widget}/`)).text());
+	const { version } = JSON.parse(readFileSync(join(packagesRoot, 'router/package.json'), 'utf8')) as { version: string };
+	expect(parts.version).toBe(version);
+	expect(parts.base).toBe('/widget/');
+	expect(parts.importMap).toEqual(served.importMap);
+	expect(served.head).toContain(parts.head);
+	expect(parts.html).toMatch(/^<aside data-app="widget">.*<\/aside><script type="@markless\/core\/route">/);
+	expect(parts.data.map((script) => /^<script type="([^"]+)"/.exec(script)?.[1])).toEqual(['markless/state', 'markless/view']);
+	expect(parts.run).toHaveLength(1);
+	for (const script of [...parts.data, ...parts.run]) expect(served.body).toContain(script);
+	expect(parts.html).not.toContain('data-markless-router-link-resumer');
+	const get = await fetch(`${origins.widget}/`, { headers: { [PAGE_PARTS_HEADER]: '1' } });
+	expect(get.headers.get('content-type')).toContain('text/html');
+});
 
 // CI's unit job installs Chromium and WebKit; Firefox runs where it is installed.
 const browserTypes = [

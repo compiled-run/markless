@@ -19,6 +19,7 @@ import {
 } from '../../route-manifest.ts';
 import {
 	renderToString,
+	renderToStringParts,
 	splitEarlyEventCapture,
 	type ModulePreloadInput,
 	type RenderHeadInjection,
@@ -65,6 +66,7 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { createPageHttp } from './page-http.ts';
+import { isPagePartsRequest, pagePartsResponse } from './page-parts.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -127,6 +129,10 @@ export interface ServerEntryOptions {
 	readonly inlineStylesheets?: readonly string[];
 	// `<script type="importmap">` resolving the chunk specifiers built chunks import each other by.
 	readonly importMap?: string;
+	// The same map's specifiers, for a page that joins this app into its own.
+	readonly importMapImports?: Readonly<Record<string, string>>;
+	// The Markless version this app was built with.
+	readonly marklessVersion?: string;
 	readonly documentModuleLoader: (() => Promise<unknown>) | undefined;
 	// 'document' when document.tsrx renders from the request URL: Links then load a fresh document.
 	readonly documentNavigation?: 'client' | 'document';
@@ -327,6 +333,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 
 		try {
+			if (!fragment && isPagePartsRequest(request))
+				return await renderPageParts(url, match.route.file, match.params, request);
 			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.
@@ -390,6 +398,56 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 
 		return renderPage(url, file, {}, status, fragment, request);
+	}
+
+	// The page with no document and no navigation of its own: the joining page owns both.
+	async function renderPageParts(
+		url: URL,
+		file: string,
+		params: Readonly<Record<string, string>>,
+		request: Request,
+	): Promise<Response> {
+		const pageModule = (await options.pageModuleLoaders[file]?.()) as PageModule | undefined;
+		const renderSsr = pageModule?.default?.renderSsr ?? pageModule?.marklessRenderSsr;
+		const http = createPageHttp(request, url);
+		if (!pageModule || !renderSsr)
+			return new Response(`Page module not found: ${file}`, { status: 500 });
+		const pageProps: PageComponentProps = { http: http.context, params, url: new URL(url), status: 200 };
+		const documentModule = (await options.documentModuleLoader?.()) as DocumentModule | undefined;
+		const baseArtifact = pageModule.default;
+		const pageArtifact = routedPageArtifact(
+			renderSsr,
+			baseArtifact,
+			pageProps,
+			{ file, ...(options.routeResumeModules?.[file] ? { resume: options.routeResumeModules[file] } : {}) },
+			undefined,
+			(pageStylesheets(options, file) ?? []).map((href) =>
+				inlineStylesheets.injection(href, false, pageModule[PAGE_STYLESHEET_SOURCES_EXPORT]),
+			),
+			documentModule?.default?.headInjections ?? [],
+		);
+		const parts = await renderToStringParts(
+			{
+				...pageArtifact,
+				...(options.prerenderWakeEntryPath ? { prerenderWakeModuleUrl: options.prerenderWakeEntryPath } : {}),
+			} as never,
+			{
+				cookie: request.headers.get('cookie'),
+				props: pageProps,
+				resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
+				modulePreloads: (_html: string, resumes: boolean) =>
+					landingModulePreloads(resumes ? options.routeSsrModulePreloads?.[file] : undefined),
+			},
+		);
+		return pagePartsResponse(
+			{
+				...parts,
+				version: options.marklessVersion ?? '',
+				base: options.base ?? '/',
+				importMap: { imports: options.importMapImports ?? {} },
+			},
+			http.commit(200, {}),
+		);
 	}
 
 	async function renderPage(
