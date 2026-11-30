@@ -498,6 +498,55 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 	}
 }
 
+// A list's rows on a factored page (factored-rows.native-style.json: Dragon's rows example with a page state beside the row's
+// h5#class): each row is laid out from the entry, at its own combination, of the table that owns its boxes.
+private fun factoredRows(fixtures: File) {
+	val bytes = File(fixtures, "factored-rows.native-style.json").readBytes()
+	val decoded = runCatching { StyleExport.decode(bytes) }
+	check("decodes a factored page with list rows", decoded.isSuccess) { decoded.exceptionOrNull().toString() }
+	val style = decoded.getOrNull() ?: return
+	val plan = style.plan!!
+	val repeat = style.planRepeats.single()
+	val rowState = style.states.indexOfFirst { it.key == "h5#class" }
+	val pageState = style.states.indexOfFirst { it.key == "h7#class" }
+	// The table that owns the row's boxes: 0 the page's, else 1 + the plan group whose boxes it is.
+	val planGroups = Json.parse(bytes).obj("export").field("targets", "export").obj("targets").field("android", "targets").obj("android").field("plan", "android").obj("plan").field("groups", "plan").arr("groups")
+	val owner = 1 + planGroups.indexOfFirst { g -> g.obj("group").field("owned", "group").arr("owned").any { it == Json.Str(repeat.template[0]) } }
+	check("a plan group owns the row's boxes", owner > 0) { "${repeat.template}" }
+	fun entriesOf(plan: Json) = plan.obj("plan").field("assignments", "plan").arr("assignments").map { it.text() }
+	val tables = entriesOf(Json.parse(plan.of(listOf(0)))).size
+	var beyond = 0
+	var laidRows = 0
+	var shown = -1
+	for (c in style.next.indices) {
+		val lines = ArrayList<String>()
+		val rows = { a: Int -> mapOf(repeat.id to listOf("a" to 0, "b" to 1, "c" to 1).map { (key, v) -> LaidOutRow(key, style.next[a][rowState][v], mapOf("h6:text0" to key)) }) }
+		runCatching { style.laidOut(412.0, 915.0, 2.625, { "[\"error\"]" }, rows = rows, rowsLayout = { lines.add(it); "[\"error\"]" }, entries = setOf(c)) }
+		val line = Json.parse(lines.singleOrNull() ?: continue).obj("line")
+		val got = entriesOf(line.getValue("plan"))
+		val page = entriesOf(Json.parse(plan.of(listOf(c))))
+		check("combination $c: the page's entries come first, as before", got.take(tables) == page) { "$got" }
+		check("combination $c: the line names each group's first entry", line.getValue("groups").text() == plan.groupsLine.substringAfter(':')) { line.getValue("groups").text() }
+		check("combination $c: each entry is sent once", got.size == got.distinct().size) { "$got" }
+		val listed = line.field("rows", "line").arr("rows").single().obj("list").field("rows", "list").arr("rows").map { it.obj("row") }
+		if (listed.isNotEmpty()) shown = c
+		for (row in listed) {
+			val at = row.field("assignment", "row").num("assignment").toInt()
+			val reached = style.next[c][rowState][if (row.getValue("key") == Json.Str("a")) 0 else 1]
+			check("combination $c row ${row.getValue("key").text()}: laid out from the owning table's entry at the row's combination", got.getOrNull(at) == entriesOf(Json.parse(plan.of(listOf(reached))))[owner]) { "row sent $at of $got" }
+			if (at >= tables) beyond++
+			laidRows++
+		}
+	}
+	check("a factored page lays out its rows", laidRows > 0) { "no line had rows" }
+	check("a row in another state of its table is laid out from an entry sent after the page's", beyond > 0) { "every row took a page entry" }
+	// A row that reaches another value of the page's h7#class: its states change a table that does not own its boxes.
+	val refused = runCatching {
+		style.laidOut(412.0, 915.0, 2.625, { "[\"error\"]" }, rows = { a -> mapOf(repeat.id to listOf(0, 1).map { v -> LaidOutRow("r$v", style.next[a][pageState][v], emptyMap()) }) }, rowsLayout = { "[\"error\"]" }, entries = setOf(shown))
+	}.exceptionOrNull()?.message
+	check("a row whose states change a table that does not own its boxes is refused", refused?.contains("which does not own the row's boxes") == true) { "error was: $refused" }
+}
+
 private fun dashedBorders(fixtures: File) {
 	val text = File(fixtures, "u17-borders-dashed.native-style.json").readText()
 	val export = runCatching { StyleExport.decode(text.toByteArray()) }
@@ -1362,6 +1411,7 @@ fun main(args: Array<String>) {
 	dashedBorders(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups", 16)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups-stacked", 16)
+	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	outlines(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	boxShadows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	paddingBoxes()
