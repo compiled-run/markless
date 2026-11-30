@@ -26,6 +26,8 @@ const CHANGE_TIMEOUT_MS = 15_000;
 // Both readers' documented role word for `role="slider"`, and the only fact of a
 // slider's announcement whose wording either one has on record.
 const ROLE = 'slider';
+// `aria-roledescription` replaces the role word a reader speaks, so the plane's axes are heard by this one.
+const PLANE_ROLE = '2D Slider';
 
 // What the gallery section is expected to pin: one picker seeded to #3399FF, so
 // what a reader hears is the same on every run.
@@ -82,8 +84,8 @@ export async function readColorpickerTranscript(sr: ScreenReaderDriver, page: Pa
 	// The divergence this family exists to hold: one visual plane, two adjustable
 	// controls. With one, a reader could move saturation and never brightness.
 	await expect(axes).toHaveCount(2);
-	await expect(axes.nth(0)).toHaveAttribute('aria-roledescription', '2D Slider');
-	await expect(axes.nth(1)).toHaveAttribute('aria-roledescription', '2D Slider');
+	await expect(axes.nth(0)).toHaveAttribute('aria-roledescription', PLANE_ROLE);
+	await expect(axes.nth(1)).toHaveAttribute('aria-roledescription', PLANE_ROLE);
 	await expect(axes.nth(0)).toHaveAccessibleName('Saturation');
 	await expect(axes.nth(1)).toHaveAccessibleName('Brightness');
 	await expect(axes.nth(0)).toHaveAttribute('aria-valuenow', SATURATION);
@@ -97,7 +99,7 @@ export async function readColorpickerTranscript(sr: ScreenReaderDriver, page: Pa
 	await expect(hueThumb).toHaveAttribute('aria-valuemax', '360');
 	await expect(hueThumb).toHaveAttribute('aria-valuenow', HUE);
 
-	const restingFacts = [ROLE, 'Saturation', COLOUR_NAME];
+	const restingFacts = [PLANE_ROLE, 'Saturation', COLOUR_NAME];
 	const resting = await readForPhrase(sr, restingFacts, WALK_LIMIT);
 	expect(missing(resting, restingFacts), `${sr.name} announced "${resting}"`).toEqual([]);
 
@@ -115,7 +117,9 @@ export async function readColorpickerTranscript(sr: ScreenReaderDriver, page: Pa
 	await expect(axes.nth(0)).toHaveAttribute('aria-valuenow', STEPPED_SATURATION, {
 		timeout: CHANGE_TIMEOUT_MS,
 	});
-	await expectAnnouncesAfterChange(sr, [`Saturation: ${STEPPED_SATURATION}%`]);
+	// The percent sign is asserted on the element: NVDA speaks the symbol as the word "percent".
+	await expect(axes.nth(0)).toHaveAttribute('aria-valuetext', new RegExp(`^Saturation: ${STEPPED_SATURATION}%`));
+	await expectAnnouncesAfterChange(sr, [`Saturation: ${STEPPED_SATURATION}`]);
 
 	// The other axis takes the focus and speaks for itself, which is the whole
 	// point of there being two.
@@ -123,5 +127,6 @@ export async function readColorpickerTranscript(sr: ScreenReaderDriver, page: Pa
 	await expect(axes.nth(1)).toHaveAttribute('aria-valuenow', '99', {
 		timeout: CHANGE_TIMEOUT_MS,
 	});
-	await expectAnnouncesAfterChange(sr, ['Brightness: 99%']);
+	await expect(axes.nth(1)).toHaveAttribute('aria-valuetext', /^Brightness: 99%/);
+	await expectAnnouncesAfterChange(sr, ['Brightness: 99']);
 }

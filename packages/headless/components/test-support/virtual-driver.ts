@@ -57,6 +57,7 @@ export const virtualDriver: ScreenReaderDriver = {
 		listbox: 'listbox',
 		option: 'option',
 		button: 'button',
+		menuitem: 'menuitem',
 		progressbar: 'progressbar',
 		textbox: 'textbox',
 		navigation: 'navigation',
