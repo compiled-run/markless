@@ -17,7 +17,6 @@ test('a row slot reading an async computed gets its value, not its snapshot', as
 	const surface = {
 		components: {
 			Side: {
-				state: { computed: [{ graphNodeId: 'computed:data', async: true }] },
 				readResidue: (_residue: unknown, context: { read: (id: string) => unknown }) =>
 					(context.read('computed:data') as { owner: { username: string } }).owner
 						.username,
@@ -34,7 +33,12 @@ test('a row slot reading an async computed gets its value, not its snapshot', as
 		itemName: 'item',
 		rowElementCount: 1,
 		rowEvents: [],
-		rowTemplate: { html: '<li></li>', componentName: 'Side', textSlots: [] },
+		rowTemplate: {
+			html: '<li></li>',
+			componentName: 'Side',
+			asyncReads: ['computed:data'],
+			textSlots: [],
+		},
 	} as unknown as ResumeKeyedRepeatRecord;
 	const reader = await marklessRowSlotReader(
 		(() => surface) as unknown as ResumeRenderDataThunk,
