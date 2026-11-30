@@ -1,4 +1,5 @@
 import { box } from '@async/witness';
+import { FRAGMENT_PATH_PREFIX } from '../../packages/router/src/vite/fragment-navigation.ts';
 
 const WAIT = { timeoutMs: 30_000 };
 
@@ -26,9 +27,21 @@ export default box(
 		)
 			throw new Error('UI sidebar reloaded the document');
 		await expect.page.outcome(page, { consoleErrors: 0 }, WAIT);
-		// A press cancels the fetch-ahead a hover started, which Chrome reports as ERR_ABORTED; only other failures are failures.
-		const failed = (await page.networkRequests()).filter(
-			(request) => request.failedReason !== null && request.failedReason !== 'net::ERR_ABORTED',
+		const requests = await page.networkRequests();
+		const pathOf = (url: string) => new URL(url).pathname;
+		const destination = `${FRAGMENT_PATH_PREFIX}/ui/combobox`;
+		const arrived = requests.find((request) => pathOf(request.url) === destination);
+		if (!arrived || arrived.failedReason !== null)
+			throw new Error(`The fetch of ${destination} did not arrive: ${arrived?.failedReason ?? 'never requested'}`);
+		// A fetch-ahead still arriving when the press starts is cancelled on purpose; every other failed request fails the box.
+		const failed = requests.filter(
+			(request) =>
+				request.failedReason !== null &&
+				!(
+					request.failedReason === 'net::ERR_ABORTED' &&
+					pathOf(request.url).startsWith(`${FRAGMENT_PATH_PREFIX}/`) &&
+					request.startTimeMs <= arrived.startTimeMs
+				),
 		);
 		if (failed.length > 0)
 			throw new Error(
