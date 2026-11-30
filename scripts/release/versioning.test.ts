@@ -14,6 +14,7 @@ type VersionPackage = {
 	readonly name: string;
 	readonly version: string;
 	readonly private?: boolean;
+	readonly prepared?: boolean;
 	readonly directory?: string;
 };
 
@@ -56,6 +57,9 @@ async function versionFixture(spec: VersionFixtureSpec): Promise<string> {
 		};
 		if (pkg.private === true) {
 			manifest.private = true;
+		}
+		if (pkg.prepared === true) {
+			manifest.publishConfig = { access: 'public', provenance: true };
 		}
 		await writeFile(join(directory, 'package.json'), manifestJson(manifest));
 	}
@@ -105,6 +109,19 @@ test('sync-version rewrites every derived release manifest to the root version',
 	await runSync(fixture);
 	expect(await versionOf(fixture, 'packages/a/package.json')).toBe('1.2.3');
 	expect(await versionOf(fixture, 'packages/private/package.json')).toBe('9.9.9');
+});
+
+test('sync-version keeps a prepared private package in lockstep, so flipping private is one line', async () => {
+	const fixture = await versionFixture({
+		root: '1.2.3',
+		packages: [
+			{ name: '@markless/device', version: '0.0.1', private: true, prepared: true },
+			{ name: '@markless/mobile', version: '9.9.9', private: true },
+		],
+	});
+	await runSync(fixture);
+	expect(await versionOf(fixture, 'packages/device/package.json')).toBe('1.2.3');
+	expect(await versionOf(fixture, 'packages/mobile/package.json')).toBe('9.9.9');
 });
 
 test('sync-version discovers nested packages through pnpm workspace globs', async () => {

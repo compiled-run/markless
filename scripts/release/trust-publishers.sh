@@ -61,10 +61,10 @@ if [ -z "$REPO" ]; then
   exit 1
 fi
 
-# The same derived set the release workflow publishes.
+# The derived set the release workflow publishes, plus prepared packages still private: a new name is trusted before the flip.
 NAMES=$(node -e '
   import("./scripts/release/release-packages.mjs").then((m) => {
-    process.stdout.write(m.releasePackages().map((p) => p.name).join("\n"));
+    process.stdout.write(m.versionedPackages().map((p) => p.name).join("\n"));
   });
 ') || exit 1
 
@@ -77,7 +77,7 @@ if [ -n "$ONLY" ]; then
   # Validate against the derived set rather than trusting the argument, so a typo
   # cannot quietly register nothing and report success.
   if ! printf '%s\n' "$NAMES" | grep -qxF "$ONLY"; then
-    echo "not a release package: $ONLY" >&2
+    echo "not a release or prepared package: $ONLY" >&2
     echo "known:" >&2
     printf '%s\n' "$NAMES" | sed 's/^/  /' >&2
     exit 1
