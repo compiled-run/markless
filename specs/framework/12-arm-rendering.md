@@ -72,6 +72,12 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+A diagnostic that warns must name a change the browser would miss. An `@if`
+whose test reads only the async value of the `@try` it sits in (`@if
+(users.length)` inside `@try` over `users`), or a value computed from that
+alone, is rendered anew each time that `@try` settles, so what its arms hold is
+never a reason to warn that it cannot be rebuilt.
+
 ## D3. Arm-relative coordinate spaces
 
 All records inside an async boundary arm (locators, events, behaviors, nested

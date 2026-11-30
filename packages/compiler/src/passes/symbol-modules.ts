@@ -1695,7 +1695,9 @@ function renderBranchArms(
 				const diagnostic = decided
 					? { ...refused, decidedByProps: { componentName, props } }
 					: refused;
-				diagnostics.push(diagnostic);
+				// A warning names a change the browser would miss; a @try that re-renders this @if on every change misses none.
+				if (diagnostic.severity !== 'warning' || !redrawnByItsTry(branch, renderData, input.protocolView))
+					diagnostics.push(diagnostic);
 				if (decided)
 					propDecided.push({ componentName, props, symbolId: symbol.id, diagnostic });
 				// Every refusal escalatable, or none: a branch that also holds a shape
@@ -1857,6 +1859,27 @@ function branchArmRendersInBrowserDiagnostic(
 		],
 		docsUrl: `https://markless.dev/errors/${BRANCH_ARM_RENDERS_IN_BROWSER_CODE}`,
 	};
+}
+
+// Whether every read of the @if's test is the async value of the @try it sits in, or computed from that value alone: each change of it settles the @try again, which renders the arm anew.
+function redrawnByItsTry(
+	branch: RenderDataBranch,
+	renderData: RenderDataArtifact,
+	view: SymbolModulesInput['protocolView'],
+): boolean {
+	const runner = renderData.boundaries?.find(
+		(boundary) => boundary.boundaryId === branch.asyncBoundaryId,
+	)?.runnerGraphNodeId;
+	if (!runner || branch.testReads.length === 0) return false;
+	const sources = view?.asyncBoundaries.find((boundary) => boundary.id === branch.asyncBoundaryId)
+		?.asyncSources;
+	return branch.testReads.every(
+		(read) =>
+			read.graphNodeId === runner ||
+			(sources?.[read.graphNodeId]?.length !== undefined &&
+				sources[read.graphNodeId]!.length > 0 &&
+				sources[read.graphNodeId]!.every((source) => source === runner)),
+	);
 }
 
 function branchArmUnsupportedDiagnostic(
