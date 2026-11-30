@@ -13,6 +13,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.ContextThemeWrapper
+import android.view.Gravity
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
@@ -226,6 +227,9 @@ abstract class MarklessActivity : Activity() {
 	/** The text colour of the action bar in the current appearance; null outside an app. */
 	private var barText: Int? = null
 
+	private fun themeBackground(): Int =
+		obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground)).let { a -> a.getColor(0, 0).also { a.recycle() } }
+
 	/**
 	 * The action bar and status bar icons follow the appearance as iOS's bar does. The activity handles uiMode itself (a rebuild
 	 * would lose the page's state), so the theme's bar colours are read again from the new configuration and set by hand.
@@ -328,6 +332,8 @@ abstract class MarklessActivity : Activity() {
 			}
 		}
 		page.setOnScrollChangeListener { _, x, y, _, _ -> host.stick(x, y) }
+		// Chrome's chin over the gesture bar: the page's background there, not the page scrolled under its bottom-fixed boxes.
+		val chin = View(this).apply { setBackgroundColor(host.canvasColor ?: themeBackground()) }
 		var bars = Insets.NONE
 		page.setOnApplyWindowInsetsListener { v, insets ->
 			bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -335,6 +341,8 @@ abstract class MarklessActivity : Activity() {
 			// The keyboard takes the bottom of the screen, as it shrinks a phone browser's viewport; the page ends above it.
 			v.setPadding(bars.left, bars.top, bars.right, if (keyboard > 0) 0 else bars.bottom)
 			(v.layoutParams as FrameLayout.LayoutParams).let { lp -> if (lp.bottomMargin != keyboard) { lp.bottomMargin = keyboard; v.layoutParams = lp } }
+			val chinHeight = if (keyboard > 0) 0 else bars.bottom
+			(chin.layoutParams as? FrameLayout.LayoutParams)?.let { lp -> if (lp.height != chinHeight) { lp.height = chinHeight; chin.layoutParams = lp } }
 			insets
 		}
 		// As a phone browser does once the keyboard is up: the focused field is scrolled into what the keyboard leaves shown.
@@ -345,6 +353,7 @@ abstract class MarklessActivity : Activity() {
 		host.canvasColor?.let(page::setBackgroundColor)
 		host.onCanvas = { color ->
 			page.setBackgroundColor(color)
+			chin.setBackgroundColor(color)
 			content.invalidate()
 		}
 		// With Dragon's plan the page lays out at the area inside the bars before it is measured: at first show and after a rotation.
@@ -364,6 +373,7 @@ abstract class MarklessActivity : Activity() {
 			}
 		}
 		screen.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		screen.addView(chin, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM))
 		setContentView(screen)
 		if (layoutDump) {
 			screen.viewTreeObserver.addOnGlobalLayoutListener { writeLayoutDump(content) }
