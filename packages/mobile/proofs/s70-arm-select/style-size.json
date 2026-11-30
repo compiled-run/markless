@@ -1,0 +1,17 @@
+{
+	"perPage": {
+		"/": 111029
+	},
+	"perPageTotal": 111029,
+	"app": 99330,
+	"targets": {
+		"ios": {
+			"writeLists": 9,
+			"writeListReferences": 30
+		},
+		"android": {
+			"writeLists": 9,
+			"writeListReferences": 30
+		}
+	}
+}
