@@ -240,7 +240,6 @@ async function refuseServedDisagreement(
 			const differs = compared.find((id) => !sameValue(served.get(id), values.get(id)));
 			if (!differs) continue;
 			((store.refused ??= {})[definition.id] ??= []).push(other);
-			store.dormant = store.dormant?.filter((dormant) => dormant !== other);
 			reportServedDisagreement(root, definition, served.get(differs), values.get(differs));
 		}
 	}
@@ -344,6 +343,7 @@ function publish(
 	for (const other of (store?.dormant ?? []).slice() as DormantRoot[]) {
 		const url = other.querySelector(`script[${RESUME_MODULE_ATTRIBUTE}]`)?.getAttribute(RESUME_MODULE_ATTRIBUTE);
 		if (!other.isConnected) store!.dormant = store!.dormant!.filter((root) => root !== other);
+		else if (store!.refused?.[definition.id]?.includes(other)) continue;
 		else if (url && other.querySelector(`script[type="${STATE_SCRIPT}"]`)?.textContent?.includes(id)) {
 			store!.dormant = store!.dormant!.filter((root) => root !== other);
 			other.__marklessDelegatedDispatch = true;
