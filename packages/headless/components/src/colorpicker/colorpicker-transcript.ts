@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import type { ScreenReaderDriver } from '../../test-support/driver.ts';
+import { spokenAs, type ScreenReaderDriver } from '../../test-support/driver.ts';
 
 /**
  * Expectations are the facts an announcement must convey rather than any reader's
@@ -117,9 +117,7 @@ export async function readColorpickerTranscript(sr: ScreenReaderDriver, page: Pa
 	await expect(axes.nth(0)).toHaveAttribute('aria-valuenow', STEPPED_SATURATION, {
 		timeout: CHANGE_TIMEOUT_MS,
 	});
-	// The percent sign is asserted on the element: NVDA speaks the symbol as the word "percent".
-	await expect(axes.nth(0)).toHaveAttribute('aria-valuetext', new RegExp(`^Saturation: ${STEPPED_SATURATION}%`));
-	await expectAnnouncesAfterChange(sr, [`Saturation: ${STEPPED_SATURATION}`]);
+	await expectAnnouncesAfterChange(sr, [spokenAs(sr, `Saturation: ${STEPPED_SATURATION}%`)]);
 
 	// The other axis takes the focus and speaks for itself, which is the whole
 	// point of there being two.
@@ -127,6 +125,5 @@ export async function readColorpickerTranscript(sr: ScreenReaderDriver, page: Pa
 	await expect(axes.nth(1)).toHaveAttribute('aria-valuenow', '99', {
 		timeout: CHANGE_TIMEOUT_MS,
 	});
-	await expect(axes.nth(1)).toHaveAttribute('aria-valuetext', /^Brightness: 99%/);
-	await expectAnnouncesAfterChange(sr, ['Brightness: 99']);
+	await expectAnnouncesAfterChange(sr, [spokenAs(sr, 'Brightness: 99%')]);
 }

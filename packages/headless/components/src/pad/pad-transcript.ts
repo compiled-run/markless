@@ -62,13 +62,16 @@ export async function readPadTranscript(sr: ScreenReaderDriver, page: Page) {
 
 	// Both numbers at rest. This is the claim the design turns on: a reader that
 	// read `aria-valuenow` alone would convey x and drop y entirely.
-	const resting = await readForPhrase(sr, [NAME, RESTING], WALK_LIMIT);
-	expect(missing(resting, [NAME, RESTING]), `${sr.name} announced "${resting}"`).toEqual([]);
+	const resting = await readForPhrase(sr, [RESTING], WALK_LIMIT);
+	expect(missing(resting, [RESTING]), `${sr.name} announced "${resting}"`).toEqual([]);
+
+	// The name arrives with the value once the handle has focus; NVDA's browse mode reads the visible label as its own line.
+	await handle.focus();
+	const focused = await sr.settleOnFocus();
+	expect(missing(focused, [NAME, RESTING]), `${sr.name} announced "${focused}"`).toEqual([]);
 
 	// A key moves the handle, and what a real reader says about the move is the
 	// second claim: the announcement has to change, not merely the attribute.
-	await handle.focus();
-	await sr.settleOnFocus();
 	await sr.press('ArrowRight');
 	await expect(handle).toHaveAttribute('aria-valuetext', STEPPED, {
 		timeout: CHANGE_TIMEOUT_MS,

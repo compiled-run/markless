@@ -1,5 +1,5 @@
 import type { Keys, Vocabulary } from './driver.ts';
-import { nvdaSegments, wordRunSegments, type RealDriverSpec } from './page-driver.ts';
+import { nvdaSegments, nvdaSpoken, wordRunSegments, type RealDriverSpec } from './page-driver.ts';
 
 /**
  * What NVDA and VoiceOver call the facts a checkbox announcement has to convey.
@@ -175,6 +175,7 @@ export const nvdaSpec: RealDriverSpec = {
 	roleStates: { menuitem: { notExpanded: '' } },
 	keys,
 	segments: nvdaSegments,
+	spoken: nvdaSpoken,
 };
 
 export const voiceOverSpec: RealDriverSpec = {

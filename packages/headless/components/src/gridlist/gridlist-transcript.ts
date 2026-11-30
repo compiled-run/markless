@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { FAMILY_ANCHORS } from '../../../sr-app/preview-server.ts';
-import type { ScreenReaderDriver } from '../../test-support/driver.ts';
+import { spokenAs, type ScreenReaderDriver } from '../../test-support/driver.ts';
 import { GALLERY_WALK_LIMIT } from '../../test-support/gallery-walk.ts';
 
 /**
@@ -60,8 +60,8 @@ export async function readGridListTranscript(sr: ScreenReaderDriver, page: Page)
 	const resting = await readForPhrase(sr, [NAME], GALLERY_WALK_LIMIT);
 	expect(missing(resting, [NAME]), `${sr.name} announced "${resting}"`).toEqual([]);
 
-	const named = await readForPhrase(sr, [FIRST], GALLERY_WALK_LIMIT);
-	expect(missing(named, [FIRST]), `${sr.name} announced "${named}"`).toEqual([]);
+	const named = await readForPhrase(sr, [spokenAs(sr, FIRST)], GALLERY_WALK_LIMIT);
+	expect(missing(named, [spokenAs(sr, FIRST)]), `${sr.name} announced "${named}"`).toEqual([]);
 
 	// Focus rather than the reading cursor: the space bar only picks a row once
 	// that row is the focused element.
@@ -75,6 +75,7 @@ export async function readGridListTranscript(sr: ScreenReaderDriver, page: Page)
 	await sr.press(sr.keys.space);
 	await expect(first).toHaveAttribute('aria-selected', 'true', { timeout: CHANGE_TIMEOUT_MS });
 
-	const picked = await readForPhrase(sr, [FIRST], GALLERY_WALK_LIMIT);
-	expect(missing(picked, [FIRST]), `${sr.name} announced "${picked}"`).toEqual([]);
+	// The focused row is what the reader is asked about: walking on would leave it behind.
+	const picked = await sr.settleOnFocus();
+	expect(missing(picked, [spokenAs(sr, FIRST)]), `${sr.name} announced "${picked}"`).toEqual([]);
 }

@@ -3,7 +3,7 @@ import { FAMILY_ANCHORS, PREVIEW_ORIGIN } from '../../../sr-app/preview-server.t
 import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
 import { readTooltipTranscript } from './tooltip-transcript.ts';
 
-nvdaTest('NVDA conveys the tooltip as the trigger description, with the tip never shown', async ({
+nvdaTest('NVDA conveys the tooltip as the trigger description once the trigger has focus', async ({
 	page,
 	nvda,
 }) => {
