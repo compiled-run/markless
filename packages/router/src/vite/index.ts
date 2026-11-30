@@ -227,6 +227,15 @@ export interface MarklessRouterOptions {
 	prefetch?: RouterPrefetch;
 }
 
+// Not on MarklessRouterOptions: the page-joining helper's author surface is a proposal the owner has not approved.
+type JoiningRouterOptions = MarklessRouterOptions & {
+	/** The apps a page may show with app(name): each name's page URL. */
+	readonly apps?: Readonly<Record<string, string>>;
+};
+
+const JOIN_PAGES_PLACEHOLDER = '__MARKLESS_ROUTER_JOIN_PAGES__';
+const APP_MODULE_FILE = resolve(dirname(VITE_PLUGIN_FILE), '../app.ts');
+
 export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	// Captured at factory time so config wrappers can scope the env var to the
 	// plugin construction, mirroring the MARKLESS_PRERENDER pattern.
@@ -286,6 +295,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
+		...((options as JoiningRouterOptions).apps ? [joinPagesPlugin()] : []),
 		devNitroClosePlugin(devNitro),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
@@ -1452,6 +1462,49 @@ function linkBridgeFilesPlugin(
 	};
 }
 
+// The pages whose server chunks reach app(): the build fact that decides which pages join other apps.
+function joinPagesPlugin(): Plugin {
+	let root = '';
+	return {
+		name: 'markless-router:join-pages',
+		apply: 'build',
+		configResolved(config) {
+			root = config.root;
+		},
+		generateBundle: {
+			order: 'post',
+			handler(_options, bundle) {
+				if (this.environment?.name !== 'ssr') return;
+				const chunks = outputChunks(bundle);
+				const target = chunks.find((chunk) => chunk.code?.includes(JOIN_PAGES_PLACEHOLDER));
+				if (!target) return;
+				const byFile = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+				const reachesApp = (start: OutputChunkLike) => {
+					const seen = new Set<string>();
+					const pending = [start];
+					for (let chunk = pending.pop(); chunk; chunk = pending.pop()) {
+						if (seen.has(chunk.fileName)) continue;
+						seen.add(chunk.fileName);
+						if (chunk.moduleIds?.includes(APP_MODULE_FILE)) return true;
+						for (const file of chunk.imports) {
+							const next = byFile.get(file);
+							if (next) pending.push(next);
+						}
+					}
+					return false;
+				};
+				const pages = chunks
+					.filter(reachesApp)
+					.flatMap((chunk) => bundledPageFileIds([chunk], root));
+				target.code = target.code!.replace(
+					JOIN_PAGES_PLACEHOLDER,
+					jsStringLiteralContent(JSON.stringify([...new Set(pages)].toSorted())),
+				);
+			},
+		},
+	};
+}
+
 function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): string[] {
 	const files = new Set<string>();
 	for (const chunk of chunks)
@@ -1508,6 +1561,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  documentNavigation,`,
 		`  pageModuleLoaders,`,
 		`  routeFileIds,`,
+		...joinOptionLines(options as JoiningRouterOptions),
 		`});`,
 		`export const fetch = entry.fetch;`,
 		...(options.nitro === false
@@ -1515,6 +1569,14 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 			: [`export { pageServerHandlers } from ${JSON.stringify(PAGE_SERVER_HANDLERS_ID)};`]),
 		`export default entry;`,
 	].join('\n');
+}
+
+function joinOptionLines(options: JoiningRouterOptions): string[] {
+	if (!options.apps) return [];
+	return [
+		`  apps: ${JSON.stringify(options.apps)},`,
+		`  joinPages: ((json) => json.startsWith('[') ? JSON.parse(json) : [])(${JSON.stringify(JOIN_PAGES_PLACEHOLDER)}),`,
+	];
 }
 
 // The bridge carries this inline on every page, so it ships minified.

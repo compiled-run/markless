@@ -1,0 +1,8 @@
+{
+	"name": "@markless-internal/app",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./index.ts"
+	}
+}
