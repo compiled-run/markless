@@ -1,0 +1,26 @@
+{
+	"rung": "S71",
+	"name": "a page whose states Dragon splits into groups, taller than the screen, opens from a link and scrolls to its end, as the web opens and scrolls it",
+	"steps": [
+		{
+			"visible": ["Site log", "Open the form"],
+			"absent": ["End of form"],
+			"title": "Site log"
+		},
+		{
+			"do": { "tap": "Open the form" },
+			"visible": ["Form", "A off", "E off"],
+			"absent": ["Open the form"],
+			"offScreen": ["End of form"]
+		},
+		{
+			"do": { "tap": "A off" },
+			"visible": ["A on", "A is on"],
+			"absent": ["A off"]
+		},
+		{
+			"do": { "swipe": { "from": [50, 80], "to": [50, 25], "until": "End of form" } },
+			"visible": ["End of form"]
+		}
+	]
+}
