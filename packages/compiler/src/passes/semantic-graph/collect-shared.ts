@@ -1322,7 +1322,8 @@ function collectUnnamedStateReturn(
 		!Array.isArray(initial)
 			? Object.keys(initial)
 			: null;
-	if (!fields) return { kind: 'node', graphNodeId: binding.id };
+	// A dictionary that starts empty has no fields to name, so the node is the instance.
+	if (!fields?.length) return { kind: 'node', graphNodeId: binding.id };
 	return {
 		kind: 'fields',
 		properties: fields.map((field) => ({

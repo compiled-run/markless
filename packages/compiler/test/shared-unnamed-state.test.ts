@@ -60,3 +60,14 @@ test('a state() returned under a branch is refused, since some calls create no c
 		'MARKLESS_SHARED_RETURN_UNNAMED',
 	);
 });
+
+test('a dictionary that starts empty is read and written by key from another file', async () => {
+	const { definitionModule, reader } = await compileUse(
+		'() => state<Record<string, boolean>>({})',
+		"<button onClick={() => { trophies.gold = true; }}>{trophies.gold ? 'won' : 'not yet'}</button>",
+	);
+	expect(errors(definitionModule)).toEqual([]);
+	expect(errors(reader)).toEqual([]);
+	const handler = reader.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
+	expect(handler).toContain('shared:src/t.tsrx#trophiesState/state:');
+});
