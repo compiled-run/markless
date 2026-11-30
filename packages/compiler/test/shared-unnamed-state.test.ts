@@ -50,3 +50,13 @@ test('returning computed() directly is still refused, since nothing names its in
 		'MARKLESS_SHARED_RETURN_UNNAMED',
 	);
 });
+
+test('a state() returned under a branch is refused, since some calls create no cell', async () => {
+	const { definitionModule } = await compileUse(
+		'() => { if (globalThis.enabled) return state([1]); }',
+		'<p>{trophies.length}</p>',
+	);
+	expect(collectTsrxModuleDiagnostics(definitionModule).map((item) => item.code)).toContain(
+		'MARKLESS_SHARED_RETURN_UNNAMED',
+	);
+});
