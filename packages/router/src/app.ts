@@ -5,7 +5,7 @@ const APP_NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
 export function app(name: string): string {
 	if (!APP_NAME.test(name))
 		throw new Error(
-			`MARKLESS_APP_NAME_INVALID: app(${JSON.stringify(name)}) names an app with letters, digits and dashes, starting with a letter.`,
+			`Markless Router: app(${JSON.stringify(name)}) names an app with letters, digits and dashes, starting with a letter.`,
 		);
 	return appSlot(name);
 }
