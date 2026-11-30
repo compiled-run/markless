@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { nitro } from 'nitro/vite';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
@@ -176,6 +176,17 @@ const ROUTER_OPTIONS_ID = 'virtual:markless-router/options';
 const PUBLIC_VIRTUAL_MODULE_ID_RE =
 	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|server-entry|route-href|options)(?:\?.*)?$/;
 const VITE_PLUGIN_FILE = decodePath(parseURL(import.meta.url).pathname);
+
+// The version separately built apps on one page must share; read from the router package at src/ or dist/ depth.
+function marklessVersion(): string {
+	for (let directory = dirname(VITE_PLUGIN_FILE); dirname(directory) !== directory; directory = dirname(directory)) {
+		const manifest = join(directory, 'package.json');
+		if (!existsSync(manifest)) continue;
+		const { name, version } = JSON.parse(readFileSync(manifest, 'utf8')) as { name?: string; version?: string };
+		if (name === '@markless/router' && version) return version;
+	}
+	throw new Error('MARKLESS_ROUTER_VERSION_UNKNOWN: the router could not find its own package.json.');
+}
 // The app-context entry files ship as SOURCE at src/vite/entries (see the
 // `files` field): running from src, they sit next to this file; running from
 // the published dist/vite.js, they sit under <package-root>/src/vite/entries.
@@ -1462,7 +1473,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, documentImports, routeResumeModules } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1491,6 +1502,8 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  stylesheetSources,`,
 		`  inlineStylesheets,`,
 		`  importMap: documentImportMap,`,
+		`  importMapImports: documentImports,`,
+		`  marklessVersion: ${JSON.stringify(marklessVersion())},`,
 		`  documentModuleLoader: documentModuleLoaders['/document.tsrx'],`,
 		`  documentNavigation,`,
 		`  pageModuleLoaders,`,
@@ -1552,6 +1565,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const stylesheetSources = stylesheetSourcesJson.startsWith('{') ? JSON.parse(stylesheetSourcesJson) : {};`,
 				`export const inlineStylesheets = ${JSON.stringify(state.persisted ? Object.keys(state.stylesheetSources) : [])};`,
 				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? importMapScript(state.importMap) : '')};`,
+				`export const documentImports = ${JSON.stringify(state.persisted && state.importMap ? state.importMap.imports : {})};`,
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
 			];
 	return [

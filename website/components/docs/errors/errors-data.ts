@@ -12482,6 +12482,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_ROUTER_VERSION_UNKNOWN',
+		title: '',
+		area: 'router',
+		packageName: '@markless/router',
+		stage: 'build',
+		severity: 'error',
+		description: 'A Markless build tooling error from @markless/router.',
+		printed: [
+			'MARKLESS_ROUTER_VERSION_UNKNOWN: the router could not find its own package.json.',
+		],
+		structured: false,
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/router/src/vite/index.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED',
 		title: 'This <branchLabel> in a @for row never changes in the browser',
 		area: 'lists',
