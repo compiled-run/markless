@@ -1019,21 +1019,28 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val next = product.field("next", at).arr("$at.next").map { row -> row.arr("$at.next[]").map { col -> col.arr("$at.next[][]").map { it.num("$at.next[][][]").toInt() } } }
 			if (initial !in tuples.indices || next.size != tuples.size || next.any { r -> r.size != states.size || r.withIndex().any { (si, c) -> c.size != states[si].domain.size || c.any { it != -1 && it !in tuples.indices } } }) throw MarklessDecodeError("$at: its initial combination or next table names no combination")
 			val rootPaint = product.field("rootPaint", at).num("$at.rootPaint").toInt()
-			val levelsJson = product["interaction"]?.obj("$at.interaction")?.field("levels", at)?.arr("$at.interaction.levels")
-			if (levelsJson != null && levelsJson.size != tuples.size) throw MarklessDecodeError("$at.interaction has ${levelsJson.size} levels for ${tuples.size} combinations")
+			// Each distinct interaction level once (`pool`), and per combination the one it runs (`levels`).
+			class PooledLevel(val tables: String, val addresses: List<String>, val rows: Map<String, String>, val states: List<List<Int>>)
+			val interactionJson = product["interaction"]?.obj("$at.interaction")
+			val pool = interactionJson?.field("pool", at)?.arr("$at.interaction.pool")?.mapIndexed { p, l ->
+				val lo = l.obj("$at.interaction.pool[$p]")
+				PooledLevel(
+					lo.field("tables", at).text(),
+					lo.field("addresses", at).arr("$at.interaction.pool[$p].addresses").map { it.str("address") },
+					lo["rows"]?.obj("$at.interaction.pool[$p].rows")?.mapValues { (_, r) -> r.str("row") } ?: emptyMap(),
+					lo.field("states", at).arr("$at.interaction.pool[$p].states").map { st -> st.arr("$at.interaction.pool[$p].states[]").map { it.num("state").toInt() } },
+				)
+			} ?: emptyList()
+			val levelOf = interactionJson?.field("levels", at)?.arr("$at.interaction.levels")?.map { k ->
+				k.num("$at.interaction.levels[]").toInt().also { if (it !in pool.indices) throw MarklessDecodeError("$at.interaction.levels: a combination names level $it of ${pool.size}") }
+			}
+			if (levelOf != null && levelOf.size != tuples.size) throw MarklessDecodeError("$at.interaction has ${levelOf.size} levels for ${tuples.size} combinations")
 			// Each flat entry: a combination, or one of its interaction states as the state each table shows (-1: its entry).
 			val flat = ArrayList<Pair<Int, List<Int>?>>()
 			tuples.indices.forEach { flat.add(it to null) }
-			val interaction = levelsJson?.mapIndexed { a, l ->
-				val lo = l.obj("$at.interaction.levels[$a]")
-				val shownStates = lo.field("states", at).arr("$at.interaction.levels[$a].states").map { st -> st.arr("$at.interaction.levels[$a].states[]").map { it.num("state").toInt() } }
-				val ids = shownStates.map { st -> flat.size.also { flat.add(a to st) } }
-				InteractionLevel(
-					lo.field("tables", at).text(),
-					lo.field("addresses", at).arr("$at.interaction.levels[$a].addresses").map { it.str("address") },
-					lo["rows"]?.obj("$at.interaction.levels[$a].rows")?.mapValues { (_, r) -> r.str("row") } ?: emptyMap(),
-					ids,
-				)
+			val interaction = levelOf?.mapIndexed { a, p ->
+				val l = pool[p]
+				InteractionLevel(l.tables, l.addresses, l.rows, l.states.map { st -> flat.size.also { flat.add(a to st) } })
 			} ?: emptyList()
 			// What table k shows at entry e and state s (-1: the entry), and its plan entry for that.
 			fun shownOf(k: Int, e: Int, s: Int): TableShown {

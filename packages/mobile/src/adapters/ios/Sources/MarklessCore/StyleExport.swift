@@ -1095,25 +1095,34 @@ public struct StyleExport: Sendable {
 		}
 		let rootPaint = Int(try product["rootPaint"].number())
 		guard tables.indices.contains(rootPaint) else { throw PayloadError(path: at + ".product.rootPaint", reason: "names no table") }
-		let levelReaders = product.has("interaction") ? try product["interaction"].object(["levels"])["levels"].array() : nil
-		if let levelReaders, levelReaders.count != tuples.count {
-			throw PayloadError(path: at + ".product.interaction", reason: "\(levelReaders.count) levels for \(tuples.count) combinations")
-		}
-		// Each flat entry: a combination, or one of its interaction states as the state each table shows (-1: its entry).
-		var flat: [(combination: Int, states: [Int]?)] = tuples.indices.map { ($0, nil) }
-		var interaction: [StyleInteractionLevel] = []
-		for (a, level) in (levelReaders ?? []).enumerated() {
+		// Each distinct interaction level once (`pool`), and per combination the one it runs (`levels`).
+		let productInteraction = product.has("interaction") ? try product["interaction"].object(["levels", "pool"]) : nil
+		let pool = try (productInteraction?["pool"].array() ?? []).map { level -> (tables: String, addresses: [String], rows: [String: String], shown: [[Int]]) in
 			let l = try level.object(required: ["tables", "addresses", "states"], optional: ["rows", "matches"])
 			let shown = try l["states"].array().map { try $0.array().map { Int(try $0.number()) } }
 			guard shown.allSatisfy({ $0.count == tables.count }) else { throw level.fail("a state names no state of a table") }
 			var rows: [String: String] = [:]
 			if l.has("rows") { let r = try l["rows"]; for key in try r.keys() { rows[key] = try r.field(key).string() } }
-			let ids = shown.map { st in
+			return (try l["tables"].value.jsonText, try l["addresses"].array().map { try $0.string() }, rows, shown)
+		}
+		let levelOf = try productInteraction?["levels"].array().map { k -> Int in
+			let p = Int(try k.number())
+			guard pool.indices.contains(p) else { throw k.fail("names level \(p) of \(pool.count)") }
+			return p
+		}
+		if let levelOf, levelOf.count != tuples.count {
+			throw PayloadError(path: at + ".product.interaction", reason: "\(levelOf.count) levels for \(tuples.count) combinations")
+		}
+		// Each flat entry: a combination, or one of its interaction states as the state each table shows (-1: its entry).
+		var flat: [(combination: Int, states: [Int]?)] = tuples.indices.map { ($0, nil) }
+		var interaction: [StyleInteractionLevel] = []
+		for (a, p) in (levelOf ?? []).enumerated() {
+			let l = pool[p]
+			let ids = l.shown.map { st in
 				flat.append((a, st))
 				return flat.count - 1
 			}
-			interaction.append(StyleInteractionLevel(
-				tables: try l["tables"].value.jsonText, addresses: try l["addresses"].array().map { try $0.string() }, rows: rows, entries: ids))
+			interaction.append(StyleInteractionLevel(tables: l.tables, addresses: l.addresses, rows: l.rows, entries: ids))
 		}
 		let flatEntries = flat
 		let noInteraction = { (k: Int) in PayloadError(path: at, reason: "table \(k) has no interaction states") }
