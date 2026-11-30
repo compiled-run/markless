@@ -1,0 +1,23 @@
+{
+	"rung": "S70",
+	"name": "A styled <select> in an @if arm not shown at mount (the notes edit form's): when the arm opens, the select shows the option its state chose, as Chrome does",
+	"steps": [
+		{
+			"visible": ["No note open", "Edit note", "Not retagged"],
+			"absent": ["Work", "Home", "Ideas"],
+			"title": "Retag"
+		},
+		{
+			"do": { "tap": "Edit note" },
+			"visible": ["Ideas", "Not retagged"],
+			"absent": ["No note open", "Work", "Home"],
+			"title": "Retag"
+		},
+		{
+			"do": { "choose": { "field": "Tag", "option": "Work" } },
+			"visible": ["Work", "Retagged Work"],
+			"absent": ["Ideas", "Home"],
+			"title": "Retag"
+		}
+	]
+}
