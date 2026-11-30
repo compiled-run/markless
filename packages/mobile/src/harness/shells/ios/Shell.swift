@@ -225,6 +225,10 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 		// `markless-proof://app/<path>` opens the app at a route; `markless-proof://device/...` sets a test device value.
 		window.rootViewController = Self.root(path: options.urlContexts.first { $0.url.host == "app" }.map { MarklessRoot.path(of: $0.url) })
 		window.makeKeyAndVisible()
+		self.window = window
+		for context in options.urlContexts where context.url.host == "device" { ProofDevice.shared.open(context.url) }
+		// The labels cover the app's own controls, so only a build whose flow reads them shows them (`markless/test-labels`).
+		guard FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appending(path: "markless/test-labels").path) else { return }
 		let label = ProofDevice.shared.label
 		let cameraLabel = ProofDevice.shared.cameraLabel
 		let microphoneLabel = ProofDevice.shared.microphoneLabel
@@ -243,8 +247,6 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 			engineLabel.leadingAnchor.constraint(equalTo: label.leadingAnchor),
 			engineLabel.bottomAnchor.constraint(equalTo: microphoneLabel.topAnchor, constant: -4),
 		])
-		self.window = window
-		for context in options.urlContexts where context.url.host == "device" { ProofDevice.shared.open(context.url) }
 	}
 
 	func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {

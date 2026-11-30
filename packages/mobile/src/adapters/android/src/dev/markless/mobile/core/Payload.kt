@@ -1274,7 +1274,8 @@ const val NATIVE_APP_VERSION = "markless.native-app/0"
 data class AppRoute(val route: Route, val page: Payload)
 
 /** An app of several routes, in the router's match order: each screen of the stack is one of these pages. */
-data class AppPayload(val routes: List<AppRoute>) {
+/** [navigationBar] is false when the app draws its own header: no action bar, as the web shows none. */
+data class AppPayload(val routes: List<AppRoute>, val navigationBar: Boolean = true) {
 	/** The first route [path] matches, in payload order, and its params. */
 	fun match(path: String): Pair<AppRoute, Map<String, String>>? {
 		for (r in routes) r.route.match(path)?.let { return r to it }
@@ -1300,7 +1301,11 @@ data class AppPayload(val routes: List<AppRoute>) {
 			val version = root.field("version", "payload").str("payload.version")
 			if (version == NATIVE_VIEW_VERSION) return null
 			if (version != NATIVE_APP_VERSION) throw MarklessDecodeError("unknown payload version \"$version\" (this host reads $NATIVE_VIEW_VERSION and $NATIVE_APP_VERSION)")
-			root.only(setOf("version", "routes"), "app")
+			root.only(setOf("version", "navigationBar", "routes"), "app")
+			val navigationBar = root["navigationBar"]?.let { bar ->
+				if (bar != Json.Bool(false)) throw MarklessDecodeError("app.navigationBar is only ever false; leave it out for an app with an action bar")
+				false
+			} ?: true
 			val routes = root.field("routes", "app").arr("app.routes").mapIndexed { n, r ->
 				val o = r.obj("app.routes[$n]")
 				o.only(setOf("pattern", "params", "page"), "app.routes[$n]")
@@ -1309,7 +1314,7 @@ data class AppPayload(val routes: List<AppRoute>) {
 			}
 			if (routes.isEmpty()) throw MarklessDecodeError("an app payload has no routes")
 			for (r in routes) for (h in r.page.handlers) for (op in h.ops) if (op is Op.Navigate && routes.none { it.route.pattern == op.route }) throw MarklessDecodeError("a link to ${op.route}, which is not a route of this app")
-			return AppPayload(routes)
+			return AppPayload(routes, navigationBar)
 		}
 
 		/** The path [pattern] names with [params], each param encoded as `encodeURIComponent` does. */

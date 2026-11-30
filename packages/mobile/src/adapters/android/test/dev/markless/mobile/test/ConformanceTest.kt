@@ -321,6 +321,16 @@ private fun refuses(name: String, json: String, fragment: String) {
 	check("refuses $name", err != null && err.contains(fragment)) { "error was: $err" }
 }
 
+/** An app that draws its own header says `navigationBar: false`, and only false: no action bar, as the web shows none. */
+private fun appNavigationBar() {
+	val page = """{"version":"markless.native-view/0","component":"C","route":{"pattern":"/","params":[]},"cells":[],"nodes":[{"kind":"element","id":"h0","element":"div","parent":null}],"events":[],"handlers":[]}"""
+	fun app(field: String) = """{"version":"markless.native-app/0",$field"routes":[{"pattern":"/","params":[],"page":$page}]}"""
+	check("an app keeps its action bar by default", AppPayload.decodeOrNull(Json.parse(app("")))?.navigationBar == true) { "" }
+	check("navigationBar false drops the action bar", AppPayload.decodeOrNull(Json.parse(app("\"navigationBar\":false,")))?.navigationBar == false) { "" }
+	val shown = runCatching { AppPayload.decodeOrNull(Json.parse(app("\"navigationBar\":true,"))) }
+	check("navigationBar true is refused", shown.exceptionOrNull()?.message?.contains("only ever false") == true) { shown.toString() }
+}
+
 private fun decoderStrictness() {
 	val ok = """{"version":"markless.native-view/0","component":"C","cells":[{"id":"c","name":"c","initial":0}],"nodes":[{"kind":"element","id":"h0","element":"div","parent":null},{"kind":"text","id":"h0:text0","parent":"h0","parts":[{"cell":"c"}]}],"events":[{"host":"h0","event":"activate","handler":"x"}],"handlers":[{"id":"x","ops":[{"op":"assign","cell":"c","value":{"literal":1}}]}]}"""
 	check("decodes a minimal payload", runCatching { Payload.decode(ok.toByteArray()) }.isSuccess) { runCatching { Payload.decode(ok.toByteArray()) }.exceptionOrNull().toString() }
@@ -1428,6 +1438,7 @@ fun main(args: Array<String>) {
 	slottedSelectArrows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	checkboxMarks(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	decoderStrictness()
+	appNavigationBar()
 	styleSlots()
 	rehostedStacking(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	flattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))

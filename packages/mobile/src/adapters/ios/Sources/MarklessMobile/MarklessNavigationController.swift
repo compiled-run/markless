@@ -31,7 +31,16 @@ public final class MarklessNavigationController: UINavigationController {
 			throw HostError("the app style has a route \(unknown) that the app does not")
 		}
 		super.init(nibName: nil, bundle: nil)
+		if !decoded.navigationBar { setNavigationBarHidden(true, animated: false) }
 		try open(path ?? "/")
+	}
+
+	public override func viewDidLoad() {
+		super.viewDidLoad()
+		// UIKit's back swipes stop with a hidden bar unless the stack itself decides when they may begin.
+		guard !app.navigationBar else { return }
+		interactivePopGestureRecognizer?.delegate = self
+		if #available(iOS 26, *) { interactiveContentPopGestureRecognizer?.delegate = self }
 	}
 
 	@available(*, unavailable)
@@ -60,6 +69,12 @@ public final class MarklessNavigationController: UINavigationController {
 			}
 		}
 		return controller
+	}
+}
+
+extension MarklessNavigationController: UIGestureRecognizerDelegate {
+	public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+		viewControllers.count > 1 && transitionCoordinator == nil
 	}
 }
 #endif
