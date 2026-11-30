@@ -47,13 +47,16 @@ export function Award() @{
 	<button type="button" data-award onClick={() => ${write}}>Award</button>
 }
 `;
-	files[`pages/${kind}.tsrx`] = `import { trophiesState } from '../components/${kind}/t.tsrx';
+	files[`pages/${kind}.tsrx`] = `import { computed } from '@markless/core';
+import { trophiesState } from '../components/${kind}/t.tsrx';
 import { Award } from '../components/${kind}/award.tsrx';
 
 export default function Page() @{
 	const trophies = trophiesState();
+	const next = computed(() => ${count} + 1);
 	<section>
 		<p data-count>Count {${count}}</p>
+		<p data-next>Next {next}</p>
 		<Award />
 	</section>
 }
@@ -102,13 +105,16 @@ const count = (page: Page) => page.evaluate(() => document.querySelector('[data-
 for (const kind of Object.keys(kinds))
 	test(`a whole ${kind} is written from another file and the page shows it`, async () => {
 		const response = await fetch(`${origin}/${kind}`);
-		expect(await response.text()).toMatch(/data-count[^>]*>Count 0</);
+		const html = await response.text();
+		expect(html).toMatch(/data-count[^>]*>Count 0</);
+		expect(html).toMatch(/data-next[^>]*>Next 1</);
 		const page = await browser!.newPage();
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(String(error)));
 		await page.goto(`${origin}/${kind}`);
 		await page.click('[data-award]');
 		await expect.poll(() => count(page)).toBe('Count 1');
+		expect(await page.evaluate(() => document.querySelector('[data-next]')?.textContent)).toBe('Next 2');
 		expect(errors).toEqual([]);
 		await page.close();
 	});
