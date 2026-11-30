@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, matchesGlob, relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import rootConfig from '../../vite.config.ts';
-import { releasePackages } from './release-packages.mjs';
+import { preparedPackages, releasePackages, workspacePackages } from './release-packages.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
@@ -16,7 +16,14 @@ const repoRoot = resolve(import.meta.dirname, '../..');
 // `verify-publish-ready.mjs --all` silently stopped covering
 // @markless/analyzer and @markless/typescript-plugin.
 const releasePackageEntries = releasePackages();
-const releasePackagesByName = new Map(releasePackageEntries.map((entry) => [entry.name, entry]));
+const releaseNames = new Set(releasePackageEntries.map((entry) => entry.name));
+// Released, or prepared and still private until its npm name is bootstrapped: both must stay publishable.
+const shapedEntries = [
+	...releasePackageEntries,
+	...preparedPackages().filter((entry) => !releaseNames.has(entry.name)),
+];
+const releasePackagesByName = new Map(shapedEntries.map((entry) => [entry.name, entry]));
+const workspaceNames = new Set(workspacePackages().map((entry) => entry.name));
 
 type ExportTarget = string | { readonly [condition: string]: ExportTarget | undefined };
 
@@ -48,7 +55,8 @@ function readManifest(packageName: string): PackageManifest {
 	const entry =
 		releasePackagesByName.get(packageName) ??
 		releasePackagesByName.get(`@markless/${packageName}`);
-	if (entry === undefined) throw new Error(`release package ${packageName} not found`);
+	if (entry === undefined)
+		throw new Error(`release or prepared package ${packageName} not found`);
 	return JSON.parse(readFileSync(entry.manifestPath, 'utf8')) as PackageManifest;
 }
 
@@ -150,11 +158,13 @@ describe('publish manifest shape', () => {
 	test('release version is a concrete semver', () => {
 		expect(releaseVersion).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
 	});
-	for (const entry of releasePackageEntries) {
+	for (const entry of shapedEntries) {
 		const packageName = entry.name;
 		test(`${packageName} carries publishable fields`, () => {
 			const manifest = readManifest(packageName);
-			expect(manifest.private, `${packageName} must not be private`).toBeUndefined();
+			if (releaseNames.has(packageName)) {
+				expect(manifest.private, `${packageName} must not be private`).toBeUndefined();
+			}
 			expect(manifest.version, `${packageName} version`).toBe(releaseVersion);
 			expect(manifest.license, `${packageName} license`).toBe('MIT');
 			expect(manifest.publishConfig?.access, `${packageName} access`).toBe('public');
@@ -230,6 +240,26 @@ describe('publish manifest shape', () => {
 				}
 			}
 		});
+
+		// A tarball naming a package npm never receives fails to install: @markless/ui needs @markless/device.
+		test(`${packageName} depends only on packages a release publishes or has prepared`, () => {
+			const manifest = readManifest(packageName);
+			const allowed = releaseNames.has(packageName)
+				? releaseNames
+				: new Set(releasePackagesByName.keys());
+			for (const dependency of [
+				...Object.keys(manifest.dependencies ?? {}),
+				...Object.keys(manifest.peerDependencies ?? {}),
+			]) {
+				if (!workspaceNames.has(dependency)) continue;
+				expect(
+					allowed.has(dependency),
+					releaseNames.has(packageName)
+						? `${packageName} is released but depends on ${dependency}, which a release does not publish`
+						: `${packageName} depends on ${dependency}, which is neither released nor prepared`,
+				).toBe(true);
+			}
+		});
 	}
 
 	// The router vite plugin serves these files as APP-CONTEXT virtual entries:
@@ -291,7 +321,7 @@ describe('publish manifest shape', () => {
 
 	// npm checks an optional peer's range too: when another package pulls a version outside it,
 	// the consumer's install fails with ERESOLVE, so a peer nothing published imports is dropped.
-	for (const entry of releasePackageEntries) {
+	for (const entry of shapedEntries) {
 		const manifest = readManifest(entry.name);
 		for (const peer of Object.keys(manifest.peerDependencies ?? {})) {
 			test(`${entry.name} imports its peer ${peer} from a published file`, () => {
@@ -340,7 +370,7 @@ function packedDistIsFresh(packageDir: string): boolean {
 }
 
 // Only what `vp pack` builds: a package with its own build script writes dist mid-run.
-const packedEntries = releasePackageEntries.filter((entry) =>
+const packedEntries = shapedEntries.filter((entry) =>
 	[rootConfig.pack ?? []].flat().some((pack) => resolve(pack.cwd ?? '.') === entry.packageDir),
 );
 const packedFresh = (packageName: string) =>
@@ -439,7 +469,7 @@ describe('packed dist output (run `vp pack` first)', () => {
 // target must come from an entry or a copied file.
 describe('the pack config produces every published dist target', () => {
 	const packConfigs = [rootConfig.pack ?? []].flat();
-	for (const entry of releasePackageEntries) {
+	for (const entry of shapedEntries) {
 		const pack = packConfigs.find(
 			(candidate) => resolve(candidate.cwd ?? '.') === entry.packageDir,
 		);

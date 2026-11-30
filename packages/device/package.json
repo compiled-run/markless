@@ -2,23 +2,34 @@
 	"name": "@markless/device",
 	"version": "0.14.0",
 	"private": true,
-	"description": "Markless device features and the platform's own pieces: connectivity, haptics, location, camera and the system sheet, the same calls on the web, iOS and Android.",
+	"description": "Device features for Markless apps on iOS and Android: connectivity, haptics, location, camera, recorder, share panel and the system sheet. A web build removes them.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/compiled-run/markless.git",
 		"directory": "packages/device"
 	},
+	"files": [
+		"src"
+	],
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
 		".": "./src/index.ts"
 	},
+	"publishConfig": {
+		"exports": {
+			".": "./src/index.ts"
+		},
+		"access": "public",
+		"marklessShipsSource": true,
+		"provenance": true
+	},
+	"scripts": {
+		"prepublishOnly": "node ../../scripts/release/verify-publish-ready.mjs"
+	},
 	"dependencies": {
 		"@markless/core": "workspace:*",
 		"@markless/serializer": "workspace:*"
-	},
-	"publishConfig": {
-		"marklessShipsSource": true
 	}
 }

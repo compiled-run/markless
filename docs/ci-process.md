@@ -502,12 +502,13 @@ Because a release is one click from whatever `main` is, `main` must always be re
 
 ### Bringing back the held packages
 
-`@markless/ui`, `@markless/icons` and `@markless/ui-tools` are marked `"private": true`, so releases skip them. `@markless/icons` and `@markless/ui-tools` have never been published, and npm only lets a workflow publish a name that already exists. To bring them back (needs the owner's npm login and two-factor device, once):
+`@markless/device`, `@markless/ui`, `@markless/icons` and `@markless/ui-tools` are marked `"private": true`, so releases skip them. `@markless/device`, `@markless/icons` and `@markless/ui-tools` have never been published, and npm only lets a workflow publish a name that already exists and trusts the workflow. Each carries a full `publishConfig`, so they are prepared: the release version follows the others (`sync-version.mjs`), and `verify-publish-ready.mjs --all`, `verify-packed-manifests.mjs` and `publish-shape.test.ts` check their tarballs on every run. `@markless/ui` depends on the other three, so the four go public together. To bring them back (needs the owner's npm login and two-factor device, once):
 
-1. Remove `"private": true` from `packages/headless/icons/package.json`, `packages/headless/tools/package.json` and `packages/headless/components/package.json`. Do this first: `pnpm release:trust --only` refuses a package that is still private. Their `publishConfig` already exists, so `verify-packed-manifests.mjs` has been checking their tarballs on every release.
-2. Claim the two new names with a placeholder: a bare `package.json` at version 0.0.1 for each, published by hand (`npm publish --access public` in `/tmp/ml-bootstrap/icons` and `/tmp/ml-bootstrap/ui-tools`).
-3. Attach the trusted publisher to all three: `pnpm release:trust --only @markless/icons`, `pnpm release:trust --only @markless/ui-tools`, then `pnpm release:trust --check`.
-4. Merge the change from step 1 and cut the next release as usual. The cut moves the three packages to the release version with everything else. Packages publish in folder order, so `@markless/ui` goes out a moment before its two dependencies; if the run stops between them, run the cut again and it publishes the rest.
+1. Claim each new name with a placeholder: a bare `package.json` at version 0.0.1 and a README, published by hand with `npm publish --access public` from a folder outside the repository.
+2. Attach the trusted publisher to each new name: `pnpm release:trust --only <name>` in a real terminal (npm's two-factor check opens the browser). It accepts a prepared package that is still private, so nothing needs to change in the repository first.
+3. Merge a pull request that removes `"private": true` from `packages/device/package.json`, `packages/headless/icons/package.json`, `packages/headless/tools/package.json` and `packages/headless/components/package.json`, and cut the next release as usual. Packages publish in folder order, so `@markless/ui` goes out a moment before its two headless dependencies; if the run stops between them, run the cut again and it publishes the rest.
+
+Do not remove `"private": true` before step 2 is done for every new name: the publish retries a name npm does not trust, then stops, and every package after it in folder order stays unpublished.
 
 ## 9. Ecosystem CI: the migrated sites
 

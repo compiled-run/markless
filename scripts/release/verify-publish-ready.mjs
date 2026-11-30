@@ -2,6 +2,7 @@
 // package, so `pnpm publish` aborts unless the packed dist output matches the
 // published exports surface. Run with `--all` from the repo root to check the
 // whole release set (release.yml and `pnpm release:cut --dry-run` do this after `pnpm build`).
+// `--all` also checks prepared packages still held private, so flipping `private` is all that is left.
 //
 // The release set is derived from pnpm-workspace.yaml by release-packages.mjs.
 // It used to be an eight-name literal here, which had
@@ -9,7 +10,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
-import { releasePackages } from './release-packages.mjs';
+import { preparedPackages, releasePackages } from './release-packages.mjs';
 
 // Every string leaf under an exports target, whatever conditions wrap it.
 // Reading only `types`/`default` skipped `require` entries, so a CommonJS
@@ -46,13 +47,13 @@ function expandPublishedTargets(packageDir, subpath, sourceTarget, publishedTarg
 	return stems.flatMap((stem) => published.map((path) => path.replaceAll('*', stem)));
 }
 
-function verifyPackage(packageDir) {
+function verifyPackage(packageDir, { allowPrivate = false } = {}) {
 	const failures = [];
 	const manifestPath = resolve(packageDir, 'package.json');
 	const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 	const label = manifest.name ?? packageDir;
 
-	if (manifest.private === true) {
+	if (manifest.private === true && !allowPrivate) {
 		failures.push(`${label}: still private`);
 	}
 	if (manifest.version === undefined || manifest.version === '0.0.0') {
@@ -181,11 +182,16 @@ function verifyPackage(packageDir) {
 	return failures;
 }
 
+const released = new Set(releasePackages().map((entry) => entry.packageDir));
 const packageDirs = process.argv.includes('--all')
-	? releasePackages().map((entry) => entry.packageDir)
+	? [...new Set([...released, ...preparedPackages().map((entry) => entry.packageDir)])]
 	: [process.cwd()];
 
-const failures = packageDirs.flatMap((packageDir) => verifyPackage(packageDir));
+const failures = packageDirs.flatMap((packageDir) =>
+	verifyPackage(packageDir, {
+		allowPrivate: process.argv.includes('--all') && !released.has(packageDir),
+	}),
+);
 
 if (failures.length > 0) {
 	console.error('publish blocked: package is not publish-ready\n');
@@ -195,4 +201,7 @@ if (failures.length > 0) {
 	process.exit(1);
 }
 
-console.log(`publish-ready: ${packageDirs.length} package(s) verified`);
+const held = packageDirs.filter((packageDir) => !released.has(packageDir)).length;
+console.log(
+	`publish-ready: ${packageDirs.length} package(s) verified${process.argv.includes('--all') && held > 0 ? `, ${held} of them prepared and still private` : ''}`,
+);
