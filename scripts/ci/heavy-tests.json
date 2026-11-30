@@ -185,6 +185,7 @@
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/row-params-after-save.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
 		"packages/router/test/vite/shared-arm-imported-reader.test.ts",
