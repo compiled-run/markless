@@ -54,7 +54,7 @@ async function appParts(name: string, url: string, body: string, input: JoinInpu
 			signal: AbortSignal.timeout(APP_TIMEOUT_MS),
 		});
 	} catch (error) {
-		console.error(`MARKLESS_APP_UNREACHABLE: app("${name}") at ${url} did not answer (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
+		console.error(`Markless Router: app("${name}") at ${url} did not answer (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
 		return undefined;
 	}
 	let parts: PageParts;
@@ -63,27 +63,28 @@ async function appParts(name: string, url: string, body: string, input: JoinInpu
 			throw new Error(`it answered ${answer.status} without its page parts`);
 		parts = (await answer.json()) as PageParts;
 	} catch (error) {
-		console.error(`MARKLESS_APP_UNREACHABLE: app("${name}") at ${url} did not answer with its page parts (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
+		console.error(`Markless Router: app("${name}") at ${url} did not answer with its page parts (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
 		return undefined;
 	}
 	if (parts.version !== input.version)
-		throw Object.assign(
-			new Error(
-				`MARKLESS_APP_VERSION_MISMATCH: app("${name}") at ${url} was built with Markless ${parts.version || 'of an unknown version'}, and this app with Markless ${input.version}. Apps on one page share state through one runtime protocol, so build both with the same version.`,
-			),
-			{ code: 'MARKLESS_APP_VERSION_MISMATCH' },
+		throw named(
+			'MarklessAppVersionMismatch',
+			`app("${name}") at ${url} was built with Markless ${parts.version || 'of an unknown version'}, and this app with Markless ${input.version}. Apps on one page share state through one runtime protocol, so build both with the same version.`,
 		);
 	if (parts.base === input.base) throw baseTaken(name, url, parts.base);
 	return parts;
 }
 
 function baseTaken(name: string, url: string, base: string): Error {
-	return Object.assign(
-		new Error(
-			`MARKLESS_APP_BASE_TAKEN: app("${name}") at ${url} lives under the base ${base}, which another app on this page uses too. Give each app on a page its own base.`,
-		),
-		{ code: 'MARKLESS_APP_BASE_TAKEN' },
+	return named(
+		'MarklessAppBaseTaken',
+		`app("${name}") at ${url} lives under the base ${base}, which another app on this page uses too. Give each app on a page its own base.`,
 	);
+}
+
+// Named, not catalogued: a MARKLESS_ code ships in the docs' error data, which waits for the approved surface.
+function named(name: string, message: string): Error {
+	return Object.assign(new Error(message), { name });
 }
 
 // indexOf/slice: an embedded page routinely holds '$' sequences that replace() would read as patterns.
