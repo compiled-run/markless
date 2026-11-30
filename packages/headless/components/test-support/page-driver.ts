@@ -76,6 +76,25 @@ export function commaSegments(phrase: string): string[] {
 		.filter((segment) => segment.length > 0);
 }
 
+/** NVDA's role words for a `role="button"` that carries `aria-pressed` or `aria-haspopup`, observed on the 2026-11 nightlies. */
+const NVDA_BUTTON_ROLE_WORDS = new Set(['toggle button', 'menu button']);
+
+/**
+ * NVDA's phrases split on commas like `commaSegments`, but a name can hold
+ * commas of its own ("Monday, August 3, 2026"), so every run of adjacent
+ * segments is a candidate too. A run always contains ", ", so it can never
+ * satisfy a single-word fact such as "checked". "toggle button" and "menu
+ * button" also count as the button role they are NVDA's words for.
+ */
+export function nvdaSegments(phrase: string): string[] {
+	const parts = commaSegments(phrase);
+	const facts = new Set(parts);
+	for (let start = 0; start < parts.length; start++)
+		for (let end = start + 2; end <= parts.length; end++) facts.add(parts.slice(start, end).join(', '));
+	for (const part of parts) if (NVDA_BUTTON_ROLE_WORDS.has(part)) facts.add('button');
+	return [...facts];
+}
+
 /**
  * VoiceOver speaks a name, its states and its role as one run of words with no
  * separator ("Checkbox Label unchecked checkbox"), and a name can hold commas of
@@ -99,8 +118,8 @@ export function wordRunSegments(phrase: string): string[] {
  * Put the reading cursor on the section the page's URL fragment names.
  *
  * Entering web content starts the cursor at the top of the document, and the
- * gallery holds every family; VoiceOver's cursor follows keyboard focus, so
- * focusing the section starts the walk where the family is.
+ * gallery holds every family; VoiceOver's cursor and NVDA's browse-mode caret
+ * follow keyboard focus, so focusing the section starts the walk where the family is.
  */
 export async function startAtFragment(page: Page): Promise<void> {
 	const id = decodeURIComponent(new URL(page.url()).hash.slice(1));

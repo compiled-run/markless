@@ -1,5 +1,5 @@
 import type { Keys, Vocabulary } from './driver.ts';
-import { commaSegments, wordRunSegments, type RealDriverSpec } from './page-driver.ts';
+import { nvdaSegments, wordRunSegments, type RealDriverSpec } from './page-driver.ts';
 
 /**
  * What NVDA and VoiceOver call the facts a checkbox announcement has to convey.
@@ -168,7 +168,7 @@ export const nvdaSpec: RealDriverSpec = {
 	name: 'NVDA',
 	vocabulary: nvdaVocabulary,
 	keys,
-	segments: commaSegments,
+	segments: nvdaSegments,
 };
 
 export const voiceOverSpec: RealDriverSpec = {
