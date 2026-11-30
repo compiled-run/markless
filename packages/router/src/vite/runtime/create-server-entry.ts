@@ -66,7 +66,7 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { createPageHttp } from './page-http.ts';
-import { PAGE_PARTS_HEADER, pagePartsResponse } from './page-parts.ts';
+import { isPagePartsRequest, pagePartsResponse } from './page-parts.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -332,9 +332,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 			);
 		}
 
-		if (!fragment && request.headers.has(PAGE_PARTS_HEADER))
-			return renderPageParts(url, match.route.file, match.params, request);
 		try {
+			if (!fragment && isPagePartsRequest(request))
+				return await renderPageParts(url, match.route.file, match.params, request);
 			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.

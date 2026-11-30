@@ -190,7 +190,7 @@ async function open(type: BrowserType, host: keyof typeof HOSTS) {
 }
 
 test('an app serves its page as the parts another page joins: import map, head, markup, payload and version', async () => {
-	const answer = await fetch(`${origins.widget}/`, { headers: { [PAGE_PARTS_HEADER]: '1' } });
+	const answer = await fetch(`${origins.widget}/`, { method: 'POST', headers: { [PAGE_PARTS_HEADER]: '1' } });
 	expect(answer.headers.get('content-type')).toContain('application/json');
 	const parts = (await answer.json()) as PageParts;
 	const served = cut(await (await fetch(`${origins.widget}/`)).text());
@@ -204,6 +204,8 @@ test('an app serves its page as the parts another page joins: import map, head, 
 	expect(parts.run).toHaveLength(1);
 	for (const script of [...parts.data, ...parts.run]) expect(served.body).toContain(script);
 	expect(parts.html).not.toContain('data-markless-router-link-resumer');
+	const get = await fetch(`${origins.widget}/`, { headers: { [PAGE_PARTS_HEADER]: '1' } });
+	expect(get.headers.get('content-type')).toContain('text/html');
 });
 
 // CI's unit job installs Chromium and WebKit; Firefox runs where it is installed.
