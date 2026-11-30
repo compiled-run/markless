@@ -113,8 +113,21 @@ class ShellActivity : MarklessActivity() {
 
 	override fun styleFileBytes(path: String): ByteArray = assets.open(path).use { it.readBytes() }
 
+	/** The labels cover the app's own controls, so only a build whose flow reads them shows them (asset `markless/test-labels`). */
+	private val showsTestLabels: Boolean by lazy {
+		try {
+			assets.open("markless/test-labels").close()
+			true
+		} catch (_: FileNotFoundException) {
+			false
+		}
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		AppScriptEngine.onStart(engineStarted)
+		open(intent)
+		if (!showsTestLabels) return
 		val bottom = (32 * resources.displayMetrics.density).toInt()
 		addContentView(label, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
 			setMargins(bottom / 2, 0, 0, bottom)
@@ -128,8 +141,6 @@ class ShellActivity : MarklessActivity() {
 		addContentView(engineLabel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
 			setMargins(bottom / 2, 0, 0, bottom * 4)
 		})
-		AppScriptEngine.onStart(engineStarted)
-		open(intent)
 	}
 
 	override fun onDestroy() {

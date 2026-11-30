@@ -31,6 +31,7 @@ export function instrumentFlow(
 	flowText: string,
 	rung: LadderRung,
 	source: string,
+	app: { readonly navigationBar?: boolean } = {},
 ): InstrumentedFlow {
 	const documents = parseAllDocuments(flowText);
 	if (!Array.isArray(documents) || documents.length !== 2) {
@@ -47,7 +48,7 @@ export function instrumentFlow(
 			`${source}: appId must be \${${PROOF_APP_ID_VARIABLE}} or ${PROOF_APP_ID}, found ${JSON.stringify(appId)}`,
 		);
 	}
-	const steps = flowSteps(rung);
+	const steps = flowSteps(rung, app);
 	if (!isDeepStrictEqual(documents[1]!.toJS(), steps.flat())) {
 		throw new Error(
 			`${source}: the flow is not what expected.json renders to; run node packages/mobile/proofs/write-flows.ts`,

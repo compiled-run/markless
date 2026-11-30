@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { parseAllDocuments } from 'yaml';
+import { readAppConfig } from '../src/harness/rung.ts';
 import {
 	allRungFolders,
 	changeWitness,
@@ -268,7 +269,7 @@ test.each(allRungFolders())('%s: flow.yaml is the flow its expected.json describ
 		parseAllDocuments(source).map((document) => document.toJS());
 	const committed = documents(readFileSync(join(proofsDir, folder, 'flow.yaml'), 'utf8'));
 	expect(committed, 'run `node packages/mobile/proofs/write-flows.ts`').toEqual(
-		documents(renderFlow(folder, readRung(folder))),
+		documents(renderFlow(folder, readRung(folder), readAppConfig(join(proofsDir, folder)))),
 	);
 	const [header, commands] = committed;
 	expect(header).toEqual({ appId: '${APP_ID}', name: folder });

@@ -1746,22 +1746,29 @@ public struct NativeAppPayload: Equatable, Sendable {
 		public let page: NativeViewPayload
 	}
 	public let routes: [Route]
+	/// False when the app draws its own header: no system navigation bar, as the web shows none.
+	public var navigationBar = true
 
 	public static func decode(_ data: Data) throws -> NativeAppPayload { try decode(JSONValue.parse(data)) }
 
 	public static func decode(_ json: JSONValue) throws -> NativeAppPayload {
-		let fields = try Reader(json, at: "app").object(["version", "routes"])
+		let fields = try Reader(json, at: "app").object(required: ["version", "routes"], optional: ["navigationBar"])
 		let version = try fields["version"].string()
 		guard version == nativeAppVersion else {
 			throw PayloadError(path: "app.version", reason: "unsupported version \"\(version)\", this host reads \(nativeAppVersion)")
 		}
-		return NativeAppPayload(routes: try fields["routes"].array().map { route in
+		if fields.has("navigationBar"), try fields["navigationBar"].bool() {
+			throw PayloadError(path: "app.navigationBar", reason: "is only ever false; leave it out for an app with a navigation bar")
+		}
+		var app = NativeAppPayload(routes: try fields["routes"].array().map { route in
 			let field = try route.object(["pattern", "params", "page"])
 			let page = try NativeViewPayload.decode(try field["page"].value)
 			let pattern = try field["pattern"].string()
 			guard page.route?.pattern == pattern else { throw PayloadError(path: route.path, reason: "the page's route is not \(pattern)") }
 			return Route(pattern: pattern, params: try field["params"].array().map { try $0.string() }, page: page)
 		})
+		app.navigationBar = !fields.has("navigationBar")
+		return app
 	}
 
 	/// The route a path opens: the first in payload order whose segments match (a `[name]` segment takes one, URL-decoded).

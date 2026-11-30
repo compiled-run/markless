@@ -1176,6 +1176,8 @@ export const NATIVE_NOT_FOUND_ROUTE = '/404';
 /** An app of several routes: each route's page, in the router's match order (static before `[param]` segments). */
 export type NativeAppPayload = {
 	readonly version: typeof NATIVE_APP_VERSION;
+	/** `false`: the app draws its own header, so the phone shows no system navigation bar, as the web shows none. */
+	readonly navigationBar?: false;
 	readonly routes: ReadonlyArray<{
 		readonly pattern: string;
 		readonly params: ReadonlyArray<string>;
