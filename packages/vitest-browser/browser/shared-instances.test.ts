@@ -8,6 +8,8 @@ import { OwnChoicePanel } from './shared-instances/own-choice.tsrx';
 import { ChoiceCounter } from './shared-instances/choice-counter.tsrx';
 import { PairPanel } from './shared-instances/pair.tsrx';
 import { SeededChoicePanel } from './shared-instances/seeded-choice.tsrx';
+import { BothPanel } from './shared-instances/both.tsrx';
+import { SeededBothPanel } from './shared-instances/seeded-both.tsrx';
 
 // Containers on one document that resolve one shared() definition read and write one instance (spec 03).
 
@@ -178,6 +180,19 @@ for (const firstWriter of ['seeded', 'plain'] as const)
 			errors.mockRestore();
 		}
 	});
+
+test('a container refused for one definition still shows another definition it agrees on', async () => {
+	const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		const seeded = (await renderSSR(SeededBothPanel)).container;
+		const plain = (await renderSSR(BothPanel)).container;
+		press(plain, '[data-left]');
+		await expect.poll(() => seeded.querySelector('[data-pair]')?.textContent).toBe('l1');
+		expect(shown(seeded)).toBe('seeded');
+	} finally {
+		errors.mockRestore();
+	}
+});
 
 test('cleanup leaves the next test a document with no live instances, as a reload would', async () => {
 	const first = (await renderSSR(ChoicePanel)).container;
