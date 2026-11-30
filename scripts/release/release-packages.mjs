@@ -11,8 +11,9 @@
 //   releasePackages()  - `private !== true`. What a release actually publishes.
 //   preparedPackages() - carries `publishConfig`. Everything whose tarball must
 //                        be verifiable, including packages still held private
-//                        on purpose (@markless/vitest-browser), so preparation
-//                        work is proven before the flag is ever flipped.
+//                        until their npm name is bootstrapped (@markless/device),
+//                        so preparation work is proven before the flag is flipped.
+//   versionedPackages() - the union of both: what sync-version keeps in lockstep.
 import { globSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,8 +71,15 @@ export function releasePackages(root = repoRoot) {
 }
 
 /** Packages whose tarball must be verified, published or not yet. */
-export function preparedPackages() {
-	return workspacePackages().filter((entry) => entry.manifest.publishConfig !== undefined);
+export function preparedPackages(root = repoRoot) {
+	return workspacePackages(root).filter((entry) => entry.manifest.publishConfig !== undefined);
+}
+
+/** Packages held at the release version: everything released or prepared, so flipping `private` is one line. */
+export function versionedPackages(root = repoRoot) {
+	return workspacePackages(root).filter(
+		(entry) => entry.manifest.private !== true || entry.manifest.publishConfig !== undefined,
+	);
 }
 
 export function releasePackageNames() {
@@ -93,7 +101,7 @@ export function assertVersionLockstep(expected = rootVersion()) {
 	if (root !== expected) {
 		mismatches.push(`package.json (root): ${root}`);
 	}
-	for (const entry of releasePackages()) {
+	for (const entry of versionedPackages()) {
 		if (entry.version !== expected) {
 			mismatches.push(`${entry.name}: ${entry.version ?? 'missing'}`);
 		}
