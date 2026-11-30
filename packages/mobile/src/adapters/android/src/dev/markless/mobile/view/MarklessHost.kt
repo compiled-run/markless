@@ -476,7 +476,8 @@ class MarklessHost(
 				if (heights.any { it.interaction.isNotEmpty() }) content.onTouch = { e -> sheetLayout(sheet.id)?.let { interact(e, false, it) } }
 				content.setBackgroundColor(android.graphics.Color.WHITE)
 			}
-			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }) { closedByPlatform(sheet.id) }
+			val extent = sheetLayouts[sheet.id]?.let { s -> { snapPoint: Double -> s.layouts.getOrNull(s.snapPoints.indexOf(snapPoint))?.contentBottom()?.roundToInt() } }
+			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }, closedByPlatform = { closedByPlatform(sheet.id) }, extent = extent)
 		}
 		for (cell in payload.cells) cell.device?.let { runtime.device(cell.id, needDevice().read(it, cell.obj)) }
 		buildShown()
