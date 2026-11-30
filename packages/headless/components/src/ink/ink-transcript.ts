@@ -72,6 +72,8 @@ export async function readInkTranscript(sr: ScreenReaderDriver, page: Page) {
 
 	// A stroke drawn with the pointer. Neither reader can draw one, so the gesture
 	// is the page's, and what is asserted is what the reader says about it.
+	// The pointer lands at viewport coordinates, so the surface has to be on screen to be drawn on.
+	await area.scrollIntoViewIfNeeded();
 	const box = await area.boundingBox();
 	if (!box) throw new Error('The drawing area has no box on the gallery page.');
 	await page.mouse.move(box.x + 20, box.y + 20);

@@ -12,11 +12,9 @@ import { GALLERY_WALK_LIMIT } from '../../test-support/gallery-walk.ts';
  * Expectations are `Conveys` facts rather than any reader's wording, so this file
  * runs unchanged against NVDA and VoiceOver.
  *
- * Two facts this family needs have no word in the shared `Vocabulary` yet -
- * `menu` and `menuitem` - and that file belongs to the unit that registers the
- * family. Until it carries them, the roles are asserted from the page (which is
- * what a reader reads) and the reader is held to the name and the state, which
- * are the facts a menu's announcement actually turns on.
+ * `menu` has no word in the shared `Vocabulary` yet, so that role is asserted
+ * from the page (which is what a reader reads); a nesting item is held to its
+ * `menuitem` role, its name and its state.
  *
  * The submenu walk is the recursive shape: the nesting item is a `menuitem` that
  * also reports a popup and whether it is open, the surface it opens is a `menu`
@@ -34,7 +32,7 @@ const SUBMENU_ITEM = 'Email';
 
 export const MENU_SECTION = MENU_ANCHOR;
 const collapsedTrigger: Conveys = { role: 'button', name: TRIGGER, state: ['notExpanded'] };
-const collapsedNestingItem: Conveys = { name: NESTING_ITEM, state: ['notExpanded'] };
+const collapsedNestingItem: Conveys = { role: 'menuitem', name: NESTING_ITEM, state: ['notExpanded'] };
 
 // The surface reaches the DOM after the dispatch the press woke returns, and a
 // real reader speaks on its own schedule on top of that, so the reader is asked
@@ -78,6 +76,9 @@ export async function readMenuTranscript(sr: ScreenReaderDriver, page: Page) {
 	const nesting = section.getByRole('menuitem', { name: NESTING_ITEM });
 	expectConveys(sr, await readUntil(sr, collapsedNestingItem, GALLERY_WALK_LIMIT), collapsedNestingItem);
 	await expect(nesting).toHaveAttribute('aria-haspopup', 'menu');
+	// Reading reaches it without moving the focus, so a person arrows the focus onto it before opening it.
+	await nesting.focus();
+	await sr.settleOnFocus();
 
 	// ArrowRight opens the submenu on its first command, and the item flips to expanded.
 	const submenu = section.getByRole('menu', { name: NESTING_ITEM });

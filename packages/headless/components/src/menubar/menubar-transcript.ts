@@ -18,10 +18,10 @@ import {
  * walking the one it is in, and Escape returns to the trigger while the bar
  * itself stays where it is.
  *
- * `menubar`, `menu` and `menuitem` have no word in the shared `Vocabulary` in
+ * `menubar` and `menu` have no word in the shared `Vocabulary` in
  * test-support/driver.ts - the same standing gap toolbar records for its own role
- * word - so the roles are asserted from the page and the reader is held to the
- * name and the state.
+ * word - so those roles are asserted from the page; the bar's items are held to
+ * their `menuitem` role, their name and their state.
  */
 
 const WALK_LIMIT = 220;
@@ -62,8 +62,8 @@ export async function readMenubarTranscript(sr: ScreenReaderDriver, page: Page) 
 	const firstMenu = section.getByRole('menu', { name: BAR_FIRST });
 	const secondMenu = section.getByRole('menu', { name: BAR_SECOND });
 
-	const collapsedFirst: Conveys = { name: BAR_FIRST, state: ['notExpanded'] };
-	const collapsedSecond: Conveys = { name: BAR_SECOND, state: ['notExpanded'] };
+	const collapsedFirst: Conveys = { role: 'menuitem', name: BAR_FIRST, state: ['notExpanded'] };
+	const collapsedSecond: Conveys = { role: 'menuitem', name: BAR_SECOND, state: ['notExpanded'] };
 
 	// The bar is always showing, and each menu's own trigger is one of its items.
 	await expect(bar).toBeVisible();
@@ -71,6 +71,9 @@ export async function readMenubarTranscript(sr: ScreenReaderDriver, page: Page) 
 	expectConveys(sr, await readUntil(sr, collapsedFirst, WALK_LIMIT), collapsedFirst);
 	await expect(firstTrigger).toHaveAttribute('aria-haspopup', 'menu');
 
+	// Tab enters the bar on its first item, and the keys act on the focused item.
+	await firstTrigger.focus();
+	await sr.settleOnFocus();
 	await sr.press(sr.keys.arrowDown);
 	await expect(firstTrigger).toHaveAttribute('aria-expanded', 'true', {
 		timeout: CHANGE_TIMEOUT_MS,

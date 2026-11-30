@@ -13,7 +13,7 @@ import { GALLERY_WALK_LIMIT } from '../../test-support/gallery-walk.ts';
  * events rather than the reader. What they do do is read a description on focus,
  * and they do it inconsistently - descriptions are the most unevenly handled ARIA
  * feature across products, which is exactly why one real-reader row is worth
- * having. So: walk to the trigger, and assert the tip is conveyed at all.
+ * having. So: walk to the trigger, focus it, and assert the tip is conveyed at all.
  *
  * Not asserted: where the description lands in the utterance, the word "tooltip"
  * (`role="tooltip"` contributes no announcement), or anything about the visual
@@ -33,13 +33,16 @@ export async function readTooltipTranscript(sr: ScreenReaderDriver, page: Page) 
 	const section = page.locator(`#${FAMILY_ANCHORS.tooltip.slice(2)}`);
 	const tip = section.getByRole('tooltip', { includeHidden: true });
 
-	// The tip is never shown in this lane, and that is the point: a directly
-	// referenced hidden node still contributes its text to the description.
+	// Reading past the trigger never shows the tip.
 	await expect(tip).toBeHidden();
 
 	const phrase = await readUntil(sr, describedTrigger, GALLERY_WALK_LIMIT);
 	expectConveys(sr, phrase, describedTrigger);
-	expectConveys(sr, phrase, { name: TIP });
-
 	await expect(tip).toBeHidden();
+
+	// A reader speaks a description when the control takes focus; NVDA's browse mode leaves it out of a line it reads.
+	await section.getByRole('button', { name: TRIGGER }).focus();
+	const focused = await sr.settleOnFocus();
+	expectConveys(sr, focused, describedTrigger);
+	expectConveys(sr, focused, { name: TIP });
 }

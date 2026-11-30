@@ -54,15 +54,17 @@ export async function readButtonGroupTranscript(sr: ScreenReaderDriver, page: Pa
 	});
 	await expect(itemFor('Center')).toHaveAttribute('aria-pressed', 'false');
 
-	// An arrow moves the reading position and presses nothing. This is the row the
-	// real lanes exist to carry for this family.
+	// An arrow moves the focus and presses nothing. This is the row the real lanes
+	// exist to carry for this family. Tab enters the group on its pressed item.
+	await itemFor('Left').focus();
+	await sr.settleOnFocus();
 	await sr.press(sr.keys.arrowRight);
 	await expect(itemFor('Left')).toHaveAttribute('aria-pressed', 'true', {
 		timeout: CHANGE_TIMEOUT_MS,
 	});
 	await expect(itemFor('Center')).toHaveAttribute('aria-pressed', 'false');
 
-	// Space presses the item under the cursor: it is a real button, so the browser
+	// Space presses the focused item: it is a real button, so the browser
 	// activates it and the family handles no activation key of its own.
 	await sr.press(sr.keys.space);
 	await expect(itemFor('Center')).toHaveAttribute('aria-pressed', 'true', {

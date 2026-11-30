@@ -51,6 +51,9 @@ export async function readRatingTranscript(sr: ScreenReaderDriver, page: Page) {
 
 	// An arrow both moves the rating and takes focus with it, so the reader is
 	// asked again only once the mark it landed on carries the new state.
+	// Keys reach the focused radio, and a group takes focus on its checked one.
+	await rated.getByRole('radio', { name: '3 of 5' }).focus();
+	await sr.settleOnFocus();
 	await sr.press(sr.keys.arrowRight);
 	await expect(rated.getByRole('radio', { name: '4 of 5' })).toBeChecked({
 		timeout: CHANGE_TIMEOUT_MS,

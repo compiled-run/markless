@@ -58,6 +58,8 @@ export const nvdaVocabulary: Vocabulary = {
 	option: '',
 	// unverified against our markup
 	button: 'button',
+	// observed on windows-latest: "menu item, sub Menu, File"
+	menuitem: 'menu item',
 	// unverified against our markup
 	progressbar: 'progress bar',
 	// unverified against our markup
@@ -125,6 +127,8 @@ export const voiceOverVocabulary: Vocabulary = {
 	// unverified against our markup
 	button: 'button',
 	// unverified against our markup
+	menuitem: 'menu item',
+	// unverified against our markup
 	progressbar: 'progress indicator',
 	// observed on macOS 26: "Username edit text"
 	textbox: 'edit text',
@@ -167,6 +171,8 @@ const keys: Keys = {
 export const nvdaSpec: RealDriverSpec = {
 	name: 'NVDA',
 	vocabulary: nvdaVocabulary,
+	// Observed on windows-latest: a closed submenu's item is "menu item, sub Menu, File", with no collapsed word.
+	roleStates: { menuitem: { notExpanded: '' } },
 	keys,
 	segments: nvdaSegments,
 };

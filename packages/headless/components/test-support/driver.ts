@@ -47,6 +47,8 @@ export type Vocabulary = {
 	/** One choice inside a listbox - `role="option"`. */
 	readonly option: string;
 	readonly button: string;
+	/** One command in a menu or menu bar - `role="menuitem"`. */
+	readonly menuitem: string;
 	readonly progressbar: string;
 	/** A single- or multi-line text entry field. */
 	readonly textbox: string;
