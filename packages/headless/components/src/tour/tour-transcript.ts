@@ -54,7 +54,10 @@ export async function readTourTranscript(sr: ScreenReaderDriver, page: Page) {
 	});
 
 	const forward = section.getByRole('button', { name: 'Next' });
-	await forward.click();
+	// A reader's user moves on with the keyboard, and the card can sit past the edge of a small window.
+	await forward.focus();
+	await sr.settleOnFocus();
+	await sr.press(sr.keys.enter);
 	await expect(secondCard).toBeVisible({ timeout: CHANGE_TIMEOUT_MS });
 	await expect(firstCard).toBeHidden({ timeout: CHANGE_TIMEOUT_MS });
 
