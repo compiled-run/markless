@@ -3,6 +3,7 @@ import { decodeLocatorPaths } from '../src/fns/served-census-repair.ts';
 import { servedElementTree, servedLocatorPaths } from '../src/locator-paths.ts';
 import {
 	createSyncPolicyTable,
+	inlineResumerPage,
 	withArmEventHostMarks,
 	withEventHostMarks,
 } from '../src/render-to-string.ts';
@@ -109,4 +110,45 @@ test('each event host is marked with its record and policy, in the shell, a repe
 			'<p>x</p><form><b></b></form>',
 		),
 	).toBe('<p>x</p><form m:on="submit:0"><b></b></form>');
+});
+
+test('a plain @if a served @try arm painted marks its handler and lists its event', () => {
+	const armBody = '<button>Delete</button>';
+	const html = `<!--markless:async:b0--><form><p>x</p><!--markless:arm-branch:s0-->${armBody}<!--/markless:arm-branch:s0--></form><!--/markless:async:b0-->`;
+	const confirm = { when: { type: 'constant-truthy', value: true }, actions: ['preventDefault'] };
+	const branch = {
+		id: 's0',
+		takenArm: 0,
+		testReads: [],
+		armRecords: [
+			{
+				events: [
+					{ hostPath: [0], eventName: 'click', symbolIds: ['s'], syncPolicy: confirm },
+				],
+			},
+			{ events: [] },
+		],
+	};
+	const view = {
+		locators: [],
+		events: [],
+		branches: [],
+		keyedRepeats: [],
+		asyncBoundaries: [
+			{
+				id: 'b0',
+				armRecords: { locators: [], events: [], branches: [branch] },
+				startAnchor: { strategy: 'dom-order-comment', index: 0 },
+			},
+		],
+	} as never;
+	const anchors = [
+		{ kind: 'async', id: 'b0', html: '', elementStart: 0, elementEnd: 3 },
+		{ kind: 'arm-branch', id: 's0', html: armBody, elementStart: 2, elementEnd: 3 },
+	] as never;
+	const table = createSyncPolicyTable();
+	expect(withEventHostMarks(view, html, table, anchors)).toContain(
+		'<button m:on="click!p">Delete</button>',
+	);
+	expect(inlineResumerPage(view)[0]).toEqual(['click']);
 });

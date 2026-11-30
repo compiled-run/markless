@@ -80,6 +80,13 @@ closed, movable, replaceable, streamable units; the anchor pair is the only
 coupling to the page. Enables per-boundary lazy record loading; retires
 events-in-arm misalignment and in-arm compose offset arithmetic.
 
+An arm a `@try` block served settled is as live as the page around it: the
+events of every `@if` it painted, and of every `@try` nested in it, join the
+page's listened events and carry their sync policies on their hosts, so the
+first press runs the handler (a `preventDefault()` included). A handler beside
+a component in an `@if` nested in another `@if` of the arm is the boundary's
+record, since the inner `@if` carries no records of its own.
+
 A keyed `@for` row the browser builds after load (a row added by a write)
 registers each `@try` block its component renders the same way a settled arm
 registers the blocks nested in it: the block's anchors index the row's own

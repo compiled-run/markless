@@ -1634,21 +1634,29 @@ function armScopedBranchHostIds(
 	input: ProtocolViewPayloadInput,
 	boundaryId: string,
 ): ReadonlySet<string> {
-	// A branch holding a component carries no records of its own; what its arm shows is the boundary's.
+	// A branch holding a component carries no records of its own; what its arm shows is the boundary's, even nested in a flip site.
+	const branches = renderDataOf(input).branches.filter(
+		(branch) => branch.asyncBoundaryId === boundaryId,
+	);
+	const escalating = new Set(
+		branches.filter((branch) => branch.update === 'boundary').map((branch) => branch.branchSiteId),
+	);
 	return new Set(
-		renderDataOf(input)
-			.branches.filter(
-				(branch) => branch.asyncBoundaryId === boundaryId && branch.update === 'range',
-			)
+		branches
+			.filter((branch) => branch.update === 'range')
 			.flatMap((branch) =>
-				branch.armChunkIds.flatMap((chunkId) => hostIdsForChunkTree(input, chunkId)),
+				branch.armChunkIds.flatMap((chunkId) => hostIdsForChunkTree(input, chunkId, escalating)),
 			),
 	);
 }
 
-function hostIdsForChunkTree(input: ProtocolViewPayloadInput, chunkId: string): ReadonlyArray<string> {
+function hostIdsForChunkTree(
+	input: ProtocolViewPayloadInput,
+	chunkId: string,
+	skippedBranchIds?: ReadonlySet<string>,
+): ReadonlyArray<string> {
 	const chunks = renderDataOf(input).chunks;
-	return chunkIdsForChunkTree(input, chunkId).flatMap(
+	return chunkIdsForChunkTree(input, chunkId, new Set(), true, skippedBranchIds).flatMap(
 		(id) => chunks.find((candidate) => candidate.id === id)?.hosts.map((host) => host.hostNodeId) ?? [],
 	);
 }
@@ -1659,13 +1667,15 @@ function chunkIdsForChunkTree(
 	chunkId: string,
 	seen = new Set<string>(),
 	nested = true,
+	skippedBranchIds?: ReadonlySet<string>,
 ): ReadonlyArray<string> {
 	if (seen.has(chunkId)) return [];
 	seen.add(chunkId);
 	const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
 	if (!chunk) return [];
 	const childChunkIds = chunk.slots.flatMap((slot) => {
-		if (slot.kind === 'branch') return slot.armTemplateIds;
+		if (slot.kind === 'branch')
+			return skippedBranchIds?.has(slot.branchSiteId) ? [] : slot.armTemplateIds;
 		if (slot.kind === 'dynamic-host') return [slot.childChunkId];
 		if (!nested) return [];
 		if (slot.kind === 'repeat')
@@ -1678,7 +1688,12 @@ function chunkIdsForChunkTree(
 			];
 		return [];
 	});
-	return [chunkId, ...childChunkIds.flatMap((id) => chunkIdsForChunkTree(input, id, seen, nested))];
+	return [
+		chunkId,
+		...childChunkIds.flatMap((id) =>
+			chunkIdsForChunkTree(input, id, seen, nested, skippedBranchIds),
+		),
+	];
 }
 
 function armScopedBranchRecords(
