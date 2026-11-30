@@ -185,7 +185,7 @@ function marklessVersion(): string {
 		const { name, version } = JSON.parse(readFileSync(manifest, 'utf8')) as { name?: string; version?: string };
 		if (name === '@markless/router' && version) return version;
 	}
-	throw new Error('MARKLESS_ROUTER_VERSION_UNKNOWN: the router could not find its own package.json.');
+	throw new Error('Markless Router could not find its own package.json to read its version.');
 }
 // The app-context entry files ship as SOURCE at src/vite/entries (see the
 // `files` field): running from src, they sit next to this file; running from
