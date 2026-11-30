@@ -20,8 +20,6 @@ export type ProtocolSharedInstances = {
 	readonly instances: Record<string, ProtocolSharedInstance>;
 	// Server-rendered containers whose runtime has not started; a write wakes the ones that resolve its definition.
 	dormant?: object[];
-	// Containers served other values of a definition than the one that first moved it: each keeps its own, by definition id.
-	refused?: Record<string, object[]>;
 };
 
 // Subtree instances are per rendered subtree root; every other scope outlives the page.

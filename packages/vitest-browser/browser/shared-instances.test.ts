@@ -7,9 +7,6 @@ import { ChoiceReader } from './shared-instances/choice-reader.tsrx';
 import { OwnChoicePanel } from './shared-instances/own-choice.tsrx';
 import { ChoiceCounter } from './shared-instances/choice-counter.tsrx';
 import { PairPanel } from './shared-instances/pair.tsrx';
-import { SeededChoicePanel } from './shared-instances/seeded-choice.tsrx';
-import { BothPanel } from './shared-instances/both.tsrx';
-import { SeededBothPanel } from './shared-instances/seeded-both.tsrx';
 
 // Containers on one document that resolve one shared() definition read and write one instance (spec 03).
 
@@ -148,47 +145,6 @@ test('a container whose shape differs from the live instance keeps its own and s
 		expect(reports).toHaveLength(1);
 		expect(String(reports[0]![0])).toContain(id);
 		expect(instances()!.instances[id]!.cells).toEqual(live);
-	} finally {
-		errors.mockRestore();
-	}
-});
-
-for (const firstWriter of ['seeded', 'plain'] as const)
-	test(`containers served different values keep their own and say so, whichever writes first (${firstWriter})`, async () => {
-		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-		try {
-			const seeded = (await renderSSR(SeededChoicePanel)).container;
-			const plain = (await renderSSR(ChoicePanel)).container;
-			expect([shown(seeded), shown(plain)]).toEqual(['seeded', 'cli']);
-			const [writer, other] = firstWriter === 'seeded' ? [seeded, plain] : [plain, seeded];
-			const before = shown(other);
-
-			press(writer, '[data-manual]');
-			await expect.poll(() => shown(writer)).toBe('manual');
-			await new Promise((resolve) => setTimeout(resolve, 100));
-			expect(shown(other)).toBe(before);
-			press(other, '[data-auto]');
-			await expect.poll(() => shown(other)).toBe('auto');
-			await new Promise((resolve) => setTimeout(resolve, 100));
-			expect(shown(writer)).toBe('manual');
-
-			const reports = errors.mock.calls.filter((call) =>
-				String(call[0]).includes('MARKLESS_SHARED_SERVED_VALUES_DIFFER'),
-			);
-			expect(reports).toHaveLength(1);
-		} finally {
-			errors.mockRestore();
-		}
-	});
-
-test('a container refused for one definition still shows another definition it agrees on', async () => {
-	const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-	try {
-		const seeded = (await renderSSR(SeededBothPanel)).container;
-		const plain = (await renderSSR(BothPanel)).container;
-		press(plain, '[data-left]');
-		await expect.poll(() => seeded.querySelector('[data-pair]')?.textContent).toBe('l1');
-		expect(shown(seeded)).toBe('seeded');
 	} finally {
 		errors.mockRestore();
 	}

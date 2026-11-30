@@ -9,7 +9,6 @@ import {
 	type ProtocolSharedInstances,
 } from '../../../serializer/src/protocol-shared-instances.ts';
 import type { RuntimePayloadType } from '../../../serializer/src/protocol-client.ts';
-import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-record-templates.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './container-region.ts';
 import { decodeServedComputedValues, decodeStateCells } from '../payload-graph-construct.ts';
 
@@ -89,7 +88,6 @@ export async function bindRunningGraph(
 		...(await decodeServedComputedValues(state)),
 	];
 	const base = new Map(served.map((cell) => [cell.graphNodeId, cell.value]));
-	await refuseServedDisagreement(placesOf(root), state, base, root);
 	const { bound } = bindDefinitions(placesOf(root), state, served, root, true);
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
 	// A computed follows the cells this loop reconciles; writing its served value back would pin a stale derive.
@@ -187,7 +185,6 @@ export function bindDefinitions(
 	for (const definition of liveDefinitions(state)) {
 		const cellIds = definition.graphNodeIds.filter((id) => served.has(id));
 		if (cellIds.length === 0) continue;
-		if (instancesAt(places, definition)?.refused?.[definition.id]?.includes(reportOn)) continue;
 		const shape = cellIds
 			.slice()
 			.sort()
@@ -213,70 +210,6 @@ export function bindDefinitions(
 				differing.add(id);
 	}
 	return { bound, differing };
-}
-
-/**
- * Before the first value of a definition moves, every container on the page shows what it was served. One served
- * other values than this one would read a value it never showed, so it keeps its own and both are reported.
- */
-async function refuseServedDisagreement(
-	places: Places,
-	state: ProtocolStatePayload,
-	served: ReadonlyMap<string, unknown>,
-	root: object,
-): Promise<void> {
-	for (const definition of liveDefinitions(state)) {
-		const store = instancesAt(places, definition);
-		const instance = store?.instances[definition.id];
-		if (!store || instance?.shape) continue;
-		const others = new Set([...(store.dormant ?? []), ...(instance?.listeners ?? []).map((listener) => listener.root)]);
-		others.delete(root);
-		for (const other of others) {
-			const theirs = servedStateOf(other);
-			if (!theirs?.sharedDefinitions?.some((candidate) => candidate.id === definition.id)) continue;
-			const values = new Map((await decodeStateCells(theirs)).map((cell) => [cell.graphNodeId, cell.value]));
-			const compared = definition.graphNodeIds.filter((id) => served.has(id) && values.has(id));
-			// Another shape is its own error, reported when that root binds.
-			if (compared.some((id) => shapeOf(served.get(id)) !== shapeOf(values.get(id)))) continue;
-			const differs = compared.find((id) => !sameValue(served.get(id), values.get(id)));
-			if (!differs) continue;
-			((store.refused ??= {})[definition.id] ??= []).push(other);
-			reportServedDisagreement(root, definition, served.get(differs), values.get(differs));
-		}
-	}
-}
-
-function servedStateOf(root: object): ProtocolStatePayload | undefined {
-	const text = (root as DormantRoot).querySelector?.(`script[type="${STATE_SCRIPT}"]`)?.textContent;
-	if (!text) return undefined;
-	try {
-		return decodeProtocolPayloadLists(STATE_SCRIPT, JSON.parse(text) as ProtocolStatePayload);
-	} catch {
-		return undefined;
-	}
-}
-
-function reportServedDisagreement(root: object, definition: Definition, own: unknown, other: unknown): void {
-	const seen = reported.get(root) ?? new Set<string>();
-	reported.set(root, seen);
-	const key = `served:${definition.id}`;
-	if (seen.has(key)) return;
-	seen.add(key);
-	const json = (value: unknown) => {
-		try {
-			return JSON.stringify(value);
-		} catch {
-			return String(value);
-		}
-	};
-	console.error(
-		Object.assign(
-			new Error(
-				`MARKLESS_SHARED_SERVED_VALUES_DIFFER: shared() definition "${definition.id}" was served with different values to two Markless roots on this page, so they do not share it: each keeps its own. This root was served ${json(own)}, another root ${json(other)}. Serve every root on the page the same values.`,
-			),
-			{ code: 'MARKLESS_SHARED_SERVED_VALUES_DIFFER', definitionId: definition.id },
-		),
-	);
 }
 
 function connectGraph(
@@ -344,7 +277,6 @@ function publish(
 	for (const other of (store?.dormant ?? []).slice() as DormantRoot[]) {
 		const url = other.querySelector(`script[${RESUME_MODULE_ATTRIBUTE}]`)?.getAttribute(RESUME_MODULE_ATTRIBUTE);
 		if (!other.isConnected) store!.dormant = store!.dormant!.filter((root) => root !== other);
-		else if (store!.refused?.[definition.id]?.includes(other)) continue;
 		else if (url && other.querySelector(`script[type="${STATE_SCRIPT}"]`)?.textContent?.includes(id)) {
 			store!.dormant = store!.dormant!.filter((root) => root !== other);
 			other.__marklessDelegatedDispatch = true;

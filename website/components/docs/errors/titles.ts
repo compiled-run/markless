@@ -339,7 +339,6 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_SETTLE_SLOT_UNKNOWN: 'A settled @try has an unknown slot',
 	MARKLESS_SHARED_CALL_UNCOMPILED: 'shared() is called from a file Markless did not build',
 	MARKLESS_SHARED_EXPORT_NAME_RESERVED: 'A shared() uses a name Markless reserves',
-	MARKLESS_SHARED_SERVED_VALUES_DIFFER: 'Two apps on one page were served different shared() values',
 	MARKLESS_SHARED_SHAPE_MISMATCH: 'Two shared() definitions with one name differ',
 	MARKLESS_SOURCE_SYMBOL_CLAIMS_FINAL_WITHOUT_START: 'A file finished building before it started',
 	MARKLESS_SOURCE_SYMBOL_CLAIMS_UNSEALED: 'A file’s code was read before it finished building',
