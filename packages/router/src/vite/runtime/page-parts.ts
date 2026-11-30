@@ -4,7 +4,7 @@ import { assertProtocolStateCellPayload } from '../../../../serializer/src/proto
 
 // A joining page's shared() values are small; a body past this is refused before it is decoded.
 const SHARED_VALUES_LIMIT = 1 << 20;
-import type { SsrContainerMarkup } from '@markless/web/render-to-string';
+import type { SsrContainerParts } from '@markless/web/render-to-string';
 
 /** A POST carrying this header is answered with the page as parts, for a page that joins this app into its own. */
 export const PAGE_PARTS_HEADER = 'x-markless-page-parts';
@@ -14,7 +14,7 @@ export const isPagePartsRequest = (request: Request): boolean =>
 	request.method === 'POST' && request.headers.has(PAGE_PARTS_HEADER);
 
 /** A page of one app, as the parts another app's page needs to show it in place. */
-export type PageParts = SsrContainerMarkup & {
+export type PageParts = Omit<SsrContainerParts, 'state'> & {
 	/** The Markless version the app was built with; apps on one page must share it. */
 	readonly version: string;
 	/** The URL prefix the app's files live under, which scopes its import map on the joined page. */

@@ -1,8 +1,12 @@
+import { ssrContainerHtml, type SsrContainerParts } from '@markless/web/render-to-string';
 import {
-	ssrContainerHtml,
-	ssrJoinedContainerHtml,
-	type SsrContainerParts,
-} from '@markless/web/render-to-string';
+	CONTAINER_ATTRIBUTE,
+	PROTOCOL_CONTAINER_START_COMMENT,
+	PROTOCOL_LOCATOR_PATHS_ATTRIBUTE,
+} from '@markless/web/fns/container-region';
+import { servedLocatorPaths } from '../../../../web/src/locator-paths.ts';
+import type { SerializedGraphPayload } from '../../../../serializer/src/value.ts';
+import { deserializeGraphValue } from '../../../../serializer/src/value-decode.ts';
 import { appSlot } from '../../app.ts';
 import { isPageParts, PAGE_PARTS_HEADER, sharedValuesBody, type PageParts } from './page-parts.ts';
 
@@ -21,7 +25,7 @@ export type JoinInput = {
 /** The page with each app it shows in place: what goes in its <head>, its container, and the import map every app resolves through. */
 export async function joinApps(input: JoinInput): Promise<{ readonly html: string; readonly importMap: string }> {
 	const shown = Object.entries(input.apps).filter(([name]) => input.page.html.includes(appSlot(name)));
-	const body = sharedValuesBody(input.page.sharedValues());
+	const body = sharedValuesBody(servedSharedValues(input.page.state));
 	const joined = await Promise.all(
 		shown.map(async ([name, url]) => [name, await appParts(name, url, body, input)] as const),
 	);
@@ -39,9 +43,43 @@ export async function joinApps(input: JoinInput): Promise<{ readonly html: strin
 		html:
 			input.page.head +
 			joined.map(([, parts]) => parts?.head ?? '').join('') +
-			ssrJoinedContainerHtml(input.page, input.routeScript ? [input.routeScript] : [], markup),
+			joinedContainerHtml(input.page, input.routeScript ? [input.routeScript] : [], markup),
 		importMap: `<script type="importmap">${JSON.stringify({ imports: input.imports, scopes }).replaceAll('<', '\\u003c')}</script>`,
 	};
+}
+
+/**
+ * The page's container with its route and data scripts first, so a lookup from it finds its own before an
+ * embedded app's; the page starts after them, and its paths count its own markup, as it was rendered.
+ */
+function joinedContainerHtml(page: SsrContainerParts, lead: ReadonlyArray<string>, markup: string): string {
+	const paths = servedLocatorPaths([page.html, ...page.run].join(''), page.locators);
+	const located = paths ? ` ${PROTOCOL_LOCATOR_PATHS_ATTRIBUTE}="${paths}"` : '';
+	// The router renders no container id, so the joined container carries none either.
+	return `<div ${CONTAINER_ATTRIBUTE}${located}>${[...lead, ...page.data].join('')}<!--${PROTOCOL_CONTAINER_START_COMMENT}-->${markup}${page.run.join('')}</div>`;
+}
+
+// The values of the page's shared() state that is not subtree-scoped, by graph node id, as this request rendered them.
+function servedSharedValues(state: SsrContainerParts['state']): ReadonlyMap<string, unknown> {
+	const ids = new Set(
+		(state?.sharedDefinitions ?? []).flatMap((definition) =>
+			definition.scope === 'subtree' ? [] : definition.graphNodeIds,
+		),
+	);
+	return new Map(
+		(state?.cells ?? []).flatMap((cell) =>
+			ids.has(cell.graphNodeId)
+				? [
+						[
+							cell.graphNodeId,
+							cell.directValue !== undefined || cell.value === undefined
+								? cell.directValue
+								: deserializeGraphValue(cell.value as SerializedGraphPayload),
+						] as const,
+					]
+				: [],
+		),
+	);
 }
 
 async function appParts(name: string, url: string, body: string, input: JoinInput): Promise<PageParts | undefined> {
