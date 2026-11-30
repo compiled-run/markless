@@ -357,26 +357,19 @@ export function sameValue(left: unknown, right: unknown, seen = new Map<object, 
 	if (Object.is(left, right)) return true;
 	if (left instanceof Date || right instanceof Date)
 		return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
-	if (left instanceof Map || right instanceof Map) {
-		if (!(left instanceof Map) || !(right instanceof Map) || left.size !== right.size) return false;
-		if (seen.get(left) === right) return true;
-		seen.set(left, right);
-		return [...left].every(([key, value]) => right.has(key) && sameValue(value, right.get(key), seen));
-	}
-	if (left instanceof Set || right instanceof Set) {
-		if (!(left instanceof Set) || !(right instanceof Set) || left.size !== right.size) return false;
-		if (seen.get(left) === right) return true;
-		seen.set(left, right);
-		// Each member of `right` matches one member of `left`; a failed candidate leaves `seen` as it was.
-		const unmatched = [...right].filter((value) => !left.has(value));
-		for (const value of left) {
-			if (right.has(value)) continue;
-			if (typeof value !== 'object' || value === null) return false;
-			const at = unmatched.findIndex((other) => sameValue(value, other, new Map(seen)));
-			if (at < 0) return false;
-			unmatched.splice(at, 1);
-		}
-		return true;
+	if (left instanceof Map || left instanceof Set || right instanceof Map || right instanceof Set) {
+		const both = left as Set<unknown>;
+		const other = right as Set<unknown>;
+		if (both?.constructor !== other?.constructor || both.size !== other.size) return false;
+		if (seen.get(both) === other) return true;
+		seen.set(both, other);
+		// A map's entries are matched like a set's members: each unmatched one of `other` stands for one of `both`, and a failed candidate leaves `seen` as it was.
+		const rest = [...other].filter((value) => !both.has(value));
+		return [...both].every(
+			(value) =>
+				other.has(value) ||
+				rest.splice(rest.findIndex((candidate) => sameValue(value, candidate, new Map(seen))) >>> 0, 1).length > 0,
+		);
 	}
 	if (!isPlain(left) || !isPlain(right) || Array.isArray(left) !== Array.isArray(right))
 		return false;
