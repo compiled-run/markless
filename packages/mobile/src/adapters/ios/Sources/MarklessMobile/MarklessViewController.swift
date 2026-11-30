@@ -212,8 +212,10 @@ public final class MarklessViewController: UIViewController {
 		// the route's params); without one each text must be the one the build laid out.
 		#if canImport(DragonPlan)
 		let checked = style?.plan == nil ? texts : []
+		let frames: PageFrames = style?.plan == nil ? .screen : .build
 		#else
 		let checked = texts
+		let frames = PageFrames.screen
 		#endif
 		layout = try style.map { try $0.resolve(for: payload, initialTexts: checked, value: runtime.value(of:), arm: runtime.styleArm(of:), dark: dark) }
 		var sheetLayouts: [String: [(snapPoint: Double, layout: StyleLayout)]] = [:]
@@ -226,7 +228,7 @@ public final class MarklessViewController: UIViewController {
 		let faces = try registerFaces(layout?.fontFiles ?? [], fonts: fonts).merging(systemFaces.mapValues { systemFont($0, size: 17) as UIFont }.mapValues(\.fontDescriptor)) { a, _ in a }
 		let device = self.device
 		tree = try ViewTree(
-			runtime: runtime, layout: layout, sheetLayouts: sheetLayouts, faces: faces,
+			runtime: runtime, layout: layout, frames: frames, sheetLayouts: sheetLayouts, faces: faces,
 			onAction: { [weak self] action in _ = self?.perform(action) },
 			ask: { [weak self] action in self?.perform(action) ?? false },
 			objectView: { object, kind in try device.view(for: object, device: kind) }, images: images)
