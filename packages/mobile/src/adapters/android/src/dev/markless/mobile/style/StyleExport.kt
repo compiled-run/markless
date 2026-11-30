@@ -477,13 +477,15 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val rowEntry = { a: Int -> if (a == assignmentOf(k)) k else a }
 			// Dragon is sent only the assignments this layout reads, [k] first: it parses the whole plan it is given on every layout.
 			val sent = linkedMapOf(k to 0)
-			val planIndex = { a: Int -> sent.getOrPut(a) { sent.size } }
+			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
+			val rowParts = ArrayList<Int>()
+			val rowIndex = { a: Int, r: PlanRepeat -> if (plan.grouped) plan.rowEntry(k, assignmentOf(k), rowEntry(a), r.template, rowParts) else sent.getOrPut(rowEntry(a)) { sent.size } }
 			val lists = shown?.let { byList ->
 				Json.Arr(planRepeats.map { r ->
 					// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
 					val parentShown = r.parent == "body" || assignments[k].byId[names[r.parent] ?: r.parent]?.frame != null
 					obj("parent" to Json.Str(r.parent), "template" to Json.Arr(r.template.map { Json.Str(it) }), "rows" to Json.Arr((if (parentShown) byList[r.id] ?: emptyList() else emptyList()).map { row ->
-						val fields = mutableListOf<Pair<String, Json>>("key" to Json.Str(row.key), "assignment" to Json.Num(planIndex(rowEntry(row.assignment)).toDouble()), "texts" to Json.Arr(row.texts.entries.sortedBy { it.key }.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }))
+						val fields = mutableListOf<Pair<String, Json>>("key" to Json.Str(row.key), "assignment" to Json.Num(rowIndex(row.assignment, r).toDouble()), "texts" to Json.Arr(row.texts.entries.sortedBy { it.key }.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }))
 						if (slots.isNotEmpty()) fields.add("slots" to hex(slots.mapIndexed { i, s -> row.slots[s.id] ?: slotValues[i] }))
 						obj(*fields.toTypedArray())
 					}))
@@ -495,7 +497,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val relaidTexts = changed.associate { it.key to it.value }
 			val live = lists != null || changed.isNotEmpty()
 			val textsText = if (changed.isEmpty()) "" else (if (lists == null) ",\"rows\":[]" else "") + ",\"texts\":" + Json.Arr(changed.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }).text()
-			val line = "{\"assignment\":0,\"dpr\":${jsonNumber(scale)},\"viewport\":{\"width\":${jsonNumber(width)},\"height\":${jsonNumber(height)}},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":${plan.of(sent.keys)}${plan.groupsLine}$slotsText${if (lists != null) ",\"rows\":$lists" else ""}$textsText${naturalsText(k, dragonId, naturals)},\"sticky\":true,\"textAreas\":true}"
+			val line = "{\"assignment\":0,\"dpr\":${jsonNumber(scale)},\"viewport\":{\"width\":${jsonNumber(width)},\"height\":${jsonNumber(height)}},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":${plan.of(sent.keys, rowParts)}${plan.groupsLine}$slotsText${if (lists != null) ",\"rows\":$lists" else ""}$textsText${naturalsText(k, dragonId, naturals)},\"sticky\":true,\"textAreas\":true}"
 			if (live && rowsLayout == null) throw MarklessDecodeError("a page whose rows or texts follow state needs Dragon's live layout")
 			val result = Json.parse(if (live) rowsLayout!!(line) else layout(line))
 			val parts = result.arr("plan layout")
@@ -775,13 +777,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val entries = entryCount ?: style.assignments.size
 			if (perEntry != null && perEntry.size != entries) throw MarklessDecodeError("$what.planNames names ${perEntry.size} plan entries; the export has $entries")
 			val names = perEntry?.let { n -> entryOf.map { n[it] } } ?: emptyList()
-			val repeats = t["planRepeats"]?.arr("$what.planRepeats")?.mapIndexed { i, r ->
-				val o = r.obj("$what.planRepeats[$i]")
-				o.only(setOf("id", "parent", "template"), "$what.planRepeats[$i]")
-				val template = o.field("template", "$what.planRepeats[$i]").arr("$what.planRepeats[$i].template").map { it.str("$what.planRepeats[$i].template[]") }
-				if (template.isEmpty()) throw MarklessDecodeError("$what.planRepeats[$i]: a row has at least one box")
-				PlanRepeat(o.field("id", "$what.planRepeats[$i]").str("id"), o.field("parent", "$what.planRepeats[$i]").str("parent"), template)
-			} ?: emptyList()
+			val repeats = planRepeats(t, what)
 			val anim = t["anim"]?.let { a ->
 				if (plan == null) throw MarklessDecodeError("$what.anim: animator tables need a layout plan")
 				a.obj("$what.anim")
@@ -982,8 +978,15 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		 * entries are the product's combinations and then each combination's interaction states. An entry's nodes are composed from
 		 * the table that owns each node ([composedNodes]) when it is first read; it lays out from the page's plan entry with each group's.
 		 */
+		private fun planRepeats(t: Map<String, Json>, what: String): List<PlanRepeat> = t["planRepeats"]?.arr("$what.planRepeats")?.mapIndexed { i, r ->
+			val o = r.obj("$what.planRepeats[$i]")
+			o.only(setOf("id", "parent", "template"), "$what.planRepeats[$i]")
+			val template = o.field("template", "$what.planRepeats[$i]").arr("$what.planRepeats[$i].template").map { it.str("$what.planRepeats[$i].template[]") }
+			if (template.isEmpty()) throw MarklessDecodeError("$what.planRepeats[$i]: a row has at least one box")
+			PlanRepeat(o.field("id", "$what.planRepeats[$i]").str("id"), o.field("parent", "$what.planRepeats[$i]").str("parent"), template)
+		} ?: emptyList()
+
 		private fun grouped(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode): StyleExport {
-			if ((t["planRepeats"]?.arr("$target.planRepeats") ?: emptyList()).isNotEmpty()) throw MarklessDecodeError("$target: a factored page has no list rows yet")
 			val planJson = t["plan"]?.obj("$target.plan") ?: throw MarklessDecodeError("$target: a factored page is laid out from Dragon's plan, and the export has none")
 			val groupsJson = t.field("groups", target).arr("$target.groups").map { it.obj("$target.groups[]") }
 			val tablesJson = listOf(t) + groupsJson
@@ -1074,7 +1077,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			}
 			val animGroups = anim?.let { Json.Obj(LinkedHashMap(planJson)).text() to product.field("assignments", at).text() }
 			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided,
-				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline)
+				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned, boxOwner), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline)
 		}
 
 		private fun bands(v: Json, what: String): Bands {
@@ -1507,20 +1510,40 @@ class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleE
 	fun route(pattern: String): StyleExport? = decoded[pattern] ?: decode(pattern)?.also { decoded[pattern] = it }
 }
 
-class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList()) {
+class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap()) {
 	/**
 	 * The plan holding only the assignments of [entries], in that order. A factored page's entry is laid out from the page's plan
-	 * entry and each group's ([parts]): the plan holds those, each group's entries being the one after the page's.
+	 * entry and each group's ([parts]): the plan holds those, each group's entries being the one after the page's, and then the
+	 * plan entries its rows are laid out from ([rows], see [rowEntry]).
 	 */
-	fun of(entries: Collection<Int>): String {
+	fun of(entries: Collection<Int>, rows: List<Int> = emptyList()): String {
 		val all = assignments ?: return rest
-		val sent = parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) } ?: entries
+		if (parts == null && rows.isNotEmpty()) throw MarklessDecodeError("only a factored page sends its rows' plan entries apart")
+		val sent = parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries
 		val grouped = if (parts == null) "" else ",\"groups\":[${groups.mapIndexed { g, owned -> "{\"first\":${g + 1},\"count\":1,$owned}" }.joinToString(",")}]"
 		return "${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":[${sent.joinToString(",") { all[it] }}]$grouped}"
 	}
 
 	/** What a layout line of a factored page adds after its plan: each group's entry, the one [of] sends it. */
 	val groupsLine: String get() = if (parts == null) "" else ",\"groups\":[${groups.joinToString(",") { "0" }}]"
+
+	/**
+	 * The index, in the plan [of] sends for a factored page's [entry] (whose combination is [combination]), of the plan entry a row
+	 * at entry [row] is laid out from: the entry, at the row's combination, of the table that owns the row's [template] boxes.
+	 * One the page's entries do not hold is added to [rows]. A row whose states change any other table is refused.
+	 */
+	fun rowEntry(entry: Int, combination: Int, row: Int, template: List<String>, rows: MutableList<Int>): Int {
+		val p = parts ?: throw MarklessDecodeError("only a factored page lays a row out from a table's entry")
+		val table = template.map { boxOwner[it] ?: 0 }.distinct().singleOrNull() ?: throw MarklessDecodeError("a row's boxes ${template.joinToString()} belong to more than one table")
+		if (row == entry) return table
+		val own = p(row)
+		val page = p(combination)
+		page.indices.firstOrNull { it != table && own[it] != page[it] }?.let { throw MarklessDecodeError("a row's states change table $it, which does not own the row's boxes ${template.joinToString()}") }
+		val sent = p(entry)
+		sent.indexOf(own[table]).takeIf { it >= 0 }?.let { return it }
+		val at = rows.indexOf(own[table]).takeIf { it >= 0 } ?: rows.size.also { rows.add(own[table]) }
+		return sent.size + at
+	}
 
 	/** Whether the page's states are factored into groups, each entry a combination of the tables'. */
 	val grouped: Boolean get() = parts != null

@@ -420,16 +420,39 @@ public struct GroupedPlan: Sendable {
 	let entries: [String]
 	let parts: @Sendable (Int) -> [Int]
 	let groups: [String]
+	let boxOwner: [String: Int]
 
-	/// The plan an entry is laid out from: the page's plan entry and each group's, each group's entries the one after the page's.
-	public func plan(ofEntry entry: Int) -> String {
-		let sent = parts(entry).map { entries[$0] }.joined(separator: ",")
+	/// The plan an entry is laid out from: the page's plan entry and each group's, each group's entries the one after the page's,
+	/// and then the plan entries its rows are laid out from (`rows`, see `rowEntry`).
+	public func plan(ofEntry entry: Int, rows: [Int] = []) -> String {
+		let sent = (parts(entry) + rows).map { entries[$0] }.joined(separator: ",")
 		let groupsText = groups.enumerated().map { g, owned in "{\"first\":\(g + 1),\"count\":1,\(owned)}" }.joined(separator: ",")
 		return "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":[\(sent)],\"groups\":[\(groupsText)]}"
 	}
 
 	/// What a layout line of a factored page adds after its plan: each group's entry, the one `plan(ofEntry:)` sends it.
 	public var line: String { ",\"groups\":[\(groups.map { _ in "0" }.joined(separator: ","))]" }
+
+	/// The index, in the plan `plan(ofEntry:rows:)` sends for `entry` (whose combination is `combination`), of the plan entry a row
+	/// at entry `row` is laid out from: the entry, at the row's combination, of the table that owns the row's `template` boxes. One
+	/// the page's entries do not hold is added to `rows`. A row whose states change any other table is refused.
+	public func rowEntry(entry: Int, combination: Int, row: Int, template: [String], rows: inout [Int]) throws -> Int {
+		let tables = Set(template.map { boxOwner[$0] ?? 0 })
+		guard tables.count == 1, let table = tables.first else {
+			throw PayloadError(path: "plan layout", reason: "a row's boxes \(template.joined(separator: ", ")) belong to more than one table")
+		}
+		if row == entry { return table }
+		let own = parts(row)
+		let page = parts(combination)
+		if let other = page.indices.first(where: { $0 != table && own[$0] != page[$0] }) {
+			throw PayloadError(path: "plan layout", reason: "a row's states change table \(other), which does not own the row's boxes \(template.joined(separator: ", "))")
+		}
+		let sent = parts(entry)
+		if let at = sent.firstIndex(of: own[table]) { return at }
+		if let at = rows.firstIndex(of: own[table]) { return sent.count + at }
+		rows.append(own[table])
+		return sent.count + rows.count - 1
+	}
 }
 
 /// One target of a decoded `dragon.native-style-export/0`, `/1` or `/2` file; `/0` reads as one assignment and no states, `/2`
@@ -901,15 +924,18 @@ public struct StyleExport: Sendable {
 			guard style.plan != nil else { throw try targetFields["anim"].fail("animator tables need a layout plan") }
 			style.anim = try targetFields["anim"].value.jsonText
 		}
-		if targetFields.has("planRepeats") {
-			style.planRepeats = try targetFields["planRepeats"].array().map { r in
-				let f = try r.object(required: ["id", "parent", "template"], optional: [])
-				let template = try f["template"].array().map { try $0.string() }
-				guard !template.isEmpty else { throw r.fail("a row has at least one box") }
-				return PlanRepeat(id: try f["id"].string(), parent: try f["parent"].string(), template: template)
-			}
-		}
+		style.planRepeats = try planRepeats(targetFields)
 		return style
+	}
+
+	private static func planRepeats(_ t: Fields) throws -> [PlanRepeat] {
+		guard t.has("planRepeats") else { return [] }
+		return try t["planRepeats"].array().map { r in
+			let f = try r.object(required: ["id", "parent", "template"], optional: [])
+			let template = try f["template"].array().map { try $0.string() }
+			guard !template.isEmpty else { throw r.fail("a row has at least one box") }
+			return PlanRepeat(id: try f["id"].string(), parent: try f["parent"].string(), template: template)
+		}
 	}
 
 	private static func readiness(_ fields: Fields) throws -> String? {
@@ -985,7 +1011,6 @@ public struct StyleExport: Sendable {
 		pageScrollUndecided: String?, nodeOf: (Reader) throws -> StyleNode
 	) throws -> StyleExport {
 		let at = t.reader.path
-		if t.has("planRepeats"), try !t["planRepeats"].array().isEmpty { throw t.reader.fail("a factored page has no list rows yet") }
 		let plan = try t["plan"]
 		guard try plan.field("version").string() == dragonMarklessPlanVersion else {
 			throw PayloadError(path: plan.path + ".version", reason: "this host reads \(dragonMarklessPlanVersion)")
@@ -1150,7 +1175,8 @@ public struct StyleExport: Sendable {
 		style.plan = plan.value.jsonText
 		style.groupedPlan = GroupedPlan(
 			rest: JSONValue.object(planFields.filter { $0.0 != "assignments" && $0.0 != "groups" }).jsonText, entries: planEntries, parts: parts,
-			groups: planOwned)
+			groups: planOwned, boxOwner: boxOwner)
+		style.planRepeats = try planRepeats(t)
 		style.planNames = planNames
 		style.inlineBoxes = inline
 		style.groupNodes = entries.flatMap { $0.flatMap(\.assignment.nodes) } + interactions.flatMap { $0?.pool.flatMap(\.nodes) ?? [] }
@@ -1210,26 +1236,31 @@ public struct StyleExport: Sendable {
 			let shown = !planRepeats.isEmpty ? try rows?(assignmentOf(entry: k)) : nil
 			let planEntry = { (a: Int) in self.groupedPlan == nil && a < self.planEntries.count ? self.planEntries[a] : a }
 			let rowEntry = { (a: Int) in a == self.assignmentOf(entry: k) ? k : a }
-			// A factored page sends only the plan entries an entry is laid out from.
-			let planText = groupedPlan.map { "\($0.plan(ofEntry: k))\($0.line)" } ?? plan
-			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":\(planText)\(slotLine)"
-			if let shown {
-				let lists = planRepeats.map { r -> JSONValue in
+			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
+			var rowParts: [Int] = []
+			let rowIndex = { (a: Int, r: PlanRepeat) throws -> Int in
+				guard let groupedPlan = self.groupedPlan else { return planEntry(rowEntry(a)) }
+				return try groupedPlan.rowEntry(entry: k, combination: self.assignmentOf(entry: k), row: rowEntry(a), template: r.template, rows: &rowParts)
+			}
+			let lists = try shown.map { shown in
+				try planRepeats.map { r -> JSONValue in
 					// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
 					let parentId = names[r.parent] ?? r.parent
 					let parentShown = r.parent == "body" || assignments[k].nodes.first(where: { $0.id == parentId })?.frame != nil
 					return .object([
 						("parent", .string(r.parent)), ("template", .array(r.template.map { .string($0) })),
-						("rows", .array((parentShown ? shown[r.id] ?? [] : []).map { row in
+						("rows", .array(try (parentShown ? shown[r.id] ?? [] : []).map { row in
 							.object([
-								("key", .string(row.key)), ("assignment", .number(Double(planEntry(rowEntry(row.assignment))))),
+								("key", .string(row.key)), ("assignment", .number(Double(try rowIndex(row.assignment, r)))),
 								("texts", .array(row.texts.sorted { $0.key < $1.key }.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) })),
 							] + (slotted ? [("slots", hex(zip(slots, values).map { row.slots[$0.id] ?? $1 }))] : []))
 						})),
 					])
 				}
-				line += ",\"rows\":\(JSONValue.array(lists).jsonText)"
 			}
+			let planText = groupedPlan.map { "\($0.plan(ofEntry: k, rows: rowParts))\($0.line)" } ?? plan
+			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":\(planText)\(slotLine)"
+			if let lists { line += ",\"rows\":\(JSONValue.array(lists).jsonText)" }
 			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm
 			// hides there has no box to lay out.
 			let nodeText = Dictionary(assignments[k].nodes.compactMap { node in node.frame == nil ? nil : node.text.map { (node.id, $0) } }, uniquingKeysWith: { a, _ in a })
