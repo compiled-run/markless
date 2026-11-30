@@ -360,6 +360,13 @@ final class DrawingView: UIView {
 	}
 }
 
+/// Where the page's frames come from: the build, which Dragon's plan lays out again at the screen before the page's scroll
+/// range is known, or a layout at the screen.
+enum PageFrames {
+	case build
+	case screen
+}
+
 /// The retained views of one payload: built by the view factory, then changed only by `apply(_:)`.
 @MainActor
 final class ViewTree {
@@ -370,6 +377,7 @@ final class ViewTree {
 	let keyboard: KeyboardDismisser
 	private let runtime: NativeRuntime
 	private var layout: StyleLayout?
+	private var frames: PageFrames
 	private let faces: [String: UIFontDescriptor]
 	/// The system faces the page's and its sheets' styles name.
 	private let systemFaces: [String: SystemFace]
@@ -491,7 +499,8 @@ final class ViewTree {
 	private var restacked: [String: Restacked] = [:]
 
 	init(
-		runtime: NativeRuntime, layout: StyleLayout?, sheetLayouts: [String: [(snapPoint: Double, layout: StyleLayout)]] = [:],
+		runtime: NativeRuntime, layout: StyleLayout?, frames: PageFrames = .screen,
+		sheetLayouts: [String: [(snapPoint: Double, layout: StyleLayout)]] = [:],
 		faces: [String: UIFontDescriptor], onAction: @escaping (NativeAction) -> Void,
 		ask: @escaping (NativeAction) -> Bool = { _ in false },
 		objectView: @escaping (_ object: String, _ device: String) throws -> UIView = { object, _ in throw HostError("no device to show \(object)") },
@@ -501,6 +510,7 @@ final class ViewTree {
 		self.runtime = runtime
 		self.objectView = objectView
 		self.layout = layout
+		self.frames = frames
 		self.faces = faces
 		systemFaces = sheetLayouts.values.joined().reduce(layout?.systemFaces ?? [:]) { $0.merging($1.layout.systemFaces) { a, _ in a } }
 		self.onAction = onAction
@@ -610,6 +620,7 @@ final class ViewTree {
 	func relayout(_ new: StyleLayout) throws {
 		guard layout != nil else { return }
 		layout = new
+		frames = .screen
 		reselect()
 		try repaint { _ in true }
 		paintBody()
@@ -624,7 +635,7 @@ final class ViewTree {
 		page.contentSize = CGSize(width: viewport.width + (range?.maxX ?? 0), height: viewport.height + (range?.maxY ?? 0))
 		root.frame = CGRect(origin: .zero, size: page.contentSize)
 		try restSticky()
-		guard range == nil else { return }
+		guard range == nil, frames == .screen else { return }
 		let drawn = root.subviews.reduce(CGRect.null) { $0.union($1.frame) }
 		if drawn.maxX > viewport.width + 0.5 || drawn.maxY > viewport.height + 0.5 {
 			throw HostError("the page is \(drawn.maxY) points tall on a \(viewport.height) point screen, and Dragon does not decide its scroll range: \(layout.pageScrollUndecided ?? "the style export has no page range")")
