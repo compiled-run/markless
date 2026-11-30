@@ -22,6 +22,28 @@ export type PageParts = SsrContainerMarkup & {
 	readonly importMap: { readonly imports: Readonly<Record<string, string>> };
 };
 
+const isStrings = (value: unknown): value is string[] =>
+	Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+/** Whether an answer holds every part a joining page reads. */
+export function isPageParts(value: unknown): value is PageParts {
+	const parts = value as Partial<Record<keyof PageParts, unknown>> | null;
+	const imports = (parts?.importMap as { imports?: unknown } | undefined)?.imports;
+	return (
+		!!parts &&
+		typeof parts.version === 'string' &&
+		typeof parts.base === 'string' &&
+		typeof parts.head === 'string' &&
+		typeof parts.html === 'string' &&
+		isStrings(parts.data) &&
+		isStrings(parts.run) &&
+		Array.isArray(parts.locators) &&
+		!!imports &&
+		typeof imports === 'object' &&
+		Object.values(imports).every((url) => typeof url === 'string')
+	);
+}
+
 export function pagePartsResponse(parts: PageParts, init: ResponseInit): Response {
 	const headers = new Headers(init.headers);
 	headers.set('content-type', 'application/json;charset=utf-8');
