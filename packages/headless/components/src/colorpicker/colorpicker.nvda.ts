@@ -1,5 +1,4 @@
-import { nvdaTest } from '@guidepup/playwright';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import {
 	COLORPICKER_ANCHOR,
 	COLORPICKER_ORIGIN,

@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { TIMEBOX_ANCHOR, readTimeBoxTranscript } from './timebox-transcript.ts';
 
 nvdaTest('NVDA conveys the group of time boxes, each box\'s own name and bounds, and the words the AM/PM box holds', async ({
