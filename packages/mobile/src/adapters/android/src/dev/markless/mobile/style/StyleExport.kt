@@ -1473,8 +1473,9 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 /**
  * Where a box Dragon paints in its stacking context's order ([order]'s host) is placed so its view's siblings are that order: the
  * host when it is a view's node ([isView]), else the page's top node; null when that is [viewParent], its view's parent already.
- * A box in between that clips, scrolls or keeps an order of its own would have to carry the box with it, and is refused by name,
- * as is a box below the flow (a negative z-index) placed past its parent.
+ * A box in between that clips or scrolls would have to carry the box with it, and is refused by name, as is a box below the flow
+ * (a negative z-index) placed past its parent. One in between that Dragon also paint-orders (positioned, z-index auto) is in the
+ * same stacking context, ranked there with the box, and moves with nothing but the layout, whose absolute frames place both.
  */
 fun stackingParent(s: StyledNode, order: StyleWrite.PaintOrder, styled: Assignment, isView: (String) -> Boolean, viewParent: String?): String? {
 	val chain = ArrayList<StyledNode>()
@@ -1488,7 +1489,6 @@ fun stackingParent(s: StyledNode, order: StyleWrite.PaintOrder, styled: Assignme
 	val target = if (isView(order.host)) order.host else chain.lastOrNull { isView(it.id) }?.id
 	for (box in chain.takeWhile { it.id != target }) {
 		if (box.writes.any { it == StyleWrite.PaddingBoxClip || it is StyleWrite.ClipPathInset || it is StyleWrite.ScrollContainer }) throw MarklessDecodeError("\"${s.id}\" paints in ${order.host}'s stacking order past ${box.id}, which clips or scrolls; not implemented on Android")
-		if (box.writes.any { it is StyleWrite.PaintOrder }) throw MarklessDecodeError("\"${s.id}\" paints in ${order.host}'s stacking order past ${box.id}, which keeps an order of its own; not implemented on Android")
 	}
 	if (target == null || target == viewParent) return null
 	if (order.bucket < 0) throw MarklessDecodeError("\"${s.id}\" paints below the flow of ${order.host} past ${viewParent ?: "the page"}; not implemented on Android")
