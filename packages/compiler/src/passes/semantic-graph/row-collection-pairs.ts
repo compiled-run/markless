@@ -76,26 +76,32 @@ function routeRowAsyncProps(
 ): void {
 	const bindings = new Map(graph.graphBindings.map((binding) => [binding.id, binding]));
 	const minted = new Map<string, string>();
+	const names = new Set(graph.graphBindings.map((binding) => binding.name));
 	graph.componentEdges = graph.componentEdges.map((edge) => {
 		if (edge.keyedRepeatScopeIds.length === 0) return edge;
 		let changed = false;
 		const props = edge.props.map((prop) => {
 			const value = prop.kind === 'graph-reference' && prop.graphNodeId ? bindings.get(prop.graphNodeId) : undefined;
 			if (!value?.async) return prop;
-			let graphNodeId = minted.get(value.id);
+			// One route per reading component: each component's records carry the nodes it reads.
+			const owner = edge.parentComponentName;
+			let graphNodeId = minted.get(`${owner}\u0000${value.id}`);
 			if (!graphNodeId) {
-				graphNodeId = `${ROW_PROP_GRAPH_NODE_PREFIX}${value.id.slice(value.id.indexOf(':') + 1)}`;
-				minted.set(value.id, graphNodeId);
+				graphNodeId = `${ROW_PROP_GRAPH_NODE_PREFIX}${owner}.${value.id.slice(value.id.indexOf(':') + 1)}`;
+				minted.set(`${owner}\u0000${value.id}`, graphNodeId);
+				let name = `marklessRowProp${minted.size}`;
+				while (names.has(name)) name = `_${name}`;
+				names.add(name);
 				graph.graphBindings.push({
 					id: graphNodeId,
-					name: `marklessRowProp${minted.size}`,
+					name,
 					kind: 'computed',
 					writable: false,
 					async: false,
 					asyncCapable: true,
 					functionSource: `() => ${value.name}`,
 					dependencies: [{ source: value.name, graphNodeId: value.id, path: [], local: { name: value.name, members: [] } }],
-					...(value.componentName ? { componentName: value.componentName } : {}),
+					componentName: owner,
 				});
 			}
 			changed = true;
