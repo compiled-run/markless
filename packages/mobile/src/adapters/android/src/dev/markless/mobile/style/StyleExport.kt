@@ -379,12 +379,15 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	fun assignmentOf(entry: Int): Int = groupedAssignment?.invoke(entry) ?: interaction.indexOfFirst { entry in it.entries }.takeIf { it >= 0 } ?: entry
 
 	/** [entry] and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown. */
+	// Read from the state program: the assignments setting only the band reaches, not every assignment's values (a factored page
+	// has thousands, and this runs on every layout pass).
 	fun bandTwins(entry: Int): Set<Int> {
 		if (entry !in assignments.indices) return setOf(entry)
-		val values = values(entry)
-		return next.indices.filter { k ->
-			values(k).all { (key, value) -> key == BAND_KEY || values[key]?.let { Js.strictEquals(it, value) } == true }
-		}.toSet() + entry
+		val assignment = if (entry < next.size) entry else assignmentOf(entry)
+		val twins = hashSetOf(entry, assignment)
+		if (bandState < 0 || assignment !in next.indices) return twins
+		for (k in next[assignment][bandState]) if (k >= 0) twins.add(k)
+		return twins
 	}
 
 
