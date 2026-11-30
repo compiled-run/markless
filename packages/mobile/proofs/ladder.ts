@@ -244,6 +244,15 @@ export const MICROPHONE_STATE_ID = 'markless-microphone';
 /** The test-build label where a phone shell shows how many times the app started its script engine: `engine starts: <n>`. */
 export const ENGINE_STARTS_ID = 'markless-engine-starts';
 export const engineStartsText = (starts: number): string => `engine starts: ${starts}`;
+/** Whether a rung's phone steps read the shell's test labels; a shell shows them only then. */
+export const readsTestLabels = (rung: LadderRung): boolean =>
+	rung.steps.some(
+		(step) =>
+			step.calls !== undefined ||
+			step.camera !== undefined ||
+			step.microphone !== undefined ||
+			step.engineStarts !== undefined,
+	);
 /**
  * The port of the test's echo server, which a rung with `server: 'echo'` fetches from (`echo-server.ts`). Fixed, since
  * the rung's App.tsrx names it, and below every OS's ephemeral range (Linux 32768-60999, macOS and Windows 49152-65535),
@@ -660,7 +669,18 @@ const actionCommands = (action: LadderAction, step: LadderStep): unknown[] => {
 };
 
 /** The Maestro commands of each step in order: step 0 launches the app, every later step is its action then its checks. */
-export function flowSteps(rung: LadderRung): unknown[][] {
+export function flowSteps(
+	rung: LadderRung,
+	app: { readonly navigationBar?: boolean } = {},
+): unknown[][] {
+	if (app.navigationBar === false) {
+		if (rung.steps.some((step) => step.do && 'back' in step.do && step.do.back === 'button'))
+			throw new Error(
+				'an app with no navigation bar has no Back button to press; its steps go back with the gesture',
+			);
+		// The phones show no title bar to read; the web still checks `document.title`.
+		rung = { ...rung, steps: rung.steps.map(({ title: _title, ...step }) => step) };
+	}
 	// iOS's clearState reinstalls the app and launches it before FrontBoard knows it; the runner installs each rung's app fresh.
 	const cleared = onPlatform('Android', ['clearState']);
 	const options = {
@@ -727,6 +747,10 @@ export function flowSteps(rung: LadderRung): unknown[][] {
 }
 
 /** The one Maestro flow for a rung, written from its expected.json so the two never drift. */
-export function renderFlow(folder: string, rung: LadderRung): string {
-	return `${stringify({ appId: '${APP_ID}', name: folder })}---\n${stringify(flowSteps(rung).flat())}`;
+export function renderFlow(
+	folder: string,
+	rung: LadderRung,
+	app: { readonly navigationBar?: boolean } = {},
+): string {
+	return `${stringify({ appId: '${APP_ID}', name: folder })}---\n${stringify(flowSteps(rung, app).flat())}`;
 }

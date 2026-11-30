@@ -569,6 +569,8 @@ export async function compileNativeApp(input: {
 	readonly icons?: false | IconsOptions;
 	/** The app config's `origin`, for every page (see `compileNativeComponent`). */
 	readonly origin?: string;
+	/** The app config's `navigationBar`: `false` when the app draws its own header. */
+	readonly navigationBar?: boolean;
 }): Promise<NativeAppBuild> {
 	const icons = sourceTransformOf(input.icons) ?? (false as const);
 	const manifest = buildRouteManifestFromFileIds(input.pages.map((page) => page.page));
@@ -705,7 +707,11 @@ export async function compileNativeApp(input: {
 		payload:
 			refused && !(input.partial && routes.length > 0)
 				? null
-				: { version: NATIVE_APP_VERSION, routes },
+				: {
+						version: NATIVE_APP_VERSION,
+						...(input.navigationBar === false ? { navigationBar: false as const } : {}),
+						routes,
+					},
 		styleInputs: refused && !input.partial ? [] : styleInputs,
 		images,
 		manifest: deviceManifest([...features], input.device).manifest,

@@ -32,7 +32,7 @@
 			"visible": ["Added to your cart", { "contains": "1 in cart" }]
 		},
 		{
-			"do": { "back": "button" },
+			"do": { "back": "gesture" },
 			"visible": ["Copper kettle", "£64.00", { "contains": "1 in cart" }],
 			"absent": ["Added to your cart"]
 		},

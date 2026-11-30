@@ -1,4 +1,5 @@
 {
+	"navigationBar": false,
 	"device": {
 		"usage": {
 			"camera": "Field notes takes a photo for each check-in.",

@@ -33,7 +33,7 @@
 			"absent": ["North yard", "Loading dock"]
 		},
 		{
-			"do": { "back": "button" },
+			"do": { "back": "gesture" },
 			"visible": ["No check-ins yet. Start one when you reach a site."],
 			"absent": ["Capture"],
 			"title": "Check-ins"

@@ -83,7 +83,7 @@ export async function writeBundle(input: {
 			const rung = await loadRung(dir);
 			bundled = {
 				name,
-				flow: instrumentFlow(rung.flow, rung.expected, rung.flowPath),
+				flow: instrumentFlow(rung.flow, rung.expected, rung.flowPath, rung.app),
 				manifest: rung.manifest,
 				...(rung.expected.server ? { server: rung.expected.server } : {}),
 			};
