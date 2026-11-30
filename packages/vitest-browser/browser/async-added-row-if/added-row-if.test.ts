@@ -182,9 +182,7 @@ test('CSR: rows whose child @if every caller passes a fixed value render and han
 	await fixedRowsOpen();
 });
 
-// Live defect, also on main before the dev refusal: resumed from served HTML, the nested @if in a row child's
-// fixed-prop arm never flips. Remove `.fails` when it is fixed.
-test.fails('SSR: rows whose child @if every caller passes a fixed value render and handle presses', async () => {
+test('SSR: rows whose child @if every caller passes a fixed value render and handle presses', async () => {
 	await renderSSR(PropFixedRows);
 	await fixedRowsOpen();
 });
