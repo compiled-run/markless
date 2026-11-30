@@ -154,3 +154,62 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	#expect(array(plan["groups"]).map { object($0)["first"] } == [.number(1), .number(2), .number(3)])
 	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in "" }) }
 }
+
+// A list's rows on a factored page (factored-rows.native-style.json: Dragon's rows example with a page state beside the row's
+// h5#class): each row is laid out from the entry, at its own combination, of the table that owns its boxes.
+@Test func aFactoredPagesRowTakesItsOwningTablesEntry() throws {
+	let data = try fixture("factored-rows.native-style")
+	let style = try StyleExport.decode(data)
+	let grouped = try #require(style.groupedPlan)
+	let repeatList = try #require(style.planRepeats.first)
+	#expect(style.planRepeats.count == 1)
+	let rowState = try #require(style.states.firstIndex { $0.key == "h5#class" })
+	let pageState = try #require(style.states.firstIndex { $0.key == "h7#class" })
+	// The table that owns the row's boxes: 0 the page's, else 1 + the plan group whose boxes it is.
+	let target = object(object(object(try JSONValue.parse(data))["targets"] ?? .null)["ios"] ?? .null)
+	let planGroups = array(object(target["plan"] ?? .null)["groups"])
+	let owner = 1 + (planGroups.firstIndex { array(object($0)["owned"]).contains(.string(repeatList.template[0])) } ?? -1)
+	#expect(owner > 0, "a plan group owns the row's boxes")
+	let entriesOf = { (plan: JSONValue?) in array(object(plan ?? .null)["assignments"]).map(\.jsonText) }
+	let planOf = { (entry: Int) throws in entriesOf(try JSONValue.parse(Data(grouped.plan(ofEntry: entry).utf8))) }
+	let tables = try planOf(0).count
+	var beyond = 0
+	var laidRows = 0
+	var shown = -1
+	for c in style.next.indices {
+		var lines: [String] = []
+		let rows = { (a: Int) throws -> [String: [LaidOutRow]] in
+			[repeatList.id: [("a", 0), ("b", 1), ("c", 1)].map { LaidOutRow(key: $0.0, assignment: style.next[a][rowState][$0.1], texts: ["h6:text0": $0.0]) }]
+		}
+		_ = try? style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in "[\"error\"]" }, rows: rows, rowsLayout: { lines.append($0); return "[\"error\"]" }, entries: [c])
+		guard lines.count == 1 else { continue }
+		let line = object(try JSONValue.parse(Data(lines[0].utf8)))
+		let got = entriesOf(line["plan"])
+		let page = try planOf(c)
+		#expect(Array(got.prefix(tables)) == page,"combination \(c): the page's entries come first, as before")
+		#expect(line["groups"]?.jsonText == String(grouped.line.drop { $0 != ":" }.dropFirst()), "combination \(c): the line names each group's first entry")
+		#expect(Set(got).count == got.count, "combination \(c): each entry is sent once")
+		let listed = array(object(try #require(array(line["rows"]).first))["rows"]).map(object)
+		if !listed.isEmpty { shown = c }
+		for row in listed {
+			guard case let .number(n)? = row["assignment"] else { Issue.record("combination \(c): a row with no assignment"); continue }
+			let at = Int(n)
+			let reached = style.next[c][rowState][row["key"] == .string("a") ? 0 : 1]
+			let want = try planOf(reached)[owner]
+			#expect(got.indices.contains(at) && got[at] == want,"combination \(c) row \(row["key"]?.jsonText ?? ""): laid out from the owning table's entry at the row's combination")
+			if at >= tables { beyond += 1 }
+			laidRows += 1
+		}
+	}
+	#expect(laidRows > 0, "a factored page lays out its rows")
+	#expect(beyond > 0, "a row in another state of its table is laid out from an entry sent after the page's")
+	// A row that reaches another value of the page's h7#class: its states change a table that does not own its boxes.
+	do {
+		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in "[\"error\"]" }, rows: { a in
+			[repeatList.id: [0, 1].map { LaidOutRow(key: "r\($0)", assignment: style.next[a][pageState][$0], texts: [:]) }]
+		}, rowsLayout: { _ in "[\"error\"]" }, entries: [shown])
+		Issue.record("a row whose states change a table that does not own its boxes was laid out")
+	} catch let e as PayloadError {
+		#expect(e.reason.contains("which does not own the row's boxes"), "refused for: \(e.reason)")
+	}
+}
