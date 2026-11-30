@@ -51,6 +51,10 @@ function asyncCarriesValue(previous: object, next: object, kept: boolean): boole
 	return (now.status === 'pending' || kept) && Object.is((previous as { readonly value?: unknown }).value, now.value);
 }
 
+// An object in a key is written in place, so only a key of plain values compares across a write.
+const plainKey = (key: unknown): boolean =>
+	(Array.isArray(key) ? key : [key]).every((part) => part === null || typeof part !== 'object');
+
 /** The refresh half of an async plane: loaded with its first run, failure, handler rejection or entry mark. */
 export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 	const { asyncComputedNodes: nodes, computedNodes, readGraph, staleDerives, move } = state;
@@ -300,6 +304,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 			node.snapshot.status === 'fulfilled' &&
 			node.snapshot.key == null &&
 			node.servedKey &&
+			plainKey(node.servedKey.key) &&
 			keysEqual(nextKey, node.servedKey.key)
 		)
 			return;
