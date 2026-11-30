@@ -66,7 +66,7 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { createPageHttp } from './page-http.ts';
-import { isPagePartsRequest, pagePartsResponse } from './page-parts.ts';
+import { isPagePartsRequest, pagePartsResponse, sharedValuesOf } from './page-parts.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -133,6 +133,10 @@ export interface ServerEntryOptions {
 	readonly importMapImports?: Readonly<Record<string, string>>;
 	// The Markless version this app was built with.
 	readonly marklessVersion?: string;
+	// The apps a page may show with app(name), by name: the URL of the page each serves.
+	readonly apps?: Readonly<Record<string, string>>;
+	// The pages whose build analysis reaches app(); only these join other apps.
+	readonly joinPages?: readonly string[];
 	readonly documentModuleLoader: (() => Promise<unknown>) | undefined;
 	// 'document' when document.tsrx renders from the request URL: Links then load a fresh document.
 	readonly documentNavigation?: 'client' | 'document';
@@ -434,6 +438,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			{
 				cookie: request.headers.get('cookie'),
 				props: pageProps,
+				sharedValues: await sharedValuesOf(request),
 				resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 				modulePreloads: (_html: string, resumes: boolean) =>
 					landingModulePreloads(resumes ? options.routeSsrModulePreloads?.[file] : undefined),
@@ -485,6 +490,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return new Response(fillDocumentChildren(shell, message), http.commit(status, headers));
 		}
 		const documentLoads = options.documentNavigation === 'document';
+		const joins = !fragment && !!options.apps && !!options.joinPages?.includes(file);
+		let routeScript = '';
 		const linkIntent = fragmentNavigation || prefetches(prefetchPolicy(options.prefetch));
 		// A document load or a fragment swap runs the destination's landing plan, not its client-navigation modules.
 		const destinationPreloads =
@@ -536,6 +543,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				modules: options.fragmentSwapModules,
 				source: options.fragmentPressSource ?? fetchSwapModulesAtPress.toString(),
 			},
+			joins ? (script) => (routeScript = script) : undefined,
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -573,6 +581,31 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const headStart =
 			(fragmentNavigation && !fragment ? servedHtmlAttributesScript() : '') +
 			(fragment ? '' : (options.importMap ?? ''));
+
+		// A page that shows other apps renders whole: each app's page is fetched with this page's shared() values first.
+		if (joins) {
+			const { joinApps } = await import('./join-page.ts');
+			const joined = await joinApps({
+				page: await renderToStringParts(routedArtifact as never, renderOptions),
+				routeScript,
+				apps: options.apps!,
+				base: options.base ?? '/',
+				version: options.marklessVersion ?? '',
+				imports: options.importMapImports ?? {},
+			});
+			privateToVisitor();
+			const pageHtml = splitPageHtml(joined.html);
+			const shell = await renderDocumentShell(
+				documentModule,
+				pageProps,
+				pageHtml.headHtml,
+				(fragmentNavigation ? servedHtmlAttributesScript() : '') + joined.importMap,
+			);
+			return new Response(
+				wholeDocument(shell, pageHtml, false, documentLoads),
+				http.commit(status, headers),
+			);
+		}
 
 		// Blocking opt-out: the pre-T107 whole-page await.
 		if (options.render === 'blocking') {
@@ -770,6 +803,7 @@ function routedPageArtifact(
 	fragment?: FragmentBridge,
 	linkBridgePaths?: readonly [string, string],
 	swapModules?: SwapModulesAtPress,
+	routeScriptApart?: (script: string) => void,
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -787,7 +821,11 @@ function routedPageArtifact(
 			// async work); interpolating the un-awaited Promise served 500s.
 			const output = await renderSsr(renderProps ?? pageProps, renderContext);
 			if (!output) return { html: '' };
-			const routeScript = output.state || output.view ? renderRouteScript(route) : '';
+			let routeScript = output.state || output.view ? renderRouteScript(route) : '';
+			if (routeScriptApart) {
+				routeScriptApart(routeScript);
+				routeScript = '';
+			}
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
 			// '#/' deep-link hash is actually present. No eager imports, no modes.

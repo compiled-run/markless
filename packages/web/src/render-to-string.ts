@@ -17,10 +17,12 @@ import {
 	type ProtocolStorageLookup,
 } from '../../serializer/src/payload-script-texts.ts';
 import {
+	deserializeGraphValue,
 	encodeProtocolPayloadLists,
 	renderPayloadScripts,
 	serializeGraphValue,
 	setDataField,
+	type SerializedGraphPayload,
 } from '@markless/serializer';
 import {
 	type ProtocolArmRecordSet,
@@ -65,9 +67,14 @@ import {
 } from './inline/resumer.ts';
 import { createInlineDeferTriggerSource, inlineDeferSource } from './inline/defer.ts';
 import { prepareSsrResumeRecords } from './prerender/records.ts';
-import { CONTAINER_ATTRIBUTE, RESUME_MODULE_ATTRIBUTE } from './fns/container-region.ts';
+import {
+	CONTAINER_ATTRIBUTE,
+	PROTOCOL_CONTAINER_START_COMMENT,
+	RESUME_MODULE_ATTRIBUTE,
+} from './fns/container-region.ts';
 import {
 	hasLiveSharedDefinitions,
+	MARKLESS_SHARED_INSTANCE_VALUES_KEY,
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	PROTOCOL_SHARED_INSTANCES_VERSION,
 } from '../../serializer/src/protocol-shared-instances.ts';
@@ -163,6 +170,8 @@ export type RenderToStringOptions = {
 	readonly armEmission?: string;
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
+	/** Values of shared() state by graph node id, which the page renders from instead of its own initial values. */
+	readonly sharedValues?: ReadonlyMap<string, unknown>;
 };
 
 export type ModulePreloadInput =
@@ -195,7 +204,10 @@ export async function renderToStringParts(
 ): Promise<SsrContainerParts> {
 	// Start every value the page reaches before waiting on any, so separate blocks load side by side.
 	const runs = new Map<string, { readonly promise?: Promise<unknown> }>();
-	const storage = storageRenderContext(options.cookie);
+	const storage = {
+		...storageRenderContext(options.cookie),
+		...(options.sharedValues && { [MARKLESS_SHARED_INSTANCE_VALUES_KEY]: new Map(options.sharedValues) }),
+	};
 	const discovered = await renderSsrOutput(component, options.props, {
 		...storage,
 		streaming: { runs, prestart: true },
@@ -245,7 +257,7 @@ export async function assembleSsrContainer(
 }
 
 /** An assembled page: what precedes its container, and the container's markup and scripts in served order. */
-export type SsrContainerParts = {
+export type SsrContainerMarkup = {
 	readonly head: string;
 	readonly containerId?: string;
 	readonly html: string;
@@ -256,9 +268,29 @@ export type SsrContainerParts = {
 	readonly locators: ProtocolViewPayload['locators'];
 };
 
+export type SsrContainerParts = SsrContainerMarkup & {
+	/** The values of the page's shared() state that is not subtree-scoped, by graph node id, as this request rendered them. */
+	readonly sharedValues: () => ReadonlyMap<string, unknown>;
+};
+
 /** The container element holding a page's parts, as the page serves it. */
-export function ssrContainerHtml(parts: SsrContainerParts): string {
+export function ssrContainerHtml(parts: SsrContainerMarkup): string {
 	return renderContainer(parts.containerId, [parts.html, ...parts.data, ...parts.run], parts.locators);
+}
+
+/**
+ * The container of a page that joins other apps into its markup: its route and data scripts come first, so a
+ * lookup from this container finds its own before an embedded app's, and the page starts after them.
+ */
+export function ssrJoinedContainerHtml(
+	parts: SsrContainerMarkup,
+	lead: ReadonlyArray<string>,
+	markup: string,
+): string {
+	const paths = servedLocatorPaths([parts.html, ...parts.run].join(''), parts.locators);
+	const id = parts.containerId ? `="${escapeAttribute(parts.containerId)}"` : '';
+	const located = paths ? ` ${PROTOCOL_LOCATOR_PATHS_ATTRIBUTE}="${paths}"` : '';
+	return `${CONTAINER_OPEN}${id}${located}>${[...lead, ...parts.data].join('')}<!--${PROTOCOL_CONTAINER_START_COMMENT}-->${markup}${parts.run.join('')}${CONTAINER_CLOSE}`;
 }
 
 async function assembleSsrContainerParts(
@@ -468,7 +500,30 @@ async function assembleSsrContainerParts(
 		]),
 		run: present([resumerScript]),
 		locators: resumerScript ? servedView.locators : [],
+		sharedValues: () => servedSharedValues(output.state),
 	};
+}
+
+function servedSharedValues(state: ProtocolStatePayload | undefined): ReadonlyMap<string, unknown> {
+	const ids = new Set(
+		(state?.sharedDefinitions ?? []).flatMap((definition) =>
+			definition.scope === 'subtree' ? [] : definition.graphNodeIds,
+		),
+	);
+	return new Map(
+		(state?.cells ?? []).flatMap((cell) =>
+			ids.has(cell.graphNodeId)
+				? [
+						[
+							cell.graphNodeId,
+							cell.directValue !== undefined || cell.value === undefined
+								? cell.directValue
+								: deserializeGraphValue(cell.value as SerializedGraphPayload),
+						] as const,
+					]
+				: [],
+		),
+	);
 }
 
 // Internal prerender assembly deliberately omits state/view scripts. The

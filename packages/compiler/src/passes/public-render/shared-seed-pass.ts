@@ -6,6 +6,7 @@ import {
 } from '../semantic-graph/collect-shared.ts';
 import { projectionTextContent } from './projection-text.ts';
 import { MARKLESS_WIDGET_INSTANCE_KEY } from './residue-reader.ts';
+import { MARKLESS_SHARED_INSTANCE_VALUES_KEY } from '@markless/serializer';
 
 /** The prop a projection is written as, whichever way the consumer spells it. */
 export const PROJECTION_PROP_NAME = 'children' as const;
@@ -795,8 +796,6 @@ export function sharedSeedMarkerLine(
 		: null;
 }
 
-/** The render-context field carrying the request's seeded values of shared instances that are not subtree-scoped. */
-export const MARKLESS_SHARED_INSTANCE_VALUES_KEY = 'marklessSharedInstanceValues';
 
 /** The request's seeded-values map, opened on this body's render context when no enclosing body opened it. */
 export function sharedInstanceValuesMapSource(): string {
