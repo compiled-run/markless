@@ -609,10 +609,8 @@ test('a callback in a child a plain @for renders reads its row as data, not as a
 				import { SwitchRoot } from './Readout.tsrx';
 				import Unseen from './Unseen.tsrx';
 				const SECTIONS = [{ title: 'a' }, { title: 'b' }];
-				const opened = shared(() => state({ titles: [] as string[] }));
 				function Row({ section, page }: { section: { title: string }; page: string }) @{
-					const store = opened();
-					<SwitchRoot onToggle={(on) => (store.titles = on ? [section.title] : [])}>{page}</SwitchRoot>
+					<SwitchRoot onToggle={(on) => console.info(on ? section.title : '')}>{page}</SwitchRoot>
 				}
 				export default function Nav({ page }: { page: string }) @{
 					<nav>

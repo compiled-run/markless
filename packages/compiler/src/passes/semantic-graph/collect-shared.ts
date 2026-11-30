@@ -41,7 +41,7 @@ import {
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding } from './collect-state.ts';
+import { collectComputedBinding, collectVariableDeclaration } from './collect-state.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -1232,6 +1232,7 @@ export function collectSharedFactoryGraph(
 		const previousSharedDefinitionId = state.currentSharedDefinitionId;
 		state.currentSharedDefinitionId = definition.id;
 		walk(body, state);
+		const unnamed = collectUnnamedStateReturn(declaration.factory, definition.id, state);
 		// An inline `computed()` in the returned literal declares a factory-scoped
 		// node, so the definition stays current through return collection too.
 		const returnProperties = collectSharedReturnProperties({
@@ -1242,8 +1243,13 @@ export function collectSharedFactoryGraph(
 		state.currentSharedDefinitionId = previousSharedDefinitionId;
 		reportUnnamedSharedReturn({ factory: declaration.factory, definition, state });
 		reportUnresolvedSharedSeeds({ factory: declaration.factory, definition, state });
+		if (unnamed?.kind === 'fields') returnProperties.push(...unnamed.properties);
 		const collection =
-			returnProperties.length === 0 ? wholeCollectionReturn(declaration.factory, definition.id, state) : null;
+			unnamed?.kind === 'node'
+				? unnamed.graphNodeId
+				: returnProperties.length === 0
+					? wholeCollectionReturn(declaration.factory, definition.id, state)
+					: null;
 		if (returnProperties.length === 0 && !collection) continue;
 
 		const index = state.graph.sharedDefinitions.findIndex((item) => item.id === definition.id);
@@ -1263,6 +1269,72 @@ export function collectSharedFactoryGraph(
 			...(instanceGraphNodeId ? { instanceGraphNodeId } : {}),
 		};
 	}
+}
+
+/**
+ * `shared(() => state(...))`: the one returned state() is collected as a factory
+ * local of its own, so it is a graph node like a named one. Its fields are the
+ * definition's fields, or the node is the instance when it holds a list or Set.
+ */
+function collectUnnamedStateReturn(
+	factory: AnyNode | undefined,
+	definitionId: string,
+	state: WalkState,
+):
+	| { readonly kind: 'fields'; readonly properties: ReadonlyArray<SemanticSharedReturnProperty> }
+	| { readonly kind: 'node'; readonly graphNodeId: string }
+	| null {
+	const returned = loneStateReturn(factory, state);
+	if (!returned || typeof returned.end !== 'number') return null;
+	const taken = graphBindingMap(state.graph, definitionId);
+	let name = 'value';
+	for (let index = 2; taken.has(name); index += 1) name = `value${index}`;
+	// The name is the compiler's own: it sits where no authored identifier does.
+	collectVariableDeclaration(
+		{
+			type: 'VariableDeclaration',
+			kind: 'const',
+			start: returned.start,
+			end: returned.end,
+			declarations: [
+				{
+					type: 'VariableDeclarator',
+					start: returned.start,
+					end: returned.end,
+					id: { type: 'Identifier', name, start: returned.end, end: returned.end },
+					init: returned,
+				},
+			],
+		} as AnyNode,
+		state,
+	);
+	const binding = state.graph.graphBindings.find(
+		(item) => item.id === `${definitionId}/state:${name}`,
+	);
+	if (binding?.kind !== 'state') return null;
+	const initial = binding.initialValue;
+	const fields =
+		binding.valueKind === 'object' &&
+		!binding.classInstances?.length &&
+		binding.initialValueKnown === true &&
+		typeof initial === 'object' &&
+		initial !== null &&
+		!Array.isArray(initial)
+			? Object.keys(initial)
+			: null;
+	// A dictionary that starts empty has no fields to name, so the node is the instance.
+	if (!fields?.length) return { kind: 'node', graphNodeId: binding.id };
+	return {
+		kind: 'fields',
+		properties: fields.map((field) => ({
+			kind: 'graph',
+			name: field,
+			source: expressionSource(returned, state.source),
+			graphNodeId: binding.id,
+			path: [field],
+			sourceSpan: sourceSpan(returned, state.filename),
+		})),
+	};
 }
 
 // `return trophies` where that state holds a list, a Set or another value with no fields to name: the instance is the node.
@@ -1989,8 +2061,12 @@ function reportUnnamedSharedReturn(input: {
 	readonly definition: SemanticSharedDefinition;
 	readonly state: WalkState;
 }): void {
-	for (const returned of sharedReturnExpressions(input.factory)) {
+	const returns = sharedReturnExpressions(input.factory);
+	const lone = loneStateReturn(input.factory, input.state);
+	for (const returned of returns) {
 		const apiName = getFrameworkApiForCall(returned, input.state.frameworkApiImports);
+		// A lone returned state() is the definition's value, named for it.
+		if (returned === lone) continue;
 		if (apiName !== 'state' && apiName !== 'computed') continue;
 
 		input.state.graph.diagnostics.push(
@@ -2107,6 +2183,21 @@ function unbindableSeedName(value: AnyNode, bindable: ReadonlySet<string>): stri
 	visit(value);
 
 	return free;
+}
+
+// The factory's one returned state(), when every call returns it: a return under a branch or loop does not.
+function loneStateReturn(factory: AnyNode | undefined, state: WalkState): AnyNode | null {
+	const returns = sharedReturnExpressions(factory);
+	const returned = returns[0];
+	if (returns.length !== 1 || !returned) return null;
+	if (getFrameworkApiForCall(returned, state.frameworkApiImports) !== 'state') return null;
+	const body = factory?.body as AnyNode | undefined;
+	if (body?.type !== 'BlockStatement') return returned;
+	return asNodes(body.body).some(
+		(statement) => statement.type === 'ReturnStatement' && statement.argument === returned,
+	)
+		? returned
+		: null;
 }
 
 function sharedReturnExpressions(factory: AnyNode | undefined): AnyNode[] {

@@ -993,6 +993,12 @@ inside one `.tsrx` module:
   would go stale. A default
   on destructured state (`const { title = 'Untitled' } = menu`) is refused with
   the same code when the graph is built.
+- **A factory may return `state()` directly.** `shared(() => state<string[]>([]))`
+  and `shared(() => state({ name: '' }))` need no named local: the returned
+  `state()` becomes the definition's value, a node named `value`. Its fields
+  are the definition's fields, or, for a list or `Set`, the node is the
+  instance. Returning `computed()` directly is still refused
+  (`MARKLESS_SHARED_RETURN_UNNAMED`), since a derived value needs named inputs.
 - **A whole list or `Set` is the instance.** A factory that returns one
   `state()` whose value is a list, a `Set` or another value with no fields
   (`const trophies = state<string[]>([]); return trophies;`) makes the
