@@ -84,6 +84,8 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 			let problem: String? =
 				if a.values.count != values.count || !a.values.allSatisfy({ key, v in values[key].map { $0.strictlyEquals(v) } ?? false }) {
 					"values \(a.values) != \(values)"
+				} else if got.values(of: k).count != values.count || !got.values(of: k).allSatisfy({ key, v in values[key].map { $0.strictlyEquals(v) } ?? false }) {
+					"values without composing \(got.values(of: k)) != \(values)"
 				} else if a.canvas != color(e["canvas"]) || a.body != color(e["bodyBackground"]) {
 					"root paint \(String(describing: a.canvas))/\(String(describing: a.body))"
 				} else if nodes != wantNodes[k] {

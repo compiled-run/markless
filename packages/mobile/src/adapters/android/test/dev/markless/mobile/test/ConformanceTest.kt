@@ -495,6 +495,7 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 			val names = entries[k].getValue("names").obj("names").mapValues { it.value.str("name") }
 			val problem = when {
 				a.values != w.values -> "values ${a.values} != ${w.values}"
+				got.values(k) != w.values -> "values without composing ${got.values(k)} != ${w.values}"
 				a.canvas != w.canvas || a.body != w.body -> "root paint ${a.canvas}/${a.body} != ${w.canvas}/${w.body}"
 				nodes != w.nodes -> "nodes ${nodes.zip(w.nodes).firstOrNull { (x, y) -> x != y } ?: (nodes.size to w.nodes.size)}"
 				parts != wantParts -> "plan entries differ"

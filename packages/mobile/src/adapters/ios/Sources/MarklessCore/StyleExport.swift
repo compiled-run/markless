@@ -505,6 +505,13 @@ public struct StyleExport: Sendable {
 	public var groupedPlan: GroupedPlan?
 	/// Only for a factored page: every node its tables hold, of which its entries are composed.
 	public var groupNodes: [StyleNode] = []
+	/// Only for a factored page: an entry's state values, read without composing its nodes.
+	var groupedValues: (@Sendable (Int) -> [String: NativeValue])?
+
+	/// An entry's state values; a factored page's come from its combination, so its nodes are not composed for them.
+	public func values(of entry: Int) -> [String: NativeValue] {
+		groupedValues?(entry) ?? assignments[entry].values
+	}
 
 	/// The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it.
 	public func assignmentOf(entry: Int) -> Int {
@@ -520,9 +527,9 @@ public struct StyleExport: Sendable {
 	/// `entry` and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown.
 	public func bandTwins(of entry: Int) -> Set<Int> {
 		guard assignments.indices.contains(entry) else { return [entry] }
-		let values = assignments[entry].values
+		let values = values(of: entry)
 		return Set(next.indices.filter { k in
-			assignments[k].values.allSatisfy { key, value in
+			self.values(of: k).allSatisfy { key, value in
 				key == StyleBands.state || values[key].map { $0.strictlyEquals(value) } ?? false
 			}
 		}).union([entry])
@@ -1145,8 +1152,13 @@ public struct StyleExport: Sendable {
 			let st = flatEntries[entry].states ?? Array(repeating: -1, count: tableCount)
 			return tuple.indices.map { planOf($0, tuple[$0], st[$0]) }
 		}
-		for entry in flatEntries.indices where parts(entry).contains(where: { !planEntries.indices.contains($0) }) {
-			throw PayloadError(path: at + ".plan", reason: "entry \(entry) is laid out from a plan entry the plan does not have")
+		// Every entry's part of every table checked without an array per entry: a page can have millions of entries.
+		for entry in flatEntries.indices {
+			let (a, st) = flatEntries[entry]
+			let tuple = tuples[a]
+			for k in tuple.indices where !planEntries.indices.contains(planOf(k, tuple[k], st?[k] ?? -1)) {
+				throw PayloadError(path: at + ".plan", reason: "entry \(entry) is laid out from a plan entry the plan does not have")
+			}
 		}
 		let valuesOf = LazyList(count: tuples.count) { (a: Int) -> [String: NativeValue] in
 			var values = entries[0][tuples[a][0]].assignment.values
@@ -1189,6 +1201,7 @@ public struct StyleExport: Sendable {
 		style.planNames = planNames
 		style.inlineBoxes = inline
 		style.groupNodes = entries.flatMap { $0.flatMap(\.assignment.nodes) } + interactions.flatMap { $0?.pool.flatMap(\.nodes) ?? [] }
+		style.groupedValues = { entry in valuesOf[flatEntries[entry].combination] }
 		// The animator's tables run over the combinations, each laid out from its tables' entries in the whole plan.
 		if t.has("anim") {
 			style.anim = try t["anim"].value.jsonText

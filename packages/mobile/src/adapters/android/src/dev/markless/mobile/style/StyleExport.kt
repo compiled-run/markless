@@ -366,16 +366,22 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	val interaction: List<InteractionLevel> = emptyList(),
 	/** Per assignment: the export ids of the inline boxes in the plan's layout tree, whose texts and boxes the export parents to their block container. */
 	val inlineBoxes: List<Set<String>> = emptyList(),
+	/** Only for a factored page: an entry's state values, read without composing its nodes. */
+	val groupedValues: ((Int) -> Map<String, JsValue>)? = null,
 ) {
+
+	/** An entry's state values; a factored page's come from its combination, so its nodes are not composed for them. */
+	fun values(entry: Int): Map<String, JsValue> = groupedValues?.invoke(entry) ?: assignments[entry].values
 
 	/** The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it. */
 	fun assignmentOf(entry: Int): Int = interaction.indexOfFirst { entry in it.entries }.takeIf { it >= 0 } ?: entry
 
 	/** [entry] and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown. */
 	fun bandTwins(entry: Int): Set<Int> {
-		val values = assignments.getOrNull(entry)?.values ?: return setOf(entry)
+		if (entry !in assignments.indices) return setOf(entry)
+		val values = values(entry)
 		return next.indices.filter { k ->
-			assignments[k].values.all { (key, value) -> key == BAND_KEY || values[key]?.let { Js.strictEquals(it, value) } == true }
+			values(k).all { (key, value) -> key == BAND_KEY || values[key]?.let { Js.strictEquals(it, value) } == true }
 		}.toSet() + entry
 	}
 
@@ -402,12 +408,15 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			when {
 				s == bandState -> JsValue.Num(band(dark).toDouble())
 				// A state of each row styles only the rows, which take their own; the page keeps the template's.
-				st.key in rowStates -> assignments[initial].values[st.key] ?: st.domain[0]
+				st.key in rowStates -> values(initial)[st.key] ?: st.domain[0]
 				else -> cellOf(st, cells + branches).let { c -> if (c in branches) arm(c) ?: st.domain[0] else value(c) }
 			}
 		}
 		if (everyCell) for (c in cells) stateFor(c)
-		fun matches(a: Int) = states.withIndex().all { (s, st) -> assignments[a].values[st.key]?.let { Js.strictEquals(it, wanted[s]) } == true }
+		fun matches(a: Int): Boolean {
+			val values = values(a)
+			return states.withIndex().all { (s, st) -> values[st.key]?.let { Js.strictEquals(it, wanted[s]) } == true }
+		}
 		if (matches(initial)) return initial
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
 		return next.indices.firstOrNull(::matches) ?: throw MarklessDecodeError("no style assignment matches the values ${states.map { it.key }.zip(wanted)}")
@@ -1084,7 +1093,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			}
 			val animGroups = anim?.let { Json.Obj(LinkedHashMap(planJson)).text() to product.field("assignments", at).text() }
 			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided,
-				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned, boxOwner), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline)
+				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned, boxOwner), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline,
+				groupedValues = { entry -> valuesOf[flat[entry].first] })
 		}
 
 		private fun bands(v: Json, what: String): Bands {

@@ -302,14 +302,17 @@ extension StyleExport {
 		let dpr = self.dpr
 		let current = try stateCells.enumerated().map { index, cell in
 			// The page keeps the template's value for a state of each row.
-			if rowStates.contains(cell) { return assignments[initial].values[cell] ?? states[index].domain[0] }
+			if rowStates.contains(cell) { return values(of: initial)[cell] ?? states[index].domain[0] }
 			// A branch no arm around it shows keeps a value no box reads: its first.
 			if branches.contains(cell) { return try arm(cell) ?? states[index].domain[0] }
 			guard cell == StyleBands.state else { return try value(cell) }
 			guard let bands else { throw styleError("\(cell) is a state, but there are no bands") }
 			return NativeValue.number(Double(try bands.band(dark: dark, widthPx: viewport.width * dpr, heightPx: viewport.height * dpr, scale: dpr)))
 		}
-		let matches = { (index: Int) in zip(self.states, current).allSatisfy { state, value in self.assignments[index].values[state.key].map { $0.strictlyEquals(value) } ?? false } }
+		let matches = { (index: Int) in
+			let values = self.values(of: index)
+			return zip(self.states, current).allSatisfy { state, value in values[state.key].map { $0.strictlyEquals(value) } ?? false }
+		}
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
 		guard let start = matches(initial) ? initial : next.indices.first(where: matches) else {
 			throw styleError("no assignment of the style export matches the cells' values \(current.map(\.jsonText))")
