@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { FAMILY_ANCHORS, PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { readSliderTranscript } from './slider-transcript.ts';
 
 nvdaTest('NVDA conveys the slider thumb, its value, a range slider\'s two same-named thumbs, and the value each arrow step moves it to', async ({

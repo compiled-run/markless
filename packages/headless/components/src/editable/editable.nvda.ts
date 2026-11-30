@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { FAMILY_ANCHORS, PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { readEditableTranscript } from './editable-transcript.ts';
 
 nvdaTest('NVDA hears the value on the preview and follows the session into the field', async ({

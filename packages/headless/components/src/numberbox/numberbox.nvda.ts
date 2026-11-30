@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { NUMBERBOX_ANCHOR, readNumberboxTranscript } from './numberbox-transcript.ts';
 
 nvdaTest(

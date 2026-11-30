@@ -1,4 +1,4 @@
-import type { NVDAPlaywright } from '@guidepup/playwright';
+import { nvdaTest as guidepupNvdaTest, type NVDAPlaywright } from '@guidepup/playwright';
 import type { Page } from '@playwright/test';
 import type { ScreenReaderDriver } from './driver.ts';
 import { realDriver, startAtFragment } from './page-driver.ts';
@@ -9,9 +9,6 @@ type Mode = 'browse' | 'focus';
 // NVDA's own reply to its browse/focus toggle (NVDA+Space).
 const MODE_WORDS: Record<Mode, string> = { browse: 'browse mode', focus: 'focus mode' };
 const OTHER: Record<Mode, Mode> = { browse: 'focus', focus: 'browse' };
-
-// NVDA's reply to its screen layout toggle (NVDA+V) when layout is off.
-const SCREEN_LAYOUT_OFF = 'screen layout off';
 
 // Keys NVDA passes to the page in either mode, so they never need a mode of their own.
 const PASSED_IN_EITHER_MODE = new Set(['Escape', 'Tab']);
@@ -109,24 +106,25 @@ export function nvdaDriver(nvda: NVDAPlaywright): ScreenReaderDriver {
 }
 
 /**
- * Enter the page with NVDA, one object per line, at the section the page's URL
- * fragment names, and hand back the driver.
+ * The guidepup NVDA test, with NVDA set up the way these transcripts read.
  *
- * NVDA's default screen layout reads every control that sits on one visual line
- * as one phrase ("toggle button, pressed, Left, toggle button, not pressed,
- * Center"), so a state word from one item could answer for its neighbour.
- * Turning screen layout off (NVDA+V) puts each control on its own line, the
- * item-by-item reading the other lanes have.
+ * Screen layout off: NVDA's default reads every control on one visual line as
+ * one phrase ("toggle button, pressed, Left, toggle button, not pressed,
+ * Center"), so a state word from one item could answer for its neighbour; off,
+ * each control is its own line, the item-by-item reading the other lanes have.
+ * Mode changes spoken rather than beeped, so the driver can hear which mode it is in.
  */
+export const nvdaTest = guidepupNvdaTest.extend({
+	nvdaStartOptions: {
+		capture: 'initial',
+		settings: { virtualBuffers: { useScreenLayout: false, passThroughAudioIndication: false } },
+	},
+});
+
+/** Enter the page with NVDA at the section the page's URL fragment names, and hand back the driver. */
 export async function nvdaAtSection(nvda: NVDAPlaywright, page: Page): Promise<ScreenReaderDriver> {
 	// The cursor starts wherever the browser chrome left it, so the walk would otherwise cover the app window's toolbar.
 	await nvda.navigateToWebContent();
-	for (let toggle = 0; ; toggle++) {
-		await nvda.perform(nvda.keyboardCommands.useScreenLayout);
-		const said = (await nvda.lastSpokenPhrase()).toLowerCase();
-		if (said.includes(SCREEN_LAYOUT_OFF)) break;
-		if (toggle === 1) throw new Error(`NVDA answered its screen layout toggle with "${said}" twice.`);
-	}
 	await startAtFragment(page);
 	const driver = nvdaDriver(nvda);
 	// The focus puts the caret inside the section without NVDA naming the groups around it; reading in from the line before does.

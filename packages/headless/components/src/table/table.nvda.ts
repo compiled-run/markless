@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { readTableTranscript, TABLE_ANCHOR } from './table-transcript.ts';
 
 nvdaTest('NVDA conveys the grid, the row a header cell names, and the picked state a row carries', async ({

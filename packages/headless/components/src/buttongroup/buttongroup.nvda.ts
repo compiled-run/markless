@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { readButtonGroupTranscript, BUTTONGROUP_ANCHOR } from './buttongroup-transcript.ts';
 
 nvdaTest('NVDA conveys the group, every toggle button, and an arrow that presses nothing', async ({

@@ -1,6 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { nvdaAtSection } from '../../test-support/nvda-driver.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { readTokenBoxTranscript, TOKENBOX_ANCHOR } from './tokenbox-transcript.ts';
 
 nvdaTest('NVDA speaks a token as text inside the one textbox', async ({ page, nvda }) => {
