@@ -1,7 +1,11 @@
 import type { SsrContainerParts } from '@markless/web/render-to-string';
 
-/** A request carrying this header is answered with the page as parts, for a page that joins this app into its own. */
+/** A POST carrying this header is answered with the page as parts, for a page that joins this app into its own. */
 export const PAGE_PARTS_HEADER = 'x-markless-page-parts';
+
+// Only a POST: no cache that keys on the URL alone ever answers it with the page's html.
+export const isPagePartsRequest = (request: Request): boolean =>
+	request.method === 'POST' && request.headers.has(PAGE_PARTS_HEADER);
 
 /** A page of one app, as the parts another app's page needs to show it in place. */
 export type PageParts = SsrContainerParts & {
