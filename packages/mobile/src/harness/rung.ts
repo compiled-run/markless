@@ -14,7 +14,7 @@ import { availableParallelism } from 'node:os';
 import type { NativeScriptEngine } from '@markless/compiler/native';
 import { pathToFileURL } from 'node:url';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { APP_SERVER_PORT, type LadderRung } from '../../proofs/ladder.ts';
+import { APP_SERVER_PORT, readsTestLabels, type LadderRung } from '../../proofs/ladder.ts';
 import {
 	appStyleFonts,
 	nativeAppStyle,
@@ -44,6 +44,7 @@ import {
 	PROOF_PLATFORMS,
 	PROOF_STYLE_PATH,
 	PROOF_STYLE_ROUTES_FOLDER,
+	PROOF_TEST_LABELS_PATH,
 	type ProofPlatform,
 } from './proof-app.ts';
 
@@ -56,6 +57,7 @@ export type ProofRung = {
 	readonly flowPath: string;
 	readonly flow: string;
 	readonly expected: LadderRung;
+	readonly app: AppConfig;
 	/** Each phone's own build: a `platform` check keeps a different arm on each. */
 	readonly assets: Readonly<Record<ProofPlatform, ProofAssets>>;
 	/** The Info.plist and AndroidManifest.xml entries the build derived from the device features the rung uses. */
@@ -66,20 +68,19 @@ export type ProofRung = {
 const APP_CONFIG = 'app.json';
 
 /** The config of the app a rung folder is (its own app.json) or belongs to (one beside it); empty when the app has none. */
-export function readAppConfig(rungDir: string): {
-	readonly device?: DeviceAppConfig;
-	readonly origin?: string;
-} {
+export function readAppConfig(rungDir: string): AppConfig {
 	const file = [join(rungDir, APP_CONFIG), join(dirname(rungDir), APP_CONFIG)].find((path) =>
 		existsSync(path),
 	);
-	return file
-		? (JSON.parse(readFileSync(file, 'utf8')) as {
-				readonly device?: DeviceAppConfig;
-				readonly origin?: string;
-			})
-		: {};
+	return file ? (JSON.parse(readFileSync(file, 'utf8')) as AppConfig) : {};
 }
+
+export type AppConfig = {
+	readonly device?: DeviceAppConfig;
+	readonly origin?: string;
+	/** `false` for an app that draws its own header: the phones show no system navigation bar, as the web shows none. */
+	readonly navigationBar?: boolean;
+};
 
 const COMPONENT_FILE = 'App.tsrx';
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..');
@@ -193,6 +194,7 @@ export function compileRungApp(
 		/** Keep the pages that build when others refuse (a rung's `refusedPages`). */
 		readonly partial?: boolean;
 		readonly origin?: string;
+		readonly navigationBar?: boolean;
 		readonly scriptEngine?: NativeScriptEngine;
 	} = {},
 ) {
@@ -562,6 +564,9 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 				...(appConfig.device ? { device: appConfig.device } : {}),
 				...(expected.refusedPages ? { partial: true } : {}),
 				...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
+				...(appConfig.navigationBar !== undefined
+					? { navigationBar: appConfig.navigationBar }
+					: {}),
 			});
 			if (!build.payload) {
 				const lines = build.diagnostics.map(
@@ -601,12 +606,16 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 	} else {
 		throw new Error(`${name}: ${COMPONENT_FILE} is missing`);
 	}
+	if (readsTestLabels(expected))
+		for (const platform of PROOF_PLATFORMS)
+			assets[platform].push([PROOF_TEST_LABELS_PATH, new TextEncoder().encode('1')]);
 	return {
 		name,
 		dir,
 		flowPath,
 		flow: readFileSync(flowPath, 'utf8'),
 		expected,
+		app: appConfig,
 		assets: { ios: new Map(assets.ios), android: new Map(assets.android) },
 		manifest,
 	};

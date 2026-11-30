@@ -9,7 +9,6 @@ name: notes
 - launchApp
 - assertVisible: No notes yet
 - assertVisible: Write your first note
-- assertVisible: All notes
 - tapOn: Write your first note
 - assertNotVisible: No notes yet
 - assertVisible: Title
@@ -30,32 +29,16 @@ name: notes
 - assertVisible: Groceries
 - assertVisible: Edit
 - assertNotVisible: Save note
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: BackButton
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - pressKey: back
+- &a1
+  swipe:
+    start: 1%, 50%
+    end: 85%, 50%
+    duration: 400
 - assertVisible: Save note
 - assertNotVisible: Edit
 - assertVisible: Save note
 - assertNotVisible: Edit
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: BackButton
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - pressKey: back
+- *a1
 - assertNotVisible: Save note
 - assertVisible: All notes
 - assertVisible: ^Groceries.*
@@ -63,17 +46,7 @@ name: notes
 - tapOn: ^Groceries.*
 - assertVisible: Edit
 - assertNotVisible: Search notes
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: BackButton
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - pressKey: back
+- *a1
 - assertNotVisible: Edit
 - assertVisible: All notes
 - assertVisible: ^Groceries.*

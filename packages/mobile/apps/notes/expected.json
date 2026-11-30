@@ -44,14 +44,14 @@
 		},
 		{
 			"do": {
-				"back": "button"
+				"back": "gesture"
 			},
 			"visible": ["Save note"],
 			"absent": ["Edit"]
 		},
 		{
 			"do": {
-				"back": "button"
+				"back": "gesture"
 			},
 			"visible": [
 				"All notes",
@@ -72,7 +72,7 @@
 		},
 		{
 			"do": {
-				"back": "button"
+				"back": "gesture"
 			},
 			"visible": [
 				"All notes",

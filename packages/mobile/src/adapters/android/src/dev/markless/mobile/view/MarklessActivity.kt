@@ -184,6 +184,7 @@ abstract class MarklessActivity : Activity() {
 		isApp = true
 		setTheme(APP_THEME)
 		super.onCreate(savedInstanceState)
+		if (!app.navigationBar) actionBar?.hide()
 		followAppearance(resources.configuration)
 		val path = route() ?: "/"
 		val stack = app.backStack(path)

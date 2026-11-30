@@ -180,7 +180,9 @@ async function main(argv: string[]): Promise<number> {
 	const hosts = hostSources(values.host, platforms, values['ios-host'], values['android-host']);
 	const rungs: ProofRung[] = [];
 	for (const dir of positionals) rungs.push(await loadRung(resolve(dir)));
-	const flows = rungs.map((rung) => instrumentFlow(rung.flow, rung.expected, rung.flowPath));
+	const flows = rungs.map((rung) =>
+		instrumentFlow(rung.flow, rung.expected, rung.flowPath, rung.app),
+	);
 	const tools = runs('android') ? await androidTools() : undefined;
 	const shells = join(harnessDir, 'shells');
 

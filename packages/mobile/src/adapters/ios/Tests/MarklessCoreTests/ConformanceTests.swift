@@ -230,6 +230,15 @@ func reproducesConformanceVector(file: URL) throws {
 	}
 }
 
+/// An app that draws its own header says `navigationBar: false`, and only false: no navigation bar, as the web shows none.
+@Test func appNavigationBar() throws {
+	let page = #"{"version":"markless.native-view/0","component":"C","route":{"pattern":"/","params":[]},"cells":[],"nodes":[{"kind":"element","id":"h0","element":"div","parent":null}],"events":[],"handlers":[]}"#
+	let app = { (field: String) in Data(#"{"version":"markless.native-app/0",\#(field)"routes":[{"pattern":"/","params":[],"page":\#(page)}]}"#.utf8) }
+	#expect(try NativeAppPayload.decode(app("")).navigationBar)
+	#expect(try !NativeAppPayload.decode(app(#""navigationBar":false,"#)).navigationBar)
+	#expect(throws: PayloadError.self) { try NativeAppPayload.decode(app(#""navigationBar":true,"#)) }
+}
+
 /// A page whose handlers are all data never starts the engine; a script page starts the app's one engine on first use.
 @Test func engineStartsOnFirstScriptUseOnly() throws {
 	let file = conformanceDirectory.appendingPathComponent("script-app.json")
