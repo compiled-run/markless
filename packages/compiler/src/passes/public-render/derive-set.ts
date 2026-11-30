@@ -89,7 +89,7 @@ function authoredHandlerReads(
 export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const moduleConstants = moduleConstantComputedGraphNodeIds(input);
 	return new Set(
-		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input)].filter(
+		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input), ...asyncKeyComputedGraphNodeIds(input)].filter(
 			(id) => !moduleConstants.has(id),
 		),
 	);
@@ -101,7 +101,9 @@ export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): Readonly
  */
 export function servedIfDurableGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const required = new Set(requiredResumeReads(input));
-	return new Set(keyedCollectionGraphNodeIds(input).filter((id) => !required.has(id)));
+	return new Set(
+		[...keyedCollectionGraphNodeIds(input), ...asyncKeyComputedGraphNodeIds(input)].filter((id) => !required.has(id)),
+	);
 }
 
 /**
@@ -170,7 +172,6 @@ function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<stri
 		...input.symbolResolver.symbols.flatMap(authoredHandlerReads),
 		...flippedArmReadGraphNodeIds(input),
 		...rowSlotReadGraphNodeIds(input),
-		...asyncKeyComputedGraphNodeIds(input),
 		// A lifted collection's derive can read a constant prop no browser graph holds.
 		...keyedCollectionGraphNodeIds(input).filter((id) =>
 			id.startsWith(TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX),
@@ -178,19 +179,20 @@ function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<stri
 	];
 }
 
-// The sync computeds a served async value's key reads: with their served values the browser knows that key, so an equal re-derive asks nothing again.
+// The sync computeds a served async value's key reads directly: served when durable, the browser knows that key, so an equal re-derive asks nothing again.
 function asyncKeyComputedGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
 	const computed = new Map(input.protocolState.computed.map((record) => [record.graphNodeId, record]));
-	const found = new Set<string>();
-	const visit = (graphNodeId: string): void => {
-		const record = computed.get(graphNodeId);
-		if (!record || record.async || found.has(graphNodeId)) return;
-		found.add(graphNodeId);
-		for (const dependency of record.dependencies ?? []) visit(dependency.graphNodeId);
-	};
-	for (const record of input.protocolState.computed)
-		if (record.async) for (const dependency of record.dependencies ?? []) visit(dependency.graphNodeId);
-	return [...found];
+	return [
+		...new Set(
+			input.protocolState.computed.flatMap((record) =>
+				record.async
+					? (record.dependencies ?? []).flatMap(({ graphNodeId }) =>
+							computed.get(graphNodeId)?.async === false ? [graphNodeId] : [],
+						)
+					: [],
+			),
+		),
+	];
 }
 
 function keyedCollectionGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
