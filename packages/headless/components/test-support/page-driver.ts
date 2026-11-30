@@ -20,6 +20,7 @@ export type RealDriverSpec = {
 	readonly keys: Keys;
 	/** Split one spoken phrase into the separate facts this reader announced. */
 	segments: (phrase: string) => string[];
+	spoken?: (text: string) => string;
 };
 
 /**
@@ -36,6 +37,7 @@ export function realDriver(reader: RealReader, spec: RealDriverSpec): ScreenRead
 		...(spec.roleStates ? { roleStates: spec.roleStates } : {}),
 		keys: spec.keys,
 		segments: spec.segments,
+		...(spec.spoken ? { spoken: spec.spoken } : {}),
 		start: async () => {},
 		stop: async () => {},
 		next: () => reader.next(),
@@ -93,6 +95,14 @@ export function nvdaSegments(phrase: string): string[] {
 		for (let end = start + 2; end <= parts.length; end++) facts.add(parts.slice(start, end).join(', '));
 	for (const part of parts) if (NVDA_BUTTON_ROLE_WORDS.has(part)) facts.add('button');
 	return [...facts];
+}
+
+/** NVDA's words for the symbols our pages print, observed on windows-latest: "notes dot md", "80 percent", "210 degrees". */
+export function nvdaSpoken(text: string): string {
+	return text
+		.replace(/(?<=\p{L})\.(?=\p{L})/gu, ' dot ')
+		.replace(/%/g, ' percent')
+		.replace(/°/g, ' degrees');
 }
 
 /**

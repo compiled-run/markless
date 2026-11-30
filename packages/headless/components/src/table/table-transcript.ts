@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { FAMILY_ANCHORS } from '../../../sr-app/preview-server.ts';
-import type { ScreenReaderDriver } from '../../test-support/driver.ts';
+import { spokenAs, type ScreenReaderDriver } from '../../test-support/driver.ts';
 import { GALLERY_WALK_LIMIT } from '../../test-support/gallery-walk.ts';
 
 /**
@@ -64,8 +64,8 @@ export async function readTableTranscript(sr: ScreenReaderDriver, page: Page) {
 
 	// The row header is what names a row for a reader, which is why it is a part
 	// rather than the consumer's own markup.
-	const named = await readForPhrase(sr, [FIRST], GALLERY_WALK_LIMIT);
-	expect(missing(named, [FIRST]), `${sr.name} announced "${named}"`).toEqual([]);
+	const named = await readForPhrase(sr, [spokenAs(sr, FIRST)], GALLERY_WALK_LIMIT);
+	expect(missing(named, [spokenAs(sr, FIRST)]), `${sr.name} announced "${named}"`).toEqual([]);
 
 	// Focus rather than the reading cursor: the space bar only picks a row once a
 	// cell of that row is the focused element.
@@ -77,12 +77,13 @@ export async function readTableTranscript(sr: ScreenReaderDriver, page: Page) {
 	await sr.press(sr.keys.space);
 	await expect(firstRow).toHaveAttribute('aria-selected', 'true', { timeout: CHANGE_TIMEOUT_MS });
 
-	const picked = await readForPhrase(sr, [FIRST], GALLERY_WALK_LIMIT);
-	expect(missing(picked, [FIRST]), `${sr.name} announced "${picked}"`).toEqual([]);
+	// The focused row is what the reader is asked about: walking on would leave it behind.
+	const picked = await sr.settleOnFocus();
+	expect(missing(picked, [spokenAs(sr, FIRST)]), `${sr.name} announced "${picked}"`).toEqual([]);
 
 	// The second axis, heard: an arrow down stays in its column and arrives in the
 	// next row, which is the move a reader's own table navigation has to agree with.
 	await sr.press(sr.keys.arrowDown);
-	const walked = await readForPhrase(sr, [SECOND], GALLERY_WALK_LIMIT);
-	expect(missing(walked, [SECOND]), `${sr.name} announced "${walked}"`).toEqual([]);
+	const walked = await sr.settleOnFocus();
+	expect(missing(walked, [spokenAs(sr, SECOND)]), `${sr.name} announced "${walked}"`).toEqual([]);
 }
