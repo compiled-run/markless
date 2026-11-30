@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 353,
+	total: 352,
 	guided: 63,
 	groups: [
 		{
@@ -1370,14 +1370,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'prefetch={false} sits on something that is not a link markless_element_only_attribute_misplaced prefetch={false} sits on something that never renders the link.',
-				},
-				{
-					code: 'MARKLESS_ROUTER_VERSION_UNKNOWN',
-					title: '',
-					chip: 'error',
-					kind: 'build error',
-					guided: false,
-					words: ' markless_router_version_unknown a markless build tooling error from @markless/router.',
 				},
 				{
 					code: 'MARKLESS_ROUTER_UNKNOWN_HASH_ROUTE',
