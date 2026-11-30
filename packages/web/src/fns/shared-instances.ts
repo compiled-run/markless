@@ -353,7 +353,7 @@ function shapeOf(value: unknown, seen = new Set<object>()): string {
 }
 
 // Plain data, dates, maps and sets compare by structure; any other object only by identity.
-// A pair met again on the current path is assumed equal, and the assumption ends with that comparison.
+// A pair met again is assumed equal; the assumption is dropped if that comparison fails.
 export function sameValue(left: unknown, right: unknown, seen = new Map<object, Set<object>>()): boolean {
 	if (Object.is(left, right)) return true;
 	if (left instanceof Date || right instanceof Date)
@@ -364,22 +364,22 @@ export function sameValue(left: unknown, right: unknown, seen = new Map<object, 
 	if (
 		collection
 			? a?.constructor !== b?.constructor || a.size !== b.size
-			: !isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b) || (a as unknown as unknown[]).length !== (b as unknown as unknown[]).length || Object.keys(a).length !== Object.keys(b).length
+			: !isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b) || (Array.isArray(left) && left.length !== (right as unknown[]).length) || Object.keys(a).length !== Object.keys(b).length
 	)
 		return false;
 	const pairs = seen.get(a) ?? new Set<object>();
 	if (pairs.has(b)) return true;
 	seen.set(a, pairs.add(b));
-	try {
-		if (!collection) return Object.keys(a).every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key], seen));
-		// A map's entries match like a set's members: each unmatched one of `b` stands for one of `a`.
-		const rest = [...b].filter((value) => !a.has(value));
-		return [...a].every(
-			(value) => b.has(value) || rest.splice(rest.findIndex((other) => sameValue(value, other, seen)) >>> 0, 1).length > 0,
-		);
-	} finally {
-		pairs.delete(b);
-	}
+	// A map's entries match like a set's members: each unmatched one of `b` stands for one of `a`.
+	const rest = collection ? [...b].filter((value) => !a.has(value)) : [];
+	const same = collection
+		? [...a].every(
+				(value) => b.has(value) || rest.splice(rest.findIndex((other) => sameValue(value, other, seen)) >>> 0, 1).length > 0,
+			)
+		: Object.keys(a).every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key], seen));
+	// A pair shown equal stays known, so shared children compare once; a failed one is forgotten.
+	if (!same) pairs.delete(b);
+	return same;
 }
 
 function isPlain(value: unknown): value is object {

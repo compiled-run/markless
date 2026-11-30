@@ -122,3 +122,15 @@ test('sets whose cycles differ in length compare without overflowing', () => {
 	expect(() => sameValue(self, one)).not.toThrow();
 	expect(sameValue(new Map([[{ k: 1 }, 1]]), new Map([[{ k: 1 }, 2]]))).toBe(false);
 });
+
+test('records with an object length field compare by structure, and shared children compare once', () => {
+	expect(sameValue({ length: { n: 1 } }, { length: { n: 1 } })).toBe(true);
+	const deep = (depth: number): unknown[] => {
+		let node: unknown[] = [];
+		for (let level = 0; level < depth; level += 1) node = [node, node];
+		return node;
+	};
+	const started = performance.now();
+	expect(sameValue(deep(35), deep(35))).toBe(true);
+	expect(performance.now() - started).toBeLessThan(1000);
+});
