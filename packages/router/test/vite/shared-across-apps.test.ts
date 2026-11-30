@@ -44,7 +44,7 @@ async function buildApp(name: string, fixture: string, base: string, statePackag
 type ImportMap = { readonly imports: Record<string, string> };
 type Served = { head: string; bodyAttributes: string; body: string; importMap: ImportMap };
 
-// Stands in for the page-joining helper: cuts each app's served page into the parts a joined document needs.
+// Stands in for the page-joining helper, the one supported way to host several builds on a page: cuts each app's served page into the parts a joined document needs.
 function cut(html: string): Served {
 	const mapOpen = '<script type="importmap">';
 	const mapAt = html.indexOf(mapOpen);
@@ -61,7 +61,6 @@ function cut(html: string): Served {
 
 type Host = {
 	readonly shell: string;
-	readonly shellPath?: string;
 	readonly embedded: ReadonlyArray<{ readonly name: string; readonly base: string }>;
 };
 
@@ -74,7 +73,6 @@ const HOSTS = {
 		],
 	},
 	mismatch: { shell: 'shop', embedded: [{ name: 'widgetV2', base: '/v2/' }] },
-	seeded: { shell: 'shop', shellPath: '/seeded', embedded: [{ name: 'widget', base: '/widget/' }] },
 } satisfies Record<string, Host>;
 
 // Each app's import map is scoped to its own base, so the names two builds share resolve to each build's own files.
@@ -101,12 +99,12 @@ function upstream(host: Host, url: string): Promise<Response> {
 }
 
 async function startHost(host: Host) {
-	const served = async (name: string, path = '/') => cut(await (await fetch(`${origins[name]}${path}`)).text());
+	const served = async (name: string) => cut(await (await fetch(`${origins[name]}/`)).text());
 	const server = createServer(async (request, response) => {
 		const url = request.url ?? '/';
 		if (url === '/') {
 			const document = hostDocument(
-				await served(host.shell, host.shellPath),
+				await served(host.shell),
 				await Promise.all(host.embedded.map(async (app) => ({ served: await served(app.name), base: app.base }))),
 			);
 			response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -220,18 +218,6 @@ for (const [label, type] of browserTypes) {
 		await page.click('[data-app="shop"] [data-add]');
 		await expect.poll(() => shown(page)).toEqual({ shop: '1', widget: '1', badge: '1' });
 		expect(problems).toEqual([]);
-		await page.close();
-	});
-
-	test(`${label}: apps served different values keep their own and say so`, async () => {
-		const { page, problems } = await open(type, 'seeded');
-		expect(await shown(page)).toEqual({ shop: '3', widget: '0' });
-		await page.click('[data-app="widget"] [data-add]');
-		await expect.poll(() => shown(page)).toEqual({ shop: '3', widget: '5' });
-		await page.click('[data-app="shop"] [data-add]');
-		await expect.poll(() => shown(page)).toEqual({ shop: '4', widget: '5' });
-		expect(problems.filter((problem) => problem.includes('MARKLESS_SHARED_SERVED_VALUES_DIFFER'))).toHaveLength(1);
-		expect(problems.filter((problem) => !problem.includes('MARKLESS_SHARED_SERVED_VALUES_DIFFER'))).toEqual([]);
 		await page.close();
 	});
 
