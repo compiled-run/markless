@@ -14192,6 +14192,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_SHARED_SERVED_VALUES_DIFFER',
+		title: 'Two apps on one page were served different shared() values',
+		area: 'internal',
+		packageName: '@markless/web',
+		stage: 'runtime',
+		severity: 'error',
+		description: 'A Markless runtime error from @markless/web.',
+		printed: [
+			'MARKLESS_SHARED_SERVED_VALUES_DIFFER: shared() definition "<id>" was served with different values to two Markless roots on this page, so they do not share it: each keeps its own. This root was served <json>, another root <json>. Serve every root on the page the same values.',
+		],
+		structured: false,
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/web/src/fns/shared-instances.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_SHARED_SHAPE_MISMATCH',
 		title: 'Two shared() definitions with one name differ',
 		area: 'state',

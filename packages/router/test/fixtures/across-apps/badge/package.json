@@ -1,0 +1,5 @@
+{
+	"name": "@acme/badge",
+	"private": true,
+	"type": "module"
+}
