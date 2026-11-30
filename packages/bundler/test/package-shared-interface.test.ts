@@ -15,6 +15,7 @@ const appFilename = `${fixtures}/consumer/App.tsrx`;
 const packageRoots: Record<string, string> = {
 	'@fixture/ships-source': `${fixtures}/ships-source/src/index.ts`,
 	'@fixture/no-declaration': `${fixtures}/no-declaration/src/index.ts`,
+	'@fixture/tsrx-entry': `${fixtures}/tsrx-entry/src/cart.tsrx`,
 };
 
 // Stands in for the app's resolver: package specifiers answer from the exports
@@ -66,4 +67,27 @@ test('a dependency that declares no source shipping keeps the call fail-closed',
 	await expect(transformConsumer('@fixture/no-declaration')).rejects.toThrow(
 		'MARKLESS_SHARED_CALL_UNRESOLVED',
 	);
+});
+
+// A package whose `exports` names its `.tsrx` file directly, with no `.ts` file in between.
+test('a consumer resolves a shared() a package exports straight from its .tsrx entry', async () => {
+	const plugin = marklessClient({ dev: true });
+	const resolveId = packageResolve();
+	callBuildStart(plugin, { cwd: fixtures });
+	const dependency = packageRoots['@fixture/tsrx-entry']!;
+	await callTransform(plugin, readFileSync(dependency, 'utf8'), dependency, { resolve: resolveId });
+	const result = await callTransform(
+		plugin,
+		`import { cart } from '@fixture/tsrx-entry';
+export function App() @{
+	<main>
+		<p data-count>{cart.count}</p>
+		<button type="button" onClick={() => cart.add()}>add</button>
+	</main>
+}`,
+		appFilename,
+		{ resolve: resolveId },
+	);
+	const code = (result as { readonly code: string }).code;
+	expect(code).toContain('tsrx-entry/src/cart.tsrx#cart/state:c');
 });
