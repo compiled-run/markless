@@ -4,7 +4,7 @@ import {
 	type SsrContainerParts,
 } from '@markless/web/render-to-string';
 import { appSlot } from '../../app.ts';
-import { PAGE_PARTS_HEADER, sharedValuesBody, type PageParts } from './page-parts.ts';
+import { isPageParts, PAGE_PARTS_HEADER, sharedValuesBody, type PageParts } from './page-parts.ts';
 
 const APP_TIMEOUT_MS = 3_000;
 
@@ -61,7 +61,9 @@ async function appParts(name: string, url: string, body: string, input: JoinInpu
 	try {
 		if (!answer.ok || !answer.headers.get('content-type')?.includes('application/json'))
 			throw new Error(`it answered ${answer.status} without its page parts`);
-		parts = (await answer.json()) as PageParts;
+		const answered: unknown = await answer.json();
+		if (!isPageParts(answered)) throw new Error('its answer is not page parts');
+		parts = answered;
 	} catch (error) {
 		console.error(`Markless Router: app("${name}") at ${url} did not answer with its page parts (${String((error as Error)?.message ?? error)}), so the page shows nothing in its place.`);
 		return undefined;
