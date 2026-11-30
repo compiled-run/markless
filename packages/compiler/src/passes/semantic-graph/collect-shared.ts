@@ -1284,10 +1284,8 @@ function collectUnnamedStateReturn(
 	| { readonly kind: 'fields'; readonly properties: ReadonlyArray<SemanticSharedReturnProperty> }
 	| { readonly kind: 'node'; readonly graphNodeId: string }
 	| null {
-	const returns = sharedReturnExpressions(factory);
-	const returned = returns[0];
-	if (returns.length !== 1 || !returned || typeof returned.end !== 'number') return null;
-	if (getFrameworkApiForCall(returned, state.frameworkApiImports) !== 'state') return null;
+	const returned = loneStateReturn(factory, state);
+	if (!returned || typeof returned.end !== 'number') return null;
 	const taken = graphBindingMap(state.graph, definitionId);
 	let name = 'value';
 	for (let index = 2; taken.has(name); index += 1) name = `value${index}`;
@@ -2063,10 +2061,11 @@ function reportUnnamedSharedReturn(input: {
 	readonly state: WalkState;
 }): void {
 	const returns = sharedReturnExpressions(input.factory);
+	const lone = loneStateReturn(input.factory, input.state);
 	for (const returned of returns) {
 		const apiName = getFrameworkApiForCall(returned, input.state.frameworkApiImports);
 		// A lone returned state() is the definition's value, named for it.
-		if (apiName === 'state' && returns.length === 1) continue;
+		if (returned === lone) continue;
 		if (apiName !== 'state' && apiName !== 'computed') continue;
 
 		input.state.graph.diagnostics.push(
@@ -2183,6 +2182,21 @@ function unbindableSeedName(value: AnyNode, bindable: ReadonlySet<string>): stri
 	visit(value);
 
 	return free;
+}
+
+// The factory's one returned state(), when every call returns it: a return under a branch or loop does not.
+function loneStateReturn(factory: AnyNode | undefined, state: WalkState): AnyNode | null {
+	const returns = sharedReturnExpressions(factory);
+	const returned = returns[0];
+	if (returns.length !== 1 || !returned) return null;
+	if (getFrameworkApiForCall(returned, state.frameworkApiImports) !== 'state') return null;
+	const body = factory?.body as AnyNode | undefined;
+	if (body?.type !== 'BlockStatement') return returned;
+	return asNodes(body.body).some(
+		(statement) => statement.type === 'ReturnStatement' && statement.argument === returned,
+	)
+		? returned
+		: null;
 }
 
 function sharedReturnExpressions(factory: AnyNode | undefined): AnyNode[] {
