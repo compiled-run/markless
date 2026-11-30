@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 42,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 42,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 42,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 65,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 65,
+			"reason": "a row expression reading the list's async value reads that value, not its snapshot (rowTemplate.asyncReads check in the row slot reader; uncaught TypeErrors after an in-place save)",
+			"date": "2026-11-30"
+		}
+	]
+}
