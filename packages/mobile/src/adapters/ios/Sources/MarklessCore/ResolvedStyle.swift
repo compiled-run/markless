@@ -622,8 +622,10 @@ extension StyleExport {
 
 	/// Where a box Dragon paints in its stacking context's order (`host`) is placed so its view's siblings are that order: the host
 	/// when it is a payload node, else the page's top node, or the page's own view when it holds several; nil when that is its parent already. Its frame there adds every box
-	/// in between (device px). A box in between that clips, scrolls or keeps an order of its own would have to carry the box
-	/// with it, and is refused by name, as is a box below the flow (a negative z-index) placed past its parent.
+	/// in between (device px). A box in between that clips or scrolls would have to carry the box with it, and is refused by
+	/// name, as is a box below the flow (a negative z-index) placed past its parent. One in between that Dragon also
+	/// paint-orders (positioned, z-index auto) is in the same stacking context, ranked there with the box, and moves with
+	/// nothing but the layout.
 	private func stackingParent(
 		_ node: StyleNode, host: String, payloadParent: String?, byId: [String: StyleNode], payloadIds: Set<String>, pageHoldsMany: Bool
 	) throws -> (parent: String, offset: (x: Double, y: Double))? {
@@ -646,9 +648,6 @@ extension StyleExport {
 				}
 			}
 			if clips { throw styleError("\(node.id): painting in \(host)'s stacking order past \(box.id), which clips or scrolls, is not implemented on iOS") }
-			if box.writes.contains(where: { if case .paintOrder = $0 { return true } else { return false } }) {
-				throw styleError("\(node.id): painting in \(host)'s stacking order past \(box.id), which keeps an order of its own, is not implemented on iOS")
-			}
 		}
 		guard let target, target != (payloadParent ?? OutlinePaint.page) else { return nil }
 		guard bucket >= 0 else { throw styleError("\(node.id): painting below the flow of \(host) past \(payloadParent ?? "the page") is not implemented on iOS") }

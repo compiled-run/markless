@@ -47,6 +47,15 @@ private func adding(_ write: [String: Any], to id: String) -> (inout [String: An
 	#expect(layout.styles["h4"]?.stackingParent == nil)
 }
 
+// check-in /settings: the open site list (z-index 5) sits in .picker (position: relative, z-index auto), which Dragon also
+// paints in html's order. The list is placed in the page's top box at the same frame, past the ordered ancestor.
+@Test func aBoxPaintedPastAnAncestorThatIsAlsoPaintOrderedIsPlacedInThePagesTopBox() throws {
+	let layout = try rehosted(adding(["kind": "paint-order", "host": "html", "bucket": 1, "rank": 0, "index": 0, "key": "dragonStacking.order"], to: "h4"))
+	let lifted = try #require(layout.styles["h5"])
+	#expect(lifted.stackingParent == "h0")
+	#expect(lifted.frame == Frame(x: 0.0 / 3 + 87.0 / 3, y: 288.0 / 3 + 329.625 / 3, width: 265.453125 / 3, height: 132.0 / 3))
+}
+
 @Test func aBoxPaintedPastAnAncestorThatClipsOrScrollsIsRefusedByName() throws {
 	#expect(throws: PayloadError(path: "style", reason: "h5: painting in html's stacking order past h4, which clips or scrolls, is not implemented on iOS")) {
 		try rehosted(adding(["kind": "padding-box-clip", "key": "dragonClip.frame"], to: "h4"))
