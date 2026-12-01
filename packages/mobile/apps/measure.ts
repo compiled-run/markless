@@ -1,16 +1,20 @@
 // Compiles each yardstick app's pages for the phones with compileNativeApp and writes, per screen, whether it builds and
 // each refusal the compiler reported: `node packages/mobile/apps/measure.ts [--out <file.json>] [--styles]`. With
-// `--styles`, each screen that builds also runs through Dragon (MARKLESS_DRAGON_DIR), since a styled screen reaches a
-// phone only with a style export.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+// `--styles`, each screen that builds also runs through Dragon (MARKLESS_DRAGON_DIR) with the app build's own requests
+// (layout plans included), since a styled screen reaches a phone only with a style export.
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { CompilerDiagnostic } from '@markless/compiler';
 import { buildRouteManifestFromFileIds } from '@markless/router';
 import { compileNativeApp } from '../src/compile.ts';
-import { dragonStyleExport } from '../src/style-export.ts';
-import { nativeStyleInputAt } from '../src/style-input.ts';
-import { readAppConfig, readRelativeStylesheet, readWorkspaceModule } from '../src/harness/rung.ts';
+import {
+	appStyleExport,
+	appStyleRequests,
+	readAppConfig,
+	readRelativeStylesheet,
+	readWorkspaceModule,
+} from '../src/harness/rung.ts';
 
 export const APPS = ['notes', 'shop', 'checkin'] as const;
 export const appsDir = import.meta.dirname;
@@ -111,15 +115,8 @@ export async function measureApp(app: string, styles = false): Promise<ScreenRes
 		for (const input of build.styleInputs) {
 			const base = join(inputs, relative('pages', input.page).slice(0, -'.tsrx'.length));
 			try {
-				for (const [k, one] of [input.input, ...input.sheets.map((sheet) => sheet.input)].entries()) {
-					const file = k === 0 ? `${base}.json` : `${base}.sheet-${k - 1}.json`;
-					mkdirSync(dirname(file), { recursive: true });
-					writeFileSync(
-						file,
-						JSON.stringify(nativeStyleInputAt(one, (font) => relative(dirname(file), resolve(repoRoot, font)))),
-					);
-					await dragonStyleExport(file);
-				}
+				const { page, sheets } = appStyleRequests(base, input);
+				for (const request of [page, ...sheets]) await appStyleExport(request, app);
 				styledBy.set(input.pattern, true);
 			} catch (error) {
 				const reasons = (error as Error).message.split('\n').slice(1).join(' ').trim();
