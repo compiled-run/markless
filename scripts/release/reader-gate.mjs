@@ -9,12 +9,18 @@ import { gh, repository } from './required-checks.mjs';
 export const READER_WORKFLOW = 'screen-reader.yml';
 export const READER_EVENTS = new Set(['schedule', 'workflow_dispatch']);
 export const MAX_AGE_HOURS = 72;
+// screen-reader.yml titles a dispatch that reads only some families or lanes this way; such a run proves too little to count.
+export const SUBSET_RUN_TITLE = 'Screen reader subset';
+
+const isSubset = (run) => (run.display_title ?? '').startsWith(SUBSET_RUN_TITLE);
 
 export function readerGate(runs, contains, now = Date.now(), maxAgeHours = MAX_AGE_HOURS) {
-	const run = runs.find((candidate) => READER_EVENTS.has(candidate.event) && contains(candidate.head_sha));
+	const run = runs.find(
+		(candidate) => READER_EVENTS.has(candidate.event) && !isSubset(candidate) && contains(candidate.head_sha),
+	);
 	if (!run)
 		return {
-			problem: `no nightly or dispatched ${READER_WORKFLOW} run on main reads a commit this release contains; run \`gh workflow run ${READER_WORKFLOW} --ref main\` and cut again once it passes`,
+			problem: `no full nightly or dispatched ${READER_WORKFLOW} run on main reads a commit this release contains; run \`gh workflow run ${READER_WORKFLOW} --ref main\` and cut again once it passes`,
 		};
 	const hours = (now - Date.parse(run.created_at)) / 3_600_000;
 	if (hours > maxAgeHours)

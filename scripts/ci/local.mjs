@@ -90,6 +90,7 @@ const JOB_POLICY = {
 	),
 	'screen-reader.yml': {
 		virtual: { mode: 'full', needsBrowser: true },
+		plan: { mode: 'ci-only', reason: 'splits the families into the NVDA jobs; it has nothing to run without them' },
 		nvda: { mode: 'ci-only', reason: 'needs a Windows runner with NVDA installed' },
 		voiceover: {
 			mode: 'ci-only',
