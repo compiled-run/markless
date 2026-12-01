@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+name: s74-drag-over-textarea
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: New note
+- assertVisible: Not editing
+- assertVisible: Note
+- assertNotVisible: Editing note
+- swipe:
+    start: 50%, 50%
+    end: 50%, 47%
+- assertVisible: New note
+- assertVisible: Note
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: Not editing
+- tapOn: Note
+- eraseText
+- inputText: Milk
+- assertVisible: Milk
+- assertVisible: Editing note
+- assertNotVisible: Not editing
+- assertVisible: Milk
