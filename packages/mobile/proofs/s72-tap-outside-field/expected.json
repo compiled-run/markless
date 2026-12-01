@@ -1,0 +1,41 @@
+{
+	"rung": "S72",
+	"name": "On a styled page, a tap outside a text field after typing in it takes the field's focus and keyboard away, so the button the keyboard covered is tapped, as Chrome does",
+	"steps": [
+		{
+			"visible": ["New note", "Not editing", "Title", "Note", "Not saved yet", "Save note"],
+			"absent": ["Editing title", "Title left"]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Title",
+					"text": "Groceries",
+					"keepKeyboard": true
+				}
+			},
+			"visible": ["New note", "Editing title"],
+			"absent": ["Not editing", "Title left"],
+			"fields": {
+				"Title": "Groceries"
+			}
+		},
+		{
+			"do": {
+				"tap": "New note"
+			},
+			"visible": ["Title left", "Not saved yet", "Save note"],
+			"absent": ["Editing title"],
+			"fields": {
+				"Title": "Groceries"
+			}
+		},
+		{
+			"do": {
+				"tap": "Save note"
+			},
+			"visible": ["Saved", "Edit"],
+			"absent": ["Not saved yet", "Save note"]
+		}
+	]
+}

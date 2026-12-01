@@ -71,6 +71,7 @@ import dev.markless.mobile.style.AnimationRun
 import dev.markless.mobile.style.Assignment
 import dev.markless.mobile.core.jsonNumber
 import dev.markless.mobile.style.StickyRow
+import dev.markless.mobile.style.InteractionLevel
 import dev.markless.mobile.style.Edges
 import dev.markless.mobile.style.paddingBox
 import dev.markless.mobile.style.BAND_KEY
@@ -771,9 +772,23 @@ class MarklessHost(
 
 	private fun pickShown(l: Layout) {
 		l.shown = l.assignment
-		val level = l.export.interaction.getOrNull(l.assignment) ?: return
-		val library = Bands.library ?: return
-		if (level.entries.isEmpty()) return
+		val (level, last) = interactionRecord(l) ?: return
+		val state = Double.fromBits(java.lang.Long.parseUnsignedLong((last[5] as Json.Str).value, 16))
+		if (state >= 0 && state.toInt() < level.entries.size) l.shown = level.entries[state.toInt()]
+	}
+
+	/** The element Dragon's runtime has matching `:focus` after [l]'s steps, or null. */
+	private fun focusedElement(l: Layout): String? {
+		val (level, last) = interactionRecord(l) ?: return null
+		val focused = Double.fromBits(java.lang.Long.parseUnsignedLong((last[2] as Json.Str).value, 16))
+		return if (focused >= 0 && focused.toInt() < level.addresses.size) level.addresses[focused.toInt()] else null
+	}
+
+	/** `rt-interaction` over [l]'s steps in its assignment's level: the level and the record after the last step. */
+	private fun interactionRecord(l: Layout): Pair<InteractionLevel, List<Json>>? {
+		val level = l.export.interaction.getOrNull(l.assignment) ?: return null
+		val library = Bands.library ?: return null
+		if (level.entries.isEmpty()) return null
 		// A step names the nearest ancestor the level's tables address; one under none of them touches no element (-1).
 		fun index(node: String?): Int {
 			var id = node
@@ -784,12 +799,31 @@ class MarklessHost(
 			}
 			return -1
 		}
-		val steps = l.touches.steps.joinToString(",") { (op, node) -> if (op == "touch-cancel") "[\"touch-cancel\"]" else "[\"$op\",${index(node)}]" }
+		val steps = l.touches.steps.mapNotNull { (op, node) ->
+			when (op) {
+				"touch-cancel" -> "[\"touch-cancel\"]"
+				// Focus moves to the field itself, which this level may not address: then its tables have no :focus for it to change.
+				"key-focus" -> if (node == null) "[\"key-focus\",-1]" else level.addresses.indexOf(node).takeIf { it >= 0 }?.let { "[\"key-focus\",$it]" }
+				else -> "[\"$op\",${index(node)}]"
+			}
+		}.joinToString(",")
 		val out = Json.parse(library("[\"rt-interaction\",${level.tables},${level.entries.size},[$steps]]")).arr("rt-interaction")
 		if ((out.getOrNull(0) as? Json.Str)?.value != "ok") throw MarklessHostError("Dragon's interaction runtime refused the page's tables: ${out.firstOrNull()?.text()}")
-		val last = (out[1] as Json.Arr).items.lastOrNull()?.arr("rt-interaction step") ?: return
-		val state = Double.fromBits(java.lang.Long.parseUnsignedLong((last[5] as Json.Str).value, 16))
-		if (state >= 0 && state.toInt() < level.entries.size) l.shown = level.entries[state.toInt()]
+		val last = (out[1] as Json.Arr).items.lastOrNull()?.arr("rt-interaction step") ?: return null
+		return level to last
+	}
+
+	/** `:focus` follows the field holding the keyboard, also when no tap the runtime saw moved it (a drag, a label, `focus()`). */
+	private fun fieldFocusChanged(inst: Instance, focused: Boolean) {
+		val l = layoutOf(inst.node) ?: return
+		val template = inst.node.id
+		val current = focusedElement(l)
+		if (if (focused) current == template else current != template) return
+		l.touches.steps += "key-focus" to (if (focused) template else null)
+		l.touches.focusedRow = if (focused) inst.id.substringAfter('@', "").ifEmpty { null } else null
+		val before = l.shown
+		reselect(l)
+		if (l.shown != before) repaint()
 	}
 
 	private var lastPress: Triple<String, Long, Int>? = null
@@ -1424,6 +1458,7 @@ class MarklessHost(
 				val focusEvents = events[node.id].orEmpty().map { it.event }
 				setOnFocusChangeListener { v, focused ->
 					if (focused) bringIntoView(v, dev.markless.mobile.core.FOCUS_INTO_VIEW)
+					if (views[inst.id] === v) fieldFocusChanged(inst, focused)
 					val event = if (focused) EventName.Focus else EventName.Blur
 					if (event in focusEvents) apply(runtime.dispatch(inst.id, event))
 				}
