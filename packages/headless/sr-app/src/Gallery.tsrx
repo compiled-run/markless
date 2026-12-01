@@ -360,6 +360,12 @@ export function Gallery() @{
 						<menu.item value="cut">Cut</menu.item>
 						<menu.item value="copy">Copy</menu.item>
 						<menu.item value="paste">Paste</menu.item>
+						<menu.item value="share" submenu>
+							Share <menu.itemcontent class="menu-surface">
+								<menu.item value="email">Email</menu.item>
+								<menu.item value="link">Copy link</menu.item>
+							</menu.itemcontent>
+						</menu.item>
 					</menu.content>
 				</menu.root>
 			</div>

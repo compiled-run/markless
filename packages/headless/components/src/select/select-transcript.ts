@@ -39,9 +39,15 @@ export async function readSelectTranscript(sr: ScreenReaderDriver, page: Page) {
 	const landed = await sr.settleOnFocus();
 	expect(missingFacts(sr, landed, { role: 'option' }), `${sr.name} announced "${landed}"`).toEqual([]);
 
-	// A closed listbox keeps its options out of the tree, so reaching all three by
+	// A closed listbox keeps its options out of the tree, so hearing all three by
 	// name is the proof the popup opened for the reader and not only for the DOM.
-	for (const option of OPTIONS) {
-		await readUntil(sr, { role: 'option', name: option }, GALLERY_WALK_LIMIT);
+	// The arrows walk them, as a person does: NVDA's browse mode reads a list box
+	// as one control and never steps into its options.
+	const focusedOption = page.locator('[role="option"]:focus');
+	for (const [index, option] of OPTIONS.entries()) {
+		if (index > 0) await sr.press(sr.keys.arrowDown);
+		await expect(focusedOption).toHaveAccessibleName(option, { timeout: CHANGE_TIMEOUT_MS });
+		const heard = await sr.settleOnFocus();
+		expect(missingFacts(sr, heard, { role: 'option', name: option }), `${sr.name} announced "${heard}"`).toEqual([]);
 	}
 }

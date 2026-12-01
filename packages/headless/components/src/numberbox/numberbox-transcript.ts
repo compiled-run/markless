@@ -73,15 +73,15 @@ export async function readNumberboxTranscript(sr: ScreenReaderDriver, page: Page
 	const fieldId = await field.getAttribute('id');
 	await expect(back).toHaveAttribute('aria-controls', fieldId ?? '');
 
-	const resting = await readForPhrase(sr, [ROLE_DESCRIPTION, NAME], GALLERY_WALK_LIMIT);
-	expect(missing(resting, [ROLE_DESCRIPTION, NAME]), `${sr.name} announced "${resting}"`).toEqual(
-		[],
-	);
+	const resting = await readForPhrase(sr, [ROLE_DESCRIPTION], GALLERY_WALK_LIMIT);
+	expect(missing(resting, [ROLE_DESCRIPTION]), `${sr.name} announced "${resting}"`).toEqual([]);
 
 	// Focus rather than the reading cursor: an arrow only steps the field once it
-	// is the focused control.
+	// is the focused control. NVDA's browse mode reads the visible label as its own
+	// line, so the name is heard with the field once it has focus.
 	await field.focus();
-	await sr.settleOnFocus();
+	const focused = await sr.settleOnFocus();
+	expect(missing(focused, [ROLE_DESCRIPTION, NAME]), `${sr.name} announced "${focused}"`).toEqual([]);
 
 	// The starter is unbounded and starts empty, so the first press seeds from
 	// zero. `Keys` carries no arrow-up name, so the walk steps down; the number is
