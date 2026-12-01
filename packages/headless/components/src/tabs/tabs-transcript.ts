@@ -33,6 +33,8 @@ export async function readTabsTranscript(sr: ScreenReaderDriver, page: Page) {
 	// Named by the consumer, as APG asks: VoiceOver announces no tab list at all when it has no name.
 	// A reader names the list as focus enters it, and Tab from the section's start is how focus gets there:
 	// NVDA's browse mode reads the tabs with no word for the list around them.
+	await section.focus();
+	await sr.settleOnFocus();
 	await sr.press('Tab');
 	await expect(section.getByRole('tab', { name: 'Overview' })).toBeFocused({ timeout: CHANGE_TIMEOUT_MS });
 	const list = await sr.settleOnFocus();

@@ -75,8 +75,9 @@ export function nvdaDriver(nvda: NVDAPlaywright): ScreenReaderDriver {
 			return nvda.lastSpokenPhrase();
 		},
 		async press(key) {
-			if (!PASSED_IN_EITHER_MODE.has(key))
-				await ensureMode(operating || !ACTIVATES_IN_BROWSE_MODE.has(key) ? 'focus' : 'browse');
+			if (operating) await ensureMode('focus');
+			else if (!PASSED_IN_EITHER_MODE.has(key))
+				await ensureMode(ACTIVATES_IN_BROWSE_MODE.has(key) ? 'browse' : 'focus');
 			// Everything the key set off, not only its first utterance: a trigger that opens a dialog is
 			// spoken first and the dialog it moved the focus into after it.
 			settled = undefined;
@@ -92,6 +93,8 @@ export function nvdaDriver(nvda: NVDAPlaywright): ScreenReaderDriver {
 		 * command that is also the last thing NVDA said.
 		 */
 		async settleOnFocus() {
+			// A second NVDA+Tab straight after the first spells the name out, and nothing has moved in between.
+			if (settled !== undefined) return settled;
 			operating = true;
 			if (mode === 'browse') mode = undefined;
 			await nvda.perform(nvda.keyboardCommands.reportCurrentFocus);
