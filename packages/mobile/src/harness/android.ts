@@ -92,6 +92,7 @@ const EVIDENCE: readonly (readonly [string, readonly string[]])[] = [
 	['activity-processes.txt', ['shell', 'dumpsys', 'activity', 'processes']],
 	['meminfo.txt', ['shell', 'dumpsys', 'meminfo']],
 	['cpuinfo.txt', ['shell', 'dumpsys', 'cpuinfo']],
+	['getprop.txt', ['shell', 'getprop']],
 ];
 
 /** Writes the emulator's logs and its process, memory and CPU state into `dir`, for a rung that failed on it. */
@@ -237,7 +238,9 @@ export async function bootEmulator(
 			ended = await Promise.race([waitForBoot(tools, serial).then(() => undefined), exited]);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			throw new Error(`${message}\nthe emulator log ends:\n${logTail()}`);
+			const evidence = join(cacheRoot(), 'logs', `emulator-${port}-boot`);
+			await saveEmulatorEvidence(tools, serial, evidence);
+			throw new Error(`${message}\nthe emulator's logs and state are in ${evidence}\nthe emulator log ends:\n${logTail()}`);
 		}
 		if (ended)
 			throw new Error(
