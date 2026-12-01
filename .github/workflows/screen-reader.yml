@@ -185,11 +185,14 @@ jobs:
               run: |
                   node --input-type=module -e '
                   const all = process.env.ALL_FAMILIES.split(/\s+/).filter(Boolean);
-                  const asked = (process.env.FAMILIES || "all").trim();
+                  // GitHub compares strings case-insensitively, so the run title treats ALL as all and so must this.
+                  const asked = (process.env.FAMILIES || "all").trim().toLowerCase();
                   const families = asked === "all" ? all : asked.split(/\s+/).filter(Boolean);
                   const unknown = families.filter((family) => !all.includes(family));
                   if (unknown.length) { console.log(`::error::no NVDA spec for: ${unknown.join(" ")}`); process.exit(1); }
-                  const lanes = (process.env.LANES || "all").trim();
+                  const lanes = (process.env.LANES || "all").trim().toLowerCase();
+                  const unknownLanes = lanes === "all" ? [] : lanes.split(/\s+/).filter((lane) => !["virtual", "nvda", "voiceover"].includes(lane));
+                  if (unknownLanes.length) { console.log(`::error::no lane named: ${unknownLanes.join(" ")}`); process.exit(1); }
                   const batches = Array.from({ length: Math.min(8, families.length) }, () => []);
                   families.forEach((family, index) => batches[index % batches.length].push(family));
                   const wanted = lanes === "all" || lanes.split(/\s+/).includes("nvda");
@@ -271,9 +274,9 @@ jobs:
                   mkdir -p sr-transcripts
                   failed=()
                   for family in $FAMILIES; do
-                      pnpm test:sr-real --project=nvda "$family/$family.nvda.ts" --output="sr-results/$family" 2>&1 \
-                          | tee "sr-transcripts/nvda-$family.txt"
-                      if [ "${PIPESTATUS[0]}" = 0 ]; then
+                      # Tested by `if`, so a failed read neither stops the step under bash -e nor skips the families after it.
+                      if pnpm test:sr-real --project=nvda "$family/$family.nvda.ts" --output="sr-results/$family" 2>&1 \
+                          | tee "sr-transcripts/nvda-$family.txt"; then
                           printf '### NVDA - %s\npass\n' "$family" >> "$GITHUB_STEP_SUMMARY"
                       else
                           failed+=("$family")
