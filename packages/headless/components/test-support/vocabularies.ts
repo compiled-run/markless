@@ -44,8 +44,8 @@ export const nvdaVocabulary: Vocabulary = {
 	radiogroup: 'grouping',
 	// unverified against our markup; aria-at's radiogroup plan says "radio button"
 	radio: 'radio button',
-	// unverified against our markup; aria-at's tabs plan says "tab list"
-	tablist: 'tab list',
+	// observed on windows-latest as focus enters the list: "Account, tab control"
+	tablist: 'tab control',
 	// unverified against our markup
 	tab: 'tab',
 	// observed on windows-latest: browse mode reads the panel's text with no role word
