@@ -307,7 +307,8 @@ jobs:
             - name: Summarise a gallery that did not render
               if: steps.gallery.outcome != 'success'
               shell: bash
-              run: echo 'not read: the gallery did not render, so only the drivability smoke ran.' >> "$GITHUB_STEP_SUMMARY"
+              run: |
+                  echo 'not read: the gallery did not render, so only the drivability smoke ran.' >> "$GITHUB_STEP_SUMMARY"
 
             # Fallback, not a pass: the gallery did not render, so this proves
             # only that the runner can drive the reader at all.
