@@ -608,10 +608,11 @@ export function nativeStyleInput(
 						: '',
 			)
 			.join('');
-	// A text the build reads as '' from expressions it cannot know (an unshown arm's data, the route's params) stands in as a
-	// no-break space: Dragon lays out no box for an empty text, and the host lays the real text out in that box on the phone.
-	const standIn = (text: string, parts: TextParts) =>
-		text === '' && parts.some((part) => 'expr' in part) ? '\u00a0' : text;
+	// A text the build reads as '' from cells or expressions that change on the phone (a field's value, an unshown arm's data,
+	// the route's params) stands in as a no-break space: Dragon lays out no box for an empty text, and the host lays the real
+	// text out in that box on the phone. A text that follows style states is given to Dragon in each state, its cells included.
+	const standIn = (text: string, parts: TextParts, followsStates = false) =>
+		text === '' && parts.some((part) => 'expr' in part || ('cell' in part && !followsStates)) ? '\u00a0' : text;
 	return {
 		version: NATIVE_STYLE_INPUT_VERSION,
 		component: payload.component,
@@ -707,7 +708,7 @@ export function nativeStyleInput(
 						parent: sheet && parent === sheet.id ? sheet.parent! : parent,
 						text: node.row
 							? rowText(node.id)
-							: standIn(initial.get(node.id) ?? unshownText(node.parts), node.parts),
+							: standIn(initial.get(node.id) ?? unshownText(node.parts), node.parts, follows),
 						...(textByState.some((entry) => entry.value !== textByState[0]!.value)
 							? { textByState }
 							: {}),
