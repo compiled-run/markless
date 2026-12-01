@@ -896,6 +896,11 @@ Markless versions, share state.
   compared). A container whose shape does not match does not bind: it keeps an
   instance of its own and reports `MARKLESS_SHARED_SHAPE_MISMATCH` once, naming
   the definition, so no container ever reads a value of another shape.
+  Separately built apps share a page only when the page is joined before it is
+  shown, with every app served the page's values, so they agree from the first
+  frame. A page put together by hand from separately built apps is not
+  supported: nothing in the browser checks that their served values agree, so
+  the first app to move a value sets it in every app.
 - **Scopes.** `app` (the default) is one instance per request on the server
   and one per document in the browser. `container` is one instance per
   container element: it is not shared with other containers, and because an
