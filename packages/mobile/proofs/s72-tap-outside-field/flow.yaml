@@ -1,0 +1,43 @@
+appId: ${APP_ID}
+name: s72-tap-outside-field
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: New note
+- assertVisible: Not editing
+- assertVisible: Title
+- assertVisible: Note
+- assertVisible: Not saved yet
+- assertVisible: Save note
+- assertNotVisible: Editing title
+- assertNotVisible: Title left
+- tapOn: Title
+- eraseText
+- inputText: Groceries
+- assertVisible: Editing title
+- assertNotVisible: Not editing
+- assertVisible: Groceries
+- assertVisible: New note
+- assertVisible: Editing title
+- assertNotVisible: Not editing
+- assertNotVisible: Title left
+- assertVisible: Groceries
+- tapOn: New note
+- assertVisible: Title left
+- assertNotVisible: Editing title
+- assertVisible: Title left
+- assertVisible: Not saved yet
+- assertVisible: Save note
+- assertNotVisible: Editing title
+- assertVisible: Groceries
+- tapOn: Save note
+- assertNotVisible: Not saved yet
+- assertNotVisible: Save note
+- assertVisible: Saved
+- assertVisible: Edit
+- assertNotVisible: Not saved yet
+- assertNotVisible: Save note

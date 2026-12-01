@@ -1396,9 +1396,29 @@ final class ViewTree {
 	}
 
 	private func selected(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)]) -> Int {
-		guard let library, layout.interaction.indices.contains(assignment) else { return assignment }
+		guard let (level, last) = interactionRecord(layout, assignment, interactionSteps), case let .string(bits) = last[5],
+			let pattern = UInt64(bits, radix: 16)
+		else { return assignment }
+		let state = Double(bitPattern: pattern)
+		return state >= 0 && Int(state) < level.entries.count ? level.entries[Int(state)] : assignment
+	}
+
+	/// The element Dragon's runtime has matching `:focus` after the steps, or nil.
+	private func focusedElement(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)]) -> String? {
+		guard let (level, last) = interactionRecord(layout, assignment, interactionSteps), case let .string(bits) = last[2],
+			let pattern = UInt64(bits, radix: 16)
+		else { return nil }
+		let focused = Double(bitPattern: pattern)
+		return focused >= 0 && Int(focused) < level.addresses.count ? level.addresses[Int(focused)] : nil
+	}
+
+	/// `rt-interaction` over the steps in the assignment's level: the level and the record after the last step.
+	private func interactionRecord(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)])
+		-> (StyleInteractionLevel, [JSONValue])?
+	{
+		guard let library, layout.interaction.indices.contains(assignment) else { return nil }
 		let level = layout.interaction[assignment]
-		guard !level.entries.isEmpty else { return assignment }
+		guard !level.entries.isEmpty else { return nil }
 		// A step names the nearest ancestor the level's tables address; one under none of them touches no element (-1).
 		let index = { (node: String?) -> Int in
 			var id = node
@@ -1408,16 +1428,49 @@ final class ViewTree {
 			}
 			return -1
 		}
-		let steps = interactionSteps.map { step -> String in
-			step.op == "touch-cancel" ? "[\"touch-cancel\"]" : "[\"\(step.op)\",\(index(step.node))]"
+		let steps = interactionSteps.compactMap { step -> String? in
+			switch step.op {
+			case "touch-cancel": return "[\"touch-cancel\"]"
+			// Focus moves to the field itself, which this level may not address: then its tables have no :focus for it to change.
+			case "key-focus":
+				guard let node = step.node else { return "[\"key-focus\",-1]" }
+				return level.addresses.firstIndex(of: node).map { "[\"key-focus\",\($0)]" }
+			default: return "[\"\(step.op)\",\(index(step.node))]"
+			}
 		}
 		let line = "[\"rt-interaction\",\(level.tables),\(level.entries.count),[\(steps.joined(separator: ","))]]"
 		guard let records = try? JSONValue.parse(Data(library(line).utf8)), case let .array(out) = records, out.count == 2,
-			case .string("ok") = out[0], case let .array(trace) = out[1], case let .array(last)? = trace.last, last.count == 6,
-			case let .string(bits) = last[5], let pattern = UInt64(bits, radix: 16)
-		else { return assignment }
-		let state = Double(bitPattern: pattern)
-		return state >= 0 && Int(state) < level.entries.count ? level.entries[Int(state)] : assignment
+			case .string("ok") = out[0], case let .array(trace) = out[1], case let .array(last)? = trace.last, last.count == 6
+		else { return nil }
+		return (level, last)
+	}
+
+	/// `:focus` follows the field holding the keyboard, also when no tap the runtime saw moved it (a short drag, a label, `focus()`).
+	func fieldFocusChanged(_ id: String, focused: Bool) {
+		let template = templates[id] ?? id
+		let row = id.firstIndex(of: "@").map { String(id[id.index(after: $0)...]) }
+		if let sheet = sheetOf[template] {
+			guard var touch = sheetTouches[sheet], let styles = sheetStyles[sheet] else { return }
+			let current = focusedElement(styles.heights[styles.height].layout, styles.assignments[styles.height], touch.steps)
+			guard focused ? current != template : current == template else { return }
+			touch.steps.append(("key-focus", focused ? template : nil))
+			touch.focusedRow = focused ? row : nil
+			let before = touch.shown
+			sheetTouches[sheet] = touch
+			reselect()
+			guard sheetTouches[sheet]?.shown != before else { return }
+			do { try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet } } catch { hostFailed("\(error)") }
+			return
+		}
+		guard let layout else { return }
+		let current = focusedElement(layout, assignment, interactionSteps)
+		guard focused ? current != template : current == template else { return }
+		interactionSteps.append(("key-focus", focused ? template : nil))
+		focusedRow = focused ? row : nil
+		let before = shown
+		reselect()
+		guard shown != before else { return }
+		repaintShown()
 	}
 
 	private func style(of id: String) -> ResolvedStyle? {
@@ -1704,7 +1757,12 @@ final class ViewTree {
 					field.addAction(UIAction { [weak self, weak field] _ in
 						guard let self, let field else { return }
 						self.bringIntoView(field, block: focusIntoViewAlign.block, inline: focusIntoViewAlign.inline)
+						self.fieldFocusChanged(id, focused: true)
 					}, for: .editingDidBegin)
+					field.addAction(UIAction { [weak self, weak field] _ in
+						guard let self, let field, self.elements[id] === field else { return }
+						self.fieldFocusChanged(id, focused: false)
+					}, for: .editingDidEnd)
 					if layout == nil {
 						field.borderStyle = .roundedRect
 						field.widthAnchor.constraint(equalToConstant: 240).isActive = true
@@ -1721,6 +1779,11 @@ final class ViewTree {
 					area.onBegin = { [weak self, weak area] in
 						guard let self, let area else { return }
 						self.bringIntoView(area, block: focusIntoViewAlign.block, inline: focusIntoViewAlign.inline)
+						self.fieldFocusChanged(id, focused: true)
+					}
+					area.onBlur.append { [weak self, weak area] in
+						guard let self, let area, self.elements[id] === area else { return }
+						self.fieldFocusChanged(id, focused: false)
 					}
 					if layout == nil {
 						area.font = .preferredFont(forTextStyle: .body)
