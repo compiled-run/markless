@@ -365,6 +365,9 @@ function mirror(
 				if (inArm(id, entry.node)) texts.set(id, text);
 			for (const [node, name, value] of runtime.attributes())
 				if (inArm(node, entry.node)) attributes.set(`${node}\0${name}`, value);
+			for (const id of properties.keys()) if (inArm(id, entry.node)) properties.delete(id);
+			for (const [node, , value] of runtime.properties())
+				if (inArm(node, entry.node)) properties.set(node, value);
 		}
 	};
 	return {

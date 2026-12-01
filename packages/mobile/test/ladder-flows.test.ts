@@ -392,6 +392,7 @@ test('the styles ladder has one app folder per rung, in rung order', () => {
 		'S70',
 		'S71',
 		'S72',
+		'S73',
 	]);
 	for (const folder of styleRungFolders())
 		expect(existsSync(join(proofsDir, folder, 'pages'))).toBe(true);
