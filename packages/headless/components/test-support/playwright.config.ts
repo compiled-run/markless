@@ -8,6 +8,11 @@ const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
 export default defineConfig({
 	...screenReaderConfig,
+	// CI reads through the runner image's Google Chrome rather than a downloaded browser, as the virtual lane does.
+	use: {
+		...screenReaderConfig.use,
+		...(process.env.MARKLESS_SR_BROWSER_CHANNEL ? { channel: process.env.MARKLESS_SR_BROWSER_CHANNEL } : {}),
+	},
 	// The specs are colocated beside their families under src/, the way the
 	// browser and virtual-reader suites are; this folder holds only the
 	// family-agnostic machinery they share.
