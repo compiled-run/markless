@@ -188,11 +188,11 @@ public struct StyleLayout: Sendable {
 	public var styles: [String: ResolvedStyle] { assignments[start] }
 	public let viewport: (width: Double, height: Double)
 	/// Each assignment's page scroll range in points; nil when Dragon left it undecided.
-	public let pageScrolls: [ScrollOffsetRange?]
+	public let pageScrolls: EntryValues<ScrollOffsetRange?>
 	/// Why Dragon left the page scroll range undecided, when it says.
 	public let pageScrollUndecided: String?
 	/// Each assignment's sticky boxes, in device px, for Dragon's `runMarklessSticky` on every scroll.
-	public let pageSticky: [[StickyRow]]
+	public let pageSticky: EntryValues<[StickyRow]>
 	/// Device pixels per point the frames were laid out for; a screen with another scale is refused.
 	public let dpr: Double
 	public let fontFiles: [(id: String, file: String)]
@@ -302,14 +302,17 @@ extension StyleExport {
 		let dpr = self.dpr
 		let current = try stateCells.enumerated().map { index, cell in
 			// The page keeps the template's value for a state of each row.
-			if rowStates.contains(cell) { return assignments[initial].values[cell] ?? states[index].domain[0] }
+			if rowStates.contains(cell) { return values(of: initial)[cell] ?? states[index].domain[0] }
 			// A branch no arm around it shows keeps a value no box reads: its first.
 			if branches.contains(cell) { return try arm(cell) ?? states[index].domain[0] }
 			guard cell == StyleBands.state else { return try value(cell) }
 			guard let bands else { throw styleError("\(cell) is a state, but there are no bands") }
 			return NativeValue.number(Double(try bands.band(dark: dark, widthPx: viewport.width * dpr, heightPx: viewport.height * dpr, scale: dpr)))
 		}
-		let matches = { (index: Int) in zip(self.states, current).allSatisfy { state, value in self.assignments[index].values[state.key].map { $0.strictlyEquals(value) } ?? false } }
+		let matches = { (index: Int) in
+			let values = self.values(of: index)
+			return zip(self.states, current).allSatisfy { state, value in values[state.key].map { $0.strictlyEquals(value) } ?? false }
+		}
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
 		guard let start = matches(initial) ? initial : next.indices.first(where: matches) else {
 			throw styleError("no assignment of the style export matches the cells' values \(current.map(\.jsonText))")
@@ -354,7 +357,7 @@ extension StyleExport {
 			},
 			start: start, stateCells: stateCells, domains: states.map(\.domain), next: next,
 			viewport: viewport, pageScrolls: try pageScrolls.map { try $0.map(points) }, pageScrollUndecided: pageScrollUndecided,
-			pageSticky: pageSticky.isEmpty ? Array(repeating: [], count: assignments.count) : pageSticky,
+			pageSticky: pageSticky.count == 0 ? EntryValues(count: assignments.count, fill: []) : pageSticky,
 			dpr: dpr, fontFiles: fonts, systemFaces: systemFaces, bands: bands,
 			extents: try perEntry { index in
 				let assignment = try self.assignments.element(index)
@@ -619,8 +622,10 @@ extension StyleExport {
 
 	/// Where a box Dragon paints in its stacking context's order (`host`) is placed so its view's siblings are that order: the host
 	/// when it is a payload node, else the page's top node, or the page's own view when it holds several; nil when that is its parent already. Its frame there adds every box
-	/// in between (device px). A box in between that clips, scrolls or keeps an order of its own would have to carry the box
-	/// with it, and is refused by name, as is a box below the flow (a negative z-index) placed past its parent.
+	/// in between (device px). A box in between that clips or scrolls would have to carry the box with it, and is refused by
+	/// name, as is a box below the flow (a negative z-index) placed past its parent. One in between that Dragon also
+	/// paint-orders (positioned, z-index auto) is in the same stacking context, ranked there with the box, and moves with
+	/// nothing but the layout.
 	private func stackingParent(
 		_ node: StyleNode, host: String, payloadParent: String?, byId: [String: StyleNode], payloadIds: Set<String>, pageHoldsMany: Bool
 	) throws -> (parent: String, offset: (x: Double, y: Double))? {
@@ -643,9 +648,6 @@ extension StyleExport {
 				}
 			}
 			if clips { throw styleError("\(node.id): painting in \(host)'s stacking order past \(box.id), which clips or scrolls, is not implemented on iOS") }
-			if box.writes.contains(where: { if case .paintOrder = $0 { return true } else { return false } }) {
-				throw styleError("\(node.id): painting in \(host)'s stacking order past \(box.id), which keeps an order of its own, is not implemented on iOS")
-			}
 		}
 		guard let target, target != (payloadParent ?? OutlinePaint.page) else { return nil }
 		guard bucket >= 0 else { throw styleError("\(node.id): painting below the flow of \(host) past \(payloadParent ?? "the page") is not implemented on iOS") }
