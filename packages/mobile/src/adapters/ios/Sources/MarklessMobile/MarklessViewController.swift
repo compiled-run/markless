@@ -640,12 +640,25 @@ public final class MarklessViewController: UIViewController {
 		view = UIView()
 		paintCanvas()
 		tree?.mount(in: view)
+		// Chrome's chin over the home indicator: the page's background there, not the page scrolled under its bottom-fixed boxes.
+		chin.isUserInteractionEnabled = false
+		chin.translatesAutoresizingMaskIntoConstraints = false
+		view.addSubview(chin)
+		NSLayoutConstraint.activate([
+			chin.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+			chin.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+			chin.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+			chin.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+		])
 	}
+
+	private let chin = UIView()
 
 	/// A styled page shows its canvas behind the page and the bars, as a browser does; an unstyled one the system background.
 	private func paintCanvas() {
 		guard isViewLoaded else { return }
 		view.backgroundColor = tree?.canvas ?? .systemBackground
+		chin.backgroundColor = view.backgroundColor
 	}
 
 	public override func viewDidLoad() {
