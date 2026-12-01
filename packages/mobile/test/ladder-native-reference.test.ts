@@ -509,6 +509,8 @@ function walkApp(
 		const answer = services.answer(entry);
 		if (answer) for (const next of appRuntime.dispatch(answer)) stack.at(-1)!.apply(next, -1);
 	}
+	let focused: string | undefined;
+	let focusedOn: (typeof stack)[number] | undefined;
 	for (const [index, step] of steps.entries()) {
 		const action = step.do && 'tapAt' in step.do ? { tap: step.do.tapAt.on } : step.do;
 		if (action && 'back' in action) {
@@ -560,10 +562,32 @@ function walkApp(
 			const host =
 				reading && ('type' in action || 'clear' in action) ? (top.labelled(reading) ?? reading) : reading;
 			if (!host) throw new Error(`step ${index}: nothing on the top screen to act on`);
-			// A clear control empties the field and fires input, as typing does.
+			// A field takes the keyboard when typed into, and gives it up when anything else is tapped: its focus and blur run.
+			const handles = (node: string, event: 'focus' | 'blur' | 'activate') =>
+				pageOf(appRuntime.screens().at(-1)!.route).events.some(
+					(candidate) => candidate.host === node.split('@')[0] && candidate.event === event,
+				);
+			const focusing: NativeJournalEntry[] = [];
+			if (focusedOn !== top) focused = undefined;
+			focusedOn = top;
+			let blurred = false;
+			if (focused && focused !== host && ('type' in action || 'tap' in action)) {
+				if (handles(focused, 'blur'))
+					focusing.push(...appRuntime.dispatch({ event: 'blur', host: focused }));
+				focused = undefined;
+				blurred = true;
+			}
+			if ('type' in action && focused !== host) {
+				focused = host;
+				if (handles(host, 'focus')) focusing.push(...appRuntime.dispatch({ event: 'focus', host }));
+			}
+			const pressed = 'tap' in action ? top.pressed(host) : host;
+			// A tap outside the field on what is not a control only takes the field's focus away.
 			const journal =
 				'tap' in action
-					? appRuntime.dispatch({ event: 'activate', host: top.pressed(host) })
+					? blurred && !handles(pressed, 'activate')
+						? []
+						: appRuntime.dispatch({ event: 'activate', host: pressed })
 					: 'type' in action || 'clear' in action
 						? appRuntime.dispatch({
 								event: 'input',
@@ -595,7 +619,7 @@ function walkApp(
 				}
 				for (const next of answered) show(appRuntime.dispatch(next));
 			};
-			show(journal);
+			show([...focusing, ...journal]);
 			// A timer already due fires at once, as on a phone: a handler's `await` of a zero-delay timer resumes.
 			services.advance(0, (fire) => show(appRuntime.dispatch(fire)));
 		}
