@@ -1,4 +1,5 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { FAMILY_ANCHORS } from '../../../sr-app/preview-server.ts';
 import {
 	missingFacts,
 	readUntil,
@@ -28,32 +29,28 @@ export const checked: Conveys = {
 	state: ['checked'],
 };
 
-/**
- * A toggle reaches the DOM after the dispatch it woke returns, and a real
- * reader speaks on its own schedule on top of that, so the reader is asked
- * again until the new state is what it reads.
- */
-async function expectAnnouncesAfterChange(
-	sr: ScreenReaderDriver,
-	conveys: Conveys,
-	timeoutMs: number,
-) {
-	await expect
-		.poll(async () => missingFacts(sr, await sr.reannounce(), conveys), { timeout: timeoutMs })
-		.toEqual([]);
-}
-
 export async function readCheckboxTranscript(
 	sr: ScreenReaderDriver,
+	page: Page,
 	options: { readonly changeTimeoutMs: number },
 ) {
-	// Named, not merely a checkbox: the gallery's checklist section serves four more.
-	const announcement = await readUntil(sr, { role: 'checkbox', name: BOX }, GALLERY_WALK_LIMIT);
+	const box = page.locator(`#${FAMILY_ANCHORS.checkbox.slice(2)}`).getByRole('checkbox', { name: BOX });
+
+	// The walk starts at this family's section, so the first checkbox it meets is this one, not the checklist's.
+	const announcement = await readUntil(sr, { role: 'checkbox', state: ['notChecked'] }, GALLERY_WALK_LIMIT);
 	expect(
-		missingFacts(sr, announcement, unchecked),
+		missingFacts(sr, announcement, { role: 'checkbox', state: ['notChecked'] }),
 		`${sr.name} announced "${announcement}"`,
 	).toEqual([]);
 
+	// NVDA's browse mode reads the visible label as its own line, so the name is heard with the box once it has focus.
+	await box.focus();
+	const focused = await sr.settleOnFocus();
+	expect(missingFacts(sr, focused, unchecked), `${sr.name} announced "${focused}"`).toEqual([]);
+
 	await sr.press(sr.keys.space);
-	await expectAnnouncesAfterChange(sr, checked, options.changeTimeoutMs);
+	await expect(box).toBeChecked({ timeout: options.changeTimeoutMs });
+	await expect
+		.poll(async () => missingFacts(sr, await sr.settleOnFocus(), checked), { timeout: options.changeTimeoutMs })
+		.toEqual([]);
 }

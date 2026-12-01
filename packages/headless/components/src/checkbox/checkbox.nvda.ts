@@ -8,5 +8,5 @@ nvdaTest('NVDA conveys the checkbox family and follows it through a toggle', asy
 }) => {
 	await page.goto(`${PREVIEW_ORIGIN}${FAMILY_ANCHORS.checkbox}`);
 	await page.waitForFunction(() => document.documentElement.dataset.galleryReady === 'true');
-	await readCheckboxTranscript(await nvdaAtSection(nvda, page), { changeTimeoutMs: 15_000 });
+	await readCheckboxTranscript(await nvdaAtSection(nvda, page), page, { changeTimeoutMs: 15_000 });
 });

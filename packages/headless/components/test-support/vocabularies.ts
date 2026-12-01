@@ -48,8 +48,8 @@ export const nvdaVocabulary: Vocabulary = {
 	tablist: 'tab list',
 	// unverified against our markup
 	tab: 'tab',
-	// unverified against our markup; aria-at's tabs plan says "tab panel"
-	tabpanel: 'tab panel',
+	// observed on windows-latest: browse mode reads the panel's text with no role word
+	tabpanel: '',
 	// unverified against our markup
 	combobox: 'combo box',
 	// unverified against our markup
