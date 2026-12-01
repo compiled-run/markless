@@ -7,20 +7,28 @@ import dev.markless.mobile.core.MarklessDecodeError
 
 const val STYLE_EXPORT_SCHEMA_GROUPS = "dragon.native-style-export/2"
 
-/** A list whose items are made on first read and kept: a factored page has thousands of combinations, a host shows a few. */
+/** A list whose items are made on first read and kept: a factored page has millions of entries, a host shows a few, so only the made ones take room. */
 class LazyList<T>(override val size: Int, private val make: (Int) -> T) : AbstractList<T>() {
-	private val made = arrayOfNulls<Any?>(size)
-	private val have = BooleanArray(size)
+	private val made = HashMap<Int, T>()
 
-	@Suppress("UNCHECKED_CAST")
 	override fun get(index: Int): T {
 		if (index !in 0 until size) throw IndexOutOfBoundsException("entry $index of $size")
-		if (!have[index]) {
-			made[index] = make(index)
-			have[index] = true
+		if (index in made) {
+			@Suppress("UNCHECKED_CAST")
+			return made[index] as T
 		}
-		return made[index] as T
+		return make(index).also { made[index] = it }
 	}
+}
+
+/** The entries [first], [first] + 1, … of one level's interaction states, as a list that holds only its bounds. */
+class EntrySpan(private val first: Int, override val size: Int) : AbstractList<Int>() {
+	override fun get(index: Int): Int {
+		if (index !in 0 until size) throw IndexOutOfBoundsException("state $index of $size")
+		return first + index
+	}
+
+	override fun contains(element: Int): Boolean = element in first until first + size
 }
 
 /**

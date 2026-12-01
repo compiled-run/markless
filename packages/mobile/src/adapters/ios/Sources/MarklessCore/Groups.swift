@@ -5,16 +5,15 @@ import Foundation
 
 public let dragonStyleExportGroupsSchema = "dragon.native-style-export/2"
 
-/// A list whose items are made on first read and kept: a factored page has thousands of combinations, a host shows a few.
-/// A list made from an array holds it as it is.
+/// A list whose items are made on first read and kept: a factored page has millions of entries, a host shows a few, so only
+/// the made ones take room. A list made from an array holds it as it is.
 public struct LazyList<Element>: RandomAccessCollection, ExpressibleByArrayLiteral {
 	private final class Made {
 		let lock = NSRecursiveLock()
-		var items: [Element?]
+		var items: [Int: Element] = [:]
 		let make: (Int) throws -> Element
 
-		init(count: Int, make: @escaping (Int) throws -> Element) {
-			items = Array(repeating: nil, count: count)
+		init(make: @escaping (Int) throws -> Element) {
 			self.make = make
 		}
 	}
@@ -35,7 +34,7 @@ public struct LazyList<Element>: RandomAccessCollection, ExpressibleByArrayLiter
 	public init(arrayLiteral elements: Element...) { self.init(elements) }
 
 	public init(count: Int, _ make: @escaping (Int) throws -> Element) {
-		store = .lazy(Made(count: count, make: make))
+		store = .lazy(Made(make: make))
 		self.count = count
 	}
 
@@ -63,6 +62,45 @@ public struct LazyList<Element>: RandomAccessCollection, ExpressibleByArrayLiter
 }
 
 extension LazyList: @unchecked Sendable where Element: Sendable {}
+
+/// A value per entry of a page, kept only where one was given and `fill` elsewhere: a factored page has millions of entries,
+/// of which a host lays out a few.
+public struct EntryValues<Value: Sendable>: Sendable {
+	public let count: Int
+	private let fill: Value
+	private var given: [Int: Value]
+
+	public init(count: Int, fill: Value) {
+		self.count = count
+		self.fill = fill
+		given = [:]
+	}
+
+	public init(_ values: [Value], fill: Value) {
+		count = values.count
+		self.fill = fill
+		given = Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.offset, $0.element) })
+	}
+
+	public subscript(index: Int) -> Value {
+		get { given[index] ?? fill }
+		set {
+			precondition(index >= 0 && index < count, "entry \(index) of \(count)")
+			given[index] = newValue
+		}
+	}
+
+	/// Each value through `transform`, kept as sparsely as here.
+	public func map<T: Sendable>(_ transform: (Value) throws -> T) rethrows -> EntryValues<T> {
+		var out = EntryValues<T>(count: count, fill: try transform(fill))
+		for (index, value) in given { out.given[index] = try transform(value) }
+		return out
+	}
+}
+
+extension EntryValues: Equatable where Value: Equatable {
+	public static func == (a: Self, b: Self) -> Bool { a.count == b.count && (0..<a.count).allSatisfy { a[$0] == b[$0] } }
+}
 
 /// What one table shows: its nodes (a group's, only those it owns), the laid-out children of the parents `order` names in their
 /// order, and its root paint.

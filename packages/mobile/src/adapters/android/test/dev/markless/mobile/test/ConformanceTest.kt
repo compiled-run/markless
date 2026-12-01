@@ -495,6 +495,7 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 			val names = entries[k].getValue("names").obj("names").mapValues { it.value.str("name") }
 			val problem = when {
 				a.values != w.values -> "values ${a.values} != ${w.values}"
+				got.values(k) != w.values -> "values without composing ${got.values(k)} != ${w.values}"
 				a.canvas != w.canvas || a.body != w.body -> "root paint ${a.canvas}/${a.body} != ${w.canvas}/${w.body}"
 				nodes != w.nodes -> "nodes ${nodes.zip(w.nodes).firstOrNull { (x, y) -> x != y } ?: (nodes.size to w.nodes.size)}"
 				parts != wantParts -> "plan entries differ"
@@ -505,6 +506,14 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		}
 		check("$what: every entry is the one Dragon's reference composes", bad == 0) { "$bad of ${entries.size} differ; $first" }
 		check("$what: a factored page's layout line names each group's entry", got.plan!!.groupsLine == ",\"groups\":[0,0,0]") { got.plan!!.groupsLine }
+		// Each entry's band twins, read from the state program, are every assignment whose values differ from its only in the band.
+		check("$what: the fixture has @media bands", got.bandState >= 0) { "" }
+		val twinsWrong = got.assignments.indices.firstOrNull { k ->
+			val values = got.values(k)
+			val alike = got.next.indices.filter { a -> got.values(a).all { (key, value) -> key == BAND_KEY || values[key]?.let { Js.strictEquals(it, value) } == true } }.toSet() + k
+			got.bandTwins(k) != alike
+		}
+		check("$what: each entry's band twins are the assignments that differ from it only in the band", twinsWrong == null) { "entry $twinsWrong: ${twinsWrong?.let { got.bandTwins(it) }}" }
 	}
 }
 
@@ -1253,6 +1262,19 @@ private fun rehostedStacking(fixtures: File) {
 	val c = clippedPage.assignments[clippedPage.initial]
 	val err = runCatching { c.byId.getValue("h5").let { s -> stackingParent(s, s.writes.filterIsInstance<StyleWrite.PaintOrder>().first(), c, views::contains, "h4") } }.exceptionOrNull()?.message
 	check("a box painted past an ancestor that clips is refused by name", err == "\"h5\" paints in html's stacking order past h4, which clips or scrolls; not implemented on Android") { "$err" }
+	// check-in /settings: the open site list (z-index 5) sits in .picker (position: relative, z-index auto), which Dragon also
+	// paints in html's order; the list is placed in the page's top box, past the ordered ancestor.
+	val ordered = Json.Obj(LinkedHashMap(Json.parse(text).obj("app")).also { app ->
+		val targets = LinkedHashMap(app.getValue("targets").obj("targets"))
+		val android = LinkedHashMap(targets.getValue("android").obj("android"))
+		android["writes"] = Json.Arr(lists.mapIndexed { i, l -> if (i == h4) Json.Arr(l.arr("w") + Json.parse("""{"kind":"paint-order","host":"html","bucket":1,"rank":0,"index":0,"key":"dragonStacking.order"}""")) else l })
+		targets["android"] = Json.Obj(android)
+		app["targets"] = Json.Obj(targets)
+	}).text()
+	val orderedPage = StyleExport.decodeApp(ordered.toByteArray()).getValue("/")
+	val o = orderedPage.assignments[orderedPage.initial]
+	val past = o.byId.getValue("h5").let { s -> stackingParent(s, s.writes.filterIsInstance<StyleWrite.PaintOrder>().first(), o, views::contains, "h4") }
+	check("a box painted past an ancestor that is also paint-ordered is placed in the page's top box", past == "h0") { "$past" }
 }
 
 /** The S45 rung's: texts in inline spans, which Dragon parents to the span's block container, a <p>. */

@@ -19,7 +19,7 @@ name: checkin
 - assertVisible: Default site
 - assertVisible: North yard
 - assertNotVisible: No check-ins yet\. Start one when you reach a site\.
-- tapOn: Change▾
+- tapOn: Change
 - assertVisible: Pump house
 - assertVisible: East fence
 - assertVisible: Loading dock

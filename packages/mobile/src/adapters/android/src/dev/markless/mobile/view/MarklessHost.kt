@@ -1076,7 +1076,7 @@ class MarklessHost(
 		for (l in allLayouts()) {
 			if (l.export.bandState < 0) continue
 			val band = JsValue.Num(l.export.band(dark).toDouble())
-			if (l.export.assignments[l.assignment].values[BAND_KEY] == band) continue
+			if (l.export.values(l.assignment)[BAND_KEY] == band) continue
 			l.advance(BAND_KEY, band)
 			changed = true
 		}
