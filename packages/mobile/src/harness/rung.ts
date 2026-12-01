@@ -344,13 +344,51 @@ async function inPool<T>(jobs: ReadonlyArray<() => Promise<T>>, workers: number)
 	return results;
 }
 
+/** One style export an app build asks Dragon for: the input file it writes, and whether the export carries a layout plan. */
+export type AppStyleRequest = {
+	readonly file: string;
+	readonly input: NativeStyleInput;
+	readonly plan: boolean;
+};
+
+/**
+ * The exports an app build asks Dragon for one styled page, its inputs under `base` (the page's path without `.tsrx`): the
+ * page's own, laid out on the phone, then one per sheet and resting height (`index.sheet0-0.5.json`).
+ */
+export function appStyleRequests(
+	base: string,
+	{ input, sheets }: NativeAppBuild['styleInputs'][number],
+): {
+	readonly page: AppStyleRequest;
+	readonly sheets: ReadonlyArray<AppStyleRequest & { readonly node: string; readonly snapPoint: number }>;
+} {
+	const sheetNodes = [...new Set(sheets.map((sheet) => sheet.node))];
+	return {
+		page: { file: `${base}.json`, input, plan: true },
+		sheets: sheets.map((sheet) => ({
+			node: sheet.node,
+			snapPoint: sheet.snapPoint,
+			file: `${base}.sheet${sheetNodes.indexOf(sheet.node)}-${sheet.snapPoint}.json`,
+			input: sheet.input,
+			// Only a sheet whose content holds a list is laid out on the phone: the others keep the build's boxes.
+			plan: (sheet.input.repeats?.length ?? 0) > 0,
+		})),
+	};
+}
+
+/** Writes one request's style input and returns Dragon's export for it, or the refusal naming Dragon's reasons. */
+export function appStyleExport(request: AppStyleRequest, name: string): Promise<Uint8Array> {
+	writeStyleInput(request.file, request.input, name);
+	return styleExport(request.file, name, request.plan);
+}
+
 /** Runs Dragon once per styled page, the pages at once, and joins the exports into the app's one style file. */
 async function appStyle(dir: string, name: string, inputs: NativeAppBuild['styleInputs']) {
 	rmSync(join(dir, APP_STYLE_INPUTS), { recursive: true, force: true });
-	const exportOf = (file: string, input: NativeStyleInput, plan: boolean) => {
-		writeStyleInput(file, input, name);
+	const exportOf = (request: AppStyleRequest) => {
+		const { file } = request;
 		return async (): Promise<DragonStyleExport> => {
-			const exported = readDragonStyleExport(await styleExport(file, name, plan));
+			const exported = readDragonStyleExport(await appStyleExport(request, name));
 			// The inputs sit at different depths; the app style names an input's font file from the rung folder.
 			return {
 				...exported,
@@ -363,26 +401,16 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 		};
 	};
 	const jobs: Array<() => Promise<DragonStyleExport>> = [];
-	const planned = inputs.map(({ pattern, page, input, sheets }) => {
-		const base = join(dir, APP_STYLE_INPUTS, relative('pages', page).slice(0, -'.tsrx'.length));
-		const sheetNodes = [...new Set(sheets.map((sheet) => sheet.node))];
-		const at = jobs.push(exportOf(`${base}.json`, input, true)) - 1;
+	const planned = inputs.map((styled) => {
+		const base = join(dir, APP_STYLE_INPUTS, relative('pages', styled.page).slice(0, -'.tsrx'.length));
+		const { page, sheets } = appStyleRequests(base, styled);
 		return {
-			pattern,
-			at,
+			pattern: styled.pattern,
+			at: jobs.push(exportOf(page)) - 1,
 			sheets: sheets.map((sheet) => ({
 				node: sheet.node,
 				snapPoint: sheet.snapPoint,
-				// One input per sheet and resting height: `index.sheet0-0.5.json`.
-				at:
-					jobs.push(
-						exportOf(
-							`${base}.sheet${sheetNodes.indexOf(sheet.node)}-${sheet.snapPoint}.json`,
-							sheet.input,
-							// Only a sheet whose content holds a list is laid out on the phone: the others keep the build's boxes.
-							(sheet.input.repeats?.length ?? 0) > 0,
-						),
-					) - 1,
+				at: jobs.push(exportOf(sheet)) - 1,
 			})),
 		};
 	});
