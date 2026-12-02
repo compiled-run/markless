@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterAll, expect, test, vi } from 'vitest';
-import { moduleIdFor, sourceForModuleId } from '../src/module-id.ts';
+import { appIdentity, moduleIdFor, sourceForModuleId } from '../src/module-id.ts';
 
 const linkResolutions = vi.hoisted(() => ({ count: 0 }));
 vi.mock('node:fs', async (load) => {
@@ -92,4 +92,14 @@ test('spelling a dependency file again does not resolve its links again', () => 
 	for (let call = 0; call < 1_000; call++) moduleIdFor(dependency, root);
 	expect(linkResolutions.count).toBe(0);
 	expect(moduleIdFor(dependency, root)).toBe('node_modules/@acme/ui/src/box.tsrx');
+});
+
+test('an app is named by its package name and a base other than /', () => {
+	const named = join(scratch, 'named-app');
+	mkdirSync(named, { recursive: true });
+	writeFileSync(join(named, 'package.json'), JSON.stringify({ name: '@acme/shop' }));
+	expect(appIdentity(named, '/')).toBe('@acme/shop');
+	expect(appIdentity(named, '/shop/')).toBe('@acme/shop\0/shop/');
+	expect(appIdentity(join(scratch, 'no-package'), '/')).toBe('');
+	expect(appIdentity(join(scratch, 'no-package'), '/shop/')).toBe('/shop/');
 });

@@ -1,0 +1,5 @@
+{
+	"name": "@acme/header",
+	"private": true,
+	"type": "module"
+}
