@@ -7,22 +7,49 @@ import {
 	rmSync,
 	writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { exec } from './exec.ts';
 import type { InstrumentedFlow } from './flow.ts';
 import { PROOF_APP_ID, PROOF_APP_ID_VARIABLE, type ProofPlatform } from './proof-app.ts';
+import { COUNTS_URL_VARIABLE, type HostCounts } from './speed-budget.ts';
 
 export type FlowFailure = {
 	readonly step: number;
 	readonly action: string;
 	/** `flow`: one of the rung's own commands (its action or an expected.json check) failed. */
-	readonly role: 'flow' | 'screenshot' | 'unknown';
+	readonly role: 'flow' | 'screenshot' | 'counts' | 'unknown';
 	/** The Maestro command that failed, as Maestro records it (`assertConditionCommand`, `tapOnElement`...). */
 	readonly command?: string;
 	readonly message: string;
 };
 
-export type FlowResult = { readonly failure: FlowFailure | null; readonly seconds: number };
+export type FlowResult = {
+	readonly failure: FlowFailure | null;
+	readonly seconds: number;
+	/** For a flow that reads the host's counts: the totals read after each step, or why they could not be. */
+	readonly counts?: ReadonlyArray<HostCounts | string | undefined>;
+};
+
+/** Serves the flow's counts reads on a free local port: each `GET /<step>` reads the host's totals before Maestro goes on. */
+async function countsServer(read: () => Promise<HostCounts>) {
+	const reads: Array<HostCounts | string | undefined> = [];
+	const server = createServer((request, response) => {
+		const step = Number((request.url ?? '').slice(1));
+		read().then(
+			(counts) => (reads[step] = counts),
+			(error: unknown) => (reads[step] = error instanceof Error ? error.message : String(error)),
+		).finally(() => response.end('read'));
+	});
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const { port } = server.address() as AddressInfo;
+	return {
+		url: `http://127.0.0.1:${port}`,
+		reads,
+		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+	};
+}
 
 type CommandRecord = {
 	readonly command: Record<string, unknown>;
@@ -49,6 +76,8 @@ export async function runFlow(input: {
 	readonly screenshotDir: string;
 	/** Maestro reinstalls its driver app before every run unless told not to: once per device per session is enough (about 9 s an iOS run). */
 	readonly reinstallDriver?: boolean;
+	/** For a flow that reads the host's counts: reads the totals the installed app wrote. */
+	readonly readCounts?: () => Promise<HostCounts>;
 }): Promise<FlowResult> {
 	const started = performance.now();
 	const outDir = join(input.workDir, 'maestro');
@@ -56,6 +85,8 @@ export async function runFlow(input: {
 	mkdirSync(outDir, { recursive: true });
 	const flowFile = join(input.workDir, `${input.flowName}.yaml`);
 	writeFileSync(flowFile, input.flow.yaml);
+	if (input.flow.counts && !input.readCounts) throw new Error(`${input.flowName}: the flow reads the host's counts, and no reader was given`);
+	const counts = input.flow.counts && input.readCounts ? await countsServer(input.readCounts) : undefined;
 	const run = await exec(
 		'maestro',
 		[
@@ -65,12 +96,13 @@ export async function runFlow(input: {
 			...(input.reinstallDriver === false ? ['--no-reinstall-driver'] : []),
 			'-e',
 			`${PROOF_APP_ID_VARIABLE}=${PROOF_APP_ID}`,
+			...(counts ? ['-e', `${COUNTS_URL_VARIABLE}=${counts.url}`] : []),
 			'--test-output-dir',
 			outDir,
 			flowFile,
 		],
 		{ allowFailure: true, timeoutMs: 600_000 },
-	);
+	).finally(() => counts?.close());
 	const runs = existsSync(outDir) ? readdirSync(outDir) : [];
 	const flowOut = runs.length === 1 ? join(outDir, runs[0]!, input.flowName) : null;
 
@@ -120,5 +152,5 @@ export async function runFlow(input: {
 			message: `maestro exited ${run.code}\n${run.stdout}${run.stderr}`.trim(),
 		};
 	}
-	return { failure, seconds: (performance.now() - started) / 1000 };
+	return { failure, seconds: (performance.now() - started) / 1000, ...(counts && { counts: counts.reads }) };
 }

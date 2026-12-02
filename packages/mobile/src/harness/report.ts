@@ -1,5 +1,6 @@
 import type { FlowFailure } from './maestro.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from './proof-app.ts';
+import type { StepCounts } from './speed-budget.ts';
 
 export const PROOF_REPORT_VERSION = 'markless.proof-report/0';
 
@@ -14,6 +15,8 @@ export type ProofReport = {
 		readonly flowSeconds: number;
 		/** The job whose pass this is: the rung's bundle and host sources were byte-identical to that run, so it did not run again. */
 		readonly reusedFrom?: string;
+		/** Each step's work and events as the host counted them, when the run read its counts. */
+		readonly steps?: ReadonlyArray<StepCounts>;
 	}>;
 };
 

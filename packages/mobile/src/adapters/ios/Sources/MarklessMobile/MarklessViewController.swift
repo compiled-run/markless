@@ -26,6 +26,8 @@ public final class MarklessViewController: UIViewController {
 	private var naturals: [String: [Double]] = [:]
 	/// The planted fault `-markless-fault-follows-stale`: a new natural size does not lay the page out again.
 	private let followsStale = ProcessInfo.processInfo.arguments.contains("-markless-fault-follows-stale")
+	/// The planted fault `-markless-fault-relayout`: every layout at the screen's size runs Dragon's plan twice.
+	private let relayoutFault = ProcessInfo.processInfo.arguments.contains("-markless-fault-relayout")
 	/// The entries Dragon has laid out at `laidOutFor`, and the export holding them: a page lays out only the entries it shows.
 	private var laidEntries: Set<Int> = []
 	private var laidExport: StyleExport?
@@ -191,6 +193,8 @@ public final class MarklessViewController: UIViewController {
 
 	/// Fills the device cells from the device, then builds the views and starts the page's async device calls.
 	private func buildPage() throws {
+		WorkCountsFile.start()
+		WorkCounts.shared.saw(.pages)
 		runtime.measure = { [weak self] id in self?.measureBox(id) }
 		// Safari reports the screen's scale as devicePixelRatio.
 		runtime.devicePixelRatio = { [weak self] in Double(self?.traitCollection.displayScale ?? 1) }
@@ -285,6 +289,7 @@ public final class MarklessViewController: UIViewController {
 					guard let self else { return }
 					self.requests[id] = nil
 					guard self.runtime === runtime else { return }
+					WorkCounts.shared.saw(.data)
 					self.apply { try runtime.response(id, response) }
 				}
 			}
@@ -294,6 +299,7 @@ public final class MarklessViewController: UIViewController {
 			if let cell = result {
 				answer = { [weak self] outcome in
 					guard let self, self.runtime === runtime else { return }
+					WorkCounts.shared.saw(.data)
 					self.apply {
 						switch outcome {
 						case let .value(value): return try runtime.settle(cell, value: value)
@@ -304,6 +310,7 @@ public final class MarklessViewController: UIViewController {
 			} else if let continuation = resume {
 				answer = { [weak self] outcome in
 					guard let self, self.runtime === runtime else { return }
+					WorkCounts.shared.saw(.data)
 					self.apply {
 						switch outcome {
 						case let .value(value): return try runtime.resume(continuation, value: value)
@@ -486,8 +493,8 @@ public final class MarklessViewController: UIViewController {
 					entries[index].formUnion(todo)
 					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, inputs: rowInputs)
 					return try s.laidOut(
-						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: DragonPlan.layout,
-						rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
+						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: dragonCall(DragonPlan.layout),
+						rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
 				}
 				sheetsLaid[sheet.node] = (shownTexts, rowInputs, entries, laid)
 				guard moved else { continue }
@@ -547,11 +554,15 @@ public final class MarklessViewController: UIViewController {
 				return try shaper(face, size, text, start, end, language, features)
 			}
 			let rows = try rowInputs.map { try style.shownRows(payload, inputs: $0) }
-			let lay = { (texts: [String: String]) in
+			let layOnce = { (texts: [String: String]) in
 				try style.laidOut(
-					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: DragonPlan.layout,
-					rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
+					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: dragonCall(DragonPlan.layout),
+					rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout($0, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
 					naturals: self.naturals)
+			}
+			let lay = { (texts: [String: String]) in
+				if self.relayoutFault { _ = try layOnce(texts) }
+				return try layOnce(texts)
 			}
 			// Page texts in a face this host cannot shape keep the boxes the build laid them out in, as before they followed state.
 			let relaid: StyleExport
@@ -770,6 +781,14 @@ public final class MarklessViewController: UIViewController {
 		if isViewLoaded { tree?.mount(in: view) }
 		if viewIfLoaded?.window != nil { tree?.pageAppeared(self) }
 		scheduleLoadEvents()
+	}
+}
+
+/// `layout`, each call counted for the speed budget.
+private func dragonCall(_ layout: @escaping (String) -> String) -> (String) -> String {
+	{ line in
+		WorkCounts.shared.count(.dragonCalls)
+		return layout(line)
 	}
 }
 

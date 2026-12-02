@@ -174,6 +174,7 @@ abstract class MarklessActivity : Activity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		createdAt = SystemClock.uptimeMillis()
+		WorkCounts.writeFor(this)
 		val bytes = payloadBytes()
 		val app = AppPayload.decodeOrNull(bytes)
 		if (app == null) {
@@ -262,7 +263,8 @@ abstract class MarklessActivity : Activity() {
 		super.onTitleChanged(tinted, color)
 	}
 
-	private fun screen(path: String, depth: Int) = Intent(this, javaClass).putExtra(ROUTE, path).putExtra(DEPTH, depth).putExtra(LAYOUT_DUMP, layoutDump)
+	private fun screen(path: String, depth: Int) =
+		Intent(this, javaClass).putExtra(ROUTE, path).putExtra(DEPTH, depth).putExtra(LAYOUT_DUMP, layoutDump).putExtra(RELAYOUT_FAULT, intent.flag(RELAYOUT_FAULT))
 
 	/** Launched with the boolean extra [LAYOUT_DUMP]: every shown box is written to markless-layout.json after each layout and journal. */
 	private val layoutDump get() = intent.getBooleanExtra(LAYOUT_DUMP, false)
@@ -415,6 +417,8 @@ abstract class MarklessActivity : Activity() {
 		private val APP_THEME = if (Build.VERSION.SDK_INT >= 29) android.R.style.Theme_DeviceDefault_DayNight else android.R.style.Theme_Material_Light
 		const val ROUTE = "route"
 		const val LAYOUT_DUMP = "markless-layout-dump"
+		/** The planted fault every screen of the app launches with, which a speed budget must fail. */
+		const val RELAYOUT_FAULT = "markless-fault-relayout"
 		const val DEPTH = "markless.depth"
 		/** The query an app screen opens with, from the navigation that opened it. */
 		const val SEARCH = "markless.search"
