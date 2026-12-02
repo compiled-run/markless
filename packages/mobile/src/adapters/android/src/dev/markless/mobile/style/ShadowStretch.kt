@@ -15,7 +15,7 @@ import kotlin.math.round
  * - every outer shadow is blurred (blur x dpr at least 1; an unblurred one is an antialiased path whose float rounding moves with
  *   the box), has no spread (a spread rounded corner's radii depend on the box's size), and its device offsets are short binary
  *   fractions, so each edge the painter places in float lands on the same fraction wherever it is;
- * - the box's edges are whole device px;
+ * - the box's edges are whole device px, and with the pad below [EXACT_BELOW] (a float's 24 bits hold 1/256 steps only there);
  * - each backdrop fill's edges and corner boxes lie before the stretched column and row or beyond them, never across.
  * Fuzzed against the full raster in Dragon's painter (paint-shadow.ts) and compared byte for byte on both phones.
  *
@@ -48,7 +48,7 @@ data class ShadowStretch(val edges: List<Double>, val backdrop: List<List<Double
 		 * those passed to the painter.
 		 */
 		fun plan(edges: List<Double>, radii: List<Double>, shadows: List<Shadow>, dpr: Double, backdrop: List<Pair<List<Double>, List<Double>>>): ShadowStretch? {
-			if (edges.size != 4 || radii.size != 8 || edges.any { it != round(it) || abs(it) >= 1_048_576.0 }) return null
+			if (edges.size != 4 || radii.size != 8 || edges.any { it != round(it) }) return null
 			val outer = shadows.filter { !it.inset }
 			if (outer.isEmpty()) return null
 			val maxRadius = radii.max()
@@ -60,6 +60,8 @@ data class ShadowStretch(val edges: List<Double>, val backdrop: List<List<Double
 				if (s.spread != 0.0 || !(blur >= 1) || !shortFraction(ox) || !shortFraction(oy)) return null
 				pad = max(pad, ceil(maxRadius).toInt() + ceil(max(abs(ox), abs(oy))).toInt() + 2 * ceil(blur).toInt() + 8)
 			}
+			// Every float the painter places, an edge plus an offset or a tile's origin, stays in the reach of the layer.
+			if (edges.any { abs(it) + pad >= EXACT_BELOW }) return null
 			val small = 2 * pad + 1
 			val left = edges[0].toInt()
 			val top = edges[1].toInt()
@@ -92,7 +94,13 @@ data class ShadowStretch(val edges: List<Double>, val backdrop: List<List<Double
 			else -> null
 		}
 
-		/** Whether a float sum with a whole device px edge below 2^20 is exact: a multiple of 1/256 below 4096. */
+		/**
+		 * The device px below which a float holds every multiple of 1/256 exactly (24 bits: 16 whole, 8 fractional), with one bit
+		 * to spare for the tile translates the painter adds.
+		 */
+		const val EXACT_BELOW = 32768.0
+
+		/** Whether an offset is a multiple of 1/256 (a float sum with a whole device px edge below [EXACT_BELOW] is then exact). */
 		private fun shortFraction(v: Double): Boolean = round(v * 256) == v * 256 && abs(v) < 4096
 	}
 }

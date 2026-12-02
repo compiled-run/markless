@@ -89,6 +89,10 @@ private func stretchOf(
 	// An offset that is no short binary fraction in device px, and an edge that is not a whole px.
 	#expect(stretchOf(with { .init(inset: false, x: 0.1, y: $0.y, blur: $0.blur, spread: 0, color: $0.color) }) == nil)
 	#expect(stretchOf(edges: [60, 230, 1146.5, 2016]) == nil)
+	// A 1/256 px offset past 2^16 px needs more than a float's 24 bits; the bound keeps the pad's headroom too.
+	#expect(stretchOf(with { .init(inset: false, x: $0.x, y: 1.0 / 256, blur: $0.blur, spread: 0, color: $0.color) }, edges: [0, 0, 1000, 131_072], dpr: 1) == nil)
+	#expect(stretchOf(edges: [60, 30_000, 1146, 32_700]) == nil)
+	#expect(stretchOf(edges: [60, 20_000, 1146, 22_000]) != nil)
 	// A box no larger than twice its corners, and a backdrop edge across the repeated column.
 	#expect(stretchOf(edges: [60, 230, 340, 2016]) == nil)
 	#expect(stretchOf(backdrop: page + [([500, 0, 1206, 2622], square)]) == nil)

@@ -695,6 +695,10 @@ private fun shadowStretches() {
 	check("an unblurred shadow is not stretched", plan(with { it.copy(blur = 0.0) }) == null) { "" }
 	check("an offset off the short binary fractions is not stretched", plan(with { it.copy(x = 0.1) }) == null) { "" }
 	check("a box edge off the whole px is not stretched", plan(edges = listOf(60.0, 230.0, 1146.5, 2016.0)) == null) { "" }
+	// A 1/256 px offset past 2^16 px needs more than a float's 24 bits; the bound keeps the pad's headroom too.
+	check("a box past a float's 1/256 steps is not stretched", plan(with { it.copy(y = 1.0 / 256) }, edges = listOf(0.0, 0.0, 1000.0, 131072.0), dpr = 1.0) == null) { "" }
+	check("a box whose pad reaches past them is not stretched", plan(edges = listOf(60.0, 30000.0, 1146.0, 32700.0)) == null) { "" }
+	check("a box well below them is stretched", plan(edges = listOf(60.0, 20000.0, 1146.0, 22000.0)) != null) { "" }
 	check("a box no larger than twice its corners is not stretched", plan(edges = listOf(60.0, 230.0, 340.0, 2016.0)) == null) { "" }
 	check("a backdrop edge across the repeated column is not stretched", plan(backdrop = page + (listOf(500.0, 0.0, 1206.0, 2622.0) to square)) == null) { "" }
 	check("a backdrop corner across the repeated column is not stretched", plan(backdrop = page + (listOf(0.0, 0.0, 1206.0, 2622.0) to List(8) { 900.0 })) == null) { "" }

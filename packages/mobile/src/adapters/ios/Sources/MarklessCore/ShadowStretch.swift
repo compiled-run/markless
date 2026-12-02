@@ -7,7 +7,7 @@
 /// - every outer shadow is blurred (blur x dpr at least 1; an unblurred one is an antialiased path whose float rounding moves with
 ///   the box), has no spread (a spread rounded corner's radii depend on the box's size), and its device offsets are short binary
 ///   fractions, so each edge the painter places in float lands on the same fraction wherever it is;
-/// - the box's edges are whole device px;
+/// - the box's edges are whole device px, and with the pad below `exactBelow` (a float's 24 bits hold 1/256 steps only there);
 /// - each backdrop fill's edges and corner boxes lie before the stretched column and row or beyond them, never across.
 /// Fuzzed against the full raster in Dragon's painter (paint-shadow.ts) and compared byte for byte on both phones.
 public struct ShadowStretch: Equatable, Sendable {
@@ -24,7 +24,7 @@ public struct ShadowStretch: Equatable, Sendable {
 	public static func plan(
 		edges: [Double], radii: [Double], shadows: [BoxShadow.Shadow], dpr: Double, backdrop: [(edges: [Double], radii: [Double])]
 	) -> ShadowStretch? {
-		guard edges.count == 4, radii.count == 8, edges.allSatisfy({ $0 == $0.rounded() && abs($0) < 1_048_576 }) else { return nil }
+		guard edges.count == 4, radii.count == 8, edges.allSatisfy({ $0 == $0.rounded() }) else { return nil }
 		let outer = shadows.filter { !$0.inset }
 		guard !outer.isEmpty else { return nil }
 		let maxRadius = radii.max() ?? 0
@@ -34,6 +34,8 @@ public struct ShadowStretch: Equatable, Sendable {
 			guard s.spread == 0, blur >= 1, shortFraction(ox), shortFraction(oy) else { return nil }
 			pad = max(pad, Int(maxRadius.rounded(.up)) + Int(max(abs(ox), abs(oy)).rounded(.up)) + 2 * Int(blur.rounded(.up)) + 8)
 		}
+		// Every float the painter places, an edge plus an offset or a tile's origin, stays in the reach of the layer.
+		guard edges.allSatisfy({ abs($0) + Double(pad) < exactBelow }) else { return nil }
 		let small = 2 * pad + 1
 		let left = Int(edges[0]), top = Int(edges[1])
 		let dx = Int(edges[2]) - left - small, dy = Int(edges[3]) - top - small
@@ -60,7 +62,11 @@ public struct ShadowStretch: Equatable, Sendable {
 		return nil
 	}
 
-	/// Whether a float sum with a whole device px edge below 2^20 is exact: a multiple of 1/256 below 4096.
+	/// The device px below which a float holds every multiple of 1/256 exactly (24 bits: 16 whole, 8 fractional), with one bit
+	/// to spare for the tile translates the painter adds.
+	static let exactBelow: Double = 32768
+
+	/// Whether an offset is a multiple of 1/256 (a float sum with a whole device px edge below `exactBelow` is then exact).
 	private static func shortFraction(_ v: Double) -> Bool {
 		(v * 256).rounded() == v * 256 && abs(v) < 4096
 	}
