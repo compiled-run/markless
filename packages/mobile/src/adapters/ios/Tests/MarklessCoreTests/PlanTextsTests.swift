@@ -28,8 +28,8 @@ private func answer(height: Double) -> String {
 	let style = try StyleExport.decode(textExport())
 	var live: [String] = []
 	let relaid = try style.laidOut(
-		width: 100, height: 100, scale: 1, layout: { _ in Issue.record("laid out without the texts"); return answer(height: 10) },
-		rowsLayout: { line in live.append(line); return answer(height: 30) }, texts: ["h0:text0": "Home and the garden shed"])
+		width: 100, height: 100, scale: 1, layout: { _, _ in Issue.record("laid out without the texts"); return answer(height: 10) },
+		rowsLayout: { _, line in live.append(line); return answer(height: 30) }, texts: ["h0:text0": "Home and the garden shed"])
 	#expect(live.count == 1)
 	#expect(live.first?.hasSuffix(#","rows":[],"texts":[["h0:text0","Home and the garden shed"]],"sticky":true,"textAreas":true}"#) == true)
 	#expect(relaid.assignments[0].nodes.first { $0.id == "h0" }?.frame?.height == 30)
@@ -38,12 +38,12 @@ private func answer(height: Double) -> String {
 @Test func anEntryThePageDoesNotShowKeepsTheBoxesItHadUntilItIsLaidOut() throws {
 	let style = try StyleExport.decode(textExport())
 	let height = { (export: StyleExport) in export.assignments[0].nodes.first { $0.id == "h0" }?.frame?.height }
-	let first = try style.laidOut(width: 100, height: 100, scale: 1, layout: { _ in answer(height: 10) }, texts: ["h0:text0": "Home"])
+	let first = try style.laidOut(width: 100, height: 100, scale: 1, layout: { _, _ in answer(height: 10) }, texts: ["h0:text0": "Home"])
 	let kept = try style.laidOut(
-		width: 200, height: 100, scale: 1, layout: { _ in Issue.record("laid out an entry the page does not show"); return answer(height: 20) },
+		width: 200, height: 100, scale: 1, layout: { _, _ in Issue.record("laid out an entry the page does not show"); return answer(height: 20) },
 		texts: ["h0:text0": "Home"], entries: [], previous: first)
 	#expect(height(kept) == height(first))
-	let shown = try style.laidOut(width: 200, height: 100, scale: 1, layout: { _ in answer(height: 20) }, texts: ["h0:text0": "Home"], entries: [0], previous: first)
+	let shown = try style.laidOut(width: 200, height: 100, scale: 1, layout: { _, _ in answer(height: 20) }, texts: ["h0:text0": "Home"], entries: [0], previous: first)
 	#expect(height(shown) == 20)
 }
 
@@ -51,8 +51,8 @@ private func answer(height: Double) -> String {
 	let style = try StyleExport.decode(textExport())
 	var replayed = 0
 	_ = try style.laidOut(
-		width: 100, height: 100, scale: 1, layout: { line in replayed += 1; #expect(!line.contains("texts")); return answer(height: 10) },
-		rowsLayout: { _ in Issue.record("used the live layout"); return answer(height: 10) }, texts: ["h0:text0": "Home"])
+		width: 100, height: 100, scale: 1, layout: { _, line in replayed += 1; #expect(!line.contains("texts")); return answer(height: 10) },
+		rowsLayout: { _, _ in Issue.record("used the live layout"); return answer(height: 10) }, texts: ["h0:text0": "Home"])
 	#expect(replayed == 1)
 }
 
@@ -60,8 +60,8 @@ private func answer(height: Double) -> String {
 	let style = try StyleExport.decode(textExport(slots: true))
 	var live: [String] = []
 	_ = try style.laidOut(
-		width: 100, height: 100, scale: 1, slots: [0], layout: { _ in Issue.record("laid out without the texts"); return "" },
-		rowsLayout: { line in live.append(line); return answer(height: 10).replacingOccurrences(of: "]]]", with: "]],[],[]]") }, texts: ["h0:text0": "Longer"])
+		width: 100, height: 100, scale: 1, slots: [0], layout: { _, _ in Issue.record("laid out without the texts"); return "" },
+		rowsLayout: { _, line in live.append(line); return answer(height: 10).replacingOccurrences(of: "]]]", with: "]],[],[]]") }, texts: ["h0:text0": "Longer"])
 	#expect(live.count == 1)
 	#expect(live.first?.contains(#""slots":["#) == true)
 	#expect(live.first?.hasSuffix(#","rows":[],"texts":[["h0:text0","Longer"]],"sticky":true,"textAreas":true}"#) == true)

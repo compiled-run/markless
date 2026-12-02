@@ -42,12 +42,16 @@ private func hex(_ value: Double) -> String {
 	let style = try StyleExport.decode(slotExport)
 	#expect(style.slots == [StyleSlot(id: "slot:0", initial: 0, integer: true)])
 	var sent: [String] = []
-	let relaid = try style.laidOut(width: 100, height: 100, scale: 1, slots: [5]) { line in
+	var plans: [String] = []
+	let relaid = try style.laidOut(width: 100, height: 100, scale: 1, slots: [5]) { plan, line in
 		sent.append(line)
+		plans.append(plan.text)
 		let frame = [0, 0, 10, 10].map { hex(Double($0)) }.joined(separator: ",")
 		return "[\"ok\",[\(hex(0)),\(hex(0)),\(hex(0)),\(hex(0))],[[\"h0\",[\(frame)],null,null,null,null]],[[\"h0\",\"background-color\",[\"color\",\"r\"],\(hex(5))]]]"
 	}
-	#expect(sent.count == 1 && sent[0].hasSuffix(",\"slots\":[\(hex(5))],\"sticky\":true,\"textAreas\":true}"))
+	// The plan goes to Dragon once beside the line, which holds only the layout's own fields.
+	#expect(sent == ["{\"assignment\":0,\"dpr\":1,\"viewport\":{\"width\":100,\"height\":100},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"slots\":[\(hex(5))],\"sticky\":true,\"textAreas\":true}"])
+	#expect(plans == [style.plan])
 	guard case let .backgroundColor(color)? = relaid.assignments[0].nodes[0].writes.first else {
 		Issue.record("no background-color write")
 		return
@@ -58,7 +62,7 @@ private func hex(_ value: Double) -> String {
 @Test func laidOutRefusesAPathItDoesNotApply() throws {
 	let style = try StyleExport.decode(slotExport)
 	#expect(throws: PayloadError.self) {
-		try style.laidOut(width: 100, height: 100, scale: 1, slots: [5]) { _ in
+		try style.laidOut(width: 100, height: 100, scale: 1, slots: [5]) { _, _ in
 			let frame = [0, 0, 10, 10].map { hex(Double($0)) }.joined(separator: ",")
 			return "[\"ok\",[\(hex(0)),\(hex(0)),\(hex(0)),\(hex(0))],[[\"h0\",[\(frame)],null,null,null,null]],[[\"h0\",\"background-color\",[\"color\",\"hue\"],\(hex(5))]]]"
 		}
@@ -67,7 +71,7 @@ private func hex(_ value: Double) -> String {
 
 @Test func laidOutKeepsDragonsReasonWhenItLeavesThePageRangeUndecided() throws {
 	let style = try StyleExport.decode(slotExport)
-	let relaid = try style.laidOut(width: 100, height: 100, scale: 1, slots: [5]) { _ in
+	let relaid = try style.laidOut(width: 100, height: 100, scale: 1, slots: [5]) { _, _ in
 		let frame = [0, 0, 10, 10].map { hex(Double($0)) }.joined(separator: ",")
 		return "[\"ok\",[\"undecided\",\"m3\",\"an overflow clip on a box the page scrolls\"],[[\"h0\",[\(frame)],null,null,null,null]],[]]"
 	}

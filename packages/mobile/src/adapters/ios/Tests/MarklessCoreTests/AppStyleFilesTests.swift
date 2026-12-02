@@ -35,7 +35,7 @@ private func split() throws -> (index: Data, files: [String: Data]) {
 	#expect(style.inlineBoxes.isEmpty || style.inlineBoxes.count == style.assignments.count)
 	for k in states {
 		var sent: String?
-		_ = try? style.laidOut(width: 402, height: 778, scale: 3, layout: { line in sent = line; return "[\"error\"]" }, entries: [k])
+		_ = try? style.laidOut(width: 402, height: 778, scale: 3, layout: { _, line in sent = line; return "[\"error\"]" }, entries: [k])
 		let line = try Reader(JSONValue.parse(Data(try #require(sent).utf8)), at: "line")
 		#expect(Int(try line.field("assignment").number()) == style.planEntries[k])
 	}

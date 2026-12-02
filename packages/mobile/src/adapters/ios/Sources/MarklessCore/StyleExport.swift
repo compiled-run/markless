@@ -425,9 +425,20 @@ public struct GroupedPlan: Sendable {
 	/// The plan an entry is laid out from: the page's plan entry and each group's, each group's entries the one after the page's,
 	/// and then the plan entries its rows are laid out from (`rows`, see `rowEntry`).
 	public func plan(ofEntry entry: Int, rows: [Int] = []) -> String {
-		let sent = (parts(entry) + rows).map { entries[$0] }.joined(separator: ",")
+		planText(entries(ofEntry: entry, rows: rows).map { entries[$0] })
+	}
+
+	/// The plan entries `plan(ofEntry:rows:)` holds, in order: what a layout names of the plan Dragon is sent once (`whole`).
+	public func entries(ofEntry entry: Int, rows: [Int] = []) -> [Int] {
+		parts(entry) + rows
+	}
+
+	/// The plan holding every plan entry, each group's entries the one after the page's as in `plan(ofEntry:rows:)`.
+	public var whole: String { planText(entries) }
+
+	private func planText(_ sent: [String]) -> String {
 		let groupsText = groups.enumerated().map { g, owned in "{\"first\":\(g + 1),\"count\":1,\(owned)}" }.joined(separator: ",")
-		return "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":[\(sent)],\"groups\":[\(groupsText)]}"
+		return "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":[\(sent.joined(separator: ","))],\"groups\":[\(groupsText)]}"
 	}
 
 	/// What a layout line of a factored page adds after its plan: each group's entry, the one `plan(ofEntry:)` sends it.
@@ -482,7 +493,14 @@ public struct StyleExport: Sendable {
 	/// Each system face the export names, by id: the platform font this host draws it with.
 	public var systemFaces: [String: SystemFace] = [:]
 	/// Dragon's layout plan (`dragon.markless-plan/1`) as JSON text: with it the page lays out at the screen's own size.
-	public var plan: String?
+	public var plan: String? { didSet { sent = SentPlanCell() } }
+	/// The plan as Dragon's layout is sent it once (`sentPlan`), made the first time the page is laid out.
+	var sent = SentPlanCell()
+	/// The plan Dragon's layout is sent once and then lays out from: `plan`, or a factored page's holding every plan entry.
+	public var sentPlan: SentPlan? {
+		guard let plan else { return nil }
+		return sent.plan { groupedPlan?.whole ?? plan }
+	}
 	/// Per assignment: each Dragon id the plan's geometry names, with the export's id for it (empty: no ids differ).
 	public var planNames: LazyList<[String: String]> = []
 	/// Per assignment: the Dragon ids of the inline boxes in the plan's layout tree, whose texts and boxes the export parents to
@@ -502,7 +520,7 @@ public struct StyleExport: Sendable {
 	/// after the assignments in `assignments`, `pageScrolls` and the plan. Empty when the page has none.
 	public var interaction: [StyleInteractionLevel] = []
 	/// Only for a factored page: its plan, which lays an entry out from each table's.
-	public var groupedPlan: GroupedPlan?
+	public var groupedPlan: GroupedPlan? { didSet { sent = SentPlanCell() } }
 	/// Only for a factored page: every node its tables hold, of which its entries are composed.
 	public var groupNodes: [StyleNode] = []
 	/// Only for a factored page: an entry's state values, read without composing its nodes.
@@ -1252,15 +1270,16 @@ public struct StyleExport: Sendable {
 
 	/// This export laid out again by Dragon's plan for a page `width` x `height` points at `scale`: every assignment's frames,
 	/// border widths, text lines, dashed borders and scroll ranges, in this screen's device pixels. `layout` is Dragon's
-	/// translated `runMarklessLayout`. `slots` holds a value for each of the export's `slots`, in that order; the colours
-	/// that follow them are written into each assignment's nodes. Without a plan the export is returned as it is.
+	/// translated `runMarklessLayoutWithPlan`, given the plan sent once (`sentPlan`) and a line without it. `slots` holds a value
+	/// for each of the export's `slots`, in that order; the colours that follow them are written into each assignment's nodes.
+	/// Without a plan the export is returned as it is.
 	public func laidOut(
-		width: Double, height: Double, scale: Double, slots values: [Double] = [], layout: (String) -> String,
-		rows: ((Int) throws -> [String: [LaidOutRow]])? = nil, rowsLayout: ((String) -> String)? = nil,
+		width: Double, height: Double, scale: Double, slots values: [Double] = [], layout: (SentPlan, String) -> String,
+		rows: ((Int) throws -> [String: [LaidOutRow]])? = nil, rowsLayout: ((SentPlan, String) -> String)? = nil,
 		texts: [String: String] = [:], entries: Set<Int>? = nil, previous: StyleExport? = nil,
 		naturals: [String: [Double]] = [:]
 	) throws -> StyleExport {
-		guard let plan else { return self }
+		guard let sentPlan else { return self }
 		guard values.count == slots.count else {
 			throw PayloadError(path: "plan layout", reason: "the export has \(slots.count) slots and the layout was given \(values.count) values")
 		}
@@ -1299,8 +1318,9 @@ public struct StyleExport: Sendable {
 					])
 				}
 			}
-			let planText = groupedPlan.map { "\($0.plan(ofEntry: k, rows: rowParts))\($0.line)" } ?? plan
-			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":\(planText)\(slotLine)"
+			// Dragon keeps the plan it was sent once; a factored page's line names the plan entries this layout reads, in order.
+			let planFields = groupedPlan.map { "\($0.line),\"entries\":[\($0.entries(ofEntry: k, rows: rowParts).map(String.init).joined(separator: ","))]" } ?? ""
+			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0),\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}\(planFields)\(slotLine)"
 			if let lists { line += ",\"rows\":\(JSONValue.array(lists).jsonText)" }
 			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm
 			// hides there has no box to lay out.
@@ -1324,7 +1344,7 @@ public struct StyleExport: Sendable {
 			line += ",\"sticky\":true,\"textAreas\":true}"
 			guard !live || rowsLayout != nil else { throw PayloadError(path: "plan layout", reason: "a page whose texts follow state needs Dragon's live layout") }
 			guard shown == nil || rowsLayout != nil else { throw PayloadError(path: "plan layout", reason: "a page with rows needs Dragon's rows layout") }
-			let result = try Reader(JSONValue.parse(Data((live ? rowsLayout!(line) : layout(line)).utf8)), at: "plan layout")
+			let result = try Reader(JSONValue.parse(Data((live ? rowsLayout!(sentPlan, line) : layout(sentPlan, line)).utf8)), at: "plan layout")
 			let parts = try result.array()
 			// Dragon's live layout answers a slotted page with each row's write numbers, an empty list when it lays out texts and no rows.
 			let fixed = !slotted ? 3 : (live ? 5 : 4)

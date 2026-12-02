@@ -2,6 +2,7 @@ package dev.markless.mobile.view
 
 import dev.markless.mobile.core.Json
 import dev.markless.mobile.core.text
+import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.SystemFace
 import java.io.File
 import java.lang.reflect.InvocationTargetException
@@ -114,19 +115,22 @@ class RowShaper(private val faces: Map<String, SystemFace>, private val authored
 			}
 		}
 
-		/** Dragon's translated `runMarklessRowsLayout` with a shaper, when the app is built with Dragon's engine and shim. */
-		fun rowsLayout(shaper: RowShaper): ((String) -> String)? = try {
+		/**
+		 * Dragon's translated `runMarklessRowsLayoutWithPlan` with a shaper, when the app is built with Dragon's engine and shim: the
+		 * plan read once ([MarklessHost.keptPlan]), each layout sending only its own line.
+		 */
+		fun rowsLayout(shaper: RowShaper): ((LayoutPlan, String) -> String)? = try {
 			val glyphShaper = Class.forName("dev.dragon.layout.GlyphShaper")
-			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessRowsLayout", String::class.java, glyphShaper)
+			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessRowsLayoutWithPlan", String::class.java, Class.forName("dev.dragon.layout.ParsedMarklessPlan"), glyphShaper)
 			val shape: (String, Double, String, Double, Double, String, Boolean, String, ArrayList<Double>) -> ArrayList<Double> =
 				{ face, size, text, start, end, script, rtl, language, features -> ArrayList(shaper.shape(face, size, text, start.toInt(), end.toInt(), script, rtl, language, features)) }
 			// A row's text the build did not record falls back nowhere: its code point stays refused by name.
 			val fallback: (String, String, Double, Double, String, String) -> String = { _, _, _, _, _, _ -> "" }
 			val instance = glyphShaper.constructors.first().newInstance(shape, fallback)
-			({ line: String ->
+			({ plan: LayoutPlan, line: String ->
 				shaper.refused = null
 				val out = try {
-					run.invoke(null, line, instance) as String
+					run.invoke(null, line, MarklessHost.keptPlan(plan), instance) as String
 				} catch (e: InvocationTargetException) {
 					throw e.cause ?: e
 				}
