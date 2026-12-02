@@ -18,7 +18,7 @@ import {
 	withAdmission,
 } from './phones.ts';
 import { parsePhone, phoneId, type PhoneSpec, type PhoneState, transitionPhone } from './pool.ts';
-import { withChunkTempDir } from './chunk-temp.ts';
+import { sweepChunkTemps, withChunkTempDir } from './chunk-temp.ts';
 import { RemoteAway, remoteBoot, runRemoteChunk } from './remote.ts';
 import {
 	checkoutFacts,
@@ -405,15 +405,19 @@ async function run(phone: Phone, job: string, name: string, queued: Chunk): Prom
 					HEAVY_CORES: String(CHUNK_CORES),
 					HEAVY_MAX_WAIT: '0',
 				},
-				async (env) => {
+				async (env, startedGroup) => {
+					// Its own process group, so the folder outlives every process the chunk started (Maestro's xcodebuild outlives Maestro).
 					const child = spawn(heavy ?? command[0]!, heavy ? command : command.slice(1), {
 						env,
 						stdio: ['ignore', out, out],
+						detached: true,
 					});
 					children.add(child);
+					if (child.pid !== undefined) startedGroup(child.pid);
 					await new Promise<void>((resolve) => child.on('exit', () => resolve()));
 					children.delete(child);
 				},
+				(line) => log(`${id} ${job} ${name}: ${line}`),
 			);
 		}
 		if (stopping) return;
@@ -459,17 +463,22 @@ async function run(phone: Phone, job: string, name: string, queued: Chunk): Prom
 		const message = `the runner failed this chunk: ${error instanceof Error ? error.message : String(error)}`;
 		log(`${id}: ${message}`);
 		const current = readJson<Chunk>(chunkFile(job, name))!;
+		// A rung the chunk already ran keeps its own result; only the others failed with the runner.
+		const written = readJson<RungResult[]>(chunkResultFile(job, name)) ?? [];
 		if (current.state === 'running')
 			writeJson(
 				chunkFile(job, name),
 				transitionChunk(current, {
 					type: 'finish',
-					results: current.rungs.map((rung) => ({
-						name: rung,
-						failure: { step: -1, action: 'runner', role: 'unknown', message },
-						installSeconds: 0,
-						flowSeconds: 0,
-					})),
+					results: current.rungs.map(
+						(rung) =>
+							written.find((result) => result.name === rung) ?? {
+								name: rung,
+								failure: { step: -1, action: 'runner', role: 'unknown' as const, message },
+								installSeconds: 0,
+								flowSeconds: 0,
+							},
+					),
 					phoneLost: false,
 					at: Date.now(),
 				}),
@@ -590,6 +599,7 @@ async function health(phone: Phone): Promise<void> {
 		await restart(phone, 'health check');
 }
 
+sweepChunkTemps(log);
 // A chunk left running by a runner that stopped has no owner now.
 for (const id of jobIds()) {
 	const job = jobDir(id);

@@ -1,9 +1,9 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { CHUNK_TEMP_PREFIX, withChunkTempDir } from '../src/runner/chunk-temp.ts';
+import { CHUNK_TEMP_PREFIX, groupAlive, sweepChunkTemps, withChunkTempDir } from '../src/runner/chunk-temp.ts';
 
 const roots: string[] = [];
 const root = () => {
@@ -11,9 +11,30 @@ const root = () => {
 	roots.push(dir);
 	return dir;
 };
+const locked: string[] = [];
 afterEach(() => {
+	for (const dir of locked.splice(0)) chmodSync(dir, 0o700);
 	for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
+const lines: string[] = [];
+const log = (line: string) => lines.push(line);
+afterEach(() => void lines.splice(0));
+
+/**
+ * Starts a chunk as the daemon does, in its own process group: it starts a writer and exits at once; the writer, like Maestro's
+ * xcodebuild, writes Logs/Test into the chunk's temp folder `afterMs` after the chunk has exited.
+ */
+const chunkWithLateWriter = (afterMs: number) => async (env: NodeJS.ProcessEnv, startedGroup: (group: number) => void) => {
+	const writer = `setTimeout(() => require('node:fs').mkdirSync(require('node:path').join(process.env.TMPDIR, 'xcodebuild_output', 'Logs', 'Test'), { recursive: true }), ${afterMs})`;
+	const chunk = spawn(
+		process.execPath,
+		['-e', `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(writer)}], { stdio: 'ignore' }).unref()`],
+		{ env, stdio: 'ignore', detached: true },
+	);
+	startedGroup(chunk.pid!);
+	await new Promise<void>((resolve) => chunk.on('exit', () => resolve()));
+	return { group: chunk.pid!, dir: env.TMPDIR! };
+};
 
 test('what a chunk and the tools it starts make in their temp folder is gone after the chunk', async () => {
 	const at = root();
@@ -30,6 +51,7 @@ test('what a chunk and the tools it starts make in their temp folder is gone aft
 			);
 			made = child.stdout;
 		},
+		log,
 		at,
 	);
 	const folders = made.trim().split('\n');
@@ -43,7 +65,49 @@ test('a chunk that fails still removes its temp folder', async () => {
 	await expect(
 		withChunkTempDir({}, async () => {
 			throw new Error('the phone went away');
-		}, at),
+		}, log, at),
 	).rejects.toThrow('the phone went away');
 	expect(readdirSync(at)).toEqual([]);
+});
+
+test('the folder is removed only after a process the chunk started stops writing into it, though the chunk exited first', async () => {
+	const at = root();
+	const { group } = await withChunkTempDir(process.env, chunkWithLateWriter(400), log, at);
+	expect(groupAlive(group)).toBe(false);
+	expect(readdirSync(at)).toEqual([]);
+	expect(lines).toEqual([]);
+});
+
+test('a folder still written to after the deadline is kept and logged, not thrown, and swept once its writers end', async () => {
+	const at = root();
+	const { group, dir } = await withChunkTempDir(process.env, chunkWithLateWriter(1500), log, at, 200);
+	expect(existsSync(dir)).toBe(true);
+	expect(lines).toEqual([`kept ${dir}: process group ${group} still runs 0.2 s after its chunk`]);
+	sweepChunkTemps(log, at);
+	expect(existsSync(dir)).toBe(true);
+	while (groupAlive(group)) await new Promise((resolve) => setTimeout(resolve, 100));
+	sweepChunkTemps(log, at);
+	expect(readdirSync(at)).toEqual([]);
+});
+
+test('a folder that cannot be removed is logged and kept, and the chunk still returns what it ran', async () => {
+	const at = root();
+	const result = await withChunkTempDir(
+		process.env,
+		async (env) => {
+			const logs = join(env.TMPDIR!, 'Logs');
+			mkdirSync(logs);
+			writeFileSync(join(logs, 'Test'), 'held');
+			chmodSync(logs, 0o500);
+			locked.push(logs);
+			return '8 of 8 passed';
+		},
+		log,
+		at,
+	);
+	expect(result).toBe('8 of 8 passed');
+	const [kept] = readdirSync(at).map((name) => join(at, name));
+	expect(lines).toHaveLength(1);
+	// The error is the platform's (ENOTEMPTY on macOS, as on the runner; EACCES on Linux).
+	expect(lines[0]!.startsWith(`kept ${kept}: `)).toBe(true);
 });
