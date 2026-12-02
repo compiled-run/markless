@@ -497,11 +497,16 @@ public final class MarklessViewController: UIViewController {
 			let pageRows = Dictionary(payload.nodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
 			let texts = Dictionary(try runtime.texts().filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
 			guard size.width > 0, size.height > 0, !layingOut else { return }
-			// The shown entries, at every @media band: the band this size selects is only decided once the page is laid out at it.
+			// The shown entries, in each @media band this size selects in either colour scheme (the scheme changes without a layout).
 			// And the entry the cells' values select now, which the resolve starts in: mid-journal the tree may not have reached it yet.
 			let start = try style.startEntry(
 				for: payload, value: runtime.value(of:), arm: runtime.styleArm(of:), dark: traitCollection.userInterfaceStyle == .dark)
-			let needed = style.bandTwins(of: tree.assignment).union(style.bandTwins(of: tree.shown)).union(style.bandTwins(of: start))
+			let dpr = Double(traitCollection.displayScale)
+			let reachable = try style.bands.map { bands in
+				Set(try [false, true].map { try bands.band(dark: $0, widthPx: Double(size.width) * dpr, heightPx: Double(size.height) * dpr, scale: dpr) })
+			}
+			let needed = style.bandTwins(of: tree.assignment, in: reachable).union(style.bandTwins(of: tree.shown, in: reachable))
+				.union(style.bandTwins(of: start, in: reachable))
 			// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 			let reading = Set(try needed.flatMap { try style.imageFollowers($0) })
 			let read = naturals.filter { reading.contains($0.key) }
