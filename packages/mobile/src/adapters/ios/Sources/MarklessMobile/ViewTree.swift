@@ -425,6 +425,8 @@ final class ViewTree {
 	var onShown: (() -> Void)?
 	/// Called after the page moves to another assignment or entry, so the host lays it out if it has not yet.
 	var onEntries: (() -> Void)?
+	/// Called after a touch, a focus or a rest moves a styled sheet to another entry, so the host lays it out if it has not yet.
+	var onSheetEntries: (() -> Void)?
 	/// An img whose src the app sets has a new natural size in CSS px, or none (nil): by node id.
 	var onNatural: ((String, [Double]?) -> Void)?
 	/// The pointer steps since the page opened, by the node each names, replayed through the current level's tables.
@@ -1347,6 +1349,7 @@ final class ViewTree {
 		sheetTouches[sheet] = touch
 		reselect()
 		guard sheetTouches[sheet]?.shown != before else { return }
+		onSheetEntries?()
 		do { try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet } } catch { hostFailed("\(error)") }
 	}
 
@@ -1459,6 +1462,7 @@ final class ViewTree {
 			sheetTouches[sheet] = touch
 			reselect()
 			guard sheetTouches[sheet]?.shown != before else { return }
+			onSheetEntries?()
 			do { try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet } } catch { hostFailed("\(error)") }
 			return
 		}
@@ -1497,6 +1501,15 @@ final class ViewTree {
 		}
 	}
 
+	/// The entries each resting height of `sheet` shows now: its assignment and, at the height it rests at, the touched state.
+	func sheetEntries(_ sheet: String) -> [Set<Int>]? {
+		guard let styles = sheetStyles[sheet] else { return nil }
+		let touched = sheetTouches[sheet]?.shown
+		return styles.assignments.enumerated().map { index, entry in
+			index == styles.height ? Set([entry] + (touched.map { [$0] } ?? [])) : [entry]
+		}
+	}
+
 	/// A sheet's content laid out again (its rows or texts moved): each resting height takes its new boxes, at the state it is in.
 	func relayoutSheet(_ sheet: String, _ heights: [(snapPoint: Double, layout: StyleLayout)]) throws {
 		guard var styles = sheetStyles[sheet], styles.heights.count == heights.count else { return }
@@ -1512,6 +1525,7 @@ final class ViewTree {
 		styles.height = height
 		sheetStyles[sheet] = styles
 		reselect()
+		onSheetEntries?()
 		try repaint { id in templates[id].flatMap { sheetOf[$0] } == sheet }
 	}
 
