@@ -399,6 +399,8 @@ const PATH_CHARACTER = /[\w\-./~%@+]/;
 export type ChunkImportMapOptions = {
 	readonly publicPath: (fileName: string) => string;
 	readonly root?: string | undefined;
+	/** Names this build among the builds one document may hold (its package name and base); empty for an unnamed app at `/`. */
+	readonly app?: string | undefined;
 	readonly isRoute?: ((moduleId: string) => boolean) | undefined;
 	readonly packs?: PackOwnership | undefined;
 };
@@ -429,7 +431,7 @@ export async function specifyChunkReferences(
 	const byBasename = new Map<string, Chunk>();
 	for (const chunk of hashed.keys()) byBasename.set(basename(chunk.fileName), chunk);
 	const matcher = basenameMatcher(hashed.values());
-	const keys = await specifierKeys([...hashed.keys()], options.root);
+	const keys = await specifierKeys([...hashed.keys()], options.root, options.app);
 	const specified = new Set<Chunk>();
 	if (matcher) {
 		const references = new Map<Chunk, { target: Chunk; start: number; end: number }[]>();
@@ -620,6 +622,7 @@ function joinPath(from: string, path: string): string {
 async function specifierKeys(
 	chunks: readonly Chunk[],
 	root: string | undefined,
+	app: string | undefined,
 ): Promise<Map<Chunk, string>> {
 	const portable = (id: string) => withoutMachinePaths(id, root);
 	const identities = new Map<string, Chunk[]>();
@@ -647,7 +650,7 @@ async function specifierKeys(
 	const keys = new Map<Chunk, string>();
 	const taken = new Set<string>();
 	for (const [identity, chunk] of named) {
-		const hash = encodeHash(await digest(identity), 'base64');
+		const hash = encodeHash(await digest(app ? `${app}\0${identity}` : identity), 'base64');
 		let key = hash.slice(0, SPECIFIER_KEY_LENGTH);
 		for (let attempt = 1; taken.has(key); attempt++)
 			key = `${hash.slice(0, SPECIFIER_KEY_LENGTH)}${attempt}`;

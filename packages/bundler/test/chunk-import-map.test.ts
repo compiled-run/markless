@@ -110,6 +110,19 @@ describe('chunks import each other through the import map', () => {
 		expect(byName(after, 'app').code).toBe(byName(before, 'app').code);
 	});
 
+	test('two apps give the same chunk different specifiers, so one document can map both', async () => {
+		const keys = async (app?: string) => {
+			const bundle = appBundle('build/chunk-RUNTIME1.js', 'export const run=()=>1;');
+			const specifiers = await specifyChunkReferences(bundle, { publicPath, root: '/app', app });
+			return Object.keys(specifiers.importMap().imports);
+		};
+		const unnamed = await keys();
+		expect(await keys('')).toEqual(unnamed);
+		expect(await keys('@acme/shop')).toEqual(await keys('@acme/shop'));
+		expect(await keys('@acme/shop')).not.toEqual(await keys('@acme/widget'));
+		expect(await keys('@acme/shop')).not.toEqual(unnamed);
+	});
+
 	test('every chunk-name shape that resolves to the target becomes its specifier; other strings stay', async () => {
 		const bundle = appBundle('build/chunk-RUNTIME1.js', 'export const run=()=>1;', true);
 		const { imports } = await build(bundle);

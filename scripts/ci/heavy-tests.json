@@ -189,6 +189,7 @@
 		"packages/router/test/vite/route-preload-data.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
+		"packages/router/test/vite/shared-across-builds.test.ts",
 		"packages/router/test/vite/shared-arm-imported-reader.test.ts",
 		"packages/router/test/vite/shared-async-computed-import.test.ts",
 		"packages/router/test/vite/shared-async-method.test.ts",

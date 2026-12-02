@@ -896,6 +896,15 @@ Markless versions, share state.
   compared). A container whose shape does not match does not bind: it keeps an
   instance of its own and reports `MARKLESS_SHARED_SHAPE_MISMATCH` once, naming
   the definition, so no container ever reads a value of another shape.
+- **Separately built apps on one document.** A host page composes them
+  mechanically: one import map holding the plain union of every app's
+  entries (each build's `import-map.json`), each app's head without its own
+  import map, and each app's `<body>` attributes and content moved onto an
+  element of its own. A build names the chunks in its import map from its
+  package name and, when it is not `/`, its base, so two apps never claim one
+  name; built file names are content hashes, so their files can be served
+  side by side. Two apps on one page need distinct package names or bases.
+  An app with no package name served at `/` names its chunks as before.
 - **Scopes.** `app` (the default) is one instance per request on the server
   and one per document in the browser. `container` is one instance per
   container element: it is not shared with other containers, and because an
