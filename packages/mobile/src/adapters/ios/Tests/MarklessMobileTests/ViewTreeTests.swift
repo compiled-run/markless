@@ -485,6 +485,26 @@ private func toggleExport(initial: Int = 0) throws -> (NativeViewPayload, Data) 
 	#expect(views.labels["h2:text0"]?.text == "Ship to Porto")
 }
 
+@MainActor @Test func aButtonPressedInASheetTakesFocusFromTheSheetsField() throws {
+	let controller = try MarklessViewController(payload: vectorPayload("sheet"), store: MemoryStore())
+	let views = try tree(controller)
+	let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+	window.rootViewController = controller
+	window.makeKeyAndVisible()
+	try #require(views.elements["h3"] as? UIButton).sendActions(for: .touchUpInside)
+	guard case let .shown(presented) = try #require(views.sheets["sheet:component-edge:0"]).state else {
+		Issue.record("the sheet did not present")
+		return
+	}
+	// The presentation animates in; its view goes into the window now, outside the page as a shown sheet's is.
+	window.addSubview(presented.view)
+	let field = try #require(views.elements["h5"] as? UITextField)
+	#expect(!field.isDescendant(of: views.page))
+	#expect(field.becomeFirstResponder())
+	try #require(views.elements["h6"] as? UIButton).sendActions(for: .touchUpInside)
+	#expect(!field.isFirstResponder)
+}
+
 @MainActor @Test func aSheetOpenAtMountWaitsForThePageToBeOnScreen() throws {
 	let payload = try JSONValue.parse(vectorPayload("sheet"))
 	guard case var .object(fields) = payload, let cells = fields.firstIndex(where: { $0.0 == "cells" }) else { throw HostError("no cells") }

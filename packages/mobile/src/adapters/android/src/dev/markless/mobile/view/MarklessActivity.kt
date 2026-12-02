@@ -16,13 +16,11 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MenuItem
 import android.view.MotionEvent
-import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.widget.EditText
 import android.widget.FrameLayout
 import dev.markless.mobile.core.AppPayload
 import dev.markless.mobile.core.FOCUS_INTO_VIEW
@@ -86,20 +84,7 @@ abstract class MarklessActivity : Activity() {
 	// Pointer events reach the runtime before the views, so a press is reported before the click it ends in.
 	override fun dispatchTouchEvent(e: MotionEvent): Boolean {
 		val pressedLong = ::host.isInitialized && host.touch(e)
-		if (e.actionMasked == MotionEvent.ACTION_DOWN && ::host.isInitialized) host.focusedField()?.let { field ->
-			val at = IntArray(2).also { field.getLocationOnScreen(it) }
-			val inside = e.rawX >= at[0] && e.rawX < at[0] + field.width && e.rawY >= at[1] && e.rawY < at[1] + field.height
-			if (!inside) {
-				// The window takes the focus itself: offered to its views first, it would land on the first focusable one, maybe this field.
-				(window.decorView as ViewGroup).apply {
-					isFocusableInTouchMode = true
-					descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
-					requestFocus()
-					descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-				}
-				(getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken, 0)
-			}
-		}
+		if (e.actionMasked == MotionEvent.ACTION_DOWN && ::host.isInitialized) host.focusedField()?.let { window.blurFieldOutside(e, it) }
 		// After a long press the lift is not a tap, as in Chrome: the views see the gesture cancelled.
 		if (pressedLong && e.actionMasked == MotionEvent.ACTION_UP) {
 			val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
