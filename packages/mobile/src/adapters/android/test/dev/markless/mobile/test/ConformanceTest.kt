@@ -48,6 +48,7 @@ import dev.markless.mobile.style.Rgba
 import dev.markless.mobile.style.Frame
 import dev.markless.mobile.style.Shadow
 import dev.markless.mobile.style.ShadowPaint
+import dev.markless.mobile.style.ShadowStretch
 import dev.markless.mobile.style.CheckboxColors
 import dev.markless.mobile.style.CheckboxMarks
 import dev.markless.mobile.style.GlyphRun
@@ -675,6 +676,42 @@ private fun boxShadows(fixtures: File) {
 	}
 	val err = try { StyleExport.decode(text.replace("\"dragonShadow.shadows\"", "\"dragonShadow.list\"").toByteArray()); null } catch (e: MarklessDecodeError) { e.message }
 	check("style export refuses a box-shadow write with another key", err?.contains("dragonShadow.shadows") == true) { "error was: $err" }
+}
+
+// The demo apps' card shadow (--shadow: 0 1px 2px, 0 4px 14px) on notes' /new card at dpr 3, over the canvas and body's background.
+private fun shadowStretches() {
+	val card = listOf(Shadow(false, 0.0, 1.0, 2.0, 0.0, Rgba(0, 0, 0, 15)), Shadow(false, 0.0, 4.0, 14.0, 0.0, Rgba(0, 0, 0, 13)))
+	val square = List(8) { 0.0 }
+	val page = listOf(listOf(-1e7, -1e7, 1e7, 1e7) to square, listOf(0.0, 0.0, 1206.0, 2622.0) to square)
+	fun plan(shadows: List<Shadow> = card, edges: List<Double> = listOf(60.0, 230.0, 1146.0, 2016.0), dpr: Double = 3.0, backdrop: List<Pair<List<Double>, List<Double>>> = page) =
+		ShadowStretch.plan(edges, List(8) { 42.0 }, shadows, dpr, backdrop)
+	val p = plan()
+	// The pad each side: radius 42, offset 12, twice the 42 px blur, and 8; the small box is twice that plus the repeated px.
+	check("a card shadow rasters a small box with the same corners", p?.edges == listOf(60.0, 230.0, 353.0, 523.0) && p.x == 206 && p.dx == 793 && p.y == 376 && p.dy == 1493) { "$p" }
+	check("the backdrop's far edges move back with the box's", p?.backdrop == listOf(listOf(-1e7, -1e7, 1e7 - 793, 1e7 - 1493), listOf(0.0, 0.0, 413.0, 1129.0))) { "${p?.backdrop}" }
+	check("Android's 2.625 puts the offsets on eighths, still exact", plan(edges = listOf(53.0, 201.0, 1027.0, 1771.0), dpr = 2.625) != null) { "" }
+	fun with(edit: (Shadow) -> Shadow) = card.map(edit)
+	check("a spread shadow is not stretched", plan(with { it.copy(spread = 2.0) }) == null) { "" }
+	check("an unblurred shadow is not stretched", plan(with { it.copy(blur = 0.0) }) == null) { "" }
+	check("an offset off the short binary fractions is not stretched", plan(with { it.copy(x = 0.1) }) == null) { "" }
+	check("a box edge off the whole px is not stretched", plan(edges = listOf(60.0, 230.0, 1146.5, 2016.0)) == null) { "" }
+	// A 1/256 px offset past 2^16 px needs more than a float's 24 bits; the bound keeps the pad's headroom too.
+	check("a box past a float's 1/256 steps is not stretched", plan(with { it.copy(y = 1.0 / 256) }, edges = listOf(0.0, 0.0, 1000.0, 131072.0), dpr = 1.0) == null) { "" }
+	check("a box whose pad reaches past them is not stretched", plan(edges = listOf(60.0, 30000.0, 1146.0, 32700.0)) == null) { "" }
+	check("a box well below them is stretched", plan(edges = listOf(60.0, 20000.0, 1146.0, 22000.0)) != null) { "" }
+	check("a blur far out of range is refused, not turned into a pad", plan(with { it.copy(blur = 1e20) }) == null && plan(with { it.copy(blur = 1073741824.0) }) == null) { "" }
+	check("a radius far out of range is refused", ShadowStretch.plan(listOf(60.0, 230.0, 1146.0, 2016.0), List(8) { 1e20 }, card, 3.0, page) == null) { "" }
+	check("an infinite edge is refused", plan(edges = listOf(60.0, 230.0, Double.POSITIVE_INFINITY, 2016.0)) == null) { "" }
+	check("a box no larger than twice its corners is not stretched", plan(edges = listOf(60.0, 230.0, 340.0, 2016.0)) == null) { "" }
+	check("a backdrop edge across the repeated column is not stretched", plan(backdrop = page + (listOf(500.0, 0.0, 1206.0, 2622.0) to square)) == null) { "" }
+	check("a backdrop corner across the repeated column is not stretched", plan(backdrop = page + (listOf(0.0, 0.0, 1206.0, 2622.0) to List(8) { 900.0 })) == null) { "" }
+	check("inset shadows are not in the outer layer", plan(card + Shadow(true, 0.0, 0.0, 0.0, 9.0, Rgba(0, 0, 0, 9))) != null) { "" }
+	check("an inset-only list has no outer layer to stretch", plan(listOf(Shadow(true, 0.0, 1.0, 2.0, 0.0, Rgba(0, 0, 0, 9)))) == null) { "" }
+	// A 3 x 3 layer at page px (10, 20) whose middle column and row repeat twice and once more.
+	val small = ByteArray(36) { if (it % 4 == 0) (it / 4).toByte() else if (it % 4 == 3) -1 else 0 }
+	val big = ShadowStretch(emptyList(), emptyList(), 11, 2, 21, 1).stretch(small, 10, 20, 3, 3)
+	val firsts = (0 until big.size / 4).map { big[4 * it].toInt() }
+	check("a small layer stretches by repeating its column and row", firsts == listOf(0, 1, 1, 1, 2, 3, 4, 4, 4, 5, 3, 4, 4, 4, 5, 6, 7, 7, 7, 8)) { "$firsts" }
 }
 
 private fun paddingBoxes() {
@@ -1446,6 +1483,7 @@ fun main(args: Array<String>) {
 	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	outlines(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	boxShadows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	shadowStretches()
 	paddingBoxes()
 	textLines(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	systemFonts(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
