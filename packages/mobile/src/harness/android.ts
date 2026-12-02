@@ -292,7 +292,7 @@ export function compilesAhead(
 	if (setting === 'always') return true;
 	if (setting === 'never') return false;
 	if (setting === 'journeys') return !allRungFolders().includes(rungName);
-	throw new Error(`MARKLESS_PROOF_COMPILE_AHEAD is journeys, always or never, not ${setting}`);
+	throw new Error(`the compile-ahead setting is journeys, always or never, not ${setting}`);
 }
 
 /** Links the libraries' resources, compiles their R classes and the host's Kotlin sources with the shell activity, and dexes it all. */
