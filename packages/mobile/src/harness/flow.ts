@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseAllDocuments, stringify } from 'yaml';
 import { flowSteps, type LadderRung } from '../../proofs/ladder.ts';
 import { PROOF_APP_ID, PROOF_APP_ID_VARIABLE } from './proof-app.ts';
+import { COUNTS_ARGUMENT, COUNTS_URL_VARIABLE, RELAYOUT_FAULT_ARGUMENT } from './speed-budget.ts';
 
 export type ProofFlowStep = {
 	/** `launch`, or the step's `do` action (`tap`, `type`, `relaunch`, `wait`). */
@@ -17,11 +18,29 @@ export type InstrumentedFlow = {
 	/** For each top-level command of `yaml` in order: the step it belongs to and whether it is the rung's own or a screenshot. */
 	readonly commands: ReadonlyArray<{
 		readonly step: number;
-		readonly role: 'flow' | 'screenshot';
+		readonly role: 'flow' | 'screenshot' | 'counts';
 	}>;
+	/** Set when the flow launches the app counting its work and reads the counts after every step. */
+	readonly counts?: { readonly fault: boolean };
 };
 
 const pad = (index: number) => String(index).padStart(2, '0');
+
+/** `command` with `launch` added to the arguments of each app launch in it. */
+function withLaunchArguments(command: unknown, launch: Readonly<Record<string, string>>): unknown {
+	if (command === 'launchApp') return { launchApp: { arguments: launch } };
+	if (typeof command !== 'object' || command === null) return command;
+	if ('launchApp' in command) {
+		const options = command.launchApp as { arguments?: Record<string, unknown> };
+		return { launchApp: { ...options, arguments: { ...options.arguments, ...launch } } };
+	}
+	if ('runFlow' in command) {
+		const run = command.runFlow as { commands?: unknown[] };
+		if (Array.isArray(run.commands))
+			return { runFlow: { ...run, commands: run.commands.map((inner) => withLaunchArguments(inner, launch)) } };
+	}
+	return command;
+}
 
 /**
  * Checks that a rung's flow.yaml is the flow its expected.json renders to (so the flow checks every expected text), then
@@ -32,6 +51,7 @@ export function instrumentFlow(
 	rung: LadderRung,
 	source: string,
 	app: { readonly navigationBar?: boolean } = {},
+	counts?: { readonly fault: boolean },
 ): InstrumentedFlow {
 	const documents = parseAllDocuments(flowText);
 	if (!Array.isArray(documents) || documents.length !== 2) {
@@ -57,17 +77,21 @@ export function instrumentFlow(
 
 	const out: unknown[] = [];
 	const roles: InstrumentedFlow['commands'][number][] = [];
-	const push = (step: number, role: 'flow' | 'screenshot', command: unknown) => {
+	const push = (step: number, role: InstrumentedFlow['commands'][number]['role'], command: unknown) => {
 		out.push(command);
 		roles.push({ step, role });
 	};
+	// Text, not a boolean: Maestro passes no boolean launch argument to an iOS app.
+	const launch = counts && { [COUNTS_ARGUMENT]: 'true', ...(counts.fault && { [RELAYOUT_FAULT_ARGUMENT]: 'true' }) };
 	const named = steps.map((commands, index): ProofFlowStep => {
 		const action = index === 0 ? 'launch' : Object.keys(rung.steps[index]!.do!)[0]!;
 		const before = index > 0 ? `${pad(index)}-${action}-before` : null;
 		const after = `${pad(index)}-${action}-after`;
 		if (index > 0) push(index, 'screenshot', { takeScreenshot: before });
-		for (const command of commands) push(index, 'flow', command);
+		for (const command of commands) push(index, 'flow', launch ? withLaunchArguments(command, launch) : command);
 		push(index, 'screenshot', { takeScreenshot: after });
+		// Maestro waits for the harness's answer, which it gives once it has read the host's totals after this step.
+		if (launch) push(index, 'counts', { evalScript: `\${http.get(${COUNTS_URL_VARIABLE} + '/${index}').status}` });
 		return { action, before, after };
 	});
 	// Maestro reads no YAML aliases, which the writer makes for a command repeated by reference (a second Back).
@@ -75,5 +99,6 @@ export function instrumentFlow(
 		yaml: `${stringify(config)}---\n${stringify(out, { aliasDuplicateObjects: false })}`,
 		steps: named,
 		commands: roles,
+		...(counts && { counts }),
 	};
 }

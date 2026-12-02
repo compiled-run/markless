@@ -11,6 +11,7 @@ import { buildIosShell, installProofApp } from '../harness/ios.ts';
 import { simctl, SimulatorStuck } from '../harness/simctl.ts';
 import { runFlow } from '../harness/maestro.ts';
 import type { ProofPlatform } from '../harness/proof-app.ts';
+import { hostCountsReader, speedVerdict } from '../harness/speed-budget.ts';
 import { androidTools, type AndroidTools, cacheRoot } from '../harness/tools.ts';
 import { SERVER_PORTS } from '../../proofs/ladder.ts';
 import { dragonDir } from '../style-export.ts';
@@ -191,13 +192,22 @@ try {
 					workDir: join(work, name, `${platform}-flow`),
 					screenshotDir: screenshotsDir(job, name, platform),
 					reinstallDriver,
+					...(rung.flow.counts && {
+						readCounts: await hostCountsReader({ platform, device, ...(tools && { adb: tools.adb }) }),
+					}),
 				});
 				reinstallDriver = false;
+				const speed =
+					flow.counts && !flow.failure
+						? speedVerdict({ steps: rung.flow.steps, reads: flow.counts, platform, ...(rung.speedBudget && { budget: rung.speedBudget }) })
+						: undefined;
+				for (const line of speed?.under ?? []) console.log(`  under its speed budget: ${line}`);
 				results.push({
 					name,
-					failure: flow.failure,
+					failure: flow.failure ?? speed?.failure ?? null,
 					installSeconds,
 					flowSeconds: flow.seconds,
+					...(speed && { steps: speed.steps }),
 				});
 			}
 		}
