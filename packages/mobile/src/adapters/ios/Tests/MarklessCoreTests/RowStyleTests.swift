@@ -32,6 +32,21 @@ private func notes() throws -> (StyleExport, NativeViewPayload) {
 	#expect(rows[1].texts["h6:text0"] == "Call the plumber about the kitchen tap before Friday")
 }
 
+// The page is laid out again for its rows only when their inputs moved: read twice with no journal between they are equal and
+// give the same rows; adding a note moves them.
+@Test func theRowsInputsMoveOnlyWithTheRows() throws {
+	let (style, page) = try notes()
+	let runtime = NativeRuntime(payload: page)
+	let layout = try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:), arm: runtime.styleArm(of:))
+	let before = try RowInputs(runtime)
+	#expect(try RowInputs(runtime) == before)
+	#expect(try style.shownRows(page, inputs: before)(layout.start) == style.shownRows(page, runtime: runtime)(layout.start))
+	_ = try runtime.dispatch(NativeAction(event: .activate, host: "h7"))
+	let after = try RowInputs(runtime)
+	#expect(after != before)
+	#expect(try style.shownRows(page, inputs: after)(layout.start)["repeat:0"]?.count == 3)
+}
+
 // The S23 rung's: each size's aria-pressed is a comparison with the picked size, so its row state lists "true" and "false".
 @Test func aRowsPressedStateFollowsAComparison() throws {
 	let styles = try StyleExport.decodeApp(try fixture("s23-styled-row-pressed.native-app-style"))
