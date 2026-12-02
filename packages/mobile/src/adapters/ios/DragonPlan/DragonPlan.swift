@@ -16,18 +16,20 @@ public enum DragonPlan {
 
 	/// A page's plan read once by Dragon's harness (`parseMarklessPlan`), which every later layout of the page lays out from.
 	public final class Plan {
-		fileprivate let parsed: ParsedMarklessPlan
+		/// nil when the reading threw (not a harness error): each layout from it answers ["threw"], as the whole line would.
+		fileprivate let parsed: ParsedMarklessPlan?
 
-		/// The harness keeps no plan for text it cannot read; each layout from it answers that the plan did not parse.
+		/// For text that is not JSON the harness keeps no plan, and each layout from it gives the reason.
 		public init(_ text: String) {
-			parsed = (try? harness_parseMarklessPlan(JsString(text))) ?? ParsedMarklessPlan(nil)
+			parsed = try? harness_parseMarklessPlan(JsString(text))
 		}
 	}
 
 	/// `runMarklessLayoutWithPlan`: a layout line without its plan, laid out from the plan read once.
 	public static func layout(_ plan: Plan, _ line: String) -> String {
+		guard let parsed = plan.parsed else { return "[\"threw\"]" }
 		do {
-			return try harness_runMarklessLayoutWithPlan(JsString(line), plan.parsed).description
+			return try harness_runMarklessLayoutWithPlan(JsString(line), parsed).description
 		} catch {
 			return "[\"threw\"]"
 		}
@@ -45,7 +47,8 @@ public enum DragonPlan {
 	public static func rowsLayout(
 		_ plan: Plan, _ line: String, shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double]
 	) -> String {
-		rowsLayout(shape: shape) { try harness_runMarklessRowsLayoutWithPlan(JsString(line), plan.parsed, $0) }
+		guard let parsed = plan.parsed else { return "[\"threw\"]" }
+		return rowsLayout(shape: shape) { try harness_runMarklessRowsLayoutWithPlan(JsString(line), parsed, $0) }
 	}
 
 	private static func rowsLayout(
