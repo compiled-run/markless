@@ -1145,6 +1145,23 @@ private fun planPerAssignment() {
 		check("state $s names the plan entry it shares", named["entries"] == Json.Arr(listOf(Json.Num(expected.toDouble())))) { "${named["entries"]}" }
 		check("state $s reads the plan its own line used to carry", laidPlan(sharedStyle.plan!!, named) == Json.parse(sharedStyle.plan!!.of(listOf(entry)))) { "" }
 	}
+
+	// Read plans are kept up to LayoutPlan.KEPT_CHARS characters, the least recently laid out let go first, the one asked for always.
+	val big = (0 until 3).map { LayoutPlan("{\"version\":\"dragon.markless-plan/1\",\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS / 2.5).toInt())}\"}", null) }
+	val reads = IntArray(3)
+	fun keep(i: Int) = big[i].kept { reads[i]++; Any() }
+	keep(0)
+	keep(1)
+	keep(0)
+	keep(2)
+	check("a plan laid out again stays read", reads[0] == 1) { reads.toList().toString() }
+	keep(0)
+	keep(1)
+	check("the plan laid out least recently is let go past the budget, and read again when its page comes back", reads.toList() == listOf(1, 2, 1)) { reads.toList().toString() }
+	val alone = LayoutPlan("{\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS + 10).toInt())}\"}", null)
+	var aloneReads = 0
+	repeat(2) { alone.kept { aloneReads++; Any() } }
+	check("a plan over the budget on its own is still kept while it is laid out", aloneReads == 1) { "$aloneReads reads" }
 }
 
 /** A style slot journals its new value; the plan's layout gets slot values and its moved write numbers patch the export. */

@@ -1587,9 +1587,36 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 
 	private var kept: Any? = null
 
-	/** What [read] made of [whole] the first time this plan was laid out: Dragon's harness reads a page's plan once. */
-	@Synchronized
-	fun kept(read: (String) -> Any): Any = kept ?: read(whole).also { kept = it }
+	/**
+	 * What [read] made of [whole] when this plan was first laid out: Dragon's harness reads a page's plan once. A read plan costs
+	 * about 30 bytes a character, so the app keeps only the plans laid out most recently, up to [KEPT_CHARS] characters and always
+	 * the one asked for; a plan let go is read again if its page is laid out again.
+	 */
+	fun kept(read: (String) -> Any): Any = synchronized(Kept) {
+		Kept.order.remove(this)
+		Kept.order.addLast(this)
+		val made = kept ?: read(whole).also {
+			kept = it
+			Kept.chars += whole.length
+		}
+		while (Kept.chars > KEPT_CHARS && Kept.order.size > 1) {
+			val oldest = Kept.order.removeFirst()
+			oldest.kept = null
+			Kept.chars -= oldest.whole.length
+		}
+		made
+	}
+
+	/** The plans that hold what they read, least recently laid out first, and their characters. */
+	private object Kept {
+		val order = ArrayDeque<LayoutPlan>()
+		var chars = 0L
+	}
+
+	companion object {
+		/** The plan characters kept read at once: about 90 MB of read plans, within a 192 MB Android heap beside the app. */
+		const val KEPT_CHARS = 3_000_000L
+	}
 
 	/** What a layout line of a factored page adds after its plan: each group's entry, the one [of] sends it. */
 	val groupsLine: String get() = if (parts == null) "" else ",\"groups\":[${groups.joinToString(",") { "0" }}]"
