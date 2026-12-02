@@ -377,6 +377,11 @@ class MarklessHost(
 	private val sheetLayouts = LinkedHashMap<String, SheetLayouts>()
 	/** Whether each styled sheet's content has had its first layout with the rows it shows. */
 	private var sheetsLaidOut = false
+	/** A sheet height's texts and rows it was last laid out with, and the entries laid out with them. */
+	private class SheetLaid(val texts: Map<String, String>, val rows: RowInputs, val entries: Set<Int>)
+	/** Each styled sheet height's last layout: a sheet lays out only the entries it shows. */
+	private val sheetsLaid = HashMap<Layout, SheetLaid>()
+	private var layingOutSheets = false
 
 	private fun sheetLayout(id: String): Layout? = sheetLayouts[id]?.let { it.layouts[it.current] }
 
@@ -771,6 +776,7 @@ class MarklessHost(
 		pickShown(l)
 		// A state that shows an entry not yet laid out at this size lays it out first.
 		if (l === page && !layingOut) laidOutFor?.let { (w, h) -> layOutAt(w, h) }
+		if (l !== page && sheetsLaidOut) layOutSheets(again = false)
 	}
 
 	private fun pickShown(l: Layout) {
@@ -928,6 +934,8 @@ class MarklessHost(
 		}
 		if (sheetLayouts.values.any { s -> s.planned.any { it.planRepeats.isNotEmpty() } } && journal.any { it is JournalEntry.Rows || it is JournalEntry.Arm || ((it is JournalEntry.Text || it is JournalEntry.Attribute) && '@' in it.node) }) {
 			layOutSheets()
+		} else if (sheetsLaidOut) {
+			layOutSheets(again = false)
 		}
 		markGroupsDirty()
 		onJournal?.invoke(journal)
@@ -998,25 +1006,42 @@ class MarklessHost(
 		if (shift != 0.0) scroller.post { scroller.scrollBy(0, shift.roundToInt()) }
 	}
 
-	/** With Dragon's plan, each styled sheet's content is laid out at every resting height with the rows and texts it shows now. */
-	fun layOutSheets() {
+	/**
+	 * With Dragon's plan, each styled sheet's content is laid out at every resting height: the entries it shows (and their band
+	 * twins), with the texts and rows it shows now when [again] (its rows moved) or first, else those it was last laid out with.
+	 */
+	fun layOutSheets(again: Boolean = true) {
 		val layout = planLayout ?: return
-		if (layingOut || sheetLayouts.values.none { s -> s.planned.any { it.plan != null } }) return
+		if (layingOut || layingOutSheets || sheetLayouts.values.none { s -> s.planned.any { it.plan != null } }) return
+		if (again) sheetsLaid.clear()
 		val textNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
-		val texts = runtime.texts().filter { it.first in textNodes }.toMap()
 		val faces = style?.systemFaces ?: emptyMap()
 		val live: (String) -> String = { line ->
 			val shaper = rowShaper ?: RowShaper(faces) { id -> fonts.bytes(id) }.also { rowShaper = it }
 			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(line)
 		}
-		for (sheet in sheetLayouts.values) {
-			sheet.planned.forEachIndexed { index, export ->
-				if (export.plan == null) return@forEachIndexed
-				val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, runtime) else null
-				sheet.layouts[index].relaid(export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts))
+		var moved = false
+		layingOutSheets = true
+		try {
+			for (sheet in sheetLayouts.values) {
+				sheet.planned.forEachIndexed { index, export ->
+					if (export.plan == null) return@forEachIndexed
+					val l = sheet.layouts[index]
+					val kept = sheetsLaid[l]
+					val todo = export.bandTwins(l.assignment) + export.bandTwins(l.shown) - kept?.entries.orEmpty()
+					if (todo.isEmpty()) return@forEachIndexed
+					val texts = kept?.texts ?: runtime.texts().filter { it.first in textNodes }.toMap()
+					val inputs = kept?.rows ?: RowInputs(runtime)
+					val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, inputs) else null
+					l.relaid(export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts, entries = todo, previous = kept?.let { l.export }))
+					sheetsLaid[l] = SheetLaid(texts, inputs, kept?.entries.orEmpty() + todo)
+					moved = true
+				}
 			}
+		} finally {
+			layingOutSheets = false
 		}
-		repaint()
+		if (moved) repaint()
 	}
 
 	fun layOutAt(widthPx: Int, heightPx: Int): Boolean {
