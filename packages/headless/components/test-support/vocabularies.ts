@@ -1,5 +1,5 @@
 import type { Keys, Vocabulary } from './driver.ts';
-import { commaSegments, wordRunSegments, type RealDriverSpec } from './page-driver.ts';
+import { nvdaSegments, nvdaSpoken, wordRunSegments, type RealDriverSpec } from './page-driver.ts';
 
 /**
  * What NVDA and VoiceOver call the facts a checkbox announcement has to convey.
@@ -44,12 +44,12 @@ export const nvdaVocabulary: Vocabulary = {
 	radiogroup: 'grouping',
 	// unverified against our markup; aria-at's radiogroup plan says "radio button"
 	radio: 'radio button',
-	// unverified against our markup; aria-at's tabs plan says "tab list"
-	tablist: 'tab list',
+	// observed on windows-latest as focus enters the list: "Account, tab control"
+	tablist: 'tab control',
 	// unverified against our markup
 	tab: 'tab',
-	// unverified against our markup; aria-at's tabs plan says "tab panel"
-	tabpanel: 'tab panel',
+	// observed on windows-latest: browse mode reads the panel's text with no role word
+	tabpanel: '',
 	// unverified against our markup
 	combobox: 'combo box',
 	// unverified against our markup
@@ -58,6 +58,8 @@ export const nvdaVocabulary: Vocabulary = {
 	option: '',
 	// unverified against our markup
 	button: 'button',
+	// observed on windows-latest: "menu item, sub Menu, File"
+	menuitem: 'menu item',
 	// unverified against our markup
 	progressbar: 'progress bar',
 	// unverified against our markup
@@ -125,6 +127,8 @@ export const voiceOverVocabulary: Vocabulary = {
 	// unverified against our markup
 	button: 'button',
 	// unverified against our markup
+	menuitem: 'menu item',
+	// unverified against our markup
 	progressbar: 'progress indicator',
 	// observed on macOS 26: "Username edit text"
 	textbox: 'edit text',
@@ -167,8 +171,11 @@ const keys: Keys = {
 export const nvdaSpec: RealDriverSpec = {
 	name: 'NVDA',
 	vocabulary: nvdaVocabulary,
+	// Observed on windows-latest: a closed submenu's item is "menu item, sub Menu, File", with no collapsed word.
+	roleStates: { menuitem: { notExpanded: '' } },
 	keys,
-	segments: commaSegments,
+	segments: nvdaSegments,
+	spoken: nvdaSpoken,
 };
 
 export const voiceOverSpec: RealDriverSpec = {

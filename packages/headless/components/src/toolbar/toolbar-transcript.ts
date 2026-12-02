@@ -58,6 +58,9 @@ export async function readToolbarTranscript(sr: ScreenReaderDriver, page: Page) 
 	await expect(buttonFor('Left')).toHaveAttribute('aria-pressed', 'true', {
 		timeout: CHANGE_TIMEOUT_MS,
 	});
+	// Tab enters the bar on its first control, and the arrow acts on the focused one.
+	await buttonFor('Left').focus();
+	await sr.settleOnFocus();
 	await sr.press(sr.keys.arrowRight);
 	await expect(buttonFor('Left')).toHaveAttribute('aria-pressed', 'true', {
 		timeout: CHANGE_TIMEOUT_MS,

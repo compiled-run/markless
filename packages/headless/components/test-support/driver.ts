@@ -47,6 +47,8 @@ export type Vocabulary = {
 	/** One choice inside a listbox - `role="option"`. */
 	readonly option: string;
 	readonly button: string;
+	/** One command in a menu or menu bar - `role="menuitem"`. */
+	readonly menuitem: string;
 	readonly progressbar: string;
 	/** A single- or multi-line text entry field. */
 	readonly textbox: string;
@@ -99,6 +101,8 @@ export type ScreenReaderDriver = {
 	readonly keys: Keys;
 	/** Split one spoken phrase into the separate facts the reader announced. */
 	segments(phrase: string): string[];
+	/** How this reader speaks a piece of page text, for a reader that reads some symbols as words. */
+	spoken?(text: string): string;
 	start(container: HTMLElement): Promise<void>;
 	stop(): Promise<void>;
 	next(): Promise<void>;
@@ -134,6 +138,11 @@ export type ScreenReaderDriver = {
 	spokenPhraseLog(): Promise<string[]>;
 	clearSpokenPhraseLog(): Promise<void>;
 };
+
+/** Page text the way this reader speaks it. */
+export function spokenAs(driver: ScreenReaderDriver, text: string): string {
+	return driver.spoken?.(text) ?? text;
+}
 
 /** The facts one announcement has to convey, in aria-at's assertion style. */
 export type Conveys = {

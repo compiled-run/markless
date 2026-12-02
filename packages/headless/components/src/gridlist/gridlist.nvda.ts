@@ -1,7 +1,5 @@
-import { nvdaTest } from '@guidepup/playwright';
 import { PREVIEW_ORIGIN } from '../../../sr-app/preview-server.ts';
-import { realDriver } from '../../test-support/page-driver.ts';
-import { nvdaSpec } from '../../test-support/vocabularies.ts';
+import { nvdaAtSection, nvdaTest } from '../../test-support/nvda-driver.ts';
 import { GRIDLIST_ANCHOR, readGridListTranscript } from './gridlist-transcript.ts';
 
 nvdaTest('NVDA conveys the grid of rows, each row\'s own words, and the picked state a row carries', async ({
@@ -10,8 +8,5 @@ nvdaTest('NVDA conveys the grid of rows, each row\'s own words, and the picked s
 }) => {
 	await page.goto(`${PREVIEW_ORIGIN}${GRIDLIST_ANCHOR}`);
 	await page.waitForFunction(() => document.documentElement.dataset.galleryReady === 'true');
-	// The cursor starts wherever the browser chrome left it, so the walk would otherwise cover the app window's toolbar.
-	await nvda.navigateToWebContent();
-
-	await readGridListTranscript(realDriver(nvda, nvdaSpec), page);
+	await readGridListTranscript(await nvdaAtSection(nvda, page), page);
 });

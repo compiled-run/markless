@@ -391,7 +391,8 @@ async function main() {
 	await waitForBoot();
 	await prewarm();
 
-	const browser = await chromium.launch();
+	const channel = process.env.MARKLESS_SR_BROWSER_CHANNEL;
+	const browser = await chromium.launch(channel ? { channel } : {});
 	try {
 		const page = await browser.newPage();
 		const failures: string[] = [];

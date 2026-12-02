@@ -4,7 +4,7 @@ import { realDriver, startAtFragment } from '../../test-support/page-driver.ts';
 import { voiceOverSpec } from '../../test-support/vocabularies.ts';
 import { readTooltipTranscript } from './tooltip-transcript.ts';
 
-voiceOverTest('VoiceOver conveys the tooltip as the trigger description, with the tip never shown', async ({
+voiceOverTest('VoiceOver conveys the tooltip as the trigger description once the trigger has focus', async ({
 	page,
 	voiceOver,
 }) => {

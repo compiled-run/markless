@@ -13,5 +13,5 @@ voiceOverTest('VoiceOver conveys the checkbox family and follows it through a to
 	await voiceOver.navigateToWebContent();
 	await startAtFragment(page);
 
-	await readCheckboxTranscript(realDriver(voiceOver, voiceOverSpec), { changeTimeoutMs: 15_000 });
+	await readCheckboxTranscript(realDriver(voiceOver, voiceOverSpec), page, { changeTimeoutMs: 15_000 });
 });

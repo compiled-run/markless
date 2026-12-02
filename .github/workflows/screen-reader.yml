@@ -1,4 +1,6 @@
 name: Screen reader
+# A dispatch that reads only some families or lanes is titled as a subset, and the release gate never counts one.
+run-name: ${{ github.event_name == 'workflow_dispatch' && ((inputs.families != '' && inputs.families != 'all') || (inputs.lanes != '' && inputs.lanes != 'all')) && format('Screen reader subset - lanes {0} - families {1}', inputs.lanes, inputs.families) || 'Screen reader' }}
 
 # Announcement-level accessibility proof for @markless/ui. Separate from ci.yml
 # on purpose: two of these jobs need Windows and macOS runners with an assistive
@@ -43,6 +45,13 @@ on:
     schedule:
         - cron: '41 3 * * *'
     workflow_dispatch:
+        inputs:
+            families:
+                description: 'Real-reader families to read, space-separated, or all. Anything but all makes a subset run the release gate ignores.'
+                default: all
+            lanes:
+                description: 'Lanes to run, space-separated from virtual nvda voiceover, or all. Anything but all makes a subset run.'
+                default: all
 
 permissions:
     contents: read
@@ -62,6 +71,7 @@ jobs:
     # run, driven by @guidepup/virtual-screen-reader inside the existing
     # Chromium browser project, so it needs nothing a Linux runner lacks.
     virtual:
+        if: inputs.lanes == '' || inputs.lanes == 'all' || contains(inputs.lanes, 'virtual')
         runs-on: ubuntu-latest
         timeout-minutes: 15
         strategy:
@@ -154,51 +164,60 @@ jobs:
                   MARKLESS_SR_BROWSER_CHANNEL: chrome
               run: pnpm test:sr $(for family in $SR_FAMILIES; do printf 'src/%s/%s.sr.ts ' "$family" "$family"; done) --shard=${{ matrix.shard }}
 
-    # Real NVDA on a real Windows desktop session. guidepup/setup-action
-    # installs NVDA and the keyboard automation it needs.
-    nvda:
+    # Splits the real-reader families into at most eight NVDA jobs, so the Windows setup is paid eight times rather than once per family.
+    plan:
         if: github.event_name != 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            nvda: ${{ steps.plan.outputs.nvda }}
+        steps:
+            - id: plan
+              env:
+                  # Only families with a src/<family>/<family>.nvda.ts. A family joins when its spec exists, not before:
+                  # a name with no spec file makes the run find no tests.
+                  ALL_FAMILIES: >-
+                      buttongroup calendar checkbox colorpicker crop datebox drawer editable gridlist hovercard ink menu
+                      menubar modal numberbox pad popover radio-group rating resizable select slider table tabs taglist
+                      timebox toolbar tooltip tour
+                  FAMILIES: ${{ inputs.families }}
+                  LANES: ${{ inputs.lanes }}
+              run: |
+                  node --input-type=module -e '
+                  const all = process.env.ALL_FAMILIES.split(/\s+/).filter(Boolean);
+                  // GitHub compares strings case-insensitively, so the run title treats ALL as all and so must this.
+                  const asked = (process.env.FAMILIES || "all").trim().toLowerCase();
+                  const families = asked === "all" ? all : asked.split(/\s+/).filter(Boolean);
+                  const unknown = families.filter((family) => !all.includes(family));
+                  if (unknown.length) { console.log(`::error::no NVDA spec for: ${unknown.join(" ")}`); process.exit(1); }
+                  const lanes = (process.env.LANES || "all").trim().toLowerCase();
+                  const unknownLanes = lanes === "all" ? [] : lanes.split(/\s+/).filter((lane) => !["virtual", "nvda", "voiceover"].includes(lane));
+                  if (unknownLanes.length) { console.log(`::error::no lane named: ${unknownLanes.join(" ")}`); process.exit(1); }
+                  const batches = Array.from({ length: Math.min(8, families.length) }, () => []);
+                  families.forEach((family, index) => batches[index % batches.length].push(family));
+                  const wanted = lanes === "all" || lanes.split(/\s+/).includes("nvda");
+                  const matrix = wanted ? batches.map((batch) => batch.join(" ")) : [];
+                  console.log(`NVDA jobs: ${JSON.stringify(matrix)}`);
+                  await import("node:fs").then((fs) => fs.appendFileSync(process.env.GITHUB_OUTPUT, `nvda=${JSON.stringify(matrix)}\n`));
+                  '
+
+    # Real NVDA on a real Windows desktop session. guidepup/setup-action
+    # installs NVDA and the keyboard automation it needs. Each job reads its
+    # families one after another, each with its own transcript, summary and verdict.
+    nvda:
+        needs: plan
+        if: needs.plan.outputs.nvda != '[]'
+        name: nvda (${{ matrix.families }})
         runs-on: windows-latest
-        timeout-minutes: 25
+        timeout-minutes: 30
         strategy:
             fail-fast: false
             max-parallel: 8
             matrix:
-                # Only families with a real-reader spec. A family joins this list
-                # when its src/<family>/<family>.nvda.ts exists, not before: a
-                # name with no spec file makes the run find no tests.
-                family:
-                    [
-                        buttongroup,
-                        calendar,
-                        checkbox,
-                        colorpicker,
-                        crop,
-                        datebox,
-                        drawer,
-                        editable,
-                        gridlist,
-                        hovercard,
-                        ink,
-                        menu,
-                        menubar,
-                        modal,
-                        numberbox,
-                        pad,
-                        popover,
-                        radio-group,
-                        rating,
-                        resizable,
-                        select,
-                        slider,
-                        table,
-                        tabs,
-                        taglist,
-                        timebox,
-                        toolbar,
-                        tooltip,
-                        tour,
-                    ]
+                families: ${{ fromJson(needs.plan.outputs.nvda) }}
+        env:
+            # The runner image's Google Chrome, as in the virtual lane: downloading a browser per job cost 3.5 minutes.
+            MARKLESS_SR_BROWSER_CHANNEL: chrome
 
         steps:
             - uses: actions/checkout@v4
@@ -223,9 +242,6 @@ jobs:
             - name: Install the screen reader assets guidepup drives
               run: pnpm dlx @guidepup/setup@0.28.0 install
 
-            - name: Install the browser the reader reads through
-              run: pnpm exec playwright install --with-deps chromium
-
             # Its own step, and allowed to fail: this is the gate that decides
             # whether the reader gets a page to read. It serves the gallery,
             # loads it, and checks every family rendered.
@@ -234,54 +250,68 @@ jobs:
               continue-on-error: true
               run: node packages/headless/sr-app/scripts/boot-check.ts
 
-            # continue-on-error so the transcript is still uploaded and summarised
-            # when the read fails; the gate step below turns that back into red.
-            - name: Read the ${{ matrix.family }} family with NVDA
-              id: read
+            # One server for every family in this job; each read's Playwright config reuses whatever is listening.
+            - name: Serve the gallery for the reads
               if: steps.gallery.outcome == 'success'
-              continue-on-error: true
               shell: bash
               run: |
-                  mkdir -p sr-transcripts
-                  set -o pipefail
-                  pnpm test:sr-real --project=nvda ${{ matrix.family }}/${{ matrix.family }}.nvda.ts 2>&1 \
-                      | tee sr-transcripts/nvda-${{ matrix.family }}.txt
+                  pnpm --dir packages/headless/sr-app dev > sr-server.log 2>&1 &
+                  node --input-type=module -e '
+                  const { PREVIEW_ORIGIN } = await import("./packages/headless/sr-app/preview-server.ts");
+                  for (const end = Date.now() + 180_000; Date.now() < end; await new Promise((r) => setTimeout(r, 1000)))
+                      try { await fetch(PREVIEW_ORIGIN); process.exit(0); } catch {}
+                  console.log(`::error::the gallery never answered ${PREVIEW_ORIGIN}`); process.exit(1);
+                  '
 
-            - name: Upload the ${{ matrix.family }} NVDA transcript
+            # Every family is read even when one fails, and each one's verdict is named; the gate step below turns any failure red.
+            - name: Read ${{ matrix.families }} with NVDA
+              id: read
+              if: steps.gallery.outcome == 'success'
+              shell: bash
+              env:
+                  FAMILIES: ${{ matrix.families }}
+              run: |
+                  mkdir -p sr-transcripts
+                  failed=()
+                  for family in $FAMILIES; do
+                      # Tested by `if`, so a failed read neither stops the step under bash -e nor skips the families after it.
+                      if pnpm test:sr-real --project=nvda "$family/$family.nvda.ts" --output="sr-results/$family" 2>&1 \
+                          | tee "sr-transcripts/nvda-$family.txt"; then
+                          printf '### NVDA - %s\npass\n' "$family" >> "$GITHUB_STEP_SUMMARY"
+                      else
+                          failed+=("$family")
+                          echo "::error title=NVDA $family::NVDA could not read the $family family"
+                          { printf '### NVDA - %s\nFAIL - end of the transcript:\n```\n' "$family"
+                            tail -n 40 "sr-transcripts/nvda-$family.txt"
+                            printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
+                      fi
+                  done
+                  echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"
+
+            - name: Upload the NVDA transcripts
               if: always() && steps.gallery.outcome == 'success'
               uses: actions/upload-artifact@v4
               with:
-                  name: nvda-transcript-${{ matrix.family }}
+                  name: nvda-transcripts-${{ strategy.job-index }}
                   path: |
                       sr-transcripts/
-                      packages/headless/components/test-support/test-results/
+                      sr-results/
                   if-no-files-found: warn
 
-            - name: Summarise the ${{ matrix.family }} NVDA read
-              if: always()
+            - name: Fail when NVDA could not read a family
+              if: steps.gallery.outcome == 'success' && (steps.read.outcome != 'success' || steps.read.outputs.failed != '')
               shell: bash
               env:
-                  FAMILY: ${{ matrix.family }}
-                  GALLERY: ${{ steps.gallery.outcome }}
-                  READ: ${{ steps.read.outcome }}
+                  FAILED: ${{ steps.read.outputs.failed }}
               run: |
-                  {
-                      echo "### NVDA - $FAMILY"
-                      if [ "$GALLERY" != 'success' ]; then
-                          echo 'not read: the gallery did not render, so only the drivability smoke ran.'
-                      elif [ "$READ" = 'success' ]; then
-                          echo 'pass'
-                      else
-                          echo 'FAIL - end of the transcript:'
-                          echo '```'
-                          tail -n 40 "sr-transcripts/nvda-$FAMILY.txt" 2>/dev/null || echo 'no transcript was captured.'
-                          echo '```'
-                      fi
-                  } >> "$GITHUB_STEP_SUMMARY"
+                  echo "::error::NVDA could not read: ${FAILED:-the read step itself failed}"
+                  exit 1
 
-            - name: Fail when NVDA could not read the ${{ matrix.family }} family
-              if: steps.gallery.outcome == 'success' && steps.read.outcome != 'success'
-              run: exit 1
+            - name: Summarise a gallery that did not render
+              if: steps.gallery.outcome != 'success'
+              shell: bash
+              run: |
+                  echo 'not read: the gallery did not render, so only the drivability smoke ran.' >> "$GITHUB_STEP_SUMMARY"
 
             # Fallback, not a pass: the gallery did not render, so this proves
             # only that the runner can drive the reader at all.
@@ -300,7 +330,7 @@ jobs:
     # the failure is a real announcement regression it blocks the change, and if
     # it is the setup step it goes in the ledger with the runner image version.
     voiceover:
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (inputs.lanes == '' || inputs.lanes == 'all' || contains(inputs.lanes, 'voiceover'))
         runs-on: macos-latest
         timeout-minutes: 25
         continue-on-error: true

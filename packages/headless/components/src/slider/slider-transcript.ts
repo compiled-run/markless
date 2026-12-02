@@ -103,18 +103,25 @@ async function readRangeSection(sr: ScreenReaderDriver, page: Page) {
 	await expect(startThumb).toHaveAccessibleName(RANGE_NAME);
 	await expect(endThumb).toHaveAccessibleName(RANGE_NAME);
 
+	// NVDA's browse mode reads the visible label as its own line and the thumb without it, so the name is asked for on focus.
 	const startFacts = [ROLE, RANGE_NAME, String(RANGE_START)];
 	await sr.next();
-	const start = await readForPhrase(sr, startFacts, RANGE_WALK_LIMIT);
-	expect(missing(start, startFacts), `${sr.name} announced "${start}"`).toEqual([]);
+	const start = await readForPhrase(sr, [ROLE, String(RANGE_START)], RANGE_WALK_LIMIT);
+	expect(missing(start, [ROLE, String(RANGE_START)]), `${sr.name} announced "${start}"`).toEqual([]);
+	await startThumb.focus();
+	const startFocused = await sr.settleOnFocus();
+	expect(missing(startFocused, startFacts), `${sr.name} announced "${startFocused}"`).toEqual([]);
 
 	// Stepped off the first thumb before the second is looked for: a reader that
 	// speaks a crossed bound puts the other thumb's value in both phrases, so a
 	// search that started here would answer with the thumb already read.
 	const endFacts = [ROLE, RANGE_NAME, String(RANGE_END)];
 	await sr.next();
-	const end = await readForPhrase(sr, endFacts, RANGE_WALK_LIMIT);
-	expect(missing(end, endFacts), `${sr.name} announced "${end}"`).toEqual([]);
+	const end = await readForPhrase(sr, [ROLE, String(RANGE_END)], RANGE_WALK_LIMIT);
+	expect(missing(end, [ROLE, String(RANGE_END)]), `${sr.name} announced "${end}"`).toEqual([]);
+	await endThumb.focus();
+	const endFocused = await sr.settleOnFocus();
+	expect(missing(endFocused, endFacts), `${sr.name} announced "${endFocused}"`).toEqual([]);
 }
 
 export async function readSliderTranscript(sr: ScreenReaderDriver, page: Page) {
@@ -128,10 +135,13 @@ export async function readSliderTranscript(sr: ScreenReaderDriver, page: Page) {
 	await expect(thumb).toHaveAttribute('aria-valuemax', String(RANGE_MAX));
 	await expect(thumb).toHaveAttribute('aria-valuenow', String(RESTING));
 
-	const resting = await readForPhrase(sr, [ROLE, NAME, String(RESTING)], GALLERY_WALK_LIMIT);
+	const resting = await readForPhrase(sr, [ROLE, String(RESTING)], GALLERY_WALK_LIMIT);
+	expect(missing(resting, [ROLE, String(RESTING)]), `${sr.name} announced "${resting}"`).toEqual([]);
+	await thumb.focus();
+	const focused = await sr.settleOnFocus();
 	expect(
-		missing(resting, [ROLE, NAME, String(RESTING)]),
-		`${sr.name} announced "${resting}"`,
+		missing(focused, [ROLE, NAME, String(RESTING)]),
+		`${sr.name} announced "${focused}"`,
 	).toEqual([]);
 
 	await readRangeSection(sr, page);

@@ -23,7 +23,9 @@ const CHANGE_TIMEOUT_MS = 15_000;
 const GROUP = 'Overall rating';
 
 export async function readRatingTranscript(sr: ScreenReaderDriver, page: Page) {
-	const section = page.locator(`#${FAMILY_ANCHORS['rating'].slice(2)}`);
+	const rated = page
+		.locator(`#${FAMILY_ANCHORS['rating'].slice(2)}`)
+		.getByRole('radiogroup', { name: GROUP });
 
 	// Named, not merely a radiogroup: the gallery serves the radio-group family's
 	// own group earlier in the same document, and a walk from the top reaches it first.
@@ -49,8 +51,11 @@ export async function readRatingTranscript(sr: ScreenReaderDriver, page: Page) {
 
 	// An arrow both moves the rating and takes focus with it, so the reader is
 	// asked again only once the mark it landed on carries the new state.
+	// Keys reach the focused radio, and a group takes focus on its checked one.
+	await rated.getByRole('radio', { name: '3 of 5' }).focus();
+	await sr.settleOnFocus();
 	await sr.press(sr.keys.arrowRight);
-	await expect(section.getByRole('radio', { name: '4 of 5' })).toBeChecked({
+	await expect(rated.getByRole('radio', { name: '4 of 5' })).toBeChecked({
 		timeout: CHANGE_TIMEOUT_MS,
 	});
 
