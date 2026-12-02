@@ -16,6 +16,7 @@ import { androidTools, type AndroidTools, cacheRoot } from '../harness/tools.ts'
 import { SERVER_PORTS } from '../../proofs/ladder.ts';
 import { dragonDir } from '../style-export.ts';
 import { type BundledRung, readAssets } from './bundle.ts';
+import { recordOwnChunkGroup } from './chunk-temp.ts';
 import {
 	bundleMobile,
 	bundleRung,
@@ -32,6 +33,7 @@ import {
 const [job, chunkName, device, reinstall] = process.argv.slice(2);
 if (!job || !chunkName || !device)
 	throw new Error('usage: run-chunk.ts <job dir> <chunk> <device> [reinstall-driver]');
+recordOwnChunkGroup();
 const spec = readJson<JobSpec>(join(job, 'job.json'))!;
 // The shells take Dragon's engine from the checkout the job's styles were compiled with, as long as it has not moved since.
 if (spec.dragon) {
