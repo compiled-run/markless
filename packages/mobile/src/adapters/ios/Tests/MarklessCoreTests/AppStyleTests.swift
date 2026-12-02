@@ -2,6 +2,7 @@ import Foundation
 @testable import MarklessCore
 #if canImport(UIKit)
 @testable import MarklessMobile
+import UIKit
 #endif
 import Testing
 
@@ -239,9 +240,11 @@ private func pooledS3(_ edit: (inout [String: Any]) -> Void = { _ in }) throws -
 	let runtime = NativeRuntime(payload: page)
 	let sheet = "sheet:component-edge:0"
 	let heights = try style.resolveSheet(sheet, for: page, initialTexts: try runtime.texts(), value: runtime.value(of:))
-	let tree = try ViewTree(
-		runtime: runtime, layout: try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:)),
-		sheetLayouts: [sheet: heights], faces: [:], onAction: { _ in })
+	let layout = try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:))
+	// Any face will do: the test reads which entries the sheet shows, not how its text is drawn.
+	let named = ([layout] + heights.map(\.layout)).flatMap { $0.fontFiles.map(\.id) + Array($0.systemFaces.keys) }
+	let faces = Dictionary(named.map { ($0, UIFont.systemFont(ofSize: 17).fontDescriptor) }, uniquingKeysWith: { a, _ in a })
+	let tree = try ViewTree(runtime: runtime, layout: layout, sheetLayouts: [sheet: heights], faces: faces, onAction: { _ in })
 	#expect(tree.sheetEntries(sheet) == heights.map { [$0.layout.start] })
 	try tree.apply([.state(cell: "state:express", value: .bool(true))])
 	let on = try heights.map { try $0.layout.next(from: $0.layout.start, cell: "state:express", value: .bool(true)) }
