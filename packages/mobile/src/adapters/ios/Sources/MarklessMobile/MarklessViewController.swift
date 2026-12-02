@@ -19,8 +19,9 @@ import DragonPlan
 public final class MarklessViewController: UIViewController {
 	private let payload: NativeViewPayload
 	private let style: StyleExport?
-	/// The page area in points and the slot values the views were last laid out for by Dragon's plan; nil until then.
-	private var laidOutFor: (size: CGSize, slots: [Double], texts: [String: String], naturals: [String: [Double]])?
+	/// The page area in points, the slot values, texts, natural sizes and row inputs the views were last laid out for by Dragon's
+	/// plan; nil until then.
+	private var laidOutFor: (size: CGSize, slots: [Double], texts: [String: String], naturals: [String: [Double]], rows: RowInputs?)?
 	/// Each img whose src the app sets: its loaded image's natural size in CSS px; absent while none has loaded.
 	private var naturals: [String: [Double]] = [:]
 	/// The planted fault `-markless-fault-follows-stale`: a new natural size does not lay the page out again.
@@ -317,7 +318,7 @@ public final class MarklessViewController: UIViewController {
 			for case let .title(value) in journal { navigationItem.title = value }
 			try tree?.apply(journal.filter(\.isForViews))
 			followSlots(journal)
-			if movesRows(journal) { layOutAtScreenSize(rowsMoved: true) }
+			if movesRows(journal) { layOutAtScreenSize() }
 			if sheetsMoveRows(journal) { layOutSheets() }
 			try runCalls(journal)
 			if let tree { animation?.moved(to: tree.assignment) }
@@ -483,7 +484,7 @@ public final class MarklessViewController: UIViewController {
 		#endif
 	}
 
-	private func layOutAtScreenSize(rowsMoved: Bool = false) {
+	private func layOutAtScreenSize() {
 		#if canImport(DragonPlan)
 		guard let style, style.plan != nil, let tree else { return }
 		let size = view.safeAreaLayoutGuide.layoutFrame.size
@@ -505,8 +506,10 @@ public final class MarklessViewController: UIViewController {
 			// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 			let reading = Set(try needed.flatMap { try style.imageFollowers($0) })
 			let read = naturals.filter { reading.contains($0.key) }
-			let same = !rowsMoved && size == laidOutFor?.size && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern) && texts == laidOutFor?.texts
-				&& (followsStale || read == laidOutFor?.naturals)
+			// The rows are read from the runtime as it is now: a reselect mid-journal may already have laid them out.
+			let rowInputs = style.planRepeats.isEmpty ? nil : try RowInputs(runtime)
+			let same = size == laidOutFor?.size && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern) && texts == laidOutFor?.texts
+				&& (followsStale || read == laidOutFor?.naturals) && rowInputs == laidOutFor?.rows
 			if same && needed.isSubset(of: laidEntries) { return }
 			if !same {
 				laidEntries = []
@@ -520,7 +523,7 @@ public final class MarklessViewController: UIViewController {
 				if style.systemFaces[face] == nil && self.fonts[face] == nil { unshaped = true }
 				return try shaper(face, size, text, start, end, language, features)
 			}
-			let rows = style.planRepeats.isEmpty ? nil : try style.shownRows(payload, runtime: runtime)
+			let rows = try rowInputs.map { try style.shownRows(payload, inputs: $0) }
 			let lay = { (texts: [String: String]) in
 				try style.laidOut(
 					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: DragonPlan.layout,
@@ -540,7 +543,7 @@ public final class MarklessViewController: UIViewController {
 				dark: traitCollection.userInterfaceStyle == .dark)
 			laidEntries.formUnion(entries)
 			laidExport = relaid
-			laidOutFor = (size, slots, texts, read)
+			laidOutFor = (size, slots, texts, read, rowInputs)
 			layingOut = true
 			defer { layingOut = false }
 			let followers = before(followersOf: now, in: tree)
@@ -597,16 +600,14 @@ public final class MarklessViewController: UIViewController {
 	/// A `slot` entry's value, or a page text's change, lays the page out again at its current size, once the rest of the journal is applied.
 	private func followSlots(_ journal: [NativeJournalEntry]) {
 		var moved = false
-		var rowMoved = false
 		for case let .slot(slot, value) in journal {
 			slotValues[slot] = value
 			moved = true
-			if slot.contains("@") { rowMoved = true }
 		}
 		// A page text that changes, or one an arm shows, may change its box: the layout compares the texts it last laid out with.
 		for case let .text(node, _) in journal where !node.contains("@") { moved = true }
 		for case let .arm(node, _) in journal where !node.contains("@") { moved = true }
-		if moved, isViewLoaded { layOutAtScreenSize(rowsMoved: rowMoved) }
+		if moved, isViewLoaded { layOutAtScreenSize() }
 	}
 
 	private func isRowSlot(_ id: String) -> Bool { payload.slots.contains { $0.id == id && $0.row != nil } }
@@ -719,7 +720,7 @@ public final class MarklessViewController: UIViewController {
 			for case let .title(value) in journal { navigationItem.title = value }
 			try tree?.apply(journal.filter(\.isForViews))
 			followSlots(journal)
-			if movesRows(journal) { layOutAtScreenSize(rowsMoved: true) }
+			if movesRows(journal) { layOutAtScreenSize() }
 			if sheetsMoveRows(journal) { layOutSheets() }
 			try runCalls(journal)
 			paintCanvas()

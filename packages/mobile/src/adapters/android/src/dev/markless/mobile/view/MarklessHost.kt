@@ -79,6 +79,7 @@ import dev.markless.mobile.style.ScrollShift
 import dev.markless.mobile.style.ShadowPaint
 import dev.markless.mobile.style.OutlinePaint
 import dev.markless.mobile.style.StyleExport
+import dev.markless.mobile.style.RowInputs
 import dev.markless.mobile.style.shownRows
 import dev.markless.mobile.core.pickerContent
 import dev.markless.mobile.style.rowStates
@@ -205,6 +206,8 @@ class MarklessHost(
 	private val naturals = HashMap<String, List<Double>>()
 	/** The natural sizes the page was last laid out with. */
 	private var laidOutNaturals: Map<String, List<Double>> = emptyMap()
+	/** The runtime's row inputs the page was last laid out with; null for a page without styled rows. */
+	private var laidOutRows: RowInputs? = null
 	/** The planted fault markless-fault-follows-stale: a new natural size does not lay the page out again. */
 	private val followsStale = (context as? android.app.Activity)?.intent?.getBooleanExtra("markless-fault-follows-stale", false) == true
 	/** The entries Dragon has laid out at [laidOutFor], and the export holding them: a page lays out only the entries it shows. */
@@ -848,7 +851,6 @@ class MarklessHost(
 	fun apply(journal: List<JournalEntry>) {
 		dismissMessage()
 		var slotMoved = false
-		var rowSlotMoved = false
 		for (entry in journal) {
 			when (entry) {
 				is JournalEntry.Text -> if (flow != null) {
@@ -873,7 +875,6 @@ class MarklessHost(
 					val base = entry.slot.substringBefore('@')
 					if (slotValues.put(entry.slot, entry.value) == null && base == entry.slot) throw MarklessHostError("journal sets slot \"${entry.slot}\", which the payload does not have")
 					slotMoved = slotMoved || planned?.slots.orEmpty().any { it.id == base }
-					rowSlotMoved = rowSlotMoved || base != entry.slot
 				}
 				// Each select's shown choice is read again once the whole journal is applied.
 				is JournalEntry.Selected -> {}
@@ -917,13 +918,13 @@ class MarklessHost(
 			Log.i(TAG, "journal ${entry.toJson()}")
 		}
 		// A page text that changes, or one an arm shows, may change its box: the layout compares the texts it last laid out with.
-		if (slotMoved || journal.any { (it is JournalEntry.Text || it is JournalEntry.Arm) && '@' !in it.node }) laidOutFor?.let { layOutAt(it.first, it.second, rowsMoved = rowSlotMoved) }
+		if (slotMoved || journal.any { (it is JournalEntry.Text || it is JournalEntry.Arm) && '@' !in it.node }) laidOutFor?.let { layOutAt(it.first, it.second) }
 		syncSheets()
 		refreshRelations()
 		refreshSelects()
 		// A styled list's rows, a row's text or an attribute of a row's copy moved, or an arm that may hold a list opened: the page is laid out again with its rows.
 		if (planned?.planRepeats?.isNotEmpty() == true && journal.any { it is JournalEntry.Rows || it is JournalEntry.Arm || ((it is JournalEntry.Text || it is JournalEntry.Attribute) && '@' in it.node) }) {
-			laidOutFor?.let { (w, h) -> layOutAt(w, h, rowsMoved = true) }
+			laidOutFor?.let { (w, h) -> layOutAt(w, h) }
 		}
 		if (sheetLayouts.values.any { s -> s.planned.any { it.planRepeats.isNotEmpty() } } && journal.any { it is JournalEntry.Rows || it is JournalEntry.Arm || ((it is JournalEntry.Text || it is JournalEntry.Attribute) && '@' in it.node) }) {
 			layOutSheets()
@@ -1018,7 +1019,7 @@ class MarklessHost(
 		repaint()
 	}
 
-	fun layOutAt(widthPx: Int, heightPx: Int, rowsMoved: Boolean = false): Boolean {
+	fun layOutAt(widthPx: Int, heightPx: Int): Boolean {
 		if (!sheetsLaidOut) {
 			sheetsLaidOut = true
 			layOutSheets()
@@ -1033,19 +1034,20 @@ class MarklessHost(
 		// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 		val followers = needed.flatMap { planned.imageFollowers(it) }.toSet()
 		val read = naturals.filterKeys { it in followers }
-		val same = !rowsMoved && laidOutFor == at && (followsStale || laidOutNaturals == read)
+		// The rows are read from the runtime as it is now: a reselect mid-journal may already have laid them out.
+		val rowInputs = if (planned.planRepeats.isNotEmpty()) RowInputs(runtime) else null
+		val same = laidOutFor == at && (followsStale || laidOutNaturals == read) && laidOutRows == rowInputs
 		if (layingOut || (same && laidEntries.containsAll(needed))) return false
 		if (!same) {
 			laidEntries.clear()
 			laidExport = null
 		}
 		val entries = needed - laidEntries
-		val withRows = planned.planRepeats.isNotEmpty()
 		val live: (String) -> String = { line ->
 			val shaper = rowShaper ?: RowShaper(planned.systemFaces) { id -> fonts.bytes(id) }.also { rowShaper = it }
 			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(line)
 		}
-		val rows = if (withRows) planned.shownRows(payload, runtime) else null
+		val rows = rowInputs?.let { planned.shownRows(payload, it) }
 		val lay = { shown: Map<String, String> ->
 			planned.laidOut(Math.ceil(widthPx / dpr - 1e-9), heightPx / dpr, dpr, layout, at.third.first, rows = rows, rowsLayout = live, texts = shown, entries = entries, previous = laidExport, naturals = naturals)
 		}
@@ -1063,6 +1065,7 @@ class MarklessHost(
 		laidExport = next
 		laidOutFor = at
 		laidOutNaturals = HashMap(read)
+		laidOutRows = rowInputs
 		layingOut = true
 		try {
 			p.relaid(next)

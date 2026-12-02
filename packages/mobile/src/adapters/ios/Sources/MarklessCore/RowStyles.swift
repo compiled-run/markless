@@ -70,14 +70,33 @@ private func givesBoolean(_ expr: NativeExpr, _ booleanCells: Set<String>) -> Bo
 	}
 }
 
+/// Everything of the runtime a page's rows are laid out from: equal inputs give the same rows at every assignment.
+public struct RowInputs: Equatable, Sendable {
+	let texts: [String: String]
+	let attributes: [String: String?]
+	let lists: [String: [String]]
+	let slots: [String: UInt64]
+
+	public init(_ runtime: NativeRuntime) throws {
+		texts = Dictionary(try runtime.texts().map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
+		attributes = Dictionary(try runtime.attributes().map { ("\($0.node)\u{0}\($0.name)", $0.value) }, uniquingKeysWith: { a, _ in a })
+		lists = Dictionary(try runtime.rows().map { ($0.node, $0.keys) }, uniquingKeysWith: { a, _ in a })
+		slots = Dictionary(try runtime.slots().map { ($0.slot, $0.value.bitPattern) }, uniquingKeysWith: { a, _ in a })
+	}
+}
+
 extension StyleExport {
+	public func shownRows(_ payload: NativeViewPayload, runtime: NativeRuntime) throws -> (Int) throws -> [String: [LaidOutRow]] {
+		try shownRows(payload, inputs: RowInputs(runtime))
+	}
+
 	/// The rows each list of the page shows now, for laying the page out at assignment `k`: each row's key, the assignment its
 	/// own states (the value its `class` or `ui-*` binding gives) reach from `k`, and its texts by the template's text node id.
-	public func shownRows(_ payload: NativeViewPayload, runtime: NativeRuntime) throws -> (Int) throws -> [String: [LaidOutRow]] {
-		let texts = Dictionary(try runtime.texts().map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
-		let attributes = Dictionary(try runtime.attributes().map { ("\($0.node)\u{0}\($0.name)", $0.value) }, uniquingKeysWith: { a, _ in a })
-		let lists = Dictionary(try runtime.rows().map { ($0.node, $0.keys) }, uniquingKeysWith: { a, _ in a })
-		let slotValues = Dictionary(try runtime.slots().map { ($0.slot, $0.value) }, uniquingKeysWith: { a, _ in a })
+	public func shownRows(_ payload: NativeViewPayload, inputs: RowInputs) throws -> (Int) throws -> [String: [LaidOutRow]] {
+		let texts = inputs.texts
+		let attributes = inputs.attributes
+		let lists = inputs.lists
+		let slotValues = inputs.slots.mapValues { Double(bitPattern: $0) }
 		// Each row state of the export: its index, the template element and attribute it follows, and the values it lists.
 		var rowStates: [(state: Int, node: String, attribute: String, options: [String?], list: String)] = []
 		for (index, state) in states.enumerated() {

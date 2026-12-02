@@ -53,6 +53,7 @@ import dev.markless.mobile.style.CheckboxColors
 import dev.markless.mobile.style.CheckboxMarks
 import dev.markless.mobile.style.GlyphRun
 import dev.markless.mobile.style.StyleExport
+import dev.markless.mobile.style.RowInputs
 import dev.markless.mobile.style.shownRows
 import dev.markless.mobile.style.rowStates
 import dev.markless.mobile.style.SystemFace
@@ -1227,6 +1228,15 @@ private fun rowStyles(fixtures: File) {
 	// The template is laid out at the first value the class lists, `note pinned`: row b's.
 	check("each row takes the assignment its own class reaches", rows[1].assignment == k && rows[0].assignment != k) { "${rows.map { it.assignment }} from $k" }
 	check("a row's text is its own", rows[1].texts["h6:text0"] == "Call the plumber about the kitchen tap before Friday") { "${rows[1].texts}" }
+	// The page is laid out again for its rows only when their inputs moved: read twice with no journal between they are equal and
+	// give the same rows; adding a note moves them.
+	val before = RowInputs(runtime)
+	check("the rows' inputs read twice with no journal between are equal", RowInputs(runtime) == before) { "" }
+	check("equal inputs give the same rows", style.shownRows(page, before)(k) == style.shownRows(page, runtime)(k)) { "" }
+	runtime.dispatch("h7", EventName.Activate)
+	val after = RowInputs(runtime)
+	check("adding a row moves the rows' inputs", after != before) { "" }
+	check("the moved inputs give the new row", style.shownRows(page, after)(k).getValue("repeat:0").size == 3) { "${style.shownRows(page, after)(k)}" }
 }
 
 /** The S23 rung's: each size's aria-pressed is a comparison with the picked size, so its row state lists "true" and "false". */
