@@ -31,6 +31,7 @@ import {
 } from './store.ts';
 import { checkoutFacts, commitsBehind, describeCheckout } from './refresh.ts';
 import { spawnRunner } from './spawn-runner.ts';
+import { prepareDragonDir } from '../style-export.ts';
 
 const REFUSED = new Set(Object.keys(PHONE_REFUSED_RUNGS));
 const USAGE = `usage: phones <command>
@@ -197,6 +198,7 @@ async function submit(argv: string[]): Promise<number> {
 	mkdirSync(job, { recursive: true });
 	let spec: JobSpec;
 	try {
+		process.env.MARKLESS_DRAGON_DIR = await prepareDragonDir();
 		spec = await writeBundle({
 			job,
 			id,

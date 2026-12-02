@@ -1,0 +1,83 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { ensurePinnedDragon, pinnedDragonDir, prepareDragonDir } from '../src/style-export.ts';
+
+const scratch = mkdtempSync(join(tmpdir(), 'pinned-dragon-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+const env = {
+	...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
+	GIT_AUTHOR_NAME: 't',
+	GIT_AUTHOR_EMAIL: 't@t',
+	GIT_COMMITTER_NAME: 't',
+	GIT_COMMITTER_EMAIL: 't@t',
+};
+const git = (dir: string, ...args: string[]) =>
+	execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', env }).trim();
+const commit = (dir: string, text: string) => {
+	writeFileSync(join(dir, 'engine.txt'), text);
+	git(dir, 'add', '.');
+	git(dir, 'commit', '-q', '-m', text);
+	return git(dir, 'rev-parse', 'HEAD');
+};
+
+// Dragon's origin, and the machine's clone of it made before the pinned commit existed.
+const upstream = join(scratch, 'upstream');
+git(scratch, 'init', '-q', upstream);
+writeFileSync(join(upstream, 'package.json'), '{ "name": "dragon", "private": true }\n');
+const first = commit(upstream, 'first');
+const clone = join(scratch, 'clone');
+git(scratch, 'clone', '-q', upstream, clone);
+const later = commit(upstream, 'later');
+
+const saved = { cache: process.env.MARKLESS_PROOF_CACHE, dir: process.env.MARKLESS_DRAGON_DIR };
+let cache: string;
+beforeEach(() => {
+	cache = mkdtempSync(join(scratch, 'cache-'));
+	process.env.MARKLESS_PROOF_CACHE = cache;
+	delete process.env.MARKLESS_DRAGON_DIR;
+});
+afterEach(() => {
+	for (const [name, value] of [
+		['MARKLESS_PROOF_CACHE', saved.cache],
+		['MARKLESS_DRAGON_DIR', saved.dir],
+	] as const)
+		if (value === undefined) delete process.env[name];
+		else process.env[name] = value;
+});
+const worktrees = () => git(clone, 'worktree', 'list', '--porcelain').split('\n').filter((line) => line.startsWith('worktree '));
+
+describe('the runner keeps its own Dragon checkout at the pin', () => {
+	test('callers at once get one checkout at the commit, and a later caller reuses it', async () => {
+		const before = worktrees().length;
+		const dirs = await Promise.all([1, 2, 3].map(() => ensurePinnedDragon(first, clone)));
+		expect(new Set(dirs)).toEqual(new Set([pinnedDragonDir(first)]));
+		expect(git(dirs[0]!, 'rev-parse', 'HEAD')).toBe(first);
+		expect(readFileSync(join(dirs[0]!, 'engine.txt'), 'utf8')).toBe('first');
+		expect(readdirSync(join(cache, 'dragon'))).toEqual([first]);
+		expect(worktrees().length).toBe(before + 1);
+		expect(await ensurePinnedDragon(first, clone)).toBe(dirs[0]);
+		expect(worktrees().length).toBe(before + 1);
+	});
+
+	test('a commit the clone lacks is fetched from its origin', async () => {
+		const dir = await ensurePinnedDragon(later, clone);
+		expect(git(dir, 'rev-parse', 'HEAD')).toBe(later);
+		expect(readFileSync(join(dir, 'engine.txt'), 'utf8')).toBe('later');
+	});
+
+	test('with no clone it names what to set, and makes nothing', async () => {
+		await expect(ensurePinnedDragon(first, join(scratch, 'missing'))).rejects.toThrow(
+			/set MARKLESS_DRAGON_REPO to one, or MARKLESS_DRAGON_DIR to a checkout/,
+		);
+		expect(existsSync(join(cache, 'dragon'))).toBe(false);
+	});
+
+	test('MARKLESS_DRAGON_DIR still names the checkout, and nothing is made', async () => {
+		process.env.MARKLESS_DRAGON_DIR = join(scratch, 'mine');
+		expect(await prepareDragonDir()).toBe(join(scratch, 'mine'));
+		expect(existsSync(join(cache, 'dragon'))).toBe(false);
+	});
+});

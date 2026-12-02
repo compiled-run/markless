@@ -38,6 +38,7 @@ import { verdictCommand } from './verdict.ts';
 import { androidTools, cacheRoot } from './tools.ts';
 import { heldCheck } from './held-check.ts';
 import { androidLayoutCheck, iosLayoutCheck, LAYOUT_ORIENTATIONS, type LayoutOrientation } from './layout-check.ts';
+import { prepareDragonDir } from '../style-export.ts';
 
 const USAGE = `usage: markless-proof [options] <rung folder>...
        markless-proof verdict <dir>/ios.json <dir>/android.json
@@ -181,6 +182,7 @@ async function main(argv: string[]): Promise<number> {
 				throw new Error(`--layout-check takes ${LAYOUT_ORIENTATIONS.join(' and ')}, not ${o}`);
 			return o as LayoutOrientation;
 		});
+	process.env.MARKLESS_DRAGON_DIR = await prepareDragonDir();
 	const hosts = hostSources(values.host, platforms, values['ios-host'], values['android-host']);
 	const rungs: ProofRung[] = [];
 	for (const dir of positionals) rungs.push(await loadRung(resolve(dir)));

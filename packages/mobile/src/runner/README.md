@@ -19,7 +19,8 @@ pnpm --filter @markless/mobile phones affected [--base <rev>]             # whic
 ## What happens on `submit`
 
 1. The rungs are compiled **in your checkout**, with your compiler and your `MARKLESS_DRAGON_DIR`. Dragon is the
-   style compiler; the variable names its checkout.
+   style compiler; the variable names its checkout. Unset, the submit uses (and on first use makes) the runner's own
+   checkout at the pinned commit, `~/.cache/markless-proof/dragon/<commit>`, so no agent's worktree is needed.
 2. The submit writes a bundle under `~/.cache/markless-phones/jobs/<job>/bundle/` (`MARKLESS_PHONES_HOME` moves this
    folder). The bundle holds:
     - each rung's payload, style and fonts;
