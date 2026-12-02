@@ -1,5 +1,9 @@
 import Foundation
 @testable import MarklessCore
+#if canImport(UIKit)
+@testable import MarklessMobile
+import UIKit
+#endif
 import Testing
 
 // The S3 rung's app style and payload as the harness builds them (proofs/s3-state-styles, Dragon branch cw/native-app-styles).
@@ -228,3 +232,23 @@ private func pooledS3(_ edit: (inout [String: Any]) -> Void = { _ in }) throws -
 	let pressed = try #require(style.interaction[style.initial].entries.first)
 	#expect(style.bandTwins(of: pressed) == twins.union([pressed]))
 }
+
+#if canImport(UIKit)
+// A sheet lays out only the entries it shows: each resting height's assignment, then the one a cell's change moves it to.
+@MainActor @Test func aSheetShowsOneEntryAtEachRestingHeight() throws {
+	let (style, page) = try styledSheet("z5-sheet-state-style")
+	let runtime = NativeRuntime(payload: page)
+	let sheet = "sheet:component-edge:0"
+	let heights = try style.resolveSheet(sheet, for: page, initialTexts: try runtime.texts(), value: runtime.value(of:))
+	let layout = try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:))
+	// Any face will do: the test reads which entries the sheet shows, not how its text is drawn.
+	let named = ([layout] + heights.map(\.layout)).flatMap { $0.fontFiles.map(\.id) + Array($0.systemFaces.keys) }
+	let faces = Dictionary(named.map { ($0, UIFont.systemFont(ofSize: 17).fontDescriptor) }, uniquingKeysWith: { a, _ in a })
+	let tree = try ViewTree(runtime: runtime, layout: layout, sheetLayouts: [sheet: heights], faces: faces, onAction: { _ in })
+	#expect(tree.sheetEntries(sheet) == heights.map { [$0.layout.start] })
+	try tree.apply([.state(cell: "state:express", value: .bool(true))])
+	let on = try heights.map { try $0.layout.next(from: $0.layout.start, cell: "state:express", value: .bool(true)) }
+	#expect(on != heights.map(\.layout.start))
+	#expect(tree.sheetEntries(sheet) == on.map { [$0] })
+}
+#endif
