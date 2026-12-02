@@ -1,7 +1,7 @@
 import Foundation
 
 /// A parsed JSON value that keeps object keys in source order and rejects duplicate keys.
-public indirect enum JSONValue: Equatable, Sendable {
+public enum JSONValue: Equatable, Sendable {
 	case null
 	case bool(Bool)
 	case number(Double)
@@ -33,14 +33,33 @@ public indirect enum JSONValue: Equatable, Sendable {
 
 	/// The same text JavaScript's `JSON.stringify` writes for this value.
 	public var jsonText: String {
+		var out = ""
+		write(into: &out)
+		return out
+	}
+
+	private func write(into out: inout String) {
 		switch self {
-		case .null: return "null"
-		case let .bool(value): return value ? "true" : "false"
-		case let .number(value): return value.isFinite ? formatJavaScriptNumber(value) : "null"
-		case let .string(value): return quoteJavaScriptString(value)
-		case let .array(items): return "[" + items.map(\.jsonText).joined(separator: ",") + "]"
+		case .null: out += "null"
+		case let .bool(value): out += value ? "true" : "false"
+		case let .number(value): out += value.isFinite ? formatJavaScriptNumber(value) : "null"
+		case let .string(value): appendJavaScriptString(value, to: &out)
+		case let .array(items):
+			out += "["
+			for (k, item) in items.enumerated() {
+				if k > 0 { out += "," }
+				item.write(into: &out)
+			}
+			out += "]"
 		case let .object(fields):
-			return "{" + fields.map { quoteJavaScriptString($0.0) + ":" + $0.1.jsonText }.joined(separator: ",") + "}"
+			out += "{"
+			for (k, field) in fields.enumerated() {
+				if k > 0 { out += "," }
+				appendJavaScriptString(field.0, to: &out)
+				out += ":"
+				field.1.write(into: &out)
+			}
+			out += "}"
 		}
 	}
 }
@@ -58,7 +77,12 @@ private struct JSONParser {
 	func failure(_ reason: String) -> JSONSyntaxError { JSONSyntaxError(offset: index, reason: reason) }
 
 	mutating func skipWhitespace() {
-		while index < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[index]) { index += 1 }
+		while index < bytes.count {
+			switch bytes[index] {
+			case 0x20, 0x09, 0x0A, 0x0D: index += 1
+			default: return
+			}
+		}
 	}
 
 	mutating func expect(_ literal: String) throws {
@@ -75,14 +99,20 @@ private struct JSONParser {
 		case UInt8(ascii: "{"):
 			index += 1
 			var fields: [(String, JSONValue)] = []
-			var seen = Set<String>()
+			// Most objects have a few keys: a set is made only once one has more.
+			var seen: Set<String>?
 			skipWhitespace()
 			if index < bytes.count, bytes[index] == UInt8(ascii: "}") { index += 1; return .object(fields) }
 			while true {
 				skipWhitespace()
 				guard index < bytes.count, bytes[index] == UInt8(ascii: "\"") else { throw failure("expected a key") }
 				let key = try string()
-				guard seen.insert(key).inserted else { throw failure("duplicate key \"\(key)\"") }
+				if fields.count < 16 {
+					guard !fields.contains(where: { $0.0 == key }) else { throw failure("duplicate key \"\(key)\"") }
+				} else {
+					if seen == nil { seen = Set(fields.map(\.0)) }
+					guard seen!.insert(key).inserted else { throw failure("duplicate key \"\(key)\"") }
+				}
 				skipWhitespace()
 				try expect(":")
 				skipWhitespace()
@@ -122,11 +152,19 @@ private struct JSONParser {
 			while parser.index < parser.bytes.count, (0x30...0x39).contains(parser.bytes[parser.index]) { parser.index += 1 }
 			return parser.index - from
 		}
-		if index < bytes.count, bytes[index] == UInt8(ascii: "-") { index += 1 }
+		let negative = index < bytes.count && bytes[index] == UInt8(ascii: "-")
+		if negative { index += 1 }
 		let integerStart = index
 		let integerDigits = digits(&self)
 		guard integerDigits > 0 else { throw failure("expected a value") }
 		if integerDigits > 1, bytes[integerStart] == UInt8(ascii: "0") { throw failure("leading zero") }
+		// An integer of at most 15 digits is exact in a Double, so it is read without making a string.
+		let plain = index == bytes.count || (bytes[index] != UInt8(ascii: ".") && bytes[index] | 0x20 != UInt8(ascii: "e"))
+		if plain, integerDigits <= 15 {
+			var whole = 0
+			for byte in bytes[integerStart..<index] { whole = whole * 10 + Int(byte - 0x30) }
+			return negative ? -Double(whole) : Double(whole)
+		}
 		if index < bytes.count, bytes[index] == UInt8(ascii: ".") {
 			index += 1
 			guard digits(&self) > 0 else { throw failure("expected a fraction digit") }
@@ -151,6 +189,15 @@ private struct JSONParser {
 
 	mutating func string() throws -> String {
 		index += 1
+		var end = index
+		while end < bytes.count, bytes[end] != UInt8(ascii: "\""), bytes[end] != UInt8(ascii: "\\"), bytes[end] >= 0x20 { end += 1 }
+		if end < bytes.count, bytes[end] == UInt8(ascii: "\"") {
+			let start = index
+			index = end
+			guard let text = String(validating: bytes[start..<end], as: UTF8.self) else { throw failure("invalid UTF-8") }
+			index += 1
+			return text
+		}
 		var scalars = String.UnicodeScalarView()
 		var runStart = index
 		func flush(_ parser: JSONParser, _ scalars: inout String.UnicodeScalarView, _ runStart: Int) throws {
@@ -206,7 +253,18 @@ private struct JSONParser {
 
 /// JavaScript's `JSON.stringify` quoting for a string.
 public func quoteJavaScriptString(_ value: String) -> String {
-	var out = "\""
+	var out = ""
+	appendJavaScriptString(value, to: &out)
+	return out
+}
+
+private func appendJavaScriptString(_ value: String, to out: inout String) {
+	out += "\""
+	if !value.utf8.contains(where: { $0 < 0x20 || $0 == UInt8(ascii: "\"") || $0 == UInt8(ascii: "\\") }) {
+		out += value
+		out += "\""
+		return
+	}
 	for scalar in value.unicodeScalars {
 		switch scalar {
 		case "\"": out += "\\\""
@@ -222,5 +280,5 @@ public func quoteJavaScriptString(_ value: String) -> String {
 		default: out.unicodeScalars.append(scalar)
 		}
 	}
-	return out + "\""
+	out += "\""
 }

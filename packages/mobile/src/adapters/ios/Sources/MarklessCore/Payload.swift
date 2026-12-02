@@ -1640,7 +1640,6 @@ public struct PayloadError: Error, CustomStringConvertible, Equatable {
 	public var description: String { "\(path): \(reason)" }
 }
 
-/// Typed, path-tracking access to a JSON value; every unexpected shape is a `PayloadError`.
 /// A repeat's `itemValues`: each field path its items' values are listed for, with those values.
 private func decodeItemValues(_ reader: Reader) throws -> [String: [NativeValue]] {
 	var out: [String: [NativeValue]] = [:]
@@ -1648,14 +1647,46 @@ private func decodeItemValues(_ reader: Reader) throws -> [String: [NativeValue]
 	return out
 }
 
+/// Where a value sits in the document: its parent's place and the key or index that leads from there.
+final class ReaderPlace: Sendable {
+	enum Step { case root(String), key(String), index(Int) }
+	let parent: ReaderPlace?
+	let step: Step
+
+	init(_ parent: ReaderPlace?, _ step: Step) {
+		self.parent = parent
+		self.step = step
+	}
+
+	static func text(_ parent: ReaderPlace?, _ step: Step) -> String {
+		switch step {
+		case let .root(path): path
+		case let .key(key): "\(parent.map { text($0.parent, $0.step) } ?? "").\(key)"
+		case let .index(index): "\(parent.map { text($0.parent, $0.step) } ?? "")[\(index)]"
+		}
+	}
+}
+
+/// Typed, path-tracking access to a JSON value; every unexpected shape is a `PayloadError`.
+/// The path is written out only when read (a failure), not for each of the values a large export holds.
 struct Reader {
 	let value: JSONValue
-	let path: String
+	private let parent: ReaderPlace?
+	private let step: ReaderPlace.Step
 
 	init(_ value: JSONValue, at path: String) throws {
 		self.value = value
-		self.path = path
+		parent = nil
+		step = .root(path)
 	}
+
+	private init(_ value: JSONValue, parent: ReaderPlace, step: ReaderPlace.Step) {
+		self.value = value
+		self.parent = parent
+		self.step = step
+	}
+
+	var path: String { ReaderPlace.text(parent, step) }
 
 	func fail(_ reason: String) -> PayloadError { PayloadError(path: path, reason: reason) }
 
@@ -1667,7 +1698,7 @@ struct Reader {
 	func field(_ key: String) throws -> Reader {
 		guard case let .object(fields) = value else { throw fail("expected an object") }
 		guard let found = fields.first(where: { $0.0 == key }) else { throw fail("missing \"\(key)\"") }
-		return try Reader(found.1, at: "\(path).\(key)")
+		return Reader(found.1, parent: ReaderPlace(parent, step), step: .key(key))
 	}
 
 	/// Reads an object whose keys are exactly `expected`: a missing or unknown key is an error.
@@ -1722,7 +1753,8 @@ struct Reader {
 
 	func array() throws -> [Reader] {
 		guard case let .array(items) = value else { throw fail("expected an array") }
-		return try items.enumerated().map { try Reader($1, at: "\(path)[\($0)]") }
+		let place = ReaderPlace(parent, step)
+		return items.enumerated().map { Reader($1, parent: place, step: .index($0)) }
 	}
 }
 
