@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import {
 	bootEmulator,
 	buildAndroidShell,
+	compilesAhead,
 	installProofApk,
 	saveEmulatorEvidence,
 	settleEmulator,
@@ -65,7 +66,10 @@ failure there stops the run. \`host-tests\` runs only those.
                          <rung>/native-layout-check/
   --host-tests-simulator <name>
                          run the iOS host's own tests on this simulator instead (their style fixtures are laid out for an
-                         iPhone 17 at 3x, so rungs on another size of phone keep their host tests on one)`;
+                         iPhone 17 at 3x, so rungs on another size of phone keep their host tests on one)
+
+MARKLESS_PROOF_COMPILE_AHEAD=journeys|always|never: which Android installs are compiled ahead of time, as a shipped app's
+baseline profile has ART do (default journeys: the app rungs, whose launch is measured, and not the ladder's rungs).`;
 
 const harnessDir = import.meta.dirname;
 const mobileDir = resolve(harnessDir, '..', '..');
@@ -259,6 +263,7 @@ async function main(argv: string[]): Promise<number> {
 							rung.assets.android,
 							rung.manifest,
 							join(work, 'android-app'),
+							compilesAhead(rung.name),
 						);
 					}
 					return { error: null, seconds: seconds(started) };
