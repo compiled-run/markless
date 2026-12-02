@@ -1,5 +1,5 @@
 // Runs Dragon's style command on a component's style input and returns the export. Dragon is a checkout named by
-// MARKLESS_DRAGON_DIR, never a package dependency; dragon.json pins the Dragon master commit it must contain.
+// MARKLESS_DRAGON_DIR (else the runner's own at the pin), never a package dependency; dragon.json pins the commit it must contain.
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -26,8 +26,65 @@ export const DRAGON_STYLE_SCRIPT = 'markless:style-export';
 /** The Dragon repository and the master commit this Markless builds against; CI checks Dragon out at this commit. */
 export const DRAGON_PIN: { readonly repository: string; readonly commit: string } = pin;
 
-export const dragonDir = (): string =>
-	process.env.MARKLESS_DRAGON_DIR ?? join(homedir(), 'wt', 'dragon', 'native-dragon-styles');
+/** The runner's own Dragon checkout at `commit`, which no agent works in; `ensurePinnedDragon` makes it. */
+export const pinnedDragonDir = (commit: string = DRAGON_PIN.commit): string =>
+	join(cacheRoot(), 'dragon', commit);
+
+export const dragonDir = (): string => process.env.MARKLESS_DRAGON_DIR ?? pinnedDragonDir();
+
+/** The local Dragon clone the pinned checkouts are worktrees of: MARKLESS_DRAGON_REPO, or ~/dev/open-source/dragon. */
+export const dragonSource = (): string =>
+	process.env.MARKLESS_DRAGON_REPO ?? join(homedir(), 'dev', 'open-source', 'dragon');
+
+/**
+ * Makes `pinnedDragonDir(commit)` a detached worktree of `source` at `commit` unless it already is one, fetching the commit
+ * from the clone's origin when the clone lacks it. Two callers at once each build their own worktree and the first to move
+ * it into place wins; the other removes its own.
+ */
+export async function ensurePinnedDragon(
+	commit: string = DRAGON_PIN.commit,
+	source: string = dragonSource(),
+): Promise<string> {
+	const dir = pinnedDragonDir(commit);
+	if (existsSync(join(dir, '.git'))) return dir;
+	if (!existsSync(join(source, '.git')))
+		throw new Error(
+			`no Dragon clone at ${source} to check ${DRAGON_PIN.repository}@${commit} out from; set MARKLESS_DRAGON_REPO to one, or MARKLESS_DRAGON_DIR to a checkout`,
+		);
+	// A GIT_DIR inherited from a hook would point every command at that hook's repository instead of the clone.
+	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+	const git = (args: string[]) => execFileAsync('git', ['-C', source, ...args], { encoding: 'utf8', env });
+	try {
+		await git(['cat-file', '-e', `${commit}^{commit}`]);
+	} catch {
+		await git(['fetch', '--quiet', 'origin', commit]);
+	}
+	mkdirSync(dirname(dir), { recursive: true });
+	const building = mkdtempSync(join(dirname(dir), `${commit}.`));
+	await git(['worktree', 'add', '--quiet', '--detach', building, commit]);
+	// Dragon's packages import one another by name, so the checkout is usable only once its workspace links are installed.
+	await execFileAsync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--silent'], {
+		cwd: building,
+		env,
+		encoding: 'utf8',
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	// A rename fails when another caller's checkout is already in place (git worktree move would nest inside it).
+	try {
+		renameSync(building, dir);
+	} catch (error) {
+		await git(['worktree', 'remove', '--force', building]);
+		if (!existsSync(join(dir, '.git'))) throw error;
+		return dir;
+	}
+	await git(['worktree', 'repair', dir]);
+	return dir;
+}
+
+/** The Dragon checkout for this process: MARKLESS_DRAGON_DIR when set, else the runner's pinned one, made if missing. */
+export async function prepareDragonDir(): Promise<string> {
+	return process.env.MARKLESS_DRAGON_DIR ?? (await ensurePinnedDragon());
+}
 
 /** Throws unless the checkout at `dir` contains the pinned Dragon commit. */
 export function assertDragonPin(dir: string = dragonDir()): void {
