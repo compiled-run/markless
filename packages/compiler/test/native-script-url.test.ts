@@ -141,7 +141,6 @@ const sp = (S: any) => {
 			['x', '2'],
 		]).toString(),
 		new S(new S('k=v')).toString(),
-		new S(null).toString(),
 		new S('\ud800=1').toString(),
 	);
 	const u = new (S === PhoneURLSearchParams ? PhoneURL : URL)('https://a.b/?x=1#h');
@@ -181,5 +180,9 @@ describe('URL and URLSearchParams for phone JavaScript', () => {
 	});
 	it("parses, edits, sorts and serializes search params, and keeps a URL's query in step", () => {
 		expect(sp(PhoneURLSearchParams)).toBe(sp(URLSearchParams));
+	});
+	it('reads null as the text "null", as browsers do', () => {
+		// Node's own URLSearchParams(null) is empty on some 24.x releases, so Node cannot be the reference here.
+		expect(new PhoneURLSearchParams(null as never).toString()).toBe('null=');
 	});
 });
