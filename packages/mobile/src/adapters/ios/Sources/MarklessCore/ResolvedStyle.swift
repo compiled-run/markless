@@ -343,7 +343,8 @@ extension StyleExport {
 			return list
 		}
 		let styles = try perEntry { index in
-			try self.resolveNodes(
+			WorkCounts.shared.count(.entriesBuilt)
+			return try self.resolveNodes(
 				try self.assignments.element(index).nodes, for: nodes, picker: picker, root: root, initialTexts: index == start ? initialTexts : nil,
 				canvas: try self.assignments.element(index).canvas, body: try self.assignments.element(index).body,
 				inline: index < self.inlineBoxes.count

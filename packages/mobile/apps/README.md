@@ -53,6 +53,21 @@ MARKLESS_DRAGON_DIR=<Dragon checkout at dragon.json's pin> heavy pnpm --filter @
 A page that does not build fails the whole app at `build`, as an app build would. These rungs are not in the ladder,
 so `--all` and `--affected` do not run them.
 
+### Speed budget
+
+Each app's `speed-budget.json` holds, per phone and per step of its journey, the most work the host may do for that
+step: `dragonCalls` (calls into Dragon's layout, of a page's entries or of its rows) on both phones, and `entriesBuilt`
+(style entries resolved for the views) on iOS. A rung with a budget launches with `markless-counts`: the host writes its
+running totals to `markless-counts.json`, the flow reads them after every step, and a step that does more work than its
+budget fails the rung at `speed-budget`. It counts work, never time, so it does not depend on how busy the machine is.
+The report keeps each step's counts, with the screens built (`pages`) and the answers that arrived (`data`) in it.
+
+A step that did less than its budget is printed as `under its speed budget`: lower the budget in the change that made
+it so. To record a budget, run the app with `--counts` (the harness) on both phones, then
+`node src/harness/speed-budget.ts record apps/<app> <report>/ios.json <report>/android.json`, which keeps each step's
+most work over the reports given. `--fault relayout` (the harness, or `phones submit`) launches with the planted fault
+that lays every page out twice, which the budget must fail.
+
 ## How it is measured
 
 - Web reference: `test/apps-web.test.ts` builds each app with the router, serves it from its production server and
