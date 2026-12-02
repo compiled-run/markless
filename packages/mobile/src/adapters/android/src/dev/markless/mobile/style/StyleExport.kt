@@ -381,14 +381,18 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	/** [entry] and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown. */
 	// Read from the state program: the assignments setting only the band reaches, not every assignment's values (a factored page
 	// has thousands, and this runs on every layout pass).
-	fun bandTwins(entry: Int): Set<Int> {
+	// With [bands], only the twins in those bands: the ones a page area can select (a band's index is its column: see init).
+	fun bandTwins(entry: Int, bands: Set<Int>? = null): Set<Int> {
 		if (entry !in assignments.indices) return setOf(entry)
 		val assignment = if (entry < next.size) entry else assignmentOf(entry)
 		val twins = hashSetOf(entry, assignment)
 		if (bandState < 0 || assignment !in next.indices) return twins
-		for (k in next[assignment][bandState]) if (k >= 0) twins.add(k)
+		for ((band, k) in next[assignment][bandState].withIndex()) if (k >= 0 && (bands == null || band in bands)) twins.add(k)
 		return twins
 	}
+
+	/** The bands a page area [width] x [height] CSS px at [scale] selects in either colour scheme, as [band] reads them once laid out there; null without @media. */
+	fun bandsAt(width: Double, height: Double, scale: Double): Set<Int>? = bands?.let { b -> setOf(false, true).map { b.band(it, width * scale, height * scale, scale) }.toSet() }
 
 
 	/** The index of [BAND_KEY] among [states], or -1 for an export without @media. */
