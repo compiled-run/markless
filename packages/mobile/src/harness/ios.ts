@@ -95,6 +95,11 @@ async function libraryTargets(packageDir: string) {
 	return { ordered, deploymentTarget: ios };
 }
 
+/** swiftc's optimisation flags for every module of the shell app, so the phones run what a release build ships. */
+export const IOS_SWIFT_OPTIMISATION = ['-O'] as const;
+/** Added for Dragon's translated engine only: its runtime exclusivity checks cost 12-29% of a layout call. */
+export const DRAGON_ENGINE_SWIFT_FLAGS = ['-enforce-exclusivity=unchecked'] as const;
+
 /**
  * Builds the shell app around a host Swift package (once per distinct source set): each library target becomes a static
  * module, then the shell links them. The payload is added per rung by `installProofApp`.
@@ -105,7 +110,15 @@ export async function buildIosShell(hostPackage: string, shellDir: string): Prom
 	).stdout.trim();
 	const dragon = dragonModules(hostPackage);
 	const inputs = [...filesUnder(hostPackage, '.swift'), ...filesUnder(shellDir, '.swift')];
-	const key = contentKey(hostPackage, inputs, [sdk, PROOF_APP_ID, SHELL_CACHE_FORMAT, infoPlist(''), dragon.key]);
+	const key = contentKey(hostPackage, inputs, [
+		sdk,
+		PROOF_APP_ID,
+		SHELL_CACHE_FORMAT,
+		infoPlist(''),
+		dragon.key,
+		...IOS_SWIFT_OPTIMISATION,
+		...DRAGON_ENGINE_SWIFT_FLAGS,
+	]);
 	const root = await cachedFolder(join(cacheRoot(), 'ios-shell', key), async (scratch) => {
 		const modules = join(scratch, 'modules');
 		const app = join(scratch, `${PROOF_APP_NAME}.app`);
@@ -127,7 +140,8 @@ export async function buildIosShell(hostPackage: string, shellDir: string): Prom
 				...common,
 				'-parse-as-library',
 				'-wmo',
-				'-O',
+				...IOS_SWIFT_OPTIMISATION,
+				...target.flags,
 				'-module-name',
 				target.name,
 				'-emit-module',
@@ -147,6 +161,7 @@ export async function buildIosShell(hostPackage: string, shellDir: string): Prom
 				...common,
 				'-parse-as-library',
 				'-wmo',
+				...IOS_SWIFT_OPTIMISATION,
 				'-module-name',
 				target.name,
 				'-emit-module',
@@ -164,6 +179,7 @@ export async function buildIosShell(hostPackage: string, shellDir: string): Prom
 		await exec('xcrun', [
 			...common,
 			'-parse-as-library',
+			...IOS_SWIFT_OPTIMISATION,
 			'-I',
 			modules,
 			'-L',
@@ -194,8 +210,8 @@ function dragonModules(hostPackage: string) {
 	return {
 		key: contentKey(generated, [...engine, ...harness]),
 		modules: [
-			{ name: 'DragonLayout', sources: engine },
-			{ name: 'DragonPlan', sources: [...harness, glue] },
+			{ name: 'DragonLayout', sources: engine, flags: DRAGON_ENGINE_SWIFT_FLAGS },
+			{ name: 'DragonPlan', sources: [...harness, glue], flags: [] },
 		],
 	};
 }
