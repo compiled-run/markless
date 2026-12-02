@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildAndroidShell, emulatorAnswers, installProofApk } from '../harness/android.ts';
+import { buildAndroidShell, compilesAhead, emulatorAnswers, installProofApk } from '../harness/android.ts';
 import { iosHostTests, androidHostTests, describeHostTests } from '../harness/host-tests.ts';
 import { exec } from '../harness/exec.ts';
 import { buildIosShell, installProofApp } from '../harness/ios.ts';
@@ -117,6 +117,7 @@ try {
 				readAssets(join(dir, 'assets', 'android')),
 				rung.manifest,
 				join(work, rung.name, 'android-app'),
+				compilesAhead(rung.name),
 			);
 	}
 	console.log(`shell and host tests ready in ${seconds(started).toFixed(1)} s`);
