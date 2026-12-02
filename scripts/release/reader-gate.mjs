@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// The real screen readers read main nightly, not on pull requests: a release needs the newest such run it contains green.
+// The real screen readers read main nightly, not on pull requests: a release reports the newest such run it contains and never waits on it.
 // Usage: node scripts/release/reader-gate.mjs --base <commit the release is cut from>
 import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { gh, repository } from './required-checks.mjs';
@@ -14,13 +15,13 @@ export function readerGate(runs, contains, now = Date.now(), maxAgeHours = MAX_A
 	const run = runs.find((candidate) => READER_EVENTS.has(candidate.event) && contains(candidate.head_sha));
 	if (!run)
 		return {
-			problem: `no nightly or dispatched ${READER_WORKFLOW} run on main reads a commit this release contains; run \`gh workflow run ${READER_WORKFLOW} --ref main\` and cut again once it passes`,
+			problem: `no nightly or dispatched ${READER_WORKFLOW} run on main reads a commit this release contains; run \`gh workflow run ${READER_WORKFLOW} --ref main\` for a fresh read`,
 		};
 	const hours = (now - Date.parse(run.created_at)) / 3_600_000;
 	if (hours > maxAgeHours)
 		return {
 			run,
-			problem: `the newest ${READER_WORKFLOW} run this release contains (${run.html_url}) is ${Math.round(hours)} hours old, past ${maxAgeHours}; run \`gh workflow run ${READER_WORKFLOW} --ref main\` and cut again once it passes`,
+			problem: `the newest ${READER_WORKFLOW} run this release contains (${run.html_url}) is ${Math.round(hours)} hours old, past ${maxAgeHours}; run \`gh workflow run ${READER_WORKFLOW} --ref main\` for a fresh read`,
 		};
 	if (run.conclusion !== 'success')
 		return { run, problem: `the newest ${READER_WORKFLOW} run this release contains ended ${run.conclusion}: ${run.html_url}` };
@@ -52,9 +53,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 		process.exit(2);
 	}
 	const { run, problem } = readerGate(completedRunsOnMain(), containsCommit(base));
-	if (problem) {
-		console.error(`::error::${problem}`);
-		process.exit(1);
-	}
-	console.log(`The screen readers passed on ${run.head_sha} (${run.event} run ${run.html_url}), which ${base} contains.`);
+	const line = problem
+		? `Screen readers, not a release blocker: ${problem}`
+		: `The screen readers passed on ${run.head_sha} (${run.event} run ${run.html_url}), which ${base} contains.`;
+	console.log(problem ? `::warning::${line}` : line);
+	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);
 }

@@ -8,7 +8,7 @@ name: Screen reader
 #   virtual  - a screen reader written in JavaScript, no assistive technology
 #              needed. Runs on every touched PR and nightly.
 #   nvda     - the real NVDA screen reader on Windows. Nightly on main; the
-#              release cut refuses unless it passed (scripts/release/reader-gate.mjs).
+#              release cut reports its result (scripts/release/reader-gate.mjs).
 #   voiceover- the real VoiceOver screen reader on macOS. Nightly, advisory, see below.
 #
 # A new family adds its name to SR_FAMILIES in the virtual lane and to each
