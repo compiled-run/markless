@@ -23,6 +23,7 @@ try {
 				}),
 		...(build.nitro && { nitro: build.nitro }),
 		...(build.build && { build: build.build }),
+		...(build.base && { base: build.base }),
 	} as Parameters<typeof createBuilder>[0]);
 	await builder.buildApp();
 } catch (error) {
