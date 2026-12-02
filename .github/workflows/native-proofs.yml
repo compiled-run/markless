@@ -145,6 +145,11 @@ jobs:
                   java-version: 21
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
+            # The host's Maven libraries, fetched from Maven Central and Google only when the lock changes (Central answered 429 in run 46831974869).
+            - uses: actions/cache@v4
+              with:
+                  path: ~/.cache/markless-proof/maven
+                  key: android-maven-${{ hashFiles('packages/mobile/src/adapters/android/libraries.lock.json') }}
             - name: Read the Dragon commit packages/mobile/dragon.json pins
               id: dragon
               run: echo "commit=$(jq -r .commit packages/mobile/dragon.json)" >> "$GITHUB_OUTPUT"
