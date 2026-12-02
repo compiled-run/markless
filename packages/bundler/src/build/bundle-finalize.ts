@@ -37,7 +37,7 @@ import {
 } from '../execution-log.ts';
 import type { ModuleMetadataRegistry } from '../module-metadata-registry.ts';
 import { chunkImportMapEnabled, nativePackingEnabled } from '../packing-option.ts';
-import { rootRelativeId } from '../module-id.ts';
+import { appIdentity, rootRelativeId } from '../module-id.ts';
 import { resortInteractionClosuresFiles } from './interaction-closures.ts';
 import { withoutFirstUse } from '../source-module.ts';
 import type { MarklessRolldownOptions, MarklessTransformManifest } from '../types.ts';
@@ -131,10 +131,12 @@ if (tableIntegrity.errors.length > 0) {
 	);
 }
 
+const publicPath = options.publicPath ?? ((fileName: string) => `/${fileName}`);
 const specifiers = chunkImportMapEnabled(options)
 	? await specifyChunkReferences(manifestBundle, {
-			publicPath: options.publicPath ?? ((fileName) => `/${fileName}`),
+			publicPath,
 			root: input.root,
+			app: appIdentity(input.root, publicPath('')),
 			isRoute: options.routeModules,
 			packs: input.packs,
 		})
