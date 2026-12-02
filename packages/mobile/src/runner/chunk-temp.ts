@@ -10,9 +10,6 @@ export const CHUNK_TEMP_PREFIX = 'markless-phone-chunk-';
 /** Names, one a line, the process groups whose processes write into a chunk's temp folder. */
 const GROUP_FILE = '.chunk-group';
 
-/** Set in a chunk's environment to its temp folder, where the chunk records its own process group. */
-export const CHUNK_TEMP_VARIABLE = 'MARKLESS_CHUNK_TEMP';
-
 // Maestro's iOS driver (its xcodebuild) still wrote Logs/Test into the folder 0-8 s after its chunk ended (18 folders, mini-2, 2026-12-02).
 export const WRITERS_DEADLINE_MS = 60_000;
 
@@ -52,7 +49,8 @@ const recordedGroups = (dir: string): number[] => {
  * (the machine's heavy queue) runs it in a group of its own. Everything the chunk starts, Maestro's xcodebuild included, is in it.
  */
 export function recordOwnChunkGroup(env: NodeJS.ProcessEnv = process.env): void {
-	const dir = env[CHUNK_TEMP_VARIABLE];
+	// The runner names the chunk's temp folder in the environment it starts the chunk with (withChunkTempDir).
+	const dir = env.MARKLESS_CHUNK_TEMP;
 	if (!dir) return;
 	recordGroup(dir, Number(execFileSync('ps', ['-o', 'pgid=', '-p', String(process.pid)], { encoding: 'utf8' }).trim()));
 }
@@ -73,7 +71,7 @@ export async function withChunkTempDir<T>(
 	const dir = mkdtempSync(join(root, CHUNK_TEMP_PREFIX));
 	const java = [env.JAVA_TOOL_OPTIONS, `-Djava.io.tmpdir=${dir}`].filter(Boolean).join(' ');
 	try {
-		return await run({ ...env, TMPDIR: dir, JAVA_TOOL_OPTIONS: java, [CHUNK_TEMP_VARIABLE]: dir }, (started) =>
+		return await run({ ...env, TMPDIR: dir, JAVA_TOOL_OPTIONS: java, MARKLESS_CHUNK_TEMP: dir }, (started) =>
 			recordGroup(dir, started),
 		);
 	} finally {
