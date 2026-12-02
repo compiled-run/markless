@@ -62,15 +62,27 @@ private fun givesBoolean(expr: Expr, booleanCells: Set<String>): Boolean = when 
 	else -> false
 }
 
+/** Everything of the runtime a page's rows are laid out from: equal inputs give the same rows at every assignment. */
+data class RowInputs(val texts: Map<String, String>, val attributes: Map<String, String?>, val lists: Map<String, List<String>>, val slots: Map<String, Double>) {
+	constructor(runtime: Runtime) : this(
+		runtime.texts().toMap(),
+		runtime.attributes().associate { (node, name, value) -> "$node\u0000$name" to value },
+		runtime.rows().toMap(),
+		runtime.slots().toMap(),
+	)
+}
+
+fun StyleExport.shownRows(payload: Payload, runtime: Runtime): (Int) -> Map<String, List<LaidOutRow>> = shownRows(payload, RowInputs(runtime))
+
 /**
  * The rows each list of the page shows now, for laying the page out at assignment k: each row's key, the assignment its own
  * states (the value its `class` or `ui-*` binding gives) reach from k, and its texts by the template's text node id.
  */
-fun StyleExport.shownRows(payload: Payload, runtime: Runtime): (Int) -> Map<String, List<LaidOutRow>> {
-	val texts = runtime.texts().toMap()
-	val attributes = runtime.attributes().associate { (node, name, value) -> "$node\u0000$name" to value }
-	val lists = runtime.rows().toMap()
-	val slotValues = runtime.slots().toMap()
+fun StyleExport.shownRows(payload: Payload, inputs: RowInputs): (Int) -> Map<String, List<LaidOutRow>> {
+	val texts = inputs.texts
+	val attributes = inputs.attributes
+	val lists = inputs.lists
+	val slotValues = inputs.slots
 	data class RowState(val state: Int, val node: String, val attribute: String, val options: List<String?>, val list: String)
 	val rowStates = states.mapIndexedNotNull { index, state ->
 		val hash = state.key.lastIndexOf('#')
