@@ -97,8 +97,14 @@ async function libraryTargets(packageDir: string) {
 
 /** swiftc's optimisation flags for every module of the shell app, so the phones run what a release build ships. */
 export const IOS_SWIFT_OPTIMISATION = ['-O'] as const;
-/** Added for Dragon's translated engine only: its runtime exclusivity checks cost 12-29% of a layout call. */
-export const DRAGON_ENGINE_SWIFT_FLAGS = ['-enforce-exclusivity=unchecked'] as const;
+/**
+ * Added for Dragon's translated engine only: its runtime exclusivity checks cost 12-29% of a layout call, and without
+ * cross-module optimisation the plan harness calls its generic helpers unspecialised (40% of parsing a line).
+ */
+export const DRAGON_ENGINE_SWIFT_FLAGS = [
+	'-enforce-exclusivity=unchecked',
+	'-cross-module-optimization',
+] as const;
 
 /**
  * Builds the shell app around a host Swift package (once per distinct source set): each library target becomes a static
