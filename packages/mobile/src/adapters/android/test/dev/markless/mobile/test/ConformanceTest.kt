@@ -699,6 +699,9 @@ private fun shadowStretches() {
 	check("a box past a float's 1/256 steps is not stretched", plan(with { it.copy(y = 1.0 / 256) }, edges = listOf(0.0, 0.0, 1000.0, 131072.0), dpr = 1.0) == null) { "" }
 	check("a box whose pad reaches past them is not stretched", plan(edges = listOf(60.0, 30000.0, 1146.0, 32700.0)) == null) { "" }
 	check("a box well below them is stretched", plan(edges = listOf(60.0, 20000.0, 1146.0, 22000.0)) != null) { "" }
+	check("a blur far out of range is refused, not turned into a pad", plan(with { it.copy(blur = 1e20) }) == null && plan(with { it.copy(blur = 1073741824.0) }) == null) { "" }
+	check("a radius far out of range is refused", ShadowStretch.plan(listOf(60.0, 230.0, 1146.0, 2016.0), List(8) { 1e20 }, card, 3.0, page) == null) { "" }
+	check("an infinite edge is refused", plan(edges = listOf(60.0, 230.0, Double.POSITIVE_INFINITY, 2016.0)) == null) { "" }
 	check("a box no larger than twice its corners is not stretched", plan(edges = listOf(60.0, 230.0, 340.0, 2016.0)) == null) { "" }
 	check("a backdrop edge across the repeated column is not stretched", plan(backdrop = page + (listOf(500.0, 0.0, 1206.0, 2622.0) to square)) == null) { "" }
 	check("a backdrop corner across the repeated column is not stretched", plan(backdrop = page + (listOf(0.0, 0.0, 1206.0, 2622.0) to List(8) { 900.0 })) == null) { "" }
