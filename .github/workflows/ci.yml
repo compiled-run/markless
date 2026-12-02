@@ -1599,8 +1599,12 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
-                  # The changed-file set below diffs against the base the changes job chose.
-                  fetch-depth: 0
+
+            # The changed-file list diffs against the changes job's base; the main step walks 200 of main's first parents.
+            - name: Fetch main's recent history and the base this change is compared with
+              env:
+                  BASE: ${{ needs.changes.outputs.base }}
+              run: git fetch --no-tags --depth=200 origin +refs/heads/main:refs/remotes/origin/main ${BASE:+"$BASE"}
 
             - name: Download the unit budget measurements
               uses: actions/download-artifact@v4
@@ -2041,10 +2045,11 @@ jobs:
             bench: ${{ steps.filter.outputs.bench }}
             base: ${{ steps.filter.outputs.base }}
         steps:
+            # Only a push walks main's history to its last green run; other events read HEAD's parent or one base commit.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
-                  fetch-depth: 0
+                  fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
 
             # On main the base is the last commit whose CI run passed, not the previous push: a red or
             # unfinished run before this one leaves commits that still need benchmarking.
@@ -2059,6 +2064,7 @@ jobs:
                     base="$(git rev-parse HEAD^1)"
                   elif [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
                     base="${{ github.event.merge_group.base_sha }}"
+                    git fetch --no-tags --depth=1 origin "$base"
                   elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=merge_group&status=success&per_page=1" --jq '.workflow_runs[0].id // empty' || true)" ]; then
                     echo "the merge queue already benchmarked ${GITHUB_SHA}"
                     echo "bench=false" >> "$GITHUB_OUTPUT"
@@ -2126,7 +2132,6 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
-                  fetch-depth: 0
 
             - uses: pnpm/action-setup@v4
               with:
@@ -2149,7 +2154,9 @@ jobs:
               run: echo "MARKLESS_BASE_SHA=$BASE" >> "$GITHUB_ENV"
 
             - name: Checkout benchmark baseline revision
-              run: git worktree add "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_BASE_SHA"
+              run: |
+                  git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA"
+                  git worktree add "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_BASE_SHA"
 
             - name: Install baseline Markless dependencies
               working-directory: ${{ env.MARKLESS_BASE_REPO_ROOT }}
