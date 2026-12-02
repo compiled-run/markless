@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 describe('the iOS app is built as a release ships it', () => {
-	test('every module and the shell are optimised, and only Dragon’s engine drops exclusivity checks', async () => {
+	test('every module and the shell are optimised, and only Dragon’s engine drops exclusivity checks and offers its bodies to other modules', async () => {
 		await buildIosShell(iosHost, join(scratch, 'ios-shell'));
 		const swiftc = commands.filter((run) => run.args.includes('swiftc'));
 		const module = (run: (typeof swiftc)[number]) =>
@@ -64,6 +64,9 @@ describe('the iOS app is built as a release ships it', () => {
 		for (const run of swiftc) expect(run.args, module(run)).toContain('-O');
 		expect(
 			swiftc.filter((run) => run.args.includes('-enforce-exclusivity=unchecked')).map(module),
+		).toEqual(['DragonLayout']);
+		expect(
+			swiftc.filter((run) => run.args.includes('-cross-module-optimization')).map(module),
 		).toEqual(['DragonLayout']);
 	});
 });
