@@ -61,19 +61,24 @@ export async function ensurePinnedDragon(
 	}
 	mkdirSync(dirname(dir), { recursive: true });
 	const building = mkdtempSync(join(dirname(dir), `${commit}.`));
-	await git(['worktree', 'add', '--quiet', '--detach', building, commit]);
-	// Dragon's packages import one another by name, so the checkout is usable only once its workspace links are installed.
-	await execFileAsync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--silent'], {
-		cwd: building,
-		env,
-		encoding: 'utf8',
-		maxBuffer: 64 * 1024 * 1024,
-	});
-	// A rename fails when another caller's checkout is already in place (git worktree move would nest inside it).
+	// A checkout that is never moved into place is removed, whichever step failed, so a failed attempt leaves nothing behind.
+	const discard = async () => {
+		await git(['worktree', 'remove', '--force', building]).catch(() => undefined);
+		rmSync(building, { recursive: true, force: true });
+	};
 	try {
+		await git(['worktree', 'add', '--quiet', '--detach', building, commit]);
+		// Dragon's packages import one another by name, so the checkout is usable only once its workspace links are installed.
+		await execFileAsync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--silent'], {
+			cwd: building,
+			env,
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024,
+		});
+		// A rename fails when another caller's checkout is already in place (git worktree move would nest inside it).
 		renameSync(building, dir);
 	} catch (error) {
-		await git(['worktree', 'remove', '--force', building]);
+		await discard();
 		if (!existsSync(join(dir, '.git'))) throw error;
 		return dir;
 	}

@@ -31,6 +31,10 @@ const first = commit(upstream, 'first');
 const clone = join(scratch, 'clone');
 git(scratch, 'clone', '-q', upstream, clone);
 const later = commit(upstream, 'later');
+// A commit whose install fails: its manifest names a dependency its lockfile lacks, which --frozen-lockfile refuses.
+writeFileSync(join(upstream, 'package.json'), '{ "name": "dragon", "private": true, "dependencies": { "left-pad": "1.3.0" } }\n');
+writeFileSync(join(upstream, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n\nimporters:\n\n  .: {}\n");
+const broken = commit(upstream, 'broken');
 
 const saved = { cache: process.env.MARKLESS_PROOF_CACHE, dir: process.env.MARKLESS_DRAGON_DIR };
 let cache: string;
@@ -66,6 +70,13 @@ describe('the runner keeps its own Dragon checkout at the pin', () => {
 		const dir = await ensurePinnedDragon(later, clone);
 		expect(git(dir, 'rev-parse', 'HEAD')).toBe(later);
 		expect(readFileSync(join(dir, 'engine.txt'), 'utf8')).toBe('later');
+	});
+
+	test('a checkout whose install fails is removed and unregistered, so it neither stands in for the pin nor piles up', async () => {
+		const before = worktrees().length;
+		await expect(ensurePinnedDragon(broken, clone)).rejects.toThrow(/pnpm install/);
+		expect(readdirSync(join(cache, 'dragon'))).toEqual([]);
+		expect(worktrees().length).toBe(before);
 	});
 
 	test('with no clone it names what to set, and makes nothing', async () => {
