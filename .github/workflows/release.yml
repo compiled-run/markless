@@ -182,7 +182,7 @@ jobs:
                   fi
 
             # NVDA and VoiceOver read main nightly instead of on every pull request, so their verdict gates here.
-            - name: Require the nightly screen readers green on a commit the release contains
+            - name: Report the nightly screen readers on a commit the release contains
               if: steps.cut.outputs.resumed != 'true'
               env:
                   BASE: ${{ steps.cut.outputs.base }}
