@@ -62,7 +62,7 @@ private func notes() throws -> (StyleExport, NativeViewPayload) {
 	let rows: (Int) throws -> [String: [LaidOutRow]] = { _ in
 		["repeat:0": [LaidOutRow(key: "a", assignment: 0, texts: ["h1:text0": ""]), LaidOutRow(key: "b", assignment: 0, texts: ["h1:text0": "Milk"])]]
 	}
-	let laid = try style.laidOut(width: 100, height: 100, scale: 2, layout: { _ in answer }, rows: rows, rowsLayout: { _ in answer })
+	let laid = try style.laidOut(width: 100, height: 100, scale: 2, layout: { _, _ in answer }, rows: rows, rowsLayout: { _, _ in answer })
 	let nodes = laid.assignments[0].nodes
 	#expect(nodes.first { $0.id == "h1:text0@a" }?.frame == nil)
 	#expect(nodes.first { $0.id == "h1@a" }?.frame != nil)
@@ -72,7 +72,7 @@ private func notes() throws -> (StyleExport, NativeViewPayload) {
 	var shared = style
 	shared.planEntries = [5]
 	var sent: [String] = []
-	let relaid = try shared.laidOut(width: 100, height: 100, scale: 2, layout: { _ in answer }, rows: rows, rowsLayout: { line in sent.append(line); return answer })
+	let relaid = try shared.laidOut(width: 100, height: 100, scale: 2, layout: { _, _ in answer }, rows: rows, rowsLayout: { _, line in sent.append(line); return answer })
 	let line = try Reader(JSONValue.parse(Data(try #require(sent.first).utf8)), at: "line")
 	#expect(Int(try line.field("assignment").number()) == 5)
 	#expect(try line.field("rows").array()[0].field("rows").array().map { Int(try $0.field("assignment").number()) } == [5, 5])

@@ -469,8 +469,8 @@ public final class MarklessViewController: UIViewController {
 					guard s.plan != nil else { return s }
 					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, runtime: runtime)
 					return try s.laidOut(
-						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: DragonPlan.layout,
-						rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts)
+						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: Self.planLayout,
+						rows: rows, rowsLayout: { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shaper) }, texts: texts)
 				}
 				let layouts = try style.resolveSheet(
 					sheet.node, for: payload, initialTexts: shownTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
@@ -482,6 +482,17 @@ public final class MarklessViewController: UIViewController {
 		}
 		#endif
 	}
+
+	#if canImport(DragonPlan)
+	/// Dragon's harness reads a page's plan the first time it lays the page out, and keeps it with the export for every later layout.
+	private nonisolated static func dragonPlan(_ plan: SentPlan) -> DragonPlan.Plan {
+		plan.kept { DragonPlan.Plan($0) } as! DragonPlan.Plan
+	}
+
+	private nonisolated static func planLayout(_ plan: SentPlan, _ line: String) -> String {
+		DragonPlan.layout(dragonPlan(plan), line)
+	}
+	#endif
 
 	private func layOutAtScreenSize(rowsMoved: Bool = false) {
 		#if canImport(DragonPlan)
@@ -523,8 +534,8 @@ public final class MarklessViewController: UIViewController {
 			let rows = style.planRepeats.isEmpty ? nil : try style.shownRows(payload, runtime: runtime)
 			let lay = { (texts: [String: String]) in
 				try style.laidOut(
-					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: DragonPlan.layout,
-					rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
+					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: Self.planLayout,
+					rows: rows, rowsLayout: { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
 					naturals: self.naturals)
 			}
 			// Page texts in a face this host cannot shape keep the boxes the build laid them out in, as before they followed state.
