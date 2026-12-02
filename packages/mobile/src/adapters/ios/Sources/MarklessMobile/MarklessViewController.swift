@@ -29,6 +29,9 @@ public final class MarklessViewController: UIViewController {
 	/// The entries Dragon has laid out at `laidOutFor`, and the export holding them: a page lays out only the entries it shows.
 	private var laidEntries: Set<Int> = []
 	private var laidExport: StyleExport?
+	/// Each styled sheet's texts and rows it was last laid out with, the entries laid out at each resting height and the exports
+	/// holding them: a sheet lays out only the entries it shows.
+	private var sheetsLaid: [String: (texts: [(node: String, text: String)], rows: RowInputs, entries: [Set<Int>], laid: [StyleExport])] = [:]
 	private var layingOut = false
 	/// Each style slot's current number, by slot id: what Dragon's plan lays the page out with.
 	private var slotValues: [String: Double] = [:]
@@ -236,8 +239,13 @@ public final class MarklessViewController: UIViewController {
 		tree?.presenter = self
 		#if canImport(DragonPlan)
 		tree?.library = DragonPlan.library
-		tree?.onEntries = { [weak self] in self?.layOutAtScreenSize() }
+		tree?.onEntries = { [weak self] in
+			guard let self else { return }
+			self.layOutAtScreenSize()
+			if !self.layingOut { self.layOutSheets() }
+		}
 		tree?.onNatural = { [weak self] id, size in self?.followNatural(id, size) }
+		sheetsLaid = [:]
 		layOutSheets()
 		tree?.onShown = { [weak self] in
 			self?.paintCanvas()
@@ -319,7 +327,7 @@ public final class MarklessViewController: UIViewController {
 			try tree?.apply(journal.filter(\.isForViews))
 			followSlots(journal)
 			if movesRows(journal) { layOutAtScreenSize() }
-			if sheetsMoveRows(journal) { layOutSheets() }
+			layOutSheets(again: sheetsMoveRows(journal))
 			try runCalls(journal)
 			if let tree { animation?.moved(to: tree.assignment) }
 		} catch {
@@ -454,25 +462,37 @@ public final class MarklessViewController: UIViewController {
 		}
 	}
 
-	/// With Dragon's plan, each styled sheet's content is laid out at every resting height with the rows and texts it shows now.
-	private func layOutSheets() {
+	/// With Dragon's plan, each styled sheet's content is laid out at every resting height: the entries it shows (and their band
+	/// twins), with the texts and rows it shows now when `again` (its rows moved) or first, else those it was last laid out with.
+	private func layOutSheets(again: Bool = false) {
 		#if canImport(DragonPlan)
 		guard let style, let tree else { return }
 		do {
 			let scale = Double(traitCollection.displayScale)
 			let shaper = coreTextRowShaper(faces: style.systemFaces, authored: fonts, dpr: scale)
 			let pageRows = Dictionary(payload.nodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
-			let shownTexts = try runtime.texts()
-			let texts = Dictionary(shownTexts.filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
 			for sheet in style.sheets where sheet.heights.contains(where: { $0.style.plan != nil }) {
-				let laid = try sheet.heights.map { height -> StyleExport in
+				guard let showing = tree.sheetEntries(sheet.node), showing.count == sheet.heights.count else { continue }
+				let kept = again ? nil : sheetsLaid[sheet.node]
+				let shownTexts = try kept?.texts ?? runtime.texts()
+				let rowInputs = try kept?.rows ?? RowInputs(runtime)
+				let texts = Dictionary(shownTexts.filter { pageRows[$0.node] != nil && pageRows[$0.node]! == nil }.map { ($0.node, $0.text) }, uniquingKeysWith: { a, _ in a })
+				var entries = kept?.entries ?? sheet.heights.map { _ in [] }
+				var moved = kept == nil
+				let laid = try sheet.heights.enumerated().map { index, height -> StyleExport in
 					let s = height.style
 					guard s.plan != nil else { return s }
-					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, runtime: runtime)
+					let todo = showing[index].reduce(into: Set<Int>()) { $0.formUnion(s.bandTwins(of: $1)) }.subtracting(entries[index])
+					if todo.isEmpty, let kept { return kept.laid[index] }
+					moved = true
+					entries[index].formUnion(todo)
+					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, inputs: rowInputs)
 					return try s.laidOut(
 						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: DragonPlan.layout,
-						rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts)
+						rows: rows, rowsLayout: { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
 				}
+				sheetsLaid[sheet.node] = (shownTexts, rowInputs, entries, laid)
+				guard moved else { continue }
 				let layouts = try style.resolveSheet(
 					sheet.node, for: payload, initialTexts: shownTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
 					dark: traitCollection.userInterfaceStyle == .dark, laidOut: laid)
@@ -721,7 +741,7 @@ public final class MarklessViewController: UIViewController {
 			try tree?.apply(journal.filter(\.isForViews))
 			followSlots(journal)
 			if movesRows(journal) { layOutAtScreenSize() }
-			if sheetsMoveRows(journal) { layOutSheets() }
+			layOutSheets(again: sheetsMoveRows(journal))
 			try runCalls(journal)
 			paintCanvas()
 			if let tree { animation?.moved(to: tree.assignment) }

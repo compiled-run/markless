@@ -1497,6 +1497,15 @@ final class ViewTree {
 		}
 	}
 
+	/// The entries each resting height of `sheet` shows now: its assignment and, at the height it rests at, the touched state.
+	func sheetEntries(_ sheet: String) -> [Set<Int>]? {
+		guard let styles = sheetStyles[sheet] else { return nil }
+		let touched = sheetTouches[sheet]?.shown
+		return styles.assignments.enumerated().map { index, entry in
+			index == styles.height ? Set([entry] + (touched.map { [$0] } ?? [])) : [entry]
+		}
+	}
+
 	/// A sheet's content laid out again (its rows or texts moved): each resting height takes its new boxes, at the state it is in.
 	func relayoutSheet(_ sheet: String, _ heights: [(snapPoint: Double, layout: StyleLayout)]) throws {
 		guard var styles = sheetStyles[sheet], styles.heights.count == heights.count else { return }
