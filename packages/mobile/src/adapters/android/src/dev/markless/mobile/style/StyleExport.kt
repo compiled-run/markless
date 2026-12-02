@@ -781,7 +781,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val entries = fields.remove("assignments")?.arr("$what.plan.assignments")?.map { it.text() }
 				entryCount = entries?.size
 				entryOf.firstOrNull { entries != null && it !in entries.indices }?.let { throw MarklessDecodeError("$what: an assignment lays out as plan entry $it, which the plan does not have") }
-				LayoutPlan(Json.Obj(fields).text(), entries?.let { e -> entryOf.map { e[it] } })
+				LayoutPlan(Json.Obj(fields).text(), entries, entryOf = entries?.let { entryOf })
 			}
 			val perEntry = t["planNames"]?.arr("$what.planNames")?.mapIndexed { a, assignment ->
 				assignment.arr("$what.planNames[$a]").associate { pair ->
@@ -1552,7 +1552,11 @@ class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleE
 	fun route(pattern: String): StyleExport? = decoded[pattern] ?: decode(pattern)?.also { decoded[pattern] = it }
 }
 
-class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap()) {
+/**
+ * [assignments] are the plan's entries, each once; an unfactored page's assignment k lays out as entry [entryOf] (k) (alike
+ * interaction states share one), a factored page's as the entries [parts] names.
+ */
+class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap(), private val entryOf: List<Int>? = null) {
 	/**
 	 * The plan holding only the assignments of [entries], in that order. A factored page's entry is laid out from the page's plan
 	 * entry and each group's ([parts]): the plan holds those, each group's entries being the one after the page's, and then the
@@ -1567,7 +1571,7 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	fun entries(entries: Collection<Int>, rows: List<Int> = emptyList()): List<Int>? {
 		if (assignments == null) return null
 		if (parts == null && rows.isNotEmpty()) throw MarklessDecodeError("only a factored page sends its rows' plan entries apart")
-		return parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries.toList()
+		return parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries.map { entryOf?.get(it) ?: it }
 	}
 
 	private fun planText(sent: List<String>): String {
@@ -1611,6 +1615,6 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	/** Whether the page's states are factored into groups, each entry a combination of the tables'. */
 	val grouped: Boolean get() = parts != null
 
-	/** The whole plan. */
-	val text: String get() = of(assignments?.indices?.toList() ?: emptyList())
+	/** The whole plan, an entry per assignment. */
+	val text: String get() = of((entryOf ?: assignments)?.indices?.toList() ?: emptyList())
 }

@@ -1124,6 +1124,27 @@ private fun planPerAssignment() {
 	val plan = laidPlan(style.plan!!, sent).obj("plan").field("assignments", "plan").arr("plan.assignments")
 	check("a layout names only the assignment it lays out, as assignment 0", sent["entries"] == Json.Arr(listOf(Json.Num(pressed.toDouble()))) && plan.size == 1 && (plan[0] as Json.Obj).fields["entry"] == Json.Num(pressed.toDouble()) && sent["assignment"] == Json.Num(0.0)) { "${plan.size} of $entries assignments, assignment ${sent["assignment"]}" }
 	check("a layout's line is small, not the whole plan's size", line!!.length < 4000) { "${line!!.length} chars" }
+
+	// Alike interaction states share a plan entry (a level's planAssignments): the plan sent once holds each entry once, as the
+	// export has it, and a state's line names the entry it shares, which reads the plan its own line used to carry.
+	val shared = 2
+	val sharedLevels = (0 until assignmentCount).joinToString(",") { a ->
+		"""{"tables":{},"addresses":[],"states":[${(0 until statesEach).joinToString(",") { assignment(a) }}],"matches":[${(0 until statesEach).joinToString(",") { """{"active":[],"focus":null,"hover":[]}""" }}],"planAssignments":[${(0 until statesEach).joinToString(",") { s -> "${assignmentCount + s % shared}" }}]}"""
+	}
+	val sharedEntries = assignmentCount + shared
+	val sharedPlan = (0 until sharedEntries).joinToString(",") { k -> """{"variant":0,"entry":$k,"dashed":"${"x".repeat(2400)}"}""" }
+	val sharedStyle = StyleExport.decode(export.replace("\"levels\":[$levels]", "\"levels\":[$sharedLevels]").replace("\"assignments\":[$planAssignments]", "\"assignments\":[$sharedPlan]").toByteArray())
+	val sharedWhole = Json.parse(sharedStyle.plan!!.whole).obj("plan").field("assignments", "plan").arr("assignments")
+	check("the plan sent once holds each shared entry once", sharedWhole.size == sharedEntries) { "${sharedWhole.size} entries for $sharedEntries" }
+	for (s in listOf(0, 1, 41)) {
+		val entry = sharedStyle.interaction[3].entries[s]
+		var sharedLine: String? = null
+		sharedStyle.laidOut(100.0, 100.0, 2.0, { _, l -> sharedLine = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(entry))
+		val named = (Json.parse(sharedLine!!) as Json.Obj).fields
+		val expected = assignmentCount + s % shared
+		check("state $s names the plan entry it shares", named["entries"] == Json.Arr(listOf(Json.Num(expected.toDouble())))) { "${named["entries"]}" }
+		check("state $s reads the plan its own line used to carry", laidPlan(sharedStyle.plan!!, named) == Json.parse(sharedStyle.plan!!.of(listOf(entry)))) { "" }
+	}
 }
 
 /** A style slot journals its new value; the plan's layout gets slot values and its moved write numbers patch the export. */
