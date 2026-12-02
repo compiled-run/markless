@@ -210,6 +210,12 @@ class MarklessHost(
 	private var laidOutRows: RowInputs? = null
 	/** The planted fault markless-fault-follows-stale: a new natural size does not lay the page out again. */
 	private val followsStale = (context as? android.app.Activity)?.intent?.getBooleanExtra("markless-fault-follows-stale", false) == true
+	/** The planted fault markless-fault-relayout: every layout at the page's size runs Dragon's plan twice. */
+	private val relayoutFault = (context as? android.app.Activity)?.intent?.flag(MarklessActivity.RELAYOUT_FAULT) == true
+
+	init {
+		WorkCounts.saw(WorkCounts.Event.Pages)
+	}
 	/** The entries Dragon has laid out at [laidOutFor], and the export holding them: a page lays out only the entries it shows. */
 	private val laidEntries = mutableSetOf<Int>()
 	private var laidExport: StyleExport? = null
@@ -633,17 +639,23 @@ class MarklessHost(
 		val continuation = call.resume
 		val settle: ((DeviceOutcome) -> Unit)? = when {
 			cell != null -> { outcome ->
-				if (!released) apply(when (outcome) {
-					is DeviceOutcome.Value -> runtime.settle(cell, outcome.value)
-					is DeviceOutcome.Error -> runtime.settleError(cell, outcome.name, outcome.message)
-				})
+				if (!released) {
+					WorkCounts.saw(WorkCounts.Event.Data)
+					apply(when (outcome) {
+						is DeviceOutcome.Value -> runtime.settle(cell, outcome.value)
+						is DeviceOutcome.Error -> runtime.settleError(cell, outcome.name, outcome.message)
+					})
+				}
 			}
 			// An awaited call from a handler: the rest of the handler runs with the answer; a failure goes to its `@catch`.
 			continuation != null -> { outcome ->
-				if (!released) apply(when (outcome) {
-					is DeviceOutcome.Value -> runtime.resume(continuation, outcome.value)
-					is DeviceOutcome.Error -> runtime.reject(continuation, outcome.name, outcome.message)
-				})
+				if (!released) {
+					WorkCounts.saw(WorkCounts.Event.Data)
+					apply(when (outcome) {
+						is DeviceOutcome.Value -> runtime.resume(continuation, outcome.value)
+						is DeviceOutcome.Error -> runtime.reject(continuation, outcome.name, outcome.message)
+					})
+				}
 			}
 			else -> null
 		}
@@ -917,7 +929,12 @@ class MarklessHost(
 				is JournalEntry.Call -> runCall(entry)
 				is JournalEntry.Release -> needDevice().release(entry.node)
 				is JournalEntry.ClearTimer -> pendingTimers.remove(entry.node)?.let(timers::removeCallbacks)
-				is JournalEntry.Fetch -> scriptServices.fetch(entry.id, entry.request) { if (!released) apply(runtime.response(entry.id, it)) }
+				is JournalEntry.Fetch -> scriptServices.fetch(entry.id, entry.request) {
+					if (!released) {
+						WorkCounts.saw(WorkCounts.Event.Data)
+						apply(runtime.response(entry.id, it))
+					}
+				}
 				is JournalEntry.Abort -> scriptServices.abort(entry.id)
 				is JournalEntry.Rows -> {
 					// An inner list's copy in one outer row is `<list>@<outer key>`.
@@ -1015,12 +1032,12 @@ class MarklessHost(
 	 * twins), with the texts and rows it shows now when [again] (its rows moved) or first, else those it was last laid out with.
 	 */
 	fun layOutSheets(again: Boolean = true) {
-		val layout = planLayout ?: return
+		val layout = planLayout?.let(::dragonCall) ?: return
 		if (layingOut || sheetLayouts.values.none { s -> s.planned.any { it.plan != null } }) return
 		if (again) sheetsLaid.clear()
 		val textNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val faces = style?.systemFaces ?: emptyMap()
-		val live: (String) -> String = { line ->
+		val live = dragonCall { line ->
 			val shaper = rowShaper ?: RowShaper(faces) { id -> fonts.bytes(id) }.also { rowShaper = it }
 			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(line)
 		}
@@ -1049,7 +1066,7 @@ class MarklessHost(
 			layOutSheets()
 		}
 		val p = page ?: return false
-		val layout = planLayout ?: return false
+		val layout = planLayout?.let(::dragonCall) ?: return false
 		if (planned?.plan == null || widthPx <= 0 || heightPx <= 0) return false
 		val pageTextNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val texts = runtime.texts().filter { it.first in pageTextNodes }.toMap()
@@ -1068,13 +1085,17 @@ class MarklessHost(
 			laidExport = null
 		}
 		val entries = needed - laidEntries
-		val live: (String) -> String = { line ->
+		val live = dragonCall { line ->
 			val shaper = rowShaper ?: RowShaper(planned.systemFaces) { id -> fonts.bytes(id) }.also { rowShaper = it }
 			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(line)
 		}
 		val rows = rowInputs?.let { planned.shownRows(payload, it) }
-		val lay = { shown: Map<String, String> ->
+		val layOnce = { shown: Map<String, String> ->
 			planned.laidOut(width, heightPx / dpr, dpr, layout, at.third.first, rows = rows, rowsLayout = live, texts = shown, entries = entries, previous = laidExport, naturals = naturals)
+		}
+		val lay = { shown: Map<String, String> ->
+			if (relayoutFault) layOnce(shown)
+			layOnce(shown)
 		}
 		// Page texts in a face this host cannot shape keep the boxes the build laid them out in, as before they followed state.
 		rowShaper?.unshapedFace = false
@@ -2559,6 +2580,12 @@ class MarklessHost(
 		private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 		private val TICKABLE = setOf("checkbox", "radio")
 	}
+}
+
+/** [layout], each call counted for the speed budget. */
+private fun dragonCall(layout: (String) -> String): (String) -> String = { line ->
+	WorkCounts.count(WorkCounts.Work.DragonCalls)
+	layout(line)
 }
 
 /**

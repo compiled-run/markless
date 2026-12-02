@@ -40,10 +40,11 @@ const USAGE = `usage: phones <command>
                          @<ssh host> is an emulator on another machine, run through its agent (README: Android on another machine)
   stop [--phones]        stop the runner (and shut its phones down)
   status                 the phones and every job that has not finished
-  submit [--platform ios|android] [--chunk <n>] [--wait] [--no-reuse] (--all | --affected [--base <rev>] | --failed <job> | <rung>...)
+  submit [--platform ios|android] [--chunk <n>] [--wait] [--no-reuse] [--fault relayout] (--all | --affected [--base <rev>] | --failed <job> | <rung>...)
                          compile the rungs in this checkout, queue them, print the job id; --failed reruns each rung that
                          failed in <job> only on the phone it failed on (not a proof by itself); a rung whose bundle and
-                         host sources match a run that passed reuses that pass unless --no-reuse
+                         host sources match a run that passed reuses that pass unless --no-reuse; --fault relayout launches
+                         each rung with the planted fault that lays every page out twice, which a speed-budget.json must fail
   wait <job>             wait for a job; exits 0 only if it passed
   result <job> [--copy-screenshots]
                          print a finished job's results; copy its screenshots into this checkout's rung folders
@@ -145,9 +146,11 @@ async function submit(argv: string[]): Promise<number> {
 			wait: { type: 'boolean', default: false },
 			failed: { type: 'string' },
 			reuse: { type: 'boolean', default: true },
+			fault: { type: 'string' },
 		},
 		allowNegative: true,
 	});
+	if (values.fault !== undefined && values.fault !== 'relayout') throw new Error(`--fault is relayout, not ${values.fault}`);
 	const platforms: ProofPlatform[] = values.platform
 		? PROOF_PLATFORMS.filter((platform) => platform === values.platform)
 		: [...PROOF_PLATFORMS];
@@ -204,6 +207,7 @@ async function submit(argv: string[]): Promise<number> {
 			platforms,
 			host: values.host,
 			log: (line) => console.log(`  ${line}`),
+			fault: values.fault === 'relayout',
 		});
 		// An app rung that fetches its own api/ routes brings its web build, which the runner serves while the rung runs.
 		for (const dir of names.map(rungDir)) {

@@ -7,6 +7,7 @@ import type { LadderRung } from '../../proofs/ladder.ts';
 import { instrumentFlow, type InstrumentedFlow } from '../harness/flow.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from '../harness/proof-app.ts';
 import { loadRung, type ProofAssets } from '../harness/rung.ts';
+import { readSpeedBudget, type SpeedBudget } from '../harness/speed-budget.ts';
 import type { DeviceManifest } from '../permissions.ts';
 import { dragonDir } from '../style-export.ts';
 import { bundleMobile, bundleRung, type JobSpec, JOB_VERSION, writeJson } from './store.ts';
@@ -49,6 +50,8 @@ export type BundledRung = {
 	readonly server?: LadderRung['server'];
 	/** Set when the rung did not build: it fails at `build` on every platform without reaching a phone. */
 	readonly buildError?: string;
+	/** The most work each step of the journey may do, from the rung's speed-budget.json. */
+	readonly speedBudget?: SpeedBudget;
 };
 
 const git = (args: string[]) =>
@@ -61,6 +64,8 @@ export async function writeBundle(input: {
 	readonly platforms: ReadonlyArray<ProofPlatform>;
 	readonly host: 'adapters' | 'stub';
 	readonly log: (line: string) => void;
+	/** Launch every rung with the planted relayout fault, which its speed budget must fail. */
+	readonly fault?: boolean;
 }): Promise<JobSpec> {
 	const mobile = bundleMobile(input.job);
 	for (const folder of HOST_FOLDERS) {
@@ -81,11 +86,14 @@ export async function writeBundle(input: {
 		let bundled: BundledRung;
 		try {
 			const rung = await loadRung(dir);
+			const speedBudget = readSpeedBudget(dir);
+			const counts = speedBudget || input.fault ? { fault: input.fault ?? false } : undefined;
 			bundled = {
 				name,
-				flow: instrumentFlow(rung.flow, rung.expected, rung.flowPath, rung.app),
+				flow: instrumentFlow(rung.flow, rung.expected, rung.flowPath, rung.app, counts),
 				manifest: rung.manifest,
 				...(rung.expected.server ? { server: rung.expected.server } : {}),
+				...(speedBudget && { speedBudget }),
 			};
 			for (const platform of PROOF_PLATFORMS)
 				writeAssets(join(out, 'assets', platform), rung.assets[platform]);
