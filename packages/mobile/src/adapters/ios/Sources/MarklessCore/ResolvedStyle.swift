@@ -203,15 +203,24 @@ public struct StyleLayout: Sendable {
 	public let extents: LazyList<Double>
 	/// Per assignment, its interaction states, whose entries follow the assignments in every per-entry list here.
 	public let interaction: [StyleInteractionLevel]
-	/// Only for a factored page: each node that clips its children past its borders in some entry, read from its tables' nodes.
-	let clipping: Set<String>?
+	let clipping: Clipping
+
+	/// The boxes that clip their children past their borders, found without resolving every entry.
+	enum Clipping {
+		/// A factored page: each node that does in some entry, read from its tables' nodes.
+		case nodes(Set<String>)
+		/// Each entry in which a box does: those boxes, and every box the entry styles.
+		case entries([(clips: Set<String>, styled: Set<String>)])
+	}
 }
 
 extension StyleLayout {
 	/// Whether any entry clips `id`'s children past its borders (`childClip`), `template`'s for a row copy the entry lacks.
 	public func clipsPastBordersInAnyEntry(_ id: String, template: String) -> Bool {
-		if let clipping { return clipping.contains(id) || clipping.contains(template) }
-		return assignments.contains { ($0[id] ?? $0[template])?.childClip != nil }
+		switch clipping {
+		case let .nodes(ids): return ids.contains(id) || ids.contains(template)
+		case let .entries(entries): return entries.contains { $0.clips.contains(id) || (!$0.styled.contains(id) && $0.clips.contains(template)) }
+		}
 	}
 
 	/// The assignment reached from `current` when `cell` takes `value`.
@@ -327,10 +336,8 @@ extension StyleExport {
 	) throws -> StyleLayout {
 		let (stateCells, start) = try startState(for: payload, everyStyledCell: everyStyledCell, value: value, arm: arm, dark: dark)
 		let picker = payload.pickerContent
-		let grouped = groupedPlan != nil
-		// A factored page's entries are composed and resolved only when shown; the starting one now, so its errors are thrown here.
+		// Each entry is resolved when first read; the starting one now, so its errors are thrown here.
 		func perEntry<T>(_ make: @escaping (Int) throws -> T) throws -> LazyList<T> {
-			guard grouped else { return LazyList(try assignments.indices.map(make)) }
 			let list = LazyList(count: assignments.count, make)
 			_ = try list.element(start)
 			return list
@@ -369,7 +376,32 @@ extension StyleExport {
 				return (assignment.nodes.compactMap { node in node.frame.map { top(node.parent) + $0.y + $0.height } }.max() ?? 0) / dpr
 			},
 			interaction: interaction,
-			clipping: grouped ? Set(groupNodes.compactMap { node in (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil }) : nil)
+			clipping: groupedPlan != nil
+				? .nodes(Set(groupNodes.compactMap { node in (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil }))
+				: .entries(try clippingEntries(for: nodes)))
+	}
+
+	/// Each entry with a box that clips its children past its borders, read from the boxes that clip (a padding-box clip) alone:
+	/// those boxes and every box `resolveNodes` styles in that entry, so the answer is the one resolving every entry gives.
+	private func clippingEntries(for payloadNodes: [NativeNode]) throws -> [(clips: Set<String>, styled: Set<String>)] {
+		let payloadIds = Set(payloadNodes.compactMap { node -> String? in
+			switch node.kind {
+			case .branch, .repeat: return nil
+			default: return node.id
+			}
+		})
+		let allPayloadIds = Set(payloadNodes.map(\.id))
+		let styles = { (id: String) in
+			payloadIds.contains(id) || id.firstIndex(of: "@").map { allPayloadIds.contains(String(id[..<$0])) } == true
+		}
+		return try assignments.indices.compactMap { index in
+			let nodes = try assignments.element(index).nodes
+			var clips: Set<String> = []
+			for node in nodes where styles(node.id) && node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } }) {
+				if try resolve(node, node.writes).childClip != nil { clips.insert(node.id) }
+			}
+			return clips.isEmpty ? nil : (clips, Set(nodes.map(\.id).filter(styles)))
+		}
 	}
 
 	private func resolveNodes(
