@@ -968,8 +968,8 @@ class MarklessHost(
 	 * area. Chrome on Android lays a page out at a whole CSS px width, the screen's width in dp rounded up. Returns whether it
 	 * laid out again.
 	 */
-	/** The page's assignment and shown entry, at every @media band: the band a size selects is only decided once the page is laid out at it. */
-	private fun entriesShown(p: Layout, export: StyleExport): Set<Int> = export.bandTwins(p.assignment) + export.bandTwins(p.shown)
+	/** The page's assignment and shown entry, in each @media band [bands] names: those the page area selects in either colour scheme. */
+	private fun entriesShown(p: Layout, export: StyleExport, bands: Set<Int>?): Set<Int> = export.bandTwins(p.assignment, bands) + export.bandTwins(p.shown, bands)
 
 	/** An img whose src the app sets has loaded an image of another natural size (null: none): the page is laid out again with it. */
 	private fun followNatural(id: String, size: List<Double>?) {
@@ -1030,7 +1030,8 @@ class MarklessHost(
 		val pageTextNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val texts = runtime.texts().filter { it.first in pageTextNodes }.toMap()
 		val at = Triple(widthPx, heightPx, planned.slots.map { slotValues.getValue(it.id) } to texts)
-		val needed = entriesShown(p, planned)
+		val width = Math.ceil(widthPx / dpr - 1e-9)
+		val needed = entriesShown(p, planned, planned.bandsAt(width, heightPx / dpr, dpr))
 		// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 		val followers = needed.flatMap { planned.imageFollowers(it) }.toSet()
 		val read = naturals.filterKeys { it in followers }
@@ -1049,7 +1050,7 @@ class MarklessHost(
 		}
 		val rows = rowInputs?.let { planned.shownRows(payload, it) }
 		val lay = { shown: Map<String, String> ->
-			planned.laidOut(Math.ceil(widthPx / dpr - 1e-9), heightPx / dpr, dpr, layout, at.third.first, rows = rows, rowsLayout = live, texts = shown, entries = entries, previous = laidExport, naturals = naturals)
+			planned.laidOut(width, heightPx / dpr, dpr, layout, at.third.first, rows = rows, rowsLayout = live, texts = shown, entries = entries, previous = laidExport, naturals = naturals)
 		}
 		// Page texts in a face this host cannot shape keep the boxes the build laid them out in, as before they followed state.
 		rowShaper?.unshapedFace = false

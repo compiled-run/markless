@@ -529,12 +529,17 @@ public struct StyleExport: Sendable {
 	/// `entry` and each assignment that differs from it only in its @media band; an interaction state is laid out only when shown.
 	/// Read from the state program: the assignments setting only the band reaches, not every assignment's values (a factored
 	/// page has thousands, and this runs on every layout pass).
-	public func bandTwins(of entry: Int) -> Set<Int> {
+	/// With `bands`, only the twins in those bands: the ones a page area can select.
+	public func bandTwins(of entry: Int, in bands: Set<Int>? = nil) -> Set<Int> {
 		guard assignments.indices.contains(entry) else { return [entry] }
 		let assignment = entry < next.count ? entry : assignmentOf(entry: entry)
 		var twins: Set<Int> = [entry, assignment]
 		guard let band = states.firstIndex(where: { $0.key == StyleBands.state }), next.indices.contains(assignment) else { return twins }
-		for k in next[assignment][band] where k >= 0 { twins.insert(k) }
+		let domain = states[band].domain
+		for (column, k) in next[assignment][band].enumerated() where k >= 0 {
+			if let bands, !bands.contains(where: { domain[column].strictlyEquals(.number(Double($0))) }) { continue }
+			twins.insert(k)
+		}
 		return twins
 	}
 

@@ -516,6 +516,12 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 			got.bandTwins(k) != alike
 		}
 		check("$what: each entry's band twins are the assignments that differ from it only in the band", twinsWrong == null) { "entry $twinsWrong: ${twinsWrong?.let { got.bandTwins(it) }}" }
+		// A page area that can select only one band lays out only the twin in it, besides the entry and its assignment.
+		val bandWrong = got.assignments.indices.flatMap { k -> got.bands!!.bands.indices.map { k to it } }.firstOrNull { (k, band) ->
+			val inBand = got.bandTwins(k).filter { a -> a == k || a == got.assignmentOf(k) || got.values(a)[BAND_KEY]?.let { Js.strictEquals(it, JsValue.Num(band.toDouble())) } == true }.toSet()
+			got.bandTwins(k, setOf(band)) != inBand
+		}
+		check("$what: an entry's band twins in one band are the twin in it", bandWrong == null) { "entry and band $bandWrong" }
 	}
 }
 

@@ -110,6 +110,13 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 				got.values(of: a).allSatisfy { key, value in key == StyleBands.state || values[key].map { $0.strictlyEquals(value) } ?? false }
 			}).union([k])
 			#expect(got.bandTwins(of: k) == alike, "\(what): entry \(k)'s band twins")
+			// A page area that can select only one band lays out only the twin in it, besides the entry and its assignment.
+			for band in 0..<(got.bands?.bands.count ?? 0) {
+				let inBand = alike.filter { a in
+					a == k || a == got.assignmentOf(entry: k) || got.values(of: a)[StyleBands.state]?.strictlyEquals(.number(Double(band))) == true
+				}
+				#expect(got.bandTwins(of: k, in: [band]) == inBand, "\(what): entry \(k)'s band twins in band \(band)")
+			}
 		}
 	}
 }
