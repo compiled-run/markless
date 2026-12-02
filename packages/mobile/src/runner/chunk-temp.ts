@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -6,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 /** The folder name each chunk's temp folder starts with. */
 export const CHUNK_TEMP_PREFIX = 'markless-phone-chunk-';
 
-/** Names the process group whose processes write into a chunk's temp folder. */
+/** Names, one a line, the process groups whose processes write into a chunk's temp folder. */
 const GROUP_FILE = '.chunk-group';
 
 // Maestro's iOS driver (its xcodebuild) still wrote Logs/Test into the folder 0-8 s after its chunk ended (18 folders, mini-2, 2026-12-02).
@@ -22,21 +23,43 @@ export function groupAlive(group: number): boolean {
 	}
 }
 
-/** Resolves true once process group `group` is empty, or false if it still has a process after `deadlineMs`. */
-export async function groupGone(group: number, deadlineMs: number = WRITERS_DEADLINE_MS): Promise<boolean> {
+/** Resolves true once every group in `groups` is empty, or false if one still has a process after `deadlineMs`. */
+export async function groupsGone(groups: ReadonlyArray<number>, deadlineMs: number = WRITERS_DEADLINE_MS): Promise<boolean> {
 	const until = Date.now() + deadlineMs;
-	while (groupAlive(group)) {
+	while (groups.some(groupAlive)) {
 		if (Date.now() >= until) return false;
 		await sleep(100);
 	}
 	return true;
 }
 
+const recordGroup = (dir: string, group: number) => appendFileSync(join(dir, GROUP_FILE), `${group}\n`);
+
+const recordedGroups = (dir: string): number[] => {
+	const file = join(dir, GROUP_FILE);
+	if (!existsSync(file)) return [];
+	return readFileSync(file, 'utf8')
+		.split('\n')
+		.map(Number)
+		.filter((group) => Number.isInteger(group) && group > 0);
+};
+
+/**
+ * Called by the chunk itself: records the process group it runs in, which is not the one the runner started when a wrapper
+ * (the machine's heavy queue) runs it in a group of its own. Everything the chunk starts, Maestro's xcodebuild included, is in it.
+ */
+export function recordOwnChunkGroup(env: NodeJS.ProcessEnv = process.env): void {
+	// The runner names the chunk's temp folder in the environment it starts the chunk with (withChunkTempDir).
+	const dir = env.MARKLESS_CHUNK_TEMP;
+	if (!dir) return;
+	recordGroup(dir, Number(execFileSync('ps', ['-o', 'pgid=', '-p', String(process.pid)], { encoding: 'utf8' }).trim()));
+}
+
 /**
  * Runs a chunk with its own temp folder: the environment it gets points TMPDIR (Node, xcodebuild, simctl) and Java's
- * java.io.tmpdir (Maestro), which on macOS ignores TMPDIR, there. `run` names the process group it started the chunk in;
- * the folder is removed once that group is empty. A folder that cannot be removed is logged and kept, never thrown: the
- * chunk's results are already written.
+ * java.io.tmpdir (Maestro), which on macOS ignores TMPDIR, there. The folder is removed once every process group recorded
+ * for it is empty: the one `run` started the chunk in, and the chunk's own (`recordOwnChunkGroup`). A folder that cannot be
+ * removed is logged and kept, never thrown: the chunk's results are already written.
  */
 export async function withChunkTempDir<T>(
 	env: NodeJS.ProcessEnv,
@@ -47,15 +70,14 @@ export async function withChunkTempDir<T>(
 ): Promise<T> {
 	const dir = mkdtempSync(join(root, CHUNK_TEMP_PREFIX));
 	const java = [env.JAVA_TOOL_OPTIONS, `-Djava.io.tmpdir=${dir}`].filter(Boolean).join(' ');
-	let group: number | undefined;
 	try {
-		return await run({ ...env, TMPDIR: dir, JAVA_TOOL_OPTIONS: java }, (started) => {
-			group = started;
-			writeFileSync(join(dir, GROUP_FILE), String(started));
-		});
+		return await run({ ...env, TMPDIR: dir, JAVA_TOOL_OPTIONS: java, MARKLESS_CHUNK_TEMP: dir }, (started) =>
+			recordGroup(dir, started),
+		);
 	} finally {
-		if (group !== undefined && !(await groupGone(group, deadlineMs)))
-			log(`kept ${dir}: process group ${group} still runs ${deadlineMs / 1000} s after its chunk`);
+		const groups = recordedGroups(dir);
+		if (!(await groupsGone(groups, deadlineMs)))
+			log(`kept ${dir}: process group ${groups.filter(groupAlive).join(', ')} still runs ${deadlineMs / 1000} s after its chunk`);
 		else removeChunkTemp(dir, log);
 	}
 }
@@ -68,13 +90,11 @@ function removeChunkTemp(dir: string, log: (line: string) => void): void {
 	}
 }
 
-/** Removes the chunk temp folders under `root` whose process group has ended, as kept ones are at a runner's start. */
+/** Removes the chunk temp folders under `root` whose process groups have all ended, as kept ones are at a runner's start. */
 export function sweepChunkTemps(log: (line: string) => void, root: string = tmpdir()): void {
 	for (const name of readdirSync(root)) {
 		if (!name.startsWith(CHUNK_TEMP_PREFIX)) continue;
-		const file = join(root, name, GROUP_FILE);
-		if (!existsSync(file)) continue;
-		const group = Number(readFileSync(file, 'utf8'));
-		if (Number.isInteger(group) && group > 0 && !groupAlive(group)) removeChunkTemp(join(root, name), log);
+		const groups = recordedGroups(join(root, name));
+		if (groups.length > 0 && !groups.some(groupAlive)) removeChunkTemp(join(root, name), log);
 	}
 }

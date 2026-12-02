@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
 import { CHUNK_TEMP_PREFIX, groupAlive, sweepChunkTemps, withChunkTempDir } from '../src/runner/chunk-temp.ts';
 
@@ -35,6 +36,33 @@ const chunkWithLateWriter = (afterMs: number) => async (env: NodeJS.ProcessEnv, 
 	await new Promise<void>((resolve) => chunk.on('exit', () => resolve()));
 	return { group: chunk.pid!, dir: env.TMPDIR! };
 };
+
+/**
+ * As the runner starts a chunk through the machine's heavy queue: the started process runs the chunk in a new process group
+ * of its own and exits; the chunk records that group, starts a late writer there, and exits too.
+ */
+const queuedChunkWithLateWriter = (afterMs: number) => async (env: NodeJS.ProcessEnv, startedGroup: (group: number) => void) => {
+	const writer = `setTimeout(() => require('node:fs').mkdirSync(require('node:path').join(process.env.TMPDIR, 'xcodebuild_output', 'Logs', 'Test'), { recursive: true }), ${afterMs})`;
+	const chunkTemp = pathToFileURL(join(import.meta.dirname, '..', 'src', 'runner', 'chunk-temp.ts')).href;
+	const chunk = `import { spawn } from 'node:child_process'; import { recordOwnChunkGroup } from ${JSON.stringify(chunkTemp)}; recordOwnChunkGroup(); spawn(process.execPath, ['-e', ${JSON.stringify(writer)}], { stdio: 'ignore' }).unref();`;
+	const queue = spawn(
+		process.execPath,
+		['-e', `require('node:child_process').spawn(process.execPath, ['--input-type=module', '-e', ${JSON.stringify(chunk)}], { stdio: 'ignore', detached: true }).on('exit', () => process.exit(0))`],
+		{ env, stdio: 'ignore', detached: true },
+	);
+	startedGroup(queue.pid!);
+	await new Promise<void>((resolve) => queue.on('exit', () => resolve()));
+	return env.TMPDIR!;
+};
+
+test('a chunk run in a process group of its own, as the heavy queue runs it, keeps its folder until its own late writer ends', async () => {
+	const at = root();
+	const dir = await withChunkTempDir(process.env, queuedChunkWithLateWriter(400), log, at);
+	expect(existsSync(dir)).toBe(false);
+	await new Promise((resolve) => setTimeout(resolve, 600));
+	expect(readdirSync(at)).toEqual([]);
+	expect(lines).toEqual([]);
+});
 
 test('what a chunk and the tools it starts make in their temp folder is gone after the chunk', async () => {
 	const at = root();
