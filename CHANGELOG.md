@@ -10,6 +10,124 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.15.0
+
+### General
+
+- **New:** Every standard HTML and SVG attribute typechecks, camelCase spellings write the real name, and router declarations stand alone.
+- **New:** Async error states: @try, @pending and @catch with refreshes that keep content.
+- **Fixed:** Rows added in a docs live block load their own async value.
+- **Fixed:** A refresh keeps shown content however long it takes.
+
+### @markless/bundler
+
+- **Fixed:** A.tsrx save restored to its last transformed text still reloads.
+- **Faster:** Boot build workers only while compiles or chunk reads wait.
+- **Fixed:** .tsrx pages apply stored state from imported components before first paint.
+- **New:** Vite dev and vite build print compiler warnings at their file and line.
+- **Fixed:** A Windows runtime module id starts at its drive letter.
+- **Fixed:** A packed resolver ships no module URL list, so nothing rewrites its table after rendering.
+- **Fixed:** A chunk another plugin fails to render fails the build instead of hanging it.
+- **Fixed:** Production builds ask Rolldown for no debug region comments, instead of rewriting their paths afterwards.
+- **Fixed:** A router page whose overlay lives in a child component installs the overlay behaviour.
+- **Fixed:** A job the pool cannot send no longer strands the jobs queued behind it.
+- **Faster:** A stylesheet keeps one copy of a rule several of its sources repeat.
+- **Fixed:** A page file the watcher reports as changed before added still reloads the dev pages.
+
+### @markless/compiler
+
+- **Fixed:** A page body's shared seed reaches its children.
+- **Fixed:** A document.tsrx that writes <html> is served with one root, and head metadata never takes the scope class.
+- **Fixed:** Rows over an async value refresh in place on route pages.
+- **Fixed:** Reset from @catch works inside attach.
+- **Fixed:** A row component imported from a module that also lists it keeps its props.
+- **Fixed:** A component's handlers and attach bodies read the props they name after resume.
+- **New:** A row may write its own item as list[i] through its index binding.
+- **Fixed:** A row handler reads a destructured @for name at its place on the row item.
+- **New:** A grid of rows of seats compiles, resumes and writes each seat.
+- **Fixed:** A @for inside an @if or @try arm builds for phones.
+- **Fixed:** A child component's prop that follows state or a route param builds for phones.
+- **Fixed:** A <Link> whose attributes follow state, or whose href is a prop or a built path, builds for phones.
+- **Fixed:** Handler reads of a handle through [i] or ?.method(), and state keys deep in a member chain, compile.
+- **Faster:** Place handlers with one line index per module and build each state-lowering scope's lookup once.
+- **Fixed:** Scope @keyframes names per component style block.
+- **Fixed:** Markup a refused @for or arm left out is not refused a second time as "markup outside the root template".
+- **Fixed:** Class instances in state, their methods, and parameter properties fail the build instead of failing silently.
+- **Fixed:** A state() can start from a storage(), state() or computed() value of its component.
+- **Fixed:** A component prop that calls app code runs through the script, as a text or attribute does.
+- **Fixed:** Storage() calls with one key share one value across modules.
+- **Fixed:** A @markless/ui modal inside an @if arm builds, and works each time the arm shows it.
+- **Fixed:** Live text beside an element in a component's children updates.
+- **Fixed:** A <select value> selects its option in the server's HTML.
+- **Fixed:** An expression an @if or @switch arm shows is only computed while the arm's tests hold.
+- **Fixed:** A @for key built from the row's own fields builds and keeps each row with its item.
+- **New:** A shared() value is read by its own name, with no call.
+- **Fixed:** An async shared() method can await.
+- **Fixed:** A subtree shared() value kept in its own file gets a copy per widget.
+- **Fixed:** A shared() method called from another file brings its file's imports.
+- **New:** A subtree shared() widget with no possible root, or split across files, fails the build by name.
+- **Fixed:** A failed link in a chain of async values shows its @catch and the chain as it last settled.
+- **Fixed:** A value reads its own component's state when a same-file component has a prop of that name.
+- **Fixed:** A shared() definition can read another one.
+- **Fixed:** An async computed() in shared() runs on any page that reads it.
+- **Fixed:** A child keyed by the picked id starts from the new subject's data.
+- **Fixed:** A <select value> that reads a computed over an async value renders on the server.
+
+### @markless/runtime
+
+- **Fixed:** Double flush-hold release and stale error on a retried async input.
+- **Fixed:** A throw during a flush pass rejects flush() and leaves the flush idle.
+- **Fixed:** Busy marks follow a chain of async values until each answer lands.
+- **Fixed:** One handler that writes several inputs of an async value starts one run.
+- **Fixed:** A reader held at a value's inputs moves on when the value lands, even when what it reads compares equal.
+
+### @markless/web
+
+- **Fixed:** A resume whose page a navigation swapped while its module loaded leaves the new page alone.
+- **Fixed:** A container boot the page outlived leaves the next page's root alone.
+- **Fixed:** A runtime disposed mid-start or mid-refresh leaves no listeners and commits nothing.
+- **Fixed:** A failed resume import no longer blocks later wakes and clicks.
+- **Fixed:** A resume disposed while its runtime loads stays disposed.
+- **Fixed:** A failed resume import no longer leaves self-wake, return-wake and click paths dead.
+- **Faster:** Wake scripts ship minified like the main resumer.
+- **Fixed:** Keep text typed into a row placed before its records register.
+- **Fixed:** Event resume keeps text typed while its input handler loads.
+- **Fixed:** Served pages keep text typed while its input handler loads.
+- **Fixed:** Next no longer stays disabled when its @try code loads after a click.
+- **Fixed:** A failed refresh keeps @try content when the @catch is empty.
+- **Fixed:** Recovery after a failed refresh keeps focus, caret and typed text.
+- **Fixed:** A handler woken by a link click writes onto the next page.
+- **Fixed:** A row added in the browser under a nested list owner loads its own async value.
+- **Fixed:** An @if arm's text that reads a nested @try's async value shows it.
+- **Fixed:** A handler woken by a link click writes onto the next page, again.
+- **Fixed:** Attach in served @catch content writes state the page shows.
+- **Fixed:** Two browser flakes were framework defects.
+- **Fixed:** Composed @try blocks mark busy only the elements that read the refreshing value.
+- **Fixed:** An event a page receives before its runtime starts is handled when a navigation follows.
+- **Fixed:** @if blocks open in component rows added or rebuilt in an async list.
+- **Fixed:** Components in an @try arm keep their handlers and @if blocks.
+- **Fixed:** A computed over an async prop follows reloads in a click-opened child @if arm.
+- **Fixed:** A child's own @try inside a streamed arm streams its value with the arm, and each arm waits only for its own.
+- **Faster:** A first click in a resumed list finds its row by climbing from the target once.
+- **Fixed:** An @empty arm with live text appears when its list empties and follows its values while shown.
+- **Fixed:** Values derived from storage() follow the saved value a page wakes with.
+- **Fixed:** A @for keyed by its index renders when its items repeat.
+- **Fixed:** A value that lands while an arm's rows wire shows instead of the painted rows (orders poll flake).
+- **Fixed:** A press on an arm still wiring up keeps its place ahead of later presses on that arm.
+- **Faster:** A kept part's carry reads only what the carried state changes (WebKit click to first frame 83 -> 66 ms).
+- **Fixed:** A client render shows a saved storage() value with no interaction.
+- **Fixed:** A component an @if shows later shares the page's one storage() cell for its key.
+- **Fixed:** A page without storage() downloads none of the storage plane.
+- **New:** A storage() value stays in step across open tabs.
+- **Fixed:** A component an @if shows later reads the live shared() value.
+- **Fixed:** A handler in an @if a served @try arm painted runs on its first press.
+
+### Other changes
+
+- **Fixed:** Regression on main from #1063 — a tap on a <label> around a <select> crashed the iOS notes app.
+
+[All 557 commits since v0.14.0](https://github.com/compiled-run/markless/compare/b0649f0cd8eb47345f9fcd59a6a776e93f65eb6e...v0.15.0)
+
 ## 0.14.0
 
 ### Breaking changes
