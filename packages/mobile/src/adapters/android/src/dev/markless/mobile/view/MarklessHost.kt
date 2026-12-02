@@ -381,7 +381,6 @@ class MarklessHost(
 	private class SheetLaid(val texts: Map<String, String>, val rows: RowInputs, val entries: Set<Int>)
 	/** Each styled sheet height's last layout: a sheet lays out only the entries it shows. */
 	private val sheetsLaid = HashMap<Layout, SheetLaid>()
-	private var layingOutSheets = false
 
 	private fun sheetLayout(id: String): Layout? = sheetLayouts[id]?.let { it.layouts[it.current] }
 
@@ -752,7 +751,7 @@ class MarklessHost(
 			}
 		}
 		val before = p.shown
-		reselect(p)
+		reselectByUser(p)
 		// repaint lays the page out again, which takes the shown entry's page range (pageSize).
 		if (p.shown != before) repaint()
 	}
@@ -776,6 +775,11 @@ class MarklessHost(
 		pickShown(l)
 		// A state that shows an entry not yet laid out at this size lays it out first.
 		if (l === page && !layingOut) laidOutFor?.let { (w, h) -> layOutAt(w, h) }
+	}
+
+	/** A touch, a focus or a rest moved [l] to another entry: a sheet's is laid out if it has not been (a journal's, once it is applied). */
+	private fun reselectByUser(l: Layout) {
+		reselect(l)
 		if (l !== page && sheetsLaidOut) layOutSheets(again = false)
 	}
 
@@ -831,7 +835,7 @@ class MarklessHost(
 		l.touches.steps += "key-focus" to (if (focused) template else null)
 		l.touches.focusedRow = if (focused) inst.id.substringAfter('@', "").ifEmpty { null } else null
 		val before = l.shown
-		reselect(l)
+		reselectByUser(l)
 		if (l.shown != before) repaint()
 	}
 
@@ -1012,7 +1016,7 @@ class MarklessHost(
 	 */
 	fun layOutSheets(again: Boolean = true) {
 		val layout = planLayout ?: return
-		if (layingOut || layingOutSheets || sheetLayouts.values.none { s -> s.planned.any { it.plan != null } }) return
+		if (layingOut || sheetLayouts.values.none { s -> s.planned.any { it.plan != null } }) return
 		if (again) sheetsLaid.clear()
 		val textNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val faces = style?.systemFaces ?: emptyMap()
@@ -1021,25 +1025,20 @@ class MarklessHost(
 			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(line)
 		}
 		var moved = false
-		layingOutSheets = true
-		try {
-			for (sheet in sheetLayouts.values) {
-				sheet.planned.forEachIndexed { index, export ->
-					if (export.plan == null) return@forEachIndexed
-					val l = sheet.layouts[index]
-					val kept = sheetsLaid[l]
-					val todo = export.bandTwins(l.assignment) + export.bandTwins(l.shown) - kept?.entries.orEmpty()
-					if (todo.isEmpty()) return@forEachIndexed
-					val texts = kept?.texts ?: runtime.texts().filter { it.first in textNodes }.toMap()
-					val inputs = kept?.rows ?: RowInputs(runtime)
-					val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, inputs) else null
-					l.relaid(export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts, entries = todo, previous = kept?.let { l.export }))
-					sheetsLaid[l] = SheetLaid(texts, inputs, kept?.entries.orEmpty() + todo)
-					moved = true
-				}
+		for (sheet in sheetLayouts.values) {
+			sheet.planned.forEachIndexed { index, export ->
+				if (export.plan == null) return@forEachIndexed
+				val l = sheet.layouts[index]
+				val kept = sheetsLaid[l]
+				val todo = export.bandTwins(l.assignment) + export.bandTwins(l.shown) - kept?.entries.orEmpty()
+				if (todo.isEmpty()) return@forEachIndexed
+				val texts = kept?.texts ?: runtime.texts().filter { it.first in textNodes }.toMap()
+				val inputs = kept?.rows ?: RowInputs(runtime)
+				val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, inputs) else null
+				l.relaid(export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts, entries = todo, previous = kept?.let { l.export }))
+				sheetsLaid[l] = SheetLaid(texts, inputs, kept?.entries.orEmpty() + todo)
+				moved = true
 			}
-		} finally {
-			layingOutSheets = false
 		}
 		if (moved) repaint()
 	}
@@ -1171,7 +1170,7 @@ class MarklessHost(
 		}
 		if (at == s.current) return
 		s.current = at
-		reselect(layout)
+		reselectByUser(layout)
 		repaint()
 		Log.i(TAG, "sheet $id at $snapPoint, style assignment ${layout.assignment}")
 	}

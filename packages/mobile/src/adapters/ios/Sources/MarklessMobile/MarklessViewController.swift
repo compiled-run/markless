@@ -239,11 +239,9 @@ public final class MarklessViewController: UIViewController {
 		tree?.presenter = self
 		#if canImport(DragonPlan)
 		tree?.library = DragonPlan.library
-		tree?.onEntries = { [weak self] in
-			guard let self else { return }
-			self.layOutAtScreenSize()
-			if !self.layingOut { self.layOutSheets() }
-		}
+		tree?.onEntries = { [weak self] in self?.layOutAtScreenSize() }
+		// A journal's sheet states are laid out once the whole journal is applied (below, in `apply` and `perform`).
+		tree?.onSheetEntries = { [weak self] in self?.layOutSheets() }
 		tree?.onNatural = { [weak self] id, size in self?.followNatural(id, size) }
 		sheetsLaid = [:]
 		layOutSheets()
