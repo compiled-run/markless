@@ -46,6 +46,7 @@ import {
 	SHELL_CACHE_FORMAT,
 } from './tools.ts';
 import { assertDragonPin, dragonDir } from '../style-export.ts';
+import { allRungFolders } from '../../proofs/ladder.ts';
 
 export type BootedEmulator = {
 	readonly serial: string;
@@ -269,6 +270,31 @@ export type AndroidShell = {
 	readonly ids: string;
 };
 
+/** d8's flags: a release dex, as a shipped APK carries. */
+export const D8_RELEASE = ['--release', '--min-api', '26'] as const;
+/**
+ * Compiles the installed app ahead of time, as a shipped app's baseline profile has ART do at install; without it ART
+ * interprets Dragon's engine until its JIT warms up.
+ */
+export const ANDROID_COMPILE_AHEAD = ['shell', 'cmd', 'package', 'compile', '-m', 'speed', '-f'] as const;
+
+/** `MARKLESS_PROOF_COMPILE_AHEAD`: `journeys` (the default), `always` or `never`. */
+export type CompileAhead = 'journeys' | 'always' | 'never';
+
+/**
+ * Whether the rung's installed app is compiled ahead of time. By default only app journeys are, whose launch is measured:
+ * a ladder rung would pay about 5 s per install for a gain only in its process's first layout.
+ */
+export function compilesAhead(
+	rungName: string,
+	setting: string = process.env.MARKLESS_PROOF_COMPILE_AHEAD ?? 'journeys',
+): boolean {
+	if (setting === 'always') return true;
+	if (setting === 'never') return false;
+	if (setting === 'journeys') return !allRungFolders().includes(rungName);
+	throw new Error(`MARKLESS_PROOF_COMPILE_AHEAD is journeys, always or never, not ${setting}`);
+}
+
 /** Links the libraries' resources, compiles their R classes and the host's Kotlin sources with the shell activity, and dexes it all. */
 export async function buildAndroidShell(
 	tools: AndroidTools,
@@ -287,6 +313,7 @@ export async function buildAndroidShell(
 		libraries.key,
 		androidManifest([]),
 		SHELL_CACHE_FORMAT,
+		...D8_RELEASE,
 	]);
 	const root = await cachedFolder(join(cacheRoot(), 'android-shell', key), async (scratch) => {
 		const classes = join(scratch, 'classes');
@@ -333,8 +360,7 @@ export async function buildAndroidShell(
 			...dragon.sources,
 		]);
 		await exec(join(tools.buildTools, 'd8'), [
-			'--min-api',
-			'26',
+			...D8_RELEASE,
 			'--output',
 			join(scratch, 'dex'),
 			'--lib',
@@ -617,7 +643,10 @@ export async function packProofApk(
 	return apk;
 }
 
-/** Packs the rung's APK ([packProofApk]) and installs it in place of any earlier proof app. */
+/**
+ * Packs the rung's APK ([packProofApk]) and installs it in place of any earlier proof app, compiled ahead of time when
+ * `compileAhead` (see [compilesAhead]).
+ */
 export async function installProofApk(
 	tools: AndroidTools,
 	emulator: BootedEmulator,
@@ -625,10 +654,12 @@ export async function installProofApk(
 	assets: ProofAssets,
 	manifest: DeviceManifest,
 	workDir: string,
+	compileAhead: boolean,
 ) {
 	const apk = await packProofApk(tools, shell, assets, manifest, workDir);
 	await exec(tools.adb, ['-s', emulator.serial, 'uninstall', PROOF_APP_ID], {
 		allowFailure: true,
 	});
 	await adb(tools, emulator.serial, ['install', '--no-incremental', apk]);
+	if (compileAhead) await adb(tools, emulator.serial, [...ANDROID_COMPILE_AHEAD, PROOF_APP_ID]);
 }
