@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: y6-sheet-button-blurs-field
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Delivery
+- assertVisible: Add a note
+- assertNotVisible: Note for the driver
+- assertNotVisible: Ring twice
+- tapOn: Add a note
+- assertVisible: Note for the driver
+- assertVisible: Ring twice
+- assertVisible: Note for the driver
+- assertVisible: Ring twice
+- assertVisible: Not typing
+- assertVisible: Rings 0
+- tapOn: Note
+- eraseText
+- inputText: Gate code 12
+- assertVisible: Gate code 12
+- assertVisible: Typing a note
+- assertVisible: Gate code 12
+- tapOn: Ring twice
+- assertNotVisible: Typing a note
+- assertVisible: Left the note
+- assertVisible: Rings 1
+- assertNotVisible: Typing a note
