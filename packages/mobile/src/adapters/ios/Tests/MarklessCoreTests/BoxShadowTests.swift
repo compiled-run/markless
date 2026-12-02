@@ -93,6 +93,11 @@ private func stretchOf(
 	#expect(stretchOf(with { .init(inset: false, x: $0.x, y: 1.0 / 256, blur: $0.blur, spread: 0, color: $0.color) }, edges: [0, 0, 1000, 131_072], dpr: 1) == nil)
 	#expect(stretchOf(edges: [60, 30_000, 1146, 32_700]) == nil)
 	#expect(stretchOf(edges: [60, 20_000, 1146, 22_000]) != nil)
+	// Lengths far out of range are refused, not turned into a pad.
+	#expect(stretchOf(with { .init(inset: false, x: $0.x, y: $0.y, blur: 1e20, spread: 0, color: $0.color) }) == nil)
+	#expect(stretchOf(with { .init(inset: false, x: $0.x, y: $0.y, blur: 1_073_741_824, spread: 0, color: $0.color) }) == nil)
+	#expect(ShadowStretch.plan(edges: [60, 230, 1146, 2016], radii: [Double](repeating: 1e20, count: 8), shadows: card, dpr: 3, backdrop: page) == nil)
+	#expect(stretchOf(edges: [60, 230, .infinity, 2016]) == nil)
 	// A box no larger than twice its corners, and a backdrop edge across the repeated column.
 	#expect(stretchOf(edges: [60, 230, 340, 2016]) == nil)
 	#expect(stretchOf(backdrop: page + [([500, 0, 1206, 2622], square)]) == nil)

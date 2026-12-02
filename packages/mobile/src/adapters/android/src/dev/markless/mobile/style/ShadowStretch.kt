@@ -52,12 +52,14 @@ data class ShadowStretch(val edges: List<Double>, val backdrop: List<List<Double
 			val outer = shadows.filter { !it.inset }
 			if (outer.isEmpty()) return null
 			val maxRadius = radii.max()
+			// Each length the pad adds up is checked in range before it becomes an Int; anything past EXACT_BELOW is refused anyway.
+			if (!(maxRadius >= 0 && maxRadius < EXACT_BELOW)) return null
 			var pad = 0
 			for (s in outer) {
 				val ox = (s.x * dpr).toFloat().toDouble()
 				val oy = (s.y * dpr).toFloat().toDouble()
 				val blur = (s.blur * dpr).toFloat().toDouble()
-				if (s.spread != 0.0 || !(blur >= 1) || !shortFraction(ox) || !shortFraction(oy)) return null
+				if (s.spread != 0.0 || !(blur >= 1 && blur < EXACT_BELOW) || !shortFraction(ox) || !shortFraction(oy)) return null
 				pad = max(pad, ceil(maxRadius).toInt() + ceil(max(abs(ox), abs(oy))).toInt() + 2 * ceil(blur).toInt() + 8)
 			}
 			// Every float the painter places, an edge plus an offset or a tile's origin, stays in the reach of the layer.

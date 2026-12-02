@@ -28,10 +28,12 @@ public struct ShadowStretch: Equatable, Sendable {
 		let outer = shadows.filter { !$0.inset }
 		guard !outer.isEmpty else { return nil }
 		let maxRadius = radii.max() ?? 0
+		// Each length the pad adds up is checked in range before it becomes an Int; anything past exactBelow is refused anyway.
+		guard maxRadius >= 0, maxRadius < exactBelow else { return nil }
 		var pad = 0
 		for s in outer {
 			let ox = Double(Float(s.x * dpr)), oy = Double(Float(s.y * dpr)), blur = Double(Float(s.blur * dpr))
-			guard s.spread == 0, blur >= 1, shortFraction(ox), shortFraction(oy) else { return nil }
+			guard s.spread == 0, blur >= 1, blur < exactBelow, shortFraction(ox), shortFraction(oy) else { return nil }
 			pad = max(pad, Int(maxRadius.rounded(.up)) + Int(max(abs(ox), abs(oy)).rounded(.up)) + 2 * Int(blur.rounded(.up)) + 8)
 		}
 		// Every float the painter places, an edge plus an offset or a tile's origin, stays in the reach of the layer.
