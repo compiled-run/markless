@@ -130,6 +130,7 @@ export function checkSpeedBudget(
 
 /** The budget that records each step's most work over the runs given, per platform: today's counts as the limit. */
 export function recordSpeedBudget(runs: ReadonlyArray<{ readonly platform: ProofPlatform; readonly steps: ReadonlyArray<StepCounts> }>): SpeedBudget {
+	if (runs.length === 0) throw new Error('no run to record a speed budget from');
 	const budget: Partial<Record<ProofPlatform, StepBudget[]>> = {};
 	for (const platform of PROOF_PLATFORMS) {
 		const own = runs.filter((run) => run.platform === platform);

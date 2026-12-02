@@ -108,6 +108,10 @@ describe('the speed budget', () => {
 		});
 	});
 
+	it('records nothing, rather than an empty budget, from no runs', () => {
+		expect(() => recordSpeedBudget([])).toThrow('no run to record a speed budget from');
+	});
+
 	it('passes today’s counts', () => {
 		expect(checkSpeedBudget(budget, 'ios', stepCounts(steps, today).steps)).toEqual({ failures: [], under: [] });
 	});
