@@ -1,4 +1,4 @@
-// A release waits for the nightly screen readers: the newest run on main it contains must be green and recent.
+// A release reports the nightly screen readers: the newest run on main it contains, and whether it is green and recent.
 import { expect, test } from 'vitest';
 import { MAX_AGE_HOURS, readerGate } from './reader-gate.mjs';
 
@@ -30,7 +30,7 @@ test('a dispatched run on main counts, a pull request run never does', () => {
 	);
 });
 
-test('no run, or only a stale one, refuses the release and says how to get one', () => {
+test('no run, or only a stale one, is a problem that says how to get one', () => {
 	expect(readerGate([], contains, now).problem).toMatch(/gh workflow run screen-reader\.yml --ref main/u);
 	expect(readerGate([run('z', 'success')], contains, now).problem).toMatch(/no nightly or dispatched/u);
 	expect(readerGate([run('a', 'success', 'schedule', MAX_AGE_HOURS + 1)], contains, now).problem).toMatch(
