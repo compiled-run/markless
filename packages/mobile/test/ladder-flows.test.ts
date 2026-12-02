@@ -259,6 +259,7 @@ test('the ladder has one proof folder per rung, in rung order', () => {
 		103,
 		104,
 		105,
+		106,
 	]);
 	for (const folder of rungFolders())
 		expect(existsSync(join(proofsDir, folder, 'App.tsrx'))).toBe(true);

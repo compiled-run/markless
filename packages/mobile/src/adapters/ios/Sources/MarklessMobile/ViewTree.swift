@@ -1953,9 +1953,9 @@ final class ViewTree {
 				let taps = TapCount()
 				control.addAction(UIAction { _ in taps.value = 1 }, for: .touchDown)
 				control.addAction(UIAction { _ in taps.value += 1 }, for: .touchDownRepeat)
-				control.addAction(UIAction { [weak self] _ in
-					// As Safari does: the press blurs the focused field, then the click lands on the button.
-					self?.page.endEditing(true)
+				control.addAction(UIAction { [weak control] _ in
+					// As Safari does: the press blurs the focused field, in a sheet too, then the click lands on the button.
+					control?.window?.endEditing(true)
 					onAction(NativeAction(event: .activate, host: id, detail: taps.value))
 				}, for: .touchUpInside)
 			case (.activate, _) where !(view is UITextField || view is TextArea):

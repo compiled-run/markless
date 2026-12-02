@@ -1,9 +1,11 @@
 package dev.markless.mobile.view
 
 import android.content.Context
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
@@ -26,7 +28,13 @@ internal class SystemSheet(
 	/** For styled content: how far its laid-out content reaches down at a snap point, in device px. */
 	private val extent: ((snapPoint: Double) -> Int?)? = null,
 ) {
-	private val dialog = BottomSheetDialog(context, com.google.android.material.R.style.Theme_Material3_Light_BottomSheetDialog)
+	// The sheet is its own window, so the activity never sees its touches.
+	private val dialog = object : BottomSheetDialog(context, com.google.android.material.R.style.Theme_Material3_Light_BottomSheetDialog) {
+		override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+			if (e.actionMasked == MotionEvent.ACTION_DOWN) (currentFocus as? EditText)?.let { window?.blurFieldOutside(e, it) }
+			return super.dispatchTouchEvent(e)
+		}
+	}
 	private val twoHeights = node.snapPoints.size == 2
 	private lateinit var scrollView: NestedScrollView
 
