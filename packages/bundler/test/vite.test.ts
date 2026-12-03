@@ -52,7 +52,9 @@ describe('Vite adapter structure', () => {
 	test("keeps compiled modules out of Vitest's cross-run module cache", () => {
 		const plugin = getAsyncPlugin() as { configureVitest?: (context: unknown) => void };
 		const generators: Array<(context: { id: string }) => unknown> = [];
-		plugin.configureVitest?.({ defineCacheKeyGenerator: (callback: never) => generators.push(callback) });
+		plugin.configureVitest?.({
+			defineCacheKeyGenerator: (callback: never) => generators.push(callback),
+		});
 		expect(generators).toHaveLength(1);
 		const cacheable = (id: string) => generators[0]!({ id }) !== false;
 
@@ -363,6 +365,43 @@ describe('Vite adapter structure', () => {
 		expect(html).toContain('src="/dev/@vite/client"');
 		expect(html).toContain(`src="/dev/@id/__x00__${MARKLESS_DEV_ERROR_CLIENT_ID}"`);
 		expect(response.headers.has('content-length')).toBe(false);
+	});
+
+	test('a streamed dev page reaches the browser with its dev clients before the stream ends', async () => {
+		const plugin = getAsyncPlugin();
+		const encoder = new TextEncoder();
+		let finish!: () => void;
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode('<html><he'));
+				controller.enqueue(encoder.encode('ad></head><body><p>pending</p>'));
+				finish = () => {
+					controller.enqueue(encoder.encode('<p>settled</p></body></html>'));
+					controller.close();
+				};
+			},
+		});
+		const environment = {
+			dispatchFetch: async () =>
+				new Response(body, { headers: { 'content-type': 'text/html' } }),
+		};
+		callConfigResolved(plugin, { base: '/', command: 'serve', root: '/workspace/app' });
+		callConfigureServer(plugin, {
+			config: { root: '/workspace/app' },
+			environments: { ssr: environment },
+		});
+
+		const response = await environment.dispatchFetch(new Request('http://markless.test/'));
+		const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+		let early = '';
+		while (!early.includes('pending')) early += (await reader.read()).value;
+		expect(early).toContain('<head><script type="module" src="/@vite/client"></script>');
+		expect(early).toContain(`src="/@id/__x00__${MARKLESS_DEV_ERROR_CLIENT_ID}"`);
+		finish();
+		let rest = '';
+		for (let read = await reader.read(); !read.done; read = await reader.read())
+			rest += read.value;
+		expect(rest.endsWith('<p>settled</p></body></html>')).toBe(true);
 	});
 
 	test('threads Vite and scoped stylesheet tags into dev SSR artifacts', async () => {
@@ -1157,7 +1196,9 @@ export function App() @{
 				(_result, index) => setIntervalSpy.mock.calls[index]![1] === 10,
 			)?.value;
 			expect(recheck).toBeDefined();
-			expect(clearIntervalSpy.mock.calls.filter(([handle]) => handle === recheck)).toHaveLength(1);
+			expect(
+				clearIntervalSpy.mock.calls.filter(([handle]) => handle === recheck),
+			).toHaveLength(1);
 		} finally {
 			setIntervalSpy.mockRestore();
 			clearIntervalSpy.mockRestore();
