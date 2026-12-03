@@ -125,6 +125,21 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 	});
 	const extractedSymbols = [...localSymbols, ...importedCaptureSymbols(input, semantics)];
 	const componentScopeBindings = componentScopeLocalBindings(input);
+	// A behavior module runs its carried function over its inputs, not the name it was attached by.
+	const carriedSources = new Map(
+		input.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'behavior' && symbol.carriesBodyFunctions
+				? [
+						[
+							symbol.id,
+							symbol.inputSources.length > 0
+								? `(${symbol.functionSource})(${symbol.inputSources.join(', ')})`
+								: `(${symbol.functionSource})`,
+						] as const,
+					]
+				: [],
+		),
+	);
 	const diagnostics = [
 		...extractedSymbols.flatMap((symbol) => opaqueSlotDiagnostics(symbol, input)),
 		...localSymbols.flatMap((symbol, index) =>
@@ -137,7 +152,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		),
 		...extractedSymbols.flatMap((symbol) => {
 			if (refusedByInliner.has(symbol.symbolId)) return [];
-			const { freeNames, analysisFailed } = semantics.read(symbol.source);
+			const { freeNames, analysisFailed } = semantics.read(
+				carriedSources.get(symbol.symbolId) ?? symbol.source,
+			);
 			// A source the analyzer could not read proves nothing about what it
 			// closes over, so it cannot clear anything. The refusal does not depend
 			// on the component having local bindings to name: with none, the
@@ -2083,6 +2100,8 @@ function suggestionForBinding(
 
 	if (symbolKind === 'event-handler' || symbolKind === 'callback-prop')
 		return 'Declare the function with `function` or `const` so the handler can run its definition, or represent durable data with state()/computed().';
+	if (symbolKind === 'behavior')
+		return 'Declare the function with `function` or `const`, and pass the state() and prop values a behavior factory or the functions it calls read as arguments, as in attach={setup(value)}.';
 	return 'Move the helper to module scope, inline the derivation, or represent durable data with state()/computed().';
 }
 
