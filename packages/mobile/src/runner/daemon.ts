@@ -8,6 +8,7 @@ import { APP_SERVER_PORT, ECHO_SERVER_PORT } from '../../proofs/ladder.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { startEchoServer } from '../harness/echo-server.ts';
 import { PROOF_REPORT_VERSION, proofVerdict, type ProofReport } from '../harness/report.ts';
+import { pruneProofCache } from '../harness/cache-prune.ts';
 import { androidTools, type AndroidTools } from '../harness/tools.ts';
 import {
 	bootPhone,
@@ -68,6 +69,7 @@ const BOOT_GB = { ios: 3, android: 4 } as const;
 const BOOT_ATTEMPTS = 3;
 const HEALTH_EVERY_MS = 30_000;
 const REFRESH_EVERY_MS = 60_000;
+const PRUNE_EVERY_MS = 6 * 3600_000;
 const AWAY_RETRY_MS = 60_000;
 
 type Phone = {
@@ -636,7 +638,20 @@ for (const phone of phones) {
 	busy.add(phone);
 	void boot(phone, false).finally(() => busy.delete(phone));
 }
+let prunedAt = 0;
+const pruneWhenIdle = () => {
+	if (Date.now() - prunedAt < PRUNE_EVERY_MS) return;
+	if (busy.size > 0 || jobIds().some((id) => jobStarted(chunksOf(jobDir(id)).map(({ chunk }) => chunk)))) return;
+	prunedAt = Date.now();
+	try {
+		const { removed, bytes } = pruneProofCache();
+		if (removed > 0) log(`pruned ${removed} unused cache entries (${(bytes / 2 ** 30).toFixed(1)} GB)`);
+	} catch (error) {
+		log(`cache prune failed: ${error instanceof Error ? error.message : String(error)}`);
+	}
+};
 for (;;) {
+	pruneWhenIdle();
 	// Before the phones take work (each stays in `busy` until its pass settles); read through a call, async moves change it.
 	const upstream = refreshNow();
 	if (upstream.state === 'idle') {

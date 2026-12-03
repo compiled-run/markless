@@ -15,7 +15,7 @@ import {
 import { arch, homedir, platform, release, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { cacheRoot } from './harness/tools.ts';
+import { cacheRoot, markCacheUsed } from './harness/tools.ts';
 import pin from '../dragon.json' with { type: 'json' };
 
 const execFileAsync = promisify(execFile);
@@ -237,6 +237,7 @@ export async function dragonStyleExport(
 	const inputDir = dirname(resolve(inputPath));
 	if (key && existsSync(join(cacheDir(key), 'export.json'))) {
 		const cached = cacheDir(key);
+		markCacheUsed(cached);
 		if (existsSync(join(cached, 'decoded')))
 			cpSync(join(cached, 'decoded'), inputDir, { recursive: true });
 		return readFileSync(join(cached, 'export.json'));
