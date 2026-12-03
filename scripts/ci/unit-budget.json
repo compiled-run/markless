@@ -1965,7 +1965,7 @@
 				"46972089137",
 				"46968968998"
 			],
-			"reason": "main's CPU by the shards' own test files rose from a median of 3,168.3 to 3,300.6 CPU-s (+4.2%) between the anchor runs (46127485945 to 46237271198) and these (46968968998 to 47183321113), in steps at the commits that added test files and flat across the commits that added none: 34 new test files, each for a shipped fix or feature, carry about 99 CPU-s by their file times (the router build-and-browser tests of the shared() fixes #1236 #1237 #1238 #1239 #1240 41 CPU-s, two separately built apps on one page #1338 31 CPU-s, served @try arm events #1276 21 CPU-s, mobile release-build and runner tests #1334 #1340 4 CPU-s, compiler tests 2 CPU-s); existing files moved -16 CPU-s net; the rest, about 1%, is not recorded per file, since file times leave out import and collection"
+			"reason": "main's CPU by the shards' own test files rose from a median of 3,168.3 to 3,300.6 CPU-s (+4.2%) between the anchor runs (46127485945 to 46237271198) and these (46968968998 to 47183321113), in steps at the commits that added test files and flat across the commits that added none: 34 new test files, each for a shipped fix or feature, carry about 99 CPU-s by their file times (the router build-and-browser tests of the shared() fixes #1236 #1237 #1238 #1239 #1240 41 CPU-s, two separately built apps on one page #1338 31 CPU-s, served @try arm events #1276 21 CPU-s, mobile release-build and runner tests #1334 #1340 4 CPU-s, compiler tests 2 CPU-s); existing files moved -16 CPU-s net; the rest, about 49 CPU-s (1.5%), is not recorded per file, since file times leave out import and collection"
 		},
 		{
 			"date": "2026-12-03",
