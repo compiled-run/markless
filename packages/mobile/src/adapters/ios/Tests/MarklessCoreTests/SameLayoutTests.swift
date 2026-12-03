@@ -60,6 +60,23 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 		entries: [pressed[1]], previous: relaid)
 }
 
+@Test func theLaidExportKeepsNoLayoutCallbackOnceItReturns() throws {
+	final class Caller {}
+	weak var gone: Caller?
+	var relaid: StyleExport?
+	let style = try s49()
+	do {
+		let caller = Caller()
+		gone = caller
+		relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in _ = caller; return answer(style, entry: 0, dx: 6) }, entries: [0])
+	}
+	let laid = try #require(relaid)
+	let state = try #require(laid.laidAlike.min())
+	// Made from the answer after the layout returned, which no longer holds its caller.
+	#expect(try laid.assignments.element(state).nodes.map(\.frame) == laid.assignments.element(0).nodes.map(\.frame))
+	#expect(gone == nil)
+}
+
 @Test func anEntryWhoseLayoutInputDiffersIsLaidOutByDragon() throws {
 	let style = try s49(sameLayout: "[0,1,2,3]")
 	var calls = 0

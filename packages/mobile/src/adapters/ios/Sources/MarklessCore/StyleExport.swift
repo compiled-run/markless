@@ -413,6 +413,32 @@ public struct SheetStyle: Sendable {
 /// One entry of an export: its states' values, its nodes and its root paint.
 public typealias StyleAssignment = (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?)
 
+/// Dragon's layout callbacks for one `laidOut`, released when it returns: they may hold its caller.
+final class LayoutCalls: @unchecked Sendable {
+	private var layout: ((String) -> String)?
+	private var rowsLayout: ((String) -> String)?
+	/// Whether a rows layout was given, kept after release so a later entry is refused for the same reason.
+	let hasRowsLayout: Bool
+
+	init(layout: @escaping (String) -> String, rowsLayout: ((String) -> String)?) {
+		self.layout = layout
+		self.rowsLayout = rowsLayout
+		hasRowsLayout = rowsLayout != nil
+	}
+
+	func release() {
+		layout = nil
+		rowsLayout = nil
+	}
+
+	func run(_ line: String, live: Bool) throws -> String {
+		guard let call = live ? rowsLayout : layout else {
+			throw PayloadError(path: "plan layout", reason: "an entry read after its layout returned has no answer to be made from")
+		}
+		return call(line)
+	}
+}
+
 /// One answer of Dragon's plan layout, with the page's scroll range and sticky boxes read from it.
 struct LaidAnswer: Sendable {
 	let text: String
@@ -1318,6 +1344,9 @@ public struct StyleExport: Sendable {
 		var out = self
 		var undecided: String?
 		var answers = previous?.laidAnswers ?? [:]
+		// Released when this returns: an entry made later is made from an answer already given, and must not keep the caller alive.
+		let calls = LayoutCalls(layout: layout, rowsLayout: rowsLayout)
+		defer { calls.release() }
 		// Entry `k`'s layout line, and its key: the line with each plan entry it sends named by its layout class, so two entries
 		// whose layout input is the same have one key.
 		func prepared(_ k: Int) throws -> (
@@ -1393,10 +1422,15 @@ public struct StyleExport: Sendable {
 		func lay(_ k: Int) throws -> (assignment: StyleAssignment, page: ScrollOffsetRange?, sticky: [StickyRow]) {
 			let (line, key, live, names, shown, rowEntry, relaidTexts) = try prepared(k)
 			keys[k] = key
-			guard !live || rowsLayout != nil else { throw PayloadError(path: "plan layout", reason: "a page whose texts follow state needs Dragon's live layout") }
-			guard shown == nil || rowsLayout != nil else { throw PayloadError(path: "plan layout", reason: "a page with rows needs Dragon's rows layout") }
 			let known = answers[key]
-			let answer = known?.text ?? (live ? rowsLayout!(line) : layout(line))
+			let answer: String
+			if let known {
+				answer = known.text
+			} else {
+				guard !live || calls.hasRowsLayout else { throw PayloadError(path: "plan layout", reason: "a page whose texts follow state needs Dragon's live layout") }
+				guard shown == nil || calls.hasRowsLayout else { throw PayloadError(path: "plan layout", reason: "a page with rows needs Dragon's rows layout") }
+				answer = try calls.run(line, live: live)
+			}
 			let result = try Reader(JSONValue.parse(Data(answer.utf8)), at: "plan layout")
 			let parts = try result.array()
 			// Dragon's live layout answers a slotted page with each row's write numbers, an empty list when it lays out texts and no rows.
