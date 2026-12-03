@@ -584,6 +584,47 @@ export default function Door() @{
 	expect(handler).toContain('import { format } from "./fmt.ts";');
 });
 
+// The handler's own code is not the copied body: only names the body reads are asked of its file.
+for (const [label, call] of [
+	['on the definition', "tab.navigate('b')"],
+	['on an instance', "pane.navigate('b')"],
+] as const) {
+	test(`a handler reading its own element() handle beside a foreign method called ${label} compiles`, async () => {
+		const results = await compileTsrxModulesWithInterfaces([
+			{
+				filename: 'src/tabs.tsrx',
+				importSource: './tabs.tsrx',
+				source: `
+import { shared, state } from '@markless/core';
+
+export const tab = shared(() => {
+	const s = state({ current: 'a' });
+	return { ...s, navigate(to: string) { s.current = to; } };
+});
+`,
+			},
+			{
+				filename: 'src/strip.tsrx',
+				source: `
+import { element } from '@markless/core';
+import { tab } from './tabs.tsrx';
+
+export default function Strip() @{
+	const pane = tab();
+	const panel = element<HTMLElement>();
+	<div>
+		<section el={panel}>{pane.current}</section>
+		<button onClick={() => { const shown = panel; shown.scrollIntoView(); ${call}; }}>next</button>
+	</div>
+}
+`,
+			},
+		]);
+
+		expect(errors(results.at(-1)!)).toEqual([]);
+	});
+}
+
 test('a method called on the definition directly, with no call to it, carries the import too', async () => {
 	const { door, handler } = await compileDecorated(`
 import { bell } from './bell.tsrx';
