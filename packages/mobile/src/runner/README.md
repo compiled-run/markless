@@ -82,6 +82,8 @@ own tests fail fails every rung of that chunk at `host-tests`.
 
 The runner's log is `~/.cache/markless-phones/daemon.log`, and the phones' states are in `phones.json`.
 
+While no job is running, at most every 6 hours, the runner deletes entries of `~/.cache/markless-proof/{style-exports,android-shell,ios-shell}` unused for 7 days and `runs/` work folders left more than 3 days by a killed run. A cache hit renews its entry's folder time, because macOS updates a file's access time only on the first read after a write. A deleted entry is rebuilt on its next miss: a shell plus host tests took up to 3.5 minutes per platform (iOS 176 s, 2026-12-02).
+
 ## Starting and stopping
 
 `submit` starts the runner if none runs, with the default pool: simulator `markless-runner` and AVD
