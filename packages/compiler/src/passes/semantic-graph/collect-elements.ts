@@ -2728,12 +2728,30 @@ function carriedBehaviorFunction(
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
 	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
-	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
+	if (
+		unlowered.some(
+			(definition) =>
+				collectGraphDependencies(definition, state).length > 0 ||
+				parameterDefaultsReadGraph(definition, state),
+		)
+	)
 		return null;
 	return {
 		source: inlined.source,
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
+}
+
+// collectGraphDependencies reads function bodies only, so a default like `(word = mood) =>` is checked here.
+function parameterDefaultsReadGraph(definition: AnyNode, state: WalkState): boolean {
+	let reads = false;
+	walkNode(definition, (candidate) => {
+		if (reads || !isFunctionNode(candidate)) return;
+		reads = asNodes(candidate.params).some(
+			(parameter) => collectGraphDependencies(parameter, state).length > 0,
+		);
+	});
+	return reads;
 }
 
 function localFunctionDeclarationSource(
