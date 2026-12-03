@@ -135,7 +135,9 @@ the dependencies it pre-bundles. The Vite adapter fails with
 - imports a module Vite would replace with an empty browser stand-in, such as
   one a package's `browser` field maps to `false`;
 - uses `process`, `Buffer`, `global`, `__dirname`, `__filename` or `require`
-  outside a `typeof` check. `process.env` reads are allowed: Vite replaces
+  outside a `typeof` check. The check may be saved in a variable that is
+  never reassigned (`var hasBuffer = typeof Buffer !== 'undefined';` then
+  `if (hasBuffer) ...`). `process.env` reads are allowed: Vite replaces
   them in an app, Vitest's browser runner provides them, and a library leaves
   them to the app that bundles it. A `require("x")` with a literal name is
   judged by the module it reaches.
