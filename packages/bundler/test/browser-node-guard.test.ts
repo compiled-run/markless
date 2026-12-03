@@ -218,9 +218,36 @@ describe('a browser build still passes', () => {
 				"export const isNode = typeof process !== 'undefined' && process.versions?.node;",
 				"export const bytes = typeof Buffer === 'undefined' ? new Uint8Array() : Buffer.from('a');",
 				'export const own = ((process) => process.cwd())({ cwd: () => "/" });',
+				"var use_buffer = typeof Buffer !== 'undefined';",
+				'export function crc(bstr: string) {',
+				'	if (use_buffer) return new Buffer(bstr).length;',
+				'	return bstr.length;',
+				'}',
 			].join('\n'),
 		});
 		expect(await buildFailure(root)).toBe('');
+	});
+
+	test('a typeof flag that can change, or tests another global, still fails', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': [
+				"var reassigned = typeof Buffer !== 'undefined';",
+				'reassigned = true;',
+				"var otherGlobal = typeof process !== 'undefined';",
+				"let twice = typeof Buffer !== 'undefined';",
+				'export function setTwice(value: boolean) { twice = value; }',
+				"export function byParameter(flag = typeof Buffer !== 'undefined') {",
+				"	if (flag) return Buffer.from('a');",
+				'}',
+				"export const a = reassigned ? Buffer.from('a') : null;",
+				"export const b = otherGlobal ? Buffer.from('b') : null;",
+				"export const c = twice ? Buffer.from('c') : null;",
+			].join('\n'),
+		});
+		const message = await buildFailure(root);
+		expect(message).toContain('MARKLESS_NODE_IN_BROWSER');
+		expect(message.match(/uses `Buffer` at \d+:\d+, a global only Node has/g)).toHaveLength(4);
 	});
 
 	test('a plugin that answers a built-in with a browser module', async () => {
@@ -329,6 +356,30 @@ describe('Node-only globals', () => {
 		"export const text = 'process.cwd()';",
 	])('%s is not a use', (code) => {
 		expect(nodeGlobalUses(code)).toEqual([]);
+	});
+
+	test.each([
+		"var use_buffer = typeof Buffer !== 'undefined';\nexport function crc(s) { if (use_buffer) return new Buffer(s); return s; }",
+		"const has = typeof Buffer < 'u';\nexport const b = has && Buffer.from('a');",
+		"const has = typeof Buffer < 'u';\nexport const b = (ready && !(has)) ? null : Buffer.from('a');",
+		"function f() { var has = typeof process === 'object'; return has || typeof window !== 'undefined' ? process : null; }",
+	])('a never-reassigned typeof flag guards: %s', (code) => {
+		expect(nodeGlobalUses(code)).toEqual([]);
+	});
+
+	test.each([
+		["var flag = typeof Buffer !== 'undefined';\nflag = true;\nexport const b = flag ? Buffer.from('a') : null;", 'reassigned'],
+		["let flag = typeof Buffer !== 'undefined';\nexport const off = () => { flag = false; };\nexport const b = flag && Buffer.from('a');", 'let written twice'],
+		["var flag = typeof Buffer !== 'undefined';\nvar flag = true;\nexport const b = flag ? Buffer.from('a') : null;", 'declared twice'],
+		["let flag;\nflag = typeof Buffer !== 'undefined';\nexport const b = flag ? Buffer.from('a') : null;", 'written after its declaration'],
+		["var flag = typeof process !== 'undefined';\nexport const b = flag ? Buffer.from('a') : null;", 'tests another global'],
+		["export function f(flag = typeof Buffer !== 'undefined') { if (flag) return Buffer.from('a'); }", 'parameter'],
+		["import { flag } from './flags.js';\nexport const b = flag ? Buffer.from('a') : null;", 'imported'],
+		["export let flag = typeof Buffer !== 'undefined';\nexport const b = flag ? Buffer.from('a') : null;", 'exported let'],
+		["const flag = typeof Buffer !== 'undefined';\nexport const b = String(flag) ? Buffer.from('a') : null;", 'read through a call'],
+		["const flag = typeof Buffer !== 'undefined';\nexport const b = flag ? null : 0;\nexport const c = Buffer.from('a');", 'outside the branch'],
+	])('%s (%s) is still a use', (code) => {
+		expect(nodeGlobalUses(code).map((use) => use.name)).toEqual(['Buffer']);
 	});
 
 });

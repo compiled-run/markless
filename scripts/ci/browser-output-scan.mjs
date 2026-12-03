@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze } from 'yuku/analyzer';
+import { analyze, BindingFlags } from 'yuku/analyzer';
 
 const builtins = new Set(builtinModules);
 const NODE_GLOBALS = new Set(['process', 'Buffer', 'global', '__dirname', '__filename', 'require']);
@@ -66,14 +66,34 @@ function isTypeofOperand(module, node) {
 	return parent?.type === 'UnaryExpression' && parent.operator === 'typeof';
 }
 
-// The use sits in a branch that runs only after `typeof <name>` was tested.
+const NOT_A_FLAG = BindingFlags.Parameter | BindingFlags.CatchVariable | BindingFlags.Import | BindingFlags.Exported;
+const within = (outer, inner) => outer && outer.start <= inner.start && inner.end <= outer.end;
+
+// The identifiers a test reads directly or through `&&`, `||`, `!` and parentheses.
+function* testOperands(test) {
+	if (test.type === 'Identifier') yield test;
+	else if (test.type === 'LogicalExpression' && test.operator !== '??') {
+		yield* testOperands(test.left);
+		yield* testOperands(test.right);
+	} else if (test.type === 'UnaryExpression' && test.operator === '!') yield* testOperands(test.argument);
+	else if (test.type === 'ParenthesizedExpression') yield* testOperands(test.expression);
+}
+
+// The use sits in a branch that runs only after `typeof <name>` was tested, inline or held in a never-reassigned variable.
 function isGuarded(module, reference) {
 	const node = reference.node;
 	const typeofTests = module.unresolvedReferences.filter(
 		(other) => other.name === reference.name && isTypeofOperand(module, other.node),
 	);
-	const within = (outer, inner) => outer && outer.start <= inner.start && inner.end <= outer.end;
-	const testsTypeof = (test) => typeofTests.some((other) => within(test, other.node));
+	const hasTypeof = (outer) => typeofTests.some((other) => within(outer, other.node));
+	const isTypeofFlag = (identifier) => {
+		const binding = module.referenceOf(identifier)?.binding;
+		if (!binding || !binding.has(BindingFlags.Variable) || binding.has(NOT_A_FLAG)) return false;
+		if (binding.declarations.length !== 1 || binding.references.some((use) => use.isWrite)) return false;
+		const declarator = module.parentOf(binding.declarations[0]);
+		return declarator?.type === 'VariableDeclarator' && declarator.id === binding.declarations[0] && !!declarator.init && hasTypeof(declarator.init);
+	};
+	const testsTypeof = (test) => !!test && (hasTypeof(test) || [...testOperands(test)].some(isTypeofFlag));
 	for (const ancestor of module.ancestors(node)) {
 		if (
 			(ancestor.type === 'ConditionalExpression' || ancestor.type === 'IfStatement') &&
