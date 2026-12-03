@@ -2,18 +2,18 @@
 	"ios": [
 		{
 			"step": "00-launch",
-			"dragonCalls": 2,
+			"dragonCalls": 1,
 			"entriesBuilt": 2
 		},
 		{
 			"step": "01-tap",
-			"dragonCalls": 3,
-			"entriesBuilt": 4
+			"dragonCalls": 1,
+			"entriesBuilt": 3
 		},
 		{
 			"step": "02-type",
-			"dragonCalls": 1,
-			"entriesBuilt": 2
+			"dragonCalls": 0,
+			"entriesBuilt": 1
 		},
 		{
 			"step": "03-swipe",
@@ -22,8 +22,8 @@
 		},
 		{
 			"step": "04-tap",
-			"dragonCalls": 3,
-			"entriesBuilt": 4
+			"dragonCalls": 1,
+			"entriesBuilt": 3
 		},
 		{
 			"step": "05-back",
@@ -32,13 +32,13 @@
 		},
 		{
 			"step": "06-back",
-			"dragonCalls": 4,
+			"dragonCalls": 2,
 			"entriesBuilt": 2
 		},
 		{
 			"step": "07-tap",
-			"dragonCalls": 3,
-			"entriesBuilt": 4
+			"dragonCalls": 1,
+			"entriesBuilt": 3
 		},
 		{
 			"step": "08-back",
@@ -47,22 +47,22 @@
 		},
 		{
 			"step": "09-type",
-			"dragonCalls": 10,
-			"entriesBuilt": 8
+			"dragonCalls": 3,
+			"entriesBuilt": 7
 		}
 	],
 	"android": [
 		{
 			"step": "00-launch",
-			"dragonCalls": 2
+			"dragonCalls": 1
 		},
 		{
 			"step": "01-tap",
-			"dragonCalls": 3
+			"dragonCalls": 1
 		},
 		{
 			"step": "02-type",
-			"dragonCalls": 1
+			"dragonCalls": 0
 		},
 		{
 			"step": "03-swipe",
@@ -70,7 +70,7 @@
 		},
 		{
 			"step": "04-tap",
-			"dragonCalls": 3
+			"dragonCalls": 1
 		},
 		{
 			"step": "05-back",
@@ -78,11 +78,11 @@
 		},
 		{
 			"step": "06-back",
-			"dragonCalls": 4
+			"dragonCalls": 2
 		},
 		{
 			"step": "07-tap",
-			"dragonCalls": 3
+			"dragonCalls": 1
 		},
 		{
 			"step": "08-back",
@@ -90,7 +90,7 @@
 		},
 		{
 			"step": "09-type",
-			"dragonCalls": 10
+			"dragonCalls": 3
 		}
 	]
 }

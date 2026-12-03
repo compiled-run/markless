@@ -1052,8 +1052,9 @@ class MarklessHost(
 				val texts = kept?.texts ?: runtime.texts().filter { it.first in textNodes }.toMap()
 				val inputs = kept?.rows ?: RowInputs(runtime)
 				val rows = if (export.planRepeats.isNotEmpty()) export.shownRows(payload, inputs) else null
-				l.relaid(export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts, entries = todo, previous = kept?.let { l.export }))
-				sheetsLaid[l] = SheetLaid(texts, inputs, kept?.entries.orEmpty() + todo)
+				val relaid = export.laidOut(export.viewportWidth, export.viewportHeight, dpr, layout, rows = rows, rowsLayout = live, texts = texts, entries = todo, previous = kept?.let { l.export })
+				l.relaid(relaid)
+				sheetsLaid[l] = SheetLaid(texts, inputs, kept?.entries.orEmpty() + todo + relaid.laidAlike)
 				moved = true
 			}
 		}
@@ -1107,7 +1108,8 @@ class MarklessHost(
 		}
 		val was = style
 		style = next
-		laidEntries += entries
+		// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
+		laidEntries += entries + next.laidAlike
 		laidExport = next
 		laidOutFor = at
 		laidOutNaturals = HashMap(read)

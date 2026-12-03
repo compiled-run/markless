@@ -492,9 +492,11 @@ public final class MarklessViewController: UIViewController {
 					moved = true
 					entries[index].formUnion(todo)
 					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, inputs: rowInputs)
-					return try s.laidOut(
+					let relaid = try s.laidOut(
 						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: dragonCall(DragonPlan.layout),
 						rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
+					entries[index].formUnion(relaid.laidAlike)
+					return relaid
 				}
 				sheetsLaid[sheet.node] = (shownTexts, rowInputs, entries, laid)
 				guard moved else { continue }
@@ -575,7 +577,8 @@ public final class MarklessViewController: UIViewController {
 			let now = try relaid.resolve(
 				for: payload, initialTexts: laidTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
 				dark: traitCollection.userInterfaceStyle == .dark)
-			laidEntries.formUnion(entries)
+			// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
+			laidEntries.formUnion(entries.union(relaid.laidAlike))
 			laidExport = relaid
 			laidOutFor = (size, slots, texts, read, rowInputs)
 			layingOut = true
