@@ -38,6 +38,7 @@ import dev.markless.mobile.core.text
 import dev.markless.mobile.style.BAND_KEY
 import dev.markless.mobile.style.Edges
 import dev.markless.mobile.style.LaidOutRow
+import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.PaddingBox
 import dev.markless.mobile.style.paddingBox
 import dev.markless.mobile.style.BandAtom
@@ -534,6 +535,16 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 	}
 }
 
+/** The plan a layout line reads, as Dragon's harness makes it: the plan sent once ([LayoutPlan.whole]) holding only the entries the line names. */
+private fun laidPlan(plan: LayoutPlan, line: Map<String, Json>): Json {
+	val whole = Json.parse(plan.whole).obj("plan")
+	val entries = line["entries"]?.arr("entries") ?: return Json.Obj(LinkedHashMap(whole))
+	val all = whole.field("assignments", "plan").arr("assignments")
+	val fields = LinkedHashMap(whole)
+	fields["assignments"] = Json.Arr(entries.map { all[it.num("entry").toInt()] })
+	return Json.Obj(fields)
+}
+
 // A list's rows on a factored page (factored-rows.native-style.json: Dragon's rows example with a page state beside the row's
 // h5#class): each row is laid out from the entry, at its own combination, of the table that owns its boxes.
 private fun factoredRows(fixtures: File) {
@@ -557,9 +568,10 @@ private fun factoredRows(fixtures: File) {
 	for (c in style.next.indices) {
 		val lines = ArrayList<String>()
 		val rows = { a: Int -> mapOf(repeat.id to listOf("a" to 0, "b" to 1, "c" to 1).map { (key, v) -> LaidOutRow(key, style.next[a][rowState][v], mapOf("h6:text0" to key)) }) }
-		runCatching { style.laidOut(412.0, 915.0, 2.625, { "[\"error\"]" }, rows = rows, rowsLayout = { lines.add(it); "[\"error\"]" }, entries = setOf(c)) }
+		runCatching { style.laidOut(412.0, 915.0, 2.625, { _, _ -> "[\"error\"]" }, rows = rows, rowsLayout = { sent, line -> check("combination $c: the plan sent is the page's", sent === plan) { "" }; lines.add(line); "[\"error\"]" }, entries = setOf(c)) }
 		val line = Json.parse(lines.singleOrNull() ?: continue).obj("line")
-		val got = entriesOf(line.getValue("plan"))
+		check("combination $c: the line holds no plan", "plan" !in line) { line.keys.toString() }
+		val got = entriesOf(laidPlan(plan, line))
 		val page = entriesOf(Json.parse(plan.of(listOf(c))))
 		check("combination $c: the page's entries come first, as before", got.take(tables) == page) { "$got" }
 		check("combination $c: the line names each group's first entry", line.getValue("groups").text() == plan.groupsLine.substringAfter(':')) { line.getValue("groups").text() }
@@ -578,7 +590,7 @@ private fun factoredRows(fixtures: File) {
 	check("a row in another state of its table is laid out from an entry sent after the page's", beyond > 0) { "every row took a page entry" }
 	// A row that reaches another value of the page's h7#class: its states change a table that does not own its boxes.
 	val refused = runCatching {
-		style.laidOut(412.0, 915.0, 2.625, { "[\"error\"]" }, rows = { a -> mapOf(repeat.id to listOf(0, 1).map { v -> LaidOutRow("r$v", style.next[a][pageState][v], emptyMap()) }) }, rowsLayout = { "[\"error\"]" }, entries = setOf(shown))
+		style.laidOut(412.0, 915.0, 2.625, { _, _ -> "[\"error\"]" }, rows = { a -> mapOf(repeat.id to listOf(0, 1).map { v -> LaidOutRow("r$v", style.next[a][pageState][v], emptyMap()) }) }, rowsLayout = { _, _ -> "[\"error\"]" }, entries = setOf(shown))
 	}.exceptionOrNull()?.message
 	check("a row whose states change a table that does not own its boxes is refused", refused?.contains("which does not own the row's boxes") == true) { "error was: $refused" }
 }
@@ -1075,13 +1087,13 @@ private fun planTexts() {
 		return """["ok",[$zero,$zero,$zero,$zero],[["h0",$box,null,null,null,null],["h0:text0",$box,null,null,null,null]]]"""
 	}
 	var live: String? = null
-	val laid = style.laidOut(100.0, 100.0, 2.0, { answer(10.0) }, rowsLayout = { line -> live = line; answer(30.0) }, texts = mapOf("h0:text0" to "Home and the garden shed"))
+	val laid = style.laidOut(100.0, 100.0, 2.0, { _, _ -> answer(10.0) }, rowsLayout = { _, line -> live = line; answer(30.0) }, texts = mapOf("h0:text0" to "Home and the garden shed"))
 	check("a changed page text goes to the live layout beside no rows", live?.endsWith(""","rows":[],"texts":[["h0:text0","Home and the garden shed"]],"sticky":true,"textAreas":true}""") == true) { "$live" }
 	check("the live layout's boxes are the page's", laid.assignments[0].byId.getValue("h0").frame?.height == 30.0) { "${laid.assignments[0].byId.getValue("h0").frame}" }
 	// The host draws a text's lines only while its string is the one they were laid out for; the re-laid box carries it (checkpoint H9).
 	check("a re-laid text carries the string its lines are for", laid.assignments[0].byId.getValue("h0:text0").text == "Home and the garden shed") { "${laid.assignments[0].byId.getValue("h0:text0").text}" }
 	var replayed: String? = null
-	style.laidOut(100.0, 100.0, 2.0, { line -> replayed = line; answer(10.0) }, rowsLayout = { throw AssertionError("used the live layout") }, texts = mapOf("h0:text0" to "Home"))
+	style.laidOut(100.0, 100.0, 2.0, { _, line -> replayed = line; answer(10.0) }, rowsLayout = { _, _ -> throw AssertionError("used the live layout") }, texts = mapOf("h0:text0" to "Home"))
 	check("a page text at its laid-out string keeps the recorded layout", replayed != null && "texts" !in replayed!!) { "$replayed" }
 }
 
@@ -1095,14 +1107,14 @@ private fun emptyRowText() {
 	val box = "[$zero,$zero,${hex(10.0)},${hex(10.0)}]"
 	val answer = """["ok",[$zero,$zero,$zero,$zero],[["h0",$box,null,null,null,null],["h1@a",$box,null,null,null,null],["h1@b",$box,null,null,null,null],["h1:text0@b",$box,null,null,null,null]]]"""
 	val rows = { _: Int -> mapOf("repeat:0" to listOf(LaidOutRow("a", 0, mapOf("h1:text0" to "")), LaidOutRow("b", 0, mapOf("h1:text0" to "Milk")))) }
-	val laid = runCatching { style.laidOut(100.0, 100.0, 2.0, { answer }, rows = rows, rowsLayout = { answer }) }
+	val laid = runCatching { style.laidOut(100.0, 100.0, 2.0, { _, _ -> answer }, rows = rows, rowsLayout = { _, _ -> answer }) }
 	check("a row whose text its item empties lays out", laid.isSuccess) { laid.exceptionOrNull().toString() }
 	val nodes = laid.getOrNull()?.assignments?.get(0)?.byId ?: return
 	check("a row's emptied text has no box", nodes["h1:text0@a"]?.frame == null && nodes["h1@a"]?.frame != null) { "${nodes["h1:text0@a"]}" }
 	check("a row's text with a string keeps its box", nodes["h1:text0@b"]?.frame != null && nodes["h1:text0@b"]?.text == "Milk") { "${nodes["h1:text0@b"]}" }
 }
 
-/** A page shaped like the notes note page: Dragon parses the whole plan it is sent, so a layout sends only the assignment it lays out. */
+/** A page shaped like the notes note page: Dragon keeps the whole plan, sent once, and a layout's line names only the assignment it lays out. */
 private fun planPerAssignment() {
 	val assignmentCount = 16
 	val statesEach = 64
@@ -1120,11 +1132,52 @@ private fun planPerAssignment() {
 	val zero = "\"${"0".repeat(16)}\""
 	val pressed = style.interaction[3].entries[40]
 	var line: String? = null
-	style.laidOut(100.0, 100.0, 2.0, { l -> line = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(pressed))
+	var given: LayoutPlan? = null
+	style.laidOut(100.0, 100.0, 2.0, { p, l -> given = p; line = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(pressed))
 	val sent = (Json.parse(line!!) as Json.Obj).fields
-	val plan = (sent.getValue("plan") as Json.Obj).fields.getValue("assignments").arr("plan.assignments")
-	check("a layout sends Dragon only the assignment it lays out, as assignment 0", plan.size == 1 && (plan[0] as Json.Obj).fields["entry"] == Json.Num(pressed.toDouble()) && sent["assignment"] == Json.Num(0.0)) { "${plan.size} of $entries assignments, assignment ${sent["assignment"]}" }
-	check("a layout's line is about one assignment's size, not the whole plan's", line!!.length < 4000) { "${line!!.length} chars" }
+	check("a layout's line holds no plan: Dragon keeps the one it was sent once", "plan" !in sent && given === style.plan) { sent.keys.toString() }
+	check("the plan sent once holds every assignment", Json.parse(style.plan!!.whole).obj("plan").field("assignments", "plan").arr("assignments").size == entries) { "" }
+	val plan = laidPlan(style.plan!!, sent).obj("plan").field("assignments", "plan").arr("plan.assignments")
+	check("a layout names only the assignment it lays out, as assignment 0", sent["entries"] == Json.Arr(listOf(Json.Num(pressed.toDouble()))) && plan.size == 1 && (plan[0] as Json.Obj).fields["entry"] == Json.Num(pressed.toDouble()) && sent["assignment"] == Json.Num(0.0)) { "${plan.size} of $entries assignments, assignment ${sent["assignment"]}" }
+	check("a layout's line is small, not the whole plan's size", line!!.length < 4000) { "${line!!.length} chars" }
+
+	// Alike interaction states share a plan entry (a level's planAssignments): the plan sent once holds each entry once, as the
+	// export has it, and a state's line names the entry it shares, which reads the plan its own line used to carry.
+	val shared = 2
+	val sharedLevels = (0 until assignmentCount).joinToString(",") { a ->
+		"""{"tables":{},"addresses":[],"states":[${(0 until statesEach).joinToString(",") { assignment(a) }}],"matches":[${(0 until statesEach).joinToString(",") { """{"active":[],"focus":null,"hover":[]}""" }}],"planAssignments":[${(0 until statesEach).joinToString(",") { s -> "${assignmentCount + s % shared}" }}]}"""
+	}
+	val sharedEntries = assignmentCount + shared
+	val sharedPlan = (0 until sharedEntries).joinToString(",") { k -> """{"variant":0,"entry":$k,"dashed":"${"x".repeat(2400)}"}""" }
+	val sharedStyle = StyleExport.decode(export.replace("\"levels\":[$levels]", "\"levels\":[$sharedLevels]").replace("\"assignments\":[$planAssignments]", "\"assignments\":[$sharedPlan]").toByteArray())
+	val sharedWhole = Json.parse(sharedStyle.plan!!.whole).obj("plan").field("assignments", "plan").arr("assignments")
+	check("the plan sent once holds each shared entry once", sharedWhole.size == sharedEntries) { "${sharedWhole.size} entries for $sharedEntries" }
+	for (s in listOf(0, 1, 41)) {
+		val entry = sharedStyle.interaction[3].entries[s]
+		var sharedLine: String? = null
+		sharedStyle.laidOut(100.0, 100.0, 2.0, { _, l -> sharedLine = l; """["ok",[$zero,$zero,$zero,$zero],[]]""" }, entries = setOf(entry))
+		val named = (Json.parse(sharedLine!!) as Json.Obj).fields
+		val expected = assignmentCount + s % shared
+		check("state $s names the plan entry it shares", named["entries"] == Json.Arr(listOf(Json.Num(expected.toDouble())))) { "${named["entries"]}" }
+		check("state $s reads the plan its own line used to carry", laidPlan(sharedStyle.plan!!, named) == Json.parse(sharedStyle.plan!!.of(listOf(entry)))) { "" }
+	}
+
+	// Read plans are kept up to LayoutPlan.KEPT_CHARS characters, the least recently laid out let go first, the one asked for always.
+	val big = (0 until 3).map { LayoutPlan("{\"version\":\"dragon.markless-plan/1\",\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS / 2.5).toInt())}\"}", null) }
+	val reads = IntArray(3)
+	fun keep(i: Int) = big[i].kept { reads[i]++; Any() }
+	keep(0)
+	keep(1)
+	keep(0)
+	keep(2)
+	check("a plan laid out again stays read", reads[0] == 1) { reads.toList().toString() }
+	keep(0)
+	keep(1)
+	check("the plan laid out least recently is let go past the budget, and read again when its page comes back", reads.toList() == listOf(1, 2, 1)) { reads.toList().toString() }
+	val alone = LayoutPlan("{\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS + 10).toInt())}\"}", null)
+	var aloneReads = 0
+	repeat(2) { alone.kept { aloneReads++; Any() } }
+	check("a plan over the budget on its own is still kept while it is laid out", aloneReads == 1) { "$aloneReads reads" }
 }
 
 /** A style slot journals its new value; the plan's layout gets slot values and its moved write numbers patch the export. */
@@ -1146,7 +1199,7 @@ private fun styleSlots() {
 	val style = StyleExport.decode(export.toByteArray())
 	check("export slots decode", style.slots.map { it.id to it.initial } == listOf("slot:x" to 10.0) && style.slots[0].integer) { "${style.slots}" }
 	var given: Json? = null
-	fun layout(path: String) = { line: String ->
+	fun layout(path: String) = { _: LayoutPlan, line: String ->
 		given = Json.parse(line).obj("line")["slots"]
 		val zero = hex(0.0)
 		"""["ok",[$zero,$zero,$zero,$zero],[["h0",[$zero,$zero,${hex(10.0)},${hex(10.0)}],null,null,null,null]],[["h0","background-color",$path,${hex(200.0)}]]]"""
@@ -1155,7 +1208,7 @@ private fun styleSlots() {
 	check("the layout line carries each slot's bit pattern", given == Json.Arr(listOf(Json.Str(hex(20.0).trim('"'))))) { "$given" }
 	val writes = laid.assignments[0].byId.getValue("h0").writes
 	check("a moved channel patches its write", writes == listOf(StyleWrite.BackgroundColor(Rgba(1, 200, 3, 255)))) { "$writes" }
-	val undecided = style.laidOut(100.0, 100.0, 2.0, { _ ->
+	val undecided = style.laidOut(100.0, 100.0, 2.0, { _, _ ->
 		val zero = hex(0.0)
 		"""["ok",["undecided","m3","an overflow clip on a box the page scrolls"],[["h0",[$zero,$zero,${hex(10.0)},${hex(10.0)}],null,null,null,null]],[]]"""
 	}, listOf(20.0))
@@ -1294,7 +1347,7 @@ private fun runtimeImages(fixtures: File) {
 		"[\"${dragonId[n.id] ?: n.id}\",[${listOf(if (top) f.x + 30 else f.x, f.y, f.width, f.height).joinToString(",") { bits(it) }}],$w,null,null,null]"
 	}
 	val answer = "[\"ok\",[${List(4) { bits(0.0) }.joinToString(",")}],[${rows.joinToString(",")}]]"
-	val laid = style.laidOut(409.0, 818.0, 2.625, { answer })
+	val laid = style.laidOut(409.0, 818.0, 2.625, { _, _ -> answer })
 	val moved = laid.assignments[k].byId["h8"]?.runtimeImagePlace
 	check("a phone layout places the content box from its own frame and the export's padding", moved != null && Math.abs(moved.content.x - 77.0) < 1e-9 && moved.content.width == 189.0 && moved.originX == 72.0) { "$moved" }
 	val wide = String(bytes).replace("\"alpha\":255},\"width\":1}", "\"alpha\":255},\"width\":2}")
@@ -1320,7 +1373,7 @@ private fun sameLayout(fixtures: File) {
 	val marks = framed.filter { it.drawsCheckbox }.map { n -> "[\"${n.id}\",${bits(0.0)},${bits(0.0)},${bits(39.0)},false,${bits(4.0)},${bits(0.0)},${bits(0.0)},${bits(3.0)},[${List(6) { bits(1.0) }.joinToString(",")}],${bits(3.0)}]" }
 	val answer = "[\"ok\",[${List(4) { bits(0.0) }.joinToString(",")}],[${boxes.joinToString(",")}]${if (marks.isEmpty()) "" else ",[\"checkbox-marks\",[${marks.joinToString(",")}]]"}]"
 	var calls = 0
-	val layout = { _: String -> calls++; answer }
+	val layout = { _: LayoutPlan, _: String -> calls++; answer }
 	val relaid = style.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(0))
 	val pressed = style.interaction[0].entries
 	check("each state of a page lays out as its assignment, by planSameLayout", pressed.all { style.plan!!.classes(listOf(it)) == style.plan.classes(listOf(0)) } && style.plan!!.classes(listOf(0)) != style.plan.classes(listOf(1))) { "${style.interaction}" }
@@ -1444,7 +1497,7 @@ private fun selectArrows(fixtures: File) {
 	check("decodes a select's arrow write", select.writes.filterIsInstance<StyleWrite.SelectArrow>().map { it.color } == listOf(Rgba(29, 42, 36, 255))) { "${select.writes}" }
 	check("a select with appearance: none draws no arrow", !style.assignments[0].byId.getValue("h5").drawsSelectArrow) { "" }
 	check("the export plans no rows for a select's options", style.planRepeats.isEmpty()) { "${style.planRepeats}" }
-	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { laid }) }
+	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> laid }) }
 	check("reads the plan layout's menulist arrows", out.isSuccess) { out.exceptionOrNull().toString() }
 	out.getOrNull()?.let { e ->
 		check("the select takes Dragon's arrow", e.assignments[0].byId.getValue("h3").selectArrow == SelectArrow(2.0, listOf(923.0, 55.0, 933.0, 65.0, 944.0, 55.0))) { "${e.assignments[0].byId.getValue("h3").selectArrow}" }
@@ -1452,7 +1505,7 @@ private fun selectArrows(fixtures: File) {
 	}
 	val parts = (Json.parse(laid) as Json.Arr).items
 	fun layoutFails(name: String, result: String, fragment: String) {
-		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { result }) }.exceptionOrNull()?.message
+		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> result }) }.exceptionOrNull()?.message
 		check(name, err != null && err.contains(fragment)) { "error was: $err" }
 	}
 	layoutFails("a select-arrow write with no arrow geometry names the node", Json.Arr(parts.take(3)).text(), "\"h3\" draws a drop-down arrow, but Dragon's layout gives it no arrow geometry")
@@ -1475,7 +1528,7 @@ private fun checkboxMarks(fixtures: File) {
 	val box = style.assignments[0].byId.getValue("h3")
 	val white = Rgba(255, 255, 255, 255)
 	check("decodes a themed checkbox's colours", box.writes.filterIsInstance<StyleWrite.Checkbox>().map { it.colors } == listOf(CheckboxColors(white, Rgba(118, 118, 118, 255), white, Rgba(194, 65, 12, 255), white))) { "${box.writes}" }
-	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { laid }) }
+	val out = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> laid }) }
 	check("reads the plan layout's checkbox marks", out.isSuccess) { out.exceptionOrNull().toString() }
 	fun bits(hex: String) = java.lang.Double.longBitsToDouble(java.lang.Long.parseUnsignedLong(hex, 16))
 	val expected = CheckboxMarks(0.0, bits("3ff5000000000000"), bits("404b900000000000"), false, bits("4015000000000000"), bits("3fe0cccccccccccd"), bits("3ff5000000000000"), bits("4005000000000000"),
@@ -1488,7 +1541,7 @@ private fun checkboxMarks(fixtures: File) {
 	}
 	val parts = (Json.parse(laid) as Json.Arr).items
 	fun layoutFails(name: String, result: String, fragment: String) {
-		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { result }) }.exceptionOrNull()?.message
+		val err = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> result }) }.exceptionOrNull()?.message
 		check(name, err != null && err.contains(fragment)) { "error was: $err" }
 	}
 	layoutFails("a checkbox write with no marks names the node", Json.Arr(parts.take(3)).text(), "\"h3\" draws a themed checkbox, but Dragon's layout gives it no marks")
@@ -1499,7 +1552,7 @@ private fun checkboxMarks(fixtures: File) {
 	layoutFails("marks for a node with no box are refused", Json.Arr(parts.take(3) + Json.Arr(listOf(suffix[0], Json.Arr((suffix[1] as Json.Arr).items + stray)))).text(), "gives checkbox marks for h9")
 	val arrows = Json.Arr(listOf(Json.Str("menulist-arrows"), Json.Arr(emptyList())))
 	for ((name, order) in listOf("before" to parts.take(3) + arrows + parts[3], "after" to parts + arrows)) {
-		val r = runCatching { style.laidOut(412.0, 870.0, 2.625, { Json.Arr(order).text() }) }
+		val r = runCatching { style.laidOut(412.0, 870.0, 2.625, { _, _ -> Json.Arr(order).text() }) }
 		check("the tagged suffixes are read by tag, the arrows $name the marks", r.getOrNull()?.assignments?.get(0)?.byId?.getValue("h3")?.checkboxMarks == expected) { r.exceptionOrNull().toString() }
 	}
 	val root = Json.parse(bytes) as Json.Obj
@@ -1517,7 +1570,7 @@ private fun slottedSelectArrows(fixtures: File) {
 	val style = StyleExport.decodeApp(File(fixtures, "slotted-select.native-app-style.json").readBytes()).getValue("/")
 	val laid = File(fixtures, "slotted-select.android.layout.json").readText()
 	val values = style.slots.map { it.initial }
-	val out = runCatching { style.laidOut(411.0, 818.0, 2.625, { laid }, values) }
+	val out = runCatching { style.laidOut(411.0, 818.0, 2.625, { _, _ -> laid }, values) }
 	check("a slotted layout with arrows decodes", out.isSuccess) { out.exceptionOrNull().toString() }
 	out.getOrNull()?.let { e ->
 		check("the slotted page's select takes its arrow", e.assignments[0].byId.getValue("h20").selectArrow == SelectArrow(2.0, listOf(1004.0, 34.0, 1014.0, 44.0, 1025.0, 34.0))) { "${e.assignments[0].byId.getValue("h20").selectArrow}" }
@@ -1525,7 +1578,7 @@ private fun slottedSelectArrows(fixtures: File) {
 	}
 	val parts = (Json.parse(laid) as Json.Arr).items
 	fun fails(name: String, result: List<Json>, fragment: String) {
-		val err = runCatching { style.laidOut(411.0, 818.0, 2.625, { Json.Arr(result).text() }, values) }.exceptionOrNull()?.message
+		val err = runCatching { style.laidOut(411.0, 818.0, 2.625, { _, _ -> Json.Arr(result).text() }, values) }.exceptionOrNull()?.message
 		check(name, err != null && fragment in err) { "error was: $err" }
 	}
 	fails("a slotted layout's arrows must be tagged", parts.take(4) + Json.Arr(listOf(Json.Str("other"), Json.Arr(emptyList()))), "unknown tag other")
