@@ -142,6 +142,23 @@ export default function Place() @{
 	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 });
 
+test('a body factory whose parameter default reads state is refused, not shipped with an unbound name', async () => {
+	for (const factory of [
+		'(word = mood) => (host: HTMLElement) => { host.title = word; }',
+		'() => (host: HTMLElement, word = mood) => { host.title = word; }',
+	]) {
+		const { captureCodes } = await compile(`
+import { state } from '@markless/core';
+export default function Place() @{
+	let mood = state('calm');
+	const stamp = ${factory};
+	<h3 attach={stamp()} onVisible={() => {}}>h</h3>
+}`);
+
+		expect(captureCodes, factory).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
+	}
+});
+
 test('a body function that holds a DOM node is still refused when an attach behavior calls it', async () => {
 	const { captureCodes } = await compile(`
 export default function Place() @{
