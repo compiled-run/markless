@@ -3054,7 +3054,7 @@ export function buildBehaviorEmission(input: BehaviorEmissionInput): EmissionPri
 					constDeclarationNode('inputs', behaviorInputsExpression(inputCount)),
 					constDeclarationNode(
 						'behavior',
-						inputCount > 0
+						inputCount > 0 || input.symbol.callsFactory
 							? callNode(projection.functionExpression, [
 									spreadNode(identifierNode('inputs')),
 								])

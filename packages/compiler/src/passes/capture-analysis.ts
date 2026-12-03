@@ -132,7 +132,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				? [
 						[
 							symbol.id,
-							symbol.inputSources.length > 0
+							symbol.inputSources.length > 0 || symbol.callsFactory
 								? `(${symbol.functionSource})(${symbol.inputSources.join(', ')})`
 								: `(${symbol.functionSource})`,
 						] as const,

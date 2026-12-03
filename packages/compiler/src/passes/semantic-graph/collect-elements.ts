@@ -1661,7 +1661,15 @@ function collectAttribute(
 				...new Set(state.graph.stateReads.slice(readsBefore).map((read) => read.source)),
 			];
 			for (const { behavior, parts } of behaviors) {
-				const catchResets = parts.functionSpan ? catchResetUses(behavior, state) : [];
+				const catchResets = parts.functionSpan
+					? [
+							...new Map(
+								[...(parts.catchResets ?? []), ...catchResetUses(behavior, state)].map(
+									(reset) => [reset.name, reset] as const,
+								),
+							).values(),
+						]
+					: [];
 				state.graph.behaviors.push({
 					hostNodeId,
 					...parts,
@@ -2667,10 +2675,11 @@ function behaviorSourceParts(
 		return {
 			source: behaviorSource,
 			functionSource:
-				carried ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
+				carried?.source ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
 			inputSources: [],
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
+			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
 	}
 
@@ -2691,10 +2700,11 @@ function behaviorSourceParts(
 	return {
 		source: behaviorSource,
 		functionSource:
-			carriedFactory ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
+			carriedFactory?.source ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
+		callsFactory: true,
 	};
 }
 
@@ -2704,7 +2714,10 @@ function carriedBehaviorFunction(
 	fn: AnyNode,
 	state: WalkState,
 	ownReadsLower: boolean,
-): string | null {
+): {
+	readonly source: string;
+	readonly catchResets: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
+} | null {
 	if (state.currentSharedDefinitionId) return null;
 	const inlined = inlineRenderLocals(fn, state, {
 		leaveCaptureOwned: true,
@@ -2712,10 +2725,15 @@ function carriedBehaviorFunction(
 		inlineFunctions: true,
 	});
 	if (inlined.kind !== 'inlined') return null;
+	// A reset binds only through a lowered span, which a factory does not have.
+	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
 	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
 	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
 		return null;
-	return inlined.source;
+	return {
+		source: inlined.source,
+		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
+	};
 }
 
 function localFunctionDeclarationSource(
