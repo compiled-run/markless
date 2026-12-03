@@ -1410,12 +1410,32 @@ export function marklessSsrArmizeBranches(
 			.map((anchor) => [anchor.id, anchor] as const),
 	);
 	const armLists = withEnclosedLists(marklessSsrArmListIds(branches), streams.keyedRepeats);
-	return branches.map((branch) => {
+	const anchorOf = (branch: SsrBranchRecord) => {
 		const anchor = anchorById.get(idPrefix + branch.id);
 		if (!anchor) throw new Error(`MARKLESS_SSR_DATA_ANCHOR_MISSING: branch:${branch.id}`);
+		return anchor;
+	};
+	const servedByEscalation = new Map<SsrBranchRecord, SsrArmRecordSet>();
+	// An escalating branch nested in another keeps its own records: its flip renders only its own range.
+	const armize = (branch: SsrBranchRecord) => {
+		if (servedByEscalation.has(branch)) return;
+		const anchor = anchorOf(branch);
+		for (const inner of branches)
+			if (
+				inner.escalates === true &&
+				!inner.servedArmRecords &&
+				anchorOf(inner).startIndex > anchor.startIndex &&
+				anchorOf(inner).endIndex < anchor.endIndex
+			)
+				armize(inner);
+		servedByEscalation.set(branch, marklessSsrMoveArmRange(streams, anchor));
+	};
+	return branches.map((branch) => {
+		const anchor = anchorOf(branch);
 		if (branch.escalates === true) {
 			if (branch.servedArmRecords) return branch;
-			return { ...branch, servedArmRecords: marklessSsrMoveArmRange(streams, anchor) };
+			armize(branch);
+			return { ...branch, servedArmRecords: servedByEscalation.get(branch)! };
 		}
 		// A list in a component the arm draws has no record on the branch, so the painted arm's copy carries it.
 		const projected = marklessSsrMoveServedBranchRepeats(
