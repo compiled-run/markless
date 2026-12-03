@@ -1083,6 +1083,12 @@ inside one `.tsrx` module:
   refuse a handle reached through an instance, because nothing mints or emits the
   id yet; the refusal is deliberate, since a recorded relationship that renders
   no attribute would be invisible.
+- **A definition lives in a `.tsrx` file.** The compiler reads `shared()` only
+  in `.tsrx` modules. An app's `.ts` or `.js` module that calls the `shared`
+  it imports from `@markless/core` fails the build with
+  `MARKLESS_SHARED_DEFINITION_IN_SCRIPT`, naming the definition and the
+  `.tsrx` file to move it to, instead of compiling readers against an
+  uncompiled function.
 - **App scope is the default.** Omitting `scope` resolves the definition to one
   instance for the app, which in the browser lives for the document (see
   "Where an instance lives"). `'app'`, `'container'`, and `'subtree'` are

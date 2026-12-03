@@ -13425,6 +13425,32 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT',
+		title: 'A shared() definition must live in a .tsrx file',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: 'A shared() definition must live in a .tsrx file: a Markless build error.',
+		printed: [
+			'MARKLESS_SHARED_DEFINITION_IN_SCRIPT: <what> in <filename>, a plain script file. shared() is compiled only in .tsrx files, so a component reading it would get the uncompiled function.',
+			'The compiler turns a shared() definition into graph data and lowers every read and write of it. It reads only .tsrx files, so a definition in a .ts or .js file is never lowered, and its readers would fail when the page renders.',
+			'Rename <filename> to <renamed>, and import it from there. A plain value it also exports, such as a client object, can stay in a .ts file of its own.',
+			'https://markless.dev/errors/MARKLESS_SHARED_DEFINITION_IN_SCRIPT',
+		],
+		structured: true,
+		why: 'The compiler turns a shared() definition into graph data and lowers every read and write of it. It reads only .tsrx files, so a definition in a .ts or .js file is never lowered, and its readers would fail when the page renders.',
+		suggestion:
+			'Rename <filename> to <renamed>, and import it from there. A plain value it also exports, such as a client object, can stay in a .ts file of its own.',
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/script-shared-definitions.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_SHARED_EXPORT_NAME_RESERVED',
 		title: 'A shared() uses a name Markless reserves',
 		area: 'state',

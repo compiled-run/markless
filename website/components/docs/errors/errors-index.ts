@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 352,
+	total: 353,
 	guided: 63,
 	groups: [
 		{
@@ -274,6 +274,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a shared() computed cannot be read from another module yet ("<name>") markless_shared_computed_cross_module a shared() computed cannot be read from another module yet ("<name>"): a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_DEFINITION_IN_SCRIPT',
+					title: 'A shared() definition must live in a .tsrx file',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() definition must live in a .tsrx file markless_shared_definition_in_script a shared() definition must live in a .tsrx file: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SHARED_FACTORY_CLASS_INSTANCE',
