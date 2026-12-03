@@ -1653,11 +1653,14 @@ function collectAttribute(
 		if (expressionValue) {
 			const readsBefore = state.graph.stateReads.length;
 			collectExpressionReads(expressionValue, state);
+			const behaviors = behaviorExpressions(expressionValue).map((behavior) => ({
+				behavior,
+				parts: behaviorSourceParts(behavior, state),
+			}));
 			const readSources = [
 				...new Set(state.graph.stateReads.slice(readsBefore).map((read) => read.source)),
 			];
-			for (const behavior of behaviorExpressions(expressionValue)) {
-				const parts = behaviorSourceParts(behavior, state);
+			for (const { behavior, parts } of behaviors) {
 				const catchResets = parts.functionSpan ? catchResetUses(behavior, state) : [];
 				state.graph.behaviors.push({
 					hostNodeId,
@@ -2656,19 +2659,27 @@ function behaviorSourceParts(
 	const behaviorSource = expressionSource(node, state.source);
 
 	if (node.type !== 'CallExpression') {
-		const span = isFunctionExpressionLike(node) ? sourceSpan(node, state.filename) : undefined;
+		const local = localFunctionValueSource(node, state)?.node;
+		const fn = local ?? (isFunctionExpressionLike(node) ? node : undefined);
+		const carried = fn ? carriedBehaviorFunction(fn, state, true) : null;
+		if (carried && local) collectDefinitionReads(local, state);
+		const span = fn && (carried || fn === node) ? sourceSpan(fn, state.filename) : undefined;
 		return {
 			source: behaviorSource,
-			functionSource: localFunctionDeclarationSource(node, state) ?? behaviorSource,
+			functionSource:
+				carried ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
 			inputSources: [],
-			...(span
-				? { functionSpan: span, functionParameters: handlerParameterNames(node) }
-				: {}),
+			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
+			...(carried ? { carriesBodyFunctions: true as const } : {}),
 		};
 	}
 
 	const callee = node.callee as AnyNode | undefined;
 	const calleeSource = callee ? expressionSource(callee, state.source) : behaviorSource;
+	const localFactory = localFunctionValueSource(callee, state)?.node;
+	const carriedFactory = localFactory
+		? carriedBehaviorFunction(localFactory, state, false)
+		: null;
 
 	const inputs = asNodes(node.arguments);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
@@ -2679,10 +2690,32 @@ function behaviorSourceParts(
 	});
 	return {
 		source: behaviorSource,
-		functionSource: localFunctionDeclarationSource(callee, state) ?? calleeSource,
+		functionSource:
+			carriedFactory ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
+		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
 	};
+}
+
+// A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.
+// Graph reads are lowered only in the behavior's own span, so a factory or a spliced definition that reads the graph stays the capture pass's to refuse.
+function carriedBehaviorFunction(
+	fn: AnyNode,
+	state: WalkState,
+	ownReadsLower: boolean,
+): string | null {
+	if (state.currentSharedDefinitionId) return null;
+	const inlined = inlineRenderLocals(fn, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineFunctions: true,
+	});
+	if (inlined.kind !== 'inlined') return null;
+	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
+	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
+		return null;
+	return inlined.source;
 }
 
 function localFunctionDeclarationSource(
