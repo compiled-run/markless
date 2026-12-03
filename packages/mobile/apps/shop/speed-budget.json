@@ -2,7 +2,7 @@
 	"ios": [
 		{
 			"step": "00-launch",
-			"dragonCalls": 4,
+			"dragonCalls": 2,
 			"entriesBuilt": 3
 		},
 		{
@@ -12,69 +12,69 @@
 		},
 		{
 			"step": "02-tap",
-			"dragonCalls": 13,
-			"entriesBuilt": 8
+			"dragonCalls": 4,
+			"entriesBuilt": 7
 		},
 		{
 			"step": "03-tap",
-			"dragonCalls": 1,
-			"entriesBuilt": 2
+			"dragonCalls": 0,
+			"entriesBuilt": 1
 		},
 		{
 			"step": "04-tap",
-			"dragonCalls": 7,
-			"entriesBuilt": 4
+			"dragonCalls": 2,
+			"entriesBuilt": 3
 		},
 		{
 			"step": "05-tap",
-			"dragonCalls": 5,
-			"entriesBuilt": 4
+			"dragonCalls": 2,
+			"entriesBuilt": 3
 		},
 		{
 			"step": "06-back",
-			"dragonCalls": 2,
+			"dragonCalls": 1,
 			"entriesBuilt": 1
 		},
 		{
 			"step": "07-tap",
-			"dragonCalls": 3,
-			"entriesBuilt": 4
-		},
-		{
-			"step": "08-tap",
-			"dragonCalls": 3,
+			"dragonCalls": 1,
 			"entriesBuilt": 3
 		},
 		{
+			"step": "08-tap",
+			"dragonCalls": 1,
+			"entriesBuilt": 2
+		},
+		{
 			"step": "09-tap",
-			"dragonCalls": 9,
-			"entriesBuilt": 7
+			"dragonCalls": 4,
+			"entriesBuilt": 6
 		},
 		{
 			"step": "10-tap",
-			"dragonCalls": 5,
-			"entriesBuilt": 5
-		},
-		{
-			"step": "11-tap",
-			"dragonCalls": 5,
-			"entriesBuilt": 5
-		},
-		{
-			"step": "12-tap",
-			"dragonCalls": 3,
+			"dragonCalls": 2,
 			"entriesBuilt": 4
 		},
 		{
+			"step": "11-tap",
+			"dragonCalls": 2,
+			"entriesBuilt": 4
+		},
+		{
+			"step": "12-tap",
+			"dragonCalls": 1,
+			"entriesBuilt": 3
+		},
+		{
 			"step": "13-tap",
-			"dragonCalls": 4,
+			"dragonCalls": 2,
 			"entriesBuilt": 3
 		}
 	],
 	"android": [
 		{
 			"step": "00-launch",
-			"dragonCalls": 4
+			"dragonCalls": 2
 		},
 		{
 			"step": "01-scrollTo",
@@ -82,51 +82,51 @@
 		},
 		{
 			"step": "02-tap",
-			"dragonCalls": 13
+			"dragonCalls": 4
 		},
 		{
 			"step": "03-tap",
-			"dragonCalls": 1
+			"dragonCalls": 0
 		},
 		{
 			"step": "04-tap",
-			"dragonCalls": 7
-		},
-		{
-			"step": "05-tap",
-			"dragonCalls": 5
-		},
-		{
-			"step": "06-back",
 			"dragonCalls": 2
 		},
 		{
+			"step": "05-tap",
+			"dragonCalls": 2
+		},
+		{
+			"step": "06-back",
+			"dragonCalls": 1
+		},
+		{
 			"step": "07-tap",
-			"dragonCalls": 3
+			"dragonCalls": 1
 		},
 		{
 			"step": "08-tap",
-			"dragonCalls": 3
+			"dragonCalls": 1
 		},
 		{
 			"step": "09-tap",
-			"dragonCalls": 9
+			"dragonCalls": 4
 		},
 		{
 			"step": "10-tap",
-			"dragonCalls": 5
+			"dragonCalls": 2
 		},
 		{
 			"step": "11-tap",
-			"dragonCalls": 5
+			"dragonCalls": 2
 		},
 		{
 			"step": "12-tap",
-			"dragonCalls": 3
+			"dragonCalls": 1
 		},
 		{
 			"step": "13-tap",
-			"dragonCalls": 4
+			"dragonCalls": 2
 		}
 	]
 }

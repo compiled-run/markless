@@ -1292,6 +1292,48 @@ private fun runtimeImages(fixtures: File) {
 	check("a runtime-image write with another outline width is refused", runCatching { StyleExport.decodeApp(wide.toByteArray()) }.isFailure) { "decoded" }
 }
 
+/**
+ * The S49 rung's page (proofs/s49-pressed-focused): pressing the card or focusing the checkbox changes only colours, so Dragon's
+ * planSameLayout pairs each interaction state with its assignment, and the state is made from the assignment's answer.
+ */
+private fun sameLayout(fixtures: File) {
+	val text = File(fixtures, "s49-pressed-focused.native-app-style.json").readText()
+	fun page(same: String? = null) = StyleExport.decodeApp((if (same == null) text else text.replace("\"planSameLayout\":[0,1,0,1]", "\"planSameLayout\":$same")).toByteArray()).getValue("/")
+	val style = page()
+	fun bits(v: Double) = "\"${java.lang.Long.toHexString(v.toRawBits()).padStart(16, '0')}\""
+	// Entry 0's boxes, each 6 device px further right.
+	val framed = style.assignments[0].nodes.filter { it.frame != null }
+	val boxes = framed.map { n ->
+		val f = n.frame!!
+		val w = n.borderWidths?.let { listOf(it.top, it.right, it.bottom, it.left).joinToString(",", "[", "]") { x -> bits(x) } } ?: "null"
+		"[\"${n.id}\",[${listOf(f.x + 6, f.y, f.width, f.height).joinToString(",") { bits(it) }}],$w,null,null,null]"
+	}
+	val marks = framed.filter { it.drawsCheckbox }.map { n -> "[\"${n.id}\",${bits(0.0)},${bits(0.0)},${bits(39.0)},false,${bits(4.0)},${bits(0.0)},${bits(0.0)},${bits(3.0)},[${List(6) { bits(1.0) }.joinToString(",")}],${bits(3.0)}]" }
+	val answer = "[\"ok\",[${List(4) { bits(0.0) }.joinToString(",")}],[${boxes.joinToString(",")}]${if (marks.isEmpty()) "" else ",[\"checkbox-marks\",[${marks.joinToString(",")}]]"}]"
+	var calls = 0
+	val layout = { _: String -> calls++; answer }
+	val relaid = style.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(0))
+	val pressed = style.interaction[0].entries
+	check("each state of a page lays out as its assignment, by planSameLayout", pressed.all { style.plan!!.classes(listOf(it)) == style.plan.classes(listOf(0)) } && style.plan!!.classes(listOf(0)) != style.plan.classes(listOf(1))) { "${style.interaction}" }
+	check("a state that lays out as a laid entry is laid alike", relaid.laidAlike == pressed.toSet()) { "${relaid.laidAlike} for $pressed" }
+	for (e in pressed) {
+		val made = relaid.assignments[e]
+		check("state $e takes the laid entry's boxes and keeps its own look", made.nodes.map { it.frame } == relaid.assignments[0].nodes.map { it.frame } && made.nodes.map { it.writes } == style.assignments[e].nodes.map { it.writes }) { "$e" }
+	}
+	check("a state made from an answer calls Dragon once in all", calls == 1) { "$calls calls" }
+	style.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(pressed[1]), previous = relaid)
+	check("a state shown later at the same inputs takes the answer it shares", calls == 1) { "$calls calls" }
+	val apart = page("[0,1,2,3]")
+	calls = 0
+	val alone = apart.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(0))
+	apart.laidOut(402.0, 778.0, 3.0, layout, entries = setOf(pressed[0]), previous = alone)
+	check("an entry whose layout input differs is laid out by Dragon", alone.laidAlike.isEmpty() && calls == 2) { "${alone.laidAlike}, $calls calls" }
+	apart.laidOut(390.0, 778.0, 3.0, layout, entries = setOf(0), previous = alone)
+	check("an answer at another size is not reused", calls == 3) { "$calls calls" }
+	for (bad in listOf("[0,1,0]", "[0,1,0,2]", "[0,2,0,1]", "[0,1,0,1.5]"))
+		check("planSameLayout $bad is refused", runCatching { page(bad) }.isFailure) { "decoded" }
+}
+
 /** The S28 rung's: a z-index box in .actions in .card, both with later siblings, which Dragon paints in html's stacking order. */
 private fun rehostedStacking(fixtures: File) {
 	val text = File(fixtures, "s28-rehosted-stacking.native-app-style.json").readText()
@@ -1517,6 +1559,7 @@ fun main(args: Array<String>) {
 	appNavigationBar()
 	styleSlots()
 	rehostedStacking(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	sameLayout(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	flattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	rowFlattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	planTexts()
