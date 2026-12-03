@@ -47,6 +47,7 @@ import dev.markless.mobile.core.MemoryStore
 import dev.markless.mobile.core.arr
 import dev.markless.mobile.core.text
 import dev.markless.mobile.style.LazyList
+import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.Bands
 import dev.markless.mobile.core.Js
 import dev.markless.mobile.core.ScrollAlignment
@@ -1037,9 +1038,9 @@ class MarklessHost(
 		if (again) sheetsLaid.clear()
 		val textNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val faces = style?.systemFaces ?: emptyMap()
-		val live = dragonCall { line ->
+		val live = dragonCall { plan, line ->
 			val shaper = rowShaper ?: RowShaper(faces) { id -> fonts.bytes(id) }.also { rowShaper = it }
-			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(line)
+			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a sheet with styled rows needs Dragon's live layout in the app"))(plan, line)
 		}
 		var moved = false
 		for (sheet in sheetLayouts.values) {
@@ -1086,9 +1087,9 @@ class MarklessHost(
 			laidExport = null
 		}
 		val entries = needed - laidEntries
-		val live = dragonCall { line ->
+		val live = dragonCall { plan, line ->
 			val shaper = rowShaper ?: RowShaper(planned.systemFaces) { id -> fonts.bytes(id) }.also { rowShaper = it }
-			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(line)
+			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(plan, line)
 		}
 		val rows = rowInputs?.let { planned.shownRows(payload, it) }
 		val layOnce = { shown: Map<String, String> ->
@@ -2566,12 +2567,15 @@ class MarklessHost(
 			null
 		}
 
-		/** Dragon's translated `runMarklessLayout`, when the app is built with Dragon's engine; without it a page keeps the size it was exported at. */
-		val planLayout: ((String) -> String)? = try {
-			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessLayout", String::class.java)
-			({ line: String ->
+		/**
+		 * Dragon's translated `runMarklessLayoutWithPlan`, when the app is built with Dragon's engine; without it a page keeps the size
+		 * it was exported at. The plan is read once ([keptPlan]) and each layout sends only its own line.
+		 */
+		val planLayout: ((LayoutPlan, String) -> String)? = try {
+			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessLayoutWithPlan", String::class.java, Class.forName("dev.dragon.layout.ParsedMarklessPlan"))
+			({ plan: LayoutPlan, line: String ->
 				try {
-					run.invoke(null, line) as String
+					run.invoke(null, line, keptPlan(plan)) as String
 				} catch (e: java.lang.reflect.InvocationTargetException) {
 					throw e.cause ?: e
 				}
@@ -2579,15 +2583,24 @@ class MarklessHost(
 		} catch (_: ClassNotFoundException) {
 			null
 		}
+
+		/** Dragon's translated `parseMarklessPlan` of a page's plan, made the first time the page is laid out and kept with its plan. */
+		fun keptPlan(plan: LayoutPlan): Any = plan.kept { text ->
+			try {
+				Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_parseMarklessPlan", String::class.java).invoke(null, text)!!
+			} catch (e: java.lang.reflect.InvocationTargetException) {
+				throw e.cause ?: e
+			}
+		}
 		private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 		private val TICKABLE = setOf("checkbox", "radio")
 	}
 }
 
 /** [layout], each call counted for the speed budget. */
-private fun dragonCall(layout: (String) -> String): (String) -> String = { line ->
+private fun dragonCall(layout: (LayoutPlan, String) -> String): (LayoutPlan, String) -> String = { plan, line ->
 	WorkCounts.count(WorkCounts.Work.DragonCalls)
-	layout(line)
+	layout(plan, line)
 }
 
 /**

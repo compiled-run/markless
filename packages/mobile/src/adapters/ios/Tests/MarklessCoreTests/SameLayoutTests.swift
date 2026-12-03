@@ -42,7 +42,7 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 @Test func aStateThatLaysOutAsALaidEntryIsMadeFromItsAnswerWithoutADragonCall() throws {
 	let style = try s49()
 	var calls = 0
-	let relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in calls += 1; return answer(style, entry: 0, dx: 6) }, entries: [0])
+	let relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in calls += 1; return answer(style, entry: 0, dx: 6) }, entries: [0])
 	#expect(calls == 1)
 	let pressed = style.interaction[0].entries
 	#expect(relaid.laidAlike == Set(pressed))
@@ -56,7 +56,7 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 	#expect(calls == 1)
 	// Shown later at the same inputs, a state is laid out from the answer it shares.
 	_ = try style.laidOut(
-		width: 402, height: 778, scale: 3, layout: { _ in Issue.record("called Dragon for a state that lays out as entry 0"); return "" },
+		width: 402, height: 778, scale: 3, layout: { _, _ in Issue.record("called Dragon for a state that lays out as entry 0"); return "" },
 		entries: [pressed[1]], previous: relaid)
 }
 
@@ -79,7 +79,7 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 	do {
 		let caller = Caller()
 		gone = caller
-		relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in _ = caller; return answer(style, entry: 0, dx: 6) }, entries: [0])
+		relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in _ = caller; return answer(style, entry: 0, dx: 6) }, entries: [0])
 	}
 	let laid = try #require(relaid)
 	let state = try #require(laid.laidAlike.min())
@@ -91,7 +91,7 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 @Test func anEntryWhoseLayoutInputDiffersIsLaidOutByDragon() throws {
 	let style = try s49(sameLayout: "[0,1,2,3]")
 	var calls = 0
-	let layout = { (_: String) -> String in calls += 1; return answer(style, entry: 0, dx: 6) }
+	let layout = { (_: SentPlan, _: String) -> String in calls += 1; return answer(style, entry: 0, dx: 6) }
 	let relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: layout, entries: [0])
 	#expect(relaid.laidAlike.isEmpty)
 	_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: layout, entries: [style.interaction[0].entries[0]], previous: relaid)

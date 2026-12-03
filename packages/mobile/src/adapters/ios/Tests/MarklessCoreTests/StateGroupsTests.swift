@@ -20,6 +20,18 @@ private func array(_ value: JSONValue?) -> [JSONValue] {
 	return items
 }
 
+/// The plan a factored page's layout reads, as Dragon's harness makes it: the plan sent once holding only the entries its line names.
+private func laidPlan(_ sent: SentPlan, _ line: [String: JSONValue]) throws -> JSONValue {
+	let plan = try JSONValue.parse(Data(sent.text.utf8))
+	guard case let .object(fields) = plan else { return plan }
+	let all = array(object(plan)["assignments"])
+	let named = try array(line["entries"]).map { entry -> JSONValue in
+		guard case let .number(n) = entry, all.indices.contains(Int(n)) else { throw PayloadError(path: "entries", reason: "\(entry.jsonText) is no entry of the plan sent") }
+		return all[Int(n)]
+	}
+	return .object(fields.map { ($0.0, $0.0 == "assignments" ? .array(named) : $0.1) })
+}
+
 private func color(_ value: JSONValue?) -> RGBA? {
 	guard let value, case .object = value else { return nil }
 	let c = object(value)
@@ -161,16 +173,22 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 @Test func aFactoredEntryLaysOutFromEachTablesPlanEntry() throws {
 	let style = try StyleExport.decode(try fixture("state-groups.native-style"))
 	var lines: [String] = []
+	var sent: [SentPlan] = []
 	#expect(throws: PayloadError.self) {
-		try style.laidOut(width: 402, height: 778, scale: 3, layout: { lines.append($0); return "[\"error\"]" }, entries: [5])
+		try style.laidOut(width: 402, height: 778, scale: 3, layout: { sent.append($0); lines.append($1); return "[\"error\"]" }, entries: [5])
 	}
 	let line = object(try JSONValue.parse(Data(try #require(lines.first).utf8)))
 	#expect(line["assignment"] == .number(0))
 	#expect(line["groups"] == .array([.number(0), .number(0), .number(0)]))
-	let plan = object(try #require(line["plan"]))
+	// The line holds no plan: Dragon keeps the one sent once, which holds every plan entry, and the line names the entry's.
+	#expect(line["plan"] == nil)
+	let whole = object(try JSONValue.parse(Data(try #require(sent.first).text.utf8)))
+	#expect(array(whole["assignments"]).count == style.groupedPlan?.entries.count)
+	let plan = object(try laidPlan(try #require(sent.first), line))
 	#expect(array(plan["assignments"]).count == 4)
 	#expect(array(plan["groups"]).map { object($0)["first"] } == [.number(1), .number(2), .number(3)])
-	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in "" }) }
+	#expect(try laidPlan(try #require(sent.first), line).jsonText == (try JSONValue.parse(Data(try #require(style.groupedPlan).plan(ofEntry: 5).utf8))).jsonText)
+	#expect(throws: PayloadError.self) { try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in "" }) }
 }
 
 // A list's rows on a factored page (factored-rows.native-style.json: Dragon's rows example with a page state beside the row's
@@ -195,14 +213,14 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	var laidRows = 0
 	var shown = -1
 	for c in style.next.indices {
-		var lines: [String] = []
+		var lines: [(plan: SentPlan, line: String)] = []
 		let rows = { (a: Int) throws -> [String: [LaidOutRow]] in
 			[repeatList.id: [("a", 0), ("b", 1), ("c", 1)].map { LaidOutRow(key: $0.0, assignment: style.next[a][rowState][$0.1], texts: ["h6:text0": $0.0]) }]
 		}
-		_ = try? style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in "[\"error\"]" }, rows: rows, rowsLayout: { lines.append($0); return "[\"error\"]" }, entries: [c])
+		_ = try? style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in "[\"error\"]" }, rows: rows, rowsLayout: { lines.append(($0, $1)); return "[\"error\"]" }, entries: [c])
 		guard lines.count == 1 else { continue }
-		let line = object(try JSONValue.parse(Data(lines[0].utf8)))
-		let got = entriesOf(line["plan"])
+		let line = object(try JSONValue.parse(Data(lines[0].line.utf8)))
+		let got = entriesOf(try laidPlan(lines[0].plan, line))
 		let page = try planOf(c)
 		#expect(Array(got.prefix(tables)) == page,"combination \(c): the page's entries come first, as before")
 		#expect(line["groups"]?.jsonText == String(grouped.line.drop { $0 != ":" }.dropFirst()), "combination \(c): the line names each group's first entry")
@@ -223,9 +241,9 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	#expect(beyond > 0, "a row in another state of its table is laid out from an entry sent after the page's")
 	// A row that reaches another value of the page's h7#class: its states change a table that does not own its boxes.
 	do {
-		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in "[\"error\"]" }, rows: { a in
+		_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _, _ in "[\"error\"]" }, rows: { a in
 			[repeatList.id: [0, 1].map { LaidOutRow(key: "r\($0)", assignment: style.next[a][pageState][$0], texts: [:]) }]
-		}, rowsLayout: { _ in "[\"error\"]" }, entries: [shown])
+		}, rowsLayout: { _, _ in "[\"error\"]" }, entries: [shown])
 		Issue.record("a row whose states change a table that does not own its boxes was laid out")
 	} catch let e as PayloadError {
 		#expect(e.reason.contains("which does not own the row's boxes"), "refused for: \(e.reason)")

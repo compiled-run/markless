@@ -14,10 +14,45 @@ public enum DragonPlan {
 		}
 	}
 
+	/// A page's plan read once by Dragon's harness (`parseMarklessPlan`), which every later layout of the page lays out from.
+	public final class Plan {
+		/// nil when the reading threw (not a harness error): each layout from it answers ["threw"], as the whole line would.
+		fileprivate let parsed: ParsedMarklessPlan?
+
+		/// For text that is not JSON the harness keeps no plan, and each layout from it gives the reason.
+		public init(_ text: String) {
+			parsed = try? harness_parseMarklessPlan(JsString(text))
+		}
+	}
+
+	/// `runMarklessLayoutWithPlan`: a layout line without its plan, laid out from the plan read once.
+	public static func layout(_ plan: Plan, _ line: String) -> String {
+		guard let parsed = plan.parsed else { return "[\"threw\"]" }
+		do {
+			return try harness_runMarklessLayoutWithPlan(JsString(line), parsed).description
+		} catch {
+			return "[\"threw\"]"
+		}
+	}
+
 	/// `runMarklessRowsLayout`: the page with each list's rows in it. Text the build did not record is shaped by `shape`: face, size
 	/// in device px, text, start and end (UTF-16 offsets), language and Dragon's feature integers, giving Dragon's glyph records.
 	public static func rowsLayout(
 		_ line: String, shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double]
+	) -> String {
+		rowsLayout(shape: shape) { try harness_runMarklessRowsLayout(JsString(line), $0) }
+	}
+
+	/// `runMarklessRowsLayoutWithPlan`: as `rowsLayout`, for a line without its plan, laid out from the plan read once.
+	public static func rowsLayout(
+		_ plan: Plan, _ line: String, shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double]
+	) -> String {
+		guard let parsed = plan.parsed else { return "[\"threw\"]" }
+		return rowsLayout(shape: shape) { try harness_runMarklessRowsLayoutWithPlan(JsString(line), parsed, $0) }
+	}
+
+	private static func rowsLayout(
+		shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double], run: (GlyphShaper) throws -> JsString
 	) -> String {
 		// The translated harness turns any error into ["threw"]; the shaper's own reason is kept to report it by name.
 		var refused: String?
@@ -32,7 +67,7 @@ public enum DragonPlan {
 		}, { _, _, _, _, _, _ in JsString("") })
 		let out: String
 		do {
-			out = try harness_runMarklessRowsLayout(JsString(line), shaper).description
+			out = try run(shaper).description
 		} catch {
 			out = "[\"threw\"]"
 		}
