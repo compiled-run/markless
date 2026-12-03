@@ -1,7 +1,7 @@
 import { builtinModules } from 'node:module';
 import { isCSSRequest, type Plugin } from 'vite';
 import { relative } from 'pathe';
-import { analyze, type Module, type Reference } from 'yuku/analyzer';
+import { analyze, BindingFlags, type Module, type Reference } from 'yuku/analyzer';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
 import { STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
@@ -56,15 +56,45 @@ function contains(outer: AstNode | undefined, inner: AstNode) {
 	return !!outer && outer.start <= inner.start && inner.end <= outer.end;
 }
 
-// `typeof X` anywhere in `test`, so a branch that runs only where X exists counts as guarded.
-function testsTypeof(module: Module, test: AstNode | undefined, name: string) {
-	if (!test) return false;
+function hasTypeof(module: Module, within: AstNode, name: string) {
 	return module.unresolvedReferences.some((reference) => {
 		const node = reference.node as unknown as AstNode;
-		if (reference.name !== name || !contains(test, node)) return false;
+		if (reference.name !== name || !contains(within, node)) return false;
 		const parent = module.parentOf(reference.node) as unknown as AstNode | null;
 		return parent?.type === 'UnaryExpression' && parent.operator === 'typeof';
 	});
+}
+
+const NOT_A_FLAG =
+	BindingFlags.Parameter | BindingFlags.CatchVariable | BindingFlags.Import | BindingFlags.Exported;
+
+// A local variable declared once, never written after its initialiser, which tests `typeof name`.
+function isTypeofFlag(module: Module, identifier: AstNode, name: string) {
+	const binding = module.referenceOf(identifier as never)?.binding;
+	if (!binding || !binding.has(BindingFlags.Variable) || binding.has(NOT_A_FLAG)) return false;
+	if (binding.declarations.length !== 1 || binding.references.some((reference) => reference.isWrite)) return false;
+	const declarator = module.parentOf(binding.declarations[0]!) as unknown as AstNode | null;
+	if (declarator?.type !== 'VariableDeclarator' || declarator.id !== binding.declarations[0]) return false;
+	const init = declarator.init as AstNode | null;
+	return !!init && hasTypeof(module, init, name);
+}
+
+// The identifiers a test reads directly or through `&&`, `||`, `!` and parentheses.
+function* testOperands(test: AstNode): Generator<AstNode> {
+	if (test.type === 'Identifier') yield test;
+	else if (test.type === 'LogicalExpression' && test.operator !== '??') {
+		yield* testOperands(test.left as AstNode);
+		yield* testOperands(test.right as AstNode);
+	} else if (test.type === 'UnaryExpression' && test.operator === '!') yield* testOperands(test.argument as AstNode);
+	else if (test.type === 'ParenthesizedExpression') yield* testOperands(test.expression as AstNode);
+}
+
+// `typeof X` anywhere in `test`, or held in a never-reassigned flag `test` reads, so a branch that runs only where X exists counts as guarded.
+function testsTypeof(module: Module, test: AstNode | undefined, name: string) {
+	if (!test) return false;
+	if (hasTypeof(module, test, name)) return true;
+	for (const operand of testOperands(test)) if (isTypeofFlag(module, operand, name)) return true;
+	return false;
 }
 
 function allowedUse(module: Module, reference: Reference) {
@@ -125,8 +155,8 @@ function lineAndColumn(code: string, offset: number) {
 
 /**
  * The places `code` uses a Node-only global a browser does not have. `typeof X`, a branch that runs
- * only after testing `typeof X`, `process.env` (Vite replaces it, Vitest's browser runner provides
- * it) and a literal `require("x")` (the bundler resolves it) are allowed.
+ * only after testing `typeof X` (inline or held in a never-reassigned variable), `process.env`
+ * (Vite replaces it, Vitest's browser runner provides it) and a literal `require("x")` (the bundler resolves it) are allowed.
  */
 export function nodeGlobalUses(code: string): NodeGlobalUse[] {
 	if (!NODE_GLOBAL_WORD.test(code)) return [];

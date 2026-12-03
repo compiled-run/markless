@@ -18,6 +18,10 @@ test.each([
 	['let e=1;\nexport const t=process.cwd();', 'uses `process` on line 2, a global only Node has'],
 	['export const t=process.env.API;', 'uses `process` on line 1, a global only Node has'],
 	['export const t=Buffer.from("a");', 'uses `Buffer` on line 1, a global only Node has'],
+	['var t=typeof Buffer<"u";t=!0;export const e=t?Buffer.from("a"):null;', 'uses `Buffer` on line 1, a global only Node has'],
+	['let t=typeof Buffer<"u";export const n=()=>{t=!1};export const e=t&&Buffer.from("a");', 'uses `Buffer` on line 1, a global only Node has'],
+	['var t=typeof process<"u";export const e=t?Buffer.from("a"):null;', 'uses `Buffer` on line 1, a global only Node has'],
+	['export function e(t=typeof Buffer<"u"){if(t)return Buffer.from("a")}', 'uses `Buffer` on line 1, a global only Node has'],
 	[
 		'var e=t=>{throw Error(`Calling \\`require\\` for "`+t+`" in an environment that doesn\'t expose the \\`require\\` function.`)};',
 		"keeps a require() the bundler could not resolve, which throws in a browser",
@@ -33,6 +37,8 @@ test.each([
 	'export function e(process){return process.cwd()}',
 	'import{e}from"./chunk-a.js";export{e};',
 	'export const e="node:os and process.cwd()";',
+	'var t=typeof Buffer<"u";export function e(n){if(t)return new Buffer(n);return n}',
+	'const t=typeof Buffer<"u";export const e=!t?null:Buffer.from("a");',
 ])('%s is not reported', (code) => {
 	expect(scanBrowserFile(code)).toEqual([]);
 });
