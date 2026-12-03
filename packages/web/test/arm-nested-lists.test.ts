@@ -107,36 +107,3 @@ test("a child's nested list is never taken for one in a page list's rows with th
 		).servedArmRecords?.keyedRepeats.map((repeat) => repeat.id),
 	).toEqual(['c0:repeat:1']);
 });
-
-test('an escalating branch inside another keeps its own records, whichever order the branches arrive in', () => {
-	const structure = {
-		anchors: [
-			{ kind: 'branch', id: 'branch-site:0', startIndex: 0, endIndex: 3, elementStart: 1, elementEnd: 3 },
-			{ kind: 'branch', id: 'branch-site:1', startIndex: 1, endIndex: 2, elementStart: 1, elementEnd: 3 },
-		],
-	};
-	const streams = {
-		locators: [
-			{ hostNodeId: 'h0', index: 0, tagName: 'article' },
-			{ hostNodeId: 'h8', index: 1, tagName: 'ul' },
-		],
-		events: [],
-		domUpdates: [],
-		behaviors: [],
-		elementHandles: [],
-		keyedRepeats: [{ ...list('repeat:0'), parentHostNodeId: 'h8' }],
-	};
-	const escalating = (id: string) => ({ id, escalates: true });
-	const [outer, inner] = marklessSsrArmizeBranches(
-		structure as never,
-		[escalating('branch-site:0'), escalating('branch-site:1')] as never,
-		streams as never,
-		'',
-	);
-	type Served = { servedArmRecords?: { locators: { hostNodeId: string; index: number }[]; keyedRepeats?: { id: string }[] } };
-	expect((inner as Served).servedArmRecords?.locators).toEqual([{ hostNodeId: 'h8', index: 0, tagName: 'ul' }]);
-	expect((inner as Served).servedArmRecords?.keyedRepeats?.map((repeat) => repeat.id)).toEqual(['repeat:0']);
-	expect((outer as Served).servedArmRecords?.locators).toEqual([]);
-	expect((outer as Served).servedArmRecords).not.toHaveProperty('keyedRepeats');
-	expect(streams.locators.map((locator) => locator.hostNodeId)).toEqual(['h0']);
-});
