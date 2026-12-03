@@ -1443,6 +1443,28 @@ function double(value) { return value * 2; }
 	]);
 });
 
+test('compileTsrxModule does not diagnose a module that only defines shared() state', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/basket.tsrx',
+		source: `
+import { shared, state } from '@markless/core';
+
+export const basket = shared(() => {
+	const chosen = state({ inks: [] as string[] });
+	return chosen;
+});
+`,
+		symbols: [],
+	});
+
+	expect(result.publicRenderModule.moduleSource).toBe('');
+	expect(
+		result.publicRenderModule.diagnostics.filter(
+			(entry) => entry.code === 'MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED',
+		),
+	).toEqual([]);
+});
+
 test('compileTsrxModule keeps single-component SSR html unchanged', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/SingleCard.tsrx',

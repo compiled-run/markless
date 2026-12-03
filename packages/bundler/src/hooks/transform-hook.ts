@@ -107,8 +107,8 @@ async function runTransformSteps(request: TransformRequest) {
 	let transformed = firstPass.result;
 	let linkedTransformInput = firstPass.input;
 	const reusedLinkedTransform = firstPass.reused;
+	// This compile is unlinked, so an import it cannot see reads as a fault; the page's linked compiles report its warnings.
 	if (currentEnvironment === 'client' && clientRouteArtifact) {
-		reportCompilerWarnings(request, transformed);
 		return await emitClientRouteArtifact(request, transformed);
 	}
 	let barrelComponents: Awaited<ReturnType<typeof linkBarrelComponentInterfaces>> | undefined;
