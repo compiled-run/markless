@@ -69,6 +69,8 @@ import {
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
+import { tsrxExportMissingInBrowser, tsrxExportNotInBrowserDiagnostic } from './tsrx-browser-imports.ts';
+import { createSymbolSourceSemanticsReader } from './capture-semantics.ts';
 import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
@@ -309,6 +311,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			...withoutAcceptedArmRefusals(input, branchArms, modules),
 			...unaddressableElementDiagnostics(input),
 			...foreignScope.diagnostics,
+			...tsrxValueImportDiagnostics(input),
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
 			...sharedResolvingExportedFunctions(input.source).map(
 				sharedInstanceExportedFunctionDiagnostic,
@@ -338,6 +341,37 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				.map(unresolvedGraphReferenceDiagnostic),
 		],
 	};
+}
+
+// A browser symbol whose code reads a .tsrx export that file's browser build does not carry is refused by name.
+function tsrxValueImportDiagnostics(input: SymbolModulesInput): ReadonlyArray<SymbolModulesDiagnostic> {
+	const interfaces = input.source?.importedModuleInterfaces;
+	const missing = (input.semanticGraph?.moduleImports ?? []).flatMap((moduleImport) => {
+		const name = tsrxExportMissingInBrowser(moduleImport, interfaces);
+		return name === null ? [] : [{ moduleImport, name }];
+	});
+	if (missing.length === 0) return [];
+	const reader = createSymbolSourceSemanticsReader();
+	return missing.flatMap(({ moduleImport, name }) => {
+		// Every emitter imports what its code reads, so the symbol's own free names say which modules carry it.
+		const symbol = input.symbolResolver.symbols.find(
+			(candidate) =>
+				'source' in candidate &&
+				typeof candidate.source === 'string' &&
+				reader.read(candidate.source).freeNames.has(moduleImport.localName),
+		);
+		return symbol
+			? [
+					tsrxExportNotInBrowserDiagnostic({
+						where: `The ${symbol.kind} module for ${symbol.id}`,
+						localName: moduleImport.localName,
+						name,
+						source: moduleImport.source,
+						passId: 'symbol-modules',
+					}) as SymbolModulesDiagnostic,
+				]
+			: [];
+	});
 }
 
 // State lowering already refused these writes by name, so the free row item they leave is not reported twice.

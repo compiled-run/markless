@@ -5,6 +5,9 @@ import {
 	withInertHostsFolded,
 } from '../../artifact-helpers/addressed-hosts.ts';
 import type { PublicRenderModuleArtifact, PublicRenderModuleInput } from '../../artifacts.ts';
+import type { CompilerDiagnostic } from '../../diagnostics.ts';
+import { tsrxExportMissingInBrowser, tsrxExportNotInBrowserDiagnostic } from '../tsrx-browser-imports.ts';
+import { emitClientResidueReaderPrelude } from './residue-reader.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import { collectServedRenderData } from './browser-rendered.ts';
 import { collectPublicRenderComponentDefinitions } from './component-definitions.ts';
@@ -133,6 +136,32 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 			...input.publicRenderPlan.diagnostics,
 			...(ssrModuleSource ? collectSsrDeriveSetDiagnostics(input) : []),
 			...collectSeedChildrenDiagnostics(input),
+			...(root ? residueTsrxImportDiagnostics(input) : []),
 		],
 	};
+}
+
+// A value the browser re-render reads from a .tsrx file's export, which that file's browser build does not carry.
+function residueTsrxImportDiagnostics(input: PublicRenderModuleInput): ReadonlyArray<CompilerDiagnostic> {
+	const interfaces = input.source.importedModuleInterfaces;
+	if (!input.semanticGraph.moduleImports.some((item) => tsrxExportMissingInBrowser(item, interfaces) !== null))
+		return [];
+	const prelude = emitClientResidueReaderPrelude(
+		input,
+		input.semanticGraph.components.map((component) => component.name),
+	);
+	return prelude.importedBindings.flatMap((moduleImport) => {
+		const name = tsrxExportMissingInBrowser(moduleImport, interfaces);
+		return name === null
+			? []
+			: [
+					tsrxExportNotInBrowserDiagnostic({
+						where: `The browser render of ${input.source.filename}`,
+						localName: moduleImport.localName,
+						name,
+						source: moduleImport.source,
+						passId: 'public-render-module',
+					}),
+				];
+	});
 }
