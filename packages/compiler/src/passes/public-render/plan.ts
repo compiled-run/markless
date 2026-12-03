@@ -23,6 +23,17 @@ import {
 import { collectKeyedRepeatRowMintDiagnostics } from './row-mint-diagnostics.ts';
 import { payloadRecordHosts } from '../row-mint.ts';
 import { selectPublicRenderRoot } from './template.ts';
+import { sharedDefinitionId } from '../semantic-graph/collect-shared.ts';
+
+// A module holding shared() definitions and no component is a state module, not a page that renders nothing.
+function definesOnlySharedState(graph: PublicRenderPlanInput['semanticGraph']): boolean {
+	return (
+		graph.components.length === 0 &&
+		graph.sharedDefinitions.some(
+			(definition) => definition.id === sharedDefinitionId(graph.moduleId, definition.exportedName),
+		)
+	);
+}
 
 // The compatibility plan now owns only fail-closed diagnostics and style
 // scopes. Render and resume facts are produced once by semantic-graph and
@@ -47,7 +58,12 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 	if (unsupportedBodyDiagnostics.length > 0) return emptyPlan(unsupportedBodyDiagnostics);
 
 	const selectedRoot = selectPublicRenderRoot(ast);
-	if (!selectedRoot) return emptyPlan(componentRootDiagnostics(ast, input.source.filename));
+	if (!selectedRoot)
+		return emptyPlan(
+			definesOnlySharedState(input.semanticGraph)
+				? []
+				: componentRootDiagnostics(ast, input.source.filename),
+		);
 
 	const repeatBindingConflictDiagnostics = collectRepeatBindingConflictDiagnostics({
 		root: ast,

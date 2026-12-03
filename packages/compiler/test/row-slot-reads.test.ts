@@ -62,6 +62,63 @@ test('a row slot reading a shared() member follows that member’s graph node', 
 	});
 });
 
+// The instance's name as a word inside a string is not a use of the instance.
+const sharedRowsShowing = (row: string) => `
+import { shared, state } from '@markless/core';
+${ITEMS}
+export const basket = shared(() => {
+	const held = state({ names: [] as string[] });
+	return held;
+});
+export function Page() @{
+	<ul>
+		@for (const item of ITEMS; key item.name) {
+			<li>${row}</li>
+		}
+	</ul>
+}
+`;
+
+test('a row slot whose string names the shared() local still follows its graph node', async () => {
+	const compiled = await compile(
+		sharedRowsShowing(
+			"<span>{basket.names.includes(item.name) ? 'In basket' : 'Not in basket'}</span>",
+		),
+	);
+	expect(compiled.protocolView.keyedRepeats?.[0]?.rowTemplate?.textSlots).toEqual([
+		expect.objectContaining({
+			reads: [{ graphNodeId: 'shared:src/RowSlots.tsrx#basket/state:held', path: ['names'] }],
+		}),
+	]);
+});
+
+test('a row slot reading the shared() local other than through a member ships no template', async () => {
+	const compiled = await compile(
+		sharedRowsShowing("<span>{basket['names'].includes(item.name) ? 'yes' : 'no'}</span>"),
+	);
+	expect(compiled.protocolView.keyedRepeats?.[0]?.rowTemplate).toBeUndefined();
+});
+
+test('a row attribute whose string names a whole-props parameter still follows the prop', async () => {
+	const compiled = await compile(`
+${ITEMS}
+function Shelf(shelf: { readonly picked: string }) @{
+	<ol>
+		@for (const item of ITEMS; key item.name) {
+			<li data-mark={shelf.picked === item.name ? 'on this shelf' : 'off shelf'}>{item.name}</li>
+		}
+	</ol>
+}
+export function Page() @{
+	<Shelf picked="maia" />
+}
+`);
+	const slot = compiled.protocolView.keyedRepeats?.[0]?.rowTemplate?.attributeSlots?.find(
+		(candidate) => candidate.name === 'data-mark',
+	);
+	expect(slot?.reads).toEqual([{ graphNodeId: expect.any(String), path: ['picked'] }]);
+});
+
 test('a same-module child seeds the shared() cell its row expression reads', async () => {
 	const compiled = await compile(SHARED_ROWS);
 	const ssr = compiled.publicRenderModule.ssrModuleSource;
