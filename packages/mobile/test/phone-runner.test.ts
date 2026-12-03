@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -32,7 +32,12 @@ import {
 	transitionChunk,
 	type Chunk,
 } from '../src/runner/store.ts';
-import { simctl, SimulatorStuck, simulatorAnswers } from '../src/harness/simctl.ts';
+import {
+	showOnScreenKeyboard,
+	simctl,
+	SimulatorStuck,
+	simulatorAnswers,
+} from '../src/harness/simctl.ts';
 
 const queued: Chunk = {
 	state: 'queued',
@@ -163,6 +168,31 @@ echo light
 		expect(await simulatorAnswers('U', 300)).toBe(false);
 		delete process.env.STUCK;
 		expect(await simulatorAnswers('U', 300)).toBe(true);
+	});
+});
+
+describe('the keyboard on a simulator', () => {
+	// Stand-in xcrun and defaults that record each call.
+	const bin = mkdtempSync(join(tmpdir(), 'markless-keyboard-'));
+	const calls = join(bin, 'calls');
+	for (const tool of ['xcrun', 'defaults']) {
+		writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> "${calls}"\n`);
+		chmodSync(join(bin, tool), 0o755);
+	}
+	const path = process.env.PATH;
+	beforeAll(() => {
+		process.env.PATH = `${bin}:${path}`;
+	});
+	afterAll(() => {
+		process.env.PATH = path;
+		rmSync(bin, { recursive: true, force: true });
+	});
+	it('shows on screen with a hardware keyboard connected or not', async () => {
+		await showOnScreenKeyboard('U');
+		expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual([
+			'defaults write com.apple.dt.Devices alwaysSimulateHardwareKeyboard -bool false',
+			'xcrun simctl spawn U defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false',
+		]);
 	});
 });
 
