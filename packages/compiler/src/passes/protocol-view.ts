@@ -151,8 +151,9 @@ export function createProtocolViewPayload(
 		keyedRepeats,
 		// Branch and boundary anchor pairs share one document-order stream, so
 		// re-indexing allocates over the emitted union in anchorOrder.
-		branches: supportedBranchRecords(input).filter(
-			(branch) => !rowFlippedBranchIds.has(branch.id),
+		branches: nestedEscalationsFirst(
+			input,
+			supportedBranchRecords(input).filter((branch) => !rowFlippedBranchIds.has(branch.id)),
 		),
 		asyncBoundaries: input.payloadArena.view.asyncBoundaries.map(
 			({ kind: _kind, anchorOrder: _order, armRecords, ...boundary }) => ({
@@ -364,6 +365,40 @@ function escalatingBranchIds(input: ProtocolViewPayloadInput): ReadonlySet<strin
 		},
 		renderData: input.renderData,
 	} as Parameters<typeof armEscalationCandidateSiteIds>[0]);
+}
+
+// A render hands each escalating branch the records in its range in list order, so a nested one is listed before the branch holding it.
+function nestedEscalationsFirst<Branch extends { readonly id: string; readonly escalates?: true }>(
+	input: ProtocolViewPayloadInput,
+	branches: ReadonlyArray<Branch>,
+): ReadonlyArray<Branch> {
+	const escalating = branches.filter((branch) => branch.escalates === true);
+	if (escalating.length < 2) return branches;
+	const { chunks, branches: sites } = renderDataOf(input);
+	const held = (branchSiteId: string) => {
+		const found = new Set<string>();
+		const pending = [...(sites.find((site) => site.branchSiteId === branchSiteId)?.armChunkIds ?? [])];
+		const seen = new Set<string>();
+		while (pending.length > 0) {
+			const id = pending.pop()!;
+			if (seen.has(id)) continue;
+			seen.add(id);
+			for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
+				if (slot.kind === 'branch') {
+					found.add(slot.branchSiteId);
+					pending.push(...slot.armTemplateIds);
+				} else if (slot.kind === 'async')
+					pending.push(...Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : [])));
+				else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
+				else if (slot.kind === 'child-component' && slot.projectionChunkId) pending.push(slot.projectionChunkId);
+			}
+		}
+		return escalating.filter((branch) => found.has(branch.id)).length;
+	};
+	const heldCount = new Map(escalating.map((branch) => [branch.id, held(branch.id)] as const));
+	const ordered = [...escalating].sort((left, right) => heldCount.get(left.id)! - heldCount.get(right.id)!);
+	let next = 0;
+	return branches.map((branch) => (branch.escalates === true ? ordered[next++]! : branch));
 }
 
 function supportedBranchRecords(input: ProtocolViewPayloadInput) {
