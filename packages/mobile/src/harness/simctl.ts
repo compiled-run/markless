@@ -23,6 +23,27 @@ export async function simctl(
 	}
 }
 
+/** The on-screen keyboard shows though DeviceHub attaches a hardware keyboard: off for its later connections, not minimised for one made. */
+export async function showOnScreenKeyboard(udid: string): Promise<void> {
+	await exec('defaults', [
+		'write',
+		'com.apple.dt.Devices',
+		'alwaysSimulateHardwareKeyboard',
+		'-bool',
+		'false',
+	]);
+	await simctl([
+		'spawn',
+		udid,
+		'defaults',
+		'write',
+		'com.apple.keyboard.preferences',
+		'AutomaticMinimizationEnabled',
+		'-bool',
+		'false',
+	]);
+}
+
 /** Whether the simulator reads Booted and answers a read of its appearance in time: a stuck one reads Booted and never answers. */
 export async function simulatorAnswers(
 	udid: string,

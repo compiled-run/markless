@@ -8,7 +8,7 @@ import { buildAndroidShell, compilesAhead, emulatorAnswers, installProofApk } fr
 import { iosHostTests, androidHostTests, describeHostTests } from '../harness/host-tests.ts';
 import { exec } from '../harness/exec.ts';
 import { buildIosShell, installProofApp } from '../harness/ios.ts';
-import { simctl, SimulatorStuck } from '../harness/simctl.ts';
+import { showOnScreenKeyboard, simctl, SimulatorStuck } from '../harness/simctl.ts';
 import { runFlow } from '../harness/maestro.ts';
 import type { ProofPlatform } from '../harness/proof-app.ts';
 import { hostCountsReader, speedVerdict } from '../harness/speed-budget.ts';
@@ -91,6 +91,7 @@ try {
 			console.log(describeHostTests(outcome));
 			if (!outcome.passed) hostFailure = describeHostTests(outcome);
 		}
+		await showOnScreenKeyboard(device);
 		const simulator = { udid: device, name: device, bootedHere: false };
 		install = (rung, dir) =>
 			installProofApp(
