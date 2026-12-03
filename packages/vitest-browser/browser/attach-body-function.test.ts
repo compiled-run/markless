@@ -18,6 +18,12 @@ async function expectStamped(container: ParentNode) {
 	await expect
 		.poll(() => requireElement(container, 'p[data-factory]').getAttribute('data-tint'))
 		.toBe('deep-teal');
+	await expect
+		.poll(() => requireElement(container, 'p[data-bare-factory]').getAttribute('data-ready'))
+		.toBe('teal');
+	await expect
+		.poll(() => requireElement(container, 'p[data-module-factory]').getAttribute('data-armed'))
+		.toBe('yes');
 }
 
 test('CSR: attach runs functions declared in the component body', async () => {
@@ -30,7 +36,7 @@ test('SSR resume: attach runs functions declared in the component body', async (
 	const container = screen.container;
 	expect(requireElement(container, 'p[data-named]').getAttribute('data-mood')).toBe(null);
 
-	for (const selector of ['p[data-named]', 'p[data-factory]']) requireElement(container, selector).click();
+	for (const selector of ['p[data-named]', 'p[data-factory]', 'p[data-bare-factory]', 'p[data-module-factory]']) requireElement(container, selector).click();
 
 	await expectStamped(container);
 });

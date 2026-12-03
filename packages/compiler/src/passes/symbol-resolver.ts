@@ -277,6 +277,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			),
 			order,
 			...(authored?.carriesBodyFunctions ? { carriesBodyFunctions: true as const } : {}),
+			...(authored?.callsFactory ? { callsFactory: true as const } : {}),
 			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets),
 		});
 	});

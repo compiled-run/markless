@@ -206,7 +206,10 @@ one, carries that function's definition into its symbol, as a handler does
 factory called with arguments, or a body function such a behavior calls, that
 reads the graph itself is still refused with
 `MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`: pass the value as an argument
-instead. Validated by `packages/compiler/test/attach-body-function.test.ts` and
+instead. A function declared in a `@catch (error, reset)` arm and named by a
+behavior keeps its `reset`, as an inline one does; a factory there that uses
+`reset` is refused. Any factory call, `attach={setup()}` with no arguments
+included, runs the factory to get the behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
 

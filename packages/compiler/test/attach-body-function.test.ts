@@ -97,6 +97,51 @@ export default function Place() @{
 	]);
 });
 
+test('a function declared in a @catch arm and passed to attach binds the arm\'s reset', async () => {
+	const result = await compileTsrxModule({
+		filename: '/workspace/app/pages/[place].tsrx',
+		source: `
+import { computed } from '@markless/core';
+export default function Place() @{
+	const balance = computed(async () => { await null; throw new Error('down'); });
+	<div>
+		@try {
+			<output>{balance}</output>
+		} @catch (error, reset) {
+			const retryLater = () => { const timer = setTimeout(reset, 1000); return () => clearTimeout(timer); };
+			<p attach={retryLater} onVisible={() => {}}>{error.message}</p>
+		}
+	</div>
+}`,
+		symbols: [],
+	});
+
+	expect(result.captureAnalysis.diagnostics).toEqual([]);
+	expect(result.semanticGraph.behaviors.map((behavior) => behavior.catchResets)).toEqual([
+		[{ name: 'reset', boundaryId: 'boundary:0' }],
+	]);
+	const behavior = result.symbolModules.modules.find((module) => module.kind === 'behavior');
+	expect(behavior?.source).toContain('@markless/web/fns/catch-reset');
+});
+
+test('a factory declared in a @catch arm that uses reset is refused, since only a lowered span binds it', async () => {
+	const { captureCodes } = await compile(`
+import { computed } from '@markless/core';
+export default function Place() @{
+	const balance = computed(async () => { await null; throw new Error('down'); });
+	<div>
+		@try {
+			<output>{balance}</output>
+		} @catch (error, reset) {
+			const later = (ms: number) => () => { const timer = setTimeout(reset, ms); return () => clearTimeout(timer); };
+			<p attach={later(1000)} onVisible={() => {}}>{error.message}</p>
+		}
+	</div>
+}`);
+
+	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
+});
+
 test('a body function that holds a DOM node is still refused when an attach behavior calls it', async () => {
 	const { captureCodes } = await compile(`
 export default function Place() @{
