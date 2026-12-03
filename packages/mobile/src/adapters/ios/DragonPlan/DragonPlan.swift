@@ -49,7 +49,7 @@ public enum DragonPlan {
 	public static func runtimeImagePaint(
 		fit: String, position: [(percent: Bool, value: Double)], content: [Double], width: Double, height: Double, zoom: Double
 	) throws -> [Double] {
-		let axis = { (p: (percent: Bool, value: Double)) throws -> any U_LengthCalc_Percent_Px in
+		let axis = { (p: (percent: Bool, value: Double)) throws -> U_LengthCalc_Percent_Px in
 			p.percent ? Percent(JsString("percent"), p.value) : try environment_lengthPx(Px(JsString("px"), p.value), zoom)
 		}
 		let w = try units_fromCssPx(units_zoomCssPx(width, zoom))
