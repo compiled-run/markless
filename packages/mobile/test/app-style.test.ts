@@ -290,6 +290,51 @@ test("a phone's app style is an index with the pools and one file per route, eac
 		{ pattern: '/basil', file: 'app/styles/1.json' },
 	]);
 	expect([ios.writes, ios.nodes, index.fonts]).toEqual([style.targets.ios!.writes, style.targets.ios!.nodes, style.fonts]);
-	expect([read('app/styles/0.json'), read('app/styles/1.json')]).toEqual(style.targets.ios!.routes);
+	// The build adds the entries a phone reads for clipping; neither page clips.
+	expect([read('app/styles/0.json'), read('app/styles/1.json')]).toEqual(
+		style.targets.ios!.routes.map((route) => ({ ...route, clipping: [] })),
+	);
 	expect(() => nativeAppStyleFiles(style, 'android', 'app/style.json', 'app/styles')).toThrow('the app style has no android target');
+});
+
+test("a route's interaction states ship in their own file, each at its byte offset, and each level keeps its count", () => {
+	const shelf = page('Shelf', 1);
+	const ios = shelf.targets.ios!;
+	const state = (r: number) => ({ ...ios.assignments[0]!, canvas: { r, g: 0, b: 0, alpha: 255 } });
+	const pressed: DragonStyleExport = {
+		...shelf,
+		targets: { ios: { ...ios, interaction: { levels: [{ tables: [], addresses: ['h0'], matches: [[], []], states: [state(1), state(200)] }] } } },
+	} as unknown as DragonStyleExport;
+	const style = nativeAppStyle([{ pattern: '/', exported: pressed }]);
+	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles'));
+	expect([...files.keys()]).toEqual(['app/style.json', 'app/styles/0.json', 'app/styles/0.states.json']);
+	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as {
+		interaction: { levels: Array<{ states: unknown }>; states: { file: string; offsets: number[] } };
+	};
+	const inline = style.targets.ios!.routes[0]!.interaction!.levels[0]!.states;
+	expect(route.interaction.levels[0]!.states).toBe(2);
+	expect(route.interaction.states.file).toBe('app/styles/0.states.json');
+	const bytes = files.get('app/styles/0.states.json')!;
+	const { offsets } = route.interaction.states;
+	expect(offsets).toHaveLength(3);
+	expect(offsets.at(-1)).toBe(bytes.length);
+	for (const [k, want] of inline.entries())
+		expect(JSON.parse(new TextDecoder().decode(bytes.subarray(offsets[k], offsets[k + 1])))).toEqual(want);
+});
+
+test("a route names the entries holding a box with a padding-box clip, counting its states after its assignments", () => {
+	const shelf = page('Shelf', 1);
+	const ios = shelf.targets.ios!;
+	const assignment = ios.assignments[0]!;
+	const clipped = {
+		...assignment,
+		nodes: assignment.nodes.map((node) => ({ ...node, writes: [...node.writes, { kind: 'padding-box-clip', key: 'clip' }] })),
+	};
+	const pressed = {
+		...shelf,
+		targets: { ios: { ...ios, interaction: { levels: [{ tables: [], addresses: ['h0'], matches: [[], []], states: [assignment, clipped] }] } } },
+	} as unknown as DragonStyleExport;
+	const files = new Map(nativeAppStyleFiles(nativeAppStyle([{ pattern: '/', exported: pressed }]), 'ios', 'app/style.json', 'app/styles'));
+	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as { clipping: number[] };
+	expect(route.clipping).toEqual([2]);
 });

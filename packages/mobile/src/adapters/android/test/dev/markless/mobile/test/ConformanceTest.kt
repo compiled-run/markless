@@ -463,6 +463,51 @@ private fun pressedStyles(text: String, refusesStyle: (String, String, String) -
 	refusesStyle("a group field it does not know", pressed { it.replace("\"after\": \"h0\",", "\"after\": \"h0\", \"stable\": [],") }, "stable")
 }
 
+// A route whose interaction states sit in their own file, as the build ships it: each state is read when its entry is first
+// read, and every entry is the one the inline route gives.
+private fun statesApart(fixtures: File) {
+	val bytes = File(fixtures, "s49-pressed-focused.native-app-style.json").readBytes()
+	val root = Json.parse(bytes).obj("app style")
+	val target = root.getValue("targets").obj("targets").getValue("android").obj("android")
+	val files = HashMap<String, ByteArray>()
+	val routes = target.getValue("routes").arr("routes").mapIndexed { k, r ->
+		val route = LinkedHashMap(r.obj("route"))
+		route["interaction"]?.obj("interaction")?.let { interaction ->
+			val out = java.io.ByteArrayOutputStream()
+			val offsets = arrayListOf(0)
+			val levels = interaction.getValue("levels").arr("levels").map { l ->
+				val level = LinkedHashMap(l.obj("level"))
+				val states = level.getValue("states").arr("states")
+				for (state in states) out.write(state.text().toByteArray()).also { offsets += out.size() }
+				level["states"] = Json.Num(states.size.toDouble())
+				Json.Obj(level)
+			}
+			files["styles/$k.states.json"] = out.toByteArray()
+			route["interaction"] = Json.Obj(linkedMapOf("levels" to Json.Arr(levels), "states" to Json.Obj(linkedMapOf("file" to Json.Str("styles/$k.states.json"), "offsets" to Json.Arr(offsets.map { Json.Num(it.toDouble()) })))))
+		}
+		route["clipping"] = Json.Arr(emptyList())
+		files["styles/$k.json"] = Json.Obj(route).text().toByteArray()
+		Json.Obj(linkedMapOf("pattern" to route.getValue("pattern"), "file" to Json.Str("styles/$k.json")))
+	}
+	val index = Json.Obj(LinkedHashMap(root).also { it["targets"] = Json.Obj(linkedMapOf("android" to Json.Obj(LinkedHashMap(target).also { t -> t["routes"] = Json.Arr(routes) }))) }).text().toByteArray()
+	check("the fixture has a route with its states apart", files.keys.any { it.endsWith(".states.json") }) { "${files.keys}" }
+	val app = runCatching { StyleExport.openApp(index) { files.getValue(it) } }
+	check("opens an app style whose states sit in their own file", app.isSuccess) { app.exceptionOrNull().toString() }
+	val whole = StyleExport.decodeApp(bytes)
+	for (pattern in app.getOrNull()?.patterns ?: emptySet()) {
+		val opened = runCatching { app.getOrNull()!!.route(pattern)!! }
+		check("$pattern: decodes with its states apart", opened.isSuccess) { opened.exceptionOrNull().toString() }
+		val got = opened.getOrNull() ?: continue
+		val want = whole.getValue(pattern)
+		check("$pattern: the same entries, read last to first, as the inline route's", got.assignments.size == want.assignments.size && got.assignments.indices.reversed().all { got.assignments[it] == want.assignments[it] }) { "${got.assignments.size} of ${want.assignments.size}" }
+		check("$pattern: the same interaction levels", got.interaction == want.interaction) { "" }
+	}
+	val (file, states) = files.entries.first { it.key.endsWith(".states.json") }
+	val short = HashMap(files).also { it[file] = states + " ".toByteArray() }
+	val refused = runCatching { StyleExport.openApp(index) { short.getValue(it) }.let { a -> a.patterns.forEach { p -> a.route(p) } } }
+	check("refuses states whose offsets do not split their file", refused.exceptionOrNull()?.message?.contains("the offsets do not split its file") == true) { refused.exceptionOrNull().toString() }
+}
+
 // Factored states (dragon.native-style-export/2): Dragon's groups fixture, whose page, state:a, state:b and branch-site:0 tables
 // the host combines. Every entry (each combination, then its interaction states) must be what Dragon's reference composes
 // (state-groups.expected.json, from packages/mobile/src/harness/state-groups-fixture.ts): values, root paint, nodes, plan, names.
@@ -1545,6 +1590,7 @@ fun main(args: Array<String>) {
 	appStyle(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	appCanvas(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	dashedBorders(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	statesApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups", 16)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups-stacked", 16)
 	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
