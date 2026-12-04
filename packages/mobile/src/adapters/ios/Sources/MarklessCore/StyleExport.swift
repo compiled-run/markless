@@ -413,6 +413,36 @@ public struct SheetStyle: Sendable {
 /// One entry of an export: its states' values, its nodes and its root paint.
 public typealias StyleAssignment = (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?)
 
+/// The assignment each set of state values starts a page in, kept: finding it reads every assignment (thousands when factored).
+final class StartEntries: @unchecked Sendable {
+	/// A state value as `===` compares it; an array or an object, compared by identity, is never kept.
+	private enum Key: Hashable {
+		case number(UInt64), string([UInt16]), bool(Bool), null
+
+		init?(_ value: NativeValue) {
+			switch value {
+			case let .number(n): self = .number(n.bitPattern)
+			case let .string(s): self = .string(Array(s.utf16))
+			case let .bool(b): self = .bool(b)
+			case .null: self = .null
+			case .array, .object: return nil
+			}
+		}
+	}
+
+	private let lock = NSLock()
+	private var found: [[Key]: Int] = [:]
+
+	func entry(for values: [NativeValue], _ search: () -> Int?) -> Int? {
+		let keys = values.compactMap(Key.init)
+		guard keys.count == values.count else { return search() }
+		if let known = lock.withLock({ found[keys] }) { return known }
+		guard let start = search() else { return nil }
+		lock.withLock { found[keys] = start }
+		return start
+	}
+}
+
 /// Dragon's layout callbacks for one `laidOut`, released when it returns: they may hold its caller.
 final class LayoutCalls: @unchecked Sendable {
 	private var layout: ((String) -> String)?
@@ -500,6 +530,7 @@ public struct StyleExport: Sendable {
 	public private(set) var assignments: LazyList<StyleAssignment>
 	/// `next[a][s][v]`: the assignment reached from `a` by setting state `s` to its `v`-th value; -1 when unreachable.
 	public let next: [[[Int]]]
+	let starts = StartEntries()
 	/// Why Dragon does not call this target shipping output yet; nil when it is `ready`.
 	public let notReady: String?
 	/// Only for a sheet with `@media`: its bands, selected by the state `@env#band`.

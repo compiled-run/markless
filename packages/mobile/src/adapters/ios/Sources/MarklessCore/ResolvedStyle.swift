@@ -323,7 +323,7 @@ extension StyleExport {
 			return zip(self.states, current).allSatisfy { state, value in values[state.key].map { $0.strictlyEquals(value) } ?? false }
 		}
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
-		guard let start = matches(initial) ? initial : next.indices.first(where: matches) else {
+		guard let start = starts.entry(for: current, { matches(initial) ? initial : next.indices.first(where: matches) }) else {
 			throw styleError("no assignment of the style export matches the cells' values \(current.map(\.jsonText))")
 		}
 		return (stateCells, start)

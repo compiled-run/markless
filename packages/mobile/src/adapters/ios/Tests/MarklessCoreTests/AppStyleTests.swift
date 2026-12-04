@@ -52,6 +52,32 @@ private func settings() throws -> (StyleExport, NativeViewPayload) {
 	#expect(moved.start != (try style.resolve(for: page, initialTexts: try runtime.texts(), value: runtime.value(of:))).start)
 }
 
+@Test func theStartEntryIsSearchedOncePerSetOfValues() throws {
+	var (style, page) = try settings()
+	let runtime = NativeRuntime(payload: page)
+	let values = (0..<style.assignments.count).map { style.assignments[$0].values }
+	let reads = Counter()
+	style.groupedValues = { reads.add(); return values[$0] }
+	let on = { (cell: String) throws -> NativeValue in cell == "state:on" ? .bool(true) : try runtime.value(of: cell) }
+	let off = try style.startEntry(for: page, value: runtime.value(of:))
+	let moved = try style.startEntry(for: page, value: on)
+	#expect(off != moved)
+	let searched = reads.count
+	#expect(try style.startEntry(for: page, value: runtime.value(of:)) == off)
+	#expect(try style.startEntry(for: page, value: on) == moved)
+	#expect(reads.count == searched)
+	#expect(try style.startEntry(for: page, value: runtime.value(of:), dark: true) != off)
+	#expect(reads.count > searched)
+	#expect(try style.resolve(for: page, initialTexts: try runtime.texts(), value: on).start == moved)
+}
+
+private final class Counter: @unchecked Sendable {
+	private let lock = NSLock()
+	private var reads = 0
+	func add() { lock.withLock { reads += 1 } }
+	var count: Int { lock.withLock { reads } }
+}
+
 @Test func aUiAttributeFollowsItsCell() throws {
 	let (style, page) = try settings()
 	let runtime = NativeRuntime(payload: page)
