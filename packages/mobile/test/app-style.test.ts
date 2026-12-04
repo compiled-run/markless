@@ -4,6 +4,7 @@ import {
 	nativeAppStyle,
 	nativeAppStyleFiles,
 	nativeAppStyleSize,
+	productByArithmetic,
 	readDragonStyleExport,
 	type DragonStyleExport,
 	type NativeAppStyle,
@@ -320,6 +321,25 @@ test("a route's interaction states ship in their own file, each at its byte offs
 	expect(offsets.at(-1)).toBe(bytes.length);
 	for (const [k, want] of inline.entries())
 		expect(JSON.parse(new TextDecoder().decode(bytes.subarray(offsets[k], offsets[k + 1])))).toEqual(want);
+});
+
+test("a factored page's product is written as arithmetic, and one whose transitions are not arithmetic is kept", () => {
+	const fixture = JSON.parse(
+		readFileSync(new URL('../src/adapters/ios/Tests/MarklessCoreTests/Fixtures/state-groups.native-style.json', import.meta.url), 'utf8'),
+	) as { targets: { ios: NativeAppStyle['targets'][string]['routes'][number] & { product: Record<string, unknown> } } };
+	const route = fixture.targets.ios;
+	const written = productByArithmetic(route) as unknown as { product: Record<string, unknown> };
+	expect(written).not.toBe(route);
+	expect(Object.keys(written.product)).not.toContain('next');
+	expect(Object.keys(written.product)).not.toContain('assignments');
+	const tables = written.product['tables'] as Array<{ states: number[]; entries: number[] }>;
+	expect(tables).toHaveLength((route.groups?.length ?? 0) + 1);
+	const radix = (route.product['states'] as Array<{ domain: unknown[] }>).map((state) => state.domain.length);
+	for (const table of tables) expect(table.entries).toHaveLength(table.states.reduce((n, s) => n * radix[s]!, 1));
+	const next = structuredClone(route.product['next']) as number[][][];
+	next[0]![0]![0] = next[0]![0]![0] === 0 ? 1 : 0;
+	const odd = { ...route, product: { ...route.product, next } } as typeof route;
+	expect(productByArithmetic(odd)).toBe(odd);
 });
 
 test("a route names the entries holding a box with a padding-box clip, counting its states after its assignments", () => {

@@ -1159,12 +1159,20 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val o = v.obj("$at.states[$n]")
 				StyleState(o.field("key", "$at.states[$n]").str("key"), o.field("domain", "$at.states[$n]").arr("domain").map { scalar(it, "$at.states[$n].domain[]") })
 			}
-			val tupleWhat = "$at.assignments[]"
-			val tupleEntryWhat = "$at.assignments[][]"
-			val tuples = product.field("assignments", at).arr("$at.assignments").map { a -> a.arr(tupleWhat).map { it.num(tupleEntryWhat).toInt() } }
-			if (tuples.any { it.size != tablesJson.size || it.withIndex().any { (k, e) -> e !in entries[k].indices } }) throw MarklessDecodeError("$at.assignments: a combination names an entry its table does not have")
+			val tuples: List<List<Int>>
+			val next: List<List<List<Int>>>
+			if (product["tables"] != null) {
+				val arithmetic = ProductArithmetic.read(product.getValue("tables"), states.map { it.domain.size }, entries.map { it.size }, at)
+				tuples = arithmetic.tuples
+				next = arithmetic.next
+			} else {
+				val tupleWhat = "$at.assignments[]"
+				val tupleEntryWhat = "$at.assignments[][]"
+				tuples = product.field("assignments", at).arr("$at.assignments").map { a -> a.arr(tupleWhat).map { it.num(tupleEntryWhat).toInt() } }
+				if (tuples.any { it.size != tablesJson.size || it.withIndex().any { (k, e) -> e !in entries[k].indices } }) throw MarklessDecodeError("$at.assignments: a combination names an entry its table does not have")
+				next = productNext(product.field("next", at).arr("$at.next"), states.map { it.domain.size }, tuples.size, at)
+			}
 			val initial = product.field("initial", at).num("$at.initial").toInt()
-			val next = productNext(product.field("next", at).arr("$at.next"), states.map { it.domain.size }, tuples.size, at)
 			if (initial !in tuples.indices) throw MarklessDecodeError("$at: its initial combination or next table names no combination")
 			val rootPaint = product.field("rootPaint", at).num("$at.rootPaint").toInt()
 			// Each distinct interaction level once (`pool`), and per combination the one it runs (`levels`).

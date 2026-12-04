@@ -508,6 +508,31 @@ private fun statesApart(fixtures: File) {
 	check("refuses states whose offsets do not split their file", refused.exceptionOrNull()?.message?.contains("the offsets do not split its file") == true) { refused.exceptionOrNull().toString() }
 }
 
+// The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
+// transition and plan entry is the one the stored tables give, the combinations renumbered as mixed-radix numbers.
+private fun productArithmetic(fixtures: File) {
+	val tables = StyleExport.decode(File(fixtures, "state-groups.native-style.json").readBytes())
+	val decoded = runCatching { StyleExport.decode(File(fixtures, "state-groups-arithmetic.native-style.json").readBytes()) }
+	check("decodes a product written as arithmetic", decoded.isSuccess) { decoded.exceptionOrNull().toString() }
+	val got = decoded.getOrNull() ?: return
+	check("as many combinations and entries as the stored tables", got.next.size == tables.next.size && got.assignments.size == tables.assignments.size) { "${got.next.size} ${got.assignments.size}" }
+	val key = { e: StyleExport, a: Int -> e.values(a).entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" } }
+	val old = tables.next.indices.associateBy { key(tables, it) }
+	val map = got.next.indices.map { n -> old[key(got, n)] ?: -1 }
+	check("every combination is one of the stored tables'", map.none { it < 0 } && map.toSet().size == map.size) { "$map" }
+	if (map.any { it < 0 }) return
+	val wrong = got.next.indices.firstOrNull { n ->
+		val a = map[n]
+		got.assignments[n] != tables.assignments[a] || got.planNames[n] != tables.planNames[a] || got.plan!!.of(listOf(n)) != tables.plan!!.of(listOf(a)) ||
+			got.next[n].withIndex().any { (s, column) -> column.map { map[it] } != tables.next[a][s] }
+	}
+	check("each combination's entry, plan entries, names and transitions are the stored tables'", wrong == null) { "combination $wrong" }
+	check("the initial combination is the stored initial", map[got.initial] == tables.initial) { "${got.initial}" }
+	val broken = File(fixtures, "state-groups-arithmetic.native-style.json").readText().replaceFirst("\"entries\":[", "\"entries\":[99,")
+	val refused = runCatching { StyleExport.decode(broken.toByteArray()) }.exceptionOrNull()?.message
+	check("refuses a table lookup of the wrong size", refused?.contains("entries for its states'") == true) { "error was: $refused" }
+}
+
 // Factored states (dragon.native-style-export/2): Dragon's groups fixture, whose page, state:a, state:b and branch-site:0 tables
 // the host combines. Every entry (each combination, then its interaction states) must be what Dragon's reference composes
 // (state-groups.expected.json, from packages/mobile/src/harness/state-groups-fixture.ts): values, root paint, nodes, plan, names.
@@ -1591,6 +1616,7 @@ fun main(args: Array<String>) {
 	appCanvas(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	dashedBorders(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	statesApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	productArithmetic(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups", 16)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups-stacked", 16)
 	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))

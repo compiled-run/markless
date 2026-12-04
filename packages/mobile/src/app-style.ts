@@ -407,11 +407,91 @@ export function nativeAppStyleFiles(
 	return [
 		[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
 		...files.flatMap(([file, listed, statesFile]): Array<[string, Uint8Array]> => {
-			const route = withClippingEntries(listed, target);
+			const route = productByArithmetic(withClippingEntries(listed, target));
 			const split = routeStatesApart(route, statesFile);
 			return split ? [[file, encode(split.route)], [statesFile, split.states]] : [[file, encode(route)]];
 		}),
 	];
+}
+
+type Product = {
+	readonly states: ReadonlyArray<{ readonly key: string; readonly domain: ReadonlyArray<Json> }>;
+	readonly initial: number;
+	readonly assignments: ReadonlyArray<ReadonlyArray<number>>;
+	readonly next: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
+	readonly rootPaint: number;
+	readonly interaction?: { readonly levels: ReadonlyArray<number>; readonly [field: string]: Json };
+	readonly [field: string]: Json;
+};
+
+/**
+ * A factored page's product written as arithmetic, when it is: its combinations are every combination of its states' values,
+ * numbered as a mixed-radix number (the first state's value the most significant digit), so the combination a state change
+ * reaches is computed; and each table's entry is looked up from the values of the states it depends on (`tables[k].states`,
+ * then `entries` by those values as a mixed-radix number). `assignments` and `next` are left out and every list by
+ * combination is renumbered. A product that is not arithmetic, or that carries animator tables naming its combinations, is
+ * returned as it is.
+ */
+export function productByArithmetic(route: NativeAppStyleRoute): NativeAppStyleRoute {
+	const product = (route as unknown as { readonly product?: Product }).product;
+	if (route.groups === undefined || product === undefined || 'anim' in route) return route;
+	const { states, assignments: tuples, next } = product;
+	const radix = states.map((state) => state.domain.length);
+	const count = radix.reduce((n, r) => n * r, 1);
+	if (tuples.length !== count || next.length !== count) return route;
+	const stride = radix.map((_, s) => radix.slice(s + 1).reduce((n, r) => n * r, 1));
+	const tables = [route, ...route.groups];
+	const owned = route.groups.map((group) => group['groupStates'] as ReadonlyArray<string>);
+	const text = (value: Json) => JSON.stringify(value);
+	const digitsOf = (a: number): number[] => {
+		const tuple = tuples[a]!;
+		const values: Record<string, Json> = { ...(tables[0]!.assignments[tuple[0]!]!.values as Record<string, Json>) };
+		owned.forEach((keys, g) => {
+			const own = tables[g + 1]!.assignments[tuple[g + 1]!]!.values as Record<string, Json>;
+			for (const key of keys) if (key in own) values[key] = own[key]!;
+		});
+		return states.map((state) => state.domain.findIndex((value) => text(value) === text(values[state.key]!)));
+	};
+	const numbered = tuples.map((_, a) => {
+		const digits = digitsOf(a);
+		return digits.some((d) => d < 0) ? -1 : digits.reduce((n, d, s) => n + d * stride[s]!, 0);
+	});
+	if (new Set(numbered).size !== count || numbered.includes(-1)) return route;
+	// Every transition sets one state's value and keeps the others.
+	for (let a = 0; a < count; a++)
+		for (let s = 0; s < states.length; s++)
+			for (let v = 0; v < radix[s]!; v++) {
+				const reached = next[a]![s]![v]!;
+				const digit = Math.floor(numbered[a]! / stride[s]!) % radix[s]!;
+				if (reached < 0 || numbered[reached] !== numbered[a]! + (v - digit) * stride[s]!) return route;
+			}
+	const old = Array.from<number>({ length: count });
+	numbered.forEach((n, a) => (old[n] = a));
+	// Each table's entry depends on the states whose change ever changes it, and on nothing else.
+	const lookups = tables.map((_, k) => {
+		const keys = states.flatMap((_, s) => (tuples.some((tuple, a) => next[a]![s]!.some((b) => tuples[b]![k] !== tuple[k])) ? [s] : []));
+		const keyRadix = keys.map((s) => radix[s]!);
+		const size = keyRadix.reduce((n, r) => n * r, 1);
+		const entries = Array.from({ length: size }, () => -1);
+		for (let n = 0; n < count; n++) {
+			const key = keys.reduce((m, s, i) => m * keyRadix[i]! + (Math.floor(n / stride[s]!) % radix[s]!), 0);
+			const entry = tuples[old[n]!]![k]!;
+			if (entries[key] !== -1 && entries[key] !== entry) return undefined;
+			entries[key] = entry;
+		}
+		return { states: keys, entries };
+	});
+	if (lookups.some((lookup) => lookup === undefined)) return route;
+	const { assignments: _assignments, next: _next, ...kept } = product;
+	return {
+		...route,
+		product: {
+			...kept,
+			initial: numbered[product.initial]!,
+			tables: lookups,
+			...(product.interaction ? { interaction: { ...product.interaction, levels: old.map((a) => product.interaction!.levels[a]!) } } : {}),
+		},
+	} as unknown as NativeAppStyleRoute;
 }
 
 /**
