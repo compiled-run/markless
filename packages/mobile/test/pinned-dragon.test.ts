@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { ensurePinnedDragon, pinnedDragonDir, prepareDragonDir, WORKTREE_LOCK } from '../src/style-export.ts';
+import { ensurePinnedDragon, pinnedDragonDir, prepareDragonDir, WORKTREE_LOCK, WORKTREE_LOCK_STALE_MS } from '../src/style-export.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'pinned-dragon-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -69,7 +69,7 @@ describe('the runner keeps its own Dragon checkout at the pin', () => {
 	test("a caller waits while another holds the clone's worktree lock, so two never run git worktree at once", async () => {
 		const lock = join(clone, '.git', WORKTREE_LOCK);
 		mkdirSync(lock);
-		writeFileSync(join(lock, 'pid'), String(process.pid));
+		writeFileSync(join(lock, 'token'), 'another process');
 		const before = worktrees().length;
 		let done = false;
 		const made = ensurePinnedDragon(first, clone).then((dir) => {
@@ -84,13 +84,15 @@ describe('the runner keeps its own Dragon checkout at the pin', () => {
 		expect(existsSync(lock)).toBe(false);
 	});
 
-	test('a lock whose owner is gone is taken over', async () => {
+	test('a lock held past the stale age is taken over, and a fresh one is not', async () => {
 		const lock = join(clone, '.git', WORKTREE_LOCK);
-		const gone = execFileSync('node', ['-p', 'process.pid'], { encoding: 'utf8' }).trim();
 		mkdirSync(lock);
-		writeFileSync(join(lock, 'pid'), gone);
+		writeFileSync(join(lock, 'token'), 'a process that died holding it');
+		const old = (Date.now() - WORKTREE_LOCK_STALE_MS - 60_000) / 1000;
+		utimesSync(lock, old, old);
 		expect(await ensurePinnedDragon(first, clone)).toBe(pinnedDragonDir(first));
 		expect(existsSync(lock)).toBe(false);
+		expect(readdirSync(join(clone, '.git')).filter((name) => name.startsWith(WORKTREE_LOCK))).toEqual([]);
 	});
 
 	test('a commit the clone lacks is fetched from its origin', async () => {
