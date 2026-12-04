@@ -115,6 +115,25 @@ export default function Place() @{
 	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 });
 
+test('a behavior calling a body helper that is reassigned does not carry the helper\'s initializer', async () => {
+	for (const helper of [
+		"let color = () => 'red';",
+		"function color() { return 'red'; }",
+		"var color = function () { return 'red'; };",
+	]) {
+		const { behaviors, captureCodes } = await compile(`
+export default function Place() @{
+	${helper}
+	color = () => 'blue';
+	function paint(host: HTMLElement) { host.style.color = color(); }
+	<h6 attach={paint} onVisible={() => {}}>h</h6>
+}`);
+
+		expect(captureCodes, helper).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
+		expect(behaviors.some((source) => source.includes("'red'")), helper).toBe(false);
+	}
+});
+
 test('a body factory whose helper reads state is refused with what to write instead', async () => {
 	const result = await compileTsrxModule({
 		filename: '/workspace/app/pages/[place].tsrx',
