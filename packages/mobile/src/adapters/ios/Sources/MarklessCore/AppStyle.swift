@@ -14,6 +14,7 @@ public final class AppStyle {
 	/// The route's styles; nil when the app style has none for it.
 	public func route(_ pattern: String) throws -> StyleExport? {
 		if let style = decoded[pattern] { return style }
+		WorkCounts.shared.count(.styleFiles)
 		let style = try decode(pattern)
 		decoded[pattern] = style
 		return style

@@ -911,7 +911,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				if (schema != STYLE_EXPORT_SCHEMA_GROUPS) throw MarklessDecodeError("$target has groups, which only a $STYLE_EXPORT_SCHEMA_GROUPS export has")
 				return grouped(t, target, dpr, width, height, undecided) { v, what -> node(v, what) { w, at -> writes(w, at) } }.copy(systemFaces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap())
 			}
-			val style = withPlan(program(t, target, dpr, width, height, undecided) { v, what -> node(v, what) { w, at -> writes(w, at) } }.copy(systemFaces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap()), t, target)
+			val style = withPlan(program(t, target, dpr, width, height, undecided, nodeOf = { v, what -> node(v, what) { w, at -> writes(w, at) } }).copy(systemFaces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap()), t, target)
 			val slots = root["slots"]?.let { exportSlots(it) } ?: return style
 			if (slots.isNotEmpty() && style.plan == null) throw MarklessDecodeError("style export has slots but $target has no layout plan to apply them")
 			return style.copy(slots = slots)
@@ -961,7 +961,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		}
 
 		/** One target's states, assignments and next table; [nodeOf] reads an assignment's node entry. */
-		private fun program(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode): StyleExport {
+		private fun program(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode, read: ((String) -> ByteArray)? = null): StyleExport {
 			val states = t.field("states", target).arr("states").mapIndexed { n, v ->
 				val o = v.obj("states[$n]")
 				StyleState(o.field("key", "states[$n]").str("key"), o.field("domain", "states[$n]").arr("domain").map { scalar(it, "states[$n].domain[]") })
@@ -981,16 +981,36 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			if (initial !in assignments.indices) throw MarklessDecodeError("style export initial $initial names no assignment")
 			if (next.size != assignments.size || next.any { r -> r.size != states.size || r.withIndex().any { (si, c) -> c.size != states[si].domain.size || c.any { it != -1 && it !in assignments.indices } } }) throw MarklessDecodeError("style export next table does not match its assignments and states")
 			// Each assignment's interaction states are entries after the assignments, in level then state order, as the plan's are.
+			// States in their own file (`interaction.states`): each read and decoded when its entry is first read.
+			val later = ArrayList<IntRange>()
+			var stateBytes: ByteArray? = null
+			var offsetCount = 0
 			val interaction = t["interaction"]?.let { v ->
-				val levels = v.obj("$target.interaction").also { it.only(setOf("levels"), "$target.interaction") }.field("levels", target).arr("$target.interaction.levels")
+				val io = v.obj("$target.interaction").also { it.only(setOf("levels", "states"), "$target.interaction") }
+				val offsets = io["states"]?.let { s ->
+					val so = s.obj("$target.interaction.states")
+					so.only(setOf("file", "offsets"), "$target.interaction.states")
+					stateBytes = (read ?: throw MarklessDecodeError("$target.interaction.states names a file, and none can be read"))(so.field("file", target).str("$target.interaction.states.file"))
+					val what = "$target.interaction.states.offsets[]"
+					so.field("offsets", target).arr("$target.interaction.states.offsets").map { it.num(what).toInt() }.also { o ->
+						if (o.firstOrNull() != 0 || o.last() != stateBytes!!.size || o.zipWithNext().any { (a, b) -> a >= b }) throw MarklessDecodeError("$target.interaction.states: the offsets do not split its file")
+						offsetCount = o.size
+					}
+				}
+				val levels = io.field("levels", target).arr("$target.interaction.levels")
 				if (levels.size != next.size) throw MarklessDecodeError("$target.interaction has ${levels.size} levels for ${next.size} assignments")
 				levels.mapIndexed { i, l ->
 					val at = "$target.interaction.levels[$i]"
 					val o = l.obj(at)
 					o.only(setOf("tables", "addresses", "states", "matches", "rows", "planAssignments"), at)
-					val states = o.field("states", at).arr("$at.states")
-					if (o.field("matches", at).arr("$at.matches").size != states.size) throw MarklessDecodeError("$at: each state needs its matches")
-					val entries = states.map { st -> assignments.size.also { assignments.add(decode(it, st)) } }
+					val states = if (offsets == null) o.field("states", at).arr("$at.states") else emptyList()
+					val count = if (offsets == null) states.size else o.field("states", at).num("$at.states").toInt()
+					if (o.field("matches", at).arr("$at.matches").size != count) throw MarklessDecodeError("$at: each state needs its matches")
+					val entries = if (offsets == null) states.map { st -> assignments.size.also { assignments.add(decode(it, st)) } } else (0 until count).map {
+						if (later.size + 1 >= offsets.size) throw MarklessDecodeError("$at: more states than the states file holds")
+						later.add(offsets[later.size] until offsets[later.size + 1])
+						assignments.size + later.size - 1
+					}
 					o["planAssignments"]?.let { p -> val planned = p.arr("$at.planAssignments"); if (planned.size != entries.size || planned.any { it.num("$at.planAssignments[]").toInt() < levels.size }) throw MarklessDecodeError("$at: each state needs a plan entry after the assignments'") }
 					InteractionLevel(
 						o.field("tables", at).text(),
@@ -1000,7 +1020,20 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					)
 				}
 			} ?: emptyList()
-			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided, interaction = interaction)
+			val bytes = stateBytes
+			if (bytes != null && later.size + 1 != offsetCount) throw MarklessDecodeError("$target.interaction.states: the file holds states no level names")
+			val entries: List<Assignment> = if (bytes == null) assignments else {
+				val eager = assignments.toList()
+				LazyList(eager.size + later.size) { k ->
+					if (k < eager.size) eager[k] else {
+						val range = later[k - eager.size]
+						val state = Json.parse(bytes.copyOfRange(range.first, range.last + 1))
+						if ("pageScroll" in state.obj("interaction state")) throw MarklessDecodeError("$target: a state in the states file has a page scroll range")
+						decode(k, state).also { if (it.canvas == null) throw MarklessDecodeError("$target interaction state ${k - eager.size} has no canvas") }
+					}
+				}
+			}
+			return StyleExport(dpr, width, height, states, initial, entries, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided, interaction = interaction)
 		}
 
 		/** One factored table's assignment: its values, nodes (a group's, only those it owns), its children's [order] and root paint. */
@@ -1261,7 +1294,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		 * screen showing it asks, expanded to the export Dragon wrote for that page. A route the index names by `file` is read then
 		 * with [read], so a phone holds only the pages it opens. A route absent from the file has no styles.
 		 */
-		fun openApp(bytes: ByteArray, target: String = "android", read: (String) -> ByteArray): AppStyle {
+		fun openApp(bytes: ByteArray, target: String = "android", decoding: () -> Unit = {}, read: (String) -> ByteArray): AppStyle {
 			val root = Json.parse(bytes).obj("app style")
 			root.only(setOf("version", "units", "warnings", "fonts", "systemFonts", "targets"), "app style")
 			val faces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap()
@@ -1298,7 +1331,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				if (file != null) listedAt.only(setOf("pattern", "file"), "routes[$n]")
 				entries[pattern] = {
 					val o = if (file == null) listedAt else Json.parse(read(file)).obj(file)
-					o.only(setOf("pattern", "component", "compiler", "readiness", "states", "initial", "next", "bands", "assignments", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product"), "routes[$n]")
+					o.only(setOf("pattern", "component", "compiler", "readiness", "states", "initial", "next", "bands", "assignments", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping"), "routes[$n]")
 					if (o.field("pattern", "routes[$n]").str("pattern") != pattern) throw MarklessDecodeError("$file holds the styles of ${o.getValue("pattern").str("pattern")}, not $pattern")
 					o
 				}
@@ -1325,15 +1358,17 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					if (o["slots"] != null) throw MarklessDecodeError("routes[$n] ($pattern): a factored page has no slots yet")
 					return grouped(o, "routes[$n] ($pattern)", dpr, width, height, null, listed).copy(sheets = sheets, systemFaces = faces)
 				}
-				val planned = withPlan(program(o, "routes[$n] ($pattern)", dpr, width, height, null, listed).copy(sheets = sheets, systemFaces = faces), o, "routes[$n]")
+				val planned = withPlan(program(o, "routes[$n] ($pattern)", dpr, width, height, null, listed, read).copy(sheets = sheets, systemFaces = faces), o, "routes[$n]")
 				val slots = o["slots"]?.let { exportSlots(it) } ?: emptyList()
 				if (slots.isNotEmpty() && planned.plan == null) throw MarklessDecodeError("routes[$n] ($pattern) has slots but no layout plan to apply them")
-				val missing = planned.assignments.indexOfFirst { it.canvas == null }
+				// States read from their own file check their canvas when first read.
+				val decoded = if (planned.assignments is LazyList<*>) planned.next.size else planned.assignments.size
+				val missing = (0 until decoded).indexOfFirst { planned.assignments[it].canvas == null }
 				if (missing >= 0) throw MarklessDecodeError("routes[$n] ($pattern).assignments[$missing] has no canvas")
 				return planned.copy(slots = slots)
 			}
 			val order = entries.keys.toList()
-			return AppStyle(entries.keys) { pattern -> entries[pattern]?.let { decodeRoute(order.indexOf(pattern), pattern, it()) } }
+			return AppStyle(entries.keys, { pattern -> entries[pattern]?.let { decodeRoute(order.indexOf(pattern), pattern, it()) } }, decoding)
 		}
 
 		private fun writes(v: Json, what: String): List<StyleWrite> = v.arr(what).mapIndexed { n, w -> write(w, "$what[$n]") }
@@ -1661,10 +1696,10 @@ data class StickyRow(val id: String, val row: Json)
 
 /** Dragon's layout plan as JSON text: each assignment's own, and the rest of the plan, which every assignment shares. */
 /** An app's styles: the routes it styles, and each route's styles, decoded the first time a screen asks for them. */
-class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleExport?) {
+class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleExport?, private val decoding: () -> Unit = {}) {
 	private val decoded = HashMap<String, StyleExport>()
 
-	fun route(pattern: String): StyleExport? = decoded[pattern] ?: decode(pattern)?.also { decoded[pattern] = it }
+	fun route(pattern: String): StyleExport? = decoded[pattern] ?: decoding().let { decode(pattern) }?.also { decoded[pattern] = it }
 }
 
 class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap(), private val same: List<Int>? = null) {

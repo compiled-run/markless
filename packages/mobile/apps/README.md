@@ -56,8 +56,8 @@ so `--all` and `--affected` do not run them.
 ### Speed budget
 
 Each app's `speed-budget.json` holds, per phone and per step of its journey, the most work the host may do for that
-step: `dragonCalls` (calls into Dragon's layout, of a page's entries or of its rows) and `styleFiles` (route style files
-read and decoded, once per route while the app runs) on both phones, and on iOS `entriesBuilt` (style entries resolved
+step: `dragonCalls` (calls into Dragon's layout, of a page's entries or of its rows) and `styleFiles` (routes whose styles
+were read and decoded, once per route while the app runs) on both phones, and on iOS `entriesBuilt` (style entries resolved
 for the views) and `assignmentSearches` (searches of a page's assignments for the one its state values select, which a
 touch that changes no value must not repeat). A rung with a budget launches with `markless-counts`: the host writes its
 running totals to `markless-counts.json`, the flow reads them after every step, and a step that does more work than its

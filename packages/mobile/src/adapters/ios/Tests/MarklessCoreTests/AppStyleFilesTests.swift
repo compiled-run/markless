@@ -81,3 +81,66 @@ private func split() throws -> (index: Data, files: [String: Data]) {
 	#expect(try plan(opened).isEqual(try plan(expected)))
 	#expect(try app.route("/missing") == nil)
 }
+
+/// The fixture as the build ships a route whose interaction states sit in their own file, back to back at their offsets.
+private func statesApart(clipping: [Int]? = nil) throws -> (index: Data, files: [String: Data]) {
+	let (index, files) = try split()
+	var out = files
+	for (file, data) in files {
+		var route = try object(data)
+		guard var interaction = route["interaction"] as? [String: Any], var levels = interaction["levels"] as? [[String: Any]] else { continue }
+		var bytes = Data()
+		var offsets = [0]
+		for k in levels.indices {
+			let states = try #require(levels[k]["states"] as? [Any])
+			for state in states {
+				bytes.append(try JSONSerialization.data(withJSONObject: state))
+				offsets.append(bytes.count)
+			}
+			levels[k]["states"] = states.count
+		}
+		let statesFile = file.replacingOccurrences(of: ".json", with: ".states.json")
+		interaction["levels"] = levels
+		interaction["states"] = ["file": statesFile, "offsets": offsets]
+		route["interaction"] = interaction
+		if let clipping { route["clipping"] = clipping }
+		out[file] = try JSONSerialization.data(withJSONObject: route)
+		out[statesFile] = bytes
+	}
+	return (index, out)
+}
+
+@Test func statesInTheirOwnFileAreReadWhenFirstShownAndGiveTheSameEntries() throws {
+	let (index, files) = try statesApart()
+	let app = try StyleExport.openApp(index) { try #require(files[$0]) }
+	let whole = try StyleExport.decodeApp(try fixture())
+	for pattern in app.patterns {
+		let opened = try #require(try app.route(pattern))
+		let expected = try #require(whole[pattern])
+		#expect(opened.assignments.count == expected.assignments.count)
+		#expect(opened.interaction.map(\.entries) == expected.interaction.map(\.entries))
+		#expect(opened.planEntries == expected.planEntries)
+		for k in opened.assignments.indices.reversed() {
+			let (a, b) = (try opened.assignments.element(k), try expected.assignments.element(k))
+			#expect(a.nodes.map(\.id) == b.nodes.map(\.id) && a.nodes.map(\.frame) == b.nodes.map(\.frame), "\(pattern) entry \(k)")
+			#expect(a.values.keys.sorted() == b.values.keys.sorted() && a.canvas == b.canvas && a.body == b.body, "\(pattern) entry \(k)")
+		}
+	}
+}
+
+@Test func statesWhoseOffsetsDoNotSplitTheirFileAreRefused() throws {
+	var (index, files) = try statesApart()
+	let file = try #require(files.keys.first { $0.hasSuffix(".states.json") })
+	files[file] = files[file]! + Data(" ".utf8)
+	let app = try StyleExport.openApp(index) { try #require(files[$0]) }
+	#expect(throws: PayloadError.self) { for pattern in app.patterns { _ = try app.route(pattern) } }
+}
+
+@Test func theBuildsClippingListNamesTheEntriesThePhoneReads() throws {
+	let (index, files) = try statesApart(clipping: [0])
+	let app = try StyleExport.openApp(index) { try #require(files[$0]) }
+	#expect(try app.route("/")?.clippingCandidates == [0])
+	let (badIndex, badFiles) = try statesApart(clipping: [100_000])
+	let bad = try StyleExport.openApp(badIndex) { try #require(badFiles[$0]) }
+	#expect(throws: PayloadError.self) { _ = try bad.route("/") }
+}
