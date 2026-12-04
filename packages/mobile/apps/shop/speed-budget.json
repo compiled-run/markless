@@ -2,84 +2,98 @@
 	"ios": [
 		{
 			"step": "00-launch",
+			"assignmentSearches": 1,
 			"dragonCalls": 2,
 			"entriesBuilt": 3,
 			"styleFiles": 1
 		},
 		{
 			"step": "01-scrollTo",
+			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 0,
 			"styleFiles": 0
 		},
 		{
 			"step": "02-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 4,
 			"entriesBuilt": 7,
 			"styleFiles": 1
 		},
 		{
 			"step": "03-tap",
+			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 1,
 			"styleFiles": 0
 		},
 		{
 			"step": "04-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 2,
 			"entriesBuilt": 3,
 			"styleFiles": 0
 		},
 		{
 			"step": "05-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 2,
 			"entriesBuilt": 3,
 			"styleFiles": 0
 		},
 		{
 			"step": "06-back",
+			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 1,
 			"styleFiles": 0
 		},
 		{
 			"step": "07-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
 			"styleFiles": 1
 		},
 		{
 			"step": "08-tap",
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 2,
 			"styleFiles": 0
 		},
 		{
 			"step": "09-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 4,
 			"entriesBuilt": 6,
 			"styleFiles": 1
 		},
 		{
 			"step": "10-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 2,
 			"entriesBuilt": 4,
 			"styleFiles": 1
 		},
 		{
 			"step": "11-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 2,
 			"entriesBuilt": 4,
 			"styleFiles": 1
 		},
 		{
 			"step": "12-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
 			"styleFiles": 1
 		},
 		{
 			"step": "13-tap",
+			"assignmentSearches": 0,
 			"dragonCalls": 2,
 			"entriesBuilt": 3,
 			"styleFiles": 0
