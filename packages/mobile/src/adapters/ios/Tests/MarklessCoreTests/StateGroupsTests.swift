@@ -231,3 +231,35 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 		#expect(e.reason.contains("which does not own the row's boxes"), "refused for: \(e.reason)")
 	}
 }
+
+// The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
+// transition and plan entry is the one the stored tables give, the combinations renumbered as mixed-radix numbers.
+@Test func aProductWrittenAsArithmeticGivesTheStoredTablesEntries() throws {
+	let tables = try StyleExport.decode(try fixture("state-groups.native-style"))
+	let got = try StyleExport.decode(try fixture("state-groups-arithmetic.native-style"))
+	#expect(got.next.count == tables.next.count && got.assignments.count == tables.assignments.count)
+	let key = { (e: StyleExport, a: Int) in e.values(of: a).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.jsonText)" }.joined(separator: ",") }
+	let old = Dictionary(tables.next.indices.map { (key(tables, $0), $0) }, uniquingKeysWith: { a, _ in a })
+	let map = got.next.indices.map { old[key(got, $0)] ?? -1 }
+	#expect(!map.contains(-1) && Set(map).count == map.count)
+	guard !map.contains(-1) else { return }
+	#expect(map[got.initial] == tables.initial)
+	for n in got.next.indices {
+		let a = map[n]
+		#expect(try got.assignments.element(n).nodes.map(described) == tables.assignments.element(a).nodes.map(described), "combination \(n)")
+		#expect(got.planNames[n] == tables.planNames[a], "combination \(n)")
+		#expect(try got.groupedPlan?.plan(ofEntry: n) == tables.groupedPlan?.plan(ofEntry: a), "combination \(n)")
+		#expect(got.next[n].map { $0.map { map[$0] } } == tables.next[a], "combination \(n)")
+	}
+	var text = String(decoding: try fixture("state-groups-arithmetic.native-style"), as: UTF8.self)
+	text = text.replacingOccurrences(of: "\"entries\":[", with: "\"entries\":[99,")
+	#expect(throws: PayloadError.self) { try StyleExport.decode(Data(text.utf8)) }
+}
+
+@Test func aProductTooLargeToNumberOrNamingNoIntegerIsRefusedNotTrappedOn() throws {
+	let tables = { (text: String) in try Reader(JSONValue.parse(Data(text.utf8)), at: "tables") }
+	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables("[]"), radix: Array(repeating: 2, count: 63), tableSizes: []) }
+	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables(#"[{"states":[1e100],"entries":[0,0]}]"#), radix: [2], tableSizes: [1]) }
+	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables(#"[{"states":[0],"entries":[0,1e100]}]"#), radix: [2], tableSizes: [1]) }
+	#expect(try ProductArithmetic(try tables(#"[{"states":[0],"entries":[0,0]}]"#), radix: [2], tableSizes: [1]).count == 2)
+}
