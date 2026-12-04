@@ -165,6 +165,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: 'el gets something that is not element()',
 	MARKLESS_ELEMENT_HANDLE_RENDER_READ: 'The markup reads an element() handle',
 	MARKLESS_DIRECT_EVAL_UNSUPPORTED: 'eval() reads the component’s names',
+	MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER: 'A component calls a function prop while it renders',
 	MARKLESS_STORAGE_KEY_STATIC: 'storage() needs a string key',
 	MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED: 'A saved value shows late on a prerendered page',
 	MARKLESS_STORAGE_EXTRA_ARGUMENT: 'storage() gets a third argument',

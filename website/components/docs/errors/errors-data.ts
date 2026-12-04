@@ -3946,6 +3946,526 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER',
+		title: 'A component calls a function prop while it renders',
+		area: 'components',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: 'A component calls a function it received as a prop while it renders.',
+		printed: [
+			"MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER: `<componentName>` calls its prop <callee> while it renders. A component receives each prop as the plain value its caller passed, never the caller's function, so the call fails when the page renders and the page shows nothing.",
+			'The server renders a component from render data, which holds strings, numbers, booleans and data, not functions. A function prop is carried only as a handler the browser runs later, so it can be called from an event handler or a function the component hands on, not from markup, an @if or @for, or the component body.',
+			"Read the value here instead of calling a function for it. State that several components use can live in shared(), which any component reads directly, for example `{basket.inks.includes(ink) ? 'In basket' : ''}` inside the row. Or have the caller work the value out with computed() and pass the result as a prop. Calling `<prop>` from an event handler, as `onClick={() => <prop>(...)}`, stays allowed.",
+			'https://markless.dev/errors/MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER',
+		],
+		structured: true,
+		why: 'The server renders a component from render data, which holds strings, numbers, booleans and data, not functions. A function prop is carried only as a handler the browser runs later, so it can be called from an event handler or a function the component hands on, not from markup, an @if or @for, or the component body.',
+		suggestion:
+			"Read the value here instead of calling a function for it. State that several components use can live in shared(), which any component reads directly, for example `{basket.inks.includes(ink) ? 'In basket' : ''}` inside the row. Or have the caller work the value out with computed() and pass the result as a prop. Calling `<prop>` from an event handler, as `onClick={() => <prop>(...)}`, stays allowed.",
+		guide: {
+			summary: 'A component calls a function it received as a prop while it renders.',
+			what: [
+				{
+					id: 's0',
+					text: 'A component gets each prop as the plain value its caller passed: text, a number, a boolean or data. A function prop reaches it only as an event handler, to run later in the browser. Calling one in the markup, an ',
+				},
+				{
+					id: 's1',
+					text: '@if',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' or ',
+				},
+				{
+					id: 's3',
+					text: '@for',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ', or the component body fails when the page renders, so the page shows nothing.',
+				},
+			],
+			how: [
+				{
+					id: 's0',
+					text: 'Read the value instead of calling a function for it. Keep state that several components use in ',
+				},
+				{
+					id: 's1',
+					text: 'shared()',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ', which any component can read directly. Or have the caller work the value out with ',
+				},
+				{
+					id: 's3',
+					text: 'computed()',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ' and pass the result as a prop. Calling the prop from an event handler stays allowed.',
+				},
+			],
+			example: [
+				{
+					id: 'l0',
+					runs: [
+						{
+							id: 'r0',
+							text: 'import',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' { basket } ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'from',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: "'./basket.tsrx'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r5',
+							text: ';',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l1',
+					runs: [],
+				},
+				{
+					id: 'l2',
+					runs: [
+						{
+							id: 'r0',
+							text: 'export',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'function',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: 'Row',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r5',
+							text: '({ ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r6',
+							text: 'ink',
+							style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+						},
+						{
+							id: 'r7',
+							text: ' }',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r8',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r9',
+							text: ' { ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r10',
+							text: 'ink',
+							style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+						},
+						{
+							id: 'r11',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r12',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r13',
+							text: 'string',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r14',
+							text: ' }) ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r15',
+							text: '@{',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+				{
+					id: 'l3',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t<',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'li',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r2',
+							text: '>{basket.inks.',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: 'includes',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r4',
+							text: '(ink) ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: '?',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r6',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: "'In basket'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r8',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r10',
+							text: ' ink}</',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r11',
+							text: 'li',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r12',
+							text: '>',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l4',
+					runs: [
+						{
+							id: 'r0',
+							text: '}',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+			],
+			before: [
+				{
+					id: 'l0',
+					runs: [
+						{
+							id: 'r0',
+							text: 'export',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'function',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: 'Row',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r5',
+							text: '({ ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r6',
+							text: 'ink',
+							style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+						},
+						{
+							id: 'r7',
+							text: ', ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r8',
+							text: 'isPicked',
+							style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+						},
+						{
+							id: 'r9',
+							text: ' }',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r10',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r11',
+							text: ' { ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r12',
+							text: 'ink',
+							style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+						},
+						{
+							id: 'r13',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r14',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r15',
+							text: 'string',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r16',
+							text: '; ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r17',
+							text: 'isPicked',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r18',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r19',
+							text: ' (',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r20',
+							text: 'ink',
+							style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+						},
+						{
+							id: 'r21',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r22',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r23',
+							text: 'string',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r24',
+							text: ') ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r25',
+							text: '=>',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r26',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r27',
+							text: 'boolean',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r28',
+							text: ' }) ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r29',
+							text: '@{',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+				{
+					id: 'l1',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t<',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'li',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r2',
+							text: '>{',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: 'isPicked',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r4',
+							text: '(ink) ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: '?',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r6',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: "'In basket'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r8',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: ':',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r10',
+							text: ' ink}</',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r11',
+							text: 'li',
+							style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+						},
+						{
+							id: 'r12',
+							text: '>',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l2',
+					runs: [
+						{
+							id: 'r0',
+							text: '}',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+					],
+				},
+			],
+		},
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/semantic-graph/render-prop-calls.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED',
 		title: 'A prop expression that reads state needs a route the child can follow',
 		area: 'components',

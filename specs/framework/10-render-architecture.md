@@ -321,6 +321,12 @@ The compiler/bundler pipeline must preserve, compose, and offset child artifacts
   cells without inventing a component rerender path
 - callback props must lower to graph writes or lazy symbols that can update the
   parent graph without re-executing the parent component
+- a callback prop is therefore only callable from code that runs later (an
+  event handler, or a function the child defines and hands on). A child that
+  calls a prop while it renders (markup, an `@if` test or `@for` source, or the
+  component body) is refused with `MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER`:
+  render data carries a prop as the plain value the caller passed, never the
+  caller's function
 - child symbol IDs must remain stable and resolvable after build chunking
 
 This composition happens through compiler artifacts and resolver metadata, not

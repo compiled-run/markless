@@ -155,7 +155,7 @@ function importedHandlerProps(
 }
 
 // Each local the signature binds a prop to, with the prop it holds; the props object itself holds every prop.
-function propBindings(component: AnyNode, semantic: ModuleSemantics): ReadonlyMap<number, string> {
+export function propBindings(component: AnyNode, semantic: ModuleSemantics): ReadonlyMap<number, string> {
 	const bindings = new Map<number, string>();
 	const parameter = asNodes(component.params)[0];
 	// A local destructured out of a prop holds part of that prop.
