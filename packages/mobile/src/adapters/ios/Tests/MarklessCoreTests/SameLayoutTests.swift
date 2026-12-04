@@ -60,6 +60,17 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 		entries: [pressed[1]], previous: relaid)
 }
 
+// Which boxes clip is read from the page's own entries, once per page: resolving a layout makes none of its states.
+@Test func aLayoutReadsWhichBoxesClipFromThePageItLaysOut() throws {
+	let style = try s49()
+	let relaid = try style.laidOut(width: 402, height: 778, scale: 3, layout: { _ in answer(style, entry: 0, dx: 6) }, entries: [0])
+	#expect(relaid.clippingFound === style.clippingFound)
+	#expect(relaid.clippingSource?.count == style.assignments.count)
+	let again = try style.laidOut(width: 390, height: 778, scale: 3, layout: { _ in answer(style, entry: 1, dx: 2) }, entries: [1], previous: relaid)
+	#expect(again.clippingFound === style.clippingFound)
+	#expect(again.clippingSource?.count == style.assignments.count)
+}
+
 @Test func theLaidExportKeepsNoLayoutCallbackOnceItReturns() throws {
 	final class Caller {}
 	weak var gone: Caller?
