@@ -1699,7 +1699,7 @@ data class StickyRow(val id: String, val row: Json)
 class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleExport?, private val decoding: () -> Unit = {}) {
 	private val decoded = HashMap<String, StyleExport>()
 
-	fun route(pattern: String): StyleExport? = decoded[pattern] ?: decoding().let { decode(pattern) }?.also { decoded[pattern] = it }
+	fun route(pattern: String): StyleExport? = decoded[pattern] ?: if (pattern !in patterns) null else decoding().let { decode(pattern) }?.also { decoded[pattern] = it }
 }
 
 class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap(), private val same: List<Int>? = null) {
