@@ -141,7 +141,11 @@ payload (`markless/style.json` in the proof shells).
   the target's `writes` and `nodes`, and each route as `{ "pattern", "file" }`. Each route's styles are in its own file
   (`markless/styles/<k>.json`), the route entry above. The host reads the index at launch and a route's file the first
   time a screen of that route opens, so it never holds the pages it has not opened. A route may still be written inline,
-  as the hosts' test fixtures are.
+  as the hosts' test fixtures are. A route's Dragon plan is in its own file (`markless/styles/<k>.plan.json`) as the text
+  Dragon's layout is sent once, which the host reads without parsing; the route's `plan` keeps `version`, `file`, the
+  byte range of the plan's entry list (`assignments`) and of each entry (`entries`, start and end), the inline boxes of
+  each variant's layout tree (`inlineBoxes`, one variant per entry in `entryVariants`) and a factored page's groups'
+  `first` and `owned`.
 
 ## 4. What the host does
 

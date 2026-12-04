@@ -402,14 +402,21 @@ export function nativeAppStyleFiles(
 ): Array<[string, Uint8Array]> {
 	const target = style.targets[platform] ?? fail(`the app style has no ${platform} target`);
 	const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-	const files = target.routes.map((route, k) => [`${folder}/${k}.json`, route, `${folder}/${k}.states.json`] as const);
+	const files = target.routes.map(
+		(route, k) => [`${folder}/${k}.json`, route, `${folder}/${k}.states.json`, `${folder}/${k}.plan.json`] as const,
+	);
 	const routes: NativeAppStyleRouteFile[] = files.map(([file, route]) => ({ pattern: route.pattern, file }));
 	return [
 		[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
-		...files.flatMap(([file, listed, statesFile]): Array<[string, Uint8Array]> => {
+		...files.flatMap(([file, listed, statesFile, planFile]): Array<[string, Uint8Array]> => {
 			const route = productByArithmetic(withClippingEntries(listed, target));
 			const split = routeStatesApart(route, statesFile);
-			return split ? [[file, encode(split.route)], [statesFile, split.states]] : [[file, encode(route)]];
+			const planned = planApart(split?.route ?? route, planFile, platform);
+			return [
+				[file, encode(planned?.route ?? split?.route ?? route)],
+				...(split ? [[statesFile, split.states] as [string, Uint8Array]] : []),
+				...(planned ? [[planFile, planned.plan] as [string, Uint8Array]] : []),
+			];
 		}),
 	];
 }
@@ -542,6 +549,91 @@ export function routeStatesApart(
 		} as unknown as NativeAppStyleRoute,
 		states,
 	};
+}
+
+/** The plan layout box kinds whose texts and boxes each phone parents to their block container, as they get no border box. */
+const INLINE_PLAN_KINDS: Readonly<Record<string, ReadonlyArray<string>>> = { ios: ['inline'], android: ['inline', 'br'] };
+
+type PlanBox = { readonly kind: string; readonly id: string; readonly children?: ReadonlyArray<PlanBox> };
+
+type DragonPlan = {
+	readonly version: string;
+	readonly assignments?: ReadonlyArray<{ readonly variant?: number; readonly [field: string]: Json }>;
+	readonly variants?: ReadonlyArray<{ readonly root: PlanBox }>;
+	readonly groups?: ReadonlyArray<{ readonly first: number; readonly owned: Json; readonly nodes: Json }>;
+	readonly [field: string]: Json;
+};
+
+/**
+ * A route whose Dragon plan sits in its own file as the text Dragon's layout is sent once, so a phone reads it without parsing
+ * it. The route's `plan` keeps what the phone reads of it: `version`, `file`, the byte range of the plan's entry list
+ * (`assignments`) and of each entry (`entries`, start and end), the inline boxes of each variant's layout tree
+ * (`inlineBoxes`, by `entryVariants`), and a factored page's groups' `first` and `owned`. A factored page's plan file holds its
+ * groups as the phone sends them: each group's entries the one after the page's. A factored page with animator tables, which
+ * read the plan as Dragon wrote it, keeps its plan inline.
+ */
+export function planApart(
+	route: NativeAppStyleRoute,
+	file: string,
+	platform: string,
+): { readonly route: NativeAppStyleRoute; readonly plan: Uint8Array } | undefined {
+	const plan = (route as { readonly plan?: DragonPlan }).plan;
+	const factored = route.groups !== undefined;
+	if (plan === undefined || (factored && 'anim' in route)) return undefined;
+	const kinds = INLINE_PLAN_KINDS[platform] ?? fail(`no phone reads ${platform} plans`);
+	const { assignments, groups, ...rest } = plan;
+	const bytes: Uint8Array[] = [];
+	let at = 0;
+	const write = (text: string) => {
+		const b = new TextEncoder().encode(text);
+		bytes.push(b);
+		at += b.length;
+	};
+	const head = JSON.stringify(factored ? rest : { ...rest, ...(groups === undefined ? {} : { groups }) });
+	const entries: number[] = [];
+	let list: [number, number] | undefined;
+	if (assignments === undefined) write(head);
+	else {
+		write(`${head.slice(0, -1)}${head.length > 2 ? ',' : ''}"assignments":[`);
+		const start = at;
+		assignments.forEach((entry, k) => {
+			if (k > 0) write(',');
+			entries.push(at);
+			write(JSON.stringify(entry));
+			entries.push(at);
+		});
+		list = [start, at];
+		const sent = factored
+			? `,"groups":[${(groups ?? fail(`${route.pattern}: a factored page's plan has no groups`))
+					.map((g, k) => `{"first":${k + 1},"count":1,"owned":${JSON.stringify(g.owned)},"nodes":${JSON.stringify(g.nodes)}}`)
+					.join(',')}]`
+			: '';
+		write(`]${sent}}`);
+	}
+	const text = new Uint8Array(at);
+	bytes.reduce((offset, b) => (text.set(b, offset), offset + b.length), 0);
+	const collect = (box: PlanBox, into: string[]): string[] => {
+		if (kinds.includes(box.kind)) into.push(box.id);
+		for (const child of box.children ?? []) collect(child, into);
+		return into;
+	};
+	const inline =
+		plan.variants === undefined || assignments === undefined
+			? {}
+			: {
+					inlineBoxes: plan.variants.map((variant) => collect(variant.root, [])),
+					entryVariants: assignments.map(
+						(entry, k) => entry.variant ?? fail(`${route.pattern}: plan entry ${k} names no variant`),
+					),
+				};
+	const stub = {
+		version: plan.version,
+		file,
+		...(list === undefined ? {} : { assignments: list, entries }),
+		...inline,
+		...(factored ? { groups: (groups ?? []).map((g) => ({ first: g.first, owned: g.owned })) } : {}),
+	};
+	return { route: { ...route, plan: stub } as unknown as NativeAppStyleRoute, plan: text };
 }
 
 /** The font an entry rebuilds: a Core Text cascade face is its PostScript name, whichever base and text found it. */
