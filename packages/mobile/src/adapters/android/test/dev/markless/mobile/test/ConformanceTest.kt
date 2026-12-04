@@ -476,6 +476,14 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		"],\"next\":[${entries.joinToString(",") { "[]" }}]}}}"
 	val want = StyleExport.decode(plain.toByteArray())
 	val exportText = File(fixtures, "$name.native-style.json").readBytes()
+	val product = Json.parse(exportText).obj("export").field("targets", "export").obj("targets").field("android", "targets").obj("android").field("product", "android").obj("product")
+	val nextWritten = product.field("next", "product").arr("next").map { row -> row.arr("row").map { column -> column.arr("column").map { it.num("cell").toInt() } } }
+	val text = exportText.decodeToString()
+	val tableAt = text.lastIndexOf("\"next\":[[[0,4]")
+	check("$name: the android product's next table starts [[[0,4]", tableAt >= 0) { "" }
+	val past = text.substring(0, tableAt) + "\"next\":[[[0,$combinations]" + text.substring(tableAt + "\"next\":[[[0,4]".length)
+	val refused = try { StyleExport.decode(past.toByteArray()); null } catch (e: MarklessDecodeError) { e.message }
+	check("$name: a next table that reaches past the combinations is refused", refused?.contains("next table names no combination") == true) { "error was: $refused" }
 	val planEntries = Json.parse(exportText).obj("export").field("targets", "export").obj("targets").field("android", "targets").obj("android").field("plan", "android").obj("plan").field("assignments", "plan").arr("assignments")
 	for ((what, decoded) in listOf(
 		"$name's export" to runCatching { StyleExport.decode(exportText) },
@@ -485,6 +493,7 @@ private fun stateGroups(fixtures: File, name: String, combinations: Int) {
 		val got = decoded.getOrNull() ?: continue
 		check("$what: one entry per combination and interaction state", got.assignments.size == entries.size) { "${got.assignments.size} entries, ${entries.size} expected" }
 		check("$what: $combinations combinations of the four tables", got.next.size == combinations) { "${got.next.size} combinations" }
+		check("$what: the next table reads as the export writes it", got.next == nextWritten) { "${got.next.take(2)} != ${nextWritten.take(2)}" }
 		if (name.endsWith("stacked")) check("$what: its layer items sort by layer and z-index", got.assignments.any { a -> a.nodes.count { n -> n.writes.any { it is StyleWrite.PaintOrder } } >= 3 }) { "no combination with three layer items" }
 		var bad = 0
 		var first = ""
