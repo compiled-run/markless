@@ -72,7 +72,7 @@ import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
-import { valueModuleImports } from './semantic-graph/imports.ts';
+import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import {
 	arrayNode,
 	arrowFunctionNode,
@@ -392,11 +392,10 @@ function foreignFactoryScopeCarry(
 		const symbol = symbolsById.get(module.symbolId);
 		const mark = crossModuleInlineOf(symbol);
 		if (mark) {
-			// Only the imports this handler module emits bind a name in it; the file's other imports are not there.
 			const handlerOrigins = bindingOrigins({
 				moduleId: moduleIdOf(source),
 				declarations: consumerModuleScopeDeclarations(source),
-				imports: symbol && 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [],
+				imports: emittedModuleImports(module, symbol),
 			});
 			const carry = carryAdoptedMethodScope(module, mark, definitions, handlerOrigins, moduleIdOf(source));
 			methodScopeNames.set(module.symbolId, carry.names);
@@ -426,11 +425,10 @@ function foreignFactoryScopeCarry(
 					: undefined;
 		if (freeNames?.size === 0) return module;
 
-		// Only the imports this module emits bind a name in it; the file's other imports are not there.
 		const copyOrigins = bindingOrigins({
 			moduleId: moduleIdOf(source),
 			declarations: consumerModuleScopeDeclarations(source),
-			imports: 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [],
+			imports: emittedModuleImports(module, symbol),
 		});
 		const scope = carryForeignFactoryScope({
 			bodies: [
@@ -457,6 +455,16 @@ function foreignFactoryScopeCarry(
 	});
 
 	return { modules: carried, diagnostics, methodScopeNames };
+}
+
+// Only the imports a module emits bind a name in it, and emitters add file imports the symbol's own list lacks.
+function emittedModuleImports(
+	module: GeneratedSymbolModule,
+	symbol: PlannedSymbol | undefined,
+): ReadonlyArray<SemanticModuleImport> {
+	const ast = printedModuleAst(module);
+	if (ast) return collectModuleImports(asNodes(ast.body), new Set());
+	return symbol && 'moduleImports' in symbol ? (symbol.moduleImports ?? []) : [];
 }
 
 /**
