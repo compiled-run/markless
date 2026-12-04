@@ -296,3 +296,40 @@ test.each(['server', 'client'] as const)(
 		expect(javaScriptParseErrors(result.code)).toEqual([]);
 	},
 );
+
+// `ink?` is only legal on a parameter. The callback symbol binds each parameter
+// as a `const`, where the same `?` is a parse error, so the whole build failed.
+const OPTIONAL_CALLBACK_PARAMETER_SOURCE = `
+import { state } from '@markless/core';
+
+function Picker({ onPick }: { readonly onPick: (ink?: string) => void }) @{
+	<button type="button" onClick={() => onPick('red')}>pick</button>
+}
+
+export default function OptionalParameterPage() @{
+	let picked = state('none');
+
+	<main>
+		<p>{picked}</p>
+		<Picker onPick={(ink?: string) => (picked = ink ?? 'called')} />
+	</main>
+}
+`;
+
+test.each(['server', 'client'] as const)(
+	'a callback prop with an optional typed parameter builds, its symbol binding the argument (%s)',
+	async (environment) => {
+		const result = await transformTsrxModule({
+			filename: '/workspace/app/src/optionalParameter.tsrx',
+			source: OPTIONAL_CALLBACK_PARAMETER_SOURCE,
+			environment,
+		});
+		const callback = result.virtualModules.find(
+			(module) => module.type === 'symbol' && module.source.includes('state:picked'),
+		)?.source;
+
+		expect(callback).toBeDefined();
+		expect(callback).toMatch(/const ink = context\.args\?\.\[0\]/);
+		expect(javaScriptParseErrors(callback!)).toEqual([]);
+	},
+);

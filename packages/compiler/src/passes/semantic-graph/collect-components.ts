@@ -1,7 +1,12 @@
 import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute } from '../../ast/events.ts';
 import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
-import { expressionSource, expressionSourceOrFallback, sourceSpan } from '../../ast/source.ts';
+import {
+	expressionSource,
+	expressionSourceOrFallback,
+	parameterBindingSource,
+	sourceSpan,
+} from '../../ast/source.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type {
 	SemanticAsyncArmPlacement,
@@ -415,7 +420,7 @@ function componentPropBindings(
 					: {}),
 				parameters: factory
 					? factory.parameters
-					: parameterNodes.map((parameter) => expressionSource(parameter, state.source)),
+					: parameterNodes.map((parameter) => parameterBindingSource(parameter, state.source)),
 				sourceSpan: sourceSpan(factoryCall ?? callback, state.filename),
 				...(hasSyncPolicyCandidate ? { hasSyncPolicyCandidate } : {}),
 				...(syncPolicy ? { syncPolicy } : {}),
