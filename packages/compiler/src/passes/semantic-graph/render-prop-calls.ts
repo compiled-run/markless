@@ -54,19 +54,41 @@ function calledProp(
 	prop: string,
 	semantic: Semantics,
 ): { readonly call: AnyNode; readonly prop: string } | null {
-	const parent = semantic.parentOf(reference as never) as unknown as AnyNode | null;
-	if (prop !== EVERY_PROP)
-		return parent?.type === 'CallExpression' && parent.callee === reference
-			? { call: parent, prop }
-			: null;
-	if (parent?.type !== 'MemberExpression' || parent.object !== reference) return null;
+	const callee = grouped(reference, semantic);
+	if (prop !== EVERY_PROP) {
+		const call = semantic.parentOf(callee as never) as unknown as AnyNode | null;
+		return call?.type === 'CallExpression' && call.callee === callee ? { call, prop } : null;
+	}
+	const parent = semantic.parentOf(callee as never) as unknown as AnyNode | null;
+	if (parent?.type !== 'MemberExpression' || parent.object !== callee) return null;
 	const member = memberName(parent);
 	// `props.hasOwnProperty('label')` is the object's own method, not a prop.
 	if (!member || member in Object.prototype) return null;
-	const call = semantic.parentOf(parent as never) as unknown as AnyNode | null;
-	return member && call?.type === 'CallExpression' && call.callee === parent
+	const memberCallee = grouped(parent, semantic);
+	const call = semantic.parentOf(memberCallee as never) as unknown as AnyNode | null;
+	return call?.type === 'CallExpression' && call.callee === memberCallee
 		? { call, prop: member }
 		: null;
+}
+
+// `(isPicked)` and `isPicked!` are still `isPicked`: the outermost wrapper that only groups or retypes it.
+function grouped(node: AnyNode, semantic: Semantics): AnyNode {
+	let current = node;
+	for (;;) {
+		const parent = semantic.parentOf(current as never) as unknown as AnyNode | null;
+		if (
+			!parent ||
+			!(
+				parent.type === 'ParenthesizedExpression' ||
+				parent.type === 'TSNonNullExpression' ||
+				parent.type === 'TSAsExpression' ||
+				parent.type === 'TSSatisfiesExpression'
+			) ||
+			parent.expression !== current
+		)
+			return current;
+		current = parent;
+	}
 }
 
 // `props.isPicked` and `props['isPicked']` name the same prop; a key worked out at run time names none.
@@ -88,8 +110,8 @@ function wholeProps(bindingId: number, component: AnyNode, semantic: Semantics):
 }
 
 // The call runs while the component renders: nothing stands between them but
-// a computed() derive, which the render evaluates, never a handler or a callback
-// the component hands on.
+// a computed() derive, which the render evaluates, or a function called where it
+// is written, never a handler or a callback the component hands on.
 function rendersAt(call: AnyNode, component: AnyNode, state: WalkState): boolean {
 	const semantic = state.semantic();
 	for (const ancestor of semantic.ancestors(call as never) as Iterable<unknown>) {
@@ -99,11 +121,19 @@ function rendersAt(call: AnyNode, component: AnyNode, state: WalkState): boolean
 			(node.type === 'ArrowFunctionExpression' ||
 				node.type === 'FunctionExpression' ||
 				node.type === 'FunctionDeclaration') &&
-			!isComputedDerive(node, state)
+			!isComputedDerive(node, state) &&
+			!calledInPlace(node, semantic)
 		)
 			return false;
 	}
 	return false;
+}
+
+// `(() => isPicked(label))()`: a function called where it is written runs right there.
+function calledInPlace(fn: AnyNode, semantic: Semantics): boolean {
+	const callee = grouped(fn, semantic);
+	const call = semantic.parentOf(callee as never) as unknown as AnyNode | null;
+	return call?.type === 'CallExpression' && call.callee === callee;
 }
 
 // `computed(() => ...)`, with `computed` the framework's own import.
