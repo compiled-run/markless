@@ -794,19 +794,45 @@ function installFetchViteClient(
 		fetchEnv.dispatchFetch = async (request) => {
 			const reloads = await servedAfterReloads();
 			const response = await dispatchFetch(request);
-			if (!response.headers.get('content-type')?.includes('text/html')) return response;
+			if (!response.body || !response.headers.get('content-type')?.includes('text/html'))
+				return response;
 
-			const html = await response.text();
-			const nextHtml = injectDevClients(html, options.base, reloads);
 			const headers = new Headers(response.headers);
-			if (nextHtml !== html) headers.delete('content-length');
-			return new Response(nextHtml, {
+			headers.delete('content-length');
+			return new Response(streamWithDevClients(response.body, options.base, reloads), {
 				headers,
 				status: response.status,
 				statusText: response.statusText,
 			});
 		};
 	}
+}
+
+// A streamed page's @pending content must reach the browser before its slow parts settle, so only the head is held.
+function streamWithDevClients(body: ReadableStream<Uint8Array>, base: string, reloads?: number) {
+	const decoder = new TextDecoder();
+	const encoder = new TextEncoder();
+	let head: string | undefined = '';
+	return body.pipeThrough(
+		new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				const text = decoder.decode(chunk, { stream: true });
+				if (head === undefined) {
+					if (text) controller.enqueue(encoder.encode(text));
+					return;
+				}
+				head += text;
+				if (!head.includes('</head>')) return;
+				controller.enqueue(encoder.encode(injectDevClients(head, base, reloads)));
+				head = undefined;
+			},
+			flush(controller) {
+				const rest = (head ?? '') + decoder.decode();
+				const html = head === undefined ? rest : injectDevClients(rest, base, reloads);
+				if (html) controller.enqueue(encoder.encode(html));
+			},
+		}),
+	);
 }
 
 export function injectDevClients(html: string, base: string, reloads?: number) {
