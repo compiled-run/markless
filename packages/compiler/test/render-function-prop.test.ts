@@ -8,7 +8,7 @@ const SIGNATURE =
 async function renderCalls(body: string, signature = SIGNATURE) {
 	const result = await compileTsrxModule({
 		filename: '/app/shelf.tsrx',
-		source: `import { state } from 'markless';
+		source: `import { computed, state } from '@markless/core';
 export function Shelf(${signature}) @{
 	${body}
 }
@@ -42,6 +42,8 @@ test('a call in text, an attribute, an @if test or the component body is refused
 		`const on = isPicked(label);
 	<p>{on ? 'yes' : 'no'}</p>`,
 		`<p>{isPicked?.(label) ? 'yes' : 'no'}</p>`,
+		`const on = computed(() => isPicked(label));
+	<p>{on ? 'yes' : 'no'}</p>`,
 	])
 		expect(
 			(await renderCalls(body)).map((diagnostic) => diagnostic.code),
@@ -55,6 +57,11 @@ test('a member of a whole props object, called in render, is named by its prop',
 		'props: { readonly label: string; readonly isPicked: (ink: string) => boolean }',
 	);
 	expect(diagnostic?.message).toContain('calls its prop `isPicked`');
+	const [bracket] = await renderCalls(
+		`<p>{props['isPicked'](props.label) ? 'yes' : 'no'}</p>`,
+		'props: { readonly label: string; readonly isPicked: (ink: string) => boolean }',
+	);
+	expect(bracket?.message).toContain('calls its prop `isPicked`');
 });
 
 test('calling a function prop from a handler, or handing it on, stays allowed', async () => {

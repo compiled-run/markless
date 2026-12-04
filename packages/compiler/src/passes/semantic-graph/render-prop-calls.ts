@@ -30,7 +30,7 @@ export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGrap
 							: prop,
 					semantic,
 				);
-				if (!called || !rendersAt(called.call, component.node, semantic)) continue;
+				if (!called || !rendersAt(called.call, component.node, state)) continue;
 				diagnostics.push(
 					renderPropCallDiagnostic({
 						componentName: component.name,
@@ -59,18 +59,22 @@ function calledProp(
 		return parent?.type === 'CallExpression' && parent.callee === reference
 			? { call: parent, prop }
 			: null;
-	if (
-		parent?.type !== 'MemberExpression' ||
-		parent.object !== reference ||
-		parent.computed === true
-	)
-		return null;
-	const member = getIdentifierName(parent.property as AnyNode | undefined);
+	if (parent?.type !== 'MemberExpression' || parent.object !== reference) return null;
+	const member = memberName(parent);
 	// `props.hasOwnProperty('label')` is the object's own method, not a prop.
 	if (!member || member in Object.prototype) return null;
 	const call = semantic.parentOf(parent as never) as unknown as AnyNode | null;
 	return member && call?.type === 'CallExpression' && call.callee === parent
 		? { call, prop: member }
+		: null;
+}
+
+// `props.isPicked` and `props['isPicked']` name the same prop; a key worked out at run time names none.
+function memberName(member: AnyNode): string | null {
+	const property = member.property as AnyNode | undefined;
+	if (member.computed !== true) return getIdentifierName(property);
+	return property?.type === 'Literal' && typeof property.value === 'string'
+		? property.value
 		: null;
 }
 
@@ -83,19 +87,38 @@ function wholeProps(bindingId: number, component: AnyNode, semantic: Semantics):
 	return parent === component || parent?.type === 'RestElement';
 }
 
-// The call runs while the component renders: no function the component defines stands between them.
-function rendersAt(call: AnyNode, component: AnyNode, semantic: Semantics): boolean {
+// The call runs while the component renders: nothing stands between them but
+// a computed() derive, which the render evaluates, never a handler or a callback
+// the component hands on.
+function rendersAt(call: AnyNode, component: AnyNode, state: WalkState): boolean {
+	const semantic = state.semantic();
 	for (const ancestor of semantic.ancestors(call as never) as Iterable<unknown>) {
 		const node = ancestor as AnyNode;
 		if (node === component) return true;
 		if (
-			node.type === 'ArrowFunctionExpression' ||
-			node.type === 'FunctionExpression' ||
-			node.type === 'FunctionDeclaration'
+			(node.type === 'ArrowFunctionExpression' ||
+				node.type === 'FunctionExpression' ||
+				node.type === 'FunctionDeclaration') &&
+			!isComputedDerive(node, state)
 		)
 			return false;
 	}
 	return false;
+}
+
+// `computed(() => ...)`, with `computed` the framework's own import.
+function isComputedDerive(fn: AnyNode, state: WalkState): boolean {
+	const semantic = state.semantic();
+	const call = semantic.parentOf(fn as never) as unknown as AnyNode | null;
+	if (call?.type !== 'CallExpression' || asNodes(call.arguments)[0] !== fn) return false;
+	const callee = call.callee as AnyNode;
+	const name = callee.type === 'Identifier' ? getIdentifierName(callee) : null;
+	if (!name || state.frameworkApiImports.get(name) !== 'computed') return false;
+	const declared = semantic.referenceOf(callee as never)?.binding?.declarations[0];
+	return (
+		!!declared &&
+		(semantic.parentOf(declared) as unknown as AnyNode | null)?.type === 'ImportSpecifier'
+	);
 }
 
 function renderPropCallDiagnostic(input: {
