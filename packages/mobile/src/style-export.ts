@@ -1,7 +1,7 @@
 // Runs Dragon's style command on a component's style input and returns the export. Dragon is a checkout named by
 // MARKLESS_DRAGON_DIR (else the runner's own at the pin), never a package dependency; dragon.json pins the commit it must contain.
 import { execFile, execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
 	cpSync,
 	existsSync,
@@ -10,6 +10,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from 'node:fs';
 import { arch, homedir, platform, release, tmpdir } from 'node:os';
@@ -38,12 +39,15 @@ export const dragonSource = (): string =>
 
 /** The folder in the clone's git directory that a process holds while it runs `git worktree` there. */
 export const WORKTREE_LOCK = 'markless-worktree.lock';
+/** A lock held longer than this was left by a process that died holding it. */
+export const WORKTREE_LOCK_STALE_MS = 10 * 60 * 1000;
 
 // git worktree add, remove and repair read and write the clone's worktrees/ at once unsafely, and two phone jobs can make a checkout together.
 async function underWorktreeLock<T>(gitDir: string, step: () => Promise<T>): Promise<T> {
 	const lock = join(gitDir, WORKTREE_LOCK);
+	const token = `${process.pid}-${randomUUID()}`;
 	const mine = mkdtempSync(`${lock}.`);
-	writeFileSync(join(mine, 'pid'), String(process.pid));
+	writeFileSync(join(mine, 'token'), token);
 	for (;;) {
 		try {
 			renameSync(mine, lock);
@@ -55,34 +59,45 @@ async function underWorktreeLock<T>(gitDir: string, step: () => Promise<T>): Pro
 				throw error;
 			}
 		}
-		let owner = 0;
+		const held = lockToken(lock);
+		let age = 0;
 		try {
-			owner = Number(readFileSync(join(lock, 'pid'), 'utf8'));
+			age = Date.now() - statSync(lock).mtimeMs;
 		} catch {}
-		if (owner > 0 && !alive(owner)) {
-			const stale = `${lock}.gone-${process.pid}`;
-			try {
-				renameSync(lock, stale);
-				rmSync(stale, { recursive: true, force: true });
-			} catch {}
-			continue;
-		}
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		// Age, not the owner's pid, marks a lock its owner died holding: a pid can be reused, and a worktree step takes seconds.
+		if (held !== undefined && age > WORKTREE_LOCK_STALE_MS) releaseLock(lock, held);
+		else await new Promise((resolve) => setTimeout(resolve, 50));
 	}
 	try {
 		return await step();
 	} finally {
-		rmSync(lock, { recursive: true, force: true });
+		releaseLock(lock, token);
 	}
 }
 
-function alive(pid: number): boolean {
+const lockToken = (dir: string): string | undefined => {
 	try {
-		process.kill(pid, 0);
-		return true;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === 'EPERM';
+		return readFileSync(join(dir, 'token'), 'utf8');
+	} catch {
+		return undefined;
 	}
+};
+
+// Moved aside before it is deleted, so a lock another process takes meanwhile is never emptied; one not holding `token` goes back.
+function releaseLock(lock: string, token: string): void {
+	const moved = `${lock}.released-${randomUUID()}`;
+	try {
+		renameSync(lock, moved);
+	} catch {
+		return;
+	}
+	if (lockToken(moved) === token) rmSync(moved, { recursive: true, force: true });
+	else
+		try {
+			renameSync(moved, lock);
+		} catch {
+			rmSync(moved, { recursive: true, force: true });
+		}
 }
 
 /**
