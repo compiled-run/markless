@@ -155,7 +155,7 @@ function importedHandlerProps(
 }
 
 // Each local the signature binds a prop to, with the prop it holds; the props object itself holds every prop.
-function propBindings(component: AnyNode, semantic: ModuleSemantics): ReadonlyMap<number, string> {
+export function propBindings(component: AnyNode, semantic: ModuleSemantics): ReadonlyMap<number, string> {
 	const bindings = new Map<number, string>();
 	const parameter = asNodes(component.params)[0];
 	// A local destructured out of a prop holds part of that prop.
@@ -179,10 +179,16 @@ function propBindings(component: AnyNode, semantic: ModuleSemantics): ReadonlyMa
 		else
 			bind(
 				property.value as AnyNode,
-				(property.computed !== true && getIdentifierName(property.key as AnyNode)) || EVERY_PROP,
+				(property.computed !== true && propKeyName(property.key as AnyNode)) || EVERY_PROP,
 			);
 	}
 	return bindings;
+}
+
+// `label` or `'label'`: a quoted key names its prop as plainly as a bare one.
+function propKeyName(key: AnyNode): string | null {
+	if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+	return getIdentifierName(key);
 }
 
 // `item.onChange = onChange`: a shared instance's callback slot runs when a part's handler calls it.

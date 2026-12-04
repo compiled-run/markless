@@ -100,6 +100,7 @@ import { collectSemanticMarkup, componentStyleScopeClass } from './collect-marku
 import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals } from './render-local-inline.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
+import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
 import { mintAsyncBoundaryGates, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { pairRowCollectionsWithRowValues } from './row-collection-pairs.ts';
@@ -241,6 +242,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.currentStyleScopeClass = previousStyleScopeClass;
 	}
 
+	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	collectSharedCallbackBindings(state);
 	relayWidgetCallbackProps({

@@ -707,6 +707,7 @@ export function staticTemplateReadDiagnostic(
 	read: StateLoweringInput['semanticGraph']['templateReads'][number],
 ): StateLoweringDiagnostic | null {
 	if (read.computedGraphNodeId) return null;
+	if (callsPropInRender(semanticGraph, read.sourceSpan)) return null;
 	const lookup = {
 		bindings: graphBindingMap(semanticGraph, null, read.componentName),
 		aliases: semanticAliasMap(semanticGraph, null, read.componentName),
@@ -736,6 +737,23 @@ export function staticTemplateReadDiagnostic(
 		? propsOnlyReads(read.readNames ?? [], lookup, semanticGraph.moduleImports)
 		: null;
 	return props ? { ...diagnostic, decidedByProps: { componentName: read.componentName!, props } } : diagnostic;
+}
+
+// The read holds a prop call the semantic graph already refused, so its staleness is beside the point.
+function callsPropInRender(
+	semanticGraph: StateLoweringInput['semanticGraph'],
+	span: SourceSpan | undefined,
+): boolean {
+	return (
+		!!span &&
+		semanticGraph.diagnostics.some(
+			(diagnostic) =>
+				diagnostic.code === 'MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER' &&
+				!!diagnostic.primarySpan &&
+				diagnostic.primarySpan.start >= span.start &&
+				diagnostic.primarySpan.end <= span.end,
+		)
+	);
 }
 
 // Every name the expression reads is a prop or an import: anything else, a body local included, keeps the warning unsettled.

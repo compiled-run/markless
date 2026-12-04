@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 352,
-	guided: 63,
+	total: 353,
+	guided: 64,
 	groups: [
 		{
 			area: 'state',
@@ -1066,6 +1066,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'a block renders one node markless_block_sibling_nodes a block holds two or more nodes side by side.',
+				},
+				{
+					code: 'MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER',
+					title: 'A component calls a function prop while it renders',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a component calls a function prop while it renders markless_component_prop_called_in_render a component calls a function it received as a prop while it renders.',
 				},
 				{
 					code: 'MARKLESS_COMPONENT_ROOT_CONDITIONAL',
