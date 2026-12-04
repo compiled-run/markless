@@ -754,6 +754,13 @@ function classifyLocal(
 	const semantic = state.semantic();
 	if (semantic.bindings[symbolId]!.declarations.length !== 1) return { kind: 'opaque' };
 	const declared = classifyDeclaration(symbolId, state, inlineFunctions);
+	// A reassigned function's declaration is not the value a caller sees.
+	if (
+		declared.kind === 'definition' &&
+		isFunctionNode(declared.init) &&
+		semantic.bindings[symbolId]!.references.some((reference) => reference.isWrite)
+	)
+		return { kind: 'opaque' };
 	// A const alias of another local is spliced as that local, which is classified in turn.
 	if (
 		declared.kind === 'definition' &&
