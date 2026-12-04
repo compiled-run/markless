@@ -2,6 +2,7 @@ package dev.markless.mobile.view
 
 import dev.markless.mobile.core.Json
 import dev.markless.mobile.core.text
+import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.SystemFace
 import java.io.File
 import java.lang.reflect.InvocationTargetException
@@ -114,27 +115,49 @@ class RowShaper(private val faces: Map<String, SystemFace>, private val authored
 			}
 		}
 
-		/** Dragon's translated `runMarklessRowsLayout` with a shaper, when the app is built with Dragon's engine and shim. */
-		fun rowsLayout(shaper: RowShaper): ((String) -> String)? = try {
-			val glyphShaper = Class.forName("dev.dragon.layout.GlyphShaper")
-			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessRowsLayout", String::class.java, glyphShaper)
-			val shape: (String, Double, String, Double, Double, String, Boolean, String, ArrayList<Double>) -> ArrayList<Double> =
-				{ face, size, text, start, end, script, rtl, language, features -> ArrayList(shaper.shape(face, size, text, start.toInt(), end.toInt(), script, rtl, language, features)) }
-			// A row's text the build did not record falls back nowhere: its code point stays refused by name.
-			val fallback: (String, String, Double, Double, String, String) -> String = { _, _, _, _, _, _ -> "" }
-			val instance = glyphShaper.constructors.first().newInstance(shape, fallback)
-			({ line: String ->
-				shaper.refused = null
-				val out = try {
-					run.invoke(null, line, instance) as String
-				} catch (e: InvocationTargetException) {
-					throw e.cause ?: e
+		/**
+		 * Dragon's translated `runMarklessRowsLayoutInSession` with a shaper, when the app is built with Dragon's engine and shim: the
+		 * plan read once and the page's session ([MarklessHost.keptPlan]), each layout sending only its own line.
+		 */
+		fun rowsLayout(shaper: RowShaper): ((LayoutPlan, String) -> String)? = try {
+			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessRowsLayoutInSession", String::class.java, Class.forName("dev.dragon.layout.MarklessSession"), Class.forName("dev.dragon.layout.GlyphShaper"))
+			({ plan: LayoutPlan, line: String ->
+				val page = MarklessHost.keptPlan(plan)
+				synchronized(page) {
+					shaper.refused = null
+					page.shaping = shaper
+					val out = try {
+						run.invoke(null, line, page.session, page.shaper) as String
+					} catch (e: InvocationTargetException) {
+						throw e.cause ?: e
+					} finally {
+						page.shaping = null
+					}
+					val why = shaper.refused
+					if (why == null) out else {
+						// The session kept the refused layout's answer, which no longer names the reason: a new session lays it out again.
+						page.renew()
+						"[\"harness-error\",${Json.Str(why).text()}]"
+					}
 				}
-				val why = shaper.refused
-				if (why == null) out else "[\"harness-error\",${Json.Str(why).text()}]"
 			})
 		} catch (_: ClassNotFoundException) {
 			null
+		}
+
+		/**
+		 * The page's one Dragon `GlyphShaper`: the session keeps the rows answers it made with one shaper, so each rows layout shapes
+		 * through this one, bound to that layout's [RowShaper] ([DragonPage.shaping]) only while it runs.
+		 */
+		fun glyphShaper(page: DragonPage): Any {
+			val shape: (String, Double, String, Double, Double, String, Boolean, String, ArrayList<Double>) -> ArrayList<Double> =
+				{ face, size, text, start, end, script, rtl, language, features ->
+					val shaper = page.shaping ?: throw MarklessHostError("a row was shaped outside its layout")
+					ArrayList(shaper.shape(face, size, text, start.toInt(), end.toInt(), script, rtl, language, features))
+				}
+			// A row's text the build did not record falls back nowhere: its code point stays refused by name.
+			val fallback: (String, String, Double, Double, String, String) -> String = { _, _, _, _, _, _ -> "" }
+			return Class.forName("dev.dragon.layout.GlyphShaper").constructors.first().newInstance(shape, fallback)
 		}
 	}
 }

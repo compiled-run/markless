@@ -493,8 +493,8 @@ public final class MarklessViewController: UIViewController {
 					entries[index].formUnion(todo)
 					let rows = s.planRepeats.isEmpty ? nil : try s.shownRows(payload, inputs: rowInputs)
 					let relaid = try s.laidOut(
-						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: dragonCall(DragonPlan.layout),
-						rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout($0, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
+						width: s.viewport.width, height: s.viewport.height, scale: scale, layout: dragonCall(Self.planLayout),
+						rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shaper) }, texts: texts, entries: todo, previous: kept?.laid[index])
 					entries[index].formUnion(relaid.laidAlike)
 					return relaid
 				}
@@ -510,6 +510,17 @@ public final class MarklessViewController: UIViewController {
 		}
 		#endif
 	}
+
+	#if canImport(DragonPlan)
+	/// Dragon's harness reads a page's plan the first time it lays the page out, and keeps it with the export for every later layout.
+	private nonisolated static func dragonPlan(_ plan: SentPlan) -> DragonPlan.Plan {
+		plan.kept { DragonPlan.Plan($0) } as! DragonPlan.Plan
+	}
+
+	private nonisolated static func planLayout(_ plan: SentPlan, _ line: String) -> String {
+		DragonPlan.layout(dragonPlan(plan), line)
+	}
+	#endif
 
 	private func layOutAtScreenSize() {
 		#if canImport(DragonPlan)
@@ -558,8 +569,8 @@ public final class MarklessViewController: UIViewController {
 			let rows = try rowInputs.map { try style.shownRows(payload, inputs: $0) }
 			let layOnce = { (texts: [String: String]) in
 				try style.laidOut(
-					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: dragonCall(DragonPlan.layout),
-					rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout($0, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
+					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: dragonCall(Self.planLayout),
+					rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
 					naturals: self.naturals)
 			}
 			let lay = { (texts: [String: String]) in
@@ -788,10 +799,10 @@ public final class MarklessViewController: UIViewController {
 }
 
 /// `layout`, each call counted for the speed budget.
-private func dragonCall(_ layout: @escaping (String) -> String) -> (String) -> String {
-	{ line in
+private func dragonCall(_ layout: @escaping (SentPlan, String) -> String) -> (SentPlan, String) -> String {
+	{ plan, line in
 		WorkCounts.shared.count(.dragonCalls)
-		return layout(line)
+		return layout(plan, line)
 	}
 }
 

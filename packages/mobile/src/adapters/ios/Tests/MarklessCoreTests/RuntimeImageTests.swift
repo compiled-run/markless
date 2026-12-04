@@ -62,7 +62,7 @@ private func bits(_ value: Double) -> String {
 		return "[\"\(dragonId[node.id] ?? node.id)\",[\(frame)],\(w),null,null,null]"
 	}
 	let answer = "[\"ok\",[\([0.0, 0.0, 0.0, 0.0].map(bits).joined(separator: ","))],[\(rows.joined(separator: ","))]]"
-	let laid = try style.laidOut(width: 400, height: 778, scale: 3, layout: { _ in answer })
+	let laid = try style.laidOut(width: 400, height: 778, scale: 3, layout: { _, _ in answer })
 	let thumb = try #require(laid.assignments[k].nodes.first { $0.id == "h8" }?.runtimeImagePlace)
 	#expect(thumb.content == Frame(x: 84, y: 607.5, width: 216, height: 216))
 	#expect(thumb.originX == 78)

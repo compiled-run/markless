@@ -481,12 +481,12 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	/**
 	 * This export laid out again by Dragon's plan for a page [width] x [height] dp at [scale]: every assignment's frames, border
 	 * widths, text lines, dashed borders and scroll ranges, in this screen's device px. [layout] is Dragon's translated
-	 * `runMarklessLayout`; [slotValues] are the current values of [slots], in their order, and the writes they move are written
-	 * in. Without a plan the export is returned as it is. An entry whose layout input is the same as one already laid out at these
-	 * inputs (`planSameLayout`) takes that entry's answer without calling Dragon; so does each interaction state a touch can show
-	 * next, made when first read ([laidAlike]).
+	 * `runMarklessLayoutWithPlan`, given the plan sent once ([LayoutPlan.whole]) and a line without it; [slotValues] are the
+	 * current values of [slots], in their order, and the writes they move are written in. Without a plan the export is returned
+	 * as it is. An entry whose layout input is the same as one already laid out at these inputs (`planSameLayout`) takes that
+	 * entry's answer without calling Dragon; so does each interaction state a touch can show next, made when first read ([laidAlike]).
 	 */
-	fun laidOut(width: Double, height: Double, scale: Double, layout: (String) -> String, slotValues: List<Double> = emptyList(), rows: ((Int) -> Map<String, List<LaidOutRow>>)? = null, rowsLayout: ((String) -> String)? = null, texts: Map<String, String> = emptyMap(), entries: Set<Int>? = null, previous: StyleExport? = null, naturals: Map<String, List<Double>> = emptyMap()): StyleExport {
+	fun laidOut(width: Double, height: Double, scale: Double, layout: (LayoutPlan, String) -> String, slotValues: List<Double> = emptyList(), rows: ((Int) -> Map<String, List<LaidOutRow>>)? = null, rowsLayout: ((LayoutPlan, String) -> String)? = null, texts: Map<String, String> = emptyMap(), entries: Set<Int>? = null, previous: StyleExport? = null, naturals: Map<String, List<Double>> = emptyMap()): StyleExport {
 		val plan = plan ?: return this
 		if (slotValues.size != slots.size) throw MarklessDecodeError("the style export reads ${slots.size} slots; the layout was given ${slotValues.size} values")
 		val hex = { list: List<Double> -> Json.Arr(list.map { Json.Str(java.lang.Long.toHexString(it.toRawBits()).padStart(16, '0')) }) }
@@ -502,7 +502,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			// (the host shows it on the touched copy only).
 			val shown = if (planRepeats.isEmpty()) null else rows?.invoke(assignmentOf(k))
 			val rowEntry = { a: Int -> if (a == assignmentOf(k)) k else a }
-			// Dragon is sent only the assignments this layout reads, [k] first: it parses the whole plan it is given on every layout.
+			// The plan entries this layout reads, [k] first: the line names them, by their index in the plan Dragon keeps.
 			val sent = linkedMapOf(k to 0)
 			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
 			val rowParts = ArrayList<Int>()
@@ -524,10 +524,13 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val relaidTexts = changed.associate { it.key to it.value }
 			val live = lists != null || changed.isNotEmpty()
 			val textsText = if (changed.isEmpty()) "" else (if (lists == null) ",\"rows\":[]" else "") + ",\"texts\":" + Json.Arr(changed.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }).text()
-			val head = "{\"assignment\":0,\"dpr\":${jsonNumber(scale)},\"viewport\":{\"width\":${jsonNumber(width)},\"height\":${jsonNumber(height)}},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0},\"plan\":"
+			val head = "{\"assignment\":0,\"dpr\":${jsonNumber(scale)},\"viewport\":{\"width\":${jsonNumber(width)},\"height\":${jsonNumber(height)}},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}"
 			val tail = "${plan.groupsLine}$slotsText${if (lists != null) ",\"rows\":$lists" else ""}$textsText${naturalsText(k, dragonId, naturals)},\"sticky\":true,\"textAreas\":true}"
-			// A row names its plan entry by its place among those sent, so the plan's classes in that order key the whole line.
-			return Prepared(head + plan.of(sent.keys, rowParts) + tail, head + plan.classes(sent.keys, rowParts) + tail, live, names, shown, rowEntry, relaidTexts, lists)
+			// Dragon keeps the plan it was sent once ([LayoutPlan.whole]); the line names the plan entries this layout reads, in order.
+			val entriesText = plan.entries(sent.keys, rowParts)?.let { ",\"entries\":[${it.joinToString(",")}]" } ?: ""
+			// A row names its plan entry by its place among those sent, so the entries' classes in that order key the whole line.
+			val classesText = ",\"classes\":[${plan.classes(sent.keys, rowParts).joinToString(",")}]"
+			return Prepared(head + entriesText + tail, head + classesText + tail, live, names, shown, rowEntry, relaidTexts, lists)
 		}
 		/** Each entry's key as [lay] built it. */
 		val keys = HashMap<Int, String>()
@@ -542,7 +545,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val live = p.live
 			if (live && rowsLayout == null) throw MarklessDecodeError("a page whose rows or texts follow state needs Dragon's live layout")
 			val known = answers[p.key]
-			val answer = known ?: if (live) rowsLayout!!(p.line) else layout(p.line)
+			val answer = known ?: if (live) rowsLayout!!(plan, p.line) else layout(plan, p.line)
 			val result = Json.parse(answer)
 			val parts = result.arr("plan layout")
 			val slotted = slots.isNotEmpty()
@@ -837,8 +840,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val entries = fields.remove("assignments")?.arr("$what.plan.assignments")?.map { it.text() }
 				entryCount = entries?.size
 				entryOf.firstOrNull { entries != null && it !in entries.indices }?.let { throw MarklessDecodeError("$what: an assignment lays out as plan entry $it, which the plan does not have") }
-				val same = sameLayout(t, entries?.size, what)
-				LayoutPlan(Json.Obj(fields).text(), entries?.let { e -> entryOf.map { e[it] } }, same = same?.let { s -> entryOf.map { s[it] } })
+				// Dragon's planSameLayout names plan entries, as entryOf does, so both index the entries kept once.
+				LayoutPlan(Json.Obj(fields).text(), entries, entryOf = entries?.let { entryOf }, same = sameLayout(t, entries?.size, what))
 			}
 			if (plan == null && "planSameLayout" in t) throw MarklessDecodeError("$what.planSameLayout: the export has no plan")
 			val perEntry = t["planNames"]?.arr("$what.planNames")?.mapIndexed { a, assignment ->
@@ -1710,13 +1713,17 @@ class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleE
 	fun route(pattern: String): StyleExport? = decoded[pattern] ?: if (pattern !in patterns) null else decoding().let { decode(pattern) }?.also { decoded[pattern] = it }
 }
 
-class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap(), private val same: List<Int>? = null) {
+/**
+ * [assignments] are the plan's entries, each once; an unfactored page's assignment k lays out as entry [entryOf] (k) (alike
+ * interaction states share one), a factored page's as the entries [parts] names. [same] is Dragon's `planSameLayout`, by plan entry.
+ */
+class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap(), private val same: List<Int>? = null, private val entryOf: List<Int>? = null) {
 	/**
-	 * The plan entries [of] sends for [entries] and [rows], each named by its layout class (Dragon's `planSameLayout`, indexed
-	 * as [assignments]): two lists are equal when their entries' layout input is the same.
+	 * The plan entries [of] sends for [entries] and [rows] ([entries]), each named by its layout class (Dragon's
+	 * `planSameLayout`): two lists are equal when their entries' layout input is the same.
 	 */
 	fun classes(entries: Collection<Int>, rows: List<Int> = emptyList()): List<Int> {
-		val sent = parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries.toList()
+		val sent = entries(entries, rows) ?: parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries.toList()
 		return sent.map { same?.getOrNull(it) ?: it }
 	}
 
@@ -1727,10 +1734,61 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	 */
 	fun of(entries: Collection<Int>, rows: List<Int> = emptyList()): String {
 		val all = assignments ?: return rest
+		return planText(entries(entries, rows)!!.map { all[it] })
+	}
+
+	/** The plan entries [of] holds, in order: what a layout line names of the plan Dragon is sent once ([whole]); null when the plan has no entries. */
+	fun entries(entries: Collection<Int>, rows: List<Int> = emptyList()): List<Int>? {
+		if (assignments == null) return null
 		if (parts == null && rows.isNotEmpty()) throw MarklessDecodeError("only a factored page sends its rows' plan entries apart")
-		val sent = parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries
+		return parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries.map { entryOf?.get(it) ?: it }
+	}
+
+	private fun planText(sent: List<String>): String {
 		val grouped = if (parts == null) "" else ",\"groups\":[${groups.mapIndexed { g, owned -> "{\"first\":${g + 1},\"count\":1,$owned}" }.joinToString(",")}]"
-		return "${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":[${sent.joinToString(",") { all[it] }}]$grouped}"
+		return "${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":[${sent.joinToString(",")}]$grouped}"
+	}
+
+	/**
+	 * The plan Dragon's layout is sent once and keeps: every plan entry, a factored page's groups each holding the one after the
+	 * page's as in [of]. Each layout line names the entries it lays out from ([entries]).
+	 */
+	val whole: String by lazy { assignments?.let { planText(it) } ?: rest }
+
+	private var kept: Any? = null
+
+	/**
+	 * What [read] made of [whole] when this plan was first laid out: Dragon's harness reads a page's plan once. A read plan costs
+	 * about 30 bytes a character, so the app keeps only the plans laid out most recently, up to [KEPT_CHARS] characters and always
+	 * the one asked for; a plan let go is read again if its page is laid out again. The app holds them only weakly, so a closed
+	 * page's read plan goes with its export instead of filling the heap the next page is built in.
+	 */
+	fun kept(read: (String) -> Any): Any = synchronized(Kept) {
+		Kept.order.removeAll { (plan, chars) ->
+			val gone = plan.get().let { it == null || it === this }
+			if (gone) Kept.chars -= chars
+			gone
+		}
+		val made = kept ?: read(whole).also { kept = it }
+		Kept.order.addLast(java.lang.ref.WeakReference(this) to whole.length.toLong())
+		Kept.chars += whole.length
+		while (Kept.chars > KEPT_CHARS && Kept.order.size > 1) {
+			val (oldest, chars) = Kept.order.removeFirst()
+			oldest.get()?.kept = null
+			Kept.chars -= chars
+		}
+		made
+	}
+
+	/** The plans that hold what they read, least recently laid out first, each with its characters. */
+	private object Kept {
+		val order = ArrayDeque<Pair<java.lang.ref.WeakReference<LayoutPlan>, Long>>()
+		var chars = 0L
+	}
+
+	companion object {
+		/** The plan characters kept read at once: about 90 MB of read plans, within a 192 MB Android heap beside the app. */
+		const val KEPT_CHARS = 3_000_000L
 	}
 
 	/** What a layout line of a factored page adds after its plan: each group's entry, the one [of] sends it. */
@@ -1757,6 +1815,6 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	/** Whether the page's states are factored into groups, each entry a combination of the tables'. */
 	val grouped: Boolean get() = parts != null
 
-	/** The whole plan. */
-	val text: String get() = of(assignments?.indices?.toList() ?: emptyList())
+	/** The whole plan, an entry per assignment. */
+	val text: String get() = of((entryOf ?: assignments)?.indices?.toList() ?: emptyList())
 }
