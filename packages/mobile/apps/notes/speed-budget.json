@@ -3,94 +3,114 @@
 		{
 			"step": "00-launch",
 			"dragonCalls": 1,
-			"entriesBuilt": 2
+			"entriesBuilt": 2,
+			"styleFiles": 1
 		},
 		{
 			"step": "01-tap",
 			"dragonCalls": 1,
-			"entriesBuilt": 3
+			"entriesBuilt": 3,
+			"styleFiles": 1
 		},
 		{
 			"step": "02-type",
 			"dragonCalls": 0,
-			"entriesBuilt": 1
+			"entriesBuilt": 1,
+			"styleFiles": 0
 		},
 		{
 			"step": "03-swipe",
 			"dragonCalls": 0,
-			"entriesBuilt": 0
+			"entriesBuilt": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "04-tap",
 			"dragonCalls": 1,
-			"entriesBuilt": 3
+			"entriesBuilt": 3,
+			"styleFiles": 1
 		},
 		{
 			"step": "05-back",
 			"dragonCalls": 0,
-			"entriesBuilt": 0
+			"entriesBuilt": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "06-back",
 			"dragonCalls": 2,
-			"entriesBuilt": 2
+			"entriesBuilt": 2,
+			"styleFiles": 0
 		},
 		{
 			"step": "07-tap",
 			"dragonCalls": 1,
-			"entriesBuilt": 3
+			"entriesBuilt": 3,
+			"styleFiles": 0
 		},
 		{
 			"step": "08-back",
 			"dragonCalls": 0,
-			"entriesBuilt": 0
+			"entriesBuilt": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "09-type",
 			"dragonCalls": 3,
-			"entriesBuilt": 7
+			"entriesBuilt": 7,
+			"styleFiles": 0
 		}
 	],
 	"android": [
 		{
 			"step": "00-launch",
-			"dragonCalls": 1
+			"dragonCalls": 1,
+			"styleFiles": 1
 		},
 		{
 			"step": "01-tap",
-			"dragonCalls": 1
+			"dragonCalls": 1,
+			"styleFiles": 1
 		},
 		{
 			"step": "02-type",
-			"dragonCalls": 0
+			"dragonCalls": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "03-swipe",
-			"dragonCalls": 0
+			"dragonCalls": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "04-tap",
-			"dragonCalls": 1
+			"dragonCalls": 1,
+			"styleFiles": 1
 		},
 		{
 			"step": "05-back",
-			"dragonCalls": 0
+			"dragonCalls": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "06-back",
-			"dragonCalls": 2
+			"dragonCalls": 2,
+			"styleFiles": 0
 		},
 		{
 			"step": "07-tap",
-			"dragonCalls": 1
+			"dragonCalls": 1,
+			"styleFiles": 0
 		},
 		{
 			"step": "08-back",
-			"dragonCalls": 0
+			"dragonCalls": 0,
+			"styleFiles": 0
 		},
 		{
 			"step": "09-type",
-			"dragonCalls": 3
+			"dragonCalls": 3,
+			"styleFiles": 0
 		}
 	]
 }

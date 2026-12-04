@@ -10,6 +10,8 @@ public final class WorkCounts: @unchecked Sendable {
 		case dragonCalls
 		/// A style entry resolved for the views.
 		case entriesBuilt
+		/// A route's style file read and decoded: once per route while the app runs.
+		case styleFiles
 	}
 
 	public enum Event: String, CaseIterable, Sendable {
