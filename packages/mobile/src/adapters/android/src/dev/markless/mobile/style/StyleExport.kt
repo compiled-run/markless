@@ -1717,26 +1717,29 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	/**
 	 * What [read] made of [whole] when this plan was first laid out: Dragon's harness reads a page's plan once. A read plan costs
 	 * about 30 bytes a character, so the app keeps only the plans laid out most recently, up to [KEPT_CHARS] characters and always
-	 * the one asked for; a plan let go is read again if its page is laid out again.
+	 * the one asked for; a plan let go is read again if its page is laid out again. The app holds them only weakly, so a closed
+	 * page's read plan goes with its export instead of filling the heap the next page is built in.
 	 */
 	fun kept(read: (String) -> Any): Any = synchronized(Kept) {
-		Kept.order.remove(this)
-		Kept.order.addLast(this)
-		val made = kept ?: read(whole).also {
-			kept = it
-			Kept.chars += whole.length
+		Kept.order.removeAll { (plan, chars) ->
+			val gone = plan.get().let { it == null || it === this }
+			if (gone) Kept.chars -= chars
+			gone
 		}
+		val made = kept ?: read(whole).also { kept = it }
+		Kept.order.addLast(java.lang.ref.WeakReference(this) to whole.length.toLong())
+		Kept.chars += whole.length
 		while (Kept.chars > KEPT_CHARS && Kept.order.size > 1) {
-			val oldest = Kept.order.removeFirst()
-			oldest.kept = null
-			Kept.chars -= oldest.whole.length
+			val (oldest, chars) = Kept.order.removeFirst()
+			oldest.get()?.kept = null
+			Kept.chars -= chars
 		}
 		made
 	}
 
-	/** The plans that hold what they read, least recently laid out first, and their characters. */
+	/** The plans that hold what they read, least recently laid out first, each with its characters. */
 	private object Kept {
-		val order = ArrayDeque<LayoutPlan>()
+		val order = ArrayDeque<Pair<java.lang.ref.WeakReference<LayoutPlan>, Long>>()
 		var chars = 0L
 	}
 
