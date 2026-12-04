@@ -2568,30 +2568,35 @@ class MarklessHost(
 		}
 
 		/**
-		 * Dragon's translated `runMarklessLayoutWithPlan`, when the app is built with Dragon's engine; without it a page keeps the size
-		 * it was exported at. The plan is read once ([keptPlan]) and each layout sends only its own line.
+		 * Dragon's translated `runMarklessLayoutInSession`, when the app is built with Dragon's engine; without it a page keeps the size
+		 * it was exported at. The plan is read once into the page's session ([keptPlan]) and each layout sends only its own line.
 		 */
 		val planLayout: ((LayoutPlan, String) -> String)? = try {
-			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessLayoutWithPlan", String::class.java, Class.forName("dev.dragon.layout.ParsedMarklessPlan"))
+			val run = Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_runMarklessLayoutInSession", String::class.java, Class.forName("dev.dragon.layout.MarklessSession"))
 			({ plan: LayoutPlan, line: String ->
-				try {
-					run.invoke(null, line, keptPlan(plan)) as String
-				} catch (e: java.lang.reflect.InvocationTargetException) {
-					throw e.cause ?: e
+				val page = keptPlan(plan)
+				synchronized(page) {
+					try {
+						run.invoke(null, line, page.session) as String
+					} catch (e: java.lang.reflect.InvocationTargetException) {
+						throw e.cause ?: e
+					}
 				}
 			})
 		} catch (_: ClassNotFoundException) {
 			null
 		}
 
-		/** Dragon's translated `parseMarklessPlan` of a page's plan, made the first time the page is laid out and kept with its plan. */
-		fun keptPlan(plan: LayoutPlan): Any = plan.kept { text ->
-			try {
-				Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_parseMarklessPlan", String::class.java).invoke(null, text)!!
-			} catch (e: java.lang.reflect.InvocationTargetException) {
-				throw e.cause ?: e
-			}
-		}
+		/** Dragon's translated `parseMarklessPlan` of a page's plan and its session, made the first time the page is laid out and kept with its plan. */
+		fun keptPlan(plan: LayoutPlan): DragonPage = plan.kept { text ->
+			DragonPage(
+				try {
+					Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_parseMarklessPlan", String::class.java).invoke(null, text)!!
+				} catch (e: java.lang.reflect.InvocationTargetException) {
+					throw e.cause ?: e
+				},
+			)
+		} as DragonPage
 		private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 		private val TICKABLE = setOf("checkbox", "radio")
 	}
@@ -2601,6 +2606,31 @@ class MarklessHost(
 private fun dragonCall(layout: (LayoutPlan, String) -> String): (LayoutPlan, String) -> String = { plan, line ->
 	WorkCounts.count(WorkCounts.Work.DragonCalls)
 	layout(plan, line)
+}
+
+/**
+ * A page's plan as Dragon read it once, and the page's session (Dragon's `newMarklessSession`), which every layout of the page lays
+ * out in, one at a time (callers hold this object's lock). The session answers each line as `runMarklessLayoutWithPlan` would.
+ */
+class DragonPage(private val parsed: Any) {
+	var session: Any = newSession(parsed)
+		private set
+	/** The [RowShaper] of the rows layout running now, which [shaper] shapes with; null between layouts, so no screen is kept. */
+	var shaping: RowShaper? = null
+	val shaper: Any by lazy { RowShaper.glyphShaper(this) }
+
+	/** A new session, which keeps nothing the old one laid out. */
+	fun renew() {
+		session = newSession(parsed)
+	}
+
+	private companion object {
+		fun newSession(parsed: Any): Any = try {
+			Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_newMarklessSession", Class.forName("dev.dragon.layout.ParsedMarklessPlan")).invoke(null, parsed)!!
+		} catch (e: java.lang.reflect.InvocationTargetException) {
+			throw e.cause ?: e
+		}
+	}
 }
 
 /**
