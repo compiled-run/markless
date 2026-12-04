@@ -2,60 +2,70 @@
 	"ios": [
 		{
 			"step": "00-launch",
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 2,
 			"styleFiles": 1
 		},
 		{
 			"step": "01-tap",
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
 			"styleFiles": 1
 		},
 		{
 			"step": "02-type",
+			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 1,
 			"styleFiles": 0
 		},
 		{
 			"step": "03-swipe",
+			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 0,
 			"styleFiles": 0
 		},
 		{
 			"step": "04-tap",
+			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
 			"styleFiles": 1
 		},
 		{
 			"step": "05-back",
+			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 0,
 			"styleFiles": 0
 		},
 		{
 			"step": "06-back",
+			"assignmentSearches": 1,
 			"dragonCalls": 2,
 			"entriesBuilt": 2,
 			"styleFiles": 0
 		},
 		{
 			"step": "07-tap",
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
 			"styleFiles": 0
 		},
 		{
 			"step": "08-back",
+			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 0,
 			"styleFiles": 0
 		},
 		{
 			"step": "09-type",
+			"assignmentSearches": 1,
 			"dragonCalls": 3,
 			"entriesBuilt": 7,
 			"styleFiles": 0
