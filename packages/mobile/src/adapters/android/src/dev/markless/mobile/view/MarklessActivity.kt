@@ -27,6 +27,7 @@ import dev.markless.mobile.core.FOCUS_INTO_VIEW
 import dev.markless.mobile.core.Payload
 import dev.markless.mobile.core.jsonNumber
 import dev.markless.mobile.core.jsonString
+import dev.markless.mobile.style.AppStyle
 import dev.markless.mobile.style.StyleExport
 import java.io.File
 import kotlin.math.roundToInt
@@ -184,7 +185,14 @@ abstract class MarklessActivity : Activity() {
 		}
 		if (savedInstanceState?.containsKey(SCROLL_Y) == true) scrollRestoreMoved(ScrollRestore.Waiting(savedInstanceState.getInt(SCROLL_X), savedInstanceState.getInt(SCROLL_Y)))
 		val (route, params) = app.match(path) ?: throw MarklessHostError("$path is not a route of this app")
-		val styles = styleExportBytes()?.let { StyleExport.openApp(it, read = ::styleFileBytes) }
+		val styles = appStyles.getOrPut(javaClass) {
+			styleExportBytes()?.let {
+				StyleExport.openApp(it) { file ->
+					WorkCounts.count(WorkCounts.Work.StyleFiles)
+					styleFileBytes(file)
+				}
+			}
+		}
 		for (pattern in styles?.patterns ?: emptySet()) if (app.routes.none { it.route.pattern == pattern }) throw MarklessHostError("the app style has styles for $pattern, which is not a route of this app")
 		show(MarklessHost(this, route.page, styles?.route(route.route.pattern), params = params, device = device, search = intent.getStringExtra(SEARCH) ?: ""))
 		title = host.runtime.title() ?: ""
@@ -398,6 +406,8 @@ abstract class MarklessActivity : Activity() {
 	fun contentRoot(): View = host.root
 
 	companion object {
+		/** Each app's styles, opened by its first screen: a later screen of a route decodes nothing, as on iOS. */
+		private val appStyles = HashMap<Class<*>, AppStyle?>()
 		/** The system's own theme, light or dark with the device. */
 		private val APP_THEME = if (Build.VERSION.SDK_INT >= 29) android.R.style.Theme_DeviceDefault_DayNight else android.R.style.Theme_Material_Light
 		const val ROUTE = "route"
