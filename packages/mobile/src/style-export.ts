@@ -46,18 +46,17 @@ export const WORKTREE_LOCK_STALE_MS = 10 * 60 * 1000;
 async function underWorktreeLock<T>(gitDir: string, step: () => Promise<T>): Promise<T> {
 	const lock = join(gitDir, WORKTREE_LOCK);
 	const token = `${process.pid}-${randomUUID()}`;
-	const mine = mkdtempSync(`${lock}.`);
-	writeFileSync(join(mine, 'token'), token);
 	for (;;) {
+		// Made just before each try, so a lock taken after a long wait starts its stale age now.
+		const mine = mkdtempSync(`${lock}.`);
+		writeFileSync(join(mine, 'token'), token);
 		try {
 			renameSync(mine, lock);
 			break;
 		} catch (error) {
+			rmSync(mine, { recursive: true, force: true });
 			const code = (error as NodeJS.ErrnoException).code;
-			if (code !== 'ENOTEMPTY' && code !== 'EEXIST') {
-				rmSync(mine, { recursive: true, force: true });
-				throw error;
-			}
+			if (code !== 'ENOTEMPTY' && code !== 'EEXIST') throw error;
 		}
 		const held = lockToken(lock);
 		let age = 0;
