@@ -1031,6 +1031,10 @@ function unresolvedGraphReferences(
 		if (!crossModuleInline) return allowlisted;
 
 		const reported = new Set(allowlisted.map((item) => item.name));
+		// Names the handler's own code or the compiler's emission introduced are not the copied bodies' to answer for.
+		const bodyNames = crossModuleInline.adopted.every((entry) => entry.freeNames)
+			? new Set(crossModuleInline.adopted.flatMap((entry) => entry.freeNames!))
+			: undefined;
 		const mark = (name: string, captured: boolean) => ({
 			symbolId: emitted.symbolId,
 			kind: emitted.kind,
@@ -1044,7 +1048,12 @@ function unresolvedGraphReferences(
 		return [
 			...allowlisted,
 			...[...free]
-				.filter((name) => !reported.has(name) && !CROSS_MODULE_KNOWN_GLOBALS.has(name))
+				.filter(
+					(name) =>
+						!reported.has(name) &&
+						!CROSS_MODULE_KNOWN_GLOBALS.has(name) &&
+						(bodyNames === undefined || bodyNames.has(name)),
+				)
 				.sort()
 				.map((name) => mark(name, false)),
 			// A captured import is BOUND in the emitted module, so it is never free:
