@@ -14,33 +14,101 @@ public enum DragonPlan {
 		}
 	}
 
+	/// A page's plan read once by Dragon's harness (`parseMarklessPlan`), and the page's session (`newMarklessSession`) that every
+	/// later layout of the page lays out in, one at a time.
+	public final class Plan {
+		/// nil when the reading threw (not a harness error): each layout from it answers ["threw"], as the whole line would.
+		fileprivate let parsed: ParsedMarklessPlan?
+		fileprivate var session: MarklessSession?
+		fileprivate let lock = NSLock()
+		/// The session keeps the rows answers it made with one shaper, so the page shapes through one, bound to each call's shaping.
+		fileprivate let shaping = Shaping()
+		fileprivate lazy var shaper = shaping.glyphShaper()
+
+		/// For text that is not JSON the harness keeps no plan, and each layout from it gives the reason.
+		public init(_ text: String) {
+			parsed = try? harness_parseMarklessPlan(JsString(text))
+			session = parsed.flatMap { try? harness_newMarklessSession($0) }
+		}
+	}
+
+	/// `runMarklessLayoutInSession`: a layout line without its plan, laid out in the page's session; it answers as
+	/// `runMarklessLayoutWithPlan` does.
+	public static func layout(_ plan: Plan, _ line: String) -> String {
+		plan.lock.lock()
+		defer { plan.lock.unlock() }
+		guard let session = plan.session else { return "[\"threw\"]" }
+		do {
+			return try harness_runMarklessLayoutInSession(JsString(line), session).description
+		} catch {
+			return "[\"threw\"]"
+		}
+	}
+
 	/// `runMarklessRowsLayout`: the page with each list's rows in it. Text the build did not record is shaped by `shape`: face, size
 	/// in device px, text, start and end (UTF-16 offsets), language and Dragon's feature integers, giving Dragon's glyph records.
 	public static func rowsLayout(
 		_ line: String, shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double]
 	) -> String {
-		// The translated harness turns any error into ["threw"]; the shaper's own reason is kept to report it by name.
-		var refused: String?
-		let shaper = GlyphShaper({ face, size, text, start, end, _, rtl, language, features in
-			do {
-				if rtl { throw RowShapingError(description: "right-to-left text in a row is not shaped on iOS yet") }
-				return JsArray(try shape(face.description, size, text.description, Int(start), Int(end), language.description, features.items))
-			} catch {
-				refused = "\(error)"
-				throw error
-			}
-		}, { _, _, _, _, _, _ in JsString("") })
-		let out: String
-		do {
-			out = try harness_runMarklessRowsLayout(JsString(line), shaper).description
-		} catch {
-			out = "[\"threw\"]"
-		}
-		if let refused {
-			let escaped = refused.map { $0 == "\\" ? "\\\\" : $0 == "\"" ? "\\\"" : String($0) }.joined()
-			return "[\"harness-error\",\"\(escaped)\"]"
-		}
+		rowsLayout(shape: shape) { try harness_runMarklessRowsLayout(JsString(line), $0) }
+	}
+
+	/// `runMarklessRowsLayoutInSession`: as `rowsLayout`, for a line without its plan, laid out in the page's session.
+	public static func rowsLayout(
+		_ plan: Plan, _ line: String, shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double]
+	) -> String {
+		plan.lock.lock()
+		defer { plan.lock.unlock() }
+		guard let parsed = plan.parsed, let session = plan.session else { return "[\"threw\"]" }
+		let out = plan.shaping.run(shape) { try harness_runMarklessRowsLayoutInSession(JsString(line), session, plan.shaper) }
+		// The session kept the refused layout's answer, which no longer names the reason: a new session lays it out again.
+		if plan.shaping.refused != nil { plan.session = try? harness_newMarklessSession(parsed) }
 		return out
+	}
+
+	private static func rowsLayout(
+		shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double], run: (GlyphShaper) throws -> JsString
+	) -> String {
+		let shaping = Shaping()
+		return shaping.run(shape) { try run(shaping.glyphShaper()) }
+	}
+
+	/// The shaping of one rows layout: the host's shaper while the layout runs, and the reason it refused, if it did.
+	fileprivate final class Shaping {
+		private var shape: ((String, Double, String, Int, Int, String, [Double]) throws -> [Double])?
+		private(set) var refused: String?
+
+		func glyphShaper() -> GlyphShaper {
+			GlyphShaper({ [unowned self] face, size, text, start, end, _, rtl, language, features in
+				do {
+					if rtl { throw RowShapingError(description: "right-to-left text in a row is not shaped on iOS yet") }
+					guard let shape = self.shape else { throw RowShapingError(description: "a row was shaped outside its layout") }
+					return JsArray(try shape(face.description, size, text.description, Int(start), Int(end), language.description, features.items))
+				} catch {
+					self.refused = "\(error)"
+					throw error
+				}
+			}, { _, _, _, _, _, _ in JsString("") })
+		}
+
+		/// The translated harness turns any error into ["threw"]; the shaper's own reason is kept to report it by name. The host's
+		/// shaper is held only while `run` runs, so a kept session does not keep its screen alive.
+		func run(_ shape: @escaping (String, Double, String, Int, Int, String, [Double]) throws -> [Double], _ layout: () throws -> JsString) -> String {
+			self.shape = shape
+			refused = nil
+			defer { self.shape = nil }
+			let out: String
+			do {
+				out = try layout().description
+			} catch {
+				out = "[\"threw\"]"
+			}
+			if let refused {
+				let escaped = refused.map { $0 == "\\" ? "\\\\" : $0 == "\"" ? "\\\"" : String($0) }.joined()
+				return "[\"harness-error\",\"\(escaped)\"]"
+			}
+			return out
+		}
 	}
 
 	/// `runtimeImagePaint` for an img whose src is set at run time, without its leaf, which it reads only for object-fit and
