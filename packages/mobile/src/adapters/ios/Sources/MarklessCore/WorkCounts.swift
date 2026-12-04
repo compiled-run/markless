@@ -12,6 +12,8 @@ public final class WorkCounts: @unchecked Sendable {
 		case entriesBuilt
 		/// A route's style file read and decoded: once per route while the app runs.
 		case styleFiles
+		/// A search of a page's assignments for the one its state values select.
+		case assignmentSearches
 	}
 
 	public enum Event: String, CaseIterable, Sendable {
