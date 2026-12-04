@@ -534,6 +534,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'<button>{label}</button>',
 		],
 	},
+	MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER: {
+		summary: 'A component calls a function it received as a prop while it renders.',
+		what: 'A component gets each prop as the plain value its caller passed: text, a number, a boolean or data. A function prop reaches it only as an event handler, to run later in the browser. Calling one in the markup, an `@if` or `@for`, or the component body fails when the page renders, so the page shows nothing.',
+		how: 'Read the value instead of calling a function for it. Keep state that several components use in `shared()`, which any component can read directly. Or have the caller work the value out with `computed()` and pass the result as a prop. Calling the prop from an event handler stays allowed.',
+		before: [
+			'export function Row({ ink, isPicked }: { ink: string; isPicked: (ink: string) => boolean }) @{',
+			"\t<li>{isPicked(ink) ? 'In basket' : ink}</li>",
+			'}',
+		],
+		example: [
+			"import { basket } from './basket.tsrx';",
+			'',
+			'export function Row({ ink }: { ink: string }) @{',
+			"\t<li>{basket.inks.includes(ink) ? 'In basket' : ink}</li>",
+			'}',
+		],
+	},
 	MARKLESS_BLOCK_SIBLING_NODES: {
 		summary: 'A block holds two or more nodes side by side.',
 		what: 'A component body renders exactly one node, and so does each `@if`, `@else`, `@for`, `@empty`, `@switch` case, `@try`, `@pending` and `@catch` arm. A node is an element, a fragment, or another `@` block. Here a second node follows the first in the same block.',
