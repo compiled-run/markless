@@ -179,10 +179,16 @@ export function propBindings(component: AnyNode, semantic: ModuleSemantics): Rea
 		else
 			bind(
 				property.value as AnyNode,
-				(property.computed !== true && getIdentifierName(property.key as AnyNode)) || EVERY_PROP,
+				(property.computed !== true && propKeyName(property.key as AnyNode)) || EVERY_PROP,
 			);
 	}
 	return bindings;
+}
+
+// `label` or `'label'`: a quoted key names its prop as plainly as a bare one.
+function propKeyName(key: AnyNode): string | null {
+	if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+	return getIdentifierName(key);
 }
 
 // `item.onChange = onChange`: a shared instance's callback slot runs when a part's handler calls it.

@@ -21,7 +21,15 @@ export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGrap
 		for (const [bindingId, prop] of propBindings(component.node, semantic)) {
 			for (const reference of semantic.bindings[bindingId]?.references ?? []) {
 				if (reference.isWrite || reference.inTypePosition) continue;
-				const called = calledProp(reference.node as unknown as AnyNode, prop, semantic);
+				const called = calledProp(
+					reference.node as unknown as AnyNode,
+					wholeProps(bindingId, component.node, semantic)
+						? EVERY_PROP
+						: prop === EVERY_PROP
+							? reference.name
+							: prop,
+					semantic,
+				);
 				if (!called || !rendersAt(called.call, component.node, semantic)) continue;
 				diagnostics.push(
 					renderPropCallDiagnostic({
@@ -58,10 +66,21 @@ function calledProp(
 	)
 		return null;
 	const member = getIdentifierName(parent.property as AnyNode | undefined);
+	// `props.hasOwnProperty('label')` is the object's own method, not a prop.
+	if (!member || member in Object.prototype) return null;
 	const call = semantic.parentOf(parent as never) as unknown as AnyNode | null;
 	return member && call?.type === 'CallExpression' && call.callee === parent
 		? { call, prop: member }
 		: null;
+}
+
+// The local is the props object itself, `props` or `...rest`, not one prop a destructure names.
+function wholeProps(bindingId: number, component: AnyNode, semantic: Semantics): boolean {
+	const declared = semantic.bindings[bindingId]?.declarations[0];
+	let parent = declared ? (semantic.parentOf(declared) as unknown as AnyNode | null) : null;
+	if (parent?.type === 'AssignmentPattern')
+		parent = semantic.parentOf(parent as never) as unknown as AnyNode | null;
+	return parent === component || parent?.type === 'RestElement';
 }
 
 // The call runs while the component renders: no function the component defines stands between them.

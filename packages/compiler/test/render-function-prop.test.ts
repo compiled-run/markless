@@ -84,3 +84,28 @@ test('the refused call is not also reported as text that never updates', async (
 		'MARKLESS_COMPONENT_PROP_CALLED_IN_RENDER',
 	]);
 });
+
+test('a quoted-key local, and the props object methods, are not function props', async () => {
+	expect(
+		await renderCalls(
+			`<p>{label.toUpperCase()}</p>`,
+			"{ 'label': label }: { readonly label: string }",
+		),
+	).toEqual([]);
+	expect(
+		await renderCalls(
+			`<p>{props.hasOwnProperty('label') ? 'set' : 'unset'}</p>`,
+			'props: { readonly label?: string }',
+		),
+	).toEqual([]);
+	const [quoted] = await renderCalls(
+		`<p>{picked(label) ? 'yes' : 'no'}</p>`,
+		"{ label, 'isPicked': picked }: { readonly label: string; readonly isPicked: (ink: string) => boolean }",
+	);
+	expect(quoted?.message).toContain('calls its prop `isPicked` (through `picked`)');
+	const [rest] = await renderCalls(
+		`<p>{rest.isPicked(label) ? 'yes' : 'no'}</p>`,
+		'{ label, ...rest }: { readonly label: string; readonly isPicked: (ink: string) => boolean }',
+	);
+	expect(rest?.message).toContain('calls its prop `isPicked`');
+});
