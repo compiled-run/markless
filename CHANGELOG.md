@@ -10,6 +10,25 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.16.0
+
+### @markless/bundler
+
+- **Fixed:** A typeof check saved in a never-reassigned variable guards a Node global.
+- **Fixed:** On the dev server a streamed page reaches the browser before its slow parts settle, so @pending shows.
+
+### @markless/compiler
+
+- **Fixed:** An @for row reading a shared() value follows writes even when its text names the value.
+- **Fixed:** A handler reading its own element() handle can call a shared() method from another file.
+- **Fixed:** A list in an @if nested in another @if follows its state after the inner @if opens.
+- **Fixed:** Bind an optional callback-prop parameter without its `?`.
+- **Fixed:** A function declared in the component body can be passed to attach.
+- **Fixed:** Refuse a function prop called while a component renders.
+- **Fixed:** A shared() state copied from another file imports each name once.
+
+[All 40 commits since v0.15.0](https://github.com/compiled-run/markless/compare/df65e69a5eb3214d3f331b8c3e6934f5dff240a1...v0.16.0)
+
 ## 0.15.0
 
 ### General
