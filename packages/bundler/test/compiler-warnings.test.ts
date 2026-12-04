@@ -182,3 +182,50 @@ test('a build prints no warning the caller check already proved, and the dev ser
 		await server.close();
 	}
 });
+
+const BASKET_SOURCE = `import { shared, state } from '@markless/core';
+
+export const basket = shared(() => {
+	const chosen = state({ inks: [] as string[] });
+	return chosen;
+});
+`;
+
+const SHELF_SOURCE = `import { basket } from './basket.tsrx';
+
+export function Shelf() @{
+	<main>
+		<button type="button" onClick={() => (basket.inks = [...basket.inks, 'red'])}>{basket.inks.length}</button>
+		<button type="button" onClick={() => (document.title = 'red')}>pick</button>
+	</main>
+}
+`;
+
+const unresolvedWrites = (warnings: ReadonlyArray<string>) =>
+	warnings.filter((message) => message.includes('MARKLESS_STATE_UNRESOLVED_WRITE'));
+
+// A route request compiles its page before the page's imports are linked, so it reports none of that compile's warnings.
+test('a route request prints no warning about a write its unlinked compile could not resolve', async () => {
+	const root = await createFixture();
+	await writeFile(join(root, 'src/basket.tsrx'), BASKET_SOURCE);
+	await writeFile(join(root, 'src/shelf.tsrx'), SHELF_SOURCE);
+	const { logger, warnings } = capturingLogger();
+	const server = await createServer({
+		configFile: false,
+		root,
+		customLogger: logger,
+		plugins: [markless({ executionLog: 'never' })],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		server: { middlewareMode: true, ws: false },
+	});
+	try {
+		await server.environments.client.transformRequest('/src/shelf.tsrx?markless-route');
+		expect(unresolvedWrites(warnings)).toEqual([]);
+
+		await server.environments.client.transformRequest('/src/shelf.tsrx');
+		expect(unresolvedWrites(warnings)).toHaveLength(1);
+		expect(unresolvedWrites(warnings)[0]).toContain('"document.title"');
+	} finally {
+		await server.close();
+	}
+});
