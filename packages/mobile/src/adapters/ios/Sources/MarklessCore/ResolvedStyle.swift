@@ -184,7 +184,7 @@ public struct StyleLayout: Sendable {
 	/// For each export state, the payload cell it follows, or `@env#band` for the `@media` band.
 	public let stateCells: [String]
 	public let domains: [[NativeValue]]
-	public let next: [[[Int]]]
+	public let next: NextTable
 	public var styles: [String: ResolvedStyle] { assignments[start] }
 	public let viewport: (width: Double, height: Double)
 	/// Each assignment's page scroll range in points; nil when Dragon left it undecided.

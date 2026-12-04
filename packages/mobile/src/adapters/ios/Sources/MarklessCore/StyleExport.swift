@@ -529,7 +529,7 @@ public struct StyleExport: Sendable {
 	/// Every reachable combination of states, each a complete node list, with each state's value in it.
 	public private(set) var assignments: LazyList<StyleAssignment>
 	/// `next[a][s][v]`: the assignment reached from `a` by setting state `s` to its `v`-th value; -1 when unreachable.
-	public let next: [[[Int]]]
+	public let next: NextTable
 	let starts = StartEntries()
 	/// Why Dragon does not call this target shipping output yet; nil when it is `ready`.
 	public let notReady: String?
@@ -1028,7 +1028,7 @@ public struct StyleExport: Sendable {
 		}
 		var style = StyleExport(
 			fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()),
-			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: next, notReady: notReady,
+			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: NextTable(next), notReady: notReady,
 			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
 		style.interaction = interaction
 		if targetFields.has("plan") {
@@ -1235,23 +1235,36 @@ public struct StyleExport: Sendable {
 		var boxOwner: [String: Int] = [:]
 		for (k, g) in planGroups.enumerated() { for id in try g.field("owned").array() { boxOwner[try id.string()] = k + 1 } }
 		// The product: each combination's entry per table, its transitions, and per combination its interaction level.
-		let product = try t["product"].object(required: ["states", "initial", "assignments", "next", "rootPaint"], optional: ["interaction"])
+		// Written by the build as arithmetic (`tables`), or as the stored lists Dragon exports (`assignments`, `next`).
+		let product = try t["product"].object(required: ["states", "initial", "rootPaint"], optional: ["interaction", "assignments", "next", "tables"])
 		let states = try product["states"].array().map { state in
 			let f = try state.object(["key", "domain"])
 			return StyleState(key: try f["key"].string(), domain: try f["domain"].array().map { NativeValue(json: $0.value) })
 		}
-		let tuples = try product["assignments"].array().map { try $0.array().map { Int(try $0.number()) } }
-		guard tuples.allSatisfy({ $0.count == tables.count && $0.enumerated().allSatisfy { entries[$0].indices.contains($1) } }) else {
-			throw PayloadError(path: at + ".product.assignments", reason: "a combination names an entry its table does not have")
+		let tuples: ProductTuples
+		let next: NextTable
+		if product.has("tables") {
+			guard !product.has("assignments"), !product.has("next") else { throw PayloadError(path: at + ".product", reason: "a product written as arithmetic stores no tables") }
+			let arithmetic = try ProductArithmetic(try product["tables"], radix: states.map(\.domain.count), tableSizes: entries.map(\.count))
+			tuples = ProductTuples(arithmetic)
+			next = NextTable(arithmetic)
+		} else {
+			let rows = try product["assignments"].array().map { try $0.array().map { Int(try $0.number()) } }
+			guard rows.allSatisfy({ $0.count == tables.count && $0.enumerated().allSatisfy { entries[$0].indices.contains($1) } }) else {
+				throw PayloadError(path: at + ".product.assignments", reason: "a combination names an entry its table does not have")
+			}
+			let stored = try product["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
+			let shapeIsRight = stored.count == rows.count && stored.allSatisfy { row in
+				row.count == states.count && zip(row, states).allSatisfy { column, state in
+					column.count == state.domain.count && column.allSatisfy { $0 == -1 || rows.indices.contains($0) }
+				}
+			}
+			guard shapeIsRight else { throw PayloadError(path: at + ".product", reason: "its initial combination or next table names no combination") }
+			tuples = ProductTuples(rows)
+			next = NextTable(stored)
 		}
 		let initial = Int(try product["initial"].number())
-		let next = try product["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
-		let shapeIsRight = next.count == tuples.count && next.allSatisfy { row in
-			row.count == states.count && zip(row, states).allSatisfy { column, state in
-				column.count == state.domain.count && column.allSatisfy { $0 == -1 || tuples.indices.contains($0) }
-			}
-		}
-		guard shapeIsRight, tuples.indices.contains(initial) else {
+		guard tuples.indices.contains(initial) else {
 			throw PayloadError(path: at + ".product", reason: "its initial combination or next table names no combination")
 		}
 		let rootPaint = Int(try product["rootPaint"].number())
