@@ -187,10 +187,7 @@ abstract class MarklessActivity : Activity() {
 		val (route, params) = app.match(path) ?: throw MarklessHostError("$path is not a route of this app")
 		val styles = appStyles.getOrPut(javaClass) {
 			styleExportBytes()?.let {
-				StyleExport.openApp(it) { file ->
-					WorkCounts.count(WorkCounts.Work.StyleFiles)
-					styleFileBytes(file)
-				}
+				StyleExport.openApp(it, decoding = { WorkCounts.count(WorkCounts.Work.StyleFiles) }, read = ::styleFileBytes)
 			}
 		}
 		for (pattern in styles?.patterns ?: emptySet()) if (app.routes.none { it.route.pattern == pattern }) throw MarklessHostError("the app style has styles for $pattern, which is not a route of this app")

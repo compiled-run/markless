@@ -582,6 +582,8 @@ public struct StyleExport: Sendable {
 	/// The entries that say which boxes clip their children past their borders: the export's own, also for a layout of it at the
 	/// phone's size, which keeps each box's writes and which of its border widths are zero, as a factored page's tables do.
 	var clippingSource: LazyList<StyleAssignment>?
+	/// The build's list of the entries holding a box with a padding-box clip: the only ones that can clip; nil reads every entry.
+	var clippingCandidates: [Int]?
 	/// Which boxes clip past their borders, found once per page (by sheet, "" for the page) and shared with its layouts.
 	let clippingFound = ClippingFound()
 
@@ -745,11 +747,18 @@ public struct StyleExport: Sendable {
 			]
 			if f.has("bands") { page.append(("bands", try f["bands"].value)) }
 			for key in ["plan", "planNames", "planRepeats", "planSameLayout", "anim"] where f.has(key) { page.append((key, try f[key].value)) }
+			var stateBytes: Data?
 			if f.has("interaction") {
-				for level in try f["interaction"].object(["levels"])["levels"].array() { try level.field("states").array().forEach(canvassed) }
+				let interaction = try f["interaction"].object(required: ["levels"], optional: ["states"])
+				if interaction.has("states") {
+					stateBytes = try read(try interaction["states"].object(["file", "offsets"])["file"].string())
+				} else {
+					for level in try interaction["levels"].array() { try level.field("states").array().forEach(canvassed) }
+				}
 				page.append(try raw(f, "interaction"))
 			}
-			return try decodeTarget(try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed)
+			return try decodeTarget(
+				try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes)
 		}
 		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
 		let sheetStyles = { (sheets: Reader) throws -> [SheetStyle] in
@@ -768,7 +777,7 @@ public struct StyleExport: Sendable {
 		let decodeRoute = { (route: Reader, pattern: String) throws -> StyleExport in
 			let f = try route.object(
 				required: ["pattern", "component", "compiler", "readiness", "states", "initial", "next", "assignments"],
-				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product"])
+				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping"])
 			guard try f["pattern"].string() == pattern else { throw route.fail("holds the styles of \(try f["pattern"].string()), not \(pattern)") }
 			_ = (try f["component"].string(), try f["compiler"].string())
 			if f.has("groups") {
@@ -784,6 +793,11 @@ public struct StyleExport: Sendable {
 			}
 			var style = try expanded(route, f, try raw(targetFields, "viewport"))
 			style.systemFaces = systemFaces
+			if f.has("clipping") {
+				let clipping = try f["clipping"].array().map { Int(try $0.number()) }
+				guard clipping.allSatisfy(style.assignments.indices.contains) else { throw route.fail("clipping names an entry the route has not") }
+				style.clippingCandidates = clipping
+			}
 			if f.has("slots") { style.slots = try decodeSlots(f["slots"], plan: style.plan) }
 			if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 			return style
@@ -880,7 +894,7 @@ public struct StyleExport: Sendable {
 
 	private static func decodeTarget(
 		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil,
-		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode
+		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil
 	) throws -> StyleExport {
 		let targetFields = try chosen.object(
 			required: perState ? ["backend", "viewport", "dpr", "states", "initial", "assignments", "next"] : ["backend", "viewport", "dpr", "nodes"],
@@ -910,6 +924,8 @@ public struct StyleExport: Sendable {
 		var interaction: [StyleInteractionLevel] = []
 		var planEntries: [Int] = []
 		var planEntryCount: Int?
+		var laterStates: [Range<Int>] = []
+		var laterState: (Reader) throws -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) = { throw $0.fail("no states file") }
 		if perState {
 			states = try targetFields["states"].array().map { state in
 				let f = try state.object(["key", "domain"])
@@ -934,6 +950,10 @@ public struct StyleExport: Sendable {
 				if let body, body.alpha != 255 { throw PayloadError(path: assignment.path + ".bodyBackground", reason: "body's background is not opaque") }
 				return (values, try StyleExport.placingRuntimeImages(try checkedNodes(try f["nodes"]), exported: true), canvas, body)
 			}
+			laterState = { state in
+				_ = try state.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"])
+				return try decodeAssignment(state)
+			}
 			assignments = try targetFields["assignments"].array().map(decodeAssignment)
 			initial = Int(try targetFields["initial"].number())
 			next = try targetFields["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
@@ -949,18 +969,33 @@ public struct StyleExport: Sendable {
 			planEntries = Array(assignments.indices)
 			if targetFields.has("interaction") {
 				let reader = try targetFields["interaction"]
-				let levelReaders = try reader.object(["levels"])["levels"].array()
+				let fields = try reader.object(required: ["levels"], optional: ["states"])
+				let levelReaders = try fields["levels"].array()
 				guard levelReaders.count == assignments.count else {
 					throw PayloadError(path: reader.path, reason: "\(levelReaders.count) interaction levels for \(assignments.count) assignments")
+				}
+				// States in their own file: each read and decoded when its entry is first read.
+				let offsets = fields.has("states") ? try fields["states"].object(["file", "offsets"])["offsets"].array().map { Int(try $0.number()) } : nil
+				if offsets != nil, stateBytes == nil { throw reader.fail("the states file was not read") }
+				if let offsets, offsets.first != 0 || offsets.last != stateBytes?.count || zip(offsets, offsets.dropFirst()).contains(where: { $0 >= $1 }) {
+					throw reader.fail("the states' offsets do not split their file")
 				}
 				interaction = try levelReaders.map { level in
 					let l = try level.object(required: ["tables", "addresses", "states", "matches"], optional: ["rows", "planAssignments"])
 					let addresses = try l["addresses"].array().map { try $0.string() }
 					var rows: [String: String] = [:]
 					if l.has("rows") { let r = try l["rows"]; for key in try r.keys() { rows[key] = try r.field(key).string() } }
-					let states = try l["states"].array()
-					guard try l["matches"].array().count == states.count else { throw level.fail("each state needs its matches") }
+					let states = offsets == nil ? try l["states"].array() : []
+					let count = offsets == nil ? states.count : Int(try l["states"].number())
+					guard try l["matches"].array().count == count else { throw level.fail("each state needs its matches") }
 					var entries: [Int] = []
+					if let offsets {
+						for _ in 0..<count {
+							guard laterStates.count + 1 < offsets.count else { throw level.fail("more states than the states file holds") }
+							entries.append(assignments.count + laterStates.count)
+							laterStates.append(offsets[laterStates.count]..<offsets[laterStates.count + 1])
+						}
+					}
 					for state in states {
 						entries.append(assignments.count)
 						assignments.append(try decodeAssignment(state))
@@ -976,15 +1011,24 @@ public struct StyleExport: Sendable {
 					}
 					return StyleInteractionLevel(tables: try l["tables"].value.jsonText, addresses: addresses, rows: rows, entries: entries)
 				}
+				if let offsets, laterStates.count != offsets.count - 1 { throw reader.fail("the states file holds states no level names") }
+				pageScrolls += Array(repeating: nil, count: laterStates.count)
 			}
 		} else {
 			assignments = [([:], try StyleExport.placingRuntimeImages(try checkedNodes(try targetFields["nodes"]), exported: true), nil, nil)]
 			pageScrolls = [nil]
 		}
 		let bands = try decodeBands(targetFields, states: states, at: chosen.path)
+		let decoded = assignments
+		let entryList = laterStates.isEmpty ? LazyList(decoded) : LazyList(count: decoded.count + laterStates.count) { k in
+			guard k >= decoded.count else { return decoded[k] }
+			let state = try Reader(JSONValue.parse(stateBytes!.subdata(in: laterStates[k - decoded.count])), at: "interaction state \(k - decoded.count)")
+			guard !(try state.keys().contains("pageScroll")) else { throw state.fail("a state in the states file has a page scroll range") }
+			return try laterState(state)
+		}
 		var style = StyleExport(
 			fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()),
-			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: LazyList(assignments), next: next, notReady: notReady,
+			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: next, notReady: notReady,
 			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
 		style.interaction = interaction
 		if targetFields.has("plan") {

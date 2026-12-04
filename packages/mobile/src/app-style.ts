@@ -402,12 +402,66 @@ export function nativeAppStyleFiles(
 ): Array<[string, Uint8Array]> {
 	const target = style.targets[platform] ?? fail(`the app style has no ${platform} target`);
 	const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-	const files = target.routes.map((route, k) => [`${folder}/${k}.json`, route] as const);
+	const files = target.routes.map((route, k) => [`${folder}/${k}.json`, route, `${folder}/${k}.states.json`] as const);
 	const routes: NativeAppStyleRouteFile[] = files.map(([file, route]) => ({ pattern: route.pattern, file }));
 	return [
 		[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
-		...files.map(([file, route]): [string, Uint8Array] => [file, encode(route)]),
+		...files.flatMap(([file, listed, statesFile]): Array<[string, Uint8Array]> => {
+			const route = withClippingEntries(listed, target);
+			const split = routeStatesApart(route, statesFile);
+			return split ? [[file, encode(split.route)], [statesFile, split.states]] : [[file, encode(route)]];
+		}),
 	];
+}
+
+/**
+ * The route with `clipping`: its entries (the assignments, then every interaction state in level order) holding a box with a
+ * padding-box clip, the only entries a phone reads to find which boxes clip their children past their borders.
+ */
+export function withClippingEntries(
+	route: NativeAppStyleRoute,
+	target: { readonly writes: ReadonlyArray<ReadonlyArray<Json>>; readonly nodes: ReadonlyArray<InternedNode> },
+): NativeAppStyleRoute {
+	if (route.groups !== undefined) return route;
+	const clips = target.writes.map((list) =>
+		list.some((write) => (write as { readonly kind?: unknown }).kind === 'padding-box-clip'),
+	);
+	const entries = [...route.assignments, ...(route.interaction?.levels ?? []).flatMap((level) => level.states)];
+	const clipping = entries.flatMap((entry, k) =>
+		entry.nodes.some((n) => clips[(target.nodes[n] ?? fail(`node ${n} is not in the app's nodes`)).writes]) ? [k] : [],
+	);
+	return { ...route, clipping } as NativeAppStyleRoute;
+}
+
+/**
+ * A route whose interaction states sit in their own file, back to back, each at its byte offset (`interaction.states`), so a
+ * phone parses a state only when it first shows it; each level keeps its state count. A route whose states carry a page
+ * scroll range keeps them inline, as the phone reads every entry's range when it opens the route.
+ */
+export function routeStatesApart(
+	route: NativeAppStyleRoute,
+	file: string,
+): { readonly route: NativeAppStyleRoute; readonly states: Uint8Array } | undefined {
+	// A factored page's levels name its tables' states, which its tables hold.
+	if (route.groups !== undefined) return undefined;
+	const levels = route.interaction?.levels;
+	if (levels === undefined || levels.every((level) => level.states.length === 0)) return undefined;
+	if (levels.some((level) => level.states.some((state) => 'pageScroll' in state))) return undefined;
+	const texts = levels.flatMap((level) => level.states.map((state) => new TextEncoder().encode(JSON.stringify(state))));
+	const offsets = [0];
+	for (const text of texts) offsets.push(offsets.at(-1)! + text.length);
+	const states = new Uint8Array(offsets.at(-1)!);
+	texts.forEach((text, k) => states.set(text, offsets[k]!));
+	return {
+		route: {
+			...route,
+			interaction: {
+				levels: levels.map((level) => ({ ...level, states: level.states.length })),
+				states: { file, offsets },
+			},
+		} as unknown as NativeAppStyleRoute,
+		states,
+	};
 }
 
 /** The font an entry rebuilds: a Core Text cascade face is its PostScript name, whichever base and text found it. */

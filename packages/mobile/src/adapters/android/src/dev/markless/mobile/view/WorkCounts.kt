@@ -13,7 +13,7 @@ object WorkCounts {
 	enum class Work(val key: String) {
 		/** A call into Dragon's layout: of a page's entries, or of its rows. */
 		DragonCalls("dragonCalls"),
-		/** A route's style file read and decoded: once per route while the app runs. */
+		/** A route's styles read and decoded: once per route while the app runs. */
 		StyleFiles("styleFiles"),
 	}
 
