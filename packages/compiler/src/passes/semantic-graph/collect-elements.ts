@@ -135,6 +135,7 @@ import {
 	liftArmShownValue,
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
+import { statementFreeNames } from '../capture-semantics.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -1653,12 +1654,23 @@ function collectAttribute(
 		if (expressionValue) {
 			const readsBefore = state.graph.stateReads.length;
 			collectExpressionReads(expressionValue, state);
+			const behaviors = behaviorExpressions(expressionValue).map((behavior) => ({
+				behavior,
+				parts: behaviorSourceParts(behavior, state),
+			}));
 			const readSources = [
 				...new Set(state.graph.stateReads.slice(readsBefore).map((read) => read.source)),
 			];
-			for (const behavior of behaviorExpressions(expressionValue)) {
-				const parts = behaviorSourceParts(behavior, state);
-				const catchResets = parts.functionSpan ? catchResetUses(behavior, state) : [];
+			for (const { behavior, parts } of behaviors) {
+				const catchResets = parts.functionSpan
+					? [
+							...new Map(
+								[...(parts.catchResets ?? []), ...catchResetUses(behavior, state)].map(
+									(reset) => [reset.name, reset] as const,
+								),
+							).values(),
+						]
+					: [];
 				state.graph.behaviors.push({
 					hostNodeId,
 					...parts,
@@ -2656,19 +2668,28 @@ function behaviorSourceParts(
 	const behaviorSource = expressionSource(node, state.source);
 
 	if (node.type !== 'CallExpression') {
-		const span = isFunctionExpressionLike(node) ? sourceSpan(node, state.filename) : undefined;
+		const local = carriableLocalFunction(node, state);
+		const fn = local ?? (isFunctionExpressionLike(node) ? node : undefined);
+		// Only an inline behavior lowers its own reads; a named one carries like a factory.
+		const carried = fn ? carriedBehaviorFunction(fn, state, fn === node) : null;
+		const span = fn === node ? sourceSpan(node, state.filename) : undefined;
 		return {
 			source: behaviorSource,
-			functionSource: localFunctionDeclarationSource(node, state) ?? behaviorSource,
+			functionSource:
+				carried?.source ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
 			inputSources: [],
-			...(span
-				? { functionSpan: span, functionParameters: handlerParameterNames(node) }
-				: {}),
+			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
+			...(carried ? { carriesBodyFunctions: true as const } : {}),
+			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
 	}
 
 	const callee = node.callee as AnyNode | undefined;
 	const calleeSource = callee ? expressionSource(callee, state.source) : behaviorSource;
+	const localFactory = carriableLocalFunction(callee, state);
+	const carriedFactory = localFactory
+		? carriedBehaviorFunction(localFactory, state, false)
+		: null;
 
 	const inputs = asNodes(node.arguments);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
@@ -2679,10 +2700,70 @@ function behaviorSourceParts(
 	});
 	return {
 		source: behaviorSource,
-		functionSource: localFunctionDeclarationSource(callee, state) ?? calleeSource,
+		functionSource:
+			carriedFactory?.source ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
+		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
+		callsFactory: true,
 	};
+}
+
+// A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.
+// Graph reads are lowered only in the behavior's own span, so a factory or a spliced definition that reads the graph stays the capture pass's to refuse.
+function carriedBehaviorFunction(
+	fn: AnyNode,
+	state: WalkState,
+	ownReadsLower: boolean,
+): {
+	readonly source: string;
+	readonly catchResets: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
+} | null {
+	if (state.currentSharedDefinitionId) return null;
+	const inlined = inlineRenderLocals(fn, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineFunctions: true,
+	});
+	if (inlined.kind !== 'inlined') return null;
+	// A reset binds only through a lowered span, which a factory does not have.
+	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
+	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
+	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
+		return null;
+	// Only the behavior's own body lowers, so every other source it carries must name no state or prop.
+	const unloweredSources = [
+		...unlowered.map((definition) => expressionSource(definition, state.source)),
+		...(ownReadsLower
+			? [`(${asNodes(fn.params).map((parameter) => expressionSource(parameter, state.source)).join(', ')}) => 0`]
+			: []),
+	];
+	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
+	return {
+		source: inlined.source,
+		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
+	};
+}
+
+// A name declared once and never written stands for its initializer; any other binding's value at the attach is unknown.
+function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): AnyNode | undefined {
+	if (!node || typeof node.start !== 'number') return undefined;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, node.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	if (!binding || binding.declarations.length !== 1) return undefined;
+	if (binding.references.some((reference) => reference.isWrite)) return undefined;
+	return localFunctionValueSource(node, state)?.node;
+}
+
+function namesGraphBinding(source: string, state: WalkState): boolean {
+	const free = statementFreeNames(source);
+	if (!free) return true;
+	const names = new Set([
+		...graphBindingMap(state.graph, null, state.currentComponentName).keys(),
+		...semanticAliasMap(state.graph, null, state.currentComponentName).keys(),
+	]);
+	return [...free].some((name) => names.has(name));
 }
 
 function localFunctionDeclarationSource(

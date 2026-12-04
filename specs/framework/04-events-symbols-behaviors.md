@@ -198,6 +198,21 @@ the same capture and serialization rules as event handlers: no request objects,
 secrets, host-only modules, DOM nodes, or runtime handles may cross into a
 browser behavior input.
 
+A behavior named by a function declared in the component body
+(`attach={focusIt}`, `attach={tint('teal')}`), or an inline behavior that calls
+one, carries that function's definition into its symbol, as a handler does
+(`02-compiler-pipeline.md`, "The Capture Rule"). Only an inline behavior's own
+`state()`, prop and `reset` reads lower to graph reads. A named body function,
+a body factory, or a body function any behavior calls is carried only when the
+analyzer finds none of those names in it, and only when its binding is declared
+once and never reassigned; otherwise it is refused with
+`MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`: pass the value as an argument
+(`attach={setup(value)}`) or write the behavior inline. Any factory call,
+`attach={setup()}` with no arguments included, runs the factory to get the
+behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
+`packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
+resume).
+
 ### `onVisible` — visibility as an event, not a lifecycle
 
 Visibility is modeled as an element event, parallel to `onClick`:

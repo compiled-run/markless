@@ -1969,6 +1969,10 @@ export type SemanticBehavior = {
 	readonly catchResets?: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
 	/** The graph reads the attach expression makes, as their source spellings. */
 	readonly readSources?: ReadonlyArray<string>;
+	/** Set when `functionSource` carries the component-body functions the behavior calls, so its captures are read there. */
+	readonly carriesBodyFunctions?: true;
+	/** Set when the author called a factory (`attach={setup()}`), so the module calls it, with no arguments too, to get the behavior. */
+	readonly callsFactory?: true;
 };
 
 /**
@@ -2772,6 +2776,8 @@ export type PlannedSymbol =
 			readonly inputSources: ReadonlyArray<string>;
 			readonly moduleImport?: SemanticModuleImport;
 			readonly order: number;
+			readonly carriesBodyFunctions?: true;
+			readonly callsFactory?: true;
 			// Present for an inline function that reads or writes its component's graph.
 			readonly graphAccess?: {
 				readonly sourceSpan: SourceSpan;
