@@ -59,7 +59,8 @@ Each app's `speed-budget.json` holds, per phone and per step of its journey, the
 step: `dragonCalls` (calls into Dragon's layout, of a page's entries or of its rows) and `styleFiles` (routes whose styles
 were read and decoded, once per route while the app runs) on both phones, and on iOS `entriesBuilt` (style entries resolved
 for the views) and `assignmentSearches` (searches of a page's assignments for the one its state values select, which a
-touch that changes no value must not repeat). A rung with a budget launches with `markless-counts`: the host writes its
+touch that changes no value must not repeat) and `layoutLines` (layout lines built for Dragon; a pressed or focused look
+that lays out as its assignment takes that answer and builds none). A rung with a budget launches with `markless-counts`: the host writes its
 running totals to `markless-counts.json`, the flow reads them after every step, and a step that does more work than its
 budget fails the rung at `speed-budget`. It counts work, never time, so it does not depend on how busy the machine is.
 The report keeps each step's counts, with the screens built (`pages`) and the answers that arrived (`data`) in it.

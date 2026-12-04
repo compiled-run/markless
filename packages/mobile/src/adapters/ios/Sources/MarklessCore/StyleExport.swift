@@ -1464,7 +1464,7 @@ public struct StyleExport: Sendable {
 		defer { calls.release() }
 		// Entry `k`'s layout line, and its key: the line with each plan entry it sends named by its layout class, so two entries
 		// whose layout input is the same have one key.
-		func prepared(_ k: Int) throws -> (
+		func prepared(_ k: Int, sending: Bool = true) throws -> (
 			line: String, key: String, live: Bool, names: [String: String], shown: [String: [LaidOutRow]]?, rowEntry: (Int) -> Int,
 			relaidTexts: [String: String]
 		) {
@@ -1473,8 +1473,17 @@ public struct StyleExport: Sendable {
 			// An interaction state's rows are its assignment's; laid out in the state, a row of that assignment takes the state's look
 			// (the host shows it on the touched copy only).
 			let shown = !planRepeats.isEmpty ? try rows?(assignmentOf(entry: k)) : nil
-			let planEntry = { (a: Int) in self.groupedPlan == nil && a < self.planEntries.count ? self.planEntries[a] : a }
 			let rowEntry = { (a: Int) in a == self.assignmentOf(entry: k) ? k : a }
+			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm
+			// hides there has no box to lay out.
+			let nodeText = Dictionary(assignments[k].nodes.compactMap { node in node.frame == nil ? nil : node.text.map { (node.id, $0) } }, uniquingKeysWith: { a, _ in a })
+			let changed = texts.filter { id, text in nodeText[id].map { $0 != text } ?? false }.sorted { $0.key < $1.key }
+			// The page's texts as this layout lays them out: the changed ones with their current string.
+			let relaidTexts = Dictionary(changed.map { ($0.key, $0.value) }, uniquingKeysWith: { a, _ in a })
+			let live = shown != nil || !changed.isEmpty
+			guard sending else { return ("", "", live, names, shown, rowEntry, relaidTexts) }
+			WorkCounts.shared.count(.layoutLines)
+			let planEntry = { (a: Int) in self.groupedPlan == nil && a < self.planEntries.count ? self.planEntries[a] : a }
 			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
 			var rowParts: [Int] = []
 			let rowIndex = { (a: Int, r: PlanRepeat) throws -> Int in
@@ -1513,13 +1522,6 @@ public struct StyleExport: Sendable {
 			if let sentLists { line += ",\"rows\":\(JSONValue.array(sentLists).jsonText)" }
 			if let keyLists { key += ",\"rows\":\(JSONValue.array(keyLists).jsonText)" }
 			var tail = ""
-			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm
-			// hides there has no box to lay out.
-			let nodeText = Dictionary(assignments[k].nodes.compactMap { node in node.frame == nil ? nil : node.text.map { (node.id, $0) } }, uniquingKeysWith: { a, _ in a })
-			let changed = texts.filter { id, text in nodeText[id].map { $0 != text } ?? false }.sorted { $0.key < $1.key }
-			// The page's texts as this layout lays them out: the changed ones with their current string.
-			let relaidTexts = Dictionary(changed.map { ($0.key, $0.value) }, uniquingKeysWith: { a, _ in a })
-			let live = shown != nil || !changed.isEmpty
 			if !changed.isEmpty {
 				if shown == nil { tail += ",\"rows\":[]" }
 				tail += ",\"texts\":" + JSONValue.array(changed.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) }).jsonText
@@ -1537,10 +1539,11 @@ public struct StyleExport: Sendable {
 		}
 		// Each entry's key as `lay` built it.
 		var keys: [Int: String] = [:]
-		func lay(_ k: Int) throws -> (assignment: StyleAssignment, page: ScrollOffsetRange?, sticky: [StickyRow]) {
-			let (line, key, live, names, shown, rowEntry, relaidTexts) = try prepared(k)
-			keys[k] = key
-			let known = answers[key]
+		// A state that lays out as its assignment (`laidAlike`) takes that answer as given: building its line would only rebuild the key.
+		func lay(_ k: Int, answered: LaidAnswer? = nil) throws -> (assignment: StyleAssignment, page: ScrollOffsetRange?, sticky: [StickyRow]) {
+			let (line, key, live, names, shown, rowEntry, relaidTexts) = try prepared(k, sending: answered == nil)
+			if answered == nil { keys[k] = key }
+			let known = answered ?? answers[key]
 			let answer: String
 			if let known {
 				answer = known.text
@@ -1803,7 +1806,7 @@ public struct StyleExport: Sendable {
 		let laid = done.mapValues(\.assignment)
 		let made = Set(alike.keys)
 		let before = kept.assignments
-		out.assignments = LazyList(count: assignments.count) { k in try laid[k] ?? (made.contains(k) ? lay(k).assignment : before.element(k)) }
+		out.assignments = LazyList(count: assignments.count) { k in try laid[k] ?? (alike[k].map { try lay(k, answered: $0).assignment } ?? before.element(k)) }
 		out.clippingSource = clippingSource ?? assignments
 		if groupedPlan != nil {
 			var pages = kept.pageScrolls
