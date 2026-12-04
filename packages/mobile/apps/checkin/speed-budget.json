@@ -5,6 +5,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 2,
+			"layoutLines": 2,
 			"styleFiles": 1
 		},
 		{
@@ -12,6 +13,7 @@
 			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
+			"layoutLines": 2,
 			"styleFiles": 1
 		},
 		{
@@ -19,6 +21,7 @@
 			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 1,
+			"layoutLines": 2,
 			"styleFiles": 0
 		},
 		{
@@ -26,6 +29,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 1,
+			"layoutLines": 2,
 			"styleFiles": 0
 		},
 		{
@@ -33,6 +37,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 0,
+			"layoutLines": 0,
 			"styleFiles": 0
 		},
 		{
@@ -40,6 +45,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 2,
+			"layoutLines": 2,
 			"styleFiles": 0
 		},
 		{
@@ -47,6 +53,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
+			"layoutLines": 2,
 			"styleFiles": 1
 		},
 		{
@@ -54,6 +61,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 2,
+			"layoutLines": 2,
 			"styleFiles": 0
 		},
 		{
@@ -61,6 +69,7 @@
 			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 4,
+			"layoutLines": 4,
 			"styleFiles": 1
 		},
 		{
@@ -68,6 +77,7 @@
 			"assignmentSearches": 0,
 			"dragonCalls": 0,
 			"entriesBuilt": 1,
+			"layoutLines": 0,
 			"styleFiles": 0
 		},
 		{
@@ -75,6 +85,7 @@
 			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 4,
+			"layoutLines": 2,
 			"styleFiles": 1
 		},
 		{
@@ -82,6 +93,7 @@
 			"assignmentSearches": 1,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
+			"layoutLines": 2,
 			"styleFiles": 0
 		}
 	],

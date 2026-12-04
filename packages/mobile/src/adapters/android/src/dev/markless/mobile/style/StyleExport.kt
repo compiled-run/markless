@@ -495,13 +495,18 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		val answers = HashMap(previous?.laidAnswers.orEmpty())
 		/** Entry [k]'s layout [line], and its [key]: the line with the plan entries it sends named by their layout classes. */
 		class Prepared(val line: String, val key: String, val live: Boolean, val names: Map<String, String>, val shown: Map<String, List<LaidOutRow>>?, val rowEntry: (Int) -> Int, val relaidTexts: Map<String, String>, val lists: String?)
-		fun prepared(k: Int): Prepared {
+		fun prepared(k: Int, sending: Boolean = true): Prepared {
 			val names = planNames.getOrNull(k) ?: emptyMap()
 			val dragonId = names.entries.associate { (d, m) -> m to d }
 			// An interaction state's rows are its assignment's; laid out in the state, a row of that assignment takes the state's look
 			// (the host shows it on the touched copy only).
 			val shown = if (planRepeats.isEmpty()) null else rows?.invoke(assignmentOf(k))
 			val rowEntry = { a: Int -> if (a == assignmentOf(k)) k else a }
+			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm hides there has no box to lay out.
+			val changed = texts.entries.filter { (id, text) -> assignments[k].byId[id]?.takeIf { it.frame != null }?.text?.let { it != text } ?: false }.sortedBy { it.key }
+			// The page's texts as this layout lays them out: the changed ones with their current string, which its lines draw.
+			val relaidTexts = changed.associate { it.key to it.value }
+			if (!sending) return Prepared("", "", shown != null || changed.isNotEmpty(), names, shown, rowEntry, relaidTexts, if (shown != null) "" else null)
 			// The plan entries this layout reads, [k] first: the line names them, by their index in the plan Dragon keeps.
 			val sent = linkedMapOf(k to 0)
 			// A factored page sends each table's entry, then the plan entries its rows are laid out from beyond those.
@@ -518,10 +523,6 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					}))
 				}).text()
 			}
-			// The page's own texts whose current string is not the one this assignment was laid out with, by Dragon id; a text an arm hides there has no box to lay out.
-			val changed = texts.entries.filter { (id, text) -> assignments[k].byId[id]?.takeIf { it.frame != null }?.text?.let { it != text } ?: false }.sortedBy { it.key }
-			// The page's texts as this layout lays them out: the changed ones with their current string, which its lines draw.
-			val relaidTexts = changed.associate { it.key to it.value }
 			val live = lists != null || changed.isNotEmpty()
 			val textsText = if (changed.isEmpty()) "" else (if (lists == null) ",\"rows\":[]" else "") + ",\"texts\":" + Json.Arr(changed.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }).text()
 			val head = "{\"assignment\":0,\"dpr\":${jsonNumber(scale)},\"viewport\":{\"width\":${jsonNumber(width)},\"height\":${jsonNumber(height)}},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}"
@@ -534,9 +535,10 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		}
 		/** Each entry's key as [lay] built it. */
 		val keys = HashMap<Int, String>()
-		fun lay(k: Int): Assignment {
-			val p = prepared(k)
-			keys[k] = p.key
+		// A state that lays out as its assignment ([laidAlike]) takes that answer as given: building its line would only rebuild the key.
+		fun lay(k: Int, answered: String? = null): Assignment {
+			val p = prepared(k, sending = answered == null)
+			if (answered == null) keys[k] = p.key
 			val names = p.names
 			val shown = p.shown
 			val rowEntry = p.rowEntry
@@ -544,7 +546,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val lists = p.lists
 			val live = p.live
 			if (live && rowsLayout == null) throw MarklessDecodeError("a page whose rows or texts follow state needs Dragon's live layout")
-			val known = answers[p.key]
+			val known = answered ?: answers[p.key]
 			val answer = known ?: if (live) rowsLayout!!(plan, p.line) else layout(plan, p.line)
 			val result = Json.parse(answer)
 			val parts = result.arr("plan layout")
@@ -738,13 +740,14 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			return plan.classes(listOf(c), cRows) == plan.classes(listOf(a), aRows)
 		}
 		val earlier = previous?.laidAlike.orEmpty()
-		val alike = HashSet<Int>()
-		for (a in done.keys.sorted()) if (a < next.size && keys[a]?.let { it in answers } == true) interaction.getOrNull(a)?.entries?.forEach { c ->
-			if (c !in done && c !in earlier && keyedAs(c, a)) alike.add(c)
+		val alike = HashMap<Int, String>()
+		for (a in done.keys.sorted()) if (a < next.size) {
+			val answer = keys[a]?.let { answers[it] } ?: continue
+			interaction.getOrNull(a)?.entries?.forEach { c -> if (c !in done && c !in earlier && keyedAs(c, a)) alike[c] = answer }
 		}
 		val before = (previous ?: this).assignments
-		val laid: List<Assignment> = LazyList(assignments.size) { k -> done[k] ?: if (k in alike) lay(k) else before[k] }
-		return copy(dpr = scale, viewportWidth = width, viewportHeight = height, assignments = laid, pageScrollUndecided = undecided ?: pageScrollUndecided, laidAnswers = answers, laidAlike = earlier + alike)
+		val laid: List<Assignment> = LazyList(assignments.size) { k -> done[k] ?: alike[k]?.let { lay(k, it) } ?: before[k] }
+		return copy(dpr = scale, viewportWidth = width, viewportHeight = height, assignments = laid, pageScrollUndecided = undecided ?: pageScrollUndecided, laidAnswers = answers, laidAlike = earlier + alike.keys)
 	}
 
 	companion object {

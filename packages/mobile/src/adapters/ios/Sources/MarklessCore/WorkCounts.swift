@@ -10,6 +10,8 @@ public final class WorkCounts: @unchecked Sendable {
 		case dragonCalls
 		/// A style entry resolved for the views.
 		case entriesBuilt
+		/// A layout line built for Dragon: an entry's plan, rows and texts as Dragon's layout reads them.
+		case layoutLines
 		/// A route's styles read and decoded: once per route while the app runs.
 		case styleFiles
 		/// A search of a page's assignments for the one its state values select.
