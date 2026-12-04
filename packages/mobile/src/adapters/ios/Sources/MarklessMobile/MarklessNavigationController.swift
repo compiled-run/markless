@@ -23,12 +23,7 @@ public final class MarklessNavigationController: UINavigationController {
 		let decoded = try NativeAppPayload.decode(app)
 		self.app = decoded
 		self.store = store
-		styles = try style.map {
-			try StyleExport.openApp($0) { file in
-				WorkCounts.shared.count(.styleFiles)
-				return try styleFile(file)
-			}
-		}
+		styles = try style.map { try StyleExport.openApp($0, read: styleFile) }
 		self.fonts = fonts
 		self.images = images
 		self.device = device ?? PlatformDevice()

@@ -418,7 +418,7 @@ extension StyleExport {
 			payloadIds.contains(id) || id.firstIndex(of: "@").map { allPayloadIds.contains(String(id[..<$0])) } == true
 		}
 		let source = clippingSource ?? assignments
-		return try source.indices.compactMap { index in
+		return try (clippingCandidates ?? Array(source.indices)).compactMap { index in
 			let nodes = try source.element(index).nodes
 			var clips: Set<String> = []
 			for node in nodes where styles(node.id) && node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } }) {
