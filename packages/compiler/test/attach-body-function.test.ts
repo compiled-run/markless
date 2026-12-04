@@ -59,19 +59,60 @@ export default function Place() @{
 	for (const behavior of behaviors) expect(behavior).toContain("'navy'");
 });
 
-test('a body function behavior that reads state and props reads them from the graph', async () => {
+test('an inline behavior that calls a body function still reads state and props from the graph', async () => {
 	const { captureCodes, moduleCodes, behaviors } = await compile(`
 import { state } from '@markless/core';
 export default function Place({ params }: { params: { place: string } }) @{
 	let mood = state('calm');
-	function label(host: HTMLElement) { host.title = mood + ' ' + params.place; }
-	<h1 attach={label} onVisible={() => {}}>h</h1>
+	function join(left: string, right: string) { return left + ' ' + right; }
+	<h1 attach={(host) => { host.title = join(mood, params.place); }} onVisible={() => {}}>h</h1>
 }`);
 
 	expect(captureCodes).toEqual([]);
 	expect(moduleCodes).toEqual([]);
 	expect(behaviors[0]).toContain('context.graph.read("state:mood")');
 	expect(behaviors[0]).toContain('["params", "place"]');
+});
+
+test('a body function passed by name that names state, a prop or reset is refused with what to write instead', async () => {
+	for (const fn of [
+		'function label(host: HTMLElement) { host.title = mood + params.place; }',
+		'function label(host: HTMLElement, word = mood) { host.title = word; }',
+		'function label({ style }: HTMLElement) { style.color = mood; }',
+		'function label(host: HTMLElement) { host.title = mood; arguments[0].focus(); }',
+		'function label(host: HTMLElement) { host.title = String(balance); }',
+	]) {
+		const result = await compileTsrxModule({
+			filename: '/workspace/app/pages/[place].tsrx',
+			source: `
+import { computed, state } from '@markless/core';
+export default function Place({ params }: { params: { place: string } }) @{
+	let mood = state('calm');
+	const balance = computed(async () => { await null; return 1; });
+	${fn}
+	<h1 attach={label} onVisible={() => {}}>h</h1>
+}`,
+			symbols: [],
+		});
+
+		expect(result.captureAnalysis.diagnostics, fn).toEqual([
+			expect.objectContaining({
+				code: 'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED',
+				suggestions: [{ message: expect.stringContaining('attach={setup(value)}') }],
+			}),
+		]);
+	}
+});
+
+test('a body function bound with let and reassigned is refused, since the initializer is not the value attached', async () => {
+	const { captureCodes } = await compile(`
+export default function Place() @{
+	let paint = (host: HTMLElement) => { host.title = 'old'; };
+	paint = (host: HTMLElement) => { host.title = 'new'; };
+	<h5 attach={paint} onVisible={() => {}}>h</h5>
+}`);
+
+	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 });
 
 test('a body factory whose helper reads state is refused with what to write instead', async () => {
@@ -97,10 +138,12 @@ export default function Place() @{
 	]);
 });
 
-test('a function declared in a @catch arm and passed to attach binds the arm\'s reset', async () => {
-	const result = await compileTsrxModule({
-		filename: '/workspace/app/pages/[place].tsrx',
-		source: `
+test('a function or factory declared in a @catch arm that uses reset is refused, since only an inline span binds it', async () => {
+	for (const [declaration, attach] of [
+		['const retryLater = () => { const timer = setTimeout(reset, 1000); return () => clearTimeout(timer); };', 'retryLater'],
+		['const later = (ms: number) => () => { const timer = setTimeout(reset, ms); return () => clearTimeout(timer); };', 'later(1000)'],
+	]) {
+		const { captureCodes } = await compile(`
 import { computed } from '@markless/core';
 export default function Place() @{
 	const balance = computed(async () => { await null; throw new Error('down'); });
@@ -108,38 +151,14 @@ export default function Place() @{
 		@try {
 			<output>{balance}</output>
 		} @catch (error, reset) {
-			const retryLater = () => { const timer = setTimeout(reset, 1000); return () => clearTimeout(timer); };
-			<p attach={retryLater} onVisible={() => {}}>{error.message}</p>
-		}
-	</div>
-}`,
-		symbols: [],
-	});
-
-	expect(result.captureAnalysis.diagnostics).toEqual([]);
-	expect(result.semanticGraph.behaviors.map((behavior) => behavior.catchResets)).toEqual([
-		[{ name: 'reset', boundaryId: 'boundary:0' }],
-	]);
-	const behavior = result.symbolModules.modules.find((module) => module.kind === 'behavior');
-	expect(behavior?.source).toContain('@markless/web/fns/catch-reset');
-});
-
-test('a factory declared in a @catch arm that uses reset is refused, since only a lowered span binds it', async () => {
-	const { captureCodes } = await compile(`
-import { computed } from '@markless/core';
-export default function Place() @{
-	const balance = computed(async () => { await null; throw new Error('down'); });
-	<div>
-		@try {
-			<output>{balance}</output>
-		} @catch (error, reset) {
-			const later = (ms: number) => () => { const timer = setTimeout(reset, ms); return () => clearTimeout(timer); };
-			<p attach={later(1000)} onVisible={() => {}}>{error.message}</p>
+			${declaration}
+			<p attach={${attach}} onVisible={() => {}}>{error.message}</p>
 		}
 	</div>
 }`);
 
-	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
+		expect(captureCodes, attach).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
+	}
 });
 
 test('a body factory whose parameter default reads state is refused, not shipped with an unbound name', async () => {
@@ -158,18 +177,6 @@ export default function Place() @{
 
 		expect(captureCodes, factory).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 	}
-});
-
-test('a named body function whose parameter default reads state is refused, since defaults do not lower', async () => {
-	const { captureCodes } = await compile(`
-import { state } from '@markless/core';
-export default function Place() @{
-	let mood = state('calm');
-	function stamp(host: HTMLElement, word = mood) { host.title = word; }
-	<h4 attach={stamp} onVisible={() => {}}>h</h4>
-}`);
-
-	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 });
 
 test('a body function that holds a DOM node is still refused when an attach behavior calls it', async () => {

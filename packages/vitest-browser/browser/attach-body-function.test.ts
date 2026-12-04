@@ -14,7 +14,10 @@ function requireElement(container: ParentNode, selector: string): HTMLElement {
 async function expectStamped(container: ParentNode) {
 	await expect
 		.poll(() => requireElement(container, 'p[data-named]').getAttribute('data-mood'))
-		.toBe('calm');
+		.toBe('calm-teal');
+	await expect
+		.poll(() => requireElement(container, 'p[data-inline]').getAttribute('data-said'))
+		.toBe('calm!');
 	await expect
 		.poll(() => requireElement(container, 'p[data-factory]').getAttribute('data-tint'))
 		.toBe('deep-teal');
@@ -36,7 +39,7 @@ test('SSR resume: attach runs functions declared in the component body', async (
 	const container = screen.container;
 	expect(requireElement(container, 'p[data-named]').getAttribute('data-mood')).toBe(null);
 
-	for (const selector of ['p[data-named]', 'p[data-factory]', 'p[data-bare-factory]', 'p[data-module-factory]']) requireElement(container, selector).click();
+	for (const selector of ['p[data-named]', 'p[data-inline]', 'p[data-factory]', 'p[data-bare-factory]', 'p[data-module-factory]']) requireElement(container, selector).click();
 
 	await expectStamped(container);
 });
