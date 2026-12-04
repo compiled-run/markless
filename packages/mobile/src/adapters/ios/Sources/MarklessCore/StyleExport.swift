@@ -579,6 +579,11 @@ public struct StyleExport: Sendable {
 	var groupedValues: (@Sendable (Int) -> [String: NativeValue])?
 	/// Only for a factored page: the combination an entry belongs to, by arithmetic.
 	var groupedAssignment: (@Sendable (Int) -> Int)?
+	/// The entries that say which boxes clip their children past their borders: the export's own, also for a layout of it at the
+	/// phone's size, which keeps each box's writes and which of its border widths are zero, as a factored page's tables do.
+	var clippingSource: LazyList<StyleAssignment>?
+	/// Which boxes clip past their borders, found once per page (by sheet, "" for the page) and shared with its layouts.
+	let clippingFound = ClippingFound()
 
 	/// An entry's state values; a factored page's come from its combination, so its nodes are not composed for them.
 	public func values(of entry: Int) -> [String: NativeValue] {
@@ -1717,6 +1722,7 @@ public struct StyleExport: Sendable {
 		let made = Set(alike.keys)
 		let before = kept.assignments
 		out.assignments = LazyList(count: assignments.count) { k in try laid[k] ?? (made.contains(k) ? lay(k).assignment : before.element(k)) }
+		out.clippingSource = clippingSource ?? assignments
 		if groupedPlan != nil {
 			var pages = kept.pageScrolls
 			var stickies = kept.pageSticky.count == 0 ? EntryValues(count: assignments.count, fill: []) : kept.pageSticky

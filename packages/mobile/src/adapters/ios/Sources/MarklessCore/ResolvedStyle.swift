@@ -214,6 +214,21 @@ public struct StyleLayout: Sendable {
 	}
 }
 
+/// A page's `StyleLayout.Clipping` by sheet ("" for the page), found by its first resolve and read by every later one.
+final class ClippingFound: @unchecked Sendable {
+	private let lock = NSLock()
+	private var found: [String: StyleLayout.Clipping] = [:]
+
+	func value(_ root: String, _ find: () throws -> StyleLayout.Clipping) rethrows -> StyleLayout.Clipping {
+		lock.lock()
+		defer { lock.unlock() }
+		if let known = found[root] { return known }
+		let clipping = try find()
+		found[root] = clipping
+		return clipping
+	}
+}
+
 extension StyleLayout {
 	/// Whether any entry clips `id`'s children past its borders (`childClip`), `template`'s for a row copy the entry lacks.
 	public func clipsPastBordersInAnyEntry(_ id: String, template: String) -> Bool {
@@ -377,9 +392,11 @@ extension StyleExport {
 				return (assignment.nodes.compactMap { node in node.frame.map { top(node.parent) + $0.y + $0.height } }.max() ?? 0) / dpr
 			},
 			interaction: interaction,
-			clipping: groupedPlan != nil
-				? .nodes(Set(groupNodes.compactMap { node in (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil }))
-				: .entries(try clippingEntries(for: nodes)))
+			clipping: try clippingFound.value(root ?? "") {
+				groupedPlan != nil
+					? .nodes(Set(groupNodes.compactMap { node in (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil }))
+					: .entries(try clippingEntries(for: nodes))
+			})
 	}
 
 	/// Each entry with a box that clips its children past its borders, read from the boxes that clip (a padding-box clip) alone:
@@ -395,8 +412,9 @@ extension StyleExport {
 		let styles = { (id: String) in
 			payloadIds.contains(id) || id.firstIndex(of: "@").map { allPayloadIds.contains(String(id[..<$0])) } == true
 		}
-		return try assignments.indices.compactMap { index in
-			let nodes = try assignments.element(index).nodes
+		let source = clippingSource ?? assignments
+		return try source.indices.compactMap { index in
+			let nodes = try source.element(index).nodes
 			var clips: Set<String> = []
 			for node in nodes where styles(node.id) && node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } }) {
 				if try resolve(node, node.writes).childClip != nil { clips.insert(node.id) }
