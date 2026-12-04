@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Build for any device, the web way.</strong><br />
-  Write elements and events in JavaScript. Markless is designed to compile them to any device.
+  Write elements, events and CSS in JavaScript. Markless compiles them for the web, and for iOS and Android as native views.
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ export default function Order() @{
 
 ## What makes it different
 
-**One way to build UI, designed for any device.** You write web-style elements, events and CSS. The compiler turns what a page shows into data (the state, the planned updates and where each lands) and keeps your event handlers as JavaScript. Any host that can draw that data can run your UI: the web works today, native targets are early.
+**One way to build UI, designed for any device.** You write web-style elements, events and CSS. The compiler turns what a page shows into data (the state, the planned updates and where each lands) and keeps your event handlers as JavaScript. Any host that can draw that data can run your UI. The web ships today. On iOS and Android the same pages become native views, with no WebView, and are in active development.
 
 **Decided at compile time, resumed on interaction.** The compiler works out ahead of time what each piece of your app needs, on the server, in the browser or on a future host. In the example above it already knows that a click on "Add a mug" updates two numbers, and that the coffee line appears once there are more than three mugs. Nothing is rediscovered when the page runs, and a piece of code resumes only when someone interacts with it. On our shadcn/ui port, the home page runs about a tenth of the original's JavaScript before the first click, and answers that click 3 to 4x sooner on a 3G phone.
 
@@ -58,8 +58,28 @@ export default function Order() @{
 | Target | Status |
 | --- | --- |
 | Web: browser, server rendering, streaming, tests | Works today. This is what ships on npm. |
-| iOS (UIKit) and macOS (AppKit) | Early proofs. A hand-written counter drives real native buttons through JavaScriptCore, with no WebView. The compiler does not produce native output yet. See [native targets](https://markless.dev/how-it-works/native-targets). |
-| Android, Windows, Linux | Not started. [Help us get there.](https://markless.dev/contributing) |
+| iOS (UIKit) and Android (Views) | In development, not on npm yet. The compiler builds an app's `pages/` into native screens, and three sample apps run in the iOS simulator and the Android emulator. See [Native: iOS and Android](#native-ios-and-android). |
+| macOS, Windows, Linux | Not started. [Help us get there.](https://markless.dev/contributing) |
+
+## Native: iOS and Android
+
+The same `.tsrx` pages you write for the web build for phones. Nothing is drawn in a WebView.
+
+- **Native views.** Each element becomes a platform view: UIKit on iOS, Android Views on Android. A `<button>` is a real button, text is the platform's text, and scrolling is the platform's scrolling.
+- **Your handlers stay JavaScript.** The compiler turns what a page shows into data, and the phone runs only your event handlers, in a JavaScript engine with no browser around it.
+- **Your CSS, laid out the way a browser would.** [Dragon](https://github.com/compiled-run/dragoncss) is a CSS engine written for this. It reads your stylesheets and works out flex, grid, text and paint on the phone, checked against Chrome. Dragon's engine is TypeScript translated to Swift and Kotlin, so each phone runs it natively.
+- **Pages are screens.** The router's file-based routes become the native stack, with push, replace and Back.
+- **The web is the reference.** Every native behaviour is compared with the same page in a browser. A screen counts only when it matches the web on both phones.
+- **Device features.** `@markless/device` gives one set of calls for camera, location, haptics, connectivity and the system sheet, on the web, iOS and Android.
+- **Components.** `@markless/ui` is being brought to phones unchanged, one family at a time.
+
+What exists today:
+
+- Three sample apps in [`packages/mobile/apps`](./packages/mobile/apps), written for the web first with public APIs only: notes (6 screens), shop (7) and check-in (5). They run on the iOS simulator and the Android emulator.
+- A ladder of small proofs in [`packages/mobile/proofs`](./packages/mobile/proofs), each run on both platforms and compared with its web version.
+- A speed budget that CI guards. A touch that changes no layout takes 2 to 4 ms at the median on a simulator. The target is 16 ms for every event, and page open and layout-changing touches are not there yet.
+
+What is not there yet: a published package, a command that creates and runs a native app for you, measurements on real phones, and store builds. `@markless/mobile` and `@markless/device` are private packages in this repository until that work is proven.
 
 ## Quick start
 
@@ -92,6 +112,8 @@ More ports and their full reports: [markless.dev/start/migrate](https://markless
 | [`@markless/router`](./packages/router) | File-based routes on [Nitro](https://nitro.build), with streaming server rendering and links that load the next page early |
 | [`create-markless`](./packages/cli) | `npm create markless`, the app scaffolder |
 | [`@markless/ui`](./packages/headless/components) | Headless, accessible components (work in progress) |
+| [`@markless/mobile`](./packages/mobile) | iOS and Android: the native build, the UIKit and Android Views hosts, and the proofs (private, in development) |
+| [`@markless/device`](./packages/device) | Camera, location, haptics, connectivity and the system sheet, the same calls on the web, iOS and Android (private, in development) |
 | [`@markless/vitest-browser`](./packages/vitest-browser) | Test components in a real browser with Vitest |
 | [`@markless/typescript-plugin`](./packages/typescript-plugin) | Types and editor support for `.tsrx` files |
 | [`@markless/analyzer`](./packages/analyzer) | Browser QA checks, with an optional Playwright driver |
