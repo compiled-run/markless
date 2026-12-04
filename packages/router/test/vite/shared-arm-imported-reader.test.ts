@@ -7,7 +7,7 @@ import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// A component from another file, first shown by an @if, reads the live shared() value.
+// A component from another file, first shown by an @if, reads the live shared() value; so does a row whose text names the value.
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -91,6 +91,28 @@ export function Late() @{
 			}
 		</ul>
 	</div>
+}
+`,
+	'components/basket.tsrx': `import { shared, state } from '@markless/core';
+
+export const basket = shared(() => {
+	const chosen = state({ inks: [] as string[] });
+	return chosen;
+});
+`,
+	'pages/inks.tsrx': `import { basket } from '../components/basket.tsrx';
+
+const inks = ['red', 'blue'];
+
+export default function Inks() @{
+	<ul>
+		@for (const ink of inks; key ink) {
+			<li data-ink={ink}>
+				<span data-label>{basket.inks.includes(ink) ? 'In basket' : 'Not in basket'}</span>
+				<button type="button" data-add onClick={() => (basket.inks = [...basket.inks, ink])}>add</button>
+			</li>
+		}
+	</ul>
 }
 `,
 	'pages/late.tsrx': `import { state } from '@markless/core';
@@ -209,6 +231,21 @@ test("a component an @if shows writes the shared value on its first press", asyn
 	await page.waitForSelector('[data-pick]');
 	await page.click('[data-pick]');
 	await expect.poll(() => page.textContent('[data-late] ul')).toBe('got one');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a row whose text names the shared() value follows writes to it', async () => {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(String(error)));
+	await page.goto(`${origin}/inks`);
+	const labels = () => page.locator('[data-label]').allTextContents();
+	expect(await labels()).toEqual(['Not in basket', 'Not in basket']);
+	await page.click('li[data-ink="blue"] [data-add]');
+	await expect.poll(labels).toEqual(['Not in basket', 'In basket']);
+	await page.click('li[data-ink="red"] [data-add]');
+	await expect.poll(labels).toEqual(['In basket', 'In basket']);
 	expect(errors).toEqual([]);
 	await page.close();
 });

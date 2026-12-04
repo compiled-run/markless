@@ -586,17 +586,12 @@ function sharedInstanceMemberReads(
 	return reads;
 }
 
-// The members `name` is read through, or null when any mention is not a plain `.member` read.
+// The members `name` is read through, or null when any use of it is not a plain `.member` read.
 function memberReads(source: string, name: string): ReadonlySet<string> | null {
-	const members = new Set<string>();
-	for (const match of source.matchAll(new RegExp(`(^|[^\\w$.])${name}(?![\\w$])`, 'g'))) {
-		const member = /^\s*\??\.\s*([A-Za-z_$][\w$]*)/.exec(
-			source.slice((match.index ?? 0) + match[0].length),
-		);
-		if (!member?.[1]) return null;
-		members.add(member[1]);
-	}
-	return members;
+	const dependencies = readResidueNames(source, 'expression');
+	if (dependencies.analysisFailed) return null;
+	const members = dependencies.memberReads.get(name);
+	return members === undefined ? new Set() : members;
 }
 
 /**
