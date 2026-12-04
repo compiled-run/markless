@@ -1,7 +1,7 @@
 // Runs Dragon's style command on a component's style input and returns the export. Dragon is a checkout named by
 // MARKLESS_DRAGON_DIR (else the runner's own at the pin), never a package dependency; dragon.json pins the commit it must contain.
 import { execFile, execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
 	cpSync,
 	existsSync,
@@ -10,6 +10,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from 'node:fs';
 import { arch, homedir, platform, release, tmpdir } from 'node:os';
@@ -36,6 +37,68 @@ export const dragonDir = (): string => process.env.MARKLESS_DRAGON_DIR ?? pinned
 export const dragonSource = (): string =>
 	process.env.MARKLESS_DRAGON_REPO ?? join(homedir(), 'dev', 'open-source', 'dragon');
 
+/** The folder in the clone's git directory that a process holds while it runs `git worktree` there. */
+export const WORKTREE_LOCK = 'markless-worktree.lock';
+/** A lock held longer than this was left by a process that died holding it. */
+export const WORKTREE_LOCK_STALE_MS = 10 * 60 * 1000;
+
+// git worktree add, remove and repair read and write the clone's worktrees/ at once unsafely, and two phone jobs can make a checkout together.
+async function underWorktreeLock<T>(gitDir: string, step: () => Promise<T>): Promise<T> {
+	const lock = join(gitDir, WORKTREE_LOCK);
+	const token = `${process.pid}-${randomUUID()}`;
+	for (;;) {
+		// Made just before each try, so a lock taken after a long wait starts its stale age now.
+		const mine = mkdtempSync(`${lock}.`);
+		writeFileSync(join(mine, 'token'), token);
+		try {
+			renameSync(mine, lock);
+			break;
+		} catch (error) {
+			rmSync(mine, { recursive: true, force: true });
+			const code = (error as NodeJS.ErrnoException).code;
+			if (code !== 'ENOTEMPTY' && code !== 'EEXIST') throw error;
+		}
+		const held = lockToken(lock);
+		let age = 0;
+		try {
+			age = Date.now() - statSync(lock).mtimeMs;
+		} catch {}
+		// Age, not the owner's pid, marks a lock its owner died holding: a pid can be reused, and a worktree step takes seconds.
+		if (held !== undefined && age > WORKTREE_LOCK_STALE_MS) releaseLock(lock, held);
+		else await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	try {
+		return await step();
+	} finally {
+		releaseLock(lock, token);
+	}
+}
+
+const lockToken = (dir: string): string | undefined => {
+	try {
+		return readFileSync(join(dir, 'token'), 'utf8');
+	} catch {
+		return undefined;
+	}
+};
+
+// Moved aside before it is deleted, so a lock another process takes meanwhile is never emptied; one not holding `token` goes back.
+function releaseLock(lock: string, token: string): void {
+	const moved = `${lock}.released-${randomUUID()}`;
+	try {
+		renameSync(lock, moved);
+	} catch {
+		return;
+	}
+	if (lockToken(moved) === token) rmSync(moved, { recursive: true, force: true });
+	else
+		try {
+			renameSync(moved, lock);
+		} catch {
+			rmSync(moved, { recursive: true, force: true });
+		}
+}
+
 /**
  * Makes `pinnedDragonDir(commit)` a detached worktree of `source` at `commit` unless it already is one, fetching the commit
  * from the clone's origin when the clone lacks it. Two callers at once each build their own worktree and the first to move
@@ -54,6 +117,8 @@ export async function ensurePinnedDragon(
 	// A GIT_DIR inherited from a hook would point every command at that hook's repository instead of the clone.
 	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
 	const git = (args: string[]) => execFileAsync('git', ['-C', source, ...args], { encoding: 'utf8', env });
+	const gitDir = resolve(source, (await git(['rev-parse', '--git-common-dir'])).stdout.trim());
+	const worktree = (args: string[]) => underWorktreeLock(gitDir, () => git(['worktree', ...args]));
 	try {
 		await git(['cat-file', '-e', `${commit}^{commit}`]);
 	} catch {
@@ -63,11 +128,11 @@ export async function ensurePinnedDragon(
 	const building = mkdtempSync(join(dirname(dir), `${commit}.`));
 	// A checkout that is never moved into place is removed, whichever step failed, so a failed attempt leaves nothing behind.
 	const discard = async () => {
-		await git(['worktree', 'remove', '--force', building]).catch(() => undefined);
+		await worktree(['remove', '--force', building]).catch(() => undefined);
 		rmSync(building, { recursive: true, force: true });
 	};
 	try {
-		await git(['worktree', 'add', '--quiet', '--detach', building, commit]);
+		await worktree(['add', '--quiet', '--detach', building, commit]);
 		// Dragon's packages import one another by name, so the checkout is usable only once its workspace links are installed.
 		await execFileAsync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--silent'], {
 			cwd: building,
@@ -82,7 +147,7 @@ export async function ensurePinnedDragon(
 		if (!existsSync(join(dir, '.git'))) throw error;
 		return dir;
 	}
-	await git(['worktree', 'repair', dir]);
+	await worktree(['repair', dir]);
 	return dir;
 }
 
