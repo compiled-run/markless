@@ -2668,11 +2668,11 @@ function behaviorSourceParts(
 	const behaviorSource = expressionSource(node, state.source);
 
 	if (node.type !== 'CallExpression') {
-		const local = localFunctionValueSource(node, state)?.node;
+		const local = carriableLocalFunction(node, state);
 		const fn = local ?? (isFunctionExpressionLike(node) ? node : undefined);
-		const carried = fn ? carriedBehaviorFunction(fn, state, true) : null;
-		if (carried && local) collectDefinitionReads(local, state);
-		const span = fn && (carried || fn === node) ? sourceSpan(fn, state.filename) : undefined;
+		// Only an inline behavior lowers its own reads; a named one carries like a factory.
+		const carried = fn ? carriedBehaviorFunction(fn, state, fn === node) : null;
+		const span = fn === node ? sourceSpan(node, state.filename) : undefined;
 		return {
 			source: behaviorSource,
 			functionSource:
@@ -2686,7 +2686,7 @@ function behaviorSourceParts(
 
 	const callee = node.callee as AnyNode | undefined;
 	const calleeSource = callee ? expressionSource(callee, state.source) : behaviorSource;
-	const localFactory = localFunctionValueSource(callee, state)?.node;
+	const localFactory = carriableLocalFunction(callee, state);
 	const carriedFactory = localFactory
 		? carriedBehaviorFunction(localFactory, state, false)
 		: null;
@@ -2743,6 +2743,17 @@ function carriedBehaviorFunction(
 		source: inlined.source,
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
+}
+
+// A name declared once and never written stands for its initializer; any other binding's value at the attach is unknown.
+function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): AnyNode | undefined {
+	if (!node || typeof node.start !== 'number') return undefined;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, node.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	if (!binding || binding.declarations.length !== 1) return undefined;
+	if (binding.references.some((reference) => reference.isWrite)) return undefined;
+	return localFunctionValueSource(node, state)?.node;
 }
 
 function namesGraphBinding(source: string, state: WalkState): boolean {
