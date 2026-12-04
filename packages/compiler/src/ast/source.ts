@@ -7,6 +7,22 @@ export function expressionSource(node: AnyNode, source: string): string {
 	return source.slice(node.start, node.end).trim();
 }
 
+/**
+ * A function parameter as the target of a `const` that binds it. An optional
+ * parameter (`ink?: string`) is spelled without its `?`, which only a parameter
+ * may carry, and its type gains the `undefined` the `?` stood for.
+ */
+export function parameterBindingSource(parameter: AnyNode, source: string): string {
+	if (parameter.type !== 'Identifier' || parameter.optional !== true) {
+		return expressionSource(parameter, source);
+	}
+	const annotation = (parameter.typeAnnotation as AnyNode | null | undefined)?.typeAnnotation as
+		| AnyNode
+		| undefined;
+	const type = annotation ? expressionSource(annotation, source) : '';
+	return type ? `${String(parameter.name)}: (${type}) | undefined` : String(parameter.name);
+}
+
 export function expressionSourceOrFallback(
 	node: AnyNode | undefined,
 	source: string,
