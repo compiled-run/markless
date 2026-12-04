@@ -40,6 +40,7 @@ import dev.markless.mobile.style.Edges
 import dev.markless.mobile.style.LaidOutRow
 import dev.markless.mobile.style.LayoutPlan
 import dev.markless.mobile.style.PaddingBox
+import dev.markless.mobile.style.PlanText
 import dev.markless.mobile.style.paddingBox
 import dev.markless.mobile.style.BandAtom
 import dev.markless.mobile.style.BandComparison
@@ -507,6 +508,34 @@ private fun statesApart(fixtures: File) {
 	val short = HashMap(files).also { it[file] = states + " ".toByteArray() }
 	val refused = runCatching { StyleExport.openApp(index) { short.getValue(it) }.let { a -> a.patterns.forEach { p -> a.route(p) } } }
 	check("refuses states whose offsets do not split their file", refused.exceptionOrNull()?.message?.contains("the offsets do not split its file") == true) { refused.exceptionOrNull().toString() }
+}
+
+// App styles as the build ships them (nativeAppStyleFiles in app-style.ts): each route's plan in its own file, which the
+// phone reads as the text Dragon is sent once. Each route lays out from the same plan as the whole app style's.
+private fun planApart(fixtures: File, name: String) {
+	val shipped = Json.parse(File(fixtures, "$name.files.json").readBytes()).obj("files fixture")
+	val files = shipped.getValue("files").obj("files").mapValues { (_, text) -> text.str("file").toByteArray() }
+	check("$name: a route's plan sits in its own file", files.keys.any { it.endsWith(".plan.json") }) { "${files.keys}" }
+	val index = files.getValue(shipped.getValue("index").str("index"))
+	val app = StyleExport.openApp(index) { files.getValue(it) }
+	val whole = StyleExport.decodeApp(File(fixtures, "$name.native-app-style.json").readBytes())
+	for (pattern in app.patterns) {
+		val got = app.route(pattern)!!
+		val want = whole.getValue(pattern)
+		val (gp, wp) = got.plan!! to want.plan!!
+		check("$name $pattern: Dragon is sent the same plan", Json.parse(gp.whole) == Json.parse(wp.whole)) { gp.whole.take(200) }
+		// The build renumbers a factored page's combinations (productByArithmetic): a combination is matched by its state values.
+		val key = { e: StyleExport, a: Int -> e.values(a).entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" } }
+		val wanted = want.next.indices.associateBy { key(want, it) }
+		val same = { a: Int -> if (gp.grouped) wanted[key(got, a)] ?: -1 else a }
+		check("$name $pattern: each entry's plan is the same", (if (gp.grouped) got.next.indices else got.assignments.indices).all { a -> same(a) >= 0 && Json.parse(gp.of(listOf(a))) == Json.parse(wp.of(listOf(same(a)))) && gp.entries(listOf(a)) == wp.entries(listOf(same(a))) }) { "" }
+		if (!gp.grouped) check("$name $pattern: the plan with every entry is the same", Json.parse(gp.text) == Json.parse(wp.text)) { "" }
+		check("$name $pattern: the same inline boxes and names", got.inlineBoxes == want.inlineBoxes && got.planNames.indices.all { got.planNames[it] == want.planNames[it] }) { "" }
+	}
+	val (file, plan) = files.entries.first { it.key.endsWith(".plan.json") }
+	val short = HashMap(files).also { it[file] = plan.copyOf(plan.size / 2) }
+	val refused = runCatching { StyleExport.openApp(index) { short.getValue(it) }.let { a -> a.patterns.forEach { p -> a.route(p) } } }
+	check("$name: refuses a plan file its entry ranges do not fit", refused.exceptionOrNull()?.message?.contains("not in order inside its file") == true) { refused.exceptionOrNull().toString() }
 }
 
 // The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
@@ -1233,7 +1262,7 @@ private fun planPerAssignment() {
 	}
 
 	// Read plans are kept up to LayoutPlan.KEPT_CHARS characters, the least recently laid out let go first, the one asked for always.
-	val big = (0 until 3).map { LayoutPlan("{\"version\":\"dragon.markless-plan/1\",\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS / 2.5).toInt())}\"}", null) }
+	val big = (0 until 3).map { LayoutPlan(PlanText.json("{\"version\":\"dragon.markless-plan/1\",\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS / 2.5).toInt())}\"}", null)) }
 	val reads = IntArray(3)
 	fun keep(i: Int) = big[i].kept { reads[i]++; Any() }
 	keep(0)
@@ -1244,7 +1273,7 @@ private fun planPerAssignment() {
 	keep(0)
 	keep(1)
 	check("the plan laid out least recently is let go past the budget, and read again when its page comes back", reads.toList() == listOf(1, 2, 1)) { reads.toList().toString() }
-	val alone = LayoutPlan("{\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS + 10).toInt())}\"}", null)
+	val alone = LayoutPlan(PlanText.json("{\"pad\":\"${"x".repeat((LayoutPlan.KEPT_CHARS + 10).toInt())}\"}", null))
 	var aloneReads = 0
 	repeat(2) { alone.kept { aloneReads++; Any() } }
 	check("a plan over the budget on its own is still kept while it is laid out", aloneReads == 1) { "$aloneReads reads" }
@@ -1670,6 +1699,7 @@ fun main(args: Array<String>) {
 	dashedBorders(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	statesApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	productArithmetic(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
+	for (name in listOf("s55-shared-plan-entries", "state-groups")) planApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), name)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups", 16)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups-stacked", 16)
 	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))

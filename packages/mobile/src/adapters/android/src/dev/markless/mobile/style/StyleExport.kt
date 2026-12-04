@@ -828,23 +828,51 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			)
 		}
 
+		/** A route's `plan` when the build wrote the plan in its own file: its text, each plan entry's inline boxes, and a factored page's groups' `first` and `owned`. */
+		private class PlanFile(val text: PlanText, val inline: List<Set<String>>, val groups: List<Pair<Int, List<String>>>)
+
+		private fun planFile(p: Map<String, Json>, what: String, read: ((String) -> ByteArray)?): PlanFile {
+			p.only(setOf("version", "file", "assignments", "entries", "inlineBoxes", "entryVariants", "groups"), what)
+			val ints = { key: String -> p[key]?.arr("$what.$key")?.map { it.num("$what.$key[]").toInt() } }
+			val bytes = (read ?: throw MarklessDecodeError("$what names a file, and none can be read"))(p.field("file", what).str("$what.file"))
+			val list = ints("assignments")?.let { if (it.size != 2) throw MarklessDecodeError("$what.assignments: expected the entry list's start and end") else it[0] to it[1] }
+			val text = PlanText.file(bytes, list, (ints("entries") ?: emptyList()).toIntArray(), what)
+			val variants = p["inlineBoxes"]?.arr("$what.inlineBoxes")?.mapIndexed { v, ids -> ids.arr("$what.inlineBoxes[$v]").map { it.str("$what.inlineBoxes[$v][]") }.toSet() }
+			val inline = variants?.let { vs ->
+				val of = ints("entryVariants") ?: throw MarklessDecodeError("$what.inlineBoxes: no entryVariants")
+				if (of.size != (text.entries?.size ?: 0)) throw MarklessDecodeError("$what.entryVariants names ${of.size} plan entries; the plan has ${text.entries?.size ?: 0}")
+				of.map { vs.getOrNull(it) ?: throw MarklessDecodeError("$what.entryVariants names variant $it; the plan has ${vs.size}") }
+			} ?: emptyList()
+			val groups = p["groups"]?.arr("$what.groups")?.mapIndexed { k, g ->
+				val o = g.obj("$what.groups[$k]")
+				o.only(setOf("first", "owned"), "$what.groups[$k]")
+				o.field("first", "$what.groups[$k]").num("first").toInt() to o.field("owned", "$what.groups[$k]").arr("owned").map { it.str("$what.groups[$k].owned[]") }
+			} ?: emptyList()
+			return PlanFile(text, inline, groups)
+		}
+
 		/** A target's or route's optional `plan` and `planNames`. */
-		private fun withPlan(style: StyleExport, t: Map<String, Json>, what: String): StyleExport {
+		private fun withPlan(style: StyleExport, t: Map<String, Json>, what: String, read: ((String) -> ByteArray)? = null): StyleExport {
 			// Per assignment, the plan entry it lays out as: its own, or the one its interaction state's level names (shared by alike states).
 			val entryOf = MutableList(style.assignments.size) { it }
 			val levels = t["interaction"]?.obj("$what.interaction")?.get("levels")?.arr("$what.interaction.levels") ?: emptyList()
 			for ((i, level) in style.interaction.withIndex())
 				levels[i].obj("$what.interaction.levels[$i]")["planAssignments"]?.arr("$what.interaction.levels[$i].planAssignments")?.forEachIndexed { s, p -> entryOf[level.entries[s]] = p.num("$what.interaction.levels[$i].planAssignments[]").toInt() }
 			var entryCount: Int? = null
+			val file = t["plan"]?.obj("$what.plan")?.takeIf { "file" in it }?.let { planFile(it, "$what.plan", read) }
+			if (file != null && file.groups.isNotEmpty()) throw MarklessDecodeError("$what.plan has groups; only a factored page's plan has them")
 			val plan = t["plan"]?.let { p ->
 				val version = p.obj("$what.plan").field("version", "$what.plan").str("$what.plan.version")
 				if (version != PLAN_VERSION) throw MarklessDecodeError("$what.plan is $version; this host reads $PLAN_VERSION")
-				val fields = LinkedHashMap(p.obj("$what.plan"))
-				val entries = fields.remove("assignments")?.arr("$what.plan.assignments")?.map { it.text() }
+				val source = file?.text ?: LinkedHashMap(p.obj("$what.plan")).let { fields ->
+					val entries = fields.remove("assignments")?.arr("$what.plan.assignments")?.map { it.text() }
+					PlanText.json(Json.Obj(fields).text(), entries)
+				}
+				val entries = source.entries
 				entryCount = entries?.size
 				entryOf.firstOrNull { entries != null && it !in entries.indices }?.let { throw MarklessDecodeError("$what: an assignment lays out as plan entry $it, which the plan does not have") }
 				// Dragon's planSameLayout names plan entries, as entryOf does, so both index the entries kept once.
-				LayoutPlan(Json.Obj(fields).text(), entries, entryOf = entries?.let { entryOf }, same = sameLayout(t, entries?.size, what))
+				LayoutPlan(source, entryOf = entries?.let { entryOf }, same = sameLayout(t, entries?.size, what))
 			}
 			if (plan == null && "planSameLayout" in t) throw MarklessDecodeError("$what.planSameLayout: the export has no plan")
 			val perEntry = t["planNames"]?.arr("$what.planNames")?.mapIndexed { a, assignment ->
@@ -869,7 +897,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			if (plan == null) style.assignments.firstNotNullOfOrNull { a -> a.nodes.firstOrNull { it.drawsCheckbox } }?.let {
 				throw MarklessDecodeError("$what: \"${it.id}\" draws a themed checkbox, whose marks only Dragon's plan layout gives, and the export has no plan")
 			}
-			val inline = t["plan"]?.let { inlineBoxes(it, "$what.plan") }?.takeIf { it.isNotEmpty() }?.let { boxes -> entryOf.map { boxes[it] } }?.mapIndexed { a, ids ->
+			val inline = (file?.inline ?: t["plan"]?.let { inlineBoxes(it, "$what.plan") })?.takeIf { it.isNotEmpty() }?.let { boxes -> entryOf.map { boxes[it] } }?.mapIndexed { a, ids ->
 				val renamed = names.getOrNull(a) ?: emptyMap()
 				ids.map { renamed[it] ?: it }.toSet()
 			} ?: emptyList()
@@ -915,7 +943,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			}?.let { it.getValue("message").str("message").removePrefix("$target: ") }
 			if (t["groups"] != null) {
 				if (schema != STYLE_EXPORT_SCHEMA_GROUPS) throw MarklessDecodeError("$target has groups, which only a $STYLE_EXPORT_SCHEMA_GROUPS export has")
-				return grouped(t, target, dpr, width, height, undecided) { v, what -> node(v, what) { w, at -> writes(w, at) } }.copy(systemFaces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap())
+				return grouped(t, target, dpr, width, height, undecided, nodeOf = { v, what -> node(v, what) { w, at -> writes(w, at) } }).copy(systemFaces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap())
 			}
 			val style = withPlan(program(t, target, dpr, width, height, undecided, nodeOf = { v, what -> node(v, what) { w, at -> writes(w, at) } }).copy(systemFaces = root["systemFonts"]?.let { systemFaces(it, target) } ?: emptyMap()), t, target)
 			val slots = root["slots"]?.let { exportSlots(it) } ?: return style
@@ -1138,8 +1166,9 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			PlanRepeat(o.field("id", "$what.planRepeats[$i]").str("id"), o.field("parent", "$what.planRepeats[$i]").str("parent"), template)
 		} ?: emptyList()
 
-		private fun grouped(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode): StyleExport {
+		private fun grouped(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode, read: ((String) -> ByteArray)? = null): StyleExport {
 			val planJson = t["plan"]?.obj("$target.plan") ?: throw MarklessDecodeError("$target: a factored page is laid out from Dragon's plan, and the export has none")
+			val file = planJson.takeIf { "file" in it }?.let { planFile(it, "$target.plan", read) }
 			val groupsJson = t.field("groups", target).arr("$target.groups").map { it.obj("$target.groups[]") }
 			val tablesJson = listOf(t) + groupsJson
 			val entries = tablesJson.mapIndexed { k, g -> g.field("assignments", "$target table $k").arr("$target table $k assignments").mapIndexed { e, a -> tableEntry(a, "$target table $k assignments[$e]", nodeOf) } }
@@ -1150,14 +1179,24 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			groupsJson.forEachIndexed { k, g -> for (o in g.field("owned", "$target.groups[$k]").arr("$target.groups[$k].owned")) o.str("$target.groups[$k].owned[]").let { if (it.startsWith("node:")) owner[it.removePrefix("node:")] = k + 1 } }
 			val groupStates = groupsJson.mapIndexed { k, g -> g.field("groupStates", "$target.groups[$k]").arr("$target.groups[$k].groupStates").map { it.str("$target.groups[$k].groupStates[]") } }
 			// The plan: every table's entries; a group's start at its `first`, and it gives the boxes it owns.
-			val planFields = LinkedHashMap(planJson)
-			val planEntries = planFields.remove("assignments")?.arr("$target.plan.assignments")?.map { it.text() } ?: emptyList()
-			val planGroups = planFields.remove("groups")?.arr("$target.plan.groups")?.map { it.obj("$target.plan.groups[]") } ?: emptyList()
+			val planSource: PlanText
+			val planGroups: List<Pair<Int, List<String>>>
+			if (file != null) {
+				if (file.text.entries == null) throw MarklessDecodeError("$target.plan: a factored page's plan file has no entry list")
+				planSource = file.text
+				planGroups = file.groups
+			} else {
+				val planFields = LinkedHashMap(planJson)
+				val entries = planFields.remove("assignments")?.arr("$target.plan.assignments")?.map { it.text() } ?: emptyList()
+				val groups = planFields.remove("groups")?.arr("$target.plan.groups")?.map { it.obj("$target.plan.groups[]") } ?: emptyList()
+				planSource = PlanText.json(Json.Obj(planFields).text(), entries, groups.map { g -> "\"owned\":${g.field("owned", "plan group").text()},\"nodes\":${g.field("nodes", "plan group").text()}" })
+				planGroups = groups.map { g -> g.field("first", "$target.plan.groups[]").num("first").toInt() to g.field("owned", "plan group").arr("plan group owned").map { it.str("plan group owned[]") } }
+			}
+			val planEntries = planSource.entries!!
 			if (planGroups.size != groupsJson.size) throw MarklessDecodeError("$target: the plan has ${planGroups.size} groups; the export has ${groupsJson.size}")
-			val firsts = listOf(0) + planGroups.map { it.field("first", "$target.plan.groups[]").num("first").toInt() }
-			val planOwned = planGroups.map { g -> "\"owned\":${g.field("owned", "plan group").text()},\"nodes\":${g.field("nodes", "plan group").text()}" }
+			val firsts = listOf(0) + planGroups.map { it.first }
 			val boxOwner = HashMap<String, Int>()
-			planGroups.forEachIndexed { k, g -> for (id in g.field("owned", "plan group").arr("plan group owned")) boxOwner[id.str("plan group owned[]")] = k + 1 }
+			planGroups.forEachIndexed { k, (_, owned) -> for (id in owned) boxOwner[id] = k + 1 }
 			// The product: each combination's entry per table, its transitions, and per combination its interaction level.
 			val product = t.field("product", target).obj("$target.product")
 			val at = "$target.product"
@@ -1252,7 +1291,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				for (g in 1 until p.size) names[g].getOrNull(p[g] - firsts[g])?.let { out.putAll(it) }
 				out as Map<String, String>
 			}
-			val perPlanEntry = inlineBoxes(Json.Obj(LinkedHashMap(planJson)), "$target.plan")
+			val perPlanEntry = file?.inline ?: inlineBoxes(Json.Obj(LinkedHashMap(planJson)), "$target.plan")
 			val inline = LazyList(entryCount) { entry ->
 				val p = parts(entry)
 				val renamed = planNames[entry]
@@ -1263,9 +1302,10 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				a.obj("$target.anim")
 				a.text()
 			}
+			if (anim != null && file != null) throw MarklessDecodeError("$target.anim: animator tables read the plan as Dragon wrote it, and the plan is in its own file")
 			val animGroups = anim?.let { Json.Obj(LinkedHashMap(planJson)).text() to product.field("assignments", at).text() }
 			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided,
-				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned, boxOwner, sameLayout(t, planEntries.size, target)), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline,
+				plan = LayoutPlan(planSource, parts, planGroups.size, boxOwner, sameLayout(t, planEntries.size, target)), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline,
 				groupedValues = { entry -> valuesOf(combinationOf(entry)) }, groupedAssignment = ::combinationOf)
 		}
 
@@ -1370,9 +1410,9 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				}
 				if (o["groups"] != null) {
 					if (o["slots"] != null) throw MarklessDecodeError("routes[$n] ($pattern): a factored page has no slots yet")
-					return grouped(o, "routes[$n] ($pattern)", dpr, width, height, null, listed).copy(sheets = sheets, systemFaces = faces)
+					return grouped(o, "routes[$n] ($pattern)", dpr, width, height, null, listed, read).copy(sheets = sheets, systemFaces = faces)
 				}
-				val planned = withPlan(program(o, "routes[$n] ($pattern)", dpr, width, height, null, listed, read).copy(sheets = sheets, systemFaces = faces), o, "routes[$n]")
+				val planned = withPlan(program(o, "routes[$n] ($pattern)", dpr, width, height, null, listed, read).copy(sheets = sheets, systemFaces = faces), o, "routes[$n]", read)
 				val slots = o["slots"]?.let { exportSlots(it) } ?: emptyList()
 				if (slots.isNotEmpty() && planned.plan == null) throw MarklessDecodeError("routes[$n] ($pattern) has slots but no layout plan to apply them")
 				// States read from their own file check their canvas when first read.
@@ -1717,10 +1757,55 @@ class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleE
 }
 
 /**
+ * A plan's text as Dragon's layout reads it: [prefix], the plan entries sent, comma-separated, then [suffix]. [entries] is each
+ * plan entry's text, once; a plan without entries is [prefix] alone. [whole] sends every entry.
+ */
+class PlanText private constructor(val prefix: String, val entries: List<String>?, private val suffix: String, wholeText: Lazy<String>?) {
+	val whole: String by wholeText ?: lazy { of(entries.orEmpty()) }
+
+	fun of(sent: List<String>): String = if (entries == null) prefix else "$prefix${sent.joinToString(",")}$suffix"
+
+	companion object {
+		/**
+		 * A plan read as JSON: [rest] is its fields but its entries ([entries]) and, on a factored page, its groups, given as [groups]
+		 * (each group's `owned` and `nodes`); each group's entries are sent as the one after the page's.
+		 */
+		fun json(rest: String, entries: List<String>?, groups: List<String>? = null): PlanText {
+			if (entries == null) return PlanText(rest, null, "", null)
+			val grouped = groups?.let { g -> ",\"groups\":[${g.mapIndexed { k, owned -> "{\"first\":${k + 1},\"count\":1,$owned}" }.joinToString(",")}]" } ?: ""
+			return PlanText("${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":[", entries, "]$grouped}", null)
+		}
+
+		/**
+		 * The plan file the build wrote: the plan as it is sent whole, its entry list's contents at bytes [list] and each entry at
+		 * bytes [ranges] (start, end), decoded when first read.
+		 */
+		fun file(bytes: ByteArray, list: Pair<Int, Int>?, ranges: IntArray, what: String): PlanText {
+			val whole = lazy { String(bytes, Charsets.UTF_8) }
+			if (list == null) {
+				if (ranges.isNotEmpty()) throw MarklessDecodeError("$what: plan entries without the plan's entry list")
+				return PlanText(whole.value, null, "", whole)
+			}
+			val (start, end) = list
+			val bounds = listOf(start) + ranges.asList() + end
+			if (start < 0 || end > bytes.size || ranges.size % 2 != 0 || bounds.zipWithNext().any { (a, b) -> a > b }) throw MarklessDecodeError("$what: the plan's entry ranges are not in order inside its file")
+			val texts = arrayOfNulls<String>(ranges.size / 2)
+			val entries = object : AbstractList<String>() {
+				override val size get() = texts.size
+				override fun get(index: Int): String = texts[index] ?: String(bytes, ranges[2 * index], ranges[2 * index + 1] - ranges[2 * index], Charsets.UTF_8).also { texts[index] = it }
+			}
+			return PlanText(String(bytes, 0, start, Charsets.UTF_8), entries, String(bytes, end, bytes.size - end, Charsets.UTF_8), whole)
+		}
+	}
+}
+
+/**
  * [assignments] are the plan's entries, each once; an unfactored page's assignment k lays out as entry [entryOf] (k) (alike
  * interaction states share one), a factored page's as the entries [parts] names. [same] is Dragon's `planSameLayout`, by plan entry.
  */
-class LayoutPlan(private val rest: String, private val assignments: List<String>?, private val parts: ((Int) -> List<Int>)? = null, private val groups: List<String> = emptyList(), private val boxOwner: Map<String, Int> = emptyMap(), private val same: List<Int>? = null, private val entryOf: List<Int>? = null) {
+class LayoutPlan(private val source: PlanText, private val parts: ((Int) -> List<Int>)? = null, private val groupCount: Int = 0, private val boxOwner: Map<String, Int> = emptyMap(), private val same: List<Int>? = null, private val entryOf: List<Int>? = null) {
+	private val assignments get() = source.entries
+
 	/**
 	 * The plan entries [of] sends for [entries] and [rows] ([entries]), each named by its layout class (Dragon's
 	 * `planSameLayout`): two lists are equal when their entries' layout input is the same.
@@ -1736,8 +1821,8 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	 * plan entries its rows are laid out from ([rows], see [rowEntry]).
 	 */
 	fun of(entries: Collection<Int>, rows: List<Int> = emptyList()): String {
-		val all = assignments ?: return rest
-		return planText(entries(entries, rows)!!.map { all[it] })
+		val all = assignments ?: return source.prefix
+		return source.of(entries(entries, rows)!!.map { all[it] })
 	}
 
 	/** The plan entries [of] holds, in order: what a layout line names of the plan Dragon is sent once ([whole]); null when the plan has no entries. */
@@ -1747,16 +1832,11 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 		return parts?.let { p -> p(entries.singleOrNull() ?: throw MarklessDecodeError("a factored page lays out one entry at a time")) + rows } ?: entries.map { entryOf?.get(it) ?: it }
 	}
 
-	private fun planText(sent: List<String>): String {
-		val grouped = if (parts == null) "" else ",\"groups\":[${groups.mapIndexed { g, owned -> "{\"first\":${g + 1},\"count\":1,$owned}" }.joinToString(",")}]"
-		return "${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":[${sent.joinToString(",")}]$grouped}"
-	}
-
 	/**
 	 * The plan Dragon's layout is sent once and keeps: every plan entry, a factored page's groups each holding the one after the
 	 * page's as in [of]. Each layout line names the entries it lays out from ([entries]).
 	 */
-	val whole: String by lazy { assignments?.let { planText(it) } ?: rest }
+	val whole: String get() = source.whole
 
 	private var kept: Any? = null
 
@@ -1795,7 +1875,7 @@ class LayoutPlan(private val rest: String, private val assignments: List<String>
 	}
 
 	/** What a layout line of a factored page adds after its plan: each group's entry, the one [of] sends it. */
-	val groupsLine: String get() = if (parts == null) "" else ",\"groups\":[${groups.joinToString(",") { "0" }}]"
+	val groupsLine: String get() = if (parts == null) "" else ",\"groups\":[${List(groupCount) { "0" }.joinToString(",")}]"
 
 	/**
 	 * The index, in the plan [of] sends for a factored page's [entry] (whose combination is [combination]), of the plan entry a row
