@@ -61,17 +61,29 @@ struct ProductArithmetic: Sendable {
 
 	init(_ reader: Reader, radix: [Int], tableSizes: [Int]) throws {
 		self.radix = radix
-		var stride = Array(repeating: 1, count: radix.count)
-		for s in radix.indices.reversed().dropFirst() { stride[s] = stride[s + 1] * radix[s + 1] }
-		self.stride = stride
-		count = radix.reduce(1, *)
 		guard radix.allSatisfy({ $0 > 0 }) else { throw reader.fail("a state has no values") }
+		// A product too large to number in an Int is refused, not trapped on.
+		let product = { (factors: [Int]) throws -> Int in
+			try factors.reduce(1) { n, r in
+				let (m, overflow) = n.multipliedReportingOverflow(by: r)
+				guard !overflow else { throw reader.fail("has more combinations than a phone can number") }
+				return m
+			}
+		}
+		var stride = Array(repeating: 1, count: radix.count)
+		for s in radix.indices.reversed().dropFirst() { stride[s] = try product([stride[s + 1], radix[s + 1]]) }
+		self.stride = stride
+		count = try product(radix)
+		let integer = { (r: Reader) throws -> Int in
+			guard let n = Int(exactly: try r.number()) else { throw r.fail("is not an integer") }
+			return n
+		}
 		let tables = try reader.array().map { table -> (states: [Int], entries: [Int]) in
 			let t = try table.object(["states", "entries"])
-			let states = try t["states"].array().map { Int(try $0.number()) }
+			let states = try t["states"].array().map(integer)
 			guard states.allSatisfy(radix.indices.contains), Set(states).count == states.count else { throw table.fail("names a state the product has not") }
-			let entries = try t["entries"].array().map { Int(try $0.number()) }
-			let size = states.reduce(1) { $0 * radix[$1] }
+			let entries = try t["entries"].array().map(integer)
+			let size = try product(states.map { radix[$0] })
 			guard entries.count == size else { throw table.fail("has \(entries.count) entries for its states' \(size) values") }
 			return (states, entries)
 		}

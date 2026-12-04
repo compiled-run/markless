@@ -255,3 +255,11 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	text = text.replacingOccurrences(of: "\"entries\":[", with: "\"entries\":[99,")
 	#expect(throws: PayloadError.self) { try StyleExport.decode(Data(text.utf8)) }
 }
+
+@Test func aProductTooLargeToNumberOrNamingNoIntegerIsRefusedNotTrappedOn() throws {
+	let tables = { (text: String) in try Reader(JSONValue.parse(Data(text.utf8)), at: "tables") }
+	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables("[]"), radix: Array(repeating: 2, count: 63), tableSizes: []) }
+	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables(#"[{"states":[1e100],"entries":[0,0]}]"#), radix: [2], tableSizes: [1]) }
+	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables(#"[{"states":[0],"entries":[0,1e100]}]"#), radix: [2], tableSizes: [1]) }
+	#expect(try ProductArithmetic(try tables(#"[{"states":[0],"entries":[0,0]}]"#), radix: [2], tableSizes: [1]).count == 2)
+}

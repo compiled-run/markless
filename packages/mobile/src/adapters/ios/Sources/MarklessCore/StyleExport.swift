@@ -975,7 +975,10 @@ public struct StyleExport: Sendable {
 					throw PayloadError(path: reader.path, reason: "\(levelReaders.count) interaction levels for \(assignments.count) assignments")
 				}
 				// States in their own file: each read and decoded when its entry is first read.
-				let offsets = fields.has("states") ? try fields["states"].object(["file", "offsets"])["offsets"].array().map { Int(try $0.number()) } : nil
+				let offsets = fields.has("states") ? try fields["states"].object(["file", "offsets"])["offsets"].array().map { o in
+					guard let n = Int(exactly: try o.number()) else { throw o.fail("is not a byte offset") }
+					return n
+				} : nil
 				if offsets != nil, stateBytes == nil { throw reader.fail("the states file was not read") }
 				if let offsets, offsets.first != 0 || offsets.last != stateBytes?.count || zip(offsets, offsets.dropFirst()).contains(where: { $0 >= $1 }) {
 					throw reader.fail("the states' offsets do not split their file")

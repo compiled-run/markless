@@ -15,7 +15,7 @@ import dev.markless.mobile.core.only
  */
 class ProductArithmetic private constructor(private val radix: IntArray, private val tables: List<Pair<IntArray, IntArray>>) {
 	private val stride = IntArray(radix.size).also { s -> for (i in radix.indices.reversed()) s[i] = if (i == radix.size - 1) 1 else s[i + 1] * radix[i + 1] }
-	val count = radix.fold(1) { n, r -> n * r }
+	val count = product(radix.asList())
 
 	private fun digit(a: Int, s: Int) = a / stride[s] % radix[s]
 
@@ -40,7 +40,18 @@ class ProductArithmetic private constructor(private val radix: IntArray, private
 	}
 
 	companion object {
+		/** A product too large to number in an Int is refused, not wrapped around. */
+		private fun product(factors: List<Int>): Int = factors.fold(1) { n, r ->
+			try {
+				Math.multiplyExact(n, r)
+			} catch (_: ArithmeticException) {
+				throw MarklessDecodeError("a factored page has more combinations than a phone can number")
+			}
+		}
+
 		fun read(v: Json, radix: List<Int>, tableSizes: List<Int>, at: String): ProductArithmetic {
+			if (radix.any { it < 1 }) throw MarklessDecodeError("$at: a state has no values")
+			product(radix)
 			val tables = v.arr("$at.tables").mapIndexed { k, t ->
 				val what = "$at.tables[$k]"
 				val o = t.obj(what)
@@ -48,12 +59,12 @@ class ProductArithmetic private constructor(private val radix: IntArray, private
 				val states = o.field("states", what).arr("$what.states").map { it.num("$what.states[]").toInt() }.toIntArray()
 				if (states.any { it !in radix.indices } || states.toSet().size != states.size) throw MarklessDecodeError("$what.states names a state the product has not")
 				val entries = o.field("entries", what).arr("$what.entries").map { it.num("$what.entries[]").toInt() }.toIntArray()
-				if (entries.size != states.fold(1) { n, s -> n * radix[s] }) throw MarklessDecodeError("$what has ${entries.size} entries for its states' ${states.fold(1) { n, s -> n * radix[s] }} values")
+				val size = product(states.map { radix[it] })
+				if (entries.size != size) throw MarklessDecodeError("$what has ${entries.size} entries for its states' $size values")
 				if (k >= tableSizes.size || entries.any { it !in 0 until tableSizes[k] }) throw MarklessDecodeError("$what names an entry its table does not have")
 				states to entries
 			}
 			if (tables.size != tableSizes.size) throw MarklessDecodeError("$at.tables has ${tables.size} tables; the page has ${tableSizes.size}")
-			if (radix.any { it < 1 }) throw MarklessDecodeError("$at: a state has no values")
 			return ProductArithmetic(radix.toIntArray(), tables)
 		}
 	}
