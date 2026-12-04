@@ -1052,6 +1052,34 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		 * entries are the product's combinations and then each combination's interaction states. An entry's nodes are composed from
 		 * the table that owns each node ([composedNodes]) when it is first read; it lays out from the page's plan entry with each group's.
 		 */
+		/** A factored page's `product.next`, read into one array: a page has tens of thousands of combinations. */
+		private fun productNext(rows: List<Json>, widths: List<Int>, combinations: Int, at: String): List<List<List<Int>>> {
+			val wrong = { MarklessDecodeError("$at: its initial combination or next table names no combination") }
+			if (rows.size != combinations) throw wrong()
+			val offsets = IntArray(widths.size)
+			for (s in 1 until widths.size) offsets[s] = offsets[s - 1] + widths[s - 1]
+			val stride = widths.sum()
+			val cells = IntArray(rows.size * stride)
+			// Named once: a string built per cell costs more than reading the table.
+			val rowWhat = "$at.next[]"
+			val columnWhat = "$at.next[][]"
+			val cellWhat = "$at.next[][][]"
+			rows.forEachIndexed { a, row ->
+				val columns = row.arr(rowWhat)
+				if (columns.size != widths.size) throw wrong()
+				columns.forEachIndexed { s, column ->
+					val values = column.arr(columnWhat)
+					if (values.size != widths[s]) throw wrong()
+					values.forEachIndexed { v, n ->
+						val reached = n.num(cellWhat).toInt()
+						if (reached != -1 && reached !in 0 until combinations) throw wrong()
+						cells[a * stride + offsets[s] + v] = reached
+					}
+				}
+			}
+			return ProductNext(cells, offsets, widths.toIntArray(), rows.size)
+		}
+
 		/** `planSameLayout`: per plan entry, an entry no later than it that lays out as itself; null without it. */
 		private fun sameLayout(t: Map<String, Json>, planEntries: Int?, what: String): List<Int>? {
 			val same = t["planSameLayout"]?.arr("$what.planSameLayout")?.map { n ->
@@ -1098,11 +1126,13 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val o = v.obj("$at.states[$n]")
 				StyleState(o.field("key", "$at.states[$n]").str("key"), o.field("domain", "$at.states[$n]").arr("domain").map { scalar(it, "$at.states[$n].domain[]") })
 			}
-			val tuples = product.field("assignments", at).arr("$at.assignments").map { a -> a.arr("$at.assignments[]").map { it.num("$at.assignments[][]").toInt() } }
+			val tupleWhat = "$at.assignments[]"
+			val tupleEntryWhat = "$at.assignments[][]"
+			val tuples = product.field("assignments", at).arr("$at.assignments").map { a -> a.arr(tupleWhat).map { it.num(tupleEntryWhat).toInt() } }
 			if (tuples.any { it.size != tablesJson.size || it.withIndex().any { (k, e) -> e !in entries[k].indices } }) throw MarklessDecodeError("$at.assignments: a combination names an entry its table does not have")
 			val initial = product.field("initial", at).num("$at.initial").toInt()
-			val next = product.field("next", at).arr("$at.next").map { row -> row.arr("$at.next[]").map { col -> col.arr("$at.next[][]").map { it.num("$at.next[][][]").toInt() } } }
-			if (initial !in tuples.indices || next.size != tuples.size || next.any { r -> r.size != states.size || r.withIndex().any { (si, c) -> c.size != states[si].domain.size || c.any { it != -1 && it !in tuples.indices } } }) throw MarklessDecodeError("$at: its initial combination or next table names no combination")
+			val next = productNext(product.field("next", at).arr("$at.next"), states.map { it.domain.size }, tuples.size, at)
+			if (initial !in tuples.indices) throw MarklessDecodeError("$at: its initial combination or next table names no combination")
 			val rootPaint = product.field("rootPaint", at).num("$at.rootPaint").toInt()
 			// Each distinct interaction level once (`pool`), and per combination the one it runs (`levels`).
 			class PooledLevel(val tables: String, val addresses: List<String>, val rows: Map<String, String>, val states: List<List<Int>>)
@@ -1116,8 +1146,9 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					lo.field("states", at).arr("$at.interaction.pool[$p].states").map { st -> st.arr("$at.interaction.pool[$p].states[]").map { it.num("state").toInt() } },
 				)
 			} ?: emptyList()
+			val levelWhat = "$at.interaction.levels[]"
 			val levelOf = interactionJson?.field("levels", at)?.arr("$at.interaction.levels")?.map { k ->
-				k.num("$at.interaction.levels[]").toInt().also { if (it !in pool.indices) throw MarklessDecodeError("$at.interaction.levels: a combination names level $it of ${pool.size}") }
+				k.num(levelWhat).toInt().also { if (it !in pool.indices) throw MarklessDecodeError("$at.interaction.levels: a combination names level $it of ${pool.size}") }
 			}
 			if (levelOf != null && levelOf.size != tuples.size) throw MarklessDecodeError("$at.interaction has ${levelOf.size} levels for ${tuples.size} combinations")
 			// The entries: every combination, then each combination's interaction states in combination order, found by arithmetic
@@ -1599,6 +1630,21 @@ private fun inlinePaint(box: StyledNode): String? {
 		w is StyleWrite.PaintOrder -> return "paints in a stacking order"
 	}
 	return null
+}
+
+/** A `next` table held in one array: combination a's column for state s starts at `a * stride + offsets[s]`. */
+private class ProductNext(private val cells: IntArray, private val offsets: IntArray, private val widths: IntArray, override val size: Int) : AbstractList<List<List<Int>>>() {
+	private val stride = widths.sum()
+
+	override fun get(index: Int): List<List<Int>> {
+		if (index !in 0 until size) throw IndexOutOfBoundsException("combination $index of $size")
+		val row = index * stride
+		return object : AbstractList<List<Int>>() {
+			override val size get() = widths.size
+
+			override fun get(index: Int): List<Int> = cells.asList().subList(row + offsets[index], row + offsets[index] + widths[index])
+		}
+	}
 }
 
 /** A list whose rows a phone lays out (Dragon's `planRepeats`): the box its rows hang from and one row's top boxes, by Dragon id. */
