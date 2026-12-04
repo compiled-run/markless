@@ -135,6 +135,7 @@ import {
 	liftArmShownValue,
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
+import { statementFreeNames } from '../capture-semantics.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -2728,30 +2729,30 @@ function carriedBehaviorFunction(
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
 	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
-	if (
-		unlowered.some(
-			(definition) =>
-				collectGraphDependencies(definition, state).length > 0 ||
-				parameterDefaultsReadGraph(definition, state),
-		)
-	)
+	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
 		return null;
+	// Only the behavior's own body lowers, so every other source it carries must name no state or prop.
+	const unloweredSources = [
+		...unlowered.map((definition) => expressionSource(definition, state.source)),
+		...(ownReadsLower
+			? [`(${asNodes(fn.params).map((parameter) => expressionSource(parameter, state.source)).join(', ')}) => 0`]
+			: []),
+	];
+	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
 	return {
 		source: inlined.source,
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
 }
 
-// collectGraphDependencies reads function bodies only, so a default like `(word = mood) =>` is checked here.
-function parameterDefaultsReadGraph(definition: AnyNode, state: WalkState): boolean {
-	let reads = false;
-	walkNode(definition, (candidate) => {
-		if (reads || !isFunctionNode(candidate)) return;
-		reads = asNodes(candidate.params).some(
-			(parameter) => collectGraphDependencies(parameter, state).length > 0,
-		);
-	});
-	return reads;
+function namesGraphBinding(source: string, state: WalkState): boolean {
+	const free = statementFreeNames(source);
+	if (!free) return true;
+	const names = new Set([
+		...graphBindingMap(state.graph, null, state.currentComponentName).keys(),
+		...semanticAliasMap(state.graph, null, state.currentComponentName).keys(),
+	]);
+	return [...free].some((name) => names.has(name));
 }
 
 function localFunctionDeclarationSource(

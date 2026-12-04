@@ -146,6 +146,7 @@ test('a body factory whose parameter default reads state is refused, not shipped
 	for (const factory of [
 		'(word = mood) => (host: HTMLElement) => { host.title = word; }',
 		'() => (host: HTMLElement, word = mood) => { host.title = word; }',
+		'() => (host: HTMLElement) => { const labels = { calm: () => "c" }; host.title = labels[mood](); }',
 	]) {
 		const { captureCodes } = await compile(`
 import { state } from '@markless/core';
@@ -157,6 +158,18 @@ export default function Place() @{
 
 		expect(captureCodes, factory).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 	}
+});
+
+test('a named body function whose parameter default reads state is refused, since defaults do not lower', async () => {
+	const { captureCodes } = await compile(`
+import { state } from '@markless/core';
+export default function Place() @{
+	let mood = state('calm');
+	function stamp(host: HTMLElement, word = mood) { host.title = word; }
+	<h4 attach={stamp} onVisible={() => {}}>h</h4>
+}`);
+
+	expect(captureCodes).toContain('MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED');
 });
 
 test('a body function that holds a DOM node is still refused when an attach behavior calls it', async () => {
