@@ -4,6 +4,6 @@
 	"description": "The TypeScript 7.1 command-line check, kept in its own package so its tsc never shadows the TypeScript 5 one the editor plugin and markless-tsc run on.",
 	"type": "module",
 	"devDependencies": {
-		"typescript": "7.1.0-beta"
+		"typescript": "7.1.1-rc"
 	}
 }

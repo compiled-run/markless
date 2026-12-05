@@ -4,5 +4,6 @@
 		"tsrx": "html"
 	},
 	"typescript.tsdk": "node_modules/typescript/lib",
+	"js/ts.tsdk.path": "scripts/typescript-7/node_modules/typescript",
 	"typescript.enablePromptUseWorkspaceTsdk": true
 }
