@@ -17,6 +17,11 @@ import dev.markless.mobile.style.PaddingBox
 /** The element view: children stack vertically until a style export assigns frames, then each child sits at its frame. */
 open class MarklessBox(context: Context) : FrameLayout(context), SkipsBackdrop {
 	internal val frames = HashMap<View, Rect>()
+
+	/** Puts [child] at [rect]; only a frame that moved or resized asks for a layout pass, so an unchanged subtree is not measured again. */
+	internal fun frame(child: View, rect: Rect) {
+		if (frames.put(child, rect) != rect) requestLayout()
+	}
 	/** Sees each touch on this box before its children do, without taking it: a styled sheet's interaction states follow it. */
 	internal var onTouch: ((android.view.MotionEvent) -> Unit)? = null
 
@@ -96,6 +101,10 @@ open class MarklessBox(context: Context) : FrameLayout(context), SkipsBackdrop {
 
 	/** A scroll container's content box, or a sheet's styled content: its size in px whatever its parent offers. */
 	internal var fixedSize: Pair<Int, Int>? = null
+		set(value) {
+			if (field != value) requestLayout()
+			field = value
+		}
 
 	/** Without a style export: a `table` lines its rows' cells up in columns; a `row` lays its cells side by side. */
 	internal var table: String? = null
