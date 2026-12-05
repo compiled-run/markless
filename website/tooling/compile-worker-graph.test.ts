@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import {
 	type ModuleGraph,
 } from './compile-worker-graph.ts';
 
+const require = createRequire(import.meta.url);
 const at = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const COMPILER = at('packages/compiler/src/index.ts');
 const NATIVE = at('packages/compiler/src/native.ts');
@@ -54,3 +56,18 @@ it('the docs in-browser compiler carries no native-fact call site of the analyze
 	expect(unfolded.get(NATIVE_FACTS_MODULE) ?? 0, 'without the define, the worker calls the collectors').toBeGreaterThan(0);
 	expect(shipped.get(NATIVE_FACTS_MODULE) ?? 0, "the native-facts module's minified bytes in the shipped worker").toBe(0);
 }, 300_000);
+
+// The worker compiles the TSRX parser from its own .wasm file: a base64 copy of any parser built into its code doubles the download.
+it('the docs in-browser compiler builds in no parser binary', async () => {
+	const graph = await compileWorkerGraph();
+	const tsrxYuku = dirname(require.resolve('@tsrx/yuku'));
+	const yuku = dirname(createRequire(require.resolve('@tsrx/yuku')).resolve('yuku'));
+	const parsers = [
+		`${tsrxYuku}/yuku-tsrx.js`,
+		`${yuku}/wasm/inline.js`,
+		`${yuku}/wasm/import.js`,
+		`${yuku}/wasm/read.js`,
+	];
+	expect(graph.has(at('website/components/docs/code/parser-wasm.ts'))).toBe(true);
+	expect(reached(graph, parsers)).toEqual([]);
+}, 120_000);

@@ -11,6 +11,9 @@ export const COMPILE_WORKER_ENTRY = fileURLToPath(
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
+// The parser binary is a file the worker downloads, so where it is served does not change the worker's code.
+const workerPlugins = (): Plugin[] => [codeCompilerSwaps(), codeParserCore(() => '/yuku-tsrx.wasm')];
+
 export type ModuleGraph = ReadonlyMap<string, { readonly importedIds: ReadonlyArray<string> }>;
 
 /** Every module a browser build of `entry` loads, with the ids each imports. */
@@ -35,7 +38,7 @@ export async function moduleGraph(entry: string, plugins: Plugin[] = []): Promis
 
 /** The docs' in-browser compiler. */
 export const compileWorkerGraph = (): Promise<ModuleGraph> =>
-	moduleGraph(COMPILE_WORKER_ENTRY, [codeCompilerSwaps(), codeParserCore()]);
+	moduleGraph(COMPILE_WORKER_ENTRY, workerPlugins());
 
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -106,4 +109,4 @@ export async function minifiedBytes(
 
 /** The docs' in-browser compiler, minified as the site ships it. */
 export const compileWorkerBytes = (define = COMPILE_WORKER_DEFINE): Promise<Map<string, number>> =>
-	minifiedBytes(COMPILE_WORKER_ENTRY, [codeCompilerSwaps(), codeParserCore()], define);
+	minifiedBytes(COMPILE_WORKER_ENTRY, workerPlugins(), define);

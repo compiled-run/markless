@@ -79,3 +79,14 @@ The bundler's hooks import `node:fs`, `node:url` and `vite`, so `tooling/code-cl
 swaps each in the worker's bundle for `source-fs.ts` and `bundler-shims.ts`. The compiler's
 parser, analyzer and printer, `@tsrx/yuku`, and its CSS parser, `yuku-css`, are WebAssembly
 builds that run in the worker unchanged.
+
+The TSRX parser ships as its own file, `assets/yuku-tsrx-<hash>.wasm`, not as base64 inside the
+worker's JavaScript. For the worker builds only, `codeParserCore()` points `@tsrx/yuku`'s core and
+yuku's default core at `parser-wasm.ts`, which starts `WebAssembly.compileStreaming(fetch(url))` as
+the worker's code runs. Both workers (this one and the compiler explorer's) download the same
+file, and a page with a block prefetches it next to the worker. The worker has no top-level
+`await`: a module worker drops every message that arrives while its code is still waiting, before
+its `message` listener exists, so each handler waits on `parserReady` instead. When the file
+cannot be downloaded, every request is answered with "The compiler could not load", which the
+block shows as a build error. The server must send the file as `application/wasm`, or
+`compileStreaming` refuses it. In dev, the workers keep the parser inlined.
