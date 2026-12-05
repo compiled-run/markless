@@ -1449,10 +1449,15 @@ public struct StyleExport: Sendable {
 			return tuple.indices.map { planOf($0, tuple[$0], st[$0]) }
 		}
 		// Every entry's part of every table checked once per table, table entry and interaction level, not per entry.
-		var checked = Set<[Int]>()
+		let levelSlots = pool.count + 1
+		let tableStart = entries.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count * levelSlots) }
+		var checked = [Bool](repeating: false, count: tableStart[tableStart.count - 1])
 		for (a, tuple) in tuples.enumerated() {
 			let p = levelOf?[a] ?? -1
-			for k in tuple.indices where checked.insert([k, tuple[k], p]).inserted {
+			for k in tuple.indices {
+				let slot = tableStart[k] + tuple[k] * levelSlots + p + 1
+				guard !checked[slot] else { continue }
+				checked[slot] = true
 				for s in [-1] + (p < 0 ? [] : pool[p].shown.map { $0[k] }) where !planEntries.indices.contains(planOf(k, tuple[k], s)) {
 					throw PayloadError(path: at + ".plan", reason: "table \(k)'s entry \(tuple[k]) is laid out from a plan entry the plan does not have")
 				}
