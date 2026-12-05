@@ -287,7 +287,7 @@ test("a phone's app style is an index with the pools and one file per route, eac
 		{ pattern: '/', exported: page('Shelf', 1) },
 		{ pattern: '/basil', exported: page('Basil', 2) },
 	]);
-	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles'));
+	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles').files);
 	const read = (path: string) => JSON.parse(new TextDecoder().decode(files.get(path)!)) as Record<string, unknown>;
 	const index = read('app/style.json') as unknown as NativeAppStyle;
 	const ios = index.targets.ios!;
@@ -313,7 +313,7 @@ test("a route's interaction states ship in their own file, each at its byte offs
 		targets: { ios: { ...ios, interaction: { levels: [{ tables: [], addresses: ['h0'], matches: [[], []], states: [state(1), state(200)] }] } } },
 	} as unknown as DragonStyleExport;
 	const style = nativeAppStyle([{ pattern: '/', exported: pressed }]);
-	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles'));
+	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles').files);
 	expect([...files.keys()]).toEqual(['app/style.json', 'app/styles/0.json', 'app/styles/0.states.json']);
 	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as {
 		interaction: { levels: Array<{ states: unknown }>; states: { file: string; offsets: number[] } };
@@ -360,7 +360,7 @@ test("a route names the entries holding a box with a padding-box clip, counting 
 		...shelf,
 		targets: { ios: { ...ios, interaction: { levels: [{ tables: [], addresses: ['h0'], matches: [[], []], states: [assignment, clipped] }] } } },
 	} as unknown as DragonStyleExport;
-	const files = new Map(nativeAppStyleFiles(nativeAppStyle([{ pattern: '/', exported: pressed }]), 'ios', 'app/style.json', 'app/styles'));
+	const files = new Map(nativeAppStyleFiles(nativeAppStyle([{ pattern: '/', exported: pressed }]), 'ios', 'app/style.json', 'app/styles').files);
 	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as { clipping: number[] };
 	expect(route.clipping).toEqual([2]);
 });
@@ -380,11 +380,14 @@ test("a route's plan ships in its own file as the text Dragon is sent, each entr
 		['ios', ['h1']],
 		['android', ['h1', 'h2']],
 	] as const) {
-		const files = new Map(nativeAppStyleFiles(style, platform, 'app/style.json', 'app/styles'));
+		const shipped = nativeAppStyleFiles(style, platform, 'app/style.json', 'app/styles');
+		const files = new Map(shipped.files);
 		expect([...files.keys()]).toEqual(['app/style.json', 'app/styles/0.json', 'app/styles/0.plan.json']);
+		expect(shipped.scans).toEqual([{ plan: 'app/styles/0.plan.json', scan: 'app/styles/0.plan.scan' }]);
 		const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as {
-			plan: { version: string; file: string; assignments: [number, number]; entries: number[]; inlineBoxes: string[][]; entryVariants: number[] };
+			plan: { version: string; file: string; scan: string; assignments: [number, number]; entries: number[]; inlineBoxes: string[][]; entryVariants: number[] };
 		};
+		expect(route.plan.scan).toBe('app/styles/0.plan.scan');
 		const bytes = files.get('app/styles/0.plan.json')!;
 		const text = (from: number, to: number) => new TextDecoder().decode(bytes.subarray(from, to));
 		expect(JSON.parse(text(0, bytes.length))).toEqual(plan);
@@ -410,7 +413,7 @@ test("a route's plan file holds each distinct layout variant once, its entries n
 	};
 	const planned = { ...shelf, targets: { ios: { ...ios, plan } } };
 	const style = nativeAppStyle([{ pattern: '/', exported: planned as unknown as DragonStyleExport }]);
-	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles'));
+	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles').files);
 	const written = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.plan.json')!)) as typeof plan;
 	expect(written.variants).toEqual([wide, narrow]);
 	expect(written.assignments).toEqual([{ variant: 0 }, { variant: 1 }, { variant: 0 }, { variant: 0 }]);
