@@ -140,6 +140,36 @@ export function codeCompilerSwaps(): Plugin {
 	};
 }
 
+const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@tsrx/yuku');
+const YUKU_ENTRY = createRequire(TSRX_YUKU_ENTRY).resolve('yuku');
+// The TSRX core's binary as @tsrx/yuku inlines it; the package exports no subpath for it yet.
+const TSRX_WASM_BASE64 = join(TSRX_YUKU_ENTRY, '../yuku-tsrx.js');
+const YUKU_WASM_ID = '\0markless:yuku-wasm';
+
+/**
+ * The playground workers parse and print on the TSRX core alone, so yuku's own default core is
+ * never built there: its `#wasm` hands back the TSRX core's binary, and one binary ships.
+ */
+export function codeParserCore(): Plugin {
+	return {
+		name: 'compiled-website:code-parser-core',
+		enforce: 'pre',
+		resolveId: {
+			filter: { id: /^#wasm$/ },
+			handler(_source, importer) {
+				if (this.environment?.config.consumer === 'server') return null;
+				return importer === YUKU_ENTRY ? YUKU_WASM_ID : null;
+			},
+		},
+		load: {
+			filter: { id: /^\0markless:yuku-wasm$/ },
+			handler() {
+				return `import { t as wasm } from ${JSON.stringify(TSRX_WASM_BASE64)};\nexport default () => wasm;\n`;
+			},
+		},
+	};
+}
+
 /** The dev server has no bundle to list, so dev prefetches the entries it serves unbundled. */
 function devPrefetchManifest(base: string): CodePrefetchManifest {
 	const url = (name: string) => `${base}@fs${BROWSER_ENTRIES[name]!.file}`;
@@ -166,7 +196,7 @@ export function codeClient(): Plugin[] {
 			config() {
 				return {
 					define: COMPILE_WORKER_DEFINE,
-					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps()] },
+					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore()] },
 				};
 			},
 			configResolved(config) {
