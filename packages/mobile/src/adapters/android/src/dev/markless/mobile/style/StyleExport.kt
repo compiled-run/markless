@@ -724,23 +724,42 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		// the answer its key has if any: the assignments one change reaches are too many to key at every layout.)
 		// A state has its assignment's key when it has the same layout class (so the same tree, texts and boxes) and each of its
 		// rows is laid out from a plan entry of the same class at the same place in the line; read without building the line.
+		/** An assignment's shown rows, each with the plan entry it is laid out from, and the assignment's classes with them. */
+		class RowsLaid(val rows: List<Pair<PlanRepeat, LaidOutRow>>, val entries: List<Int>, val classes: List<Int>)
+		// Read once per assignment for all its states (about 200 on a factored page), not once per state; null when unreadable.
+		val rowsLaid = HashMap<Int, RowsLaid?>()
+		fun rowsLaidOf(a: Int, rows: (Int) -> Map<String, List<LaidOutRow>>): RowsLaid? {
+			if (rowsLaid.containsKey(a)) return rowsLaid[a]
+			val made = run {
+				val shown = runCatching { rows(a) }.getOrNull() ?: return@run null
+				val names = planNames.getOrNull(a) ?: emptyMap()
+				val listed = ArrayList<Pair<PlanRepeat, LaidOutRow>>()
+				val entries = ArrayList<Int>()
+				val aRows = ArrayList<Int>()
+				for (r in planRepeats) {
+					if (r.parent != "body" && assignments[a].byId[names[r.parent] ?: r.parent]?.frame == null) continue
+					for (row in shown[r.id] ?: emptyList()) {
+						entries.add(runCatching { plan.rowEntry(a, a, row.assignment, r.template, aRows) }.getOrNull() ?: return@run null)
+						listed.add(r to row)
+					}
+				}
+				RowsLaid(listed, entries, plan.classes(listOf(a), aRows))
+			}
+			rowsLaid[a] = made
+			return made
+		}
 		fun keyedAs(c: Int, a: Int): Boolean {
 			if (plan.classes(listOf(c)) != plan.classes(listOf(a))) return false
 			// An ungrouped page sends the entry first, then each row's in the order the rows name them: a row of `a` names `c`'s.
 			if (!plan.grouped || planRepeats.isEmpty() || rows == null) return true
-			val shown = runCatching { rows(a) }.getOrNull() ?: return false
-			val names = planNames.getOrNull(a) ?: emptyMap()
+			val laid = rowsLaidOf(a, rows) ?: return false
 			val cRows = ArrayList<Int>()
-			val aRows = ArrayList<Int>()
-			for (r in planRepeats) {
-				if (r.parent != "body" && assignments[a].byId[names[r.parent] ?: r.parent]?.frame == null) continue
-				for (row in shown[r.id] ?: emptyList()) {
-					val atC = runCatching { plan.rowEntry(c, a, if (row.assignment == a) c else row.assignment, r.template, cRows) }.getOrNull() ?: return false
-					val atA = runCatching { plan.rowEntry(a, a, row.assignment, r.template, aRows) }.getOrNull() ?: return false
-					if (atC != atA) return false
-				}
+			for ((i, at) in laid.rows.withIndex()) {
+				val (r, row) = at
+				val atC = runCatching { plan.rowEntry(c, a, if (row.assignment == a) c else row.assignment, r.template, cRows) }.getOrNull() ?: return false
+				if (atC != laid.entries[i]) return false
 			}
-			return plan.classes(listOf(c), cRows) == plan.classes(listOf(a), aRows)
+			return plan.classes(listOf(c), cRows) == laid.classes
 		}
 		val earlier = previous?.laidAlike.orEmpty()
 		val alike = HashMap<Int, String>()
