@@ -249,6 +249,11 @@ export function planRoutePackGroups(input: {
 		estimatedGzipKb(ids.reduce((sum, id) => sum + (input.modules.get(id)?.size ?? 0), 0));
 	// A tier too small to pay for its own file rides the landing packs of the routes that reach it.
 	// A closed arm's templates get packs of their own, fetched once the page settles, apart from render data.
+	// Only a page the router's server writes fetches them after load; code outside the routes keeps them in its landing.
+	const outsidePages = reachedOutsidePages(input.modules, owners, roots);
+	for (const id of planned)
+		if (!firstUse.has(id) && reveal.has(id) && outsidePages.has(id))
+			firstUse.set(id, reveal.get(id)!);
 	const revealIds = planned.filter((id) => !firstUse.has(id) && reveal.has(id));
 	const deferReveal = deferralPays(gzipKb(revealIds));
 	if (!deferReveal) for (const id of revealIds) firstUse.set(id, reveal.get(id)!);
@@ -649,6 +654,29 @@ function routeSetId(key: string): string {
 	for (let index = 0; index < key.length; index++)
 		hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0;
 	return hash.toString(36);
+}
+
+// Route modules that code outside every route reaches, by static or lazy import, short of another route's root.
+function reachedOutsidePages(
+	modules: ReadonlyMap<
+		string,
+		{ readonly dependencies: readonly string[]; readonly dynamicDependencies?: readonly string[] }
+	>,
+	owners: ReadonlyMap<string, ReadonlySet<string>>,
+	roots: ReadonlyMap<string, string>,
+): Set<string> {
+	const reached = new Set<string>();
+	const pending = [...modules.keys()].filter((id) => !owners.has(id) && !roots.has(id));
+	while (pending.length) {
+		const module = modules.get(pending.pop()!);
+		const dependencies = [...(module?.dependencies ?? []), ...(module?.dynamicDependencies ?? [])];
+		for (const dependency of dependencies) {
+			if (roots.has(dependency) || !owners.has(dependency) || reached.has(dependency)) continue;
+			reached.add(dependency);
+			pending.push(dependency);
+		}
+	}
+	return reached;
 }
 
 function routesOf(key: string): string[] {
