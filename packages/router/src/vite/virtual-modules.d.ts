@@ -34,6 +34,7 @@ declare module 'virtual:markless-router/route-preloads' {
 	export const inlineStylesheets: readonly string[];
 	// Server lane only.
 	export const routeResumeModules: Readonly<Record<string, readonly string[]>>;
+	export const routeIdleModulePreloads: Readonly<Record<string, readonly string[]>>;
 
 	// Appends missing `<link rel="modulepreload">` tags, returning the hrefs added.
 	export function preloadRouteModule(file: string, document?: Document): string[];

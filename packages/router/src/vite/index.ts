@@ -35,6 +35,7 @@ import {
 	isRouteNavigationSourceRequest,
 	isSymbolOnlySourceRequest,
 	plannedLandingFiles,
+	plannedRevealFiles,
 	plannedStylesheetRoutes,
 	resolverVirtualModuleSourceFile,
 	warmEvaluatedImports,
@@ -1462,7 +1463,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1485,6 +1486,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 			: [`  prefetch: ${JSON.stringify(options.prefetch)},`]),
 		`  routeModulePreloads,`,
 		`  routeSsrModulePreloads,`,
+		`  routeIdleModulePreloads,`,
 		`  routeResumeModules,`,
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
@@ -1553,6 +1555,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const inlineStylesheets = ${JSON.stringify(state.persisted ? Object.keys(state.stylesheetSources) : [])};`,
 				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? importMapScript(state.importMap) : '')};`,
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
+				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
 			];
 	return [
 		`const routePreloadsJson = globalThis.__marklessRouterRoutePreloadsJson ?? ${JSON.stringify(ROUTE_PRELOADS_PLACEHOLDER)};`,
@@ -1744,6 +1747,7 @@ function routeModulePreloadsFromBundle(input: {
 	const everyChunk = new Map(allChunks.map((chunk) => [chunk.fileName, chunk]));
 	// With the pack planner on: each route's landing files, from its first-use closures.
 	const plannedLanding = plannedLandingFiles(input.bundle);
+	const plannedReveal = plannedRevealFiles(input.bundle);
 	const stylesheetRoutes = plannedStylesheetRoutes(input.bundle);
 	const deferredFileNames = new Set(deferredChunks.map((chunk) => chunk.fileName));
 	const resumeRuntimeFileNames = new Set<string>();
@@ -1802,6 +1806,7 @@ function routeModulePreloadsFromBundle(input: {
 	const navigation: Record<string, readonly string[]> = {};
 	const ssr: Record<string, readonly string[]> = {};
 	const styles: Record<string, readonly string[]> = {};
+	const idle: Record<string, readonly string[]> = {};
 	for (const [routeFile, routeFileChunks] of routeChunks) {
 		const currentRouteFiles = new Set(routeFileChunks.map((chunk) => chunk.fileName));
 		const chunksByFileName = new Map(
@@ -1954,6 +1959,14 @@ function routeModulePreloadsFromBundle(input: {
 					...[...firstEventPath].filter((fileName) => ssrFileNames.has(fileName)),
 					...[...ssrFileNames].filter((fileName) => !firstEventPath.has(fileName)),
 				].map((fileName) => joinURL(input.base, fileName));
+		const reveal = resolvesNothing ? undefined : plannedReveal.get(routeFile);
+		if (reveal) {
+			const revealFileNames = new Set<string>();
+			for (const fileName of reveal)
+				includeChunk(revealFileNames, { chunks: everyChunk, everyChunk }, fileName);
+			const later = [...revealFileNames].filter((fileName) => !ssrFileNames.has(fileName));
+			if (later.length) idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
+		}
 		styles[routeFile] = routeStylesheetsForChunks(
 			routeFileChunks,
 			styleFileNames,
@@ -1962,7 +1975,7 @@ function routeModulePreloadsFromBundle(input: {
 			(stylesheet) => stylesheetRoutes.get(stylesheet)?.has(routeFile) ?? true,
 		);
 	}
-	return { navigation, ssr, styles };
+	return { navigation, ssr, styles, ...(Object.keys(idle).length ? { idle } : {}) };
 }
 
 // CSS rides chunks no static import edge reaches — dynamically demanded

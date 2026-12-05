@@ -14,6 +14,8 @@ export interface MarklessRouterClientAssetRoutes {
 	readonly navigation: Record<string, readonly string[]>;
 	readonly ssr: Record<string, readonly string[]>;
 	readonly styles: Record<string, readonly string[]>;
+	// Code a landing fetches once it has settled, low priority: the templates its branch flips render.
+	readonly idle?: Record<string, readonly string[]>;
 }
 
 export interface MarklessRouterClientAssetsManifest {
@@ -63,6 +65,9 @@ export function createClientAssetsManifest(input: {
 			navigation: sortRouteMap(input.routes.navigation),
 			ssr: sortRouteMap(input.routes.ssr),
 			styles: sortRouteMap(input.routes.styles),
+			...(input.routes.idle && Object.keys(input.routes.idle).length
+				? { idle: sortRouteMap(input.routes.idle) }
+				: {}),
 		},
 	};
 }
@@ -269,6 +274,9 @@ async function validateClientAssetsManifest(
 		navigation: routeMap(input.routes.navigation, 'routes.navigation'),
 		ssr: routeMap(input.routes.ssr, 'routes.ssr'),
 		styles: routeMap(input.routes.styles, 'routes.styles'),
+		...(input.routes.idle !== undefined
+			? { idle: routeMap(input.routes.idle, 'routes.idle') }
+			: {}),
 	};
 	assertMatchingRouteKeys(routes);
 	const importMap = input.importMap === undefined ? undefined : importMapImports(input.importMap);
@@ -285,6 +293,7 @@ async function validateClientAssetsManifest(
 		...Object.values(routes.navigation).flat(),
 		...Object.values(routes.ssr).flat(),
 		...Object.values(routes.styles).flat(),
+		...Object.values(routes.idle ?? {}).flat(),
 		...Object.values(importMap?.imports ?? {}),
 		...Object.values(resumeModules ?? {}).map(([href]) => href),
 	]);

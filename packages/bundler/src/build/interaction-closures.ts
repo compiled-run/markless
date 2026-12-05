@@ -95,7 +95,8 @@ export type InteractionDemandSource = {
 	readonly symbolGroups?: ReadonlyMap<string, string>;
 };
 
-export type InteractionConsumerKind = 'boot' | 'render' | 'action';
+// 'reveal': the templates an action's branch flip renders; fetched after the page settles, not with it.
+export type InteractionConsumerKind = 'boot' | 'render' | 'action' | 'reveal';
 
 export type InteractionConsumer = {
 	readonly key: string;
@@ -138,6 +139,8 @@ type MergedDemand = {
 		}
 	>;
 	readonly unknownRecordModuleIds: Set<string>;
+	// Branch symbols: the arm templates a flip renders, which no handler runs.
+	readonly revealSymbols: Set<string>;
 	readonly page: FilePage;
 };
 
@@ -506,6 +509,9 @@ export function computeInteractionClosures(input: {
 					continue;
 				}
 				const seeds = new Set<string>();
+				const reveals = new Set<string>();
+				const seedsFor = (owner: string, symbolId: string) =>
+					demand.get(owner)?.revealSymbols.has(symbolId) ? reveals : seeds;
 				let conservative: string | undefined;
 				const widen = (reason: string) => {
 					conservative ??= reason;
@@ -513,7 +519,7 @@ export function computeInteractionClosures(input: {
 				};
 				for (const [owner, symbolIds] of joined?.symbols ?? []) {
 					for (const symbolId of symbolIds) {
-						if (seedSymbol(seeds, owner, symbolId)) continue;
+						if (seedSymbol(seedsFor(owner, symbolId), owner, symbolId)) continue;
 						if (owner === file) widen('unresolved-symbol');
 						else {
 							conservative ??= 'unresolved-symbol';
@@ -528,7 +534,8 @@ export function computeInteractionClosures(input: {
 						continue;
 					}
 					for (const symbolId of symbolIds)
-						if (!seedSymbol(seeds, file, symbolId)) widen('unresolved-symbol');
+						if (!seedSymbol(seedsFor(file, symbolId), file, symbolId))
+							widen('unresolved-symbol');
 				}
 				// A lean action also demands the full runtime it escalates to; its first use names only what it runs.
 				const runtimeIds = new Set([
@@ -557,6 +564,12 @@ export function computeInteractionClosures(input: {
 					...(lean ? { lean: true } : {}),
 					modules: actionClosure(seeds, runtimeIds),
 				});
+				if (reveals.size)
+					consumers.push({
+						key: `reveal:${display(file, input.root)}#${actionKey}`,
+						kind: 'reveal',
+						modules: actionClosure(reveals, runtimeIds),
+					});
 			}
 		}
 		result.push({ route, consumers });
@@ -576,10 +589,12 @@ export function interactionClosuresAsset(input: {
 	// Per emitted stylesheet whose every style module the planner places: the routes that reach one of them.
 	readonly stylesheetRoutes?: ReadonlyMap<string, readonly string[]>;
 }): string {
-	const filesFor = (route: RouteInteractionClosures, render: boolean) => {
+	const tierOf = (kind: InteractionConsumerKind) =>
+		kind === 'render' || kind === 'reveal' ? kind : 'firstUse';
+	const filesFor = (route: RouteInteractionClosures, tier: 'firstUse' | 'render' | 'reveal') => {
 		const files = new Set<string>();
 		for (const consumer of route.consumers)
-			if ((consumer.kind === 'render') === render)
+			if (tierOf(consumer.kind) === tier)
 				for (const id of consumer.modules)
 					for (const file of input.chunkOf?.get(id) ?? []) files.add(file);
 		return [...files].sort();
@@ -629,7 +644,15 @@ export function interactionClosuresAsset(input: {
 			route: route.route,
 			...(route.fallback ? { fallback: route.fallback } : {}),
 			...(input.chunkOf
-				? { files: { firstUse: filesFor(route, false), render: filesFor(route, true) } }
+				? {
+						files: {
+							firstUse: filesFor(route, 'firstUse'),
+							render: filesFor(route, 'render'),
+							...(route.consumers.some((consumer) => consumer.kind === 'reveal')
+								? { reveal: filesFor(route, 'reveal') }
+								: {}),
+						},
+					}
 				: {}),
 			consumers: route.consumers.map((consumer) => ({
 				key: consumer.key,
@@ -724,6 +747,7 @@ function mergeDemand(
 				landingRuntimeModuleIds: new Set(),
 				actions: new Map(),
 				unknownRecordModuleIds: new Set(),
+				revealSymbols: new Set(),
 				page: {
 					resume: [],
 					pageSpaceReaders: new Map(),
@@ -775,6 +799,8 @@ function mergeDemand(
 			entry.actions.set(key, existing);
 		}
 		for (const id of map.unknownRecordModuleIds) entry.unknownRecordModuleIds.add(id);
+		for (const symbol of map.symbols)
+			if (symbol.kind === 'branch-update') entry.revealSymbols.add(symbol.symbolId);
 	}
 	return merged;
 }
