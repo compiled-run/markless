@@ -1130,6 +1130,7 @@ function mintableRowTemplate(
 					expressionScope.graph,
 					expressionScope.componentName,
 					expressionScope.rowNames,
+					asyncComputedIds(input),
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
@@ -1188,6 +1189,14 @@ function mintableRowTemplate(
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
 		},
 	};
+}
+
+function asyncComputedIds(input: ProtocolViewPayloadInput): ReadonlySet<string> {
+	return new Set(
+		input.payloadArena.state.computed.flatMap((computed) =>
+			computed.async === true ? [computed.graphNodeId] : [],
+		),
+	);
 }
 
 type RowTemplateBranchSlot = NonNullable<MintableRowTemplate['branchSlots']>[number];

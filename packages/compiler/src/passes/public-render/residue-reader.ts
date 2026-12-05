@@ -1,4 +1,7 @@
+import { PROTOCOL_ROW_ASYNC_VALUE_SOURCE_PREFIX } from '@markless/serializer';
 import { componentCatchErrorNames } from './boundary-runner.ts';
+import { rowAsyncNames } from '../row-mint.ts';
+import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
@@ -50,13 +53,14 @@ export function authoredResidueReadCases(
 	strip?: (source: string) => string,
 	deferred?: DeferredCountCases,
 	scoped: (source: string, body: string) => string = (_source, body) => body,
+	key: (source: string) => string = (source) => source,
 ): string[] {
 	return sources.map((source) => {
 		const thunk = deferred?.bySource.get(source);
 		const body = scoped(source, strip ? strip(thunk ?? source) : (thunk ?? source));
 		return thunk === undefined
-			? `case ${JSON.stringify(source)}:return (${body});`
-			: `case ${JSON.stringify(source)}:return ${deferred!.deferCall}((${COUNT_VALUE_PARAMETER})=>(${body}));`;
+			? `case ${JSON.stringify(key(source))}:return (${body});`
+			: `case ${JSON.stringify(key(source))}:return ${deferred!.deferCall}((${COUNT_VALUE_PARAMETER})=>(${body}));`;
 	});
 }
 
@@ -863,6 +867,17 @@ export function emitClientResidueReader(
 				: [];
 		}),
 	);
+	const withLocals = (entry: string, source: string) => {
+		const needed = componentResidueLocals(input, componentAst, [source], readDependencies).declarations;
+		if (!needed.length) return entry;
+		const declarations = needed
+			.map(
+				(local) =>
+					`const ${local.name}=marklessLocalValues.has(${JSON.stringify(local.name)})?marklessLocalValues.get(${JSON.stringify(local.name)}):marklessLocalValues.set(${JSON.stringify(local.name)},(${local.source})).get(${JSON.stringify(local.name)});`,
+			)
+			.join('');
+		return entry.replace(':return ', `:{${declarations}return `) + '}';
+	};
 	const mintCase =
 		handles.length > 0
 			? elementHandleIdReadCase({
@@ -894,22 +909,7 @@ export function emitClientResidueReader(
 			),
 			rowScoped,
 		)
-			.map((entry, index) => {
-				const needed = componentResidueLocals(
-					input,
-					componentAst,
-					[evaluatedSources[index]!],
-					readDependencies,
-				).declarations;
-				if (!needed.length) return entry;
-				const declarations = needed
-					.map(
-						(local) =>
-							`const ${local.name}=marklessLocalValues.has(${JSON.stringify(local.name)})?marklessLocalValues.get(${JSON.stringify(local.name)}):marklessLocalValues.set(${JSON.stringify(local.name)},(${local.source})).get(${JSON.stringify(local.name)});`,
-					)
-					.join('');
-				return entry.replace(':return ', `:{${declarations}return `) + '}';
-			})
+			.map((entry, index) => withLocals(entry, evaluatedSources[index]!))
 			.join(''),
 		sources
 			.flatMap((source) => {
@@ -919,9 +919,75 @@ export function emitClientResidueReader(
 					: [`case ${JSON.stringify(source)}:return (${literal});`];
 			})
 			.join(''),
+		rowAsyncValueCases(
+			input,
+			componentName,
+			repeats,
+			rowScoped,
+			withLocals,
+		),
 		`default:throw new Error('MARKLESS_PRERENDER_RESIDUE_MISSING: '+marklessResidue.source);}}`,
 		...(locals.length ? [';})()'] : []),
 	].join('');
+}
+
+// A row's graph holds an async value's snapshot, so a row expression naming one is answered under its own key with the value bound in.
+function rowAsyncValueCases(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	repeats: KeyedRepeats,
+	rowScoped: (source: string, body: string) => string,
+	withLocals: (entry: string, source: string) => string,
+): string {
+	const asyncComputedIds = new Set(
+		input.protocolState.computed.flatMap((computed) =>
+			computed.async === true ? [computed.graphNodeId] : [],
+		),
+	);
+	if (asyncComputedIds.size === 0 || repeats.length === 0) return '';
+	const literals = constantPropLiterals(input, componentName);
+	const named = new Map<string, ReadonlyArray<{ readonly name: string; readonly graphNodeId: string }>>();
+	// Each repeat answers its slots with its own row names, as its row template does.
+	for (const repeat of repeats) {
+		const render = input.renderData.repeats.find((candidate) => candidate.repeatId === repeat.id);
+		if (!render) continue;
+		const rowNames = new Set(rowBoundNames(repeat));
+		const sources = new Set<string>();
+		const visit = (chunkId: string, seen: Set<string>) => {
+			if (seen.has(chunkId)) return;
+			seen.add(chunkId);
+			const chunk = input.renderData.chunks.find((candidate) => candidate.id === chunkId);
+			for (const slot of chunk?.slots ?? []) {
+				if ((slot.kind === 'text' || slot.kind === 'attribute') && slot.residue.kind === 'authored-expression')
+					sources.add(slot.residue.source);
+				if (slot.kind !== 'branch') continue;
+				const branch = input.renderData.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
+				if (branch && branch.testReads.length !== 1) sources.add(branch.armIndexSource ?? branch.testSource);
+				for (const arm of slot.armTemplateIds) visit(arm, seen);
+			}
+		};
+		visit(render.rowChunkId, new Set());
+		for (const source of sources) {
+			if (named.has(source) || literals.has(source)) continue;
+			const names = rowAsyncNames(source, input.semanticGraph, componentName, rowNames, asyncComputedIds);
+			if (names.length > 0) named.set(source, names);
+		}
+	}
+	return [...named]
+		.flatMap(([source, names]) => {
+			const bind = (_source: string, body: string) =>
+				`((${names.map((entry) => entry.name).join(',')})=>(${rowScoped(source, body)}))(${names
+					.map((entry) => `${CONTEXT}.read(${JSON.stringify(entry.graphNodeId)},["value"])`)
+					.join(',')})`;
+			return authoredResidueReadCases(
+				[source],
+				undefined,
+				undefined,
+				bind,
+				(authored) => PROTOCOL_ROW_ASYNC_VALUE_SOURCE_PREFIX + authored,
+			).map((entry) => withLocals(entry, source));
+		})
+		.join('');
 }
 
 // Module-scope names an authored expression may call (imported helpers, module

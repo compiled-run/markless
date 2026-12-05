@@ -1,4 +1,7 @@
-import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
+import {
+	PROTOCOL_ROW_ASYNC_VALUE_SOURCE_PREFIX,
+	type ProtocolRowTemplateSlotValue,
+} from '@markless/serializer';
 import type {
 	SemanticComponentEdge,
 	SemanticGraphArtifact,
@@ -504,6 +507,7 @@ export function expressionSlotValue(
 	graph: SemanticGraphArtifact,
 	componentName: string,
 	rowNames: ReadonlySet<string>,
+	asyncComputedIds?: ReadonlySet<string>,
 ): ProtocolRowTemplateSlotValue | null {
 	if (slot.kind !== 'text' && slot.kind !== 'attribute') return null;
 	if (slot.residue.kind !== 'authored-expression') return null;
@@ -564,7 +568,32 @@ export function expressionSlotValue(
 					JSON.stringify(other.path) === JSON.stringify(read.path),
 			) === index,
 	);
-	return { source: slot.residue.source, ...(distinct.length > 0 ? { reads: distinct } : {}) };
+	const source =
+		asyncComputedIds && rowAsyncNames(slot.residue.source, graph, componentName, rowNames, asyncComputedIds).length > 0
+			? PROTOCOL_ROW_ASYNC_VALUE_SOURCE_PREFIX + slot.residue.source
+			: slot.residue.source;
+	return { source, ...(distinct.length > 0 ? { reads: distinct } : {}) };
+}
+
+/** The async computeds a row expression names directly; the row reader answers it with their values. */
+export function rowAsyncNames(
+	source: string,
+	graph: SemanticGraphArtifact,
+	componentName: string,
+	rowNames: ReadonlySet<string>,
+	asyncComputedIds: ReadonlySet<string>,
+): ReadonlyArray<{ readonly name: string; readonly graphNodeId: string }> {
+	const names = readResidueNames(source, 'expression');
+	if (names.analysisFailed) return [];
+	const bindings = graphBindingMap(graph, null, componentName);
+	const aliases = semanticAliasMap(graph, null, componentName);
+	return [...names.names].flatMap((name) => {
+		if (rowNames.has(name)) return [];
+		const resolved = resolveGraphPath(name, bindings, aliases);
+		return resolved && resolved.path.length === 0 && asyncComputedIds.has(resolved.binding.id)
+			? [{ name, graphNodeId: resolved.binding.id }]
+			: [];
+	});
 }
 
 // A shared() instance's members are its definition's graph nodes; the row reader qualifies a widget's per root.

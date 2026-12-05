@@ -428,6 +428,9 @@ export type ProtocolStreamedArmPatch = readonly [
  */
 export type ProtocolRepeatKeyParts = ReadonlyArray<string | ReadonlyArray<string>>;
 
+/** Starts the reader key of a row `source` slot that names an async value; the reader's case for it reads that value, as a row's graph holds the snapshot. */
+export const PROTOCOL_ROW_ASYNC_VALUE_SOURCE_PREFIX = 'async-value:';
+
 export type ProtocolRowTemplateSlotValue =
 	| { readonly itemPath: ReadonlyArray<string> }
 	| { readonly graphNodeId: string; readonly graphPath: ReadonlyArray<string> }
