@@ -118,6 +118,8 @@ export interface ServerEntryOptions {
 	readonly routeSsrModulePreloads?: Record<string, readonly ModulePreloadInput[]>;
 	// Per route: the built chunk holding its resume module and the export that evaluates it; the route script carries it.
 	readonly routeResumeModules?: Readonly<Record<string, readonly string[]>>;
+	// Fetched low priority once the landing has loaded and gone idle, before a press can need them.
+	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	readonly routeStylesheets?: Record<string, readonly string[]>;
 	// The document shell's scoped CSS, linked on every route ahead of the route's own.
 	readonly documentStylesheets?: readonly string[];
@@ -478,6 +480,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				modules: options.fragmentSwapModules,
 				source: options.fragmentPressSource ?? fetchSwapModulesAtPress.toString(),
 			},
+			fragment ? undefined : options.routeIdleModulePreloads?.[file],
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -712,6 +715,7 @@ function routedPageArtifact(
 	fragment?: FragmentBridge,
 	linkBridgePaths?: readonly [string, string],
 	swapModules?: SwapModulesAtPress,
+	idlePreloads?: readonly string[],
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -729,7 +733,10 @@ function routedPageArtifact(
 			// async work); interpolating the un-awaited Promise served 500s.
 			const output = await renderSsr(renderProps ?? pageProps, renderContext);
 			if (!output) return { html: '' };
-			const routeScript = output.state || output.view ? renderRouteScript(route) : '';
+			const routeScript =
+				output.state || output.view
+					? renderRouteScript(route) + renderIdlePreloadScript(idlePreloads)
+					: '';
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
 			// '#/' deep-link hash is actually present. No eager imports, no modes.
@@ -1128,6 +1135,13 @@ interface RouteScript {
 
 function renderRouteScript(route: RouteScript): string {
 	return `<script type="${ROUTE_SCRIPT_TYPE}">${escapeScriptJson(route)}</script>`;
+}
+
+// After load and an idle moment, so first paint never waits on them, or at the first pointer or
+// focus intent if that comes sooner, so an early press does not wait on the network either.
+function renderIdlePreloadScript(hrefs: readonly string[] | undefined): string {
+	if (!hrefs?.length) return '';
+	return `<script>${escapeInlineScript(`(()=>{const h=${escapeScriptJson(hrefs)},d=document;let f=0;const p=q=>{if(f)return;f=1;for(const href of h){const l=d.createElement("link");l.rel="modulepreload";l.href=href;l.crossOrigin="anonymous";l.fetchPriority=q;d.head.appendChild(l)}},i=()=>(globalThis.requestIdleCallback||setTimeout)(()=>p("low")),n=()=>p("auto");for(const e of["pointerover","pointerdown","focusin"])d.addEventListener(e,n,{once:true,capture:true,passive:true});d.readyState==="complete"?i():addEventListener("load",i,{once:true})})()`)}</script>`;
 }
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
