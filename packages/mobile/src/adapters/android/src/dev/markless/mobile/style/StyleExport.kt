@@ -1281,7 +1281,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val st = statesAt(entry)
 				val tuple = tuples[a]
 				val shown = tuple.indices.map { k -> shownOf(k, tuple[k], st?.get(k) ?: -1) }
-				Assignment(valuesOf(a), composedNodes(shown) { id -> owner[id] ?: 0 }, shown[rootPaint].canvas, shown[rootPaint].body)
+				Assignment(valuesOf(a), placingRuntimeImages(composedNodes(shown) { id -> owner[id] ?: 0 }, exported = true), shown[rootPaint].canvas, shown[rootPaint].body)
 			}
 			val parts = { entry: Int -> val tuple = tuples[combinationOf(entry)]; val st = statesOf(entry); tuple.indices.map { k -> planOf(k, tuple[k], st[k]) } }
 			// A combination's names: the page's entry's, then each group's where it names a box otherwise.
