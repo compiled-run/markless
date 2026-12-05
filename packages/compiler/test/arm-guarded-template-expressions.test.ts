@@ -77,3 +77,29 @@ export function Profile() @{
 				.map((dependency) => dependency.source),
 		).toEqual(binding.functionSource?.includes('view') ? ['person', 'view'] : ['person']);
 });
+
+test('under a test over an async value, an expression that reads that value is guarded and one that does not is left alone', async () => {
+	const bindings = await lifted(`
+import { computed, state } from '@markless/core';
+
+export default function Header() @{
+	const me = computed(async () => null as { username: string } | null);
+	let label = state('Me');
+
+	<header>
+		@try {
+			@if (me) {
+				<a href={'/users/' + me.username} title={label + '!'}>{label}</a>
+			} @else {
+				<a href="/login">Log In</a>
+			}
+		} @pending {
+			<span>wait</span>
+		}
+	</header>
+}`);
+	expect(bindings.map((binding) => binding.functionSource)).toEqual([
+		"() => ((me)) ? '/users/' + me.username : undefined",
+		"() => label + '!'",
+	]);
+});

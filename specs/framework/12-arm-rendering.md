@@ -63,6 +63,16 @@ prerender evaluator, and row templates evaluate wherever they would otherwise
 evaluate the authored test text. Both shapes stay in tier 3: the flip rebuilds
 the chosen arm from compiled markup and never escalates for the chain itself.
 
+### A closed arm runs nothing
+
+An expression an arm shows (an attribute, a text value, a prop) is computed
+only while every test that encloses it holds, on the server and in the
+browser, so `@if (me) { <a href={'/users/' + me.username}> }` with `me` null
+renders the `@else` and never reads `me.username`. A test over an async value
+guards the expressions that read that same value; an expression that reads no
+async value the test reads stays unguarded, so a guard never makes a value wait
+on an async value it did not read.
+
 ## D2. Escalation is never silent
 
 If tier 3 cannot handle a flip (e.g. the @if contains a component), the
