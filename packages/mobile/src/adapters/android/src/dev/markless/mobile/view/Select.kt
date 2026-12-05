@@ -44,7 +44,7 @@ class SelectBox(context: Context) : MarklessBox(context) {
 		display.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
 		display.visibility = if (box == null) View.GONE else View.VISIBLE
 		if (box == null) return
-		frames[display] = box
+		frame(display, box)
 		display.gravity = Gravity.CENTER_VERTICAL or Gravity.START
 		display.isSingleLine = true
 		display.ellipsize = null
@@ -52,7 +52,6 @@ class SelectBox(context: Context) : MarklessBox(context) {
 		display.typeface = typeface
 		display.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx.toFloat())
 		color?.let { display.setTextColor(it) }
-		requestLayout()
 	}
 }
 
