@@ -251,3 +251,26 @@ export function Seeder() @{
 
 	expect(errorCodes(page!)).toContain('MARKLESS_SHARED_STORAGE_SEED');
 });
+
+test('a body seed is refused even when the file also declares the key with a plain storage()', async () => {
+	const [, page] = await compileTsrxModulesWithInterfaces([
+		attic,
+		{
+			filename: 'src/Mixed.tsrx',
+			source: `import { storage } from '@markless/core';
+import { atticState } from './attic.tsrx';
+export function Badge() @{
+	let mine = storage('claims-attic', 'off');
+	<b>{mine}</b>
+}
+export function Seeder() @{
+	const room = atticState();
+	room.lamp = 'on';
+	<p>{room.lamp}</p>
+}
+`,
+		},
+	]);
+
+	expect(errorCodes(page!)).toContain('MARKLESS_SHARED_STORAGE_SEED');
+});
