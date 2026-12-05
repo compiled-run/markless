@@ -41,6 +41,24 @@ describe('which outputs read each cell (payload readers)', () => {
 		expect(readers?.cells).toEqual({ 'state:n': { nodes: ['plain'] } });
 	});
 
+	it("a script computed reads its bindings' cells whatever the author named them, and its elements after every event", () => {
+		const readers = nativeReaders(
+			page({
+				nodes: [
+					{
+						kind: 'text',
+						id: 'sum',
+						parent: null,
+						parts: [{ expr: { script: 'f', bindings: { cell: { cell: 'state:a' }, field: { fields: { x: 'state:b' } }, event: { value: { cell: 'state:c' } } } } }],
+					},
+					{ kind: 'text', id: 'box', parent: null, parts: [{ expr: { script: 'g', bindings: { el: { elements: { literal: 'h0' } } } } }] },
+				],
+			}),
+		);
+		expect(readers?.cells).toEqual({ 'state:a': { nodes: ['sum'] }, 'state:b': { nodes: ['sum'] }, 'state:c': { nodes: ['sum'] } });
+		expect(readers?.always).toEqual({ nodes: ['box'] });
+	});
+
 	it("a slot read only while a style case holds is read again when the case's cells move", () => {
 		const readers = nativeReaders(
 			page({
