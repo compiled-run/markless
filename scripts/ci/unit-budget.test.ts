@@ -780,6 +780,191 @@ describe("the suite's own test files as the yardstick", () => {
 			expect(result.output).toContain('stale margin: the suite margins were derived against other anchors');
 		});
 
+		describe('a change that moves the median test file', () => {
+			// #1394's readings against main's median: total -6.2% (3,169.5 CPU-s against 3,380), CPU per unit of
+			// test file time -14.2%, CPU by the shards' own test files +9.3%; and its margins: 3.7%, 9.3%, total 8.9%.
+			const real = {
+				...budget,
+				margin: { ...budget.margin, cpu: 0.089 },
+				anchors: {
+					...budget.anchors,
+					cpuS: 3380,
+					shards: {
+						'1/2': { cpuS: 1690, peakRssMb: 2000, suite: 1690, typical: 1690 },
+						'2/2': { cpuS: 1690, peakRssMb: 1500, suite: 1690, typical: 1690 },
+					},
+				},
+			};
+			const shifted = {
+				...real,
+				margin: { ...real.margin, suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(real) } },
+			};
+			const mainLevel = () =>
+				mainDir(
+					Array.from({ length: 10 }, () => [
+						{ shard: '1/2', cpuS: 1690, peakRssMb: 2000, fileMs: timed(1000) },
+						{ shard: '2/2', cpuS: 1690, peakRssMb: 1500, fileMs: timed(1000) },
+					]),
+				);
+			// 15 of 25 files (#1394 sped up 58%) take 14.2% less time, so the median file does too; the rest do not move.
+			const faster = timed(858, Object.fromEntries(files.slice(15).map((file) => [file, 1000])));
+			const runWith = (one: number, two: number, fileMs = faster) =>
+				checkAgainstMain(
+					shifted,
+					[
+						{ shard: '1/2', cpuS: one, peakRssMb: 2000, fileMs },
+						{ shard: '2/2', cpuS: two, peakRssMb: 1500, fileMs },
+					],
+					mainLevel(),
+				);
+
+			test('most files faster and less CPU in total passes, gated as the total', () => {
+				const result = runWith(1584.75, 1584.75);
+				expect(result.output).toContain("CPU by the shards' own test files: 3694.1 CPU-s (+9.3% against main's median)");
+				expect(result.output).toContain('CPU per unit of test file time: 0.858 times the anchors (-14.2% against main\'s median), under its band of -9.3%. Neither reading is gated on this run.');
+				expect(result.output).toContain(
+					'so their total is gated instead, against main\'s median read the same way, with the ±8.9% margin the check uses when it counts by calibration alone',
+				);
+				expect(result.output).toContain(
+					"total CPU at the anchors' speed by the shards' calibration: 3169.5 CPU-s against main's median of 3380 CPU-s (-6.2%, noise margin ±8.9%",
+				);
+				expect(result.status).toBe(0);
+			});
+
+			test('the same run under the two readings would fail on the first', () => {
+				const result = checkAgainstMain(
+					{ ...shifted, margin: { ...shifted.margin, suite: { ...shifted.margin.suite, everyFile: 0.2 } } },
+					[
+						{ shard: '1/2', cpuS: 1584.75, peakRssMb: 2000, fileMs: faster },
+						{ shard: '2/2', cpuS: 1584.75, peakRssMb: 1500, fileMs: faster },
+					],
+					mainLevel(),
+				);
+				expect(result.status).toBe(1);
+				expect(result.output).toContain("over budget: CPU by the shards' own test files 3694.1 CPU-s");
+			});
+
+			test('most files faster but more CPU in total than the total margin fails', () => {
+				const result = runWith(1859, 1859);
+				expect(result.status).toBe(1);
+				expect(result.output).toContain(
+					"over budget: total CPU at the anchors' speed by the shards' calibration 3718 CPU-s against main's median of 3380 CPU-s (+10%",
+				);
+				expect(result.output).toContain(
+					'more than the margin above main (gated by calibration because CPU per unit of test file time read -14.2%, under its band: most test files got faster in this change)',
+				);
+			});
+
+			test('one shard heavier while the others sped up fails on the calibration total, which the shared scale would hide', () => {
+				const shard = { cpuS: 1000, peakRssMb: 1000, suite: 1000, typical: 1000 };
+				const three = { ...real, anchors: { ...real.anchors, cpuS: 3000, shards: { '1/3': shard, '2/3': shard, '3/3': shard } } };
+				const gated = { ...three, margin: { ...three.margin, suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(three) } } };
+				const level = mainDir(
+					Array.from({ length: 10 }, () =>
+						['1/3', '2/3', '3/3'].map((name) => ({ shard: name, cpuS: 1000, peakRssMb: 1000, fileMs: timed(1000) })),
+					),
+				);
+				// Counted with one scale for the run, the median of [1, 0.8, 0.8], this run reads 3120 CPU-s (+4%).
+				const result = checkAgainstMain(
+					gated,
+					[
+						{ shard: '1/3', cpuS: 1400, peakRssMb: 1000, fileMs: timed(1000) },
+						{ shard: '2/3', cpuS: 1000, peakRssMb: 1000, fileMs: timed(800) },
+						{ shard: '3/3', cpuS: 1000, peakRssMb: 1000, fileMs: timed(800) },
+					],
+					level,
+				);
+				expect(result.status).toBe(1);
+				expect(result.output).toContain(
+					"over budget: total CPU at the anchors' speed by the shards' calibration 3400 CPU-s against main's median of 3000 CPU-s (+13.3%",
+				);
+			});
+
+			test("main past a reading's ceiling still fails a run gated by calibration", () => {
+				const result = checkAgainstMain(
+					shifted,
+					[
+						{ shard: '1/2', cpuS: 1690, peakRssMb: 2000, fileMs: faster },
+						{ shard: '2/2', cpuS: 1690, peakRssMb: 1500, fileMs: faster },
+					],
+					mainDir(
+						Array.from({ length: 10 }, () => [
+							{ shard: '1/2', cpuS: 1800, peakRssMb: 2000, fileMs: timed(1000) },
+							{ shard: '2/2', cpuS: 1800, peakRssMb: 1500, fileMs: timed(1000) },
+						]),
+					),
+				);
+				expect(result.output).toContain('Neither reading is gated on this run');
+				expect(result.status).toBe(1);
+				expect(result.output).toContain(
+					"over budget: CPU by the shards' own test files on main's last 10 landed runs is 3600 CPU-s, over the ceiling of 3505.1 CPU-s",
+				);
+			});
+
+			test('a few much heavier files, the median file unchanged, fail on their own test files as before', () => {
+				const slower = timed(1000, { [files[0]]: 3000, [files[1]]: 3000 });
+				const result = runWith(1859, 1690, slower);
+				expect(result.status).toBe(1);
+				expect(result.output).toContain("over budget: CPU by the shards' own test files");
+				expect(result.output).not.toContain('Neither reading is gated');
+			});
+
+			test('a slow runner its calibration saw passes as before', () => {
+				const result = checkAgainstMain(
+					shifted,
+					[
+						{ shard: '1/2', cpuS: 2028, calibrationS: 1.2, peakRssMb: 2000, fileMs: timed(1200) },
+						{ shard: '2/2', cpuS: 1690, peakRssMb: 1500, fileMs: timed(1000) },
+					],
+					mainLevel(),
+				);
+				expect(result.output).toContain("total CPU at the anchors' speed: 3380 CPU-s, gated as the two readings below");
+				expect(result.status).toBe(0);
+			});
+
+			test('every file slower alike reads the same whether the runner or the change slowed it, and fails per unit of test file time', () => {
+				// A runner that slowed after its calibration and a change that slows every file by 12% leave the same numbers.
+				const result = runWith(1892.8, 1892.8, timed(1120));
+				expect(result.status).toBe(1);
+				expect(result.output).toContain('over budget: CPU per unit of test file time 1.12 times');
+				expect(result.output).not.toContain('Neither reading is gated');
+			});
+
+			test('a runner faster than its calibration saw is gated as the total too, and passes', () => {
+				const result = runWith(1436.5, 1436.5, timed(850));
+				expect(result.output).toContain('Neither reading is gated on this run');
+				expect(result.status).toBe(0);
+			});
+
+			test('replay judges each run against the landed runs before it, with measurements scaled as asked', () => {
+				const dir = mkdtempSync(join(tmpdir(), 'unit-budget-replay-'));
+				scratch.push(dir);
+				for (let id = 100; id <= 110; id += 1)
+					['1/2', '2/2'].forEach((shard, index) => {
+						const folder = join(dir, String(id), `unit-budget-shard${index}-attempt1`);
+						mkdirSync(folder, { recursive: true });
+						writeFileSync(
+							join(folder, 'measurement.json'),
+							JSON.stringify({ version: 2, platform: 'linux-x64', cpuModel: 'test cpu', run: String(id), shard, attempt: 1, exitCode: 0, calibrationS: 1, cpuS: 1690, peakRssMb: 1000, fileMs: timed(1000) }),
+						);
+					});
+				const landed = join(dir, 'landed.txt');
+				writeFileSync(landed, Array.from({ length: 10 }, (_, index) => 100 + index).join('\n'));
+				const only = join(dir, 'only.txt');
+				writeFileSync(only, '110');
+				const replay = (...args: string[]) =>
+					spawnSync(
+						process.execPath,
+						[resolve(import.meta.dirname, 'unit-budget-replay.mjs'), '--runs', dir, '--landed', landed, '--only', only, '--budget', budgetFile(shifted), ...args],
+						{ encoding: 'utf8' },
+					).stdout;
+				expect(replay()).toContain('replayed 1 runs (0 more lack a shard\'s measurement)\n  after: 0 fail');
+				// Every file 14.2% faster at 10% more CPU: the total fails.
+				expect(replay('--files', '0.858', '--cpu', '1.1')).toContain('after: 1 fail (CPU 1, memory 0, other 0)');
+				expect(replay('--files', '0.858', '--cpu', '0.938')).toContain('after: 0 fail');
+			});
+		});
+
 		test('landed-margin takes the largest deviation of each reading from the runs before it', () => {
 			const measured = (run: number, cpu: number, fileMs: number) => ({
 				source: String(run),
