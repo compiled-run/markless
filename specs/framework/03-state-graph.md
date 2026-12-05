@@ -617,13 +617,22 @@ graph. Destructuring in the parameter list is auto-aliased as above.
 
 `storage(key, fallback)` (or `storage(fallback)`, whose key is derived as
 `markless:<identifier>`) is writable string state whose value outlives the
-page. Key and fallback are string literals. It may be declared at module scope
-or in a component body; both follow the same contract.
+page. Key and fallback are string literals. It may be declared at module scope,
+in a component body or in a `shared()` factory; all follow the same contract.
 
 - **One key is one value on the page.** Every `storage()` with the same key,
   in any module, reads and writes one graph node: a write in a page shows in a
   layout component from another module that reads the key, and in everything
   derived from it.
+- **A `storage()` in a `shared()` factory is a member of the shared value.**
+  Returned from an app-wide factory, it is read and written through the
+  instance from any file (`prefs().theme`, `prefs().theme = 'dark'`, a method
+  or a `computed()` in the factory), and it is the same graph node as every
+  other `storage()` with its key. A key is one value for the whole browser, so
+  a factory with `scope: 'subtree'` or `scope: 'container'` that declares one
+  fails the compile with `MARKLESS_SHARED_STORAGE_SCOPE`, and a component body
+  that assigns the member (a per-render seed that would replace the saved
+  value) fails with `MARKLESS_SHARED_STORAGE_SEED`.
 
 - **Cookie is the default backing.** A server render that has a request reads
   the value from the request's `Cookie` header and renders with it, so text,
