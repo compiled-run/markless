@@ -802,6 +802,7 @@ final class ViewTree {
 	func apply(_ journal: [NativeJournalEntry]) throws {
 		var liveChanges: [(region: String, text: String)] = []
 		for entry in journal {
+			if case .state = entry {} else { try endStates() }
 			switch entry {
 			case let .text(node, value):
 				if let region = liveRegion(around: node) { liveChanges.append((region, value)) }
@@ -912,9 +913,10 @@ final class ViewTree {
 			case let .overlay(node, open, modal):
 				if open { try overlays.open(node, modal: modal) } else { overlays.close(node) }
 			case let .state(cell, value):
+				// A run of state entries moves through assignments no frame shows: the page lays out and repaints once, at the last.
+				statesRunning = true
 				if let layout, cell != StyleBands.state || layout.stateCells.contains(cell) {
 					assignment = try layout.next(from: assignment, cell: cell, value: value)
-					reselect()
 				}
 				for (sheet, styles) in sheetStyles {
 					var moved = styles
@@ -923,9 +925,6 @@ final class ViewTree {
 					}
 					sheetStyles[sheet] = moved
 				}
-				try repaint { _ in true }
-				paintBody()
-				try sizePage()
 			case let .arm(node, index):
 				guard let branch = branches[node], let context = contexts[node] else { throw HostError("journal names branch \(node), which is not shown") }
 				let container = branch.anchor.superview ?? root
@@ -964,6 +963,7 @@ final class ViewTree {
 				settle(container, built: keys.flatMap { built[$0] ?? [] }, context)
 			}
 		}
+		try endStates()
 		refreshRelations()
 		refreshSelects()
 		if layout == nil { alignTables() }
@@ -1383,6 +1383,19 @@ final class ViewTree {
 			guard let parent = view.superview else { return nil }
 			view = parent
 		}
+	}
+
+	/// Whether `apply` is in a run of state entries: the page's reselect, layout and repaint wait for its end.
+	private var statesRunning = false
+
+	/// The end of a run of state entries: the page shows its last assignment, laid out and repainted once.
+	private func endStates() throws {
+		guard statesRunning else { return }
+		statesRunning = false
+		if layout != nil { reselect() }
+		try repaint { _ in true }
+		paintBody()
+		try sizePage()
 	}
 
 	/// The entry to show: the state `rt-interaction` selects over the steps in the assignment's level, or the assignment.
