@@ -357,7 +357,23 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/shared:packages/mobile/proofs/lib/projected-box.tsrx#boxState/state:box.wide": {
+					"nodes": [
+						"component-edge:0/branch-site:0"
+					]
+				},
+				"component-edge:0/shared:packages/mobile/proofs/lib/projected-box.tsrx#boxState/state:box.seen": {
+					"nodes": [
+						"component-edge:2/h7:text0",
+						"copy-1/component-edge:2/h7:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

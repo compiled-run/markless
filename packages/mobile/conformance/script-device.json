@@ -208,6 +208,26 @@
 				"owner": "component-edge:1/h0"
 			}
 		],
+		"readers": {
+			"cells": {
+				"object:component-edge:1/cam:ready": {
+					"nodes": [
+						"component-edge:1/h1:text0"
+					]
+				},
+				"component-edge:1/state:where": {
+					"nodes": [
+						"component-edge:1/h2:text0"
+					]
+				},
+				"component-edge:1/state:photo": {
+					"nodes": [
+						"component-edge:1/h3:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "d962998aeac3725c",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [null, load(1)];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.where = 'Locating';\n try {\n  const here = await globalThis[\"__marklessHost\"][\"devices\"][\"location\"].current();\n  __s.where = __i[1][\"place\"](here.latitude, here.longitude);\n  globalThis[\"__marklessHost\"][\"devices\"][\"haptics\"].tap();\n } catch (error) {\n  __s.where = `Refused: ${(error).name}`;\n }\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (async function() {\n const shot = await __s.cam.takePhoto();\n let sides = 0;\n for (const side of [shot.width, shot.height]) if (side > 0) sides++;\n __s.photo = sides === 2 ? 'Photo taken' : 'Empty photo';\n}.bind(this));\n};\n};\nmodules[1] = function (exports) {\n\"use strict\";\nvar __i = [];\n__export(exports, {\n\"place\": function () { return place; }\n});\nfunction place(latitude, longitude) {\n return `At ${latitude.toFixed(2)}, ${longitude.toFixed(3)}`;\n}\n};\n/*markless-engine:entries*/\n})(globalThis, \"d962998aeac3725c\");\n",

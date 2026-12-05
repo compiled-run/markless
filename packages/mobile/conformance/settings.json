@@ -302,7 +302,25 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"device:location.access": {
+					"nodes": [
+						"component-edge:0/h1:text0",
+						"component-edge:0/branch-site:0"
+					]
+				},
+				"component-edge:0/task:computed:here": {
+					"nodes": [
+						"component-edge:0/boundary:0",
+						"component-edge:0/h5:text0",
+						"component-edge:0/h6:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

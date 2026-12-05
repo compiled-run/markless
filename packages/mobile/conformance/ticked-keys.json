@@ -182,7 +182,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:note": {
+					"nodes": [
+						"h4:text0"
+					]
+				},
+				"state:focused": {
+					"nodes": [
+						"h5:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

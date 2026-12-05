@@ -391,7 +391,44 @@
 				"device": "camera",
 				"owner": "component-edge:1/h0"
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"device:camera.access": {
+					"nodes": [
+						"h10:text0"
+					]
+				},
+				"component-edge:1/state:showing": {
+					"nodes": [
+						"component-edge:1/branch-site:0",
+						"component-edge:1/h1:text0"
+					]
+				},
+				"object:component-edge:1/cam:ready": {
+					"nodes": [
+						"component-edge:1/h2:text0"
+					]
+				},
+				"object:component-edge:1/cam:facing": {
+					"nodes": [
+						"component-edge:1/h3:text0"
+					]
+				},
+				"component-edge:1/state:shots": {
+					"nodes": [
+						"component-edge:1/h6:text0"
+					]
+				},
+				"component-edge:1/state:photo": {
+					"nodes": [
+						"component-edge:1/branch-site:1",
+						"component-edge:1/h7"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -130,7 +130,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"h1"
+					]
+				},
+				"state:seen": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

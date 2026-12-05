@@ -158,7 +158,27 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:x": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:buttons": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:moves": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

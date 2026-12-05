@@ -145,7 +145,18 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"h2:text0",
+						"branch-site:0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

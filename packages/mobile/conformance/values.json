@@ -279,7 +279,19 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:scale": {
+					"nodes": [
+						"h2:text0",
+						"h3:text0",
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -227,7 +227,24 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:apples": {
+					"nodes": [
+						"component-edge:0/h1:text0",
+						"h5:text0"
+					]
+				},
+				"state:pears": {
+					"nodes": [
+						"component-edge:1/h1:text0",
+						"h5:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

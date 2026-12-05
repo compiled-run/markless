@@ -384,7 +384,23 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:held": {
+					"nodes": [
+						"h1:text0",
+						"h2:text0"
+					]
+				},
+				"state:list": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

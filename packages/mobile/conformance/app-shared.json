@@ -160,7 +160,17 @@
 						{
 							"text": "Home"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"app/shared:packages/mobile/proofs/n11-app-shared/lib/tally.tsrx#tallyState/state:tally.taps": {
+								"nodes": [
+									"component-edge:0/h0:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			},
 			{
@@ -286,7 +296,17 @@
 						{
 							"text": "Other"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"app/shared:packages/mobile/proofs/n11-app-shared/lib/tally.tsrx#tallyState/state:tally.taps": {
+								"nodes": [
+									"component-edge:0/h0:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			}
 		]

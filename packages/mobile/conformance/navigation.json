@@ -189,7 +189,18 @@
 						{
 							"text": "Orders"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"state:orders": {
+								"nodes": [
+									"repeat:0",
+									"component-edge:0:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			},
 			{

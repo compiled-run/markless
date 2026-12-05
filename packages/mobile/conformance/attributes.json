@@ -167,7 +167,18 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:liked": {
+					"nodes": [
+						"h2",
+						"h3"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[
