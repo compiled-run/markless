@@ -3188,9 +3188,16 @@ export function createNativeRuntime(
 		for (const styleCase of payload.styleCases ?? [])
 			if (readers.cases.has(styleCase.id))
 				casesNow.set(styleCase.id, Boolean(evaluate(styleCase.value)));
-		const slotsNow = new Map(from.slots);
-		if (readers.slots.size > 0)
-			for (const [id, value] of slotValues(readers.slots, casesNow)) slotsNow.set(id, value);
+		let slotsNow = from.slots;
+		if (readers.slots.size > 0) {
+			// A row's slot is one value while its style case hides it and one per row (`<slot>@<key>`) after: rebuilt in payload order.
+			const fresh = slotValues(readers.slots, casesNow);
+			const slotOf = (id: string) => (id.includes('@') ? id.slice(0, id.indexOf('@')) : id);
+			slotsNow = new Map();
+			for (const slot of payload.slots ?? [])
+				for (const [id, value] of readers.slots.has(slot.id) ? fresh : from.slots)
+					if (slotOf(id) === slot.id) slotsNow.set(id, value);
+		}
 		return {
 			texts: textsNow,
 			attributes: attributesNow,
