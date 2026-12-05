@@ -13,7 +13,10 @@ import dev.markless.mobile.core.Json
 import dev.markless.mobile.core.JsString
 import dev.markless.mobile.core.MarklessDecodeError
 import dev.markless.mobile.core.Node
+import dev.markless.mobile.core.JournalEntry
 import dev.markless.mobile.core.Payload
+import dev.markless.mobile.core.ReaderSet
+import dev.markless.mobile.core.Readers
 import dev.markless.mobile.core.Runtime
 import dev.markless.mobile.core.ScriptEngine
 import dev.markless.mobile.core.ScriptHost
@@ -163,6 +166,14 @@ private fun runVector(file: File) {
 		runVector(file, vector, runtime)
 		if (payload.script == null) check("${file.name} starts no engine", !host.started) { "a payload without a script started the engine" }
 	}
+}
+
+/** The counter with its count's reader left out journals nothing for a press, so the vectors above can catch a missing reader. */
+private fun readerLeftOut(counter: File) {
+	val payload = Payload.decode(field(Json.parse(vectorBytes(counter)).obj(counter.name), "payload", counter.name))
+	val runtime = Runtime(payload.copy(readers = Readers(emptyMap(), ReaderSet())))
+	runtime.dispatch("h2", EventName.Activate)
+	check("counter.json with its reader left out journals no text", runtime.dispatch("h2", EventName.Activate).none { it is JournalEntry.Text }) { "a press still journalled the count's text" }
 }
 
 private fun runVector(file: File, vector: Map<String, Json>, runtime: Runtime) {
@@ -1775,6 +1786,7 @@ fun main(args: Array<String>) {
 	val files = dirs.flatMap { d -> d.listFiles { f -> f.name.endsWith(".json") }?.sortedBy { it.name } ?: error("no vector directory $d") }
 	if (files.isEmpty()) { println("FAIL no conformance vectors in ${args.joinToString()}"); failures++ }
 	for (f in files) try { runVector(f) } catch (e: Exception) { failures++; println("FAIL ${f.name}: $e") }
+	files.firstOrNull { it.name == "counter.json" }?.let(::readerLeftOut)
 	println("$passes passed, $failures failed")
 	exitProcess(if (failures == 0) 0 else 1)
 }
