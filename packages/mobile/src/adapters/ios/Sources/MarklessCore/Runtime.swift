@@ -2275,8 +2275,12 @@ public final class NativeRuntime {
 			early.cases[styleCase.id] = try evaluate(styleCase.value).isTruthy
 		}
 		if !readers.slots.isEmpty {
-			let now = Dictionary(try slots(only: readers.slots, cases: early.cases).map { ($0.slot, $0.value) }, uniquingKeysWith: { $1 })
-			early.slots = early.slots.map { (slot: $0.slot, value: now[$0.slot] ?? $0.value) }
+			// A row's slot is one value while its style case hides it and one per row (`<slot>@<key>`) after: rebuilt in payload order.
+			let fresh = try slots(only: readers.slots, cases: early.cases)
+			let slotOf = { (id: String) in id.firstIndex(of: "@").map { String(id[..<$0]) } ?? id }
+			early.slots = payload.slots.flatMap { slot in
+				(readers.slots.contains(slot.id) ? fresh : from.slots).filter { slotOf($0.slot) == slot.id }
+			}
 		}
 		return early
 	}
