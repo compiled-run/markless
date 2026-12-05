@@ -36,7 +36,7 @@ const bundle: PrefetchBundle = {
 
 const warmImports = (code: string) => [...code.matchAll(/import\("([^"]+)"\)/g)].map((match) => match[1]!);
 
-test('a block downloads its boot modules, worker, frame with what its runtime loads lazily, the runtime chunks its own starter imports, and the packs those chunks warm a task after they run', () => {
+test('a block downloads its boot modules, worker with the parser binary it downloads, frame with what its runtime loads lazily, the runtime chunks its own starter imports, and the packs those chunks warm a task after they run', () => {
 	const manifest = codePrefetchManifest(bundle, {
 		base: '/',
 		sessionEntry: '/src/session.ts',
@@ -47,11 +47,12 @@ test('a block downloads its boot modules, worker, frame with what its runtime lo
 		blocks: { counter: ['/pkg/text-helper.ts', '/pkg/core.ts'], theme: ['/pkg/feature.ts'] },
 		warmImports,
 		importMap: { '@markless/c/warm': '/build/warm.js' },
+		workerAssets: ['assets/yuku-tsrx-1.wasm'],
 	});
 	expect(manifest).toEqual({
 		session: ['/build/editor.js', '/build/session.js', '/build/shared.js'],
 		live: ['/build/live.js'],
-		cache: ['/assets/worker-1.js', '/build/core.js', '/build/frame.js', '/build/lazy.js', '/build/table.js', '/_code-frame.html'],
+		cache: ['/assets/worker-1.js', '/assets/yuku-tsrx-1.wasm', '/build/core.js', '/build/frame.js', '/build/lazy.js', '/build/table.js', '/_code-frame.html'],
 		blocks: { counter: ['/build/text.js'], theme: ['/build/feature.js', '/build/near.js', '/build/warm.js'] },
 	});
 });
@@ -68,6 +69,7 @@ test('a runtime source no chunk holds fails the build instead of prefetching too
 			blocks: { gone: ['/pkg/missing.ts'] },
 			warmImports,
 			importMap: {},
+			workerAssets: [],
 		}),
 	).toThrow(/no built chunk holds \/pkg\/missing\.ts/);
 });
@@ -84,6 +86,7 @@ test('a warmed pack the import map does not name fails the build instead of pref
 			blocks: { theme: ['/pkg/feature.ts'] },
 			warmImports,
 			importMap: {},
+			workerAssets: [],
 		}),
 	).toThrow(/warms @markless\/c\/warm/);
 });
