@@ -3,11 +3,11 @@
 		{
 			"package": "@tsrx/content-mapper",
 			"extensions": [".tsrx"],
-			"options": { "compiler": "@markless/typescript-plugin/volar-strict" }
+			"options": { "compiler": "@markless/compiler/editor-strict" }
 		}
 	],
 	"tsrx": {
-		"compiler": "@markless/typescript-plugin/volar"
+		"compiler": "@markless/compiler/editor"
 	},
 	"compilerOptions": {
 		"jsx": "preserve",

@@ -15,7 +15,7 @@ import {
 	MARKLESS_TSRX_PARSE_ERROR_CODE,
 	isMarklessTsrxFile,
 } from './language.ts';
-import { compileToVolarMappingsWithoutRecovery } from './volar.ts';
+import { compileToVolarMappingsWithoutRecovery } from '@markless/compiler/editor';
 
 /**
  * The JSX contract that types Markless markup - intrinsic tags, their attributes, the
@@ -148,7 +148,7 @@ class MarklessTypecheckVirtualCode implements VirtualCode {
 /**
  * The Volar language plugin `markless-tsc` hands to `@volar/typescript`, so the TypeScript
  * program sees each `.tsrx` as the TSX the type service generates for it. This is the CLI
- * half of the editor integration: both compile through src/volar.ts, and only the recovery
+ * half of the editor integration: both compile through @markless/compiler/editor, and only the recovery
  * of a half-typed file differs (see compileToVolarMappingsWithoutRecovery).
  */
 export function createMarklessTypecheckLanguagePlugin(

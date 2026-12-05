@@ -1,6 +1,6 @@
 import type { TsrxCodeMapping } from '@markless/compiler/type-service';
 import type { MarklessTsrxTypeServiceResult } from '@markless/compiler/type-service';
-import { compileToVolarMappings } from './volar.ts';
+import { compileToVolarMappings } from '@markless/compiler/editor';
 
 type FileNameOrUri = string | { readonly fsPath: string };
 type ScriptSnapshot = {
@@ -92,7 +92,7 @@ export function mapMarklessSourcePositionToGenerated(
  * This is no longer a Volar language plugin. @tsrx/typescript-plugin registers `.tsrx`
  * with Volar and owns the virtual-code lifecycle; it reaches this compiler through the
  * tsconfig `tsrx.compiler` declaration. What stays Markless-only is the compile itself -
- * `@`-construct recovery and the parse-failure record - which src/volar.ts performs and
+ * `@`-construct recovery and the parse-failure record - which @markless/compiler/editor performs and
  * this class and src/index.ts read.
  */
 export class MarklessTsrxVirtualCode {
