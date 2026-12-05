@@ -158,11 +158,7 @@
 					]
 				}
 			},
-			"always": {
-				"nodes": [
-					"h2"
-				]
-			}
+			"always": {}
 		},
 		"script": {
 			"id": "02fbbd83bcc1c92f",

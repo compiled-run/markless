@@ -263,7 +263,8 @@ export type NativeScript = {
 
 /** Every cell an expression reads. */
 export function nativeExprCells(expr: NativeExpr, into = new Set<string>()): Set<string> {
-	if ('cell' in expr) into.add(expr.cell);
+	// A script computed's bindings are named by the author: one named `cell` holds a binding, not a cell id.
+	if ('cell' in expr && typeof expr.cell === 'string') into.add(expr.cell);
 	// A script binding's `fields` names the cells of a state object the script reads.
 	if ('fields' in expr && expr.fields && typeof expr.fields === 'object')
 		for (const cell of Object.values(expr.fields as Record<string, unknown>))
@@ -301,6 +302,9 @@ export function nativeExprReadsOutsideCells(expr: unknown): boolean {
 	if (!expr || typeof expr !== 'object') return false;
 	if (Array.isArray(expr)) return expr.some(nativeExprReadsOutsideCells);
 	const record = expr as Record<string, unknown>;
+	// A script computed's bindings are keyed by the author's names: each binding's own kind says what it reads.
+	if (typeof record.script === 'string' && record.bindings && typeof record.bindings === 'object')
+		return Object.values(record.bindings).some(nativeExprReadsOutsideCells);
 	if (Object.keys(record).some((key) => OUTSIDE_CELLS.has(key))) return true;
 	if (record.call === 'Date.now') return true;
 	return Object.values(record).some(nativeExprReadsOutsideCells);
