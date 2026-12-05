@@ -57,13 +57,31 @@ export function renderBodyLines(
 	const body = rootInfo.component.body as AnyNode | undefined;
 	const bodyNames = new Set(body ? childNodes(body).flatMap(declaredNames) : []);
 	// A module-scope storage() cell is read per request, so each render shadows the module's fallback local.
-	const moduleStorageLines = [...stateBindings.values()].flatMap((binding) =>
-		binding.storage && binding.componentName === undefined && !bodyNames.has(binding.name)
-			? [
-					`let ${binding.name} = ${stateValueFunctionName}(${stateValuesName}, ${statePayloadName}, ${JSON.stringify(binding.id)}, ${storageInitializerSource(binding)});`,
-				]
-			: [],
-	);
+	const moduleStorageLines = [
+		...[...stateBindings.values()].flatMap((binding) =>
+			binding.storage &&
+			binding.componentName === undefined &&
+			binding.sharedDefinitionId === undefined &&
+			!bodyNames.has(binding.name)
+				? [
+						`let ${binding.name} = ${stateValueFunctionName}(${stateValuesName}, ${statePayloadName}, ${JSON.stringify(binding.id)}, ${storageInitializerSource(binding)});`,
+					]
+				: [],
+		),
+		// A shared() factory's storage() cell is reached only through the instance, so it binds no local.
+		...[
+			...new Map(
+				input.semanticGraph.graphBindings.flatMap((binding) =>
+					binding.storage && binding.sharedDefinitionId !== undefined
+						? [[binding.id, binding] as const]
+						: [],
+				),
+			).values(),
+		].map(
+			(binding) =>
+				`${stateValueFunctionName}(${stateValuesName}, ${statePayloadName}, ${JSON.stringify(binding.id)}, ${storageInitializerSource(binding)});`,
+		),
+	];
 	if (!body) return indentLines([...moduleStorageLines, ...rootLines]);
 
 	const computedBindings = componentBindingMap(input, 'computed', rootInfo.componentName);

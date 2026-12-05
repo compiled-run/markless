@@ -847,7 +847,14 @@ function adoptSharedDefinition(
 		);
 	}
 	for (const binding of published.graphBindings) {
-		if (graph.graphBindings.some((item) => item.id === binding.id)) continue;
+		// A component's own storage() of the same key shares the id but not the factory's name for it.
+		if (
+			graph.graphBindings.some(
+				(item) =>
+					item.id === binding.id && item.sharedDefinitionId === binding.sharedDefinitionId,
+			)
+		)
+			continue;
 		graph.graphBindings.push(binding);
 	}
 	for (const alias of published.methodAliases ?? []) {

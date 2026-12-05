@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 353,
-	guided: 64,
+	total: 355,
+	guided: 66,
 	groups: [
 		{
 			area: 'state',
@@ -11,6 +11,14 @@ export const errorIndex: ErrorIndex = {
 			icon: 'jar',
 			blurb: 'state(), computed(), shared(), storage() and element().',
 			codes: [
+				{
+					code: 'MARKLESS_SHARED_STORAGE_SEED',
+					title: 'A component body sets a saved shared() value',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'a component body sets a saved shared() value markless_shared_storage_seed a component body assigns a storage() value that a shared() returns.',
+				},
 				{
 					code: 'MARKLESS_COMPUTED_READ_CALLED',
 					title: 'A computed() is called like a function',
@@ -186,6 +194,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'storage() gets a third argument markless_storage_extra_argument storage() gets more than a key and a fallback.',
+				},
+				{
+					code: 'MARKLESS_SHARED_STORAGE_SCOPE',
+					title: 'storage() is in a shared() that is not app-wide',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: "storage() is in a shared() that is not app-wide markless_shared_storage_scope a shared() with `scope: 'subtree'` or `scope: 'container'` declares a storage() value.",
 				},
 				{
 					code: 'MARKLESS_STORAGE_KEY_STATIC',

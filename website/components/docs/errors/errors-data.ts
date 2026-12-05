@@ -14732,6 +14732,584 @@ export const errorEntries: readonly ErrorEntry[] = [
 		moreSources: 0,
 	},
 	{
+		code: 'MARKLESS_SHARED_STORAGE_SCOPE',
+		title: 'storage() is in a shared() that is not app-wide',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description:
+			"A shared() with `scope: 'subtree'` or `scope: 'container'` declares a storage() value.",
+		printed: [
+			'MARKLESS_SHARED_STORAGE_SCOPE: shared() "<definitionName>" has scope "<scope>" and declares storage("<key>").',
+			'A storage() key is one saved value for the whole browser: every tab, page and container that reads the key sees the same value. A "<scope>" scope gives each <scope> its own copy, so the copies could not stay separate and still keep the saved value.',
+			"Declare the storage() in an app-wide shared() (drop the scope option, or write `{ scope: 'app' }`), or keep a state() in this shared() and pass the saved value in from a component.",
+			'https://markless.dev/errors/MARKLESS_SHARED_STORAGE_SCOPE',
+		],
+		structured: true,
+		why: 'A storage() key is one saved value for the whole browser: every tab, page and container that reads the key sees the same value. A "<scope>" scope gives each <scope> its own copy, so the copies could not stay separate and still keep the saved value.',
+		suggestion:
+			"Declare the storage() in an app-wide shared() (drop the scope option, or write `{ scope: 'app' }`), or keep a state() in this shared() and pass the saved value in from a component.",
+		guide: {
+			summary:
+				"A shared() with `scope: 'subtree'` or `scope: 'container'` declares a storage() value.",
+			what: [
+				{
+					id: 's0',
+					text: 'A ',
+				},
+				{
+					id: 's1',
+					text: 'storage()',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' key is one saved value for the whole browser: every page, tab and container that reads the key sees the same value. A ',
+				},
+				{
+					id: 's3',
+					text: "'subtree'",
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ' or ',
+				},
+				{
+					id: 's5',
+					text: "'container'",
+					code: true,
+				},
+				{
+					id: 's6',
+					text: ' scope gives each widget or container its own copy of the shared() value, so the copies could not stay separate and keep the saved value too.',
+				},
+			],
+			how: [
+				{
+					id: 's0',
+					text: 'Declare the ',
+				},
+				{
+					id: 's1',
+					text: 'storage()',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' in an app-wide ',
+				},
+				{
+					id: 's3',
+					text: 'shared()',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ': leave out the scope option, or write ',
+				},
+				{
+					id: 's5',
+					text: "{ scope: 'app' }",
+					code: true,
+				},
+				{
+					id: 's6',
+					text: '. If each widget needs its own value, keep a ',
+				},
+				{
+					id: 's7',
+					text: 'state()',
+					code: true,
+				},
+				{
+					id: 's8',
+					text: ' in the shared() and pass the saved value in from a component.',
+				},
+			],
+			example: [
+				{
+					id: 'l0',
+					runs: [
+						{
+							id: 'r0',
+							text: 'import',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' { shared, storage } ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'from',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: "'@markless/core'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r5',
+							text: ';',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l1',
+					runs: [],
+				},
+				{
+					id: 'l2',
+					runs: [
+						{
+							id: 'r0',
+							text: 'export',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'const',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: 'menu',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r5',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r6',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r7',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r8',
+							text: 'shared',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r9',
+							text: '(() ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r10',
+							text: '=>',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r11',
+							text: ' {',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l3',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'let',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' pinned ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r4',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: 'storage',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r6',
+							text: '(',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: "'menu-pinned'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r8',
+							text: ', ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: "'no'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r10',
+							text: ');',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l4',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'return',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' { pinned };',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l5',
+					runs: [
+						{
+							id: 'r0',
+							text: '});',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+			],
+			before: [
+				{
+					id: 'l0',
+					runs: [
+						{
+							id: 'r0',
+							text: 'import',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' { shared, storage } ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'from',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: "'@markless/core'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r5',
+							text: ';',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l1',
+					runs: [],
+				},
+				{
+					id: 'l2',
+					runs: [
+						{
+							id: 'r0',
+							text: 'export',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r1',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r2',
+							text: 'const',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r3',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r4',
+							text: 'menu',
+							style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+						},
+						{
+							id: 'r5',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r6',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r7',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r8',
+							text: 'shared',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r9',
+							text: '(() ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r10',
+							text: '=>',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r11',
+							text: ' {',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l3',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'let',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' pinned ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r3',
+							text: '=',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r4',
+							text: ' ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r5',
+							text: 'storage',
+							style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+						},
+						{
+							id: 'r6',
+							text: '(',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r7',
+							text: "'menu-pinned'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r8',
+							text: ', ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r9',
+							text: "'no'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r10',
+							text: ');',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l4',
+					runs: [
+						{
+							id: 'r0',
+							text: '\t',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: 'return',
+							style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+						},
+						{
+							id: 'r2',
+							text: ' { pinned };',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+				{
+					id: 'l5',
+					runs: [
+						{
+							id: 'r0',
+							text: '}, { scope: ',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+						{
+							id: 'r1',
+							text: "'subtree'",
+							style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
+						},
+						{
+							id: 'r2',
+							text: ' });',
+							style: 'color:var(--ink);--shiki-dark:var(--ink)',
+						},
+					],
+				},
+			],
+		},
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
+		code: 'MARKLESS_SHARED_STORAGE_SEED',
+		title: 'A component body sets a saved shared() value',
+		area: 'state',
+		packageName: '@markless/compiler',
+		stage: 'compile',
+		severity: 'error',
+		description: 'A component body assigns a storage() value that a shared() returns.',
+		printed: [
+			'MARKLESS_SHARED_STORAGE_SEED: Cannot seed "<target>" in a component body because it is the storage("<key>") value of a shared() instance.',
+			'A component body assignment to a shared() field sets that field on every render. A storage() field holds the value the visitor saved, so a seed would replace the saved value each time the page is shown.',
+			'Write "<target>" from an event handler, or change the fallback in storage("<key>", ...) to set the value a first visit starts with.',
+			'https://markless.dev/errors/MARKLESS_SHARED_STORAGE_SEED',
+		],
+		structured: true,
+		why: 'A component body assignment to a shared() field sets that field on every render. A storage() field holds the value the visitor saved, so a seed would replace the saved value each time the page is shown.',
+		suggestion:
+			'Write "<target>" from an event handler, or change the fallback in storage("<key>", ...) to set the value a first visit starts with.',
+		guide: {
+			summary: 'A component body assigns a storage() value that a shared() returns.',
+			what: [
+				{
+					id: 's0',
+					text: 'An assignment to a ',
+				},
+				{
+					id: 's1',
+					text: 'shared()',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: ' field in a component body sets that field each time the page is rendered. A ',
+				},
+				{
+					id: 's3',
+					text: 'storage()',
+					code: true,
+				},
+				{
+					id: 's4',
+					text: ' field holds the value the visitor saved, so setting it there would replace the saved value every time the page is shown.',
+				},
+			],
+			how: [
+				{
+					id: 's0',
+					text: 'Write the value from an event handler. To change what a first visit starts with, change the fallback in ',
+				},
+				{
+					id: 's1',
+					text: 'storage(key, fallback)',
+					code: true,
+				},
+				{
+					id: 's2',
+					text: '.',
+				},
+			],
+			example: [],
+			before: [],
+		},
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/compiler/src/passes/state-lowering.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
 		code: 'MARKLESS_SHARED_SUBTREE_ROOT_MISSING',
 		title: 'A subtree shared() widget has no root',
 		area: 'state',
