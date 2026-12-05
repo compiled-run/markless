@@ -43,9 +43,9 @@
 		{
 			"step": "05-tap",
 			"assignmentSearches": 0,
-			"dragonCalls": 2,
-			"entriesBuilt": 3,
-			"layoutLines": 4,
+			"dragonCalls": 1,
+			"entriesBuilt": 2,
+			"layoutLines": 2,
 			"styleFiles": 0
 		},
 		{
@@ -141,7 +141,7 @@
 		},
 		{
 			"step": "05-tap",
-			"dragonCalls": 2,
+			"dragonCalls": 1,
 			"styleFiles": 0
 		},
 		{
