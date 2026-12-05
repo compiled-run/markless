@@ -89,7 +89,7 @@ function authoredHandlerReads(
 export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const moduleConstants = moduleConstantComputedGraphNodeIds(input);
 	return new Set(
-		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input)].filter(
+		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input), ...asyncKeyComputedGraphNodeIds(input)].filter(
 			(id) => !moduleConstants.has(id),
 		),
 	);
@@ -101,7 +101,9 @@ export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): Readonly
  */
 export function servedIfDurableGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const required = new Set(requiredResumeReads(input));
-	return new Set(keyedCollectionGraphNodeIds(input).filter((id) => !required.has(id)));
+	return new Set(
+		[...keyedCollectionGraphNodeIds(input), ...asyncKeyComputedGraphNodeIds(input)].filter((id) => !required.has(id)),
+	);
 }
 
 /**
@@ -173,6 +175,22 @@ function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<stri
 		// A lifted collection's derive can read a constant prop no browser graph holds.
 		...keyedCollectionGraphNodeIds(input).filter((id) =>
 			id.startsWith(TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX),
+		),
+	];
+}
+
+// The sync computeds a served async value's key reads directly: served when durable, the browser knows that key, so an equal re-derive asks nothing again.
+function asyncKeyComputedGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	const computed = new Map(input.protocolState.computed.map((record) => [record.graphNodeId, record]));
+	return [
+		...new Set(
+			input.protocolState.computed.flatMap((record) =>
+				record.async
+					? (record.dependencies ?? []).flatMap(({ graphNodeId }) =>
+							computed.get(graphNodeId)?.async === false ? [graphNodeId] : [],
+						)
+					: [],
+			),
 		),
 	];
 }
