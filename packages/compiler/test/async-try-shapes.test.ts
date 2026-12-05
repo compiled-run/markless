@@ -39,12 +39,19 @@ test.each([
 		'<ul>@for (const row of report.rows; key row.id) { <li>{row.id}</li> }</ul>',
 		'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	],
+	// TSRX 0.13 rejects an arm that does not follow its @try, so the parser names these two.
 	[
 		'@pending after @catch',
 		'@try { <p>{report.total}</p> } @catch { <p>x</p> } @pending { <p>y</p> }',
+		'@tsrx/yuku reported: TSRX1012: `@pending` must come right after an `@try` block. To write it as text, write `&#64;pending`.',
+	],
+	['@catch after an element', '<p>x</p> @catch { <p>y</p> }', '@tsrx/yuku reported: TSRX1012: `@catch` must come right after an `@try` or `@pending` block. To write it as text, write `&#64;catch`.'],
+	[
+		'an escaped @pending after @catch',
+		'@try { <p>{report.total}</p> } @catch { <p>x</p> } &#64;pending { <p>y</p> }',
 		'MARKLESS_ASYNC_ARM_ORDER',
 	],
-	['@catch after an element', '<p>x</p> @catch { <p>y</p> }', 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'],
+	['an escaped @catch after an element', '<p>x</p> &#64;catch { <p>y</p> }', 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'],
 	[
 		'a keyed row of two nodes that holds an @if',
 		'@try { <ul>@for (const row of report.rows; key row.id) { <>@if (row.id) { <li>a</li> } @else { <li>c</li> }<li>b</li></> }</ul> } @pending { <p>…</p> }',

@@ -1,4 +1,5 @@
-import { Analyzer, type Binding, type Module } from '@tsrx/yuku';
+import { core } from '@tsrx/yuku';
+import { Project, type Binding, type SourceFile } from 'yuku';
 import { compileTsrxForTypeService } from '../../../compiler/src/type-service.ts';
 
 export type AstNode = {
@@ -15,9 +16,9 @@ export type YukuComment = {
 	end: number;
 };
 
-export type YukuModule = Module;
+export type YukuModule = SourceFile;
 export type YukuSymbol = Binding;
-export type YukuAnalyzer = Analyzer;
+export type YukuAnalyzer = Project;
 
 const joinModulePath = (importerPath: string, specifier: string): string => {
 	const base = importerPath.slice(0, importerPath.lastIndexOf('/'));
@@ -49,7 +50,8 @@ export function analyzeSources(sources: ReadonlyMap<string, string>): YukuAnalyz
 		prepared.set(path, { source, lang: 'ts' });
 	}
 
-	const analyzer = new Analyzer({
+	const analyzer = new Project({
+		core,
 		resolve(specifier, importerPath) {
 			if (!specifier.startsWith('.')) return null;
 			const resolved = joinModulePath(importerPath, specifier);
@@ -57,8 +59,7 @@ export function analyzeSources(sources: ReadonlyMap<string, string>): YukuAnalyz
 			return prepared.has(resolved) ? resolved : null;
 		},
 	});
-	for (const [path, file] of prepared) analyzer.setFile(path, file.source, { lang: file.lang });
-	analyzer.link();
+	for (const [path, file] of prepared) analyzer.set(path, file.source, { lang: file.lang });
 
 	return analyzer;
 }

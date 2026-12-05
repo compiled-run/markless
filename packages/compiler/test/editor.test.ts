@@ -216,7 +216,7 @@ test('returns recoverable usage errors and throws unusable files as fatal errors
 	expect(recoverable.code).toContain('return <span>{repeated}</span>');
 	expect(recoverable.errors).toEqual([
 		expect.objectContaining({
-			message: expect.stringContaining("Identifier 'repeated' has already been declared"),
+			message: expect.stringContaining("Cannot redeclare block-scoped variable 'repeated'"),
 			type: 'usage',
 			pos: recoverableSource.indexOf('repeated', recoverableSource.indexOf('repeated') + 1),
 		}),
@@ -274,8 +274,17 @@ test('a bare @ construct keeps the rest of the file compiled and mapped', () => 
 	});
 });
 
-// `<style>` content is parsed as structured CSS, so a mid-typing rule throws even though
-// the rest of the file is intact - the style text has to be recovered, not the whole file.
+// `<style>` content is parsed as structured CSS, so a mid-typing rule is a parse error even though
+// the rest of the file is intact - the error is shown at the CSS and the file keeps compiling.
+function expectCssUsageError(result: { errors: ReadonlyArray<unknown> }, styleStart: number, styleEnd: number) {
+	expect(result.errors).toEqual([
+		expect.objectContaining({ message: expect.stringMatching(/^TSRX3013: /), type: 'usage' }),
+	]);
+	const { pos } = result.errors[0] as { pos: number };
+	expect(pos).toBeGreaterThanOrEqual(styleStart);
+	expect(pos).toBeLessThanOrEqual(styleEnd);
+}
+
 test('a half-typed CSS selector keeps the file compiling with its authored style text', () => {
 	const source = `export default function Card() @{
 	let hits = 1;
@@ -298,6 +307,7 @@ test('a half-typed CSS selector keeps the file compiling with its authored style
 	);
 	expect(result.cssMappings[0]?.sourceOffsets).toEqual([styleStart]);
 	expect(result.cssMappings[0]?.lengths).toEqual([styleEnd - styleStart]);
+	expectCssUsageError(result, styleStart, styleEnd);
 	expect(
 		exactMappingAt(result, source, source.indexOf('hits'), 'hits'.length)?.data,
 	).toMatchObject(expectedFeatureData);
@@ -325,6 +335,7 @@ test('an unclosed CSS rule keeps the file compiling with its authored style text
 	);
 	expect(result.cssMappings[0]?.sourceOffsets).toEqual([styleStart]);
 	expect(result.cssMappings[0]?.lengths).toEqual([styleEnd - styleStart]);
+	expectCssUsageError(result, styleStart, styleEnd);
 	expect(
 		exactMappingAt(result, source, source.indexOf('label'), 'label'.length)?.data,
 	).toMatchObject(expectedFeatureData);
@@ -369,6 +380,7 @@ test('a half-typed CSS declaration beside sibling markup keeps both usable', () 
 	expect(result.cssMappings[0]?.data.customData.content).toBe(source.slice(styleStart, styleEnd));
 	expect(result.cssMappings[0]?.sourceOffsets).toEqual([styleStart]);
 	expect(result.cssMappings[0]?.lengths).toEqual([styleEnd - styleStart]);
+	expectCssUsageError(result, styleStart, styleEnd);
 	expect(
 		exactMappingAt(result, source, source.indexOf('section'), 'section'.length)?.data,
 	).toMatchObject(expectedFeatureData);

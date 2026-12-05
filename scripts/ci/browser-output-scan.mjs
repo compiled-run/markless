@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze, BindingFlags } from 'yuku/analyzer';
+import { BindingFlags, parse } from 'yuku';
 
 const builtins = new Set(builtinModules);
 const NODE_GLOBALS = new Set(['process', 'Buffer', 'global', '__dirname', '__filename', 'require']);
@@ -82,8 +82,11 @@ function* testOperands(test) {
 // The use sits in a branch that runs only after `typeof <name>` was tested, inline or held in a never-reassigned variable.
 function isGuarded(module, reference) {
 	const node = reference.node;
-	const typeofTests = module.unresolvedReferences.filter(
-		(other) => other.name === reference.name && isTypeofOperand(module, other.node),
+	const typeofTests = module.references.filter(
+		(other) =>
+			other.binding === null &&
+			other.name === reference.name &&
+			isTypeofOperand(module, other.node),
 	);
 	const hasTypeof = (outer) => typeofTests.some((other) => within(outer, other.node));
 	const isTypeofFlag = (identifier) => {
@@ -112,7 +115,7 @@ export function scanBrowserFile(code) {
 	const findings = [];
 	if (REQUIRE_STAND_IN.test(code))
 		findings.push('keeps a require() the bundler could not resolve, which throws in a browser');
-	const module = analyze(code, { lang: 'js', sourceType: 'module' });
+	const module = parse(code, { lang: 'js', sourceType: 'module', analyze: true });
 	if (module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) {
 		findings.push(`does not parse as a JavaScript module: ${module.diagnostics[0].message}`);
 		return findings;
@@ -123,7 +126,8 @@ export function scanBrowserFile(code) {
 	];
 	for (const specifier of new Set(specifiers))
 		if (isNodeBuiltin(specifier)) findings.push(`imports "${specifier}", a Node built-in module`);
-	for (const reference of module.unresolvedReferences) {
+	for (const reference of module.references) {
+		if (reference.binding !== null) continue;
 		if (!NODE_GLOBALS.has(reference.name)) continue;
 		if (isTypeofOperand(module, reference.node) || isGuarded(module, reference)) continue;
 		findings.push(

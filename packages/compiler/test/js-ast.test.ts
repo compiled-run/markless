@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { analyze } from '@tsrx/yuku';
+import { parse } from '@tsrx/yuku';
 import { isEventAttribute, normalizeEventName } from '../src/ast/events.ts';
 import {
 	parseModule,
@@ -92,7 +92,7 @@ test('classifies recoverable duplicate bindings as usage diagnostics', () => {
 	expect(program.type).toBe('Program');
 	expect(errors).toEqual([
 		expect.objectContaining({
-			message: expect.stringContaining("Identifier 'repeated' has already been declared"),
+			message: expect.stringContaining("Cannot redeclare block-scoped variable 'repeated'"),
 			type: 'usage',
 			pos: secondBinding,
 		}),
@@ -176,7 +176,7 @@ test('resolves TSRX identifiers to their bindings, with the node and span of eac
 		'',
 	].join('\n');
 
-	const module = analyze(source);
+	const module = parse(source, { analyze: true });
 
 	expect(module.bindings.map((binding) => binding.name)).toEqual(
 		expect.arrayContaining(['state', 'Counter', 'total', 'bump']),
@@ -223,7 +223,7 @@ test('analyzes a module whose names and shape differ from the counter fixture', 
 		'',
 	].join('\n');
 
-	const module = analyze(source);
+	const module = parse(source, { analyze: true });
 	expect(module.bindings.map((binding) => binding.name)).toEqual(
 		expect.arrayContaining(['computed', 'state', 'Panel', 'label', 'upper', 'event']),
 	);

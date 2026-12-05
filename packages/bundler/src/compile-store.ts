@@ -212,7 +212,7 @@ export function compilerFingerprint(): string {
 	const fromCompiler = createRequire(join(compiler, 'package.json'));
 	const serializer = packageDirectory(fromCompiler, '@markless/serializer');
 	for (const directory of [compiler, serializer]) hashPackage(hash, directory);
-	for (const name of ['@tsrx/yuku', 'yuku-css']) {
+	for (const name of ['@tsrx/yuku', 'yuku', 'yuku-css']) {
 		try {
 			hash.update(readFileSync(join(packageDirectory(fromCompiler, name), 'package.json')));
 		} catch {

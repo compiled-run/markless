@@ -1,4 +1,5 @@
-import { analyze, type Module, type Reference } from '@tsrx/yuku';
+import type { Reference } from 'yuku';
+import { analyzeModule, unresolvedReferences, type AnalyzedModule } from '../../js-ast.ts';
 
 type FragmentKind = 'expression' | 'declaration';
 type Dependencies = {
@@ -16,10 +17,10 @@ export function createResidueDependencyReader() {
 		if (cached) return cached;
 		let result: Dependencies;
 		try {
-			const module = analyze(kind === 'expression' ? `(${source});` : source, {
+			const module = analyzeModule(kind === 'expression' ? `(${source});` : source, {
 				path: 'markless-residue.ts',
 			});
-			const references = module.unresolvedReferences.filter(
+			const references = unresolvedReferences(module).filter(
 				(reference) => !reference.inTypePosition,
 			);
 			result = {
@@ -38,7 +39,7 @@ export function createResidueDependencyReader() {
 }
 
 function memberReadsOf(
-	module: Module,
+	module: AnalyzedModule,
 	references: ReadonlyArray<Reference>,
 ): ReadonlyMap<string, ReadonlySet<string> | null> {
 	const reads = new Map<string, Set<string> | null>();

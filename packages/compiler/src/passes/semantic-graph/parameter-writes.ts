@@ -593,8 +593,9 @@ function usesArguments(fn: AnyNode, module: ModuleSemantics): boolean {
 	if (fn.type === 'ArrowFunctionExpression') return false;
 	const start = fn.start as number;
 	const end = fn.end as number;
-	return module.unresolvedReferences.some(
+	return module.references.some(
 		(reference) =>
+			reference.binding === null &&
 			reference.name === 'arguments' &&
 			reference.node.start >= start &&
 			reference.node.end <= end,

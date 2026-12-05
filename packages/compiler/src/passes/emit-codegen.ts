@@ -25,18 +25,54 @@
  * `preserveParens: false` removes `ParenthesizedExpression` nodes and the
  * printer still derives correct parentheses; comments survive only when
  * `attachComments` is on at parse *and* `comments` is on at print; a source map
- * is emitted only when `sourceMap` carries a `source`; and the printer refuses
- * TSRX node types with `unsupported ESTree node type: JSXCodeBlock` on both the
- * normal and `strip: true` paths.
+ * is printed only from a file, which carries the source; and types are erased
+ * by `type-erase.ts` before every print.
  */
-import { generate } from '@tsrx/yuku';
+import { core, print } from '@tsrx/yuku';
+import { parse as parseWithCore, type Node, type PrintOptions, type SourceFile } from 'yuku';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
 import { parseModule, type MarklessCompileError, type Program } from '../js-ast.ts';
+import { createSourceMemo } from './semantic-graph/shared-ast.ts';
+import { eraseTypes, type TypeEraseDiagnostic } from './type-erase.ts';
 
-// Emitters build plain node objects the printer's node union cannot see, so the one cast to it is taken here.
-type CodegenProgram = Parameters<typeof generate>[0];
-type GenerateOptions = NonNullable<Parameters<typeof generate>[1]>;
-type SourceMap = NonNullable<ReturnType<typeof generate>['map']>;
+type SourceMap = NonNullable<ReturnType<typeof print>['map']>;
+
+export type JavaScriptPrintResult = {
+	readonly code: string;
+	readonly map: SourceMap | null;
+	/** The erasure's refusals, then the printer's own. */
+	readonly diagnostics: readonly TypeEraseDiagnostic[];
+};
+
+/** Prints a tree as JavaScript: a copy with its types erased goes to the printer, and the tree is not modified. */
+export function printJavaScript(
+	node: unknown,
+	options: Omit<PrintOptions, 'core' | 'sourceMap'>,
+): JavaScriptPrintResult {
+	const erased = eraseTypes(node as Node);
+	const result = print(erased.node, options);
+	return { code: result.code, map: null, diagnostics: [...erased.diagnostics, ...result.diagnostics] };
+}
+
+// The printer maps a tree back through the file it prints, so a module's source map comes from a file holding the authored source.
+const sourceFiles = createSourceMemo<SourceFile>(16);
+
+function printJavaScriptFile(
+	node: unknown,
+	source: string,
+	sourceFileName: string,
+	options: PrintOptions,
+): JavaScriptPrintResult {
+	const erased = eraseTypes(node as Node);
+	const file = sourceFiles(sourceFileName, source, () =>
+		parseWithCore(source, { path: sourceFileName, lang: 'tsx', core }),
+	);
+	const program = file.program as unknown as Record<string, unknown>;
+	for (const key of Object.keys(program)) delete program[key];
+	Object.assign(program, erased.node);
+	const result = print(file, options);
+	return { code: result.code, map: result.map, diagnostics: [...erased.diagnostics, ...result.diagnostics] };
+}
 
 /** A node under construction. Emitters build these; the printer consumes them. */
 export type EmissionNode = {
@@ -88,7 +124,8 @@ export const EMISSION_PARSE_OPTIONS = Object.freeze({
 } as const);
 
 /**
- * Print options for every emitted module.
+ * Print options for every emitted module. Types are not a print option: every
+ * print erases them first (`printJavaScript`).
  *
  * - `format: 'pretty'` — emitted modules are read by humans in diffs and by
  *   source-map consumers; `compact` collapses the whole module onto one line.
@@ -98,13 +135,8 @@ export const EMISSION_PARSE_OPTIONS = Object.freeze({
  *   authored source keeps its authored quote, matching what splicing did; a
  *   synthesized literal has no `raw` and prints double-quoted, matching what
  *   `JSON.stringify` produced for graph ids and paths.
- * - `comments: 'all'` — the printer's default is `'some'`, which drops line
- *   comments. Emission must not silently delete an authored comment.
- * - `strip: true` — an emitted module is named `.js` and is loaded as
- *   JavaScript, so authored `as`/annotations printed back out are a syntax
- *   error in any consumer that does not transpile. Stripping keeps the file
- *   honest to its extension; a construct with no JavaScript equivalent is
- *   reported in `errors` below rather than elided silently.
+ * - `comments: 'all'` — `'some'` drops line comments, and emission must not
+ *   silently delete an authored comment.
  * - `minify: false` — stated so an upstream default change cannot minify
  *   emitted modules without this line changing.
  */
@@ -113,9 +145,8 @@ export const EMISSION_PRINT_OPTIONS = Object.freeze({
 	indent: 2,
 	quotes: 'preserve',
 	comments: 'all',
-	strip: true,
 	minify: false,
-} as const) satisfies GenerateOptions;
+} as const) satisfies PrintOptions;
 
 /**
  * The TSRX-exclusive node types, as `specs/framework/14-...` enumerates them
@@ -218,10 +249,7 @@ export type EmittedModule = {
 export type EmissionPrintInput = {
 	/** The tree to print. */
 	readonly program: Program | EmissionNode;
-	/**
-	 * The authored source the tree came from. Required: the printer returns a
-	 * null map when `sourceMap` is passed without a `source`.
-	 */
+	/** The authored source the tree came from; the source map is printed through a file holding it. */
 	readonly source: string;
 	/** The name of the emitted module, embedded as the map's `file`. */
 	readonly outputFileName: string;
@@ -235,19 +263,14 @@ export type EmissionPrintInput = {
 export function printEmittedModule(input: EmissionPrintInput): EmittedModule {
 	assertTsrxFreeForEmission(input.program, input.site);
 
-	const options: GenerateOptions = {
+	const options: PrintOptions = {
 		...EMISSION_PRINT_OPTIONS,
-		sourceMap: {
-			source: input.source,
-			file: input.outputFileName,
-			sourceFileName: input.site.sourceFileName,
-			sourcesContent: input.source,
-		},
+		sourceMap: { file: input.outputFileName, sourcesContent: true },
 	};
 
 	let result;
 	try {
-		result = generate(input.program as unknown as CodegenProgram, options);
+		result = printJavaScriptFile(input.program, input.source, input.site.sourceFileName, options);
 	} catch (error) {
 		throw new EmissionDiagnosticError(
 			emissionDiagnostic(EMISSION_CODEGEN_FAILED_CODE, input.site, {
@@ -323,7 +346,7 @@ export function printEmissionExpression(node: EmissionNode): string {
 			},
 		],
 	};
-	const result = generate(program as unknown as CodegenProgram, EMISSION_PRINT_OPTIONS);
+	const result = printJavaScript(program, EMISSION_PRINT_OPTIONS);
 	if (result.diagnostics.length > 0) {
 		throw new Error(
 			`emission: printing an expression reported ${result.diagnostics.length} problem(s): ${result.diagnostics.map((diagnostic) => diagnostic.message).join('; ')}`,
