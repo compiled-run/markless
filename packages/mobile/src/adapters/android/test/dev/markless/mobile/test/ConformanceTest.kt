@@ -529,6 +529,12 @@ private fun productArithmetic(fixtures: File) {
 	}
 	check("each combination's entry, plan entries, names and transitions are the stored tables'", wrong == null) { "combination $wrong" }
 	check("the initial combination is the stored initial", map[got.initial] == tables.initial) { "${got.initial}" }
+	val startWrong = got.next.indices.firstOrNull { n ->
+		val values = got.values(n)
+		got.combinationAt?.invoke(got.states.map { st -> st.domain.indexOfFirst { Js.strictEquals(it, values.getValue(st.key)) } }.toIntArray()) != n
+	}
+	check("a page starting at each combination's values starts in that combination", startWrong == null) { "combination $startWrong" }
+	check("a product stored as tables is searched, not computed", tables.combinationAt == null) { "" }
 	val broken = File(fixtures, "state-groups-arithmetic.native-style.json").readText().replaceFirst("\"entries\":[", "\"entries\":[99,")
 	val refused = runCatching { StyleExport.decode(broken.toByteArray()) }.exceptionOrNull()?.message
 	check("refuses a table lookup of the wrong size", refused?.contains("entries for its states'") == true) { "error was: $refused" }

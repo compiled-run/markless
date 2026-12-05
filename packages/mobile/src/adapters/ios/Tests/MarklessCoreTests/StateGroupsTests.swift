@@ -268,7 +268,11 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 		#expect(got.planNames[n] == tables.planNames[a], "combination \(n)")
 		#expect(try got.groupedPlan?.plan(ofEntry: n) == tables.groupedPlan?.plan(ofEntry: a), "combination \(n)")
 		#expect(got.next[n].map { $0.map { map[$0] } } == tables.next[a], "combination \(n)")
+		let values = got.values(of: n)
+		let positions = got.states.compactMap { state in state.domain.firstIndex { $0.strictlyEquals(values[state.key]!) } }
+		#expect(got.next.combination(at: positions) == n, "a page starting at combination \(n)'s values")
 	}
+	#expect(tables.next.combination(at: tables.states.map { _ in 0 }) == nil)
 	var text = String(decoding: try fixture("state-groups-arithmetic.native-style"), as: UTF8.self)
 	text = text.replacingOccurrences(of: "\"entries\":[", with: "\"entries\":[99,")
 	#expect(throws: PayloadError.self) { try StyleExport.decode(Data(text.utf8)) }

@@ -370,6 +370,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 	val groupedValues: ((Int) -> Map<String, JsValue>)? = null,
 	/** Only for a factored page: the combination an entry belongs to, by arithmetic. */
 	val groupedAssignment: ((Int) -> Int)? = null,
+	/** Only for a factored page whose product the build wrote as arithmetic: the combination whose state s takes the value at position `[s]` of its domain. */
+	val combinationAt: ((IntArray) -> Int)? = null,
 	/** After [laidOut]: Dragon's answers by layout key, which a later layout at the same inputs reuses. */
 	val laidAnswers: Map<String, String> = emptyMap(),
 	/** After [laidOut]: the entries Dragon did not lay out that lay out as an entry it did, each made from that answer when read. */
@@ -431,6 +433,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			return states.withIndex().all { (s, st) -> values[st.key]?.let { Js.strictEquals(it, wanted[s]) } == true }
 		}
 		if (matches(initial)) return initial
+		val positions = states.mapIndexed { s, st -> st.domain.indexOfFirst { Js.strictEquals(it, wanted[s]) } }
+		if (positions.all { it >= 0 }) combinationAt?.let { return it(positions.toIntArray()) }
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
 		return next.indices.firstOrNull(::matches) ?: throw MarklessDecodeError("no style assignment matches the values ${states.map { it.key }.zip(wanted)}")
 	}
@@ -1167,8 +1171,9 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			}
 			val tuples: List<List<Int>>
 			val next: List<List<List<Int>>>
+			var arithmetic: ProductArithmetic? = null
 			if (product["tables"] != null) {
-				val arithmetic = ProductArithmetic.read(product.getValue("tables"), states.map { it.domain.size }, entries.map { it.size }, at)
+				arithmetic = ProductArithmetic.read(product.getValue("tables"), states.map { it.domain.size }, entries.map { it.size }, at)
 				tuples = arithmetic.tuples
 				next = arithmetic.next
 			} else {
@@ -1266,7 +1271,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val animGroups = anim?.let { Json.Obj(LinkedHashMap(planJson)).text() to product.field("assignments", at).text() }
 			return StyleExport(dpr, width, height, states, initial, assignments, next, t["bands"]?.let { bands(it, "$target.bands") }, undecided,
 				plan = LayoutPlan(Json.Obj(planFields).text(), planEntries, parts, planOwned, boxOwner, sameLayout(t, planEntries.size, target)), planRepeats = planRepeats(t, target), anim = anim, animGroups = animGroups, planNames = planNames, interaction = interaction, inlineBoxes = inline,
-				groupedValues = { entry -> valuesOf(combinationOf(entry)) }, groupedAssignment = ::combinationOf)
+				groupedValues = { entry -> valuesOf(combinationOf(entry)) }, groupedAssignment = ::combinationOf, combinationAt = arithmetic?.let { it::combination })
 		}
 
 		private fun bands(v: Json, what: String): Bands {

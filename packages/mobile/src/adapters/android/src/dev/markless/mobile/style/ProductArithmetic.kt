@@ -19,6 +19,9 @@ class ProductArithmetic private constructor(private val radix: IntArray, private
 
 	private fun digit(a: Int, s: Int) = a / stride[s] % radix[s]
 
+	/** The combination whose state s takes the value at [positions]`[s]` of its domain. */
+	fun combination(positions: IntArray): Int = positions.indices.sumOf { s -> positions[s] * stride[s] }
+
 	/** Each combination's entry of every table. */
 	val tuples: List<List<Int>> = object : AbstractList<List<Int>>() {
 		override val size get() = count
