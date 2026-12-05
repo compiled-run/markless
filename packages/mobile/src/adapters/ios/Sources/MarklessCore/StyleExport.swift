@@ -1874,23 +1874,45 @@ public struct StyleExport: Sendable {
 		// the answer its key has if any: the assignments one change reaches are too many to key at every layout.)
 		// A state has its assignment's key when it has the same layout class (so the same tree, texts and boxes) and each of its
 		// rows is laid out from a plan entry of the same class at the same place in the line; read without building the line.
+		/// An assignment's shown rows, each with the plan entry it is laid out from, and the assignment's classes with them.
+		struct RowsLaid {
+			let rows: [(repeat: PlanRepeat, row: LaidOutRow)]
+			let entries: [Int]
+			let classes: [Int]
+		}
+		// Read once per assignment for all its states (about 200 on a factored page), not once per state; nil when unreadable.
+		var rowsLaid: [Int: RowsLaid?] = [:]
+		func rowsLaidOf(_ a: Int, _ groupedPlan: GroupedPlan, _ rows: (Int) throws -> [String: [LaidOutRow]]) -> RowsLaid? {
+			if let known = rowsLaid[a] { return known }
+			let made: RowsLaid? = {
+				guard let shown = try? rows(a) else { return nil }
+				let names = a < planNames.count ? planNames[a] : [:]
+				var listed: [(repeat: PlanRepeat, row: LaidOutRow)] = [], entries: [Int] = [], aRows: [Int] = []
+				for r in planRepeats {
+					let parentId = names[r.parent] ?? r.parent
+					guard r.parent == "body" || assignments[a].nodes.first(where: { $0.id == parentId })?.frame != nil else { continue }
+					for row in shown[r.id] ?? [] {
+						guard let atA = try? groupedPlan.rowEntry(entry: a, combination: a, row: row.assignment, template: r.template, rows: &aRows) else { return nil }
+						listed.append((r, row))
+						entries.append(atA)
+					}
+				}
+				return RowsLaid(rows: listed, entries: entries, classes: (groupedPlan.parts(a) + aRows).map(sameLayout))
+			}()
+			rowsLaid[a] = .some(made)
+			return made
+		}
 		func keyedAs(_ c: Int, _ a: Int) -> Bool {
 			guard layoutClass(of: c) == layoutClass(of: a) else { return false }
 			// An ungrouped page names each row's plan entry, which for a row of `a` is `c`'s, of the same class.
 			guard let groupedPlan, !planRepeats.isEmpty, let rows else { return true }
-			guard let shown = try? rows(a) else { return false }
-			let names = a < planNames.count ? planNames[a] : [:]
-			var cRows: [Int] = [], aRows: [Int] = []
-			for r in planRepeats {
-				let parentId = names[r.parent] ?? r.parent
-				guard r.parent == "body" || assignments[a].nodes.first(where: { $0.id == parentId })?.frame != nil else { continue }
-				for row in shown[r.id] ?? [] {
-					guard let atC = try? groupedPlan.rowEntry(entry: c, combination: a, row: row.assignment == a ? c : row.assignment, template: r.template, rows: &cRows),
-						let atA = try? groupedPlan.rowEntry(entry: a, combination: a, row: row.assignment, template: r.template, rows: &aRows), atC == atA
-					else { return false }
-				}
+			guard let laid = rowsLaidOf(a, groupedPlan, rows) else { return false }
+			var cRows: [Int] = []
+			for (i, at) in laid.rows.enumerated() {
+				guard let atC = try? groupedPlan.rowEntry(entry: c, combination: a, row: at.row.assignment == a ? c : at.row.assignment, template: at.repeat.template, rows: &cRows), atC == laid.entries[i]
+				else { return false }
 			}
-			return (groupedPlan.parts(c) + cRows).map(sameLayout) == (groupedPlan.parts(a) + aRows).map(sameLayout)
+			return (groupedPlan.parts(c) + cRows).map(sameLayout) == laid.classes
 		}
 		let earlier = previous?.laidAlike ?? []
 		var alike: [Int: LaidAnswer] = [:]
