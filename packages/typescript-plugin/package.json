@@ -87,6 +87,7 @@
 		"typescript": "catalog:"
 	},
 	"devDependencies": {
+		"@tsrx/language-server": "0.6.3",
 		"html-element-attributes": "3.5.0",
 		"svg-element-attributes": "2.2.0"
 	}
