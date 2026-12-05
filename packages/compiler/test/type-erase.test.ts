@@ -72,6 +72,14 @@ test('authored parentheses around a cast stay when the tree keeps parentheses', 
 	);
 });
 
+test('a tree whose root is itself a cast or a type-only declaration erases instead of throwing', () => {
+	const program = parseTsrx('value as number;\ntype A = 1;\ncount!;', { path: 'module.ts' }).program;
+	const [cast, alias, nonNull] = program.body as unknown as Array<{ expression?: unknown }>;
+	expect(printJavaScript(cast!.expression, EMISSION_PRINT_OPTIONS).code).toBe('value');
+	expect(printJavaScript(nonNull!.expression, EMISSION_PRINT_OPTIONS).code).toBe('count');
+	expect(printJavaScript(alias, EMISSION_PRINT_OPTIONS)).toMatchObject({ code: '', diagnostics: [] });
+});
+
 test('erasure copies the tree and leaves the input as parsed', () => {
 	const file = parseTsrx('const a: number = x as number;', { path: 'module.ts' });
 	const before = JSON.stringify(file.program);
