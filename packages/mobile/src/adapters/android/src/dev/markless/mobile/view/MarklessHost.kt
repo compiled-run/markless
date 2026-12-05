@@ -786,8 +786,19 @@ class MarklessHost(
 	/** The entry [l] shows: the state `rt-interaction` selects over the steps in its assignment's level, or the assignment. */
 	private fun reselect(l: Layout) {
 		pickShown(l)
-		// A state that shows an entry not yet laid out at this size lays it out first.
-		if (l === page && !layingOut) laidOutFor?.let { (w, h) -> layOutAt(w, h) }
+		// A state that shows an entry not yet laid out at this size lays it out first; within a run of state entries, after the run.
+		if (l === page && !layingOut && !statesRunning) laidOutFor?.let { (w, h) -> layOutAt(w, h) }
+	}
+
+	/** Whether a journal is applying a run of state entries (apply): the page's layout and repaint wait for its end. */
+	private var statesRunning = false
+
+	/** The end of a run of state entries: the page is laid out at its last assignment and repainted, once. */
+	private fun endStates() {
+		if (!statesRunning) return
+		statesRunning = false
+		page?.let { reselect(it) }
+		repaint()
 	}
 
 	/** A touch, a focus or a rest moved [l] to another entry: a sheet's is laid out if it has not been (a journal's, once it is applied). */
@@ -875,6 +886,7 @@ class MarklessHost(
 		dismissMessage()
 		var slotMoved = false
 		for (entry in journal) {
+			if (entry !is JournalEntry.State && entry !is JournalEntry.Slot) endStates()
 			when (entry) {
 				is JournalEntry.Text -> if (flow != null) {
 					if (entry.node !in heldTexts) throw MarklessHostError("journal names text \"${entry.node}\", which is not shown")
@@ -890,9 +902,10 @@ class MarklessHost(
 					if (field.text.toString() != entry.value) { field.setAppText(entry.value); field.setSelection(entry.value.length) }
 				}
 				is JournalEntry.State -> if (page != null) {
+					// A run of state entries moves through assignments no frame shows: the page lays out and repaints once, at the last.
+					statesRunning = true
 					if (!page.advance(entry.node, entry.value)) throw MarklessHostError("style export has no state for cell \"${entry.node}\"")
 					for (s in sheetLayouts.values) for (l in s.layouts) l.advance(entry.node, entry.value)
-					repaint()
 				}
 				is JournalEntry.Slot -> {
 					val base = entry.slot.substringBefore('@')
@@ -945,6 +958,7 @@ class MarklessHost(
 			}
 			Log.i(TAG, "journal ${entry.toJson()}")
 		}
+		endStates()
 		// A page text that changes, or one an arm shows, may change its box: the layout compares the texts it last laid out with.
 		if (slotMoved || journal.any { (it is JournalEntry.Text || it is JournalEntry.Arm) && '@' !in it.node }) laidOutFor?.let { layOutAt(it.first, it.second) }
 		syncSheets()
