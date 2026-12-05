@@ -395,35 +395,45 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 /** A route of the index a phone reads at launch: its styles are in `file`, which the phone reads when it opens the route. */
 export type NativeAppStyleRouteFile = { readonly pattern: string; readonly file: string };
 
+/** A route's plan file (`plan`, the text) and the file Dragon's build reading of it goes to (`scan`). */
+export type NativeAppStylePlanScan = { readonly plan: string; readonly scan: string };
+
 /**
- * One phone's app style as the files it ships: the index (`index`), with the target's write lists and nodes and each route
- * naming its file, and each route's styles in its own file under `folder`, so a phone reads only the page it opens.
+ * One phone's app style as the files it ships (`files`): the index (`index`), with the target's write lists and nodes and each
+ * route naming its file, and each route's styles in its own file under `folder`, so a phone reads only the page it opens.
+ * `scans`: each plan file and the scan file its route names, which Dragon writes from the plan file's text.
  */
 export function nativeAppStyleFiles(
 	style: NativeAppStyle,
 	platform: string,
 	index: string,
 	folder: string,
-): Array<[string, Uint8Array]> {
+): { readonly files: Array<[string, Uint8Array]>; readonly scans: NativeAppStylePlanScan[] } {
 	const target = style.targets[platform] ?? fail(`the app style has no ${platform} target`);
 	const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 	const files = target.routes.map(
-		(route, k) => [`${folder}/${k}.json`, route, `${folder}/${k}.states.json`, `${folder}/${k}.plan.json`] as const,
+		(route, k) =>
+			[`${folder}/${k}.json`, route, `${folder}/${k}.states.json`, { plan: `${folder}/${k}.plan.json`, scan: `${folder}/${k}.plan.scan` }] as const,
 	);
 	const routes: NativeAppStyleRouteFile[] = files.map(([file, route]) => ({ pattern: route.pattern, file }));
-	return [
-		[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
-		...files.flatMap(([file, listed, statesFile, planFile]): Array<[string, Uint8Array]> => {
-			const route = productByArithmetic(withClippingEntries(listed, target));
-			const split = routeStatesApart(route, statesFile);
-			const planned = planApart(split?.route ?? route, planFile, platform);
-			return [
-				[file, encode(planned?.route ?? split?.route ?? route)],
-				...(split ? [[statesFile, split.states] as [string, Uint8Array]] : []),
-				...(planned ? [[planFile, planned.plan] as [string, Uint8Array]] : []),
-			];
-		}),
-	];
+	const scans: NativeAppStylePlanScan[] = [];
+	return {
+		files: [
+			[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
+			...files.flatMap(([file, listed, statesFile, planFiles]): Array<[string, Uint8Array]> => {
+				const route = productByArithmetic(withClippingEntries(listed, target));
+				const split = routeStatesApart(route, statesFile);
+				const planned = planApart(split?.route ?? route, planFiles, platform);
+				if (planned) scans.push(planFiles);
+				return [
+					[file, encode(planned?.route ?? split?.route ?? route)],
+					...(split ? [[statesFile, split.states] as [string, Uint8Array]] : []),
+					...(planned ? [[planFiles.plan, planned.plan] as [string, Uint8Array]] : []),
+				];
+			}),
+		],
+		scans,
+	};
 }
 
 type Product = {
@@ -599,16 +609,16 @@ export function distinctVariants(plan: DragonPlan): DragonPlan {
 
 /**
  * A route whose Dragon plan sits in its own file as the text Dragon's layout is sent once, so a phone reads it without parsing
- * it, each distinct layout variant written once. The route's `plan` keeps what the phone reads of it: `version`, `file`, the
+ * it, each distinct layout variant written once. The route's `plan` keeps what the phone reads of it: `version`, `file`, `scan`, the
  * byte range of the plan's entry list (`assignments`) and of each entry (`entries`, start and end), the inline boxes of each
  * variant's layout tree
  * (`inlineBoxes`, by `entryVariants`), and a factored page's groups' `first` and `owned`. A factored page's plan file holds its
- * groups as the phone sends them: each group's entries the one after the page's. A factored page with animator tables, which
- * read the plan as Dragon wrote it, keeps its plan inline.
+ * groups as the phone sends them: each group's entries the one after the page's. `scan` names the file holding Dragon's build
+ * reading of the plan file. A factored page with animator tables, which read the plan as Dragon wrote it, keeps its plan inline.
  */
 export function planApart(
 	route: NativeAppStyleRoute,
-	file: string,
+	{ plan: file, scan }: NativeAppStylePlanScan,
 	platform: string,
 ): { readonly route: NativeAppStyleRoute; readonly plan: Uint8Array } | undefined {
 	const written = (route as { readonly plan?: DragonPlan }).plan;
@@ -664,6 +674,7 @@ export function planApart(
 	const stub = {
 		version: plan.version,
 		file,
+		scan,
 		...(list === undefined ? {} : { assignments: list, entries }),
 		...inline,
 		...(factored ? { groups: (groups ?? []).map((g) => ({ first: g.first, owned: g.owned })) } : {}),

@@ -32,7 +32,7 @@ import {
 } from '../compile.ts';
 import type { DeviceAppConfig, DeviceManifest } from '../permissions.ts';
 import { pageScrollDiagnostics } from '../page-scroll.ts';
-import { dragonDir, dragonStyleExport } from '../style-export.ts';
+import { dragonDir, dragonPlanScans, dragonStyleExport } from '../style-export.ts';
 import type { NativeImage, NativeImageManifest } from '../images.ts';
 import { nativeStyleInput, nativeStyleInputAt, type NativeStyleInput } from '../style-input.ts';
 import { readProofExpected } from './expected.ts';
@@ -617,15 +617,10 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 						`${name}: a styled app whose views differ per phone has no single style export yet`,
 					);
 				const style = await appStyle(dir, name, build.styleInputs);
-				for (const phone of PROOF_PLATFORMS)
-					assets[phone].push(
-						...styleAssets(
-							nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER),
-							style.fonts,
-							name,
-							dir,
-						),
-					);
+				for (const phone of PROOF_PLATFORMS) {
+					const { files, scans } = nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
+					assets[phone].push(...styleAssets([...files, ...(await dragonPlanScans(files, scans))], style.fonts, name, dir));
+				}
 			}
 		}
 	} else if (existsSync(join(dir, HAND_MADE_PAYLOAD))) {
