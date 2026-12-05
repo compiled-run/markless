@@ -237,10 +237,16 @@ test("a factored page's route keeps each table, its states written once, and the
 		};
 		const tables = [[route, source] as const, ...route.groups.map((g, k) => [g, source.groups[k]!] as const)];
 		expect(tables).toHaveLength(4);
+		const levels = (table: unknown) => (table as { readonly interaction?: { readonly levels: ReadonlyArray<Record<string, unknown>> } }).interaction?.levels ?? [];
 		for (const [interned, original] of tables) {
 			expect(interned.assignments.map((a) => a.nodes.map(expand))).toEqual(original.assignments.map((a) => a.nodes));
 			expect((interned.interaction?.states ?? []).map((s) => s.nodes.map(expand))).toEqual((original.interaction?.states ?? []).map((s) => s.nodes));
+			// A level keeps what hosts read of it, its states and their plan entries; the product's pool carries the rest.
+			expect(levels(interned)).toEqual(
+				levels(original).map(({ states, planAssignments }) => ({ states, ...(planAssignments === undefined ? {} : { planAssignments }) })),
+			);
 		}
+		expect(tables.some(([, original]) => levels(original).some((level) => 'tables' in level))).toBe(true);
 	}
 });
 

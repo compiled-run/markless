@@ -170,6 +170,27 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	#expect(place.content == Frame(x: 30, y: 40, width: 60, height: 20))
 }
 
+@Test func aFactoredStateLaidOutFromAPlanEntryThePlanHasNotIsRefusedByName() throws {
+	var root = try JSONSerialization.jsonObject(with: try fixture("state-groups.native-style")) as! [String: Any]
+	var targets = root["targets"] as! [String: Any]
+	var ios = targets["ios"] as! [String: Any]
+	let entries = (((ios["plan"] as! [String: Any])["assignments"]) as! [Any]).count
+	var groups = ios["groups"] as! [[String: Any]]
+	var interaction = groups[0]["interaction"] as! [String: Any]
+	var levels = interaction["levels"] as! [[String: Any]]
+	// The last entry's last state: only combinations past the first reach it.
+	var plans = levels[levels.count - 1]["planAssignments"] as! [Int]
+	plans[plans.count - 1] = entries
+	levels[levels.count - 1]["planAssignments"] = plans
+	interaction["levels"] = levels
+	groups[0]["interaction"] = interaction
+	ios["groups"] = groups
+	targets["ios"] = ios
+	root["targets"] = targets
+	let error = #expect(throws: PayloadError.self) { try StyleExport.decode(try JSONSerialization.data(withJSONObject: root)) }
+	#expect(error?.reason == "table 1's entry 3 is laid out from a plan entry the plan does not have")
+}
+
 @Test func aFactoredEntryLaysOutFromEachTablesPlanEntry() throws {
 	let style = try StyleExport.decode(try fixture("state-groups.native-style"))
 	var lines: [String] = []

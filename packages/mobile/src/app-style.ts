@@ -145,6 +145,11 @@ type InternedTable = {
 	readonly [field: string]: Json;
 };
 
+/** A factored table's interaction level as hosts read it: its states and their plan entries; the product's pool carries the rest. */
+function factoredLevel(level: { readonly [field: string]: Json }): { readonly [field: string]: Json } {
+	return { states: level['states']!, ...(level['planAssignments'] === undefined ? {} : { planAssignments: level['planAssignments'] }) };
+}
+
 type InternedTarget = Omit<DragonTarget, 'backend' | 'viewport' | 'dpr' | 'assignments' | 'interaction' | 'groups'> & {
 	readonly assignments: ReadonlyArray<InternedAssignment>;
 	readonly interaction?: {
@@ -297,7 +302,7 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 				})),
 				...(pooled === undefined
 					? {}
-					: { interaction: { levels: pooled.levels, states: pooled.states.map(internedState), matches: pooled.matches } }),
+					: { interaction: { levels: pooled.levels.map(factoredLevel), states: pooled.states.map(internedState), matches: pooled.matches } }),
 			};
 		};
 		const interned = (target: DragonTarget, what: string): InternedTarget => {
