@@ -87,15 +87,16 @@ abstract class MarklessActivity : Activity() {
 		val pressedLong = ::host.isInitialized && host.touch(e)
 		if (e.actionMasked == MotionEvent.ACTION_DOWN && ::host.isInitialized) host.focusedField()?.let { window.blurFieldOutside(e, it) }
 		// After a long press the lift is not a tap, as in Chrome: the views see the gesture cancelled.
-		if (pressedLong && e.actionMasked == MotionEvent.ACTION_UP) {
+		val taken = if (pressedLong && e.actionMasked == MotionEvent.ACTION_UP) {
 			val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
 			try {
-				return super.dispatchTouchEvent(cancel)
+				super.dispatchTouchEvent(cancel)
 			} finally {
 				cancel.recycle()
 			}
-		}
-		return super.dispatchTouchEvent(e)
+		} else super.dispatchTouchEvent(e)
+		if (::host.isInitialized) host.touchDelivered(e)
+		return taken
 	}
 
 	abstract fun payloadBytes(): ByteArray

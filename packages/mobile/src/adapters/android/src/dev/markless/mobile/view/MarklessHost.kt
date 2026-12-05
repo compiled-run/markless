@@ -765,8 +765,21 @@ class MarklessHost(
 		}
 		val before = p.shown
 		reselectByUser(p)
-		// repaint lays the page out again, which takes the shown entry's page range (pageSize).
-		if (p.shown != before) repaint()
+		// repaint lays the page out again, which takes the shown entry's page range (pageSize). A lift's is painted by [touchDelivered].
+		if (p.shown != before && !lifted) repaint()
+	}
+
+	/**
+	 * After the views took [e] and posted the click a lift ends in: the lift's restyle is painted once that click has run, unless
+	 * the click painted it. As the web runs click before it renders, one frame shows both; painting first would ask for a frame
+	 * that Android runs before the posted click.
+	 */
+	fun touchDelivered(e: android.view.MotionEvent) {
+		if (e.actionMasked != android.view.MotionEvent.ACTION_UP && e.actionMasked != android.view.MotionEvent.ACTION_CANCEL) return
+		root.post {
+			val p = page ?: return@post
+			if (!released && p.shown != painted) repaint()
+		}
 	}
 
 	/** The payload node of the innermost shown view under the screen point, and the row copy it is in. */
@@ -1228,12 +1241,15 @@ class MarklessHost(
 		if (moved) repaint()
 	}
 
+	/** The page assignment the views were last placed for. */
+	private var painted: Int? = null
+
 	private fun repaint() {
+		painted = page?.shown
 		canvasColor?.let { onCanvas?.invoke(it) }
 		for (inst in built.values.sortedBy { order.getValue(it.node.id) }) place(inst, views.getValue(inst.id))
+		// The page's size and root frame follow the assignment; each box whose child frames changed asked for layout as it was placed.
 		root.requestLayout()
-		// A sheet's boxes live in its dialog, outside the page's root.
-		for (view in views.values) if (view is MarklessBox) view.requestLayout()
 		// The boxes are back where the layout put them: sticky ones move again for the page's scroll offset.
 		stickyRows = null
 		stick(stickyAt.first, stickyAt.second)
@@ -1656,7 +1672,7 @@ class MarklessHost(
 		val range = s.scrollRange ?: throw MarklessHostError("\"$id\" is a scroll container with no scroll range")
 		val bw = s.borderWidths ?: throw MarklessHostError("\"$id\" is a scroll container with no border widths")
 		val port = Rect(bw.left.roundToInt(), bw.top.roundToInt(), frame.width() - bw.right.roundToInt(), frame.height() - bw.bottom.roundToInt())
-		box.frames[chain.first()] = port
+		box.frame(chain.first(), port)
 		content.fixedSize = (port.width() + if (w.x) range.maxX.roundToInt() else 0) to (port.height() + if (w.y) range.maxY.roundToInt() else 0)
 	}
 
@@ -2050,7 +2066,7 @@ class MarklessHost(
 			val box = if (frameParent == null) pageBox else scrollers[frameParent]?.second ?: views.getValue(frameParent) as MarklessBox
 			if (box == null) singleRootFrame = rect else {
 				if (view.parent !== box) moveInto(view, box, lifted = stackParent != null)
-				box.frames[view] = rect
+				box.frame(view, rect)
 			}
 			if (view is MarklessBox) sizeScroller(inst.id, view, s, rect)
 		}
@@ -2093,9 +2109,8 @@ class MarklessHost(
 		}
 		val hx = Math.round(outline.hostX).toInt()
 		val hy = Math.round(outline.hostY).toInt()
-		host.frames[view] = Rect(ring.left - hx, ring.top - hy, ring.right - hx, ring.bottom - hy)
+		host.frame(view, Rect(ring.left - hx, ring.top - hy, ring.right - hx, ring.bottom - hy))
 		host.order(view, OUTLINE_ORDER + outline.order)
-		host.requestLayout()
 		// The ring reaches past its host: the host, then each box around it up to one that clips its overflow, lets its children draw outside them.
 		host.clipChildren = false
 		var at: MarklessBox = host
@@ -2534,7 +2549,7 @@ class MarklessHost(
 		val f = cancel.frame!!
 		val left = at.left + cx.roundToInt() - fx.roundToInt()
 		val top = at.top + cy.roundToInt() - fy.roundToInt()
-		box.frames[button] = Rect(left, top, left + (cx + f.width).roundToInt() - cx.roundToInt(), top + (cy + f.height).roundToInt() - cy.roundToInt())
+		box.frame(button, Rect(left, top, left + (cx + f.width).roundToInt() - cx.roundToInt(), top + (cy + f.height).roundToInt() - cy.roundToInt()))
 		box.order(button, OUTLINE_ORDER - 1)
 		view.clear = button
 	}
