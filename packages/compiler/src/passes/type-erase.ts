@@ -47,12 +47,13 @@ const TYPE_ONLY_MEMBERS = new Set([
 
 /** Erases the TypeScript syntax in a copy of `root`. */
 export function eraseTypes<T extends object>(root: T): ErasedTree<T> {
-	const copy = structuredClone(root);
+	// The walk cannot replace or remove its own root, so the copy sits in a holder whose slot it can.
+	const holder = { type: 'Program', sourceType: 'module', body: [structuredClone(root)] };
 	const diagnostics: TypeEraseDiagnostic[] = [];
 	const refuse = (node: Fields, message: string) => {
 		diagnostics.push({ message, start: node.start ?? 0, end: node.end ?? 0 });
 	};
-	walk(copy as unknown as Node, {
+	walk(holder as unknown as Node, {
 		enter(node, ctx) {
 			const fields = node as unknown as Fields;
 			if (EXPRESSION_WRAPPERS.has(fields.type)) {
@@ -102,7 +103,9 @@ export function eraseTypes<T extends object>(root: T): ErasedTree<T> {
 			clearTypeSyntax(fields);
 		},
 	});
-	return { node: copy, diagnostics };
+	// A root erased whole leaves the empty holder, which prints nothing.
+	const node = (holder.body.length === 1 ? holder.body[0] : holder) as T;
+	return { node, diagnostics };
 }
 
 function refusalOf(node: Fields): string | null {
