@@ -358,3 +358,35 @@ test("a route names the entries holding a box with a padding-box clip, counting 
 	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as { clipping: number[] };
 	expect(route.clipping).toEqual([2]);
 });
+
+test("a route's plan ships in its own file as the text Dragon is sent, each entry at its byte range, with each phone's inline boxes", () => {
+	const shelf = page('Shelf', 1);
+	const ios = shelf.targets.ios!;
+	const box = (kind: string, id: string, children: unknown[] = []) => ({ kind, id, children });
+	const plan = {
+		version: 'dragon.markless-plan/1',
+		variants: [{ root: box('block', 'h0', [box('inline', 'h1', [box('br', 'h2')])]) }, { root: box('block', 'h0') }],
+		assignments: [{ variant: 1, label: 'é' }, { variant: 0 }],
+	};
+	const planned = { ...shelf, targets: { ios: { ...ios, plan }, android: { ...ios, backend: 'android-views', plan } } };
+	const style = nativeAppStyle([{ pattern: '/', exported: planned as unknown as DragonStyleExport }]);
+	for (const [platform, inline] of [
+		['ios', ['h1']],
+		['android', ['h1', 'h2']],
+	] as const) {
+		const files = new Map(nativeAppStyleFiles(style, platform, 'app/style.json', 'app/styles'));
+		expect([...files.keys()]).toEqual(['app/style.json', 'app/styles/0.json', 'app/styles/0.plan.json']);
+		const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as {
+			plan: { version: string; file: string; assignments: [number, number]; entries: number[]; inlineBoxes: string[][]; entryVariants: number[] };
+		};
+		const bytes = files.get('app/styles/0.plan.json')!;
+		const text = (from: number, to: number) => new TextDecoder().decode(bytes.subarray(from, to));
+		expect(JSON.parse(text(0, bytes.length))).toEqual(plan);
+		expect(route.plan.version).toBe(plan.version);
+		expect(route.plan.file).toBe('app/styles/0.plan.json');
+		expect(text(...route.plan.assignments)).toBe(plan.assignments.map((entry) => JSON.stringify(entry)).join(','));
+		expect(plan.assignments.map((_, k) => JSON.parse(text(route.plan.entries[2 * k]!, route.plan.entries[2 * k + 1]!)))).toEqual(plan.assignments);
+		expect(route.plan.inlineBoxes).toEqual([inline, []]);
+		expect(route.plan.entryVariants).toEqual([1, 0]);
+	}
+});

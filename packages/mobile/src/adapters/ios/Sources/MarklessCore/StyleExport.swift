@@ -476,19 +476,105 @@ struct LaidAnswer: Sendable {
 	let sticky: [StickyRow]
 }
 
-/// A factored page's plan: the plan without its entries and groups, each plan entry as JSON text, the plan entries each entry
-/// is laid out from (the page's, then each group's), and each group's `owned` and `nodes` fields.
+/// A route's `plan` when the build wrote the plan in its own file (`file`): the plan as Dragon's layout is sent it whole, the
+/// byte range of its entry list and of each entry, each plan entry's inline boxes, and a factored page's groups' `first` and `owned`.
+struct PlanFile: Sendable {
+	let bytes: Data
+	let list: Range<Int>?
+	let entries: [Range<Int>]
+	let inline: [Set<String>]
+	let groups: [(first: Int, owned: [String])]
+
+	init(_ plan: Reader, read: (String) throws -> Data) throws {
+		let f = try plan.object(required: ["version", "file"], optional: ["assignments", "entries", "inlineBoxes", "entryVariants", "groups"])
+		let ints = { (key: String) throws -> [Int]? in
+			guard f.has(key) else { return nil }
+			return try f[key].array().map { n in
+				guard let v = Int(exactly: try n.number()) else { throw n.fail("is not a byte offset") }
+				return v
+			}
+		}
+		let read = try read(try f["file"].string())
+		bytes = read.startIndex == 0 ? read : Data(read)
+		let offsets = try ints("entries") ?? []
+		if let l = try ints("assignments") {
+			guard l.count == 2 else { throw try f["assignments"].fail("expected the entry list's start and end") }
+			let bounds = [l[0]] + offsets + [l[1]]
+			guard l[0] >= 0, l[1] <= bytes.count, offsets.count % 2 == 0, zip(bounds, bounds.dropFirst()).allSatisfy({ $0 <= $1 }) else {
+				throw plan.fail("the plan's entry ranges are not in order inside its file")
+			}
+			list = l[0]..<l[1]
+		} else {
+			guard offsets.isEmpty else { throw plan.fail("plan entries without the plan's entry list") }
+			list = nil
+		}
+		entries = stride(from: 0, to: offsets.count, by: 2).map { offsets[$0]..<offsets[$0 + 1] }
+		if f.has("inlineBoxes") {
+			let variants = try f["inlineBoxes"].array().map { Set(try $0.array().map { try $0.string() }) }
+			guard let of = try ints("entryVariants") else { throw try f["inlineBoxes"].fail("no entryVariants") }
+			guard of.count == entries.count else { throw try f["entryVariants"].fail("names \(of.count) plan entries; the plan has \(entries.count)") }
+			inline = try of.map { v in
+				guard variants.indices.contains(v) else { throw try f["entryVariants"].fail("names variant \(v); the plan has \(variants.count)") }
+				return variants[v]
+			}
+		} else {
+			inline = []
+		}
+		groups = f.has("groups") ? try f["groups"].array().map { g in
+			let o = try g.object(["first", "owned"])
+			return (Int(try o["first"].number()), try o["owned"].array().map { try $0.string() })
+		} : []
+	}
+
+	var text: String { String(decoding: bytes, as: UTF8.self) }
+	func text(_ range: Range<Int>) -> String { String(decoding: bytes[range], as: UTF8.self) }
+}
+
+/// A factored page's plan: its text before the entries sent (`prefix`) and after them (`suffix`), each plan entry's JSON text,
+/// the plan entries each entry is laid out from (the page's, then each group's), and its groups' count and boxes.
 public struct GroupedPlan: Sendable {
-	let rest: String
-	let entries: [String]
+	let prefix: String
+	let entryText: @Sendable (Int) -> String
+	let suffix: String
+	let entryCount: Int
+	let wholeText: String?
 	let parts: @Sendable (Int) -> [Int]
-	let groups: [String]
+	let groupCount: Int
 	let boxOwner: [String: Int]
+
+	/// The plan holding every plan entry, each group's entries the one after the page's as in `plan(ofEntry:rows:)`.
+	public var whole: String { wholeText ?? prefix + (0..<entryCount).map(entryText).joined(separator: ",") + suffix }
+
+	/// A plan read as JSON: `rest` its fields but its entries and groups, `groups` each group's `owned` and `nodes` fields.
+	init(rest: String, entries: [String], parts: @escaping @Sendable (Int) -> [Int], groups: [String], boxOwner: [String: Int]) {
+		let groupsText = groups.enumerated().map { g, owned in "{\"first\":\(g + 1),\"count\":1,\(owned)}" }.joined(separator: ",")
+		prefix = "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":["
+		suffix = "],\"groups\":[\(groupsText)]}"
+		entryText = { entries[$0] }
+		entryCount = entries.count
+		wholeText = nil
+		self.parts = parts
+		groupCount = groups.count
+		self.boxOwner = boxOwner
+	}
+
+	/// The plan file the build wrote, which holds the plan as it is sent whole.
+	init(file: PlanFile, parts: @escaping @Sendable (Int) -> [Int], boxOwner: [String: Int]) {
+		let list = file.list ?? 0..<0
+		prefix = file.text(0..<list.lowerBound)
+		suffix = file.text(list.upperBound..<file.bytes.count)
+		entryText = { file.text(file.entries[$0]) }
+		entryCount = file.entries.count
+		wholeText = file.text
+		self.parts = parts
+		groupCount = file.groups.count
+		self.boxOwner = boxOwner
+	}
 
 	/// The plan an entry is laid out from: the page's plan entry and each group's, each group's entries the one after the page's,
 	/// and then the plan entries its rows are laid out from (`rows`, see `rowEntry`).
 	public func plan(ofEntry entry: Int, rows: [Int] = []) -> String {
-		planText(entries(ofEntry: entry, rows: rows).map { entries[$0] })
+		prefix + entries(ofEntry: entry, rows: rows).map(entryText).joined(separator: ",") + suffix
 	}
 
 	/// The plan entries `plan(ofEntry:rows:)` holds, in order: what a layout names of the plan Dragon is sent once (`whole`).
@@ -496,16 +582,8 @@ public struct GroupedPlan: Sendable {
 		parts(entry) + rows
 	}
 
-	/// The plan holding every plan entry, each group's entries the one after the page's as in `plan(ofEntry:rows:)`.
-	public var whole: String { planText(entries) }
-
-	private func planText(_ sent: [String]) -> String {
-		let groupsText = groups.enumerated().map { g, owned in "{\"first\":\(g + 1),\"count\":1,\(owned)}" }.joined(separator: ",")
-		return "\(rest.dropLast())\(rest.count > 2 ? "," : "")\"assignments\":[\(sent.joined(separator: ","))],\"groups\":[\(groupsText)]}"
-	}
-
 	/// What a layout line of a factored page adds after its plan: each group's entry, the one `plan(ofEntry:)` sends it.
-	public var line: String { ",\"groups\":[\(groups.map { _ in "0" }.joined(separator: ","))]" }
+	public var line: String { ",\"groups\":[\(Array(repeating: "0", count: groupCount).joined(separator: ","))]" }
 
 	/// The index, in the plan `plan(ofEntry:rows:)` sends for `entry` (whose combination is `combination`), of the plan entry a row
 	/// at entry `row` is laid out from: the entry, at the row's combination, of the table that owns the row's `template` boxes. One
@@ -776,7 +854,7 @@ public struct StyleExport: Sendable {
 				page.append(try raw(f, "interaction"))
 			}
 			return try decodeTarget(
-				try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes)
+				try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes, read: read)
 		}
 		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
 		let sheetStyles = { (sheets: Reader) throws -> [SheetStyle] in
@@ -804,7 +882,7 @@ public struct StyleExport: Sendable {
 				let viewport = try targetFields["viewport"].object(["width", "height"])
 				var style = try grouped(
 					f, fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()), dpr: try targetFields["dpr"].number(),
-					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed)
+					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed, read: read)
 				style.systemFaces = systemFaces
 				if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 				return style
@@ -912,7 +990,7 @@ public struct StyleExport: Sendable {
 
 	private static func decodeTarget(
 		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil,
-		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil
+		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil, read: ((String) throws -> Data)? = nil
 	) throws -> StyleExport {
 		let targetFields = try chosen.object(
 			required: perState ? ["backend", "viewport", "dpr", "states", "initial", "assignments", "next"] : ["backend", "viewport", "dpr", "nodes"],
@@ -1057,16 +1135,18 @@ public struct StyleExport: Sendable {
 			guard try plan.field("version").string() == dragonMarklessPlanVersion else {
 				throw PayloadError(path: plan.path + ".version", reason: "this host reads \(dragonMarklessPlanVersion)")
 			}
-			style.plan = plan.value.jsonText
-			if try plan.keys().contains("assignments") {
-				let entryCount = try plan.field("assignments").array().count
+			let file = try plan.keys().contains("file") ? try PlanFile(plan, read: read ?? { _ in throw plan.fail("names a file, and none can be read") }) : nil
+			if let file, !file.groups.isEmpty { throw plan.fail("has groups; only a factored page's plan has them") }
+			style.plan = file?.text ?? plan.value.jsonText
+			if try file.map({ $0.list != nil }) ?? plan.keys().contains("assignments") {
+				let entryCount = try file?.entries.count ?? plan.field("assignments").array().count
 				planEntryCount = entryCount
 				if let missing = planEntries.first(where: { $0 >= entryCount }) {
 					throw PayloadError(path: plan.path + ".assignments", reason: "an assignment lays out as plan entry \(missing), which the plan does not have")
 				}
 			}
 			style.planEntries = planEntries
-			let inline = try inlineBoxes(ofPlan: plan)
+			let inline = try file?.inline ?? inlineBoxes(ofPlan: plan)
 			style.inlineBoxes = LazyList(inline.isEmpty ? [] : planEntries.map { inline[$0] })
 		} else if let node = assignments.lazy.flatMap(\.nodes).first(where: \.drawsSelectArrow) {
 			throw PayloadError(
@@ -1190,13 +1270,15 @@ public struct StyleExport: Sendable {
 	/// from the table that owns each node (`composedNodes`) when it is first read; it lays out from the page's plan entry with each group's.
 	private static func grouped(
 		_ t: Fields, fonts: [(id: String, file: String)], viewport: (width: Double, height: Double), dpr: Double, notReady: String?,
-		pageScrollUndecided: String?, nodeOf: (Reader) throws -> StyleNode
+		pageScrollUndecided: String?, nodeOf: (Reader) throws -> StyleNode, read: ((String) throws -> Data)? = nil
 	) throws -> StyleExport {
 		let at = t.reader.path
 		let plan = try t["plan"]
 		guard try plan.field("version").string() == dragonMarklessPlanVersion else {
 			throw PayloadError(path: plan.path + ".version", reason: "this host reads \(dragonMarklessPlanVersion)")
 		}
+		let file = try plan.keys().contains("file") ? try PlanFile(plan, read: read ?? { _ in throw plan.fail("names a file, and none can be read") }) : nil
+		if file != nil, t.has("anim") { throw try t["anim"].fail("animator tables read the plan as Dragon wrote it, and the plan is in its own file") }
 		let groupReaders = try t["groups"].array()
 		let tables = [t] + (try groupReaders.map { try $0.object(
 			required: ["groupStates", "owned", "assignments"], optional: ["states", "initial", "next", "interaction", "planNames"]) })
@@ -1245,16 +1327,30 @@ public struct StyleExport: Sendable {
 		}
 		let groupStates = try tables.dropFirst().map { try $0["groupStates"].array().map { try $0.string() } }
 		// The plan: every table's entries; a group's start at its `first`, and it gives the boxes it owns.
-		guard case let .object(planFields) = plan.value else { throw plan.fail("expected an object") }
-		let planEntries = try plan.field("assignments").array().map(\.value.jsonText)
-		let planGroups = try plan.field("groups").array()
+		let planGroups: [(first: Int, owned: [String])]
+		let planEntries: Range<Int>
+		let sentPlan: (@escaping @Sendable (Int) -> [Int], [String: Int]) -> GroupedPlan
+		if let file {
+			guard file.list != nil else { throw plan.fail("a factored page's plan file has no entry list") }
+			planGroups = file.groups
+			planEntries = file.entries.indices
+			sentPlan = { GroupedPlan(file: file, parts: $0, boxOwner: $1) }
+		} else {
+			guard case let .object(planFields) = plan.value else { throw plan.fail("expected an object") }
+			let entries = try plan.field("assignments").array().map(\.value.jsonText)
+			let groups = try plan.field("groups").array()
+			planGroups = try groups.map { g in (Int(try g.field("first").number()), try g.field("owned").array().map { try $0.string() }) }
+			planEntries = entries.indices
+			let owned = try groups.map { g in "\"owned\":\(try g.field("owned").value.jsonText),\"nodes\":\(try g.field("nodes").value.jsonText)" }
+			let rest = JSONValue.object(planFields.filter { $0.0 != "assignments" && $0.0 != "groups" }).jsonText
+			sentPlan = { GroupedPlan(rest: rest, entries: entries, parts: $0, groups: owned, boxOwner: $1) }
+		}
 		guard planGroups.count == groupReaders.count else {
 			throw plan.fail("the plan has \(planGroups.count) groups; the export has \(groupReaders.count)")
 		}
-		let firsts = [0] + (try planGroups.map { Int(try $0.field("first").number()) })
-		let planOwned = try planGroups.map { g in "\"owned\":\(try g.field("owned").value.jsonText),\"nodes\":\(try g.field("nodes").value.jsonText)" }
+		let firsts = [0] + planGroups.map(\.first)
 		var boxOwner: [String: Int] = [:]
-		for (k, g) in planGroups.enumerated() { for id in try g.field("owned").array() { boxOwner[try id.string()] = k + 1 } }
+		for (k, g) in planGroups.enumerated() { for id in g.owned { boxOwner[id] = k + 1 } }
 		// The product: each combination's entry per table, its transitions, and per combination its interaction level.
 		// Written by the build as arithmetic (`tables`), or as the stored lists Dragon exports (`assignments`, `next`).
 		let product = try t["product"].object(required: ["states", "initial", "rootPaint"], optional: ["interaction", "assignments", "next", "tables"])
@@ -1386,7 +1482,7 @@ public struct StyleExport: Sendable {
 			for g in 1..<p.count where names[g].indices.contains(p[g] - firsts[g]) { out.merge(names[g][p[g] - firsts[g]]) { _, b in b } }
 			return out
 		}
-		let perPlanEntry = try inlineBoxes(ofPlan: plan)
+		let perPlanEntry = try file?.inline ?? inlineBoxes(ofPlan: plan)
 		let inline = LazyList(count: entryCount) { (entry: Int) -> Set<String> in
 			let p = parts(entry)
 			return Set(p.indices.flatMap { k in (perPlanEntry.indices.contains(p[k]) ? perPlanEntry[p[k]] : []).filter { (boxOwner[$0] ?? 0) == k } })
@@ -1396,10 +1492,9 @@ public struct StyleExport: Sendable {
 			bands: try decodeBands(t, states: states, at: at), pageScrolls: EntryValues(count: entryCount, fill: nil),
 			pageScrollUndecided: pageScrollUndecided)
 		style.interaction = interaction
-		style.plan = plan.value.jsonText
-		style.groupedPlan = GroupedPlan(
-			rest: JSONValue.object(planFields.filter { $0.0 != "assignments" && $0.0 != "groups" }).jsonText, entries: planEntries, parts: parts,
-			groups: planOwned, boxOwner: boxOwner)
+		let groupedPlan = sentPlan(parts, boxOwner)
+		style.plan = file == nil ? plan.value.jsonText : groupedPlan.whole
+		style.groupedPlan = groupedPlan
 		style.planRepeats = try planRepeats(t)
 		style.planSameLayout = try decodeSameLayout(t, planEntries: planEntries.count)
 		style.planNames = planNames

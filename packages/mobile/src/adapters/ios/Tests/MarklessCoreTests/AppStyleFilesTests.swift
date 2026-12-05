@@ -144,3 +144,48 @@ private func statesApart(clipping: [Int]? = nil) throws -> (index: Data, files: 
 	let bad = try StyleExport.openApp(badIndex) { try #require(badFiles[$0]) }
 	#expect(throws: PayloadError.self) { _ = try bad.route("/") }
 }
+
+/// An app style as the build ships it (`nativeAppStyleFiles` in app-style.ts): `<name>.files.json` holds each file's text.
+private func shipped(_ name: String) throws -> (index: Data, files: [String: Data]) {
+	let data = try Data(contentsOf: try #require(Bundle.module.url(forResource: "Fixtures/\(name).files", withExtension: "json")))
+	let root = try object(data)
+	let files = try #require(root["files"] as? [String: String]).mapValues { Data($0.utf8) }
+	let index = try #require(root["index"] as? String)
+	return (try #require(files[index]), files)
+}
+
+@Test(arguments: ["s55-shared-plan-entries", "state-groups"])
+func aPlanInItsOwnFileIsSentToDragonAsTheWholeAppStylesPlan(name: String) throws {
+	let (index, files) = try shipped(name)
+	#expect(files.keys.contains { $0.hasSuffix(".plan.json") })
+	let app = try StyleExport.openApp(index) { try #require(files[$0]) }
+	let url = try #require(Bundle.module.url(forResource: "Fixtures/\(name).native-app-style", withExtension: "json"))
+	let whole = try StyleExport.decodeApp(try Data(contentsOf: url))
+	let json = { (text: String) in try NSDictionary(dictionary: try object(Data(text.utf8))) }
+	for pattern in app.patterns {
+		let got = try #require(try app.route(pattern))
+		let want = try #require(whole[pattern])
+		let (gotSent, wantSent) = (try #require(got.sentPlan), try #require(want.sentPlan))
+		#expect(try json(gotSent.text).isEqual(try json(wantSent.text)), "\(pattern)")
+		#expect(got.planEntries == want.planEntries && got.planSameLayout == want.planSameLayout, "\(pattern)")
+		#expect(Array(got.inlineBoxes) == Array(want.inlineBoxes), "\(pattern)")
+		guard let gp = got.groupedPlan, let wp = want.groupedPlan else {
+			#expect(got.groupedPlan == nil && want.groupedPlan == nil)
+			continue
+		}
+		// The build renumbers a factored page's combinations (productByArithmetic): a combination is matched by its state values.
+		let key = { (e: StyleExport, a: Int) in e.values(of: a).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.jsonText)" }.joined(separator: ",") }
+		let wanted = Dictionary(want.next.indices.map { (key(want, $0), $0) }, uniquingKeysWith: { a, _ in a })
+		for n in got.next.indices {
+			let a = try #require(wanted[key(got, n)])
+			#expect(gp.entries(ofEntry: n) == wp.entries(ofEntry: a), "\(pattern) combination \(n)")
+			#expect(try json(gp.plan(ofEntry: n)).isEqual(try json(wp.plan(ofEntry: a))), "\(pattern) combination \(n)")
+		}
+		#expect(gp.line == wp.line)
+	}
+	var short = files
+	let file = try #require(files.keys.first { $0.hasSuffix(".plan.json") })
+	short[file] = files[file]!.prefix(files[file]!.count / 2)
+	let refused = try StyleExport.openApp(index) { try #require(short[$0]) }
+	#expect(throws: PayloadError.self) { for pattern in refused.patterns { _ = try refused.route(pattern) } }
+}
