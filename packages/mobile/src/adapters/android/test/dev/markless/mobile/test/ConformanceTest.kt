@@ -512,6 +512,21 @@ private fun statesApart(fixtures: File) {
 
 // App styles as the build ships them (nativeAppStyleFiles in app-style.ts): each route's plan in its own file, which the
 // phone reads as the text Dragon is sent once. Each route lays out from the same plan as the whole app style's.
+// A plan as Dragon lays it out: each entry with its variant's layout tree in place of its number, however the build numbers variants.
+private fun laidOut(text: String): Json {
+	val plan = Json.parse(text) as Json.Obj
+	val variants = (plan.fields["variants"] as Json.Arr?)?.items ?: return plan
+	val fields = LinkedHashMap(plan.fields).also { it.remove("variants") }
+	fields["assignments"]?.let { entries ->
+		fields["assignments"] = Json.Arr((entries as Json.Arr).items.map { e ->
+			val entry = LinkedHashMap((e as Json.Obj).fields)
+			entry["variant"] = variants[(entry.getValue("variant") as Json.Num).value.toInt()]
+			Json.Obj(entry)
+		})
+	}
+	return Json.Obj(fields)
+}
+
 private fun planApart(fixtures: File, name: String) {
 	val shipped = Json.parse(File(fixtures, "$name.files.json").readBytes()).obj("files fixture")
 	val files = shipped.getValue("files").obj("files").mapValues { (_, text) -> text.str("file").toByteArray() }
@@ -523,13 +538,15 @@ private fun planApart(fixtures: File, name: String) {
 		val got = app.route(pattern)!!
 		val want = whole.getValue(pattern)
 		val (gp, wp) = got.plan!! to want.plan!!
-		check("$name $pattern: Dragon is sent the same plan", Json.parse(gp.whole) == Json.parse(wp.whole)) { gp.whole.take(200) }
+		check("$name $pattern: Dragon is sent the same plan", laidOut(gp.whole) == laidOut(wp.whole)) { gp.whole.take(200) }
 		// The build renumbers a factored page's combinations (productByArithmetic): a combination is matched by its state values.
 		val key = { e: StyleExport, a: Int -> e.values(a).entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" } }
 		val wanted = want.next.indices.associateBy { key(want, it) }
 		val same = { a: Int -> if (gp.grouped) wanted[key(got, a)] ?: -1 else a }
-		check("$name $pattern: each entry's plan is the same", (if (gp.grouped) got.next.indices else got.assignments.indices).all { a -> same(a) >= 0 && Json.parse(gp.of(listOf(a))) == Json.parse(wp.of(listOf(same(a)))) && gp.entries(listOf(a)) == wp.entries(listOf(same(a))) }) { "" }
-		if (!gp.grouped) check("$name $pattern: the plan with every entry is the same", Json.parse(gp.text) == Json.parse(wp.text)) { "" }
+		check("$name $pattern: each entry's plan is the same", (if (gp.grouped) got.next.indices else got.assignments.indices).all { a -> same(a) >= 0 && laidOut(gp.of(listOf(a))) == laidOut(wp.of(listOf(same(a)))) && gp.entries(listOf(a)) == wp.entries(listOf(same(a))) }) { "" }
+		if (!gp.grouped) check("$name $pattern: the plan with every entry is the same", laidOut(gp.text) == laidOut(wp.text)) { "" }
+		val variants = { p: String -> ((Json.parse(p) as Json.Obj).fields["variants"] as Json.Arr?)?.items }
+		check("$name $pattern: each layout variant is written once", variants(gp.whole)?.let { it.toSet().size == it.size } != false) { "" }
 		check("$name $pattern: the same inline boxes and names", got.inlineBoxes == want.inlineBoxes && got.planNames.indices.all { got.planNames[it] == want.planNames[it] }) { "" }
 	}
 	val (file, plan) = files.entries.first { it.key.endsWith(".plan.json") }
