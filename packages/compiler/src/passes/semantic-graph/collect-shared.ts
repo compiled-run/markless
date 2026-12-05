@@ -1802,7 +1802,13 @@ export function resolveSharedInstanceGraphPath(
 	);
 	if (property?.kind !== 'graph') return null;
 
-	const binding = graph.graphBindings.find((item) => item.id === property.graphNodeId);
+	// A plain storage() of the same key shares the node id; the factory's own binding answers for the instance.
+	const binding =
+		graph.graphBindings.find(
+			(item) =>
+				item.id === property.graphNodeId &&
+				item.sharedDefinitionId === resolved.definition.id,
+		) ?? graph.graphBindings.find((item) => item.id === property.graphNodeId);
 	if (!binding) return null;
 
 	return { binding, path: [...property.path, ...propertyPath] };
