@@ -158,7 +158,7 @@ function lostEnclosingStep(
 	const node = semantic.nodeAt(writeRoot.start as number);
 	const from = node ? semantic.scopeOf(node) : null;
 	return enclosing.find((step) => {
-		const binding = from && semantic.lookup(step.anchor, { from });
+		const binding = from && from.lookup(step.anchor);
 		return binding?.id !== step.anchorId || isReassigned(binding);
 	});
 }

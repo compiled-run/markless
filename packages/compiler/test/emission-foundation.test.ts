@@ -8,7 +8,7 @@
  * per-site migrations build on. No emitter is migrated here.
  */
 import { expect, test } from 'vitest';
-import { generate } from '@tsrx/yuku';
+import { print } from '@tsrx/yuku';
 import {
 	EMISSION_CODEGEN_FAILED_CODE,
 	EMISSION_NONDETERMINISTIC_CODE,
@@ -30,6 +30,7 @@ import {
 	parseEmissionSource,
 	printEmissionExpression,
 	printEmittedModule,
+	printJavaScript,
 	type EmissionNode,
 	type EmissionSite,
 } from '../src/passes/emit-codegen.ts';
@@ -94,7 +95,6 @@ test('the print options are the ones the compiler depends on, stated once', () =
 		indent: 2,
 		quotes: 'preserve',
 		comments: 'all',
-		strip: true,
 		minify: false,
 	});
 	expect(EMISSION_PARSE_OPTIONS).toEqual({
@@ -161,30 +161,30 @@ test('comments survive only when the parse and the print both opt in', () => {
 		preserveParens: false,
 		attachComments: false,
 	});
-	expect(generate(withoutAttach, EMISSION_PRINT_OPTIONS).code).not.toContain('// inside');
+	expect(print(withoutAttach, EMISSION_PRINT_OPTIONS).code).not.toContain('// inside');
 
 	const attached = parseModule(source, 'a.ts', { ...EMISSION_PARSE_OPTIONS });
-	// The printer's own default is 'some', which drops line comments; 'all' is
-	// the option the compiler depends on.
-	expect(generate(attached, { ...EMISSION_PRINT_OPTIONS, comments: 'some' }).code).not.toContain(
+	// 'some' drops line comments; 'all' is the option the compiler depends on.
+	expect(print(attached, { ...EMISSION_PRINT_OPTIONS, comments: 'some' }).code).not.toContain(
 		'// inside',
 	);
-	expect(generate(attached, EMISSION_PRINT_OPTIONS).code).toContain('// inside');
+	expect(print(attached, EMISSION_PRINT_OPTIONS).code).toContain('// inside');
 });
 
-test('strip:true drops TypeScript annotations, so an emitted .js is valid JavaScript', () => {
+test('type erasure drops TypeScript annotations, so an emitted .js is valid JavaScript', () => {
 	const source = 'export function f(a: number): number {\n  const x: number = a;\n  return x;\n}';
 	expect(printModuleText(source)).toBe('export function f(a) {\n  const x = a;\n  return x;\n}');
 	const { program } = parseEmissionSource(source, 'a.ts');
-	expect(generate(program, { ...EMISSION_PRINT_OPTIONS, strip: false }).code).toBe(source);
+	// The printer alone prints the types back out.
+	expect(print(program, EMISSION_PRINT_OPTIONS).code).toBe(source);
 });
 
-test('strip:true leaves text with no TypeScript syntax byte-identical', () => {
+test('type erasure leaves text with no TypeScript syntax byte-identical', () => {
 	const source = 'export function f(a) {\n  const x = a;\n  return x;\n}';
 	expect(printModuleText(source)).toBe(source);
 });
 
-// The constructs with no JavaScript equivalent: the printer reports them
+// The constructs with no JavaScript equivalent: type erasure reports them
 // instead of eliding them, and printEmittedModule turns that into a refusal.
 // A namespace is refused a step earlier, by the TSRX-node assertion, because
 // TSModuleDeclaration is already in the refused-node set.
@@ -247,9 +247,9 @@ test.each([
 		'import X = require("y");',
 		'`import = require()` cannot be stripped to JavaScript',
 	],
-])('the printer reports %s rather than eliding it quietly', (_label, source, message) => {
+])('type erasure reports %s rather than eliding it quietly', (_label, source, message) => {
 	const { program } = parseEmissionSource(source, 'a.ts');
-	expect(generate(program, EMISSION_PRINT_OPTIONS).diagnostics.map((one) => one.message)).toEqual([
+	expect(printJavaScript(program, EMISSION_PRINT_OPTIONS).diagnostics.map((one) => one.message)).toEqual([
 		message,
 	]);
 });
@@ -278,14 +278,13 @@ test('every printed module carries a non-null source map naming the authored fil
 	expect(emitted.map.mappings.length).toBeGreaterThan(0);
 });
 
-test('the printer returns a null map unless the source is threaded, which is why the guard exists', () => {
+test('the printer maps only a file, which is why the guard exists', () => {
 	const source = 'export const a = 1;';
 	const { program } = parseEmissionSource(source, 'a.ts');
-	expect(generate(program, EMISSION_PRINT_OPTIONS).map).toBeNull();
-	// The option without the source text is refused outright; printEmittedModule always threads it.
-	const noSource = { source: undefined } as unknown as { source: string };
-	expect(() => generate(program, { ...EMISSION_PRINT_OPTIONS, sourceMap: noSource })).toThrow(
-		/sourceMap\.source/,
+	expect(print(program, EMISSION_PRINT_OPTIONS).map).toBeNull();
+	// A bare tree has no source to map back to, so asking for a map is refused outright; printEmittedModule prints a file.
+	expect(() => print(program, { ...EMISSION_PRINT_OPTIONS, sourceMap: true })).toThrow(
+		/print the file/,
 	);
 });
 
@@ -484,8 +483,8 @@ test('the TSRX assertion fires on a TSRX node and names it in a diagnostic', () 
 test('printing a TSRX tree is a diagnostic here, where the printer would emit TSRX instead of JavaScript', () => {
 	const program = parseModule(TSRX_SOURCE, 'App.tsrx', { collect: true });
 
-	// Why the assertion exists: the printer prints TSRX syntax back out, even when stripping types.
-	expect(generate(program, { strip: true }).code).toMatch(/@\{|@if/);
+	// Why the assertion exists: the printer prints TSRX syntax back out, even after type erasure.
+	expect(printJavaScript(program, {}).code).toMatch(/@\{|@if/);
 
 	expect(() =>
 		printEmittedModule({
@@ -511,7 +510,7 @@ test('the assertion does not fire on plain TypeScript or on plain JSX', () => {
 	});
 	expect(collectNodeTypes(jsx).has('JSXElement')).toBe(true);
 	expect(findTsrxOnlyNodeType(jsx)).toBeNull();
-	expect(generate(jsx, EMISSION_PRINT_OPTIONS).diagnostics).toEqual([]);
+	expect(printJavaScript(jsx, EMISSION_PRINT_OPTIONS).diagnostics).toEqual([]);
 });
 
 // --- Determinism helper (invariant 7) --------------------------------------

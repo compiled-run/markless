@@ -96,7 +96,7 @@ describe('module edges', () => {
 			'pkg/test/counter.test.ts': "import { Counter } from '../src/Counter.tsrx'; Counter;",
 		};
 		const graph = await graphOf({ files });
-		expect(graph.analyzer.module('pkg/src/Counter.tsrx')?.diagnostics).toEqual([]);
+		expect(graph.analyzer.files.get('pkg/src/Counter.tsrx')?.diagnostics).toEqual([]);
 		expect(graph.affectedTests(['pkg/src/count.ts'], testsIn(files)).tests).toEqual([
 			'pkg/test/counter.test.ts',
 		]);

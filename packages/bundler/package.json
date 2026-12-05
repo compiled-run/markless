@@ -52,7 +52,7 @@
 		"@thi.ng/dgraph": "catalog:",
 		"pathe": "catalog:",
 		"ufo": "catalog:",
-		"yuku": "0.20.1",
+		"yuku": "0.30.0",
 		"yuku-css": "0.1.0"
 	},
 	"devDependencies": {

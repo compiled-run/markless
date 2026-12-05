@@ -15,7 +15,7 @@ import type { WalkState } from './types.ts';
 export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGraphDiagnostic[] {
 	const semantic = state.semantic();
 	const diagnostics: SemanticGraphDiagnostic[] = [];
-	for (const statement of asNodes(semantic.ast.body as unknown)) {
+	for (const statement of asNodes(semantic.program.body as unknown)) {
 		const component = getComponentFunction(statement);
 		if (!component) continue;
 		for (const [bindingId, prop] of propBindings(component.node, semantic)) {

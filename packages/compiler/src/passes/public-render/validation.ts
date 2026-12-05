@@ -419,7 +419,8 @@ function unresolvedValueReferences(
 	const view = moduleSemantics(source, filename);
 	const references: Array<{ readonly name: string; readonly start: number; readonly end: number }> =
 		[];
-	for (const reference of view.unresolvedReferences) {
+	for (const reference of view.references) {
+		if (reference.binding !== null) continue;
 		if (reference.inTypePosition) continue;
 		references.push({ name: reference.name, start: reference.node.start, end: reference.node.end });
 	}

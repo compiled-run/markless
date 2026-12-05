@@ -1,8 +1,13 @@
-import { parseJavaScriptModule, parseModule, parserLanguageFor } from '../../js-ast.ts';
-import { analyze } from '@tsrx/yuku';
+import {
+	analyzeModule,
+	parseJavaScriptModule,
+	parseModule,
+	parserLanguageFor,
+	type AnalyzedModule,
+} from '../../js-ast.ts';
 
 /** Scopes, bindings and references for one TSRX module, as the analyzer reports them. */
-export type ModuleSemantics = ReturnType<typeof analyze>;
+export type ModuleSemantics = AnalyzedModule;
 import type { AnyNode } from '../../ast/nodes.ts';
 
 type OwnedAst = { readonly source: string; readonly filename: string; readonly ast: AnyNode };
@@ -101,6 +106,6 @@ const moduleSemanticsMemo = createSourceMemo<ModuleSemantics>(256);
 /** The analyzer's scope tables for a whole module. Callers only read the view. */
 export function moduleSemantics(source: string, filename: string): ModuleSemantics {
 	return moduleSemanticsMemo(filename, source, () =>
-		analyze(source, parserLanguageFor(filename)),
+		analyzeModule(source, parserLanguageFor(filename)),
 	);
 }

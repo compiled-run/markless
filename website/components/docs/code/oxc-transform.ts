@@ -1,13 +1,13 @@
 // The bundler's calls on rolldown/experimental, answered by yuku in the browser.
 import { parseJavaScriptModule } from '../../../../packages/compiler/src/index.ts';
-import { generate } from '@tsrx/yuku';
+import { printJavaScript } from '../../../../packages/compiler/src/passes/emit-codegen.ts';
 
 type Diagnostic = { readonly message: string };
-type Program = Parameters<typeof generate>[0];
+type Program = Parameters<typeof printJavaScript>[0];
 
 function parseTypeScript(code: string): { program: Program | null; errors: Diagnostic[] } {
 	try {
-		// The compiler hands back yuku's own tree under a looser type; generate takes it as yuku's.
+		// The compiler hands back yuku's own tree under a looser type; the printer takes it as yuku's.
 		const program = parseJavaScriptModule(code, 'markless-emitted.ts') as unknown as Program;
 		return { program, errors: [] };
 	} catch (error) {
@@ -52,7 +52,7 @@ export function parseSync(_filename: string, code: string) {
 export function transformSync(_filename: string, code: string) {
 	const { program, errors } = parseTypeScript(code);
 	if (!program) return { code: '', errors };
-	return { code: generate(program, { strip: true }).code, errors: [] as Diagnostic[] };
+	return { code: printJavaScript(program, {}).code, errors: [] as Diagnostic[] };
 }
 
 // Only a server build minifies the inline resumer; the worker compiles for the client.

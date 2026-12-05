@@ -923,7 +923,7 @@ function childSpreadsProp(
 ): boolean {
 	if (link?.importSource) return spreadForwardsProp(propName, link, state, fallbackChildName);
 	const childName = link?.childComponentName || fallbackChildName;
-	for (const statement of asNodes(state.semantic().ast.body as unknown)) {
+	for (const statement of asNodes(state.semantic().program.body as unknown)) {
 		const component = getComponentFunction(statement);
 		if (component?.name !== childName) continue;
 		const signature = propsRestSignature(component.node);

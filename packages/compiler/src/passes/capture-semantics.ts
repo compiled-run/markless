@@ -1,7 +1,5 @@
-import { analyze } from '@tsrx/yuku';
+import { analyzeModule, findAll, unresolvedReferences, type AnalyzedModule as Module } from '../js-ast.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
-
-type Module = ReturnType<typeof analyze>;
 
 // Capture analysis asks two factual questions about an emitted symbol source:
 // which names it reads without binding them itself, and which expressions it
@@ -147,13 +145,13 @@ function symbolSourceSemantics(source: string): SymbolSourceSemantics {
 const FUNCTION_NODES = ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'] as const;
 
 function ownTurnSource(module: Module, source: string): string | undefined {
-	const outer = module.findAll('VariableDeclarator')[0]?.init as
+	const outer = (findAll(module.program, 'VariableDeclarator')[0] as { init?: unknown } | undefined)?.init as
 		| { readonly type?: string; readonly start: number; readonly end: number }
 		| null
 		| undefined;
 	if (!outer || !(FUNCTION_NODES as ReadonlyArray<string>).includes(outer.type ?? '')) return undefined;
 	let own = module.source;
-	for (const nested of module.findAll(FUNCTION_NODES)) {
+	for (const nested of findAll(module.program, FUNCTION_NODES)) {
 		if (nested.start <= outer.start || nested.end > outer.end) continue;
 		own = own.slice(0, nested.start) + ' '.repeat(nested.end - nested.start) + own.slice(nested.end);
 	}
@@ -163,7 +161,7 @@ function ownTurnSource(module: Module, source: string): string | undefined {
 function analyzeSymbolSource(source: string): Module | undefined {
 	let module: Module;
 	try {
-		module = analyze(`${SYMBOL_SOURCE_PREFIX}${source};`, { path: SYMBOL_SOURCE_PATH });
+		module = analyzeModule(`${SYMBOL_SOURCE_PREFIX}${source};`, { path: SYMBOL_SOURCE_PATH });
 	} catch {
 		return undefined;
 	}
@@ -178,7 +176,7 @@ function analyzeSymbolSource(source: string): Module | undefined {
 // body that produced the symbol.
 function freeValueNames(module: Module): ReadonlySet<string> {
 	const names = new Set<string>();
-	for (const reference of module.unresolvedReferences) {
+	for (const reference of unresolvedReferences(module)) {
 		if (reference.inTypePosition) continue;
 		names.add(reference.name);
 	}
@@ -188,7 +186,7 @@ function freeValueNames(module: Module): ReadonlySet<string> {
 
 function calleeSourceText(module: Module): ReadonlySet<string> {
 	const callees = new Set<string>();
-	for (const call of module.findAll('CallExpression')) {
+	for (const call of findAll(module.program, 'CallExpression') as Array<{ callee?: { start?: number; end?: number } }>) {
 		const callee = call.callee;
 		if (typeof callee?.start !== 'number' || typeof callee.end !== 'number') continue;
 		callees.add(module.source.slice(callee.start, callee.end));
@@ -199,7 +197,7 @@ function calleeSourceText(module: Module): ReadonlySet<string> {
 
 function staticMemberKeys(module: Module, name: string): ReadonlySet<string> | null {
 	const keys = new Set<string>();
-	for (const reference of module.unresolvedReferences) {
+	for (const reference of unresolvedReferences(module)) {
 		if (reference.inTypePosition || reference.name !== name) continue;
 		if (reference.isWrite) return null;
 		const member = module.parentOf(reference.node) as MemberNode | null;
@@ -263,7 +261,7 @@ const TRANSPARENT = new Set([
 ]);
 
 function memberChain(module: Module): SymbolSourceSemantics['memberChain'] {
-	let node = asAst(module.findAll('VariableDeclarator')[0]?.init);
+	let node = asAst((findAll(module.program, 'VariableDeclarator')[0] as { init?: unknown } | undefined)?.init);
 	const keys: string[] = [];
 	while (node && (TRANSPARENT.has(node.type) || node.type === 'MemberExpression')) {
 		if (node.type === 'MemberExpression') {
@@ -278,8 +276,9 @@ function memberChain(module: Module): SymbolSourceSemantics['memberChain'] {
 
 function firstAbsentUse(module: Module, name: string, key: string | undefined): AbsentUse | null {
 	const parentOf = (node: AstNode) => asAst(module.parentOf(node as never));
+	const unresolved = unresolvedReferences(module);
 	const roots = new Set<AstNode>();
-	for (const reference of module.unresolvedReferences) {
+	for (const reference of unresolved) {
 		if (reference.inTypePosition || reference.name !== name) continue;
 		const node = reference.node as unknown as AstNode;
 		if (key === undefined) {
@@ -421,7 +420,7 @@ function firstAbsentUse(module: Module, name: string, key: string | undefined): 
 					parent.right === node &&
 					parent.operator === '=' &&
 					left?.type === 'Identifier' &&
-					module.unresolvedReferences.some((reference) => (reference.node as unknown) === left)
+					unresolved.some((reference) => (reference.node as unknown) === left)
 				);
 			}
 			default:
@@ -456,7 +455,7 @@ const statementFreeNamesMemo = createSourceMemo<ReadonlySet<string> | null>(2048
 export function statementFreeNames(source: string): ReadonlySet<string> | null {
 	return statementFreeNamesMemo('', source, () => {
 		try {
-			const module = analyze(source, { path: SYMBOL_SOURCE_PATH });
+			const module = analyzeModule(source, { path: SYMBOL_SOURCE_PATH });
 			return module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
 				? null
 				: freeValueNames(module);

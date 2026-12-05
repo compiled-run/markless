@@ -1,4 +1,5 @@
-import { BindingFlags, generate } from '@tsrx/yuku';
+import { BindingFlags } from 'yuku';
+import { printJavaScript } from '../emit-codegen.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import type {
 	SemanticScriptDeviceCall,
@@ -17,7 +18,7 @@ import { moduleSemantics, type ModuleSemantics } from './shared-ast.ts';
 type Binding = ModuleSemantics['bindings'][number];
 type Reference = ModuleSemantics['references'][number];
 
-const PRINT = { strip: true, format: 'pretty', indent: 1, comments: false } as const;
+const PRINT = { format: 'pretty', indent: 1, comments: 'none' } as const;
 const FRAMEWORK_PREFIX = '@markless/';
 /** A Markless package whose functions are plain code a phone's script can run (@markless/ui's helpers), not the framework. */
 const LIBRARY_PACKAGES: ReadonlyArray<string> = ['@markless/ui'];
@@ -791,7 +792,7 @@ export function scriptFunctionOf(
 	}
 	const print = (node: AnyNode): string => {
 		unsupportedIn(node, filename, unsupported);
-		return generate(
+		return printJavaScript(
 			cloneWith(node, (candidate) => replaced.get(candidate)) as never,
 			PRINT,
 		).code.trim();
@@ -909,7 +910,7 @@ export function scriptModuleOf(semantic: ModuleSemantics, filename: string): Sem
 		}
 		unsupportedIn(node, filename, unsupported);
 		statements.push({
-			code: generate(
+			code: printJavaScript(
 				cloneWith(node, (candidate) => replaced.get(candidate)) as never,
 				PRINT,
 			).code.trim(),
@@ -933,7 +934,7 @@ export function scriptModuleOf(semantic: ModuleSemantics, filename: string): Sem
 					binding.declarations.some((name) => within(name as never, node as never)),
 			)
 			.map((binding) => binding.name);
-	for (const statement of (semantic.ast as unknown as { body: AnyNode[] }).body) {
+	for (const statement of (semantic.program as unknown as { body: AnyNode[] }).body) {
 		if (statement.type === 'ImportDeclaration') continue;
 		if (
 			statement.type === 'ExportAllDeclaration' ||
@@ -1160,7 +1161,7 @@ export function scriptFactsOf(source: string, filename: string) {
 			)
 				return undefined;
 			const callee = imported
-				? generate(imports.reach(binding) as never, PRINT).code.trim()
+				? printJavaScript(imports.reach(binding) as never, PRINT).code.trim()
 				: name;
 			const span = spanOf(declaring as never, filename);
 			return {

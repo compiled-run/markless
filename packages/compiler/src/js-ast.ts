@@ -1,11 +1,44 @@
 import { parse } from '@tsrx/yuku';
+import { walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 
-type ParseResult = ReturnType<typeof parse>;
-export type Program = ParseResult['program'];
-export type Comment = ParseResult['comments'][number];
-export type Diagnostic = ParseResult['diagnostics'][number];
+export type Program = SourceFile['program'];
+export type Comment = SourceFile['comments'][number];
+export type Diagnostic = SourceFile['diagnostics'][number];
 export type BaseNode = { type: string; start: number; end: number };
+
+/** A module with its scopes, bindings, references, imports and exports. */
+export type AnalyzedModule = SourceFile;
+
+export type AnalyzeOptions = {
+	readonly path?: string;
+	readonly sourceType?: 'module' | 'script' | 'commonjs';
+	readonly preserveParens?: boolean;
+};
+
+/** Parses and analyzes one module; a `.tsrx` path or none reads TSRX, another extension its own language. */
+export function analyzeModule(source: string, options: AnalyzeOptions = {}): AnalyzedModule {
+	// The analyzed tree keeps its parentheses, as yuku's analysis always has; only `parse` drops them by default.
+	return parse(source, { preserveParens: true, ...options, analyze: true });
+}
+
+/** Every node of the given types or aliases under `root`, in source order. */
+export function findAll(root: Node, types: NodeType | readonly NodeType[]): Node[] {
+	const found: Node[] = [];
+	// A node matching both an alias and its own type is entered twice in a row.
+	const collect = (node: Node) => {
+		if (found.at(-1) !== node) found.push(node);
+	};
+	const visitors: Record<string, (node: Node) => void> = {};
+	for (const type of typeof types === 'string' ? [types] : types) visitors[type] = collect;
+	walk(root, visitors);
+	return found;
+}
+
+/** The references that bind to no declaration in the module. */
+export function unresolvedReferences(module: AnalyzedModule): Reference[] {
+	return module.references.filter((reference) => reference.binding === null);
+}
 
 export type MarklessSourcePosition = {
 	readonly line: number;
@@ -120,7 +153,7 @@ function languageOptions(lang: NonNullable<MarklessParseOptions['lang']>): { rea
 }
 
 // Redeclarations come from the parser's scope pass and leave a usable tree, so they are usage errors, not fatal ones.
-const REDECLARATION = /has already been declared$/;
+const REDECLARATION = /^(?:Cannot redeclare block-scoped variable|Duplicate identifier) '/;
 
 function parseModuleWith(
 	source: string,
