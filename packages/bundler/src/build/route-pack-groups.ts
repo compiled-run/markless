@@ -223,9 +223,12 @@ export function planRoutePackGroups(input: {
 	for (const route of input.closures ?? []) {
 		if (route.fallback) continue;
 		known.add(route.route);
-		for (const consumer of route.consumers)
+		for (const consumer of route.consumers) {
+			// A branch flip's templates are fetched after the page settles: neither tier, so they defer.
+			if (consumer.kind === 'reveal') continue;
 			for (const id of consumer.modules)
 				add(consumer.kind === 'render' ? render : firstUse, id, route.route);
+		}
 	}
 	const planned = [...owners.keys()].filter(
 		(id) => eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)),
