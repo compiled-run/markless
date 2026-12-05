@@ -12,6 +12,8 @@ import {
 export const MARKLESS_DEFERRED_PACK = 'markless-deferred';
 // Navigation-only code: fetched on navigation intent, never on a landing page.
 export const MARKLESS_NAVIGATION_PACK_PREFIX = 'navigation:';
+// A navigation pack of closed-arm templates: a landing page fetches it once settled, a navigation with the rest.
+const REVEAL_PACK_MARK = 'reveal:';
 
 export function isMarklessDeferredPack(name: string | undefined): boolean {
 	return name === MARKLESS_DEFERRED_PACK || !!name?.startsWith(`${MARKLESS_DEFERRED_PACK}-`);
@@ -219,16 +221,22 @@ export function planRoutePackGroups(input: {
 	// render (only a client render runs it: navigation packs), or neither (fetched on demand).
 	const firstUse = new Map<string, Set<string>>();
 	const render = new Map<string, Set<string>>();
+	const reveal = new Map<string, Set<string>>();
 	const known = new Set<string>();
 	for (const route of input.closures ?? []) {
 		if (route.fallback) continue;
 		known.add(route.route);
-		for (const consumer of route.consumers) {
-			// A branch flip's templates are fetched after the page settles: neither tier, so they defer.
-			if (consumer.kind === 'reveal') continue;
+		for (const consumer of route.consumers)
 			for (const id of consumer.modules)
-				add(consumer.kind === 'render' ? render : firstUse, id, route.route);
-		}
+				add(
+					consumer.kind === 'render'
+						? render
+						: consumer.kind === 'reveal'
+							? reveal
+							: firstUse,
+					id,
+					route.route,
+				);
 	}
 	const planned = [...owners.keys()].filter(
 		(id) => eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)),
@@ -240,10 +248,16 @@ export function planRoutePackGroups(input: {
 	const gzipKb = (ids: readonly string[]) =>
 		estimatedGzipKb(ids.reduce((sum, id) => sum + (input.modules.get(id)?.size ?? 0), 0));
 	// A tier too small to pay for its own file rides the landing packs of the routes that reach it.
-	const renderIds = planned.filter((id) => !firstUse.has(id) && render.has(id));
+	// A closed arm's templates get packs of their own, fetched once the page settles, apart from render data.
+	const revealIds = planned.filter((id) => !firstUse.has(id) && reveal.has(id));
+	const deferReveal = deferralPays(gzipKb(revealIds));
+	if (!deferReveal) for (const id of revealIds) firstUse.set(id, reveal.get(id)!);
+	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
-	const idleIds = planned.filter((id) => !firstUse.has(id) && !render.has(id));
+	const idleIds = planned.filter(
+		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
+	);
 	const deferIdle = deferralPays(gzipKb(idleIds));
 	if (!deferIdle) for (const id of idleIds) firstUse.set(id, owners.get(id)!);
 
@@ -279,6 +293,13 @@ export function planRoutePackGroups(input: {
 		if (name.startsWith('shared:')) input.routeSets?.set(name, routes);
 		for (const id of ids) groups.set(id, name);
 	}
+	if (deferReveal)
+		for (const id of revealIds) {
+			const key = routeKey(reveal.get(id)!);
+			const routes = routesOf(key);
+			const label = routes.length === 1 ? routes[0] : routeSetId(key);
+			groups.set(id, `${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}${label}`);
+		}
 	if (deferRender) {
 		const rendered = new Map<string, string[]>();
 		for (const id of renderIds) push(rendered, routeKey(render.get(id)!), id);

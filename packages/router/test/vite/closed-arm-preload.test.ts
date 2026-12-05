@@ -139,13 +139,22 @@ describe('a page whose @if arm starts closed', () => {
 				await held;
 				await route.fulfill({ status: 404 });
 			});
+			// The browser may report a pointer or focus of its own before the test's; either one starts the fetch.
+			await tab.addInitScript(() => {
+				const seen: string[] = ((globalThis as { __intents?: string[] }).__intents = []);
+				for (const type of ['pointerover', 'pointerdown', 'focusin'])
+					document.addEventListener(type, (event) => seen.push(`${type} on ${(event.target as Node)?.nodeName}`), true);
+			});
 			const requested: string[] = [];
 			tab.on('request', (request) => requested.push(new URL(request.url()).pathname));
 			await tab.goto(app!.server.origin, { waitUntil: 'domcontentloaded' });
 			await tab.waitForSelector('[data-toggle]');
 			const fetchedIdle = () =>
 				facts.idle.filter((file) => requested.some((path) => path.endsWith(`/${file}`)));
-			expect(fetchedIdle()).toEqual([]);
+			const early = fetchedIdle();
+			const intents = await tab.evaluate(() => (globalThis as { __intents?: string[] }).__intents ?? []);
+			// Before load, only an intent starts the fetch.
+			if (early.length) expect(intents, `fetched before the hover: ${early}`).not.toEqual([]);
 			await tab.hover('[data-toggle]');
 			await expect.poll(fetchedIdle).toEqual(facts.idle);
 			expect(await tab.evaluate(() => document.readyState)).not.toBe('complete');
