@@ -26,7 +26,7 @@ import {
 } from '../virtual-ids.ts';
 
 // An import() into plain script the author wrote: code they chose to fetch when reached, never first-use code.
-function isAuthoredLazyImport(id: string): boolean {
+export function isAuthoredLazyImport(id: string): boolean {
 	return (
 		!isCompilerStatefulModuleId(id) &&
 		!isMarklessRuntimeModule(id) &&
