@@ -254,6 +254,18 @@ func reproducesConformanceVector(file: URL) throws {
 	#expect(host.starts == 1)
 }
 
+/// The counter with its count's reader left out journals nothing for a press, so the vectors above can catch a missing reader.
+@Test func aReaderLeftOutChangesTheJournal() throws {
+	let file = conformanceDirectory.appendingPathComponent("counter.json")
+	guard case let .object(fields) = try JSONValue.parse(ConformanceEngine.vectorData(file)) else { Issue.record("vector is not an object"); return }
+	var payload = try NativeViewPayload.decode(try #require(fields.first { $0.0 == "payload" }?.1))
+	payload.readers = NativeReaders(cells: [:], always: NativeReaderSet())
+	let runtime = NativeRuntime(payload: payload)
+	_ = try runtime.dispatch(NativeAction(event: .activate, host: "h2"))
+	let journal = try runtime.dispatch(NativeAction(event: .activate, host: "h2"))
+	#expect(!journal.contains { if case .text = $0 { true } else { false } }, "a press still journalled the count's text")
+}
+
 struct VectorError: Error, CustomStringConvertible {
 	let description: String
 	init(_ description: String) { self.description = description }
