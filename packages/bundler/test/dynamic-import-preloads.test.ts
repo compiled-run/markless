@@ -1,3 +1,4 @@
+import { parseSync } from 'rolldown/experimental';
 import { describe, expect, test } from 'vitest';
 import {
 	PRELOAD_DEPENDENCIES,
@@ -36,6 +37,23 @@ describe('preloadDynamicImportDependencies', () => {
 			`${PRELOAD_DEPENDENCIES}(import("./engine.js"),["./deeper.js","./shared.js"])`,
 		);
 		expect(page.code).toContain(`function ${PRELOAD_DEPENDENCIES}(`);
+	});
+
+	test('the helper takes a name no binding in the chunk declares or shadows', () => {
+		const page = chunk(
+			'build/page.js',
+			`const ${PRELOAD_DEPENDENCIES}=0;export const go=(${PRELOAD_DEPENDENCIES}1)=>import("./engine.js");`,
+		);
+		const chunks = [
+			page,
+			chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+			chunk('build/shared.js', 'export const s=1;'),
+		];
+		preloadDynamicImportDependencies(chunks);
+		const helper = `${PRELOAD_DEPENDENCIES}2`;
+		expect(page.code).toContain(`${helper}(import("./engine.js"),["./shared.js"])`);
+		expect(page.code).toContain(`function ${helper}(`);
+		expect(parseSync('page.js', page.code).errors).toEqual([]);
 	});
 
 	test('chunks whose import() needs nothing new, or loads framework code, keep their bytes', () => {

@@ -1,5 +1,6 @@
 import { dirname, join, relative } from 'pathe';
-import { chunkDynamicImports } from './chunk-ast.ts';
+import { Visitor } from 'rolldown/utils';
+import { chunkDynamicImports, mayContainDynamicImport, parseChunkCode } from './chunk-ast.ts';
 import { isAuthoredLazyImport } from './interaction-closures.ts';
 
 export type DynamicImportPreloadChunk = {
@@ -12,7 +13,19 @@ export type DynamicImportPreloadChunk = {
 export const PRELOAD_DEPENDENCIES = '__marklessPreloadDependencies';
 const PRELOADED = '__marklessPreloaded';
 // Reads the document off globalThis: a chunk's own top-level `document` binding must not shadow it.
-const PRELOAD_DEPENDENCIES_SOURCE = `function ${PRELOAD_DEPENDENCIES}(loading,dependencies){const page=globalThis.document;if(page?.head){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
+const preloadDependenciesSource = (name: string) =>
+	`function ${name}(loading,dependencies){const page=globalThis.document;if(page?.head){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
+
+// A name no identifier in the chunk uses, so no authored binding can collide with or shadow it.
+function unusedHelperName(fileName: string, code: string): string {
+	const used = new Set<string>();
+	new Visitor({ Identifier: (node) => void used.add(node.name) }).visit(
+		parseChunkCode(fileName, code).program,
+	);
+	let name = PRELOAD_DEPENDENCIES;
+	for (let suffix = 1; used.has(name); suffix++) name = `${PRELOAD_DEPENDENCIES}${suffix}`;
+	return name;
+}
 
 /**
  * A dynamic import() fetches its target, and only once the target arrives does the browser see the
@@ -41,11 +54,12 @@ export function preloadDynamicImportDependencies(
 		return reached;
 	};
 	for (const chunk of chunks) {
-		if (!chunk.code.includes('import(')) continue;
+		if (!mayContainDynamicImport(chunk.code)) continue;
 		const sites = chunkDynamicImports(chunk.fileName, chunk.code);
 		if (!sites?.length) continue;
 		const loaded = staticClosure(chunk.fileName);
-		const edits: { readonly start: number; readonly end: number; readonly text: string }[] = [];
+		const edits: { readonly start: number; readonly end: number; readonly specifiers: string }[] =
+			[];
 		for (const site of sites) {
 			if (!site.plain || !site.specifier?.startsWith('.')) continue;
 			const target = join(dirname(chunk.fileName), site.specifier);
@@ -60,16 +74,13 @@ export function preloadDynamicImportDependencies(
 				const path = relative(dirname(chunk.fileName), fileName);
 				return JSON.stringify(path.startsWith('.') ? path : `./${path}`);
 			});
-			edits.push({
-				start: site.start,
-				end: site.end,
-				text: `${PRELOAD_DEPENDENCIES}(${chunk.code.slice(site.start, site.end)},[${specifiers.join(',')}])`,
-			});
+			edits.push({ start: site.start, end: site.end, specifiers: specifiers.join(',') });
 		}
 		if (!edits.length) continue;
+		const name = unusedHelperName(chunk.fileName, chunk.code);
 		let code = chunk.code;
 		for (const edit of edits.sort((a, b) => b.start - a.start))
-			code = code.slice(0, edit.start) + edit.text + code.slice(edit.end);
-		chunk.code = `${code}\n${PRELOAD_DEPENDENCIES_SOURCE}`;
+			code = `${code.slice(0, edit.start)}${name}(${code.slice(edit.start, edit.end)},[${edit.specifiers}])${code.slice(edit.end)}`;
+		chunk.code = `${code}\n${preloadDependenciesSource(name)}`;
 	}
 }
