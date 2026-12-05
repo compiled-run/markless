@@ -161,12 +161,25 @@ func aPlanInItsOwnFileIsSentToDragonAsTheWholeAppStylesPlan(name: String) throws
 	let app = try StyleExport.openApp(index) { try #require(files[$0]) }
 	let url = try #require(Bundle.module.url(forResource: "Fixtures/\(name).native-app-style", withExtension: "json"))
 	let whole = try StyleExport.decodeApp(try Data(contentsOf: url))
-	let json = { (text: String) in try NSDictionary(dictionary: try object(Data(text.utf8))) }
+	// A plan as Dragon lays it out: each entry with its variant's layout tree in place of its number, however the build numbers variants.
+	let json = { (text: String) throws -> NSDictionary in
+		var plan = try object(Data(text.utf8))
+		if let variants = plan.removeValue(forKey: "variants") as? [Any], let entries = plan["assignments"] as? [[String: Any]] {
+			plan["assignments"] = try entries.map { entry in
+				var entry = entry
+				entry["variant"] = variants[try #require(entry["variant"] as? Int)]
+				return entry
+			}
+		}
+		return NSDictionary(dictionary: plan)
+	}
 	for pattern in app.patterns {
 		let got = try #require(try app.route(pattern))
 		let want = try #require(whole[pattern])
 		let (gotSent, wantSent) = (try #require(got.sentPlan), try #require(want.sentPlan))
 		#expect(try json(gotSent.text).isEqual(try json(wantSent.text)), "\(pattern)")
+		let variants = try (try object(Data(gotSent.text.utf8))["variants"] as? [Any] ?? []).map { try JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }
+		#expect(Set(variants).count == variants.count, "\(pattern): each layout variant is written once")
 		#expect(got.planEntries == want.planEntries && got.planSameLayout == want.planSameLayout, "\(pattern)")
 		#expect(Array(got.inlineBoxes) == Array(want.inlineBoxes), "\(pattern)")
 		guard let gp = got.groupedPlan, let wp = want.groupedPlan else {

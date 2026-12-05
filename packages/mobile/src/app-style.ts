@@ -565,9 +565,38 @@ type DragonPlan = {
 };
 
 /**
+ * The plan with each distinct layout variant once, its entries naming the first of their variant's copies. Dragon reads a
+ * variant only through an entry's `variant`, so a copy lays out as the variant it copies.
+ */
+export function distinctVariants(plan: DragonPlan): DragonPlan {
+	const { variants, assignments } = plan;
+	if (variants === undefined || assignments === undefined) return plan;
+	const first = new Map<string, number>();
+	const kept: Array<{ readonly root: PlanBox }> = [];
+	const to = variants.map((variant) => {
+		const text = JSON.stringify(variant);
+		const at = first.get(text);
+		if (at !== undefined) return at;
+		first.set(text, kept.length);
+		kept.push(variant);
+		return kept.length - 1;
+	});
+	if (kept.length === variants.length) return plan;
+	return {
+		...plan,
+		variants: kept,
+		assignments: assignments.map((entry, k) => {
+			const variant = entry.variant ?? fail(`plan entry ${k} names no variant`);
+			return { ...entry, variant: to[variant] ?? fail(`plan entry ${k} names variant ${variant} of ${variants.length}`) };
+		}),
+	};
+}
+
+/**
  * A route whose Dragon plan sits in its own file as the text Dragon's layout is sent once, so a phone reads it without parsing
- * it. The route's `plan` keeps what the phone reads of it: `version`, `file`, the byte range of the plan's entry list
- * (`assignments`) and of each entry (`entries`, start and end), the inline boxes of each variant's layout tree
+ * it, each distinct layout variant written once. The route's `plan` keeps what the phone reads of it: `version`, `file`, the
+ * byte range of the plan's entry list (`assignments`) and of each entry (`entries`, start and end), the inline boxes of each
+ * variant's layout tree
  * (`inlineBoxes`, by `entryVariants`), and a factored page's groups' `first` and `owned`. A factored page's plan file holds its
  * groups as the phone sends them: each group's entries the one after the page's. A factored page with animator tables, which
  * read the plan as Dragon wrote it, keeps its plan inline.
@@ -577,9 +606,10 @@ export function planApart(
 	file: string,
 	platform: string,
 ): { readonly route: NativeAppStyleRoute; readonly plan: Uint8Array } | undefined {
-	const plan = (route as { readonly plan?: DragonPlan }).plan;
+	const written = (route as { readonly plan?: DragonPlan }).plan;
 	const factored = route.groups !== undefined;
-	if (plan === undefined || (factored && 'anim' in route)) return undefined;
+	if (written === undefined || (factored && 'anim' in route)) return undefined;
+	const plan = distinctVariants(written);
 	const kinds = INLINE_PLAN_KINDS[platform] ?? fail(`no phone reads ${platform} plans`);
 	const { assignments, groups, ...rest } = plan;
 	const bytes: Uint8Array[] = [];
