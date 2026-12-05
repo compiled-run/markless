@@ -250,18 +250,46 @@ private struct Context {
 /// Each screen's async values run under their own name in an engine the app's screens share.
 nonisolated(unsafe) private var screenCount = 0
 
+/// The cells' values. Each write moves `version`, so a script computed is run again only once a cell may have changed, and
+/// joins `touched`, the cells whose readers may show something new.
+private final class CellValues {
+	private(set) var stored: [String: NativeValue]
+	private(set) var version = 0
+	var touched: Set<String> = []
+
+	init(_ stored: [String: NativeValue]) { self.stored = stored }
+
+	subscript(key: String) -> NativeValue? {
+		get { stored[key] }
+		set {
+			stored[key] = newValue
+			version &+= 1
+			touched.insert(key)
+		}
+	}
+
+	func removeValue(forKey key: String) {
+		stored.removeValue(forKey: key)
+		version &+= 1
+		touched.insert(key)
+	}
+
+	var keys: Dictionary<String, NativeValue>.Keys { stored.keys }
+}
+
 /// The payload's state and op interpreter, matching `packages/mobile/src/runtime.ts` exactly.
 public final class NativeRuntime {
 	public let payload: NativeViewPayload
-	// Each write moves `version`, so a script computed is run again only once a cell may have changed.
-	private var values: [String: NativeValue] { didSet { version &+= 1 } }
+	private let values: CellValues
+	private var version: Int { values.version }
+	/// What the page showed when the last event ended, which the next one starts from.
+	private var lastShown: Shown?
 	/// Each style slot's last value, kept while its style case hides its text.
 	private var keptSlots: [String: Double] = [:]
 	/// Cells still `undefined` on the web: a script reads them so until one is written.
 	private var unset: Set<String> = []
 	/// Each following cell's last value of what it follows: the write runs again only when that value changes, as on the web.
 	private var followed: [String: NativeValue] = [:]
-	private var version = 0
 	private var computed: [String: NativeValue] = [:]
 	private var computedAt = -1
 	private let store: NativeStore
@@ -383,9 +411,9 @@ public final class NativeRuntime {
 		screen = screenCount
 		asyncCells = payload.cells.filter { $0.async != nil }
 		let opened = now()
-		values = Dictionary(uniqueKeysWithValues: payload.cells.map { cell in
+		values = CellValues(Dictionary(uniqueKeysWithValues: payload.cells.map { cell in
 			(cell.id, cell.clock ? .number(opened) : (cell.app ? session.values[cell.id] : nil) ?? cell.storageKey.flatMap(store.read) ?? cell.initial)
-		})
+		}))
 		storageKeys = Dictionary(uniqueKeysWithValues: payload.cells.compactMap { cell in cell.storageKey.map { (cell.id, $0) } })
 		unset = Set(payload.cells.filter { $0.unset && $0.storageKey.flatMap(store.read) == nil && !($0.app && session.values[$0.id] != nil) }.map(\.id))
 		handlers = Dictionary(uniqueKeysWithValues: payload.handlers.map { ($0.id, $0.ops) })
@@ -1531,8 +1559,12 @@ public final class NativeRuntime {
 
 	/// Each style slot's number now, in the payload's order: what the host lays the page out with.
 	public func slots() throws -> [(slot: String, value: Double)] {
-		let cases = Dictionary(uniqueKeysWithValues: try styleCases().map { ($0.styleCase, $0.value) })
-		return try payload.slots.flatMap { slot -> [(slot: String, value: Double)] in
+		try slots(only: nil, cases: Dictionary(uniqueKeysWithValues: try styleCases().map { ($0.styleCase, $0.value) }))
+	}
+
+	/// The slots in `only` (every slot when nil), read with these style cases.
+	private func slots(only: Set<String>?, cases: [String: Bool]) throws -> [(slot: String, value: Double)] {
+		try payload.slots.filter { only?.contains($0.id) ?? true }.flatMap { slot -> [(slot: String, value: Double)] in
 			// Its expression may not hold while its style case hides the text (`point.x`), so it keeps its last value.
 			if let when = slot.when, cases[when.styleCase] != when.value { return [(slot.id, keptSlots[slot.id] ?? 0)] }
 			var copies: [(id: String, scope: NativeScope)] = [(slot.id, .empty)]
@@ -2125,28 +2157,175 @@ public final class NativeRuntime {
 
 	/// Runs `apply` (cell writes, returning the calls it made or a navigation) and returns the journal: styled cells,
 	/// then every shown node whose output changed in document order, then released device objects, then the calls.
-	private func change(host: String?, _ apply: () throws -> [NativeJournalEntry]) throws -> [NativeJournalEntry] {
-		let keyed = { (list: [(node: String, name: String, value: String?)]) in
-			Dictionary(list.map { ("\($0.node)\u{0}\($0.name)", $0.value) }, uniquingKeysWith: { $1 })
+	/// What the page shows that a journal reports a change of, read before an event and after it.
+	private struct Early {
+		var texts: [String: String]
+		var attributes: [String: String?]
+		var properties: [String: String?]
+		var cases: [String: Bool]
+		/// In the order a change journals them.
+		var slots: [(slot: String, value: Double)]
+	}
+
+	private struct Late {
+		var arms: [String: Int?]
+		var rows: [String: [String]]
+		var sheets: [String: Bool]
+		var title: String?
+	}
+
+	private struct Shown {
+		var early: Early
+		var late: Late
+	}
+
+	private struct Readers {
+		var nodes: [String] = []
+		var slots: Set<String> = []
+		var cases: Set<String> = []
+		var title = false
+	}
+
+	private static func keyed(_ list: [(node: String, name: String, value: String?)]) -> [String: String?] {
+		Dictionary(list.map { ("\($0.node)\u{0}\($0.name)", $0.value) }, uniquingKeysWith: { $1 })
+	}
+
+	private func readEarly() throws -> Early {
+		let cases = Dictionary(uniqueKeysWithValues: try styleCases().map { ($0.styleCase, $0.value) })
+		return Early(
+			texts: Dictionary(try texts().map { ($0.node, $0.text) }, uniquingKeysWith: { $1 }),
+			attributes: Self.keyed(try boundAttributes()),
+			properties: Self.keyed(try properties().map { ($0.node, $0.name, Optional($0.value)) }),
+			cases: cases,
+			slots: try slots(only: nil, cases: cases))
+	}
+
+	private func readLate() throws -> Late {
+		Late(
+			arms: Dictionary(uniqueKeysWithValues: try arms().map { ($0.node, $0.index) }),
+			rows: Dictionary(uniqueKeysWithValues: try rows().map { ($0.node, $0.keys) }),
+			sheets: Dictionary(uniqueKeysWithValues: try sheets().map { ($0.node, $0.open) }),
+			title: try title())
+	}
+
+	/// The readers of these cells (a row's cell by its id without the row key) and the ones read after every event.
+	private func readersOf(_ cells: some Sequence<String>) -> Readers {
+		guard let table = payload.readers else { return Readers() }
+		var out = Readers()
+		var seen: Set<String> = []
+		func put(_ set: NativeReaderSet?) {
+			guard let set else { return }
+			for node in set.nodes where seen.insert(node).inserted { out.nodes.append(node) }
+			out.slots.formUnion(set.slots)
+			out.cases.formUnion(set.cases)
+			if set.title { out.title = true }
 		}
+		put(table.always)
+		for cell in cells { put(table.cells[cell.firstIndex(of: "@").map { String(cell[..<$0]) } ?? cell]) }
+		return out
+	}
+
+	/// `from` with these readers read again; nil when an arm or a list's rows moved, which changes what is shown.
+	private func rereadLate(_ from: Late, _ readers: Readers) throws -> Late? {
+		var late = from
+		for id in readers.nodes {
+			guard let node = nodesById[id] else { continue }
+			switch node.kind {
+			case .branch:
+				for instance in try instances(of: node) {
+					guard let was = from.arms[instance.id], try arm(of: node.id, in: instance.scope) == was else { return nil }
+				}
+			case .repeat:
+				let shownNow = try instances(of: node)
+				if shownNow.isEmpty, from.rows.keys.contains(where: { $0 == id || $0.hasPrefix("\(id)@") }) { return nil }
+				for instance in shownNow where try from.rows[instance.id] != rows(of: node.id, in: instance.scope).map(\.key) { return nil }
+			case let .sheet(open, _, _, _):
+				late.sheets[id] = try isShown(node.arm) ? try evaluate(open).isTruthy : nil
+			default:
+				break
+			}
+		}
+		if readers.title { late.title = try title() }
+		return late
+	}
+
+	private func rereadEarly(_ from: Early, _ readers: Readers) throws -> Early {
+		var early = from
+		for id in readers.nodes {
+			guard let node = nodesById[id] else { continue }
+			switch node.kind {
+			case let .text(parts):
+				for instance in try instances(of: node) { early.texts[instance.id] = try text(of: parts, in: instance.scope) }
+			case let .element(_, _, bindings):
+				for instance in try instances(of: node) {
+					for binding in bindings {
+						let value = try evaluate(binding.value, in: instance.scope)
+						if !binding.isProperty {
+							early.attributes["\(instance.id)\u{0}\(binding.name)"] = .some(marklessAttributeValue(binding.name, value))
+						} else if binding.name == "value" {
+							early.properties["\(instance.id)\u{0}value"] = .some(value == .null ? "" : value.text)
+						}
+					}
+				}
+			default:
+				break
+			}
+		}
+		for styleCase in payload.styleCases where readers.cases.contains(styleCase.id) {
+			early.cases[styleCase.id] = try evaluate(styleCase.value).isTruthy
+		}
+		if !readers.slots.isEmpty {
+			// A row's slot is one value while its style case hides it and one per row (`<slot>@<key>`) after: rebuilt in payload order.
+			let fresh = try slots(only: readers.slots, cases: early.cases)
+			let slotOf = { (id: String) in id.firstIndex(of: "@").map { String(id[..<$0]) } ?? id }
+			early.slots = payload.slots.flatMap { slot in
+				(readers.slots.contains(slot.id) ? fresh : from.slots).filter { slotOf($0.slot) == slot.id }
+			}
+		}
+		return early
+	}
+
+	/// `from` with the readers of `cells` read again; everything, when the payload has no readers or what is shown moved.
+	private func reread(_ from: Shown?, _ cells: some Sequence<String>) throws -> Shown {
+		guard let from, payload.readers != nil else { return Shown(early: try readEarly(), late: try readLate()) }
+		let readers = readersOf(cells)
+		guard let late = try rereadLate(from.late, readers) else { return Shown(early: try readEarly(), late: try readLate()) }
+		return Shown(early: try rereadEarly(from.early, readers), late: late)
+	}
+
+	private func change(host: String?, _ apply: () throws -> [NativeJournalEntry]) throws -> [NativeJournalEntry] {
+		let keyed = Self.keyed
 		try seedRows()
-		let cellsBefore = values
-		let slotsBefore = Dictionary(try slots().map { ($0.slot, $0.value) }, uniquingKeysWith: { $1 })
-		let casesBefore = Dictionary(uniqueKeysWithValues: try styleCases().map { ($0.styleCase, $0.value) })
-		let beforeTexts = Dictionary(try texts().map { ($0.node, $0.text) }, uniquingKeysWith: { $1 })
-		let beforeAttributes = keyed(try boundAttributes())
+		let cellsBefore = values.stored
+		// What the last event left shown, with the readers of every cell written since read again.
+		let shownBefore = try reread(lastShown, values.touched)
+		values.touched.removeAll()
+		let slotsBefore = Dictionary(shownBefore.early.slots.map { ($0.slot, $0.value) }, uniquingKeysWith: { $1 })
+		let casesBefore = shownBefore.early.cases
+		let beforeTexts = shownBefore.early.texts
+		let beforeAttributes = shownBefore.early.attributes
 		let beforeMarks = keyed(marks())
 		let checkedBefore = checkedness
 		let selectedBefore = selectedness
 		let bindingsBefore = Dictionary(uniqueKeysWithValues: try ticked.map { ($0.id, try checkedBinding($0.id)) })
-		let beforeProperties = keyed(try properties().map { ($0.node, $0.name, Optional($0.value)) })
+		let beforeProperties = shownBefore.early.properties
 		if let edit, let host { edited[host] = edit }
 		typing = edit != nil ? host : nil
-		let beforeArms = Dictionary(uniqueKeysWithValues: try arms().map { ($0.node, $0.index) })
-		let beforeRows = Dictionary(uniqueKeysWithValues: try rows().map { ($0.node, $0.keys) })
-		let beforeTitle = try title()
+		// Arms, rows, sheets and the title are read with the typed text, which only the readers of no cell can see.
+		let late: Late
+		if edit == nil || host == nil {
+			late = shownBefore.late
+		} else if lastShown != nil, payload.readers != nil {
+			late = try rereadLate(shownBefore.late, readersOf([String]())) ?? readLate()
+		} else {
+			late = try readLate()
+		}
+		let before = Shown(early: shownBefore.early, late: late)
+		let beforeArms = late.arms
+		let beforeRows = late.rows
+		let beforeTitle = late.title
 		let dialogsBefore = dialogs
-		let beforeSheets = Dictionary(uniqueKeysWithValues: try sheets().map { ($0.node, $0.open) })
+		let beforeSheets = late.sheets
 		let ownedBefore = Set(try liveObjects())
 		let focusBefore = focused
 		let stackBefore = stack
@@ -2199,18 +2378,23 @@ public final class NativeRuntime {
 		let overlays = try released.map { NativeJournalEntry.overlay(node: $0, open: false, modal: try isModal($0)) }
 			+ enlisted.map { NativeJournalEntry.overlay(node: $0, open: true, modal: try isModal($0)) }
 		try forgetHidden()
-		let afterTexts = Dictionary(try texts().map { ($0.node, $0.text) }, uniquingKeysWith: { $1 })
-		let afterAttributes = keyed(try boundAttributes())
-		let afterProperties = keyed(try properties().map { ($0.node, $0.name, Optional($0.value)) })
-		let afterArms = Dictionary(uniqueKeysWithValues: try arms().map { ($0.node, $0.index) })
-		let afterRows = Dictionary(uniqueKeysWithValues: try rows().map { ($0.node, $0.keys) })
-		let afterSheets = Dictionary(uniqueKeysWithValues: try sheets().map { ($0.node, $0.open) })
+		// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
+		let after = try reread(before, values.touched)
+		values.touched.removeAll()
+		lastShown = after
+		let afterTexts = after.early.texts
+		let afterAttributes = after.early.attributes
+		let afterProperties = after.early.properties
+		let afterArms = after.late.arms
+		let afterRows = after.late.rows
+		let afterSheets = after.late.sheets
 		let styles = payload.cells.compactMap { cell -> NativeJournalEntry? in
 			guard cell.styled, let before = cellsBefore[cell.id], let after = values[cell.id], !before.strictlyEquals(after) else { return nil }
 			return .state(cell: cell.id, value: after)
-		} + (try styleCases()).compactMap { styleCase -> NativeJournalEntry? in
-			casesBefore[styleCase.styleCase] == styleCase.value ? nil : .state(cell: styleCase.styleCase, value: .bool(styleCase.value))
-		} + (try slots()).compactMap { slot -> NativeJournalEntry? in
+		} + payload.styleCases.compactMap { styleCase -> NativeJournalEntry? in
+			guard let value = after.early.cases[styleCase.id] else { return nil }
+			return casesBefore[styleCase.id] == value ? nil : .state(cell: styleCase.id, value: .bool(value))
+		} + after.early.slots.compactMap { slot -> NativeJournalEntry? in
 			// Object.is: a finite number is the same only with the same bit pattern (0 and -0 differ).
 			slotsBefore[slot.slot]?.bitPattern == slot.value.bitPattern ? nil : .slot(slot: slot.slot, value: slot.value)
 		}

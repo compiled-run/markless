@@ -254,6 +254,33 @@ func reproducesConformanceVector(file: URL) throws {
 	#expect(host.starts == 1)
 }
 
+/// The counter with its count's reader left out journals nothing for a press, so the vectors above can catch a missing reader.
+@Test func aReaderLeftOutChangesTheJournal() throws {
+	let file = conformanceDirectory.appendingPathComponent("counter.json")
+	guard case let .object(fields) = try JSONValue.parse(ConformanceEngine.vectorData(file)) else { Issue.record("vector is not an object"); return }
+	var payload = try NativeViewPayload.decode(try #require(fields.first { $0.0 == "payload" }?.1))
+	payload.readers = NativeReaders(cells: [:], always: NativeReaderSet())
+	let runtime = NativeRuntime(payload: payload)
+	_ = try runtime.dispatch(NativeAction(event: .activate, host: "h2"))
+	let journal = try runtime.dispatch(NativeAction(event: .activate, host: "h2"))
+	#expect(!journal.contains { if case .text = $0 { true } else { false } }, "a press still journalled the count's text")
+}
+
+/// A row's slot behind a style case, turned on and off: reading only its readers journals what reading everything does, in order.
+@Test func aRowSlotBehindAStyleCaseJournalsAsAWholeReread() throws {
+	let file = conformanceDirectory.appendingPathComponent("readers").appendingPathComponent("row-slot-case.json")
+	let payload = try NativeViewPayload.decode(try Data(contentsOf: file))
+	var whole = payload
+	whole.readers = nil
+	func journals(_ p: NativeViewPayload) throws -> [[NativeJournalEntry]] {
+		let runtime = NativeRuntime(payload: p)
+		return try (0..<3).map { _ in try runtime.dispatch(NativeAction(event: .activate, host: "h0")) }
+	}
+	let readersOnly = try journals(payload)
+	#expect(readersOnly == (try journals(whole)))
+	#expect(readersOnly.first?.contains(.slot(slot: "w@a", value: 10)) == true)
+}
+
 struct VectorError: Error, CustomStringConvertible {
 	let description: String
 	init(_ description: String) { self.description = description }
