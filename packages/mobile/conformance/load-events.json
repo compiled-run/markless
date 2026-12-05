@@ -230,7 +230,33 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:shown": {
+					"nodes": [
+						"branch-site:0"
+					]
+				},
+				"state:idles": {
+					"nodes": [
+						"h1:text0"
+					]
+				},
+				"state:seen": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:rows": {
+					"nodes": [
+						"repeat:0",
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

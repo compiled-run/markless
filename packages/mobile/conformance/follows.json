@@ -182,7 +182,23 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:count": {
+					"nodes": [
+						"h4:text0"
+					]
+				},
+				"component-edge:0/shared:packages/mobile/proofs/u38-follows/App.tsrx#boxState/state:box.on": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:1/h1:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

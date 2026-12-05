@@ -188,6 +188,26 @@
 				]
 			}
 		],
+		"readers": {
+			"cells": {
+				"component-edge:0/state:presses": {
+					"nodes": [
+						"component-edge:0/h0:text0"
+					]
+				},
+				"component-edge:1/state:presses": {
+					"nodes": [
+						"component-edge:1/h0:text0"
+					]
+				},
+				"state:picked": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "867ad5bfa57ea917",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [null];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => (__s.picked = JSON.stringify({ blue: __s.picked })));\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"867ad5bfa57ea917\");\n",

@@ -1156,6 +1156,21 @@
 				"stepOne": "請輸入有效值。最接近的有效值是 {value}。",
 				"badInput": "請輸入一個數字。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:typed": {
+					"nodes": [
+						"h6:text0"
+					]
+				},
+				"state:saved": {
+					"nodes": [
+						"h7:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

@@ -175,7 +175,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/state:taps": {
+					"nodes": [
+						"component-edge:0/h1:text0"
+					]
+				},
+				"component-edge:1/state:taps": {
+					"nodes": [
+						"component-edge:1/h1:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

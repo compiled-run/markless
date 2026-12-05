@@ -323,7 +323,28 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:picked": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:ready": {
+					"nodes": [
+						"h3:text0",
+						"branch-site:0"
+					]
+				},
+				"state:choosing": {
+					"nodes": [
+						"sheet:component-edge:0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

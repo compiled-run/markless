@@ -206,7 +206,22 @@
 				},
 				"integer": true
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:at": {
+					"slots": [
+						"slot:h1#0"
+					]
+				},
+				"state:rank": {
+					"slots": [
+						"slot:h1#1"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

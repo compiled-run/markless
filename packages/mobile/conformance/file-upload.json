@@ -459,6 +459,16 @@
 				"radio": "請選取其中一個選項。"
 			}
 		},
+		"readers": {
+			"cells": {
+				"state:shown": {
+					"nodes": [
+						"h5:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "71745e225dbd0868",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function(event) {\n event.preventDefault();\n const data = new FormData(event.currentTarget);\n data.append('note', new File(['hi'], 'hi.txt', { type: 'text/plain' }));\n const answer = await fetch('https://example.com/upload', { method: 'POST', body: data });\n __s.shown = await answer.text();\n}.bind(this));\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"71745e225dbd0868\");\n",

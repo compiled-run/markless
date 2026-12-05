@@ -175,7 +175,18 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:fruits": {
+					"nodes": [
+						"repeat:0",
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

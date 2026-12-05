@@ -425,7 +425,52 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:draft": {
+					"nodes": [
+						"h1"
+					]
+				},
+				"state:notes": {
+					"nodes": [
+						"h2"
+					]
+				},
+				"state:count": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:tags": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:removed": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:last": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:pasted": {
+					"nodes": [
+						"h4:text0"
+					]
+				},
+				"state:sent": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

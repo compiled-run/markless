@@ -26,6 +26,7 @@ import {
 	NATIVE_NUMBER_MESSAGES_BY_LOCALE,
 	NATIVE_EMAIL_MISMATCH_BY_LOCALE,
 	nativeExprCells,
+	nativeReaders,
 	NATIVE_TOO_LONG_BY_LOCALE,
 	NATIVE_VALUE_MISSING_BY_LOCALE,
 	NATIVE_DATA_SCRIPT_TYPES,
@@ -9693,6 +9694,7 @@ export function createNativeViewPayload(
 		}
 	}
 	const script = buildScript();
+	const readers = nativeReaders({ nodes, slots, styleCases, ...(title ? { title } : {}) });
 	return done({
 		version: NATIVE_VIEW_VERSION,
 		component: root.componentName,
@@ -9731,6 +9733,7 @@ export function createNativeViewPayload(
 		...(lengthLimited ? { tooLong: NATIVE_TOO_LONG_BY_LOCALE } : {}),
 		...(numbered ? { numberMessages: NATIVE_NUMBER_MESSAGES_BY_LOCALE } : {}),
 		...(emailChecked ? { typeMismatch: NATIVE_EMAIL_MISMATCH_BY_LOCALE } : {}),
+		...(readers ? { readers } : {}),
 		...(script ? { script } : {}),
 		...(tapPoints ? { tapPoints: true as const } : {}),
 		...(documentEvents ? { documentEvents: true as const } : {}),

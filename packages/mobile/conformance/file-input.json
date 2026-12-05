@@ -152,6 +152,16 @@
 				]
 			}
 		],
+		"readers": {
+			"cells": {
+				"state:shown": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "9a45f8784e2a983a",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0,\"fn:2\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => {\n if (__s.field) __s.shown = [...(__s.field.files ?? [])].map((file) => `${file.name} ${file.size} ${file.type}`).join(', ');\n});\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (() => {\n __s.field?.showPicker();\n});\n};\nfunctions[\"fn:2\"] = function (__s) {\nreturn (() => {\n if (__s.field) {\n  __s.field.files = new DataTransfer().files;\n  __s.shown = `${__s.field.files.length} files`;\n }\n});\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"9a45f8784e2a983a\");\n",

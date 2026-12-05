@@ -11,7 +11,8 @@ import {
 import { APP_CONFORMANCE_CASES, CONFORMANCE_CASES } from './conformance-cases.ts';
 import { scrollVectors } from '../src/scroll.ts';
 import { SCROLL_CASES } from './scroll-cases.ts';
-import { appCaseVector, caseVector, CONFORMANCE_ENGINE_FILES } from './conformance-build.ts';
+import { appCaseVector, caseVector, CONFORMANCE_ENGINE_FILES, withoutReaders } from './conformance-build.ts';
+import type { NativeViewPayload } from '@markless/serializer';
 
 const fixture = (name: string) =>
 	readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -47,6 +48,31 @@ describe('native conformance vectors', () => {
 			expect(committed(`${name}.json`), name).toEqual(await caseVector(entry));
 		},
 	);
+
+	it.each(CONFORMANCE_CASES.map((entry) => [entry.name, entry] as const))(
+		'%s: reading again only the readers of written cells journals what reading everything again does',
+		async (name, entry) => {
+			const vector = committed(`${name}.json`) as { initial: unknown; steps: unknown };
+			const whole = await caseVector(entry, withoutReaders);
+			expect(whole.initial, name).toEqual(vector.initial);
+			expect(whole.steps, name).toEqual(vector.steps);
+		},
+	);
+
+	it('every navigation case journals the same with readers as reading everything again', async () => {
+		for (const entry of APP_CONFORMANCE_CASES) {
+			const vector = committed(`${entry.name}.json`) as { steps: unknown };
+			expect((await appCaseVector(entry, withoutReaders)).steps, entry.name).toEqual(vector.steps);
+		}
+	});
+
+	it('a reader left out of the table changes the journal, so the comparison above can fail', () => {
+		const vector = committed('counter.json') as { payload: NativeViewPayload; steps: { journal: unknown }[] };
+		const faulty = { ...vector.payload, readers: { cells: {}, always: {} } };
+		expect(nativeConformance(faulty, CONFORMANCE_CASES[0]!.actions).steps.map((step) => step.journal)).not.toEqual(
+			vector.steps.map((step) => step.journal),
+		);
+	});
 
 	it('every committed navigation vector file matches a fresh build of its app', async () => {
 		for (const entry of APP_CONFORMANCE_CASES)

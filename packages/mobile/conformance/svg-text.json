@@ -300,7 +300,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:quarter": {
+					"nodes": [
+						"branch-site:0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[
