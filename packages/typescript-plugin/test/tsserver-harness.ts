@@ -330,6 +330,7 @@ export function copyFixtureProject(
 		'@markless/typescript-plugin',
 		join(workspaceRoot, 'packages/typescript-plugin'),
 	);
+	linkWorkspacePackage(project, '@markless/compiler', join(workspaceRoot, 'packages/compiler'));
 	return project;
 }
 

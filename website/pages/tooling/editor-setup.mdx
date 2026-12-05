@@ -43,7 +43,7 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 ```json title="tsconfig.json"
 {
 	"tsrx": {
-		"compiler": "@markless/typescript-plugin/volar"
+		"compiler": "@markless/compiler/editor"
 	},
 	"compilerOptions": {
 		"jsx": "preserve",
@@ -55,7 +55,7 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 }
 ```
 
-- `tsrx.compiler` tells the TSRX tools to read `.tsrx` files the Markless way.
+- `tsrx.compiler` tells the TSRX tools to read `.tsrx` files the Markless way, using the Markless compiler from `@markless/compiler`.
 - `@markless/typescript-plugin` adds Markless suggestions, hints, errors and `.tsrx` imports.
 - `@markless/router/typescript-plugin` suggests your page addresses inside `href`.
 

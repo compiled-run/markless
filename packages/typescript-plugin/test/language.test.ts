@@ -246,12 +246,11 @@ test('exports a generated CommonJS factory for tsserver plugin loading', () => {
 	expect(typeof cjsPlugin).toBe('function');
 });
 
-test('the CommonJS volar entry compiles TSRX the way the host reaches it', () => {
-	ensureGeneratedCjsBuild();
+test('the editor compiler entry compiles TSRX the way the host reaches it', () => {
 	// @tsrx/typescript-plugin resolves the tsconfig `tsrx.compiler` declaration and requires
 	// this subpath - it is the only seam through which upstream reaches the Markless
-	// compiler, so the packaged CommonJS build has to answer on it.
-	const compileToVolarMappings = (require('@markless/typescript-plugin/volar') as any)
+	// compiler, so it has to answer require().
+	const compileToVolarMappings = (require('@markless/compiler/editor') as any)
 		.compileToVolarMappings;
 	const compiled = compileToVolarMappings(
 		'export function App() @{ <span>ok</span> }',
@@ -599,10 +598,15 @@ export function Rows() @{
 		join(project, 'node_modules/@markless/typescript-plugin'),
 		'dir',
 	);
+	symlinkSync(
+		join(root, 'packages/compiler'),
+		join(project, 'node_modules/@markless/compiler'),
+		'dir',
+	);
 	writeFileSync(
 		join(project, 'tsconfig.json'),
 		JSON.stringify({
-			tsrx: { compiler: '@markless/typescript-plugin/volar' },
+			tsrx: { compiler: '@markless/compiler/editor' },
 			compilerOptions: {
 				lib: ['ES2022', 'DOM'],
 				module: 'ESNext',
@@ -657,10 +661,15 @@ async function runDoubleRegistrationProbe(): Promise<{
 		join(project, 'node_modules/@markless/typescript-plugin'),
 		'dir',
 	);
+	symlinkSync(
+		join(root, 'packages/compiler'),
+		join(project, 'node_modules/@markless/compiler'),
+		'dir',
+	);
 	writeFileSync(
 		join(project, 'tsconfig.json'),
 		JSON.stringify({
-			tsrx: { compiler: '@markless/typescript-plugin/volar' },
+			tsrx: { compiler: '@markless/compiler/editor' },
 			compilerOptions: {
 				lib: ['ES2022', 'DOM'],
 				module: 'ESNext',

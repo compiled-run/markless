@@ -26,6 +26,7 @@
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",
+		"@markless/compiler": "workspace:*",
 		"@markless/typescript-plugin": "workspace:*",
 		"@tsrx/content-mapper": "0.1.2",
 		"@tsrx/yuku": "0.8.0",

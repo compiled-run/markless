@@ -3,7 +3,7 @@ import {
 	type MarklessTsrxTypeServiceResult,
 	type TsrxCodeMapping,
 	type TsrxTypeServiceOptions,
-} from '@markless/compiler/type-service';
+} from './type-service.ts';
 
 /**
  * Compile Markless TSRX into the TSX and mappings consumed by Volar language tools.
