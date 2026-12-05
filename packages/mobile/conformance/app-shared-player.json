@@ -174,7 +174,22 @@
 						{
 							"text": "Home"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing": {
+								"nodes": [
+									"component-edge:0/h1:text0"
+								]
+							},
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track": {
+								"nodes": [
+									"component-edge:0/h1:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			},
 			{
@@ -314,7 +329,22 @@
 						{
 							"text": "Now playing"
 						}
-					]
+					],
+					"readers": {
+						"cells": {
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing": {
+								"nodes": [
+									"component-edge:0/h1:text0"
+								]
+							},
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track": {
+								"nodes": [
+									"component-edge:0/h1:text0"
+								]
+							}
+						},
+						"always": {}
+					}
 				}
 			}
 		]

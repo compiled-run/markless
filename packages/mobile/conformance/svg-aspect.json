@@ -418,7 +418,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:mode": {
+					"nodes": [
+						"branch-site:0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -199,7 +199,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"branch-site:0"
+					]
+				},
+				"state:seen": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

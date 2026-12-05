@@ -350,7 +350,20 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:items": {
+					"nodes": [
+						"repeat:0",
+						"branch-site:0",
+						"h4:text0",
+						"h5:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

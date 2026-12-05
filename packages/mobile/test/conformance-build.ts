@@ -23,8 +23,22 @@ export const CONFORMANCE_ENGINE_FILES: Readonly<Record<string, string>> = {
 	'engine/entries.js': `${NATIVE_SCRIPT_ENGINE.entries}\n`,
 };
 
-/** A component case's vector: journals from the real engine, the payload written with the markers. */
-export async function caseVector(entry: (typeof CONFORMANCE_CASES)[number]) {
+/** A payload, or an app of them, with no `readers`: its runtime reads everything again after each event. */
+export function withoutReaders<T>(value: T): T {
+	if (Array.isArray(value)) return value.map(withoutReaders) as T;
+	if (!value || typeof value !== 'object') return value;
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([key, part]) => !(key === 'readers' && part && typeof part === 'object' && 'always' in part))
+			.map(([key, part]) => [key, withoutReaders(part)]),
+	) as T;
+}
+
+/** A component case's vector: journals from the real engine, the payload written with the markers; `run` changes the payload the journals come from. */
+export async function caseVector(
+	entry: (typeof CONFORMANCE_CASES)[number],
+	run: <T>(payload: T) => T = (payload) => payload,
+) {
 	const compile = (scriptEngine?: NativeScriptEngine) =>
 		compileNativeComponent({
 			filename: entry.modules ? `packages/mobile/${entry.fixture}` : `src/${entry.name}.tsrx`,
@@ -39,20 +53,23 @@ export async function caseVector(entry: (typeof CONFORMANCE_CASES)[number]) {
 		throw new Error(`${entry.fixture}: ${real.diagnostics.map((d) => d.message).join('; ')}`);
 	const marked = (await compile(CONFORMANCE_ENGINE_MARKERS)).payload!;
 	return {
-		...nativeConformance(real.payload, entry.actions, entry.params, entry.preferredLanguages, entry.now, CONFORMANCE_SCRIPT_HOST(), entry.layout),
+		...nativeConformance(run(real.payload), entry.actions, entry.params, entry.preferredLanguages, entry.now, CONFORMANCE_SCRIPT_HOST(), entry.layout),
 		payload: marked,
 	};
 }
 
 /** An app case's vector, the same way. */
-export async function appCaseVector(entry: (typeof APP_CONFORMANCE_CASES)[number]) {
+export async function appCaseVector(
+	entry: (typeof APP_CONFORMANCE_CASES)[number],
+	run: <T>(payload: T) => T = (payload) => payload,
+) {
 	const dir = join(import.meta.dirname, '..', entry.app);
 	const real = await compileRungApp(dir);
 	if (!real.payload)
 		throw new Error(`${entry.app}: ${real.diagnostics.map((d) => d.message).join('; ')}`);
 	const marked = (await compileRungApp(dir, { scriptEngine: CONFORMANCE_ENGINE_MARKERS })).payload!;
 	return {
-		...nativeAppConformance(real.payload, entry.open, entry.actions, CONFORMANCE_SCRIPT_HOST()),
+		...nativeAppConformance(run(real.payload), entry.open, entry.actions, CONFORMANCE_SCRIPT_HOST()),
 		app: marked,
 	};
 }

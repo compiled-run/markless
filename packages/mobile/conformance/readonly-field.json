@@ -926,6 +926,57 @@
 				"checkbox": "如果你要繼續執行，請勾選這個核取方塊。",
 				"radio": "請選取其中一個選項。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.disabled": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:2/h1"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.required": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:2/h1"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.readonly": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:2/h1"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.invalid": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:2/h1"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:2/h1"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.name": {
+					"nodes": [
+						"component-edge:2/h1"
+					]
+				},
+				"state:locked": {
+					"nodes": [
+						"h3",
+						"h4:text0"
+					]
+				},
+				"state:sent": {
+					"nodes": [
+						"h6:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

@@ -469,6 +469,12 @@ fun nativeMaxLength(attribute: String?): Int? {
 /** [opens]: a GET form on another site, whose submit opens this URL with its query replaced by the form's entries. */
 data class Form(val node: String, val fields: List<Field>, val submitters: List<String>, val noValidate: Boolean = false, val authoredAriaDisabled: Boolean = false, val opens: String? = null)
 
+/** Outputs a host reads again after an event: nodes (a text's parts, an element's bindings, a branch's tests, a list's rows, a sheet's `open`), slots, style cases and the title. */
+data class ReaderSet(val nodes: List<String> = emptyList(), val slots: List<String> = emptyList(), val cases: List<String> = emptyList(), val title: Boolean = false)
+
+/** By cell id (a row's cell without its row key), the outputs that read it; [always] read what no cell holds, after every event. */
+data class Readers(val cells: Map<String, ReaderSet>, val always: ReaderSet)
+
 data class Payload(
 	val component: String,
 	val route: Route?,
@@ -498,13 +504,15 @@ data class Payload(
 	val styleCases: List<StyleCase> = emptyList(),
 	/** A script adds listeners to the document: the host reports every touch and its moves, which bubble to them. */
 	val documentEvents: Boolean = false,
+	/** Which outputs read each cell; null when nothing does. */
+	val readers: Readers? = null,
 ) {
 	companion object {
 		fun decode(bytes: ByteArray): Payload = decode(Json.parse(bytes))
 
 		fun decode(json: Json): Payload {
 			val root = json.obj("payload")
-			root.only(setOf("version", "component", "route", "cells", "nodes", "events", "handlers", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents"), "payload")
+			root.only(setOf("version", "component", "route", "cells", "nodes", "events", "handlers", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents", "readers"), "payload")
 			val route = root["route"]?.obj("payload.route")?.let { r ->
 				r.only(setOf("pattern", "params"), "payload.route")
 				Route(r.field("pattern", "route").str("route.pattern"), r.field("params", "route").arr("route.params").map { it.str("route.params[]") })
@@ -620,7 +628,26 @@ data class Payload(
 			for (node in nodes) if (node is Node.Element) node.styleWhen?.let { if (it.case !in caseIds) throw MarklessDecodeError("node \"${node.id}\"'s style names unknown style case \"${it.case}\"") }
 			val tapPoints = root["tapPoints"]?.let { it == Json.Bool(true) || throw MarklessDecodeError("payload.tapPoints is true when present") } ?: false
 			val documentEvents = root["documentEvents"]?.let { it == Json.Bool(true) || throw MarklessDecodeError("payload.documentEvents is true when present") } ?: false
-			return Payload(root.field("component", "payload").str("payload.component"), route, cells, nodes, events, handlers, title, objects, forms, valueMissing, tooLong, numberMessages, typeMismatch, script, tapPoints, slots, styleCases, documentEvents)
+			val readers = root["readers"]?.obj("payload.readers")?.let { r ->
+				r.only(setOf("cells", "always"), "payload.readers")
+				val nodeIds = nodes.mapTo(HashSet()) { it.id }
+				val slotIds = slots.mapTo(HashSet()) { it.id }
+				fun set(json: Json, what: String): ReaderSet {
+					val o = json.obj(what)
+					o.only(setOf("nodes", "slots", "cases", "title"), what)
+					fun ids(key: String, known: Set<String>) = o[key]?.arr("$what.$key")?.map { id ->
+						id.str("$what.$key[]").also { if (it !in known) throw MarklessDecodeError("$what.$key names unknown \"$it\"") }
+					} ?: emptyList()
+					val title = o["title"]?.let { it == Json.Bool(true) || throw MarklessDecodeError("$what.title is true when present") } ?: false
+					return ReaderSet(ids("nodes", nodeIds), ids("slots", slotIds), ids("cases", caseIds), title)
+				}
+				val byCell = r.field("cells", "payload.readers").obj("payload.readers.cells").mapValues { (cell, v) ->
+					if (cell !in cellIds) throw MarklessDecodeError("payload.readers.cells names unknown cell \"$cell\"")
+					set(v, "payload.readers.cells[\"$cell\"]")
+				}
+				Readers(byCell, set(r.field("always", "payload.readers"), "payload.readers.always"))
+			}
+			return Payload(root.field("component", "payload").str("payload.component"), route, cells, nodes, events, handlers, title, objects, forms, valueMissing, tooLong, numberMessages, typeMismatch, script, tapPoints, slots, styleCases, documentEvents, readers)
 		}
 
 		private fun readsOf(node: Node): List<Expr> = when (node) {

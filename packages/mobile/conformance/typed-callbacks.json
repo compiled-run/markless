@@ -467,7 +467,49 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:drink": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:cups": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked": {
+					"nodes": [
+						"component-edge:1/h0",
+						"component-edge:3/h1"
+					]
+				},
+				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled": {
+					"nodes": [
+						"component-edge:1/h0",
+						"component-edge:3/h1"
+					]
+				},
+				"component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.mounted": {
+					"nodes": [
+						"component-edge:3/h1"
+					]
+				},
+				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.invalid": {
+					"nodes": [
+						"component-edge:3/h1"
+					]
+				},
+				"state:wifi": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

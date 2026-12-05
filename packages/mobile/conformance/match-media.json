@@ -134,6 +134,26 @@
 				]
 			}
 		],
+		"readers": {
+			"cells": {
+				"state:checks": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:motion": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:scheme": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "2a9b14c31a2e7e45",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => {\n __s.motion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Motion reduced' : 'Motion full';\n __s.scheme = matchMedia('screen and (prefers-color-scheme: dark)').matches ? 'Scheme dark' : 'Scheme light';\n __s.checks = __s.checks + 1;\n});\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"2a9b14c31a2e7e45\");\n",

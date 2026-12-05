@@ -1037,6 +1037,27 @@
 				"checkbox": "如果你要繼續執行，請勾選這個核取方塊。",
 				"radio": "請選取其中一個選項。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:size": {
+					"nodes": [
+						"h3"
+					]
+				},
+				"state:snacks": {
+					"nodes": [
+						"repeat:1",
+						"h11:text0"
+					]
+				},
+				"state:sent": {
+					"nodes": [
+						"h17:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

@@ -412,7 +412,38 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:entries": {
+					"nodes": [
+						"repeat:0",
+						"component-edge:0/h1",
+						"component-edge:0/h1:text0",
+						"component-edge:0/h2",
+						"h7:text0",
+						"repeat:0:empty"
+					]
+				},
+				"component-edge:0/shared:src/rows.tsrx#lineState/state:line.open": {
+					"nodes": [
+						"component-edge:0/h1",
+						"component-edge:0/h2"
+					]
+				},
+				"component-edge:0/state:picks": {
+					"nodes": [
+						"component-edge:0/h1:text0"
+					]
+				},
+				"state:total": {
+					"nodes": [
+						"h9:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

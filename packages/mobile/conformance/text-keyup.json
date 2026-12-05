@@ -180,7 +180,22 @@
 				"id": "handler:h1/edit",
 				"ops": []
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:last": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:removed": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -324,7 +324,32 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:tipClosed": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:menuClosed": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:tip": {
+					"nodes": [
+						"h5"
+					]
+				},
+				"state:menu": {
+					"nodes": [
+						"h8"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -1769,7 +1769,48 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:deleted": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:changes": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:1/h1",
+						"component-edge:2/h2",
+						"component-edge:3/h3"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert": {
+					"nodes": [
+						"component-edge:3/h3"
+					]
+				},
+				"component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.open": {
+					"nodes": [
+						"component-edge:7/h0",
+						"component-edge:8/h1",
+						"component-edge:9/h2",
+						"component-edge:10/h3"
+					]
+				},
+				"component-edge:7/shared:packages/headless/components/src/modal/modal.tsrx#modalState/state:modal.alert": {
+					"nodes": [
+						"component-edge:10/h3"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -330,7 +330,23 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:seats": {
+					"nodes": [
+						"repeat:0",
+						"component-edge:0/h0:text0"
+					]
+				},
+				"component-edge:0/state:taps": {
+					"nodes": [
+						"component-edge:0/h0:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

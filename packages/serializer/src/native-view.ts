@@ -278,6 +278,86 @@ export function nativeExprCells(expr: NativeExpr, into = new Set<string>()): Set
 	return into;
 }
 
+/** Outputs a host re-reads after an event: nodes (a text's parts, an element's bindings, a branch's tests, a list's rows, a sheet's `open`), slots, style cases and the title. */
+export type NativeReaderSet = {
+	readonly nodes?: ReadonlyArray<string>;
+	readonly slots?: ReadonlyArray<string>;
+	readonly cases?: ReadonlyArray<string>;
+	readonly title?: true;
+};
+
+export type NativeReaders = {
+	/** By cell id (a row's cell by its id without the row key): the outputs whose expressions read it. */
+	readonly cells: Readonly<Record<string, NativeReaderSet>>;
+	/** Outputs that read what no cell holds (a field's text, checkedness, focus, the shown tree, the clock): read after every event. */
+	readonly always: NativeReaderSet;
+};
+
+/** Expression parts whose value comes from somewhere other than cells, so no cell write tells a host they moved. */
+const OUTSIDE_CELLS = new Set(['field', 'checked', 'focused', 'focusOrigin', 'contains', 'captures', 'formData', 'shown', 'byId', 'drawn', 'event', 'elements', 'device']);
+
+/** Whether an expression reads anything besides cells, its row's item and position, the route and pure builtins. */
+export function nativeExprReadsOutsideCells(expr: unknown): boolean {
+	if (!expr || typeof expr !== 'object') return false;
+	if (Array.isArray(expr)) return expr.some(nativeExprReadsOutsideCells);
+	const record = expr as Record<string, unknown>;
+	if (Object.keys(record).some((key) => OUTSIDE_CELLS.has(key))) return true;
+	if (record.call === 'Date.now') return true;
+	return Object.values(record).some(nativeExprReadsOutsideCells);
+}
+
+/** For each cell, the outputs that read it, and the outputs read after every event: the payload's `readers`. */
+export function nativeReaders(payload: Pick<NativeViewPayload, 'nodes' | 'slots' | 'styleCases' | 'title'>): NativeReaders | undefined {
+	const byId = new Map(payload.nodes.map((node) => [node.id, node]));
+	const cells = new Map<string, { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }>();
+	const always = { nodes: new Set<string>(), slots: new Set<string>(), cases: new Set<string>(), title: false };
+	const entry = (cell: string) => {
+		let at = cells.get(cell);
+		if (!at) cells.set(cell, (at = { nodes: new Set(), slots: new Set(), cases: new Set(), title: false }));
+		return at;
+	};
+	// A row's output also reads its list's item, so every cell the lists around it read.
+	const rowExprs = (row: string | undefined): unknown[] => {
+		const out: unknown[] = [];
+		for (let at = row ? byId.get(row) : undefined; at && at.kind === 'repeat'; at = at.row ? byId.get(at.row) : undefined) out.push(at.list);
+		return out;
+	};
+	const add = (exprs: ReadonlyArray<unknown>, row: string | undefined, put: (into: { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }) => void) => {
+		const all = [...exprs, ...rowExprs(row)];
+		if (all.some(nativeExprReadsOutsideCells)) put(always);
+		const read = new Set<string>();
+		for (const expr of all) if (expr && typeof expr === 'object') nativeExprCells(expr as NativeExpr, read);
+		for (const cell of read) put(entry(cell));
+	};
+	const partExprs = (parts: ReadonlyArray<NativeTextPart>) => parts.flatMap((part): NativeExpr[] => ('cell' in part ? [{ cell: part.cell }] : 'expr' in part ? [part.expr] : []));
+	for (const node of payload.nodes) {
+		const exprs: unknown[] =
+			node.kind === 'text' ? partExprs(node.parts)
+			: node.kind === 'element' ? (node.bindings ?? []).map((binding) => binding.value)
+			: node.kind === 'branch' ? [node.test, ...(node.tests ?? [])].filter((test) => test != null)
+			: node.kind === 'repeat' ? [node.list]
+			: node.kind === 'sheet' ? [node.open]
+			: [];
+		if (exprs.length > 0) add(exprs, node.row, (into) => into.nodes.add(node.id));
+	}
+	for (const slot of payload.slots ?? []) {
+		const owner = payload.nodes.find((node) => node.kind === 'element' && (node.style ?? []).some((part) => typeof part !== 'string' && part.slot === slot.id));
+		// A slot read only while its style case holds is read again when that case moves.
+		const when = slot.when && (payload.styleCases ?? []).find((styleCase) => styleCase.id === slot.when!.case);
+		add([slot.value, ...(when ? [when.value] : [])], slot.row ? (owner?.row ?? slot.row) : undefined, (into) => into.slots.add(slot.id));
+	}
+	for (const styleCase of payload.styleCases ?? []) add([styleCase.value], undefined, (into) => into.cases.add(styleCase.id));
+	if (payload.title) add(partExprs(payload.title), undefined, (into) => (into.title = true));
+	if (cells.size === 0 && always.nodes.size + always.slots.size + always.cases.size === 0 && !always.title) return undefined;
+	const set = (at: { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }): NativeReaderSet => ({
+		...(at.nodes.size ? { nodes: [...at.nodes] } : {}),
+		...(at.slots.size ? { slots: [...at.slots] } : {}),
+		...(at.cases.size ? { cases: [...at.cases] } : {}),
+		...(at.title ? { title: true as const } : {}),
+	});
+	return { cells: Object.fromEntries([...cells].map(([cell, at]) => [cell, set(at)])), always: set(always) };
+}
+
 export type NativeTextPart =
 	| { readonly text: string }
 	| { readonly cell: string }
@@ -1160,6 +1240,11 @@ export type NativeViewPayload = {
 	readonly numberMessages?: Readonly<Record<string, NativeNumberMessages>>;
 	/** What the web says when an email field holds no email address, by language; present when a form has an email field. */
 	readonly typeMismatch?: Readonly<Record<string, NativeEmailMismatch>>;
+	/**
+	 * Which of the page's outputs read each cell (nativeReaders): after an event a host re-reads only the readers of the cells
+	 * that changed, and the `always` ones, against the values it last showed. Absent when nothing reads a cell.
+	 */
+	readonly readers?: NativeReaders;
 	/** Present only when a handler or computed runs as JavaScript; a payload without it never starts an engine. */
 	readonly script?: NativeScript;
 	/** A click handler reads where its tap landed: the host reports touches even with no pointer handler, as a browser fires them. */

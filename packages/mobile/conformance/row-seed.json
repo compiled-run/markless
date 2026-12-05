@@ -324,7 +324,28 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:items": {
+					"nodes": [
+						"repeat:0",
+						"component-edge:0/h0:text0"
+					]
+				},
+				"component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.label": {
+					"nodes": [
+						"component-edge:0/h0:text0"
+					]
+				},
+				"component-edge:0/shared:src/row-seed.tsrx#tagState/state:tag.taps": {
+					"nodes": [
+						"component-edge:0/h0:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[
