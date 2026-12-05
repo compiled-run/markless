@@ -340,6 +340,9 @@ extension StyleExport {
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
 		let search = { () -> Int? in
 			if matches(initial) { return initial }
+			// A product the build wrote as arithmetic numbers its combinations by their states' values: read, not searched.
+			let digits = zip(self.states, current).compactMap { state, value in state.domain.firstIndex { $0.strictlyEquals(value) } }
+			if digits.count == current.count, let a = self.next.combination(digits: digits), matches(a) { return a }
 			WorkCounts.shared.count(.assignmentSearches)
 			return next.indices.first(where: matches)
 		}

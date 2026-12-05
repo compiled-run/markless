@@ -529,6 +529,15 @@ private fun productArithmetic(fixtures: File) {
 	}
 	check("each combination's entry, plan entries, names and transitions are the stored tables'", wrong == null) { "combination $wrong" }
 	check("the initial combination is the stored initial", map[got.initial] == tables.initial) { "${got.initial}" }
+	val numbered = got.next as? dev.markless.mobile.style.NumberedCombinations
+	val misnumbered = got.next.indices.firstOrNull { n ->
+		val values = got.values(n)
+		val digits = got.states.map { st -> st.domain.indexOfFirst { Js.strictEquals(it, values.getValue(st.key)) } }
+		val first = got.next.indices.first { a -> got.states.all { Js.strictEquals(got.values(a).getValue(it.key), values.getValue(it.key)) } }
+		numbered?.combination(digits) != first
+	}
+	check("the combination for a set of state values is the first that has them", numbered != null && misnumbered == null) { "combination $misnumbered" }
+	check("a stored next table numbers no combination", tables.next !is dev.markless.mobile.style.NumberedCombinations) { "" }
 	val broken = File(fixtures, "state-groups-arithmetic.native-style.json").readText().replaceFirst("\"entries\":[", "\"entries\":[99,")
 	val refused = runCatching { StyleExport.decode(broken.toByteArray()) }.exceptionOrNull()?.message
 	check("refuses a table lookup of the wrong size", refused?.contains("entries for its states'") == true) { "error was: $refused" }
