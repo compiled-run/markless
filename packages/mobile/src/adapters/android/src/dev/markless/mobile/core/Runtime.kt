@@ -314,7 +314,19 @@ class Runtime(
 	private var computedCells: String? = null
 	/** Cells still `undefined` on the web: a script reads them so until one is written. */
 	private val unset = HashSet<String>().apply { for (c in payload.cells) if (c.unset && c.storageKey?.let(store::get) == null && !(c.app && c.id in session.values)) add(c.id) }
-	private val values = LinkedHashMap<String, JsValue>().apply { for (c in payload.cells) put(c.id, if (c.clock) JsValue.Num(opened) else (if (c.app) session.values[c.id] else null) ?: c.storageKey?.let(store::get) ?: c.initial) }
+	/** The cells written since the outputs were last read: only their readers can have moved. */
+	private val touched = HashSet<String>()
+	private val values = object : LinkedHashMap<String, JsValue>() {
+		override fun put(key: String, value: JsValue): JsValue? {
+			touched.add(key)
+			return super.put(key, value)
+		}
+
+		override fun remove(key: String): JsValue? {
+			touched.add(key)
+			return super.remove(key)
+		}
+	}.apply { for (c in payload.cells) put(c.id, if (c.clock) JsValue.Num(opened) else (if (c.app) session.values[c.id] else null) ?: c.storageKey?.let(store::get) ?: c.initial) }
 	/** `idle` and `visible` handlers that ran, by `<event>\u0000<instance>`; an instance that leaves the screen is forgotten. */
 	private val fired = HashSet<String>()
 	private val storageKeys = payload.cells.mapNotNull { c -> c.storageKey?.let { c.id to it } }.toMap()
@@ -1871,9 +1883,11 @@ class Runtime(
 
 	/** The calls a host starts at mount, one per task cell. */
 	/** Each style slot's current value, in payload order; a slot that is not a finite number (or not whole when integer) is an error, as no layout of it was proven. */
-	fun slots(): List<Pair<String, Double>> {
-		val cases = styleCases().toMap()
-		return payload.slots.flatMap { slot ->
+	fun slots(): List<Pair<String, Double>> = slots(null, styleCases().toMap())
+
+	/** The slots in [only] (every slot when null), read with these style cases. */
+	private fun slots(only: Set<String>?, cases: Map<String, Boolean>): List<Pair<String, Double>> {
+		return payload.slots.filter { only == null || it.id in only }.flatMap { slot ->
 			// Its expression may not hold while its style case hides the text (`point.x`), so it keeps its last value.
 			val w = slot.whenCase
 			if (w != null && cases[w.case] != w.value) return@flatMap listOf(slot.id to (keptSlots[slot.id] ?: 0.0))
@@ -1902,25 +1916,113 @@ class Runtime(
 	fun tasks(): List<JournalEntry.Call> = payload.cells.mapNotNull { c -> c.task?.let { t -> JournalEntry.Call(t.call, t.arguments.map { evaluate(it) }, c.id) } }
 
 	/** Runs [apply] (cell writes, returning its calls or a navigation) and journals styled cells, changed nodes, released objects, then the calls. */
+	/** What the page shows that a journal reports a change of: read before an event and after it. */
+	private class Early(val texts: Map<String, String>, val attributes: Map<Pair<String, String>, String?>, val properties: Map<Pair<String, String>, String>, val cases: Map<String, Boolean>, val slots: Map<String, Double>)
+	private class Late(val arms: Map<String, Int?>, val rows: Map<String, List<String>>, val sheets: Map<String, Boolean>, val title: String?)
+	private class Shown(val early: Early, val late: Late)
+	private class Readers(val nodes: Set<String>, val slots: Set<String>, val cases: Set<String>, val title: Boolean)
+
+	private fun readEarly(): Early {
+		val cases = styleCases().toMap()
+		return Early(texts().toMap(), boundAttributes().associate { (n, a, v) -> (n to a) to v }, properties().associate { (n, a, v) -> (n to a) to v }, cases, slots(null, cases).toMap())
+	}
+
+	private fun readLate(): Late = Late(arms().toMap(), rows().toMap(), sheets().toMap(), title())
+
+	/** The readers of these cells (a row's cell by its id without the row key) and the ones read after every event. */
+	private fun readersOf(cells: Iterable<String>): Readers {
+		val r = payload.readers!!
+		val nodes = LinkedHashSet<String>()
+		val slots = HashSet<String>()
+		val cases = HashSet<String>()
+		var title = false
+		fun put(set: ReaderSet?) {
+			if (set == null) return
+			nodes.addAll(set.nodes)
+			slots.addAll(set.slots)
+			cases.addAll(set.cases)
+			title = title || set.title
+		}
+		put(r.always)
+		for (cell in cells) put(r.cells[cell.substringBefore('@')])
+		return Readers(nodes, slots, cases, title)
+	}
+
+	/** [from] with these readers read again; null when an arm or a list's rows moved, which changes what is shown. */
+	private fun rereadLate(from: Late, readers: Readers): Late? {
+		val sheets = LinkedHashMap(from.sheets)
+		for (id in readers.nodes) when (val node = byId.getValue(id)) {
+			is Node.Branch -> for (inst in instances(node)) if (!from.arms.containsKey(inst.id) || armOf(node, inst.scope) != from.arms[inst.id]) return null
+			is Node.Repeat -> {
+				val shownNow = instances(node)
+				if (shownNow.isEmpty() && from.rows.keys.any { it == id || it.startsWith("$id@") }) return null
+				for (inst in shownNow) if (from.rows[inst.id] != rowsOf(node, inst.scope).map { it.key }) return null
+			}
+			is Node.Sheet -> if (isShown(node)) sheets[id] = Js.truthy(evaluate(node.open)) else sheets.remove(id)
+			else -> {}
+		}
+		return Late(from.arms, from.rows, sheets, if (readers.title) title() else from.title)
+	}
+
+	private fun rereadEarly(from: Early, readers: Readers): Early {
+		val texts = LinkedHashMap(from.texts)
+		val attributes = LinkedHashMap(from.attributes)
+		val properties = LinkedHashMap(from.properties)
+		for (id in readers.nodes) when (val node = byId.getValue(id)) {
+			is Node.Text -> for (inst in instances(node)) texts[inst.id] = text(node, inst.scope)
+			is Node.Element -> for (inst in instances(node)) for (b in node.bindings) {
+				if (!b.property) attributes[inst.id to b.name] = attribute(b, inst.scope)
+				else if (b.name == "value") properties[inst.id to b.name] = property(b, inst.scope)
+			}
+			else -> {}
+		}
+		val cases = LinkedHashMap(from.cases)
+		for (c in payload.styleCases) if (c.id in readers.cases) cases[c.id] = Js.truthy(evaluate(c.value))
+		val slots = LinkedHashMap(from.slots)
+		if (readers.slots.isNotEmpty()) for ((id, v) in slots(readers.slots, cases)) slots[id] = v
+		return Early(texts, attributes, properties, cases, slots)
+	}
+
+	/** [from] with the readers of [cells] read again; everything, when the payload has no readers or what is shown moved. */
+	private fun reread(from: Shown?, cells: Iterable<String>): Shown {
+		if (from == null || payload.readers == null) return Shown(readEarly(), readLate())
+		val readers = readersOf(cells)
+		val late = rereadLate(from.late, readers) ?: return Shown(readEarly(), readLate())
+		return Shown(rereadEarly(from.early, readers), late)
+	}
+
+	/** What the page showed when the last event ended, which the next one starts from. */
+	private var lastShown: Shown? = null
+
 	private inline fun change(host: String?, value: String?, apply: () -> List<JournalEntry>): List<JournalEntry> {
 		seedRows()
 		val cellsBefore = HashMap(values)
-		val slotsBefore = slots().toMap()
-		val casesBefore = styleCases().toMap()
-		val beforeTexts = texts().toMap()
-		val beforeAttributes = boundAttributes().associate { (n, a, v) -> (n to a) to v }
+		// What the last event left shown, with the readers of every cell written since read again.
+		val shownBefore = reread(lastShown, touched)
+		touched.clear()
+		val slotsBefore = shownBefore.early.slots
+		val casesBefore = shownBefore.early.cases
+		val beforeTexts = shownBefore.early.texts
+		val beforeAttributes = shownBefore.early.attributes
 		val beforeMarks = marks()
 		val checkedBefore = HashMap(checkedness)
 		val selectedBefore = HashMap(selectedness)
 		val bindingsBefore = ticked.associate { it.id to checkedBinding(it.id) }
-		val beforeProperties = properties().associate { (n, a, v) -> (n to a) to v }
+		val beforeProperties = shownBefore.early.properties
 		if (value != null && host != null) edited[host] = value
 		typing = if (value != null) host else null
-		val beforeArms = arms().toMap()
-		val beforeRows = rows().toMap()
-		val beforeTitle = title()
+		// Arms, rows, sheets and the title are read with the typed text, which only the readers of no cell can see.
+		val late = when {
+			value == null || host == null -> shownBefore.late
+			lastShown != null && payload.readers != null -> rereadLate(shownBefore.late, readersOf(emptyList())) ?: readLate()
+			else -> readLate()
+		}
+		val before = Shown(shownBefore.early, late)
+		val beforeArms = late.arms
+		val beforeRows = late.rows
+		val beforeTitle = late.title
 		val dialogsBefore = HashMap(dialogs)
-		val beforeSheets = sheets().toMap()
+		val beforeSheets = late.sheets
 		val ownedBefore = liveObjects()
 		val focusBefore = focused
 		val stackBefore = stack
@@ -1944,7 +2046,7 @@ class Runtime(
 		val kept = rows().flatMap { (list, keys) -> keys.map { "$list\u0000$it" } }.toSet()
 		values.keys.removeAll { slot ->
 			val list = rowOfCell[slot.substringBefore('@')]
-			list != null && '@' in slot && "$list\u0000${slot.substringAfter('@')}" !in kept
+			(list != null && '@' in slot && "$list\u0000${slot.substringAfter('@')}" !in kept).also { if (it) touched.add(slot) }
 		}
 		resetChangedRows(signaturesBefore)
 		seedRows()
@@ -1968,16 +2070,20 @@ class Runtime(
 		stack = stackBefore.filter { it in shownNow } + enlisted
 		for (o in enlisted) origins[o] = focusBefore ?: NATIVE_DOCUMENT_BODY
 		forgetHidden()
-		val afterTexts = texts().toMap()
-		val afterAttributes = boundAttributes().associate { (n, a, v) -> (n to a) to v }
-		val afterProperties = properties().associate { (n, a, v) -> (n to a) to v }
-		val afterArms = arms().toMap()
-		val afterRows = rows().toMap()
-		val afterSheets = sheets().toMap()
+		// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
+		val after = reread(before, touched)
+		touched.clear()
+		lastShown = after
+		val afterTexts = after.early.texts
+		val afterAttributes = after.early.attributes
+		val afterProperties = after.early.properties
+		val afterArms = after.late.arms
+		val afterRows = after.late.rows
+		val afterSheets = after.late.sheets
 		val journal = ArrayList<JournalEntry>()
 		for (c in payload.cells) if (c.styled && !Js.strictEquals(cellsBefore.getValue(c.id), values.getValue(c.id))) journal.add(JournalEntry.State(c.id, values.getValue(c.id)))
-		for ((id, v) in styleCases()) if (casesBefore[id] != v) journal.add(JournalEntry.State(id, JsValue.Bool(v)))
-		for ((id, v) in slots()) if (slotsBefore[id]?.toRawBits() != v.toRawBits()) journal.add(JournalEntry.Slot(id, v))
+		for ((id, v) in after.early.cases) if (casesBefore[id] != v) journal.add(JournalEntry.State(id, JsValue.Bool(v)))
+		for ((id, v) in after.early.slots) if (slotsBefore[id]?.toRawBits() != v.toRawBits()) journal.add(JournalEntry.Slot(id, v))
 		for (node in payload.nodes) when (node) {
 			// Each shown copy of the list: an inner list has one per row of its outer list (`<id>@<key>`).
 			is Node.Repeat -> for ((id, a) in afterRows) {
