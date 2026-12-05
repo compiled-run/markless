@@ -3,6 +3,7 @@
 // runs in /_code-frame.html and compiles in the one Web Worker the session starts, where the
 // bundler's Node-only imports are swapped for in-memory stand-ins.
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -140,6 +141,56 @@ export function codeCompilerSwaps(): Plugin {
 	};
 }
 
+const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@tsrx/yuku');
+const YUKU_ENTRY = createRequire(TSRX_YUKU_ENTRY).resolve('yuku');
+const TSRX_PARSER_FILE = createRequire(import.meta.url).resolve('@tsrx/yuku/yuku-tsrx.wasm');
+const PARSER_WASM = `${CODE_DIR}parser-wasm.ts`;
+const PARSER_URL_MODULE = 'virtual:code-parser-url';
+const PARSER_IDS: Readonly<Record<string, string>> = {
+	'#wasm': '\0markless:yuku-wasm',
+	'#core': '\0markless:tsrx-core',
+	[PARSER_URL_MODULE]: `\0${PARSER_URL_MODULE}`,
+};
+const PARSER_MODULES: Readonly<Record<string, (url: string) => string>> = {
+	'\0markless:yuku-wasm': () => `export { parserModule as default } from ${JSON.stringify(PARSER_WASM)};\n`,
+	'\0markless:tsrx-core': () =>
+		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const tsrx = new Core({ wasm: parserModule });\n`,
+	[`\0${PARSER_URL_MODULE}`]: (url) => `export default ${JSON.stringify(url)};\n`,
+};
+
+/** The TSRX parser binary as the site ships it: its own hashed file, which both playground workers download. */
+export function tsrxParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
+	const source = readFileSync(TSRX_PARSER_FILE);
+	const hash = createHash('sha256').update(source).digest('base64url').slice(0, 8);
+	return { fileName: `${assetsDir}/yuku-tsrx-${hash}.wasm`, source };
+}
+
+/**
+ * The playground workers parse and print on the TSRX core alone, compiled from the binary at `parserUrl()`:
+ * @tsrx/yuku's `#core` and yuku's `#wasm` both take that one module, so no base64 copy of any parser is built in.
+ */
+export function codeParserCore(parserUrl: () => string): Plugin {
+	return {
+		name: 'compiled-website:code-parser-core',
+		enforce: 'pre',
+		resolveId: {
+			filter: { id: /^(?:#wasm|#core|virtual:code-parser-url)$/ },
+			handler(source, importer) {
+				if (this.environment?.config.consumer === 'server') return null;
+				if (source === '#wasm' && importer !== YUKU_ENTRY) return null;
+				if (source === '#core' && importer !== TSRX_YUKU_ENTRY) return null;
+				return PARSER_IDS[source] ?? null;
+			},
+		},
+		load: {
+			filter: { id: /^\0(?:markless:yuku-wasm|markless:tsrx-core|virtual:code-parser-url)$/ },
+			handler(id) {
+				return PARSER_MODULES[id]?.(parserUrl()) ?? null;
+			},
+		},
+	};
+}
+
 /** The dev server has no bundle to list, so dev prefetches the entries it serves unbundled. */
 function devPrefetchManifest(base: string): CodePrefetchManifest {
 	const url = (name: string) => `${base}@fs${BROWSER_ENTRIES[name]!.file}`;
@@ -159,6 +210,12 @@ export function codeClient(): Plugin[] {
 	let runtimeSources: Promise<Record<string, string[]>> | undefined;
 	const entryRefs = new Map<string, string>();
 	let clientOutDir = '';
+	let assetsDir = 'assets';
+	let parserFile = '';
+	const parserUrl = () => {
+		if (!parserFile) throw new Error('A playground worker is built before the browser build emitted the TSRX parser binary');
+		return `${base}${parserFile}`;
+	};
 	return [
 		codeCompilerSwaps(),
 		{
@@ -166,12 +223,13 @@ export function codeClient(): Plugin[] {
 			config() {
 				return {
 					define: COMPILE_WORKER_DEFINE,
-					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps()] },
+					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore(parserUrl)] },
 				};
 			},
 			configResolved(config) {
 				base = config.base;
 				command = config.command;
+				assetsDir = config.environments?.client?.build?.assetsDir ?? config.build.assetsDir ?? assetsDir;
 				// Each environment resolves its own config; the browser's output dir is the same in every one.
 				const client = config.environments?.client?.build?.outDir ?? config.build.outDir;
 				clientOutDir = isAbsolute(client) ? client : join(config.root, client);
@@ -198,6 +256,9 @@ export function codeClient(): Plugin[] {
 				runtimeSources = siteRuntimeSources();
 				runtimeSources.catch(() => {});
 				frameRef = this.emitFile({ type: 'chunk', id: FRAME_ENTRY, name: 'code-frame' });
+				const parser = tsrxParserAsset(assetsDir);
+				parserFile = parser.fileName;
+				this.emitFile({ type: 'asset', fileName: parser.fileName, source: parser.source });
 				for (const font of FRAME_FONTS)
 					fontRefs.set(
 						font,
@@ -209,13 +270,17 @@ export function codeClient(): Plugin[] {
 			resolveId: {
 				filter: { id: /^virtual:code-/ },
 				handler(source) {
-					return Object.hasOwn(BROWSER_ENTRIES, source) || source === CODE_PREFETCH_MODULE ? `\0${source}` : null;
+					return Object.hasOwn(BROWSER_ENTRIES, source) || source === CODE_PREFETCH_MODULE || source === PARSER_URL_MODULE
+						? `\0${source}`
+						: null;
 				},
 			},
 			load: {
 				filter: { id: /^\0virtual:code-/ },
 				handler(id) {
 					const url = id.startsWith('\0') ? id.slice(1) : '';
+					// Outside a worker build (the dev server, tests) the parser ships inside the worker.
+					if (url === PARSER_URL_MODULE) return 'export default "";';
 					if (url === CODE_PREFETCH_MODULE) {
 						if (this.environment?.config.consumer !== 'server') return `export default ${JSON.stringify(EMPTY_MANIFEST)};`;
 						if (command !== 'build') return `export default ${JSON.stringify(devPrefetchManifest(base))};`;
@@ -270,6 +335,7 @@ export function codeClient(): Plugin[] {
 						runtimeTable: FRAME_RUNTIME,
 						frameFile: `${base}${CODE_FRAME_FILE}`,
 						blocks: await runtimeSources!,
+						workerAssets: parserFile ? [parserFile] : [],
 						warmImports: await warmPackReader(),
 						importMap: importMapOf(frameHtml),
 					});

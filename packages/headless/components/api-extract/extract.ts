@@ -76,7 +76,7 @@ const familyDirectories = (): string[] =>
  */
 const familyNames = (analyzer: YukuAnalyzer, directories: readonly string[]) => {
 	const byDirectory = new Map<string, string>();
-	const index = analyzer.module('index.ts');
+	const index = analyzer.files.get('index.ts');
 	for (const entry of index?.exports ?? []) {
 		if (entry.kind !== 'namespace' || !entry.name || !entry.specifier) continue;
 		const directory = entry.specifier.replace(/^\.\//, '').replace(/\/index\.ts$/, '');
@@ -100,7 +100,7 @@ const resolveSymbol = (
 	symbol: YukuSymbol,
 ): Resolved | null => {
 	const definition = symbol.definition();
-	const owner = definition?.module ?? module;
+	const owner = definition?.file ?? module;
 	const target = definition?.binding ?? symbol;
 	const node = declarationOf(owner, target);
 
@@ -118,7 +118,7 @@ const exportedSymbol = (
 
 		return local ? resolveSymbol(analyzer, module, local) : null;
 	}
-	const symbol = module.lookup(name);
+	const symbol = module.rootScope.lookup(name);
 
 	return symbol ? resolveSymbol(analyzer, module, symbol) : null;
 };
@@ -148,7 +148,7 @@ const displayedPropType = (
 	if (annotation['typeArguments'] || typeName?.type !== 'Identifier' || !typeName.name) {
 		return typeText(module, annotation);
 	}
-	const symbol = module.lookup(typeName.name, { space: 'type' });
+	const symbol = module.rootScope.lookup(typeName.name, 'type');
 	const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
 	if (!resolved || resolved.node.type !== 'TSTypeAliasDeclaration') {
 		return typeText(module, annotation);
@@ -207,7 +207,7 @@ const collectProps = (
 		const typeName = typeNode['typeName'] as AstNode & { name?: string };
 		if (typeNode['typeArguments'] || typeName?.type !== 'Identifier' || !typeName.name)
 			return [];
-		const symbol = module.lookup(typeName.name, { space: 'type' });
+		const symbol = module.rootScope.lookup(typeName.name, 'type');
 		const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
 		if (!resolved || resolved.node.type !== 'TSTypeAliasDeclaration') return [];
 
@@ -286,7 +286,7 @@ const partDoc = (
 	if (!inner || inner.type !== 'TSTypeReference') return undefined;
 	const typeName = inner['typeName'] as AstNode & { name?: string };
 	if (typeName?.type !== 'Identifier' || !typeName.name) return undefined;
-	const symbol = module.lookup(typeName.name, { space: 'type' });
+	const symbol = module.rootScope.lookup(typeName.name, 'type');
 	const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
 	if (!resolved) return undefined;
 
@@ -297,17 +297,17 @@ const partDoc = (
 };
 
 const familyParts = (analyzer: YukuAnalyzer, familyDir: string): PartEntry[] => {
-	const index = analyzer.module(`${familyDir}/index.ts`);
+	const index = analyzer.files.get(`${familyDir}/index.ts`);
 	if (!index) return [];
 
 	const parts: PartEntry[] = [];
 	const seenComponents = new Set<AstNode>();
 	for (const entry of [...index.exports].sort((a, b) => a.node.start - b.node.start)) {
 		if (entry.typeOnly || entry.kind === 'star' || !entry.name || !entry.fromName) continue;
-		const target = entry.resolvedModule;
+		const target = entry.resolvedFile;
 		// A part is a component, and a component is authored in TSRX. The plain
 		// `.ts` helpers a family also re-exports are not parts.
-		if (!target || !target.path.endsWith('.tsrx')) continue;
+		if (!target || !target.path?.endsWith('.tsrx')) continue;
 		const resolved = exportedSymbol(analyzer, target, entry.fromName);
 		if (!resolved || resolved.node.type !== 'FunctionDeclaration') continue;
 		if (seenComponents.has(resolved.node)) continue;

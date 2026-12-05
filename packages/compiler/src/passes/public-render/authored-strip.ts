@@ -2,7 +2,7 @@
  * Type-stripping for the one emitted module that is still assembled as text.
  *
  * Every other emitted module is printed from an AST by `printEmittedModule`,
- * which prints under `strip: true`. The SSR module is not: `public-render`
+ * which erases types before it prints. The SSR module is not: `public-render`
  * builds it by splicing authored spans into a hand-written template, so a span
  * lifted verbatim carries whatever TypeScript the author wrote into a file that
  * is loaded as JavaScript (the dev SSR module runner serves it raw).
@@ -14,10 +14,9 @@
  * Not a regex: a `as` inside a string or a template literal is text, and only a
  * parse can tell the two apart.
  */
-import { generate } from '@tsrx/yuku';
 import { parseModule } from '../../js-ast.ts';
 import { createSourceMemo } from '../semantic-graph/shared-ast.ts';
-import { EMISSION_PARSE_OPTIONS, EMISSION_PRINT_OPTIONS } from '../emit-codegen.ts';
+import { EMISSION_PARSE_OPTIONS, EMISSION_PRINT_OPTIONS, printJavaScript } from '../emit-codegen.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 
 export const SSR_STRIP_FAILED_CODE = 'MARKLESS_SSR_STRIP_FAILED';
@@ -97,7 +96,7 @@ function printStrippedUncached(wrapped: string, site: StripSite, span: string): 
 	if (errors.length > 0) return null;
 	if (!carriesTypeScript(program)) return null;
 
-	const result = generate(program as never, EMISSION_PRINT_OPTIONS);
+	const result = printJavaScript(program, EMISSION_PRINT_OPTIONS);
 	if (result.diagnostics.length > 0) {
 		throw new SsrStripError(
 			`Cannot emit the SSR module because ${site.what} uses TypeScript with no JavaScript form: ${result.diagnostics

@@ -59,8 +59,9 @@ test('a wrong prop from a .ts consumer fails the run against the real component 
 
 test('a .tsrx the compiler cannot parse fails the run instead of passing unchecked', () => {
 	const run = runMarklessTsc('unparsable');
+	// @tsrx/yuku reports the unclosed tag at the tag itself (@tsrx/core 0.13 reports the end of the template).
 	expect(run.output).toContain(
-		`unparsable/broken.tsrx(6,1): error TS${MARKLESS_TSRX_PARSE_ERROR_CODE}`,
+		`unparsable/broken.tsrx(5,2): error TS${MARKLESS_TSRX_PARSE_ERROR_CODE}: Markless TSRX parse error: TSRX1001: Unclosed tag '<button>'.`,
 	);
 	expect(run.status).not.toBe(0);
 });

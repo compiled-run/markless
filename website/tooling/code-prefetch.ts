@@ -29,6 +29,8 @@ export type CodePrefetchInput = {
 	readonly warmImports: (code: string) => readonly string[];
 	/** The import map the built pages carry, from bare chunk name to URL. */
 	readonly importMap: Readonly<Record<string, string>>;
+	/** Files the workers download themselves, such as the parser binary, by built file name. */
+	readonly workerAssets: readonly string[];
 };
 
 export function codePrefetchManifest(bundle: PrefetchBundle, input: CodePrefetchInput): CodePrefetchManifest {
@@ -81,7 +83,7 @@ export function codePrefetchManifest(bundle: PrefetchBundle, input: CodePrefetch
 				sessionCode.includes(output.fileName.split('/').pop()!),
 		)
 		.map((output) => output.fileName);
-	const cacheFiles = closure([entry(input.frameEntry).fileName], new Set(workers), true);
+	const cacheFiles = closure([entry(input.frameEntry).fileName], new Set([...workers, ...input.workerAssets]), true);
 	const blocks: Record<string, string[]> = {};
 	for (const [key, sources] of Object.entries(input.blocks)) {
 		const files = closure(sources.map((source) => entry(source).fileName), new Set(), true);

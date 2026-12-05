@@ -25,7 +25,7 @@ export function stateValueShape(
 	from: Scope,
 	steps: ReadonlyArray<ValueStep>,
 ): ValueShape {
-	const binding = semantic.lookup(stateName, { from });
+	const binding = from.lookup(stateName);
 	const declaration = binding?.declarations[0] as unknown as AnyNode | undefined;
 	const declarator = declaration
 		? (semantic.parentOf(declaration as never) as unknown as AnyNode | null)
@@ -97,7 +97,7 @@ function typeShape(
 	if (node.type === 'TSTypeReference') {
 		const name = getIdentifierName(node.typeName as AnyNode);
 		const local = name
-			? semantic.lookup(name, { from: semantic.scopeOf(node as never), space: 'type' })
+			? semantic.scopeOf(node as never).lookup(name, 'type')
 			: null;
 		if (name && !local) {
 			if (KEYED_TYPES.has(name)) return step ? 'unknown' : 'keyed';
@@ -167,6 +167,6 @@ function isGlobal(
 	return (
 		!!name &&
 		names.has(name) &&
-		!semantic.lookup(name, { from: semantic.scopeOf(node as never) })
+		!semantic.scopeOf(node as never).lookup(name)
 	);
 }

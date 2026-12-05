@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Analyzer, Module } from 'yuku/analyzer';
+import { Project, walk, type Core, type SourceFile as Module } from 'yuku';
 
 export type WorkspacePackage = {
 	dir: string;
@@ -430,15 +430,15 @@ const isImportMeta = (node: AstNode | undefined) =>
 const isImportMetaMember = (node: AstNode | undefined, name: string) =>
 	node?.type === 'MemberExpression' && isImportMeta(node.object) && node.property?.name === name;
 
-const loadTsrxAnalyzer = async (): Promise<typeof Analyzer> => {
-	// @tsrx/yuku, the yuku build with the TSRX dialect, is the compiler's dependency.
+const loadTsrxCore = async (): Promise<Core> => {
+	// @tsrx/yuku, the yuku core with the TSRX dialect, is the compiler's dependency.
 	const compilerManifest = fileURLToPath(new URL('../../compiler/package.json', import.meta.url));
 	const entry = createRequire(compilerManifest).resolve('@tsrx/yuku');
-	return ((await import(pathToFileURL(entry).href)) as { Analyzer: typeof Analyzer }).Analyzer;
+	return ((await import(pathToFileURL(entry).href)) as { core: Core }).core;
 };
 
 export class ProjectGraph {
-	readonly analyzer: Analyzer;
+	readonly analyzer: Project;
 	/** Local specifiers the resolver could not map to a tracked file, per importer. */
 	readonly unresolved = new Map<string, string[]>();
 	/** Imports whose target the analyzer cannot know: a computed `import()`/`require()` or `import.meta.glob`. */
@@ -451,7 +451,7 @@ export class ProjectGraph {
 	readonly extraDependents = new Map<string, Set<string>>();
 	private readonly tracked: ReadonlySet<string>;
 
-	constructor(analyzer: Analyzer, tracked: ReadonlySet<string>) {
+	constructor(analyzer: Project, tracked: ReadonlySet<string>) {
 		this.analyzer = analyzer;
 		this.tracked = tracked;
 	}
@@ -468,14 +468,14 @@ export class ProjectGraph {
 	}
 
 	dependenciesOf(path: string): string[] {
-		const module = this.analyzer.module(path);
-		const dependencies = module ? module.dependencies.map((dependency) => dependency.path) : [];
+		const module = this.analyzer.files.get(path);
+		const dependencies = module ? module.dependencies.map((dependency) => dependency.path!) : [];
 		return [...dependencies, ...(this.extraDependencies.get(path) ?? [])];
 	}
 
 	dependentsOf(path: string): string[] {
-		const module = this.analyzer.module(path);
-		const dependents = module ? module.dependents.map((dependent) => dependent.path) : [];
+		const module = this.analyzer.files.get(path);
+		const dependents = module ? module.dependents.map((dependent) => dependent.path!) : [];
 		return [...dependents, ...(this.extraDependents.get(path) ?? [])];
 	}
 
@@ -513,7 +513,7 @@ export class ProjectGraph {
 			}
 
 			let classified = matchesAny(path, PROSE_PATHS);
-			if (this.analyzer.module(path)) {
+			if (this.analyzer.files.has(path)) {
 				seeds.push(path);
 				classified = true;
 			} else if (this.extraDependents.has(path)) {
@@ -532,7 +532,7 @@ export class ProjectGraph {
 			}
 
 			const area = testAreaOf(path);
-			if (area && !(isTestPath(path) && this.analyzer.module(path))) {
+			if (area && !(isTestPath(path) && this.analyzer.files.has(path))) {
 				selectFolder(area);
 				classified = true;
 			}
@@ -627,7 +627,7 @@ const probeCandidates = (base: string): string[] => {
 
 /** Builds the graph from in-memory files: the hook, the dry run and the tests all come through here. */
 export async function createProjectGraph(input: ProjectGraphInput): Promise<ProjectGraph> {
-	const TsrxAnalyzer = await loadTsrxAnalyzer();
+	const core = await loadTsrxCore();
 	const packagesByName = new Map(input.packages.map((pkg) => [pkg.name, pkg]));
 	let graph: ProjectGraph;
 
@@ -816,10 +816,10 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 		graph.declared.add(declaration.module);
 	};
 
-	const analyzer = new TsrxAnalyzer({ resolve });
+	const analyzer = new Project({ core, resolve });
 	graph = new ProjectGraph(analyzer, input.tracked);
 	for (const [path, source] of input.files) {
-		const module = analyzer.setFile(path, source);
+		const module = analyzer.set(path, source);
 		scanImportSites(graph, module, {
 			resolve,
 			templateTargets,
@@ -829,18 +829,19 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 	}
 	for (const declaration of input.declarations ?? DYNAMIC_IMPORT_DECLARATIONS)
 		declare(declaration);
-	for (const [path, module] of analyzer.modules)
+	for (const [path, module] of analyzer.files)
 		if (hostsApp(module)) {
 			linkBuild(path, [], APP_BUILD_PACKAGES);
 			graph.appBuilds.add(path);
 		}
 	for (const build of input.spawnedAppBuilds ?? SPAWNED_APP_BUILDS) {
-		const module = analyzer.module(build.test);
+		const module = analyzer.files.get(build.test);
 		if (!module || !startsChildProcess(module)) continue;
 		linkBuild(build.test, build.buildRoots, APP_BUILD_PACKAGES);
 		graph.appBuilds.add(build.test);
 	}
-	analyzer.link();
+	// Linking resolves every import now, so the resolver's unresolved and extra edges are complete before any query.
+	void analyzer.diagnostics;
 	return graph;
 }
 
@@ -884,30 +885,39 @@ const spawnedScriptTarget = (
 	if (!isImportMetaMember(first, 'dirname') || first.computed || rest.length === 0) return null;
 	const parts = rest.map((part) => (isPlainLiteral(part) ? specifierParts(part)![0] : null));
 	if (parts.some((part) => part === null)) return null;
-	const target = posix.normalize(posix.join(posix.dirname(module.path), ...(parts as string[])));
+	const target = posix.normalize(posix.join(posix.dirname(module.path!), ...(parts as string[])));
 	return isCodePath(target) && tracked.has(target) ? target : null;
 };
 
 // Reads AST facts the import records lack: computed import targets, globs, `new URL(..., import.meta.url)` files and scripts run by path.
 const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites) => {
+	const path = module.path!;
 	const opaque: string[] = [];
 	const link = (targets: string[] | null, label: string) => {
 		if (targets === null) opaque.push(label);
 		else
 			for (const target of targets)
-				if (target !== module.path) graph.addExtraEdge(module.path, target);
+				if (target !== path) graph.addExtraEdge(path, target);
 	};
 	const computedTargets = (node: AstNode, bareIsRelative = false) => {
 		const parts = specifierParts(node);
-		return parts && sites.templateTargets(module.path, parts, bareIsRelative);
+		return parts && sites.templateTargets(path, parts, bareIsRelative);
 	};
-	for (const node of module.findAll('ImportExpression') as AstNode[])
+	const importExpressions: AstNode[] = [];
+	const calls: AstNode[] = [];
+	const constructions: AstNode[] = [];
+	walk(module.program, {
+		ImportExpression: (node) => void importExpressions.push(node as unknown as AstNode),
+		CallExpression: (node) => void calls.push(node as unknown as AstNode),
+		NewExpression: (node) => void constructions.push(node as unknown as AstNode),
+	});
+	for (const node of importExpressions)
 		if (!isPlainLiteral(node.source)) link(computedTargets(node.source), 'a computed import()');
-	for (const node of module.findAll('CallExpression') as AstNode[]) {
+	for (const node of calls) {
 		const callee = node.callee as AstNode;
 		const [first] = node.arguments as AstNode[];
 		const script = spawnedScriptTarget(module, node, sites.tracked);
-		if (script && script !== module.path) graph.addExtraEdge(module.path, script);
+		if (script && script !== path) graph.addExtraEdge(path, script);
 		if (isImportMetaMember(callee, 'glob')) {
 			const patterns = (first?.type === 'ArrayExpression' ? first.elements : [first]).map(
 				(element: AstNode | undefined) => specifierParts(element),
@@ -915,7 +925,7 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 			link(
 				patterns.every((parts: string[] | null) => parts?.length === 1)
 					? sites.globTargets(
-							module.path,
+							path,
 							patterns.map((parts: string[]) => parts[0]),
 						)
 					: null,
@@ -931,11 +941,11 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 			link(computedTargets(first), 'a computed require()');
 		else if (isImportMetaMember(callee, 'resolve') && first) {
 			const parts = specifierParts(first);
-			if (parts?.length === 1) addReference(graph, module.path, parts[0], sites.resolve);
+			if (parts?.length === 1) addReference(graph, path, parts[0], sites.resolve);
 			else if (parts) link(computedTargets(first) ?? [], 'import.meta.resolve()');
 		}
 	}
-	for (const node of module.findAll('NewExpression') as AstNode[]) {
+	for (const node of constructions) {
 		const [first, second] = node.arguments as AstNode[];
 		if (
 			node.callee.type === 'Identifier' &&
@@ -944,11 +954,11 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 			isImportMetaMember(second, 'url')
 		) {
 			const parts = specifierParts(first);
-			if (parts?.length === 1) addReference(graph, module.path, parts[0], sites.resolve);
+			if (parts?.length === 1) addReference(graph, path, parts[0], sites.resolve);
 			else if (parts) link(computedTargets(first, true) ?? [], 'new URL()');
 		}
 	}
-	if (opaque.length) graph.opaque.set(module.path, opaque);
+	if (opaque.length) graph.opaque.set(path, opaque);
 };
 
 const addReference = (

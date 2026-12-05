@@ -1,11 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 import {
-	PUBLIC_RENDER_PHASE,
-	PUBLIC_RENDER_PLAN_PASS_ID,
-	PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT_CODE,
-} from '../src/passes/public-render/diagnostics.ts';
-import {
 	ASYNC_BOUNDARY_ARM,
 	deserializeGraphValue,
 	renderPayloadScripts,
@@ -2709,10 +2704,9 @@ function Card({ value }) @{
 // render plan is the single pass that carries those diagnostics to the author;
 // the semantic-graph markup collector calls the same helper only for the scope
 // class, which is why re-reporting there would duplicate this one diagnostic.
-test('compileTsrxModule reports a <style> block whose CSS cannot be scope-compiled', async () => {
-	const result = await compileTsrxModule({
-		filename: 'src/BrokenStyle.tsrx',
-		source: `
+// TSRX 0.13 parses `<style>` as CSS, so a broken rule stops the build at the parse, at the CSS.
+test('compileTsrxModule reports a <style> block whose CSS does not parse', async () => {
+	const source = `
 export function App() @{
 	<section class="card">
 		<style>
@@ -2721,21 +2715,21 @@ export function App() @{
 		<footer>Done</footer>
 	</section>
 }
-`,
-		symbols: [],
-	});
+`;
+	const result = await compileTsrxModule({ filename: 'src/BrokenStyle.tsrx', source, symbols: [] });
 
 	expect(result.publicRenderPlan.styleScopes).toEqual([]);
-	expect(result.publicRenderPlan.diagnostics).toEqual([
+	expect(result.semanticGraph.diagnostics).toEqual([
 		expect.objectContaining({
-			code: PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT_CODE,
-			// The rules would be dropped from the page, so the build stops.
+			code: 'MARKLESS_PARSE_ERROR',
 			severity: 'error',
-			phase: PUBLIC_RENDER_PHASE,
-			passId: PUBLIC_RENDER_PLAN_PASS_ID,
-			title: expect.stringContaining('<style>'),
-			message: expect.stringContaining('could not be scope-compiled'),
-			primarySpan: expect.objectContaining({ filename: 'src/BrokenStyle.tsrx' }),
+			phase: 'parse',
+			message: '@tsrx/yuku reported: TSRX3013: Unexpected end of input',
+			primarySpan: {
+				filename: 'src/BrokenStyle.tsrx',
+				start: source.indexOf('</style>'),
+				end: source.indexOf('</style>') + 1,
+			},
 		}),
 	]);
 });
