@@ -44,7 +44,7 @@ export function moduleHandlerProps(state: WalkState): ReadonlyMap<string, Readon
 	if (known) return known;
 	const own = new Map<string, Set<string>>();
 	const forwards = new Map<string, Forward[]>();
-	for (const statement of asNodes(semantic.ast.body as unknown)) {
+	for (const statement of asNodes(semantic.program.body as unknown)) {
 		const component = getComponentFunction(statement);
 		if (!component) continue;
 		const props: PropScope = {

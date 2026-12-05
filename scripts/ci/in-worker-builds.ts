@@ -55,26 +55,27 @@ export function inWorkerBuilds(
 		if (list) list.push(importer);
 		else importers.set(target, [importer]);
 	};
-	for (const [path, module] of graph.analyzer.modules) {
+	for (const [path, module] of graph.analyzer.files) {
 		for (const record of module.imports) {
 			if (record.typeOnly) continue;
-			if (record.resolvedModule) {
-				link(record.resolvedModule.path, path);
+			if (record.resolvedFile) {
+				link(record.resolvedFile.path!, path);
 				continue;
 			}
+			const namespace = record.kind === 'namespace' || record.kind === 'importEquals';
 			const api = apis.find(
 				(candidate) =>
 					candidate.from.includes(record.specifier) &&
-					(record.isNamespace || candidate.names.includes(record.name ?? '')),
+					(namespace || candidate.names.includes(record.name ?? '')),
 			);
 			if (api && !reason.has(path))
 				reason.set(
 					path,
-					`${path} imports ${record.isNamespace ? '* as' : `{ ${record.name} }`} from '${record.specifier}'`,
+					`${path} imports ${namespace ? '* as' : `{ ${record.name} }`} from '${record.specifier}'`,
 				);
 		}
 		for (const record of module.exports)
-			if (!record.typeOnly && record.resolvedModule) link(record.resolvedModule.path, path);
+			if (!record.typeOnly && record.resolvedFile) link(record.resolvedFile.path!, path);
 	}
 	const next = new Map<string, string | null>([...reason.keys()].map((path) => [path, null]));
 	let queue = [...reason.keys()];

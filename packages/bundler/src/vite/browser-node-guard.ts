@@ -1,7 +1,7 @@
 import { builtinModules } from 'node:module';
 import { isCSSRequest, type Plugin } from 'vite';
 import { relative } from 'pathe';
-import { analyze, BindingFlags, type Module, type Reference } from 'yuku/analyzer';
+import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
 import { STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
@@ -46,7 +46,7 @@ function parsed(code: string): Module | undefined {
 		{ lang: 'js', sourceType: 'commonjs' },
 		{ lang: 'ts', sourceType: 'module' },
 	] as const) {
-		const module = analyze(code, options);
+		const module = parse(code, { ...options, analyze: true });
 		if (!module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) return module;
 	}
 	return undefined;
@@ -57,7 +57,8 @@ function contains(outer: AstNode | undefined, inner: AstNode) {
 }
 
 function hasTypeof(module: Module, within: AstNode, name: string) {
-	return module.unresolvedReferences.some((reference) => {
+	return module.references.some((reference) => {
+		if (reference.binding !== null) return false;
 		const node = reference.node as unknown as AstNode;
 		if (reference.name !== name || !contains(within, node)) return false;
 		const parent = module.parentOf(reference.node) as unknown as AstNode | null;
@@ -163,7 +164,8 @@ export function nodeGlobalUses(code: string): NodeGlobalUse[] {
 	const module = parsed(code);
 	if (!module) return [];
 	const uses: NodeGlobalUse[] = [];
-	for (const reference of module.unresolvedReferences) {
+	for (const reference of module.references) {
+		if (reference.binding !== null) continue;
 		if (!(NODE_ONLY_GLOBALS as readonly string[]).includes(reference.name)) continue;
 		if (reference.inTypePosition) continue;
 		if (allowedUse(module, reference)) continue;

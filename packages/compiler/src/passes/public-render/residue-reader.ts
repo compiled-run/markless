@@ -641,7 +641,7 @@ function componentBodyLookup(
 		semantics.scopes.find(
 			(scope) => scope.parent?.id === functionScope.id && scope.node.start === bodyStart,
 		) ?? functionScope;
-	return (name) => semantics.lookup(name, { from }) !== null;
+	return (name) => from.lookup(name) !== null;
 }
 
 /**
