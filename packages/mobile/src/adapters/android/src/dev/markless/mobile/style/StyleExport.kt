@@ -431,6 +431,9 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			return states.withIndex().all { (s, st) -> values[st.key]?.let { Js.strictEquals(it, wanted[s]) } == true }
 		}
 		if (matches(initial)) return initial
+		// A product the build wrote as arithmetic numbers its combinations by their states' values: read, not searched.
+		val digits = states.mapIndexed { s, st -> st.domain.indexOfFirst { Js.strictEquals(it, wanted[s]) } }
+		if (digits.none { it < 0 }) (next as? NumberedCombinations)?.combination(digits)?.let { if (matches(it)) return it }
 		// Interaction states come after the assignments and share their values; a page starts in an assignment.
 		return next.indices.firstOrNull(::matches) ?: throw MarklessDecodeError("no style assignment matches the values ${states.map { it.key }.zip(wanted)}")
 	}

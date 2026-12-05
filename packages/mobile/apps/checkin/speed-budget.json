@@ -10,7 +10,7 @@
 		},
 		{
 			"step": "01-tap",
-			"assignmentSearches": 1,
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 3,
 			"layoutLines": 2,
@@ -18,7 +18,7 @@
 		},
 		{
 			"step": "02-tap",
-			"assignmentSearches": 1,
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 1,
 			"layoutLines": 2,
@@ -66,7 +66,7 @@
 		},
 		{
 			"step": "08-tap",
-			"assignmentSearches": 1,
+			"assignmentSearches": 0,
 			"dragonCalls": 1,
 			"entriesBuilt": 4,
 			"layoutLines": 4,
