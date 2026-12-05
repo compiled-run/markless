@@ -1250,6 +1250,23 @@ export function renamedSharedScopeDiagnostic(input: {
 	});
 }
 
+export function sharedStorageScopeDiagnostic(input: {
+	readonly definitionName: string;
+	readonly scope: 'container' | 'subtree';
+	readonly key: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_STORAGE_SCOPE',
+		title: 'storage() in a shared() that is not app-wide',
+		message: `shared() "${input.definitionName}" has scope "${input.scope}" and declares storage("${input.key}").`,
+		why: `A storage() key is one saved value for the whole browser: every tab, page and container that reads the key sees the same value. A "${input.scope}" scope gives each ${input.scope} its own copy, so the copies could not stay separate and still keep the saved value.`,
+		span: input.span,
+		suggestion: `Declare the storage() in an app-wide shared() (drop the scope option, or write \`{ scope: 'app' }\`), or keep a state() in this shared() and pass the saved value in from a component.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_STORAGE_SCOPE',
+	});
+}
+
 /**
  * Defect 69. `krs();` instead of `const group = krs();`. The call used to
  * compile: the client body dropped it, and the server prelude emitted it

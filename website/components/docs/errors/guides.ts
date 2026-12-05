@@ -602,6 +602,32 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'A `storage()` value takes a key and a fallback, or only a fallback. It has no options: it always follows your other open tabs of the site.',
 		how: "Remove the third argument, like `storage('theme', 'light')`.",
 	},
+	MARKLESS_SHARED_STORAGE_SCOPE: {
+		summary: "A shared() with `scope: 'subtree'` or `scope: 'container'` declares a storage() value.",
+		what: "A `storage()` key is one saved value for the whole browser: every page, tab and container that reads the key sees the same value. A `'subtree'` or `'container'` scope gives each widget or container its own copy of the shared() value, so the copies could not stay separate and keep the saved value too.",
+		how: "Declare the `storage()` in an app-wide `shared()`: leave out the scope option, or write `{ scope: 'app' }`. If each widget needs its own value, keep a `state()` in the shared() and pass the saved value in from a component.",
+		before: [
+			"import { shared, storage } from '@markless/core';",
+			'',
+			'export const menu = shared(() => {',
+			"	let pinned = storage('menu-pinned', 'no');",
+			'	return { pinned };',
+			"}, { scope: 'subtree' });",
+		],
+		example: [
+			"import { shared, storage } from '@markless/core';",
+			'',
+			'export const menu = shared(() => {',
+			"	let pinned = storage('menu-pinned', 'no');",
+			'	return { pinned };',
+			'});',
+		],
+	},
+	MARKLESS_SHARED_STORAGE_SEED: {
+		summary: 'A component body assigns a storage() value that a shared() returns.',
+		what: 'An assignment to a `shared()` field in a component body sets that field each time the page is rendered. A `storage()` field holds the value the visitor saved, so setting it there would replace the saved value every time the page is shown.',
+		how: 'Write the value from an event handler. To change what a first visit starts with, change the fallback in `storage(key, fallback)`.',
+	},
 	MARKLESS_CAPTURE_OPAQUE_PROP: {
 		summary: 'An event handler uses a prop whose value the browser cannot get back.',
 		what: 'An event handler runs in the browser after the page loads, so every prop it uses needs a value the build can hand it there: state, a constant, or a callback the parent passed. A received callback works anywhere, even straight on an element: `<button onClick={onPress}>` runs the callback this instance was given, with the event, and runs nothing if it was given none. The build stops when the prop is something else, like the result of a function call or a `let`, or when a handler calls a prop the parent never passes without `?.`.',

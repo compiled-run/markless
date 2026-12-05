@@ -78,8 +78,14 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 		const scope = readScopeOf(componentName);
 		return resolveGraphPath(source, scope.bindings, scope.aliases)?.binding;
 	};
+	const instancedDefinitions = sharedDefinitionsInstanced(input.semanticGraph);
 	const usedStorageBindings = new Set(
 		[
+			...input.semanticGraph.graphBindings.filter(
+				(binding) =>
+					binding.sharedDefinitionId !== undefined &&
+					instancedDefinitions.has(binding.sharedDefinitionId),
+			),
 			...input.semanticGraph.templateReads.map((read) => resolveTemplateRead(read)?.binding),
 			...input.semanticGraph.stateReads
 				.filter((read) => read.componentName !== undefined)
@@ -92,11 +98,18 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 			.map((binding) => binding.id),
 	);
 
+	// One key is one node, however many declarations in this module name it.
+	const storageBindings = uniqueBy(
+		input.semanticGraph.graphBindings.filter(
+			(binding) => binding.storage !== undefined && usedStorageBindings.has(binding.id),
+		),
+		(binding) => binding.id,
+	);
 	const cells = input.semanticGraph.graphBindings
 		.filter(
 			(binding) =>
 				binding.kind === 'state' &&
-				(binding.storage === undefined || usedStorageBindings.has(binding.id)),
+				(binding.storage === undefined || storageBindings.includes(binding)),
 		)
 		.map((binding) => ({
 			graphNodeId: binding.id,
@@ -327,11 +340,10 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 		passId: 'payload-arena',
 		state: {
 			cells,
-			storage: input.semanticGraph.graphBindings.flatMap((binding) =>
-				binding.storage && usedStorageBindings.has(binding.id)
-					? [{ graphNodeId: binding.id, key: binding.storage.key }]
-					: [],
-			),
+			storage: storageBindings.map((binding) => ({
+				graphNodeId: binding.id,
+				key: binding.storage!.key,
+			})),
 			computed,
 			sharedDefinitions,
 		},
@@ -642,4 +654,23 @@ function clientCollection(
 ): { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } {
 	const binding = bindingsById.get(graphNodeId);
 	return { graphNodeId, path: binding ? runtimeGraphReadPath(binding, path) : path };
+}
+
+// The shared() definitions this module's components instantiate, with every definition their factories compose.
+function sharedDefinitionsInstanced(graph: SemanticGraphArtifact): ReadonlySet<string> {
+	const instanced = new Set(
+		graph.sharedInstances.flatMap((instance) =>
+			instance.componentName !== undefined ? [instance.definitionId] : [],
+		),
+	);
+	for (let grew = true; grew; ) {
+		grew = false;
+		for (const composed of graph.composedSharedInstances ?? []) {
+			if (composed.composedBy === undefined || !instanced.has(composed.composedBy)) continue;
+			if (instanced.has(composed.definitionId)) continue;
+			instanced.add(composed.definitionId);
+			grew = true;
+		}
+	}
+	return instanced;
 }

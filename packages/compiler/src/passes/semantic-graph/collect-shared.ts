@@ -847,7 +847,14 @@ function adoptSharedDefinition(
 		);
 	}
 	for (const binding of published.graphBindings) {
-		if (graph.graphBindings.some((item) => item.id === binding.id)) continue;
+		// A component's own storage() of the same key shares the id but not the factory's name for it.
+		if (
+			graph.graphBindings.some(
+				(item) =>
+					item.id === binding.id && item.sharedDefinitionId === binding.sharedDefinitionId,
+			)
+		)
+			continue;
 		graph.graphBindings.push(binding);
 	}
 	for (const alias of published.methodAliases ?? []) {
@@ -1795,7 +1802,13 @@ export function resolveSharedInstanceGraphPath(
 	);
 	if (property?.kind !== 'graph') return null;
 
-	const binding = graph.graphBindings.find((item) => item.id === property.graphNodeId);
+	// A plain storage() of the same key shares the node id; the factory's own binding answers for the instance.
+	const binding =
+		graph.graphBindings.find(
+			(item) =>
+				item.id === property.graphNodeId &&
+				item.sharedDefinitionId === resolved.definition.id,
+		) ?? graph.graphBindings.find((item) => item.id === property.graphNodeId);
 	if (!binding) return null;
 
 	return { binding, path: [...property.path, ...propertyPath] };
