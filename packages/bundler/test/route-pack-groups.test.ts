@@ -478,6 +478,14 @@ test("a closed arm's templates too small for a file of their own stay in the lan
 	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
 });
 
+test("a closed arm's templates that code outside the routes reaches stay in the landing pack", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('frame', { dependencies: ['chrome'], dynamicDependencies: ['a-arm'], size: 100 });
+	const groups = planRoutePackGroups({ ...input, modules });
+	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
 test('code no boot, first use or render needs is deferred', () => {
 	const groups = planRoutePackGroups(tierInput());
 	expect(groups.get('a-idle')).toBe(MARKLESS_DEFERRED_PACK);
