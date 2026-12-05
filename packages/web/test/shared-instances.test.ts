@@ -89,3 +89,48 @@ test('arrays of different lengths are different values, holes included', () => {
 	expect(sameValue(new Map([['a', 1]]), new Map([['a', 2]]))).toBe(false);
 	expect(sameValue(new Date(1), new Date(1))).toBe(true);
 });
+
+test('a decoded set of objects equals the set it was served from', () => {
+	expect(sameValue(new Set([{ id: 1 }, 'a']), new Set(['a', { id: 1 }]))).toBe(true);
+	expect(sameValue(new Set([{ id: 1 }]), new Set([{ id: 2 }]))).toBe(false);
+	expect(sameValue(new Set([{ id: 1 }, { id: 1 }]), new Set([{ id: 1 }, { id: 2 }]))).toBe(false);
+	const x = { n: 1 };
+	const y = { n: 2 };
+	expect(
+		sameValue(new Set([{ a: x, b: 0 }, { a: x, b: 1 }]), new Set([{ a: y, b: 1 }, { a: x, b: 0 }])),
+	).toBe(false);
+	const cyclic = () => {
+		const set = new Set<unknown>();
+		set.add({ set });
+		return set;
+	};
+	expect(sameValue(cyclic(), cyclic())).toBe(true);
+	const cyclicMap = () => {
+		const map = new Map<string, unknown>();
+		map.set('self', map);
+		return new Set([map]);
+	};
+	expect(sameValue(cyclicMap(), cyclicMap())).toBe(true);
+});
+
+test('sets whose cycles differ in length compare without overflowing', () => {
+	const self = new Set<unknown>();
+	self.add(self);
+	const one = new Set<unknown>();
+	const two = new Set<unknown>([one]);
+	one.add(two);
+	expect(() => sameValue(self, one)).not.toThrow();
+	expect(sameValue(new Map([[{ k: 1 }, 1]]), new Map([[{ k: 1 }, 2]]))).toBe(false);
+});
+
+test('records with an object length field compare by structure, and shared children compare once', () => {
+	expect(sameValue({ length: { n: 1 } }, { length: { n: 1 } })).toBe(true);
+	const deep = (depth: number): unknown[] => {
+		let node: unknown[] = [];
+		for (let level = 0; level < depth; level += 1) node = [node, node];
+		return node;
+	};
+	const started = performance.now();
+	expect(sameValue(deep(35), deep(35))).toBe(true);
+	expect(performance.now() - started).toBeLessThan(1000);
+});
