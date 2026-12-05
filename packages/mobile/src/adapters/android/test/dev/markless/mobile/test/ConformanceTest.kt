@@ -538,6 +538,20 @@ private fun planApart(fixtures: File, name: String) {
 	check("$name: refuses a plan file its entry ranges do not fit", refused.exceptionOrNull()?.message?.contains("not in order inside its file") == true) { refused.exceptionOrNull().toString() }
 }
 
+// A factored page's entry is composed on the phone; an img in it that draws an image its app loads needs its content box placed,
+// as an ungrouped page's is, or a repaint before the page's first layout at the screen's size has none to draw it in.
+private fun factoredRuntimeImage(fixtures: File) {
+	val image = "{\"kind\":\"runtime-image\",\"fit\":\"cover\",\"position\":[{\"kind\":\"percent\",\"value\":50},{\"kind\":\"percent\",\"value\":50}],\"layer\":true,\"pixelated\":false,\"absent\":null,\"key\":\"dragonRuntimeImage\",\"content\":{\"x\":384,\"y\":384,\"width\":6400,\"height\":3200}}"
+	val text = File(fixtures, "state-groups.native-style.json").readText()
+	val withImage = Regex("(\"id\":\"h1\"[^\\[]*?\"writes\":\\[)").replace(text) { it.value + image + "," }
+	check("the fixture's h1 boxes take an image write", withImage != text) { "no h1 box" }
+	val export = StyleExport.decode(withImage.toByteArray())
+	val images = export.assignments.indices.flatMap { n -> export.assignments[n].nodes.filter { it.runtimeImage != null && it.frame != null }.map { n to it } }
+	check("every factored entry has the img", images.isNotEmpty()) { "none" }
+	val unplaced = images.firstOrNull { it.second.runtimeImagePlace == null }
+	check("a factored entry's img has its content box placed", unplaced == null) { "entry ${unplaced?.first} ${unplaced?.second?.id}" }
+}
+
 // The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
 // transition and plan entry is the one the stored tables give, the combinations renumbered as mixed-radix numbers.
 private fun productArithmetic(fixtures: File) {
@@ -1709,6 +1723,7 @@ fun main(args: Array<String>) {
 	statesApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	productArithmetic(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	for (name in listOf("s55-shared-plan-entries", "state-groups")) planApart(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), name)
+	factoredRuntimeImage(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups", 16)
 	stateGroups(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")), "state-groups-stacked", 16)
 	factoredRows(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
