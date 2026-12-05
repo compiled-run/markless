@@ -28,6 +28,12 @@ public struct NextTable: RandomAccessCollection, ExpressibleByArrayLiteral, Send
 		case let .arithmetic(product): product.row(a)
 		}
 	}
+
+	/// The combination whose states take the values at `digits` (one index into each state's domain); nil for a stored table.
+	func combination(digits: [Int]) -> Int? {
+		guard case let .arithmetic(product) = store, digits.count == product.radix.count else { return nil }
+		return zip(digits, product.stride).reduce(0) { $0 + $1.0 * $1.1 }
+	}
 }
 
 /// Each combination's entry per table: the export's stored list, or computed from a product written as arithmetic.
