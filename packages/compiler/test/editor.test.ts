@@ -1,11 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { compileToVolarMappings } from '@markless/typescript-plugin/volar';
+import { compileToVolarMappings } from '@markless/compiler/editor';
 import ts from 'typescript';
-import { beforeAll, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 
 type VolarResult = ReturnType<typeof compileToVolarMappings>;
 
@@ -19,45 +16,10 @@ const expectedFeatureData = {
 	navigation: true,
 };
 
-// language.test.ts needs the same dist/ and runs as a separate worker, while build:cjs
-// opens by deleting dist/ - so the run builds it once behind this shared lock.
-const cjsBuildLockDir = join(
-	tmpdir(),
-	`markless-tsplugin-cjs-${process.env.MARKLESS_TSPLUGIN_CJS_BUILD_RUN ?? process.ppid}`,
-);
-
-beforeAll(() => {
-	const builtMarker = join(cjsBuildLockDir, 'built');
-	const deadline = Date.now() + 120_000;
-	while (!existsSync(builtMarker)) {
-		try {
-			mkdirSync(cjsBuildLockDir);
-		} catch {
-			if (Date.now() > deadline) {
-				throw new Error(`Timed out waiting for the shared build at ${cjsBuildLockDir}.`);
-			}
-			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-			continue;
-		}
-		try {
-			const result = spawnSync(
-				'pnpm',
-				['--dir', 'packages/typescript-plugin', 'run', 'build:cjs'],
-				{ cwd: process.cwd(), encoding: 'utf8' },
-			);
-			expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-			writeFileSync(builtMarker, '');
-		} catch (error) {
-			// Release the lock so the waiting worker fails on the build, not on a timeout.
-			rmSync(cjsBuildLockDir, { recursive: true, force: true });
-			throw error;
-		}
-	}
-}, 180_000);
-
-test('built CommonJS Volar entry resolves through the published package subpath', () => {
-	const require = createRequire(join(process.cwd(), 'package.json'));
-	const cjsVolar = require('@markless/typescript-plugin/volar') as {
+// The TSRX tools load a tsconfig-declared compiler with require(), so both entries must answer it.
+test('the editor entry loads through require() under its package subpath', () => {
+	const require = createRequire(join(process.cwd(), 'packages/compiler/package.json'));
+	const cjsVolar = require('@markless/compiler/editor') as {
 		compileToVolarMappings?: typeof compileToVolarMappings;
 	};
 
@@ -73,6 +35,23 @@ test('built CommonJS Volar entry resolves through the published package subpath'
 		cssMappings: expect.any(Array),
 		errors: expect.any(Array),
 	});
+});
+
+test('the strict editor entry loads through require() and keeps a broken file fatal', () => {
+	const require = createRequire(join(process.cwd(), 'packages/compiler/package.json'));
+	const strict = require('@markless/compiler/editor-strict') as {
+		compileToVolarMappings: typeof compileToVolarMappings;
+	};
+
+	expect(() =>
+		strict.compileToVolarMappings('export default function Open() @{ <section>', 'Open.tsrx', {
+			loose: true,
+		}),
+	).toThrow();
+	expect(
+		strict.compileToVolarMappings('export default function Ok() @{ <main>ok</main> }', 'Ok.tsrx')
+			.code,
+	).toContain('<main>ok</main>');
 });
 
 test('compileToVolarMappings emits typed TSX and fully featured source mappings', () => {

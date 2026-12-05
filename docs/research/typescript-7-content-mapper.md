@@ -42,7 +42,7 @@ TSRX's experience is tracked in [tsrx-org/tsrx#136](https://github.com/tsrx-org/
   - Fixed: JSX auto-close (#64564), and the `.d.tsrx.ts` naming (#64053), which is now configurable through `outputExtensions`.
   - Still open: auto-import that adds a new import (#64119, milestone 7.1.1 RC), rename through non-identical text (#63879, excluded from 7.1), Find File References (#63806, backlog), Go to Source Definition in the extension (#64576), a `tsserverRequest` equivalent (#64580), the formatter opt-out (#64579), and push diagnostics (#63921, an open PR).
 - They will make TS 7 their default only when 7.x is stable, #64119 and #63879 are fixed or accepted as permanent, and push diagnostics land.
-- Their mapper reads `tsrx.compiler` from the tsconfig. Markless's tsconfigs already set it to `@markless/typescript-plugin/volar`, so `@tsrx/content-mapper` runs the Markless compiler with no Markless code at all. Verified below.
+- Their mapper reads `tsrx.compiler` from the tsconfig. Markless's tsconfigs already set it to `@markless/compiler/editor` (then `@markless/typescript-plugin/volar`), so `@tsrx/content-mapper` runs the Markless compiler with no Markless code at all. Verified below.
 
 ## 2. What @markless/typescript-plugin does today, and the TS 7.1 equivalent
 
@@ -90,7 +90,7 @@ Volar drops any diagnostic that starts on a character not mapped with `verificat
 
 With both repairs, the root `tsconfig.json` (the repo `typecheck` gate) is clean on TS 7. markless.dev is clean apart from the 7 errors above.
 
-The zero-code path works too. Pointing `contentMappers` at the published `@tsrx/content-mapper` (which follows `tsrx.compiler` to `@markless/typescript-plugin/volar`) type-checks Markless files through the Markless compiler. It hits the same 15 syntax errors, and it always uses the editor recovery path, which a CI checker should not.
+The zero-code path works too. Pointing `contentMappers` at the published `@tsrx/content-mapper` (which follows `tsrx.compiler` to `@markless/compiler/editor`, then `@markless/typescript-plugin/volar`) type-checks Markless files through the Markless compiler. It hits the same 15 syntax errors, and it always uses the editor recovery path, which a CI checker should not.
 
 ### Speed (Apple Silicon, `~/.claude/bin/heavy`, same worktree, warm cache, median of 3)
 

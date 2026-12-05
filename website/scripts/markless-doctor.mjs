@@ -116,7 +116,7 @@ check(
 	'editor wiring declares the markless compiler',
 	typeof declaredCompiler === 'string' && declaredCompiler.length > 0,
 	editorWiringDetail,
-	'add this as a top-level key of tsconfig.json, beside compilerOptions: "tsrx": { "compiler": "@markless/typescript-plugin/volar" }',
+	'add this as a top-level key of tsconfig.json, beside compilerOptions: "tsrx": { "compiler": "@markless/compiler/editor" }',
 );
 
 const skipBuild = process.argv.includes('--no-build');

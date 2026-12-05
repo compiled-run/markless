@@ -1,6 +1,6 @@
 {
 	"tsrx": {
-		"compiler": "@markless/typescript-plugin/volar"
+		"compiler": "@markless/compiler/editor"
 	},
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,

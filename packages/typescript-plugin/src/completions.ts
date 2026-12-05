@@ -4,7 +4,7 @@ import {
 	isCamelCaseAttributeSpelling,
 } from '@markless/compiler/type-service';
 import type * as ts from 'typescript';
-import { compileEditorSource } from './volar.ts';
+import { compileEditorSource } from '@markless/compiler/editor';
 
 type TypeScript = typeof ts;
 

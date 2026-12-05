@@ -16,7 +16,9 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./native": "./src/native.ts",
-		"./type-service": "./src/type-service.ts"
+		"./type-service": "./src/type-service.ts",
+		"./editor": "./src/editor.ts",
+		"./editor-strict": "./src/editor-strict.ts"
 	},
 	"publishConfig": {
 		"access": "public",
@@ -32,6 +34,14 @@
 			"./type-service": {
 				"types": "./dist/type-service.d.ts",
 				"default": "./dist/type-service.js"
+			},
+			"./editor": {
+				"types": "./dist/editor.d.ts",
+				"default": "./dist/editor.js"
+			},
+			"./editor-strict": {
+				"types": "./dist/editor-strict.d.ts",
+				"default": "./dist/editor-strict.js"
 			}
 		},
 		"provenance": true
