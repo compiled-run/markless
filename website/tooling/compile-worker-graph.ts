@@ -3,7 +3,7 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin, type Rollup } from 'vite';
-import { codeCompilerSwaps, COMPILE_WORKER_DEFINE } from './code-client.ts';
+import { codeCompilerSwaps, codeParserCore, COMPILE_WORKER_DEFINE } from './code-client.ts';
 
 export const COMPILE_WORKER_ENTRY = fileURLToPath(
 	new URL('../components/docs/code/compile-worker.ts', import.meta.url),
@@ -35,7 +35,7 @@ export async function moduleGraph(entry: string, plugins: Plugin[] = []): Promis
 
 /** The docs' in-browser compiler. */
 export const compileWorkerGraph = (): Promise<ModuleGraph> =>
-	moduleGraph(COMPILE_WORKER_ENTRY, [codeCompilerSwaps()]);
+	moduleGraph(COMPILE_WORKER_ENTRY, [codeCompilerSwaps(), codeParserCore()]);
 
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -106,4 +106,4 @@ export async function minifiedBytes(
 
 /** The docs' in-browser compiler, minified as the site ships it. */
 export const compileWorkerBytes = (define = COMPILE_WORKER_DEFINE): Promise<Map<string, number>> =>
-	minifiedBytes(COMPILE_WORKER_ENTRY, [codeCompilerSwaps()], define);
+	minifiedBytes(COMPILE_WORKER_ENTRY, [codeCompilerSwaps(), codeParserCore()], define);
