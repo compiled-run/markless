@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { PACK_REGISTRATION, PACK_REGISTRY } from '../src/build/lazy-module-facades.ts';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
-import { clientAssetsManifestPath } from '../../router/src/vite/client-assets-manifest.ts';
 
 // Code the page preloaded is used in the input's own task: no request, and no task hop for an import().
 
@@ -68,17 +67,7 @@ async function flip(page: Page, selector: string, present: boolean, act: () => P
 }
 
 // The packs a page preloads register their loaders as they evaluate; once every one has, a press needs no import.
-// Closed-arm templates fetched at idle are only fetched, never evaluated, so they are not part of this.
 async function packsRegistered(page: Page) {
-	const publicDir = resolve(app, '.output/public');
-	const { routes } = JSON.parse(await readFile(clientAssetsManifestPath(publicDir), 'utf8')) as {
-		readonly routes: { readonly idle?: Record<string, readonly string[]> };
-	};
-	const idle = new Set(
-		Object.values(routes.idle ?? {}).flatMap((hrefs) =>
-			hrefs.map((href) => new URL(href, page.url()).href),
-		),
-	);
 	const preloaded = await page.evaluate(() =>
 		Array.from(
 			document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'),
@@ -86,7 +75,7 @@ async function packsRegistered(page: Page) {
 		),
 	);
 	const packs: string[] = [];
-	for (const href of preloaded.filter((href) => !idle.has(href))) {
+	for (const href of preloaded) {
 		const source = await readFile(
 			resolve(app, '.output/public', `.${new URL(href).pathname}`),
 			'utf8',
@@ -177,8 +166,6 @@ describe('routed first uses', () => {
 				];
 
 				// A reader's pointer rests on a control before pressing it; that intent loads what it needs.
-				// The arm this press opens started closed, so its templates were fetched, not evaluated:
-				// opening it takes one task to evaluate them, and still no request.
 				const primed = await open(browser, `${origin}/`);
 				await primed.page.locator('[data-toggle]').hover();
 				await packsRegistered(primed.page);
@@ -222,7 +209,7 @@ describe('routed first uses', () => {
 				expect(toggleFlips).toEqual([true, true, true]);
 				expect(emptyFlips).toEqual([true, true, true]);
 				expect(listFlips).toEqual([true, true, true, true]);
-				expect(primedStart).toBe(false);
+				expect(primedStart).toBe(true);
 			} finally {
 				await browser.close();
 				server.close();

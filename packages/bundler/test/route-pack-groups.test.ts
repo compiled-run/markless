@@ -442,6 +442,42 @@ test('an entry-rooted startup pack stays whole over the size cap', () => {
 	for (const [id, name] of whole) if (isStartupPack(name)) expect(capped.get(id)).toBe(name);
 });
 
+function revealInput(size: number) {
+	const input = tierInput();
+	const modules = new Map(input.modules);
+	modules.set('a', { ...modules.get('a')!, dynamicDependencies: ['a-open', 'a-draw', 'a-arm'] });
+	modules.set('a-arm', { dependencies: ['chrome'], source: 'a-arm', size });
+	const [a, b] = input.closures;
+	const closures = [
+		{
+			...a!,
+			consumers: [
+				...a!.consumers.map((consumer) =>
+					consumer.kind === 'render'
+						? { ...consumer, modules: [...consumer.modules, 'a-arm'] }
+						: consumer,
+				),
+				{ key: 'reveal:open', kind: 'reveal' as const, modules: ['a-arm'] },
+			],
+		},
+		b!,
+	];
+	return { ...input, modules, closures };
+}
+
+test("a closed arm's templates get a navigation pack of their own, apart from render data", () => {
+	const groups = planRoutePackGroups(revealInput(20_000));
+	const arm = groups.get('a-arm');
+	expect(isMarklessNavigationPack(arm)).toBe(true);
+	expect(arm).not.toBe(groups.get('a-draw'));
+	expect(isStartupPack(groups.get('a-open')!)).toBe(true);
+});
+
+test("a closed arm's templates too small for a file of their own stay in the landing pack", () => {
+	const groups = planRoutePackGroups(revealInput(200));
+	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
 test('code no boot, first use or render needs is deferred', () => {
 	const groups = planRoutePackGroups(tierInput());
 	expect(groups.get('a-idle')).toBe(MARKLESS_DEFERRED_PACK);

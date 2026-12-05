@@ -1141,7 +1141,7 @@ function renderRouteScript(route: RouteScript): string {
 // focus intent if that comes sooner, so an early press does not wait on the network either.
 function renderIdlePreloadScript(hrefs: readonly string[] | undefined): string {
 	if (!hrefs?.length) return '';
-	return `<script>${escapeInlineScript(`(()=>{const h=${escapeScriptJson(hrefs)},d=document;let f=0;const p=q=>{if(f)return;f=1;for(const href of h){const l=d.createElement("link");l.rel="modulepreload";l.href=href;l.crossOrigin="anonymous";l.fetchPriority=q;d.head.appendChild(l)}},i=()=>(globalThis.requestIdleCallback||setTimeout)(()=>p("low")),n=()=>p("auto");for(const e of["pointerover","pointerdown","focusin"])d.addEventListener(e,n,{once:true,capture:true,passive:true});d.readyState==="complete"?i():addEventListener("load",i,{once:true})})()`)}</script>`;
+	return `<script>${escapeInlineScript(`(()=>{let f,p=q=>{if(!f){f=1;for(const h of ${escapeScriptJson(hrefs)})document.head.append(Object.assign(document.createElement("link"),{rel:"modulepreload",href:h,crossOrigin:"anonymous",fetchPriority:q}))}};for(const e of["pointerover","pointerdown","focusin"])addEventListener(e,()=>p("auto"),{once:!0,capture:!0});addEventListener("load",()=>(self.requestIdleCallback||setTimeout)(()=>p("low")))})()`)}</script>`;
 }
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
