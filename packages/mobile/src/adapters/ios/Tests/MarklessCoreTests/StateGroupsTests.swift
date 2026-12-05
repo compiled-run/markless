@@ -183,7 +183,7 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	// The line holds no plan: Dragon keeps the one sent once, which holds every plan entry, and the line names the entry's.
 	#expect(line["plan"] == nil)
 	let whole = object(try JSONValue.parse(Data(try #require(sent.first).text.utf8)))
-	#expect(array(whole["assignments"]).count == style.groupedPlan?.entries.count)
+	#expect(array(whole["assignments"]).count == style.groupedPlan?.entryCount)
 	let plan = object(try laidPlan(try #require(sent.first), line))
 	#expect(array(plan["assignments"]).count == 4)
 	#expect(array(plan["groups"]).map { object($0)["first"] } == [.number(1), .number(2), .number(3)])
