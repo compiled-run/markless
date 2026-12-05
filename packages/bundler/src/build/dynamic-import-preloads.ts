@@ -11,7 +11,8 @@ export type DynamicImportPreloadChunk = {
 
 export const PRELOAD_DEPENDENCIES = '__marklessPreloadDependencies';
 const PRELOADED = '__marklessPreloaded';
-const PRELOAD_DEPENDENCIES_SOURCE = `function ${PRELOAD_DEPENDENCIES}(loading,dependencies){if(typeof document<"u"){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=document.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;document.head.appendChild(link)}}return loading}`;
+// Reads the document off globalThis: a chunk's own top-level `document` binding must not shadow it.
+const PRELOAD_DEPENDENCIES_SOURCE = `function ${PRELOAD_DEPENDENCIES}(loading,dependencies){const page=globalThis.document;if(page?.head){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
 
 /**
  * A dynamic import() fetches its target, and only once the target arrives does the browser see the
