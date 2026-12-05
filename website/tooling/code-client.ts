@@ -142,8 +142,6 @@ export function codeCompilerSwaps(): Plugin {
 
 const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@tsrx/yuku');
 const YUKU_ENTRY = createRequire(TSRX_YUKU_ENTRY).resolve('yuku');
-// The TSRX core's binary as @tsrx/yuku inlines it; the package exports no subpath for it yet.
-const TSRX_WASM_BASE64 = join(TSRX_YUKU_ENTRY, '../yuku-tsrx.js');
 const YUKU_WASM_ID = '\0markless:yuku-wasm';
 
 /**
@@ -164,7 +162,7 @@ export function codeParserCore(): Plugin {
 		load: {
 			filter: { id: /^\0markless:yuku-wasm$/ },
 			handler() {
-				return `import { t as wasm } from ${JSON.stringify(TSRX_WASM_BASE64)};\nexport default () => wasm;\n`;
+				return `import wasm from '@tsrx/yuku/wasm';\nexport default () => wasm;\n`;
 			},
 		},
 	};
