@@ -423,6 +423,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	});
 	expect(packageJson.devDependencies).toMatchObject({
 		'@markless/analyzer': expect.any(String),
+		'@markless/compiler': expect.any(String),
 		'@markless/typescript-plugin': expect.any(String),
 		typescript: expect.any(String),
 		vite: expect.any(String),
@@ -472,7 +473,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, 'pages/index.tsx'))).resolves.toBe(false);
 	// The nested upstream TypeScript plugin reaches the Markless compiler only through this
 	// top-level declaration. Drop it and the scaffolded app opens with a silently dead editor.
-	expect(tsconfig.tsrx?.compiler).toBe('@markless/typescript-plugin/volar');
+	expect(tsconfig.tsrx?.compiler).toBe('@markless/compiler/editor');
 	// Importing a component with its .tsrx extension resolves to a TSX service script;
 	// without a jsx setting TypeScript reports TS6142 on that import.
 	expect(tsconfig.compilerOptions.jsx).toBe('preserve');
@@ -527,7 +528,7 @@ test('generates app and full-stack status pages under pages', async () => {
 			await expect(exists(join(appRoot, '404.tsrx'))).resolves.toBe(false);
 			await expect(exists(join(appRoot, '500.tsrx'))).resolves.toBe(false);
 			expect(tsconfigJson).toContain('"pages"');
-			expect(tsconfigJson).toContain('"compiler": "@markless/typescript-plugin/volar"');
+			expect(tsconfigJson).toContain('"compiler": "@markless/compiler/editor"');
 			expect(tsconfigJson).not.toContain('"404.tsrx"');
 			expect(tsconfigJson).not.toContain('"500.tsrx"');
 			expect(gitignore).toContain('node_modules/');
@@ -594,6 +595,7 @@ test('scaffolded manifests pin @markless deps to the publishing cli version, nev
 			expect(appManifest.dependencies['@markless/core']).toBe(expectedRange);
 			expect(appManifest.dependencies['@markless/router']).toBe(expectedRange);
 			expect(appManifest.devDependencies['@markless/analyzer']).toBe(expectedRange);
+			expect(appManifest.devDependencies['@markless/compiler']).toBe(expectedRange);
 			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBe(expectedRange);
 			for (const [name, range] of [
 				...Object.entries(appManifest.dependencies),

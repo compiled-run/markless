@@ -39,7 +39,7 @@ const fixtureDirectory = resolve(
 const corePlugin = '@markless/typescript-plugin';
 const routerPlugin = '@markless/router/typescript-plugin';
 // The tsconfig key the upstream TSRX language server reads to find the Markless compiler.
-const volarCompiler = '@markless/typescript-plugin/volar';
+const editorCompiler = '@markless/compiler/editor';
 
 let project = '';
 let server: TsserverHarness;
@@ -1475,30 +1475,20 @@ test("M7b' scaffold and reference-app tsconfigs declare both plugins and a loada
 		expect(
 			tsconfig.tsrx?.compiler,
 			`M7b' missing capability: ${relativePath} must point the editor language server at the Markless compiler.`,
-		).toBe(volarCompiler);
+		).toBe(editorCompiler);
 		expect(
 			(tsconfig.compilerOptions?.plugins ?? []).map((plugin: any) => plugin?.name),
 			`M7b' missing capability: ${relativePath} must declare both Markless tsserver plugins by exact name.`,
 		).toEqual([corePlugin, routerPlugin]);
 	}
 
-	const pluginRoot = resolve(workspaceRoot, 'packages/typescript-plugin');
-	const manifest = JSON.parse(readFileSync(join(pluginRoot, 'package.json'), 'utf8')) as any;
-	const volarSubpath = volarCompiler.slice(corePlugin.length + 1);
-	const volarRequireTarget = manifest.exports?.[`./${volarSubpath}`]?.require;
+	// A tsconfig tsrx.compiler entry is loaded with require(), so the declared subpath must answer it.
+	const compilerRoot = resolve(workspaceRoot, 'packages/compiler');
+	const editorEntry = createRequire(join(compilerRoot, 'package.json'))(editorCompiler);
 	expect(
-		volarRequireTarget,
-		`M7b' missing capability: ${corePlugin} must expose a require-condition export for ./${volarSubpath}; a tsconfig tsrx.compiler entry is loaded with require().`,
-	).toEqual(expect.any(String));
-	const volarEntry = resolve(pluginRoot, volarRequireTarget);
-	expect(
-		existsSync(volarEntry),
-		`M7b' missing capability: ${volarCompiler} must resolve to a file that exists after build:cjs (looked for ${volarEntry}).`,
-	).toBe(true);
-	expect(
-		typeof createRequire(join(pluginRoot, 'package.json'))(volarEntry),
-		`M7b' missing capability: ${volarCompiler} must be require()-able, not merely present on disk.`,
-	).toBe('object');
+		typeof editorEntry?.compileToVolarMappings,
+		`M7b' missing capability: ${editorCompiler} must be require()-able and export compileToVolarMappings.`,
+	).toBe('function');
 });
 
 // M7c' replaces M7c. M7c unzipped the packaged extension and proved both plugins resolved

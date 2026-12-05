@@ -166,6 +166,8 @@ const buildOrder: PackUserConfig[] = [
 			index: './src/index.ts',
 			native: './src/native.ts',
 			'type-service': './src/type-service.ts',
+			editor: './src/editor.ts',
+			'editor-strict': './src/editor-strict.ts',
 		},
 	}),
 	marklessPack({

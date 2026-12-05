@@ -26,7 +26,7 @@ async function app(buildExitCode: number): Promise<string> {
 	);
 	await writeFile(
 		join(root, 'tsconfig.json'),
-		JSON.stringify({ tsrx: { compiler: '@markless/typescript-plugin/volar' } }),
+		JSON.stringify({ tsrx: { compiler: '@markless/compiler/editor' } }),
 	);
 	await mkdir(join(root, 'scripts'));
 	await copyFile(doctorTemplate, join(root, 'scripts/markless-doctor.mjs'));

@@ -22,6 +22,7 @@ afterEach(async () => {
 
 // Stands in for the install step: the scaffold's dependencies resolve to this checkout.
 const linkedDependencies = [
+	['@markless/compiler', join(repoRoot, 'packages/compiler')],
 	['@markless/core', join(repoRoot, 'packages/core')],
 	['@markless/router', join(repoRoot, 'packages/router')],
 	['@markless/typescript-plugin', join(repoRoot, 'packages/typescript-plugin')],

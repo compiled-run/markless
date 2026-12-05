@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { compileToVolarMappings } from '../src/volar.ts';
-import { compileToVolarMappings as compileStrict } from '../src/volar-strict.ts';
+import { compileToVolarMappings } from '../src/editor.ts';
+import { compileToVolarMappings as compileStrict } from '../src/editor-strict.ts';
 
 type Mapping = ReturnType<typeof compileToVolarMappings>['mappings'][number];
 
