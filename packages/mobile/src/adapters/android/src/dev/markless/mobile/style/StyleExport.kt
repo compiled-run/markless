@@ -1763,7 +1763,9 @@ class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleE
  * A plan's text as Dragon's layout reads it: [prefix], the plan entries sent, comma-separated, then [suffix]. [entries] is each
  * plan entry's text, once; a plan without entries is [prefix] alone. [whole] sends every entry.
  */
-class PlanText private constructor(val prefix: String, val entries: List<String>?, private val suffix: String, wholeText: Lazy<String>?) {
+class PlanText private constructor(prefixText: Lazy<String>, val entries: List<String>?, suffixText: Lazy<String>, wholeText: Lazy<String>?) {
+	val prefix: String by prefixText
+	private val suffix: String by suffixText
 	val whole: String by wholeText ?: lazy { of(entries.orEmpty()) }
 
 	fun of(sent: List<String>): String = if (entries == null) prefix else "$prefix${sent.joinToString(",")}$suffix"
@@ -1774,9 +1776,9 @@ class PlanText private constructor(val prefix: String, val entries: List<String>
 		 * (each group's `owned` and `nodes`); each group's entries are sent as the one after the page's.
 		 */
 		fun json(rest: String, entries: List<String>?, groups: List<String>? = null): PlanText {
-			if (entries == null) return PlanText(rest, null, "", null)
+			if (entries == null) return PlanText(lazyOf(rest), null, lazyOf(""), null)
 			val grouped = groups?.let { g -> ",\"groups\":[${g.mapIndexed { k, owned -> "{\"first\":${k + 1},\"count\":1,$owned}" }.joinToString(",")}]" } ?: ""
-			return PlanText("${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":[", entries, "]$grouped}", null)
+			return PlanText(lazyOf("${rest.dropLast(1)}${if (rest.length > 2) "," else ""}\"assignments\":["), entries, lazyOf("]$grouped}"), null)
 		}
 
 		/**
@@ -1787,7 +1789,7 @@ class PlanText private constructor(val prefix: String, val entries: List<String>
 			val whole = lazy { String(bytes, Charsets.UTF_8) }
 			if (list == null) {
 				if (ranges.isNotEmpty()) throw MarklessDecodeError("$what: plan entries without the plan's entry list")
-				return PlanText(whole.value, null, "", whole)
+				return PlanText(whole, null, lazyOf(""), whole)
 			}
 			val (start, end) = list
 			val bounds = listOf(start) + ranges.asList() + end
@@ -1797,7 +1799,7 @@ class PlanText private constructor(val prefix: String, val entries: List<String>
 				override val size get() = texts.size
 				override fun get(index: Int): String = texts[index] ?: String(bytes, ranges[2 * index], ranges[2 * index + 1] - ranges[2 * index], Charsets.UTF_8).also { texts[index] = it }
 			}
-			return PlanText(String(bytes, 0, start, Charsets.UTF_8), entries, String(bytes, end, bytes.size - end, Charsets.UTF_8), whole)
+			return PlanText(lazy { String(bytes, 0, start, Charsets.UTF_8) }, entries, lazy { String(bytes, end, bytes.size - end, Charsets.UTF_8) }, whole)
 		}
 	}
 }
