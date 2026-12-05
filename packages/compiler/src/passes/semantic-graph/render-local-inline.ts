@@ -592,7 +592,14 @@ export function liftArmRenderLocalValue(
 	const asyncNodeIds = new Set(
 		state.graph.graphBindings.flatMap((binding) => (binding.asyncCapable ? [binding.id] : [])),
 	);
-	if (dependencies.some((dependency) => asyncNodeIds.has(dependency.graphNodeId))) return null;
+	if (dependencies.some((dependency) => asyncNodeIds.has(dependency.graphNodeId))) {
+		// A value over body constants alone never goes stale, so it needs no guard over an async test.
+		if (shownDependencies.length > 0) return null;
+		const constant = mintTemplateExpressionComputed(inlined.source, [], state, undefined, true);
+		if (constant)
+			for (const definition of new Set(inlined.definitions)) collectDefinitionReads(definition, state);
+		return constant;
+	}
 	// Nothing the browser can change decides the arm or its value, so the server's render of it stands.
 	if (
 		dependencies.length > 0 &&
