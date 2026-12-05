@@ -56,6 +56,28 @@ describe('preloadDynamicImportDependencies', () => {
 		expect(parseSync('page.js', page.code).errors).toEqual([]);
 	});
 
+	test('a chunk that binds a global the helper reads keeps its bytes', () => {
+		for (const binding of [
+			'class Set{}',
+			'const {globalThis}=o',
+			'function f(...[Set]){}',
+			'import{x as Set}from"./s.js"',
+		]) {
+			const page = chunk(
+				'build/page.js',
+				`${binding};export const go=()=>import("./engine.js");`,
+			);
+			const chunks = [
+				page,
+				chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+				chunk('build/shared.js', 'export const s=1;'),
+			];
+			const before = page.code;
+			preloadDynamicImportDependencies(chunks);
+			expect(page.code).toBe(before);
+		}
+	});
+
 	test('chunks whose import() needs nothing new, or loads framework code, keep their bytes', () => {
 		const sources = [
 			chunk(

@@ -12,16 +12,48 @@ export type DynamicImportPreloadChunk = {
 
 export const PRELOAD_DEPENDENCIES = '__marklessPreloadDependencies';
 const PRELOADED = '__marklessPreloaded';
-// Reads the document off globalThis: a chunk's own top-level `document` binding must not shadow it.
+// The helper's only free names; it reads the document off globalThis so a chunk's `document` cannot shadow it.
+const HELPER_GLOBALS = ['globalThis', 'Set'];
 const preloadDependenciesSource = (name: string) =>
 	`function ${name}(loading,dependencies){const page=globalThis.document;if(page?.head){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
 
-// A name no identifier in the chunk uses, so no authored binding can collide with or shadow it.
-function unusedHelperName(fileName: string, code: string): string {
+type Pattern = { readonly type: string; readonly [key: string]: unknown };
+
+/**
+ * A helper name no identifier in the chunk uses, so no authored binding can collide with or shadow it;
+ * undefined when the chunk binds one of the helper's globals anywhere, which leaves the chunk as it was.
+ */
+function unusedHelperName(fileName: string, code: string): string | undefined {
 	const used = new Set<string>();
-	new Visitor({ Identifier: (node) => void used.add(node.name) }).visit(
-		parseChunkCode(fileName, code).program,
-	);
+	const bound = new Set<string>();
+	const bind = (node: unknown): void => {
+		const pattern = node as Pattern | null;
+		if (pattern?.type === 'Identifier') bound.add(pattern.name as string);
+		else if (pattern?.type === 'AssignmentPattern') bind(pattern.left);
+		else if (pattern?.type === 'RestElement') bind(pattern.argument);
+		else if (pattern?.type === 'ArrayPattern') (pattern.elements as unknown[]).forEach(bind);
+		else if (pattern?.type === 'ObjectPattern')
+			for (const property of pattern.properties as Pattern[])
+				bind(property.type === 'RestElement' ? property.argument : property.value);
+	};
+	const bindFunction = (node: { readonly id?: unknown; readonly params: readonly unknown[] }) => {
+		bind(node.id);
+		node.params.forEach(bind);
+	};
+	new Visitor({
+		Identifier: (node) => void used.add(node.name),
+		VariableDeclarator: (node) => bind(node.id),
+		FunctionDeclaration: bindFunction,
+		FunctionExpression: bindFunction,
+		ArrowFunctionExpression: (node) => node.params.forEach(bind),
+		ClassDeclaration: (node) => bind(node.id),
+		ClassExpression: (node) => bind(node.id),
+		CatchClause: (node) => bind(node.param),
+		ImportSpecifier: (node) => bind(node.local),
+		ImportDefaultSpecifier: (node) => bind(node.local),
+		ImportNamespaceSpecifier: (node) => bind(node.local),
+	}).visit(parseChunkCode(fileName, code).program);
+	if (HELPER_GLOBALS.some((global) => bound.has(global))) return undefined;
 	let name = PRELOAD_DEPENDENCIES;
 	for (let suffix = 1; used.has(name); suffix++) name = `${PRELOAD_DEPENDENCIES}${suffix}`;
 	return name;
@@ -78,6 +110,7 @@ export function preloadDynamicImportDependencies(
 		}
 		if (!edits.length) continue;
 		const name = unusedHelperName(chunk.fileName, chunk.code);
+		if (!name) continue;
 		let code = chunk.code;
 		for (const edit of edits.sort((a, b) => b.start - a.start))
 			code = `${code.slice(0, edit.start)}${name}(${code.slice(edit.start, edit.end)},[${edit.specifiers}])${code.slice(edit.end)}`;
