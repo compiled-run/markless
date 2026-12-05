@@ -424,6 +424,8 @@ type SharedInstanceMember = {
 type SharedInstanceRebuild = {
 	readonly localName: string;
 	readonly members: ReadonlyArray<SharedInstanceMember>;
+	/** The one node the local IS, when the definition returns a whole list, Set or class instance. */
+	readonly whole?: string;
 };
 
 /**
@@ -456,6 +458,11 @@ function sharedInstanceReads(
 		const definition = semanticGraph.sharedDefinitions.find(
 			(candidate) => candidate.id === instance.definitionId,
 		);
+		if (definition?.instanceGraphNodeId && !definition.returnProperties?.length) {
+			declared.add(instance.localName);
+			rebuilds.push({ localName: instance.localName, members: [], whole: definition.instanceGraphNodeId });
+			continue;
+		}
 		const reads = instanceMemberReads(text, instance.localName);
 		const members = (definition?.returnProperties ?? []).flatMap((property) =>
 			property.kind === 'graph' && (reads === null || reads.has(property.name))
@@ -477,9 +484,10 @@ export function sharedInstancePreludeLines(
 	bound: ReadonlySet<string>,
 	readSource: (graphNodeId: string, path: ReadonlyArray<string>) => string,
 ): string[] {
-	return sharedInstanceReads(semanticGraph, componentName, text, bound).map(
-		(rebuild) =>
-			`const ${rebuild.localName} = {${rebuild.members
+	return sharedInstanceReads(semanticGraph, componentName, text, bound).map((rebuild) =>
+		rebuild.whole
+			? `const ${rebuild.localName} = ${readSource(rebuild.whole, [])};`
+			: `const ${rebuild.localName} = {${rebuild.members
 				.map(
 					(member) =>
 						`${JSON.stringify(member.name)}: ${readSource(member.graphNodeId, member.path)}`,
@@ -499,7 +507,7 @@ export function sharedInstanceReadGraphNodeIds(
 	text: string,
 ): ReadonlyArray<string> {
 	return sharedInstanceReads(semanticGraph, componentName, text, new Set()).flatMap((rebuild) =>
-		rebuild.members.map((member) => member.graphNodeId),
+		rebuild.whole ? [rebuild.whole] : rebuild.members.map((member) => member.graphNodeId),
 	);
 }
 
