@@ -822,9 +822,11 @@ describe("the suite's own test files as the yardstick", () => {
 				const result = runWith(1584.75, 1584.75);
 				expect(result.output).toContain("CPU by the shards' own test files: 3694.1 CPU-s (+9.3% against main's median)");
 				expect(result.output).toContain('CPU per unit of test file time: 0.858 times the anchors (-14.2% against main\'s median), under its band of -9.3%. Neither reading is gated on this run.');
-				expect(result.output).toContain('so the total is gated instead, with the ±8.9% total margin');
 				expect(result.output).toContain(
-					"total CPU at the anchors' speed: 3169.5 CPU-s against main's median of 3380 CPU-s (-6.2%, noise margin ±8.9%",
+					'so their total is gated instead, against main\'s median read the same way, with the ±8.9% margin the check uses when it counts by calibration alone',
+				);
+				expect(result.output).toContain(
+					"total CPU at the anchors' speed by the shards' calibration: 3169.5 CPU-s against main's median of 3380 CPU-s (-6.2%, noise margin ±8.9%",
 				);
 				expect(result.status).toBe(0);
 			});
@@ -846,10 +848,56 @@ describe("the suite's own test files as the yardstick", () => {
 				const result = runWith(1859, 1859);
 				expect(result.status).toBe(1);
 				expect(result.output).toContain(
-					"over budget: total CPU at the anchors' speed 3718 CPU-s against main's median of 3380 CPU-s (+10%",
+					"over budget: total CPU at the anchors' speed by the shards' calibration 3718 CPU-s against main's median of 3380 CPU-s (+10%",
 				);
 				expect(result.output).toContain(
-					'more than the margin above main (gated as the total because CPU per unit of test file time read -14.2%, under its band: most test files got faster in this change)',
+					'more than the margin above main (gated by calibration because CPU per unit of test file time read -14.2%, under its band: most test files got faster in this change)',
+				);
+			});
+
+			test('one shard heavier while the others sped up fails on the calibration total, which the shared scale would hide', () => {
+				const shard = { cpuS: 1000, peakRssMb: 1000, suite: 1000, typical: 1000 };
+				const three = { ...real, anchors: { ...real.anchors, cpuS: 3000, shards: { '1/3': shard, '2/3': shard, '3/3': shard } } };
+				const gated = { ...three, margin: { ...three.margin, suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(three) } } };
+				const level = mainDir(
+					Array.from({ length: 10 }, () =>
+						['1/3', '2/3', '3/3'].map((name) => ({ shard: name, cpuS: 1000, peakRssMb: 1000, fileMs: timed(1000) })),
+					),
+				);
+				// Counted with one scale for the run, the median of [1, 0.8, 0.8], this run reads 3120 CPU-s (+4%).
+				const result = checkAgainstMain(
+					gated,
+					[
+						{ shard: '1/3', cpuS: 1400, peakRssMb: 1000, fileMs: timed(1000) },
+						{ shard: '2/3', cpuS: 1000, peakRssMb: 1000, fileMs: timed(800) },
+						{ shard: '3/3', cpuS: 1000, peakRssMb: 1000, fileMs: timed(800) },
+					],
+					level,
+				);
+				expect(result.status).toBe(1);
+				expect(result.output).toContain(
+					"over budget: total CPU at the anchors' speed by the shards' calibration 3400 CPU-s against main's median of 3000 CPU-s (+13.3%",
+				);
+			});
+
+			test("main past a reading's ceiling still fails a run gated by calibration", () => {
+				const result = checkAgainstMain(
+					shifted,
+					[
+						{ shard: '1/2', cpuS: 1690, peakRssMb: 2000, fileMs: faster },
+						{ shard: '2/2', cpuS: 1690, peakRssMb: 1500, fileMs: faster },
+					],
+					mainDir(
+						Array.from({ length: 10 }, () => [
+							{ shard: '1/2', cpuS: 1800, peakRssMb: 2000, fileMs: timed(1000) },
+							{ shard: '2/2', cpuS: 1800, peakRssMb: 1500, fileMs: timed(1000) },
+						]),
+					),
+				);
+				expect(result.output).toContain('Neither reading is gated on this run');
+				expect(result.status).toBe(1);
+				expect(result.output).toContain(
+					"over budget: CPU by the shards' own test files on main's last 10 landed runs is 3600 CPU-s, over the ceiling of 3505.1 CPU-s",
 				);
 			});
 
