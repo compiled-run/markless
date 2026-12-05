@@ -257,7 +257,21 @@
 				},
 				"row": "repeat:0"
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:rows": {
+					"nodes": [
+						"repeat:0",
+						"h2:text0"
+					],
+					"slots": [
+						"slot:h2#0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

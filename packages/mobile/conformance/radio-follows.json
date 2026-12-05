@@ -853,7 +853,95 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.orientation": {
+					"nodes": [
+						"component-edge:0/component-edge:0/h0"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled": {
+					"nodes": [
+						"component-edge:0/component-edge:0/h0",
+						"component-edge:2/h4",
+						"component-edge:3/h8",
+						"component-edge:4/h5",
+						"component-edge:5/h4",
+						"component-edge:6/h8",
+						"component-edge:7/h5"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required": {
+					"nodes": [
+						"component-edge:0/component-edge:0/h0",
+						"component-edge:3/h8",
+						"component-edge:6/h8"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.invalid": {
+					"nodes": [
+						"component-edge:0/component-edge:0/h0"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value": {
+					"nodes": [
+						"component-edge:2/h4",
+						"component-edge:3/h8",
+						"component-edge:4/h5",
+						"component-edge:5/h4",
+						"component-edge:6/h8",
+						"component-edge:7/h5"
+					]
+				},
+				"component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value": {
+					"nodes": [
+						"component-edge:2/h4",
+						"component-edge:3/h8",
+						"component-edge:4/h5"
+					]
+				},
+				"component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled": {
+					"nodes": [
+						"component-edge:2/h4",
+						"component-edge:3/h8",
+						"component-edge:4/h5"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.name": {
+					"nodes": [
+						"component-edge:3/h8",
+						"component-edge:6/h8"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable": {
+					"nodes": [
+						"component-edge:3/h8",
+						"component-edge:6/h8"
+					]
+				},
+				"component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value": {
+					"nodes": [
+						"component-edge:5/h4",
+						"component-edge:6/h8",
+						"component-edge:7/h5"
+					]
+				},
+				"component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled": {
+					"nodes": [
+						"component-edge:5/h4",
+						"component-edge:6/h8",
+						"component-edge:7/h5"
+					]
+				},
+				"state:size": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

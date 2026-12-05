@@ -1031,6 +1031,16 @@
 				"invalidDots": "「.」未放在「{domain}」的正確位置。",
 				"other": "請輸入電子郵件地址。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:sent": {
+					"nodes": [
+						"h5:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

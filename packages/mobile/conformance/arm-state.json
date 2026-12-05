@@ -281,7 +281,33 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/state:n": {
+					"nodes": [
+						"component-edge:0/h0:text0"
+					]
+				},
+				"state:open": {
+					"nodes": [
+						"h3:text0",
+						"branch-site:0"
+					]
+				},
+				"component-edge:1/state:n": {
+					"nodes": [
+						"component-edge:1/h0:text0"
+					]
+				},
+				"state:marks": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

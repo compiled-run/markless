@@ -389,7 +389,24 @@
 					}
 				}
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:3/shared:src/roster-place.tsrx#trackState/state:track.current": {
+					"nodes": [
+						"component-edge:3/component-edge:0/h2",
+						"component-edge:3/component-edge:1/h2",
+						"component-edge:3/component-edge:2/h2"
+					],
+					"cases": [
+						"case:component-edge:3/component-edge:0/h2#hidden",
+						"case:component-edge:3/component-edge:1/h2#hidden",
+						"case:component-edge:3/component-edge:2/h2#hidden"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

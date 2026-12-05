@@ -620,6 +620,23 @@
 				"checkbox": "如果你要繼續執行，請勾選這個核取方塊。",
 				"radio": "請選取其中一個選項。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:locked": {
+					"nodes": [
+						"h3",
+						"h5",
+						"h7:text0"
+					]
+				},
+				"state:sent": {
+					"nodes": [
+						"h8:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

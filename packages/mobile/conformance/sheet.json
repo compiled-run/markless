@@ -379,7 +379,28 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:shipTo": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:picking": {
+					"nodes": [
+						"sheet:component-edge:0"
+					]
+				},
+				"state:city": {
+					"nodes": [
+						"h5",
+						"h6:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

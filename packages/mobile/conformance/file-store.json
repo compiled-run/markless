@@ -95,6 +95,16 @@
 				]
 			}
 		],
+		"readers": {
+			"cells": {
+				"state:shown": {
+					"nodes": [
+						"h3:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "5fe2e36e7308bc92",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [load(1)];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => {\n if (__s.box) __s.shown = __i[0][\"addNote\"](__s.box);\n});\n};\n};\nmodules[1] = function (exports) {\n\"use strict\";\nvar __i = [];\n__export(exports, {\n\"addNote\": function () { return addNote; }\n});\nconst stores = new WeakMap();\nfunction addNote(field) {\n let held = stores.get(field);\n if (!held) {\n  held = new DataTransfer();\n  stores.set(field, held);\n }\n held.items.add(new File(['hello'], `note-${held.items.length + 1}.txt`, { type: 'Text/Plain' }));\n return [...held.files].map((file) => `${file.name} ${file.size} ${file.type}`).join(', ');\n}\n};\n/*markless-engine:entries*/\n})(globalThis, \"5fe2e36e7308bc92\");\n",

@@ -82,6 +82,7 @@ export function Counter() @{
 					],
 				},
 			],
+			readers: { cells: { 'state:count': { nodes: ['h2:text0'] } }, always: {} },
 		});
 	});
 

@@ -909,6 +909,26 @@
 			"zh-TW": {
 				"text": "請將這段文字刪減至 {max} 個字元以下 (目前的字元數為 {length} 個)。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:handle": {
+					"nodes": [
+						"h2"
+					]
+				},
+				"state:limit": {
+					"nodes": [
+						"h3"
+					]
+				},
+				"state:sent": {
+					"nodes": [
+						"h7:text0"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"preferredLanguages": [

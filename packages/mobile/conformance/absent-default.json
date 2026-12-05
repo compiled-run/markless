@@ -142,7 +142,17 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value": {
+					"nodes": [
+						"component-edge:1/h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

@@ -181,7 +181,23 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:volume": {
+					"nodes": [
+						"h2",
+						"h3:text0"
+					]
+				},
+				"state:saved": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

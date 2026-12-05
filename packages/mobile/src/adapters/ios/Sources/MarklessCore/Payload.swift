@@ -812,6 +812,20 @@ public struct NativeHandler: Equatable, Sendable {
 }
 
 /// A decoded and cross-checked `markless.native-view/0` payload.
+/// Outputs a host reads again after an event: nodes (a text's parts, an element's bindings, a branch's tests, a list's rows, a sheet's `open`), slots, style cases and the title.
+public struct NativeReaderSet: Equatable, Sendable {
+	public var nodes: [String] = []
+	public var slots: [String] = []
+	public var cases: [String] = []
+	public var title = false
+}
+
+/// By cell id (a row's cell without its row key), the outputs that read it; `always` read what no cell holds, after every event.
+public struct NativeReaders: Equatable, Sendable {
+	public let cells: [String: NativeReaderSet]
+	public let always: NativeReaderSet
+}
+
 public struct NativeViewPayload: Equatable, Sendable {
 	public let component: String
 	public let route: NativeRoute?
@@ -843,7 +857,7 @@ public struct NativeViewPayload: Equatable, Sendable {
 		a.component == b.component && a.route == b.route && a.cells == b.cells && a.nodes == b.nodes && a.events == b.events
 			&& a.handlers == b.handlers && a.title == b.title && a.objects == b.objects && a.forms == b.forms && a.valueMissing.map(\.locale) == b.valueMissing.map(\.locale)
 			&& a.valueMissing.map(\.messages) == b.valueMissing.map(\.messages) && a.tooLong.map(\.locale) == b.tooLong.map(\.locale)
-			&& a.tooLong.map(\.message) == b.tooLong.map(\.message) && a.script == b.script && a.tapPoints == b.tapPoints && a.documentEvents == b.documentEvents && a.slots == b.slots && a.styleCases == b.styleCases
+			&& a.tooLong.map(\.message) == b.tooLong.map(\.message) && a.script == b.script && a.tapPoints == b.tapPoints && a.documentEvents == b.documentEvents && a.slots == b.slots && a.styleCases == b.styleCases && a.readers == b.readers
 			&& a.numberMessages.map(\.locale) == b.numberMessages.map(\.locale) && a.numberMessages.map(\.messages) == b.numberMessages.map(\.messages)
 			&& a.typeMismatch.map(\.locale) == b.typeMismatch.map(\.locale) && a.typeMismatch.map(\.message) == b.typeMismatch.map(\.message)
 	}
@@ -853,6 +867,8 @@ public struct NativeViewPayload: Equatable, Sendable {
 	public var tapPoints = false
 	/// A script adds listeners to the document: the host reports every touch and its moves, which bubble to them.
 	public var documentEvents = false
+	/// Which outputs read each cell; nil when nothing does.
+	public var readers: NativeReaders? = nil
 
 	public static func decode(_ data: Data) throws -> NativeViewPayload {
 		try decode(JSONValue.parse(data))
@@ -860,7 +876,7 @@ public struct NativeViewPayload: Equatable, Sendable {
 
 	public static func decode(_ json: JSONValue) throws -> NativeViewPayload {
 		let root = try Reader(json, at: "payload")
-		let fields = try root.object(required: ["version", "component", "cells", "nodes", "events", "handlers"], optional: ["route", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents"])
+		let fields = try root.object(required: ["version", "component", "cells", "nodes", "events", "handlers"], optional: ["route", "title", "objects", "forms", "valueMissing", "tooLong", "numberMessages", "typeMismatch", "script", "tapPoints", "slots", "styleCases", "documentEvents", "readers"])
 		let version = try fields["version"].string()
 		guard version == nativeViewVersion else {
 			throw PayloadError(path: "payload.version", reason: "unsupported version \"\(version)\", this host reads \(nativeViewVersion)")
@@ -1213,6 +1229,36 @@ public struct NativeViewPayload: Equatable, Sendable {
 		if fields.has("tapPoints") {
 			guard try fields["tapPoints"].bool() else { throw PayloadError(path: "payload.tapPoints", reason: "true when present") }
 			payload.tapPoints = true
+		}
+		if fields.has("readers") {
+			let r = try fields["readers"].object(["cells", "always"])
+			let nodeIds = Set(payload.nodes.map(\.id))
+			let slotIds = Set(payload.slots.map(\.id))
+			let cellIds = Set(payload.cells.map(\.id))
+			func set(_ reader: Reader) throws -> NativeReaderSet {
+				let f = try reader.object(required: [], optional: ["nodes", "slots", "cases", "title"])
+				func ids(_ key: String, _ known: Set<String>) throws -> [String] {
+					guard f.has(key) else { return [] }
+					return try f[key].array().map { item in
+						let id = try item.string()
+						guard known.contains(id) else { throw item.fail("names unknown \"\(id)\"") }
+						return id
+					}
+				}
+				var out = NativeReaderSet(nodes: try ids("nodes", nodeIds), slots: try ids("slots", slotIds), cases: try ids("cases", caseIds))
+				if f.has("title") {
+					guard try f["title"].bool() else { throw PayloadError(path: "\(reader.path).title", reason: "true when present") }
+					out.title = true
+				}
+				return out
+			}
+			let cells = try r["cells"]
+			var byCell: [String: NativeReaderSet] = [:]
+			for cell in try cells.keys() {
+				guard cellIds.contains(cell) else { throw cells.fail("names unknown cell \"\(cell)\"") }
+				byCell[cell] = try set(try cells.field(cell))
+			}
+			payload.readers = NativeReaders(cells: byCell, always: try set(try r["always"]))
 		}
 		try payload.check()
 		return payload

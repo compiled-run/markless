@@ -123,7 +123,22 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/shared:src/factory-handles.tsrx#boxState/state:box.note": {
+					"nodes": [
+						"component-edge:0/h2:text0"
+					]
+				},
+				"component-edge:2/shared:src/factory-handles.tsrx#boxState/state:box.note": {
+					"nodes": [
+						"component-edge:2/h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

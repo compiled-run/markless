@@ -499,7 +499,24 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:changes": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open": {
+					"nodes": [
+						"component-edge:0/h0",
+						"component-edge:1/h1",
+						"component-edge:2/h2"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

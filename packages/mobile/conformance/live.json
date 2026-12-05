@@ -338,7 +338,30 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:count": {
+					"nodes": [
+						"h2:text0",
+						"h5:text0"
+					]
+				},
+				"state:problem": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:open": {
+					"nodes": [
+						"h6:text0",
+						"h7",
+						"h7:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

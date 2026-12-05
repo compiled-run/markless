@@ -755,6 +755,28 @@
 				"checkbox": "如果你要繼續執行，請勾選這個核取方塊。",
 				"radio": "請選取其中一個選項。"
 			}
+		},
+		"readers": {
+			"cells": {
+				"state:rows": {
+					"nodes": [
+						"repeat:0",
+						"h2:text0",
+						"h3:text0"
+					]
+				},
+				"state:extra": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:draft": {
+					"nodes": [
+						"h5"
+					]
+				}
+			},
+			"always": {}
 		}
 	},
 	"initial": [

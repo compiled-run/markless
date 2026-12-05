@@ -154,7 +154,28 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.value": {
+					"nodes": [
+						"component-edge:0/h1",
+						"component-edge:0/h2:text0"
+					]
+				},
+				"component-edge:0/shared:src/typed-target.tsrx#fieldState/state:field.changes": {
+					"nodes": [
+						"component-edge:0/h2:text0"
+					]
+				},
+				"component-edge:0/state:loud": {
+					"nodes": [
+						"component-edge:0/h3:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[

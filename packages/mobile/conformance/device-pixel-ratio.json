@@ -118,6 +118,21 @@
 				]
 			}
 		],
+		"readers": {
+			"cells": {
+				"state:read": {
+					"nodes": [
+						"h3:text0"
+					]
+				},
+				"state:width": {
+					"nodes": [
+						"h4:text0"
+					]
+				}
+			},
+			"always": {}
+		},
 		"script": {
 			"id": "90bb5d1857c9b2ca",
 			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => {\n const ratio = window.devicePixelRatio;\n __s.read = typeof ratio === 'number' && ratio >= 1 ? 'Ratio read' : 'No ratio';\n __s.width = `${Math.ceil(101.3 * ratio) / ratio}px at ${ratio}x`;\n});\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"90bb5d1857c9b2ca\");\n",

@@ -160,7 +160,27 @@
 					}
 				]
 			}
-		]
+		],
+		"readers": {
+			"cells": {
+				"state:open": {
+					"nodes": [
+						"h1:text0"
+					]
+				},
+				"state:tab": {
+					"nodes": [
+						"h2:text0"
+					]
+				},
+				"state:size": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		}
 	},
 	"initial": [
 		[
