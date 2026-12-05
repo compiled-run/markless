@@ -1978,8 +1978,14 @@ class Runtime(
 		}
 		val cases = LinkedHashMap(from.cases)
 		for (c in payload.styleCases) if (c.id in readers.cases) cases[c.id] = Js.truthy(evaluate(c.value))
-		val slots = LinkedHashMap(from.slots)
-		if (readers.slots.isNotEmpty()) for ((id, v) in slots(readers.slots, cases)) slots[id] = v
+		var slots = from.slots
+		if (readers.slots.isNotEmpty()) {
+			// A row's slot is one value while its style case hides it and one per row (`<slot>@<key>`) after: rebuilt in payload order.
+			val fresh = slots(readers.slots, cases)
+			val rebuilt = LinkedHashMap<String, Double>()
+			for (slot in payload.slots) for ((id, v) in if (slot.id in readers.slots) fresh else from.slots.toList()) if (id.substringBefore('@') == slot.id) rebuilt[id] = v
+			slots = rebuilt
+		}
 		return Early(texts, attributes, properties, cases, slots)
 	}
 

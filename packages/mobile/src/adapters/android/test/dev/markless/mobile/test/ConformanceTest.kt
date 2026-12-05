@@ -176,6 +176,15 @@ private fun readerLeftOut(counter: File) {
 	check("counter.json with its reader left out journals no text", runtime.dispatch("h2", EventName.Activate).none { it is JournalEntry.Text }) { "a press still journalled the count's text" }
 }
 
+/** A row's slot behind a style case, turned on and off: reading only its readers journals what reading everything does, in order. */
+private fun rowSlotCase(file: File) {
+	val payload = Payload.decode(Json.parse(file.readBytes()))
+	fun journals(p: Payload): List<List<JournalEntry>> = Runtime(p).let { runtime -> List(3) { runtime.dispatch("h0", EventName.Activate) } }
+	val readersOnly = journals(payload)
+	check("row-slot-case.json journals with readers what it does without", readersOnly == journals(payload.copy(readers = null))) { "readers $readersOnly" }
+	check("row-slot-case.json journals each row's slot as the case turns on", readersOnly[0].any { it is JournalEntry.Slot && it.slot == "w@a" }) { "first press ${readersOnly[0]}" }
+}
+
 private fun runVector(file: File, vector: Map<String, Json>, runtime: Runtime) {
 	val mounted = runtime.texts().joinToString(",", "[", "]") { (n, t) -> "[${jsonString(n)},${jsonString(t)}]" }
 	val initial = canonical(field(vector, "initial", file.name))
@@ -1787,6 +1796,7 @@ fun main(args: Array<String>) {
 	if (files.isEmpty()) { println("FAIL no conformance vectors in ${args.joinToString()}"); failures++ }
 	for (f in files) try { runVector(f) } catch (e: Exception) { failures++; println("FAIL ${f.name}: $e") }
 	files.firstOrNull { it.name == "counter.json" }?.let(::readerLeftOut)
+	for (d in dirs) File(d, "readers/row-slot-case.json").takeIf { it.isFile }?.let(::rowSlotCase)
 	println("$passes passed, $failures failed")
 	exitProcess(if (failures == 0) 0 else 1)
 }
