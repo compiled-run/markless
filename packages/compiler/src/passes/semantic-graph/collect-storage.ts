@@ -1,7 +1,11 @@
 import { asNodes, type AnyNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
-import { storageExtraArgumentDiagnostic, storageKeyStaticDiagnostic } from './diagnostics.ts';
+import {
+	sharedStorageScopeDiagnostic,
+	storageExtraArgumentDiagnostic,
+	storageKeyStaticDiagnostic,
+} from './diagnostics.ts';
 import type { WalkState } from './types.ts';
 
 // storage(fallback) derives the persistence key from the AUTHORED identifier
@@ -17,7 +21,11 @@ export function collectStorageBinding(input: {
 	readonly init: AnyNode;
 	readonly declarationKind: 'const' | 'let';
 	readonly state: WalkState;
-	readonly scope?: { readonly componentId?: string; readonly componentName?: string };
+	readonly scope?: {
+		readonly componentId?: string;
+		readonly componentName?: string;
+		readonly sharedDefinitionId?: string;
+	};
 }): void {
 	const args = asNodes(input.init.arguments);
 	if (args.length > 2) {
@@ -47,6 +55,23 @@ export function collectStorageBinding(input: {
 				argument: 'fallback',
 				call: input.init,
 				filename: input.state.filename,
+			}),
+		);
+		return;
+	}
+
+	const sharedDefinition = input.scope?.sharedDefinitionId
+		? input.state.graph.sharedDefinitions.find(
+				(definition) => definition.id === input.scope?.sharedDefinitionId,
+			)
+		: undefined;
+	if (sharedDefinition?.scope === 'subtree' || sharedDefinition?.scope === 'container') {
+		input.state.graph.diagnostics.push(
+			sharedStorageScopeDiagnostic({
+				definitionName: sharedDefinition.name,
+				scope: sharedDefinition.scope,
+				key,
+				span: sourceSpan(input.init, input.state.filename),
 			}),
 		);
 		return;

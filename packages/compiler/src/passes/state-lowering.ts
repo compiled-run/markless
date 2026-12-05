@@ -287,6 +287,17 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 			continue;
 		}
 
+		if (
+			write.writeScope === 'component' &&
+			resolved.binding.sharedDefinitionId !== undefined &&
+			resolved.binding.storage !== undefined
+		) {
+			diagnostics.push(
+				sharedStorageSeedDiagnostic(write, resolved.binding.storage.key, input.semanticGraph.filename),
+			);
+			continue;
+		}
+
 		if (isUnloweredSharedSeed(write, resolved.binding, input)) {
 			diagnostics.push(sharedSeedUnsupportedDiagnostic(write, input.semanticGraph.filename));
 			continue;
@@ -1121,6 +1132,32 @@ function escapedDefaultedPropDiagnostic(
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_DESTRUCTURE_DEFAULT_UNSUPPORTED',
+	};
+}
+
+function sharedStorageSeedDiagnostic(
+	write: SemanticStateWrite,
+	key: string,
+	filename: string,
+): StateLoweringDiagnostic {
+	return {
+		code: 'MARKLESS_SHARED_STORAGE_SEED',
+		severity: 'error',
+		phase: 'state-lowering',
+		title: 'A component body cannot seed a saved value',
+		message: `Cannot seed "${write.target}" in a component body because it is the storage("${key}") value of a shared() instance.`,
+		why: 'A component body assignment to a shared() field sets that field on every render. A storage() field holds the value the visitor saved, so a seed would replace the saved value each time the page is shown.',
+		primarySpan: write.targetSpan ?? fallbackSpan(filename),
+		passId: 'state-lowering',
+		artifactKeys: ['semanticGraph', 'stateLowering'],
+		statePath: write.target,
+		source: write.target,
+		suggestions: [
+			{
+				message: `Write "${write.target}" from an event handler, or change the fallback in storage("${key}", ...) to set the value a first visit starts with.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_STORAGE_SEED',
 	};
 }
 

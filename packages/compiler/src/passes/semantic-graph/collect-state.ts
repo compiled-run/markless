@@ -314,7 +314,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 					init,
 					declarationKind,
 					state,
-					scope: declaringComponent(state),
+					scope: { ...declaringComponent(state), ...sharedScope(state) },
 				});
 			}
 			continue;
