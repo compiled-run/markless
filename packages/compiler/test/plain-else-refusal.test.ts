@@ -112,10 +112,19 @@ test('a plain `else if` refuses with the branch-spelling code', async () => {
 	);
 });
 
-test('a stray @else with no @if follows the parser bare-at text rule', async () => {
+// TSRX 0.13 rejects a branch without its @if.
+test('a stray @else with no @if stops the build at the parse', async () => {
 	const result = await compile(strayAtElse);
 
-	expect(collectTsrxModuleDiagnostics(result)).toEqual([]);
+	expect(collectTsrxModuleDiagnostics(result)).toEqual([
+		expect.objectContaining({
+			code: 'MARKLESS_PARSE_ERROR',
+			severity: 'error',
+			message:
+				'@tsrx/yuku reported: TSRX1012: `@else` must come right after an `@if` block. To write it as text, write `&#64;else`.',
+			primarySpan: { filename: 'src/Branch.tsrx', start: strayAtElse.indexOf('@else'), end: strayAtElse.indexOf('@else') + 1 },
+		}),
+	]);
 });
 
 test('the @else spelling still compiles clean', async () => {

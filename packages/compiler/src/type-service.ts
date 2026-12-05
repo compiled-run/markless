@@ -131,6 +131,7 @@ export function compileTsrxForTypeService(
 		errors,
 		comments,
 	}) as Program;
+	settleUnparsedStyles(sourceAst, errors);
 	const emittedCode = emitProgramForTypeService(sourceAst, source, comments);
 	const generated = finalizeSourceMapMarkers(emittedCode);
 	addImportInsertionMappings(sourceAst, source, generated.mappings);
@@ -146,6 +147,37 @@ export function compileTsrxForTypeService(
 }
 
 export const compile_to_volar_mappings = compileTsrxForTypeService;
+
+// The CSS parser's own diagnostic codes; a `<style>` whose sheet it rejects comes back as a plain element holding its text.
+const CSS_PARSE_CODE = /^TSRX3\d{3}:/;
+
+/**
+ * A half-typed stylesheet must not cost the editor the whole file: a CSS parse error inside a
+ * `<style>` is reported as a usage error at its CSS position, and the element is read as the
+ * style element it is, so its text still maps to the CSS service.
+ */
+function settleUnparsedStyles(ast: unknown, errors: MarklessCompileError[]): void {
+	const cssErrors = errors.filter(
+		(error) => error.type === 'fatal' && CSS_PARSE_CODE.test(error.message),
+	);
+	if (cssErrors.length === 0) return;
+	walkNode(ast, (node) => {
+		if (node.type !== 'JSXElement' || !isStyleTag(node)) return;
+		const children = node.children as TsrxAstNode[] | undefined;
+		if (!children?.length || rawElementText(node) === null) return;
+		const start = children[0]!.start as number;
+		const end = children[children.length - 1]!.end as number;
+		const inside = cssErrors.filter((error) => error.pos! >= start && error.pos! <= end);
+		if (inside.length === 0) return;
+		for (const error of inside) error.type = 'usage';
+		(node as { type: string }).type = 'JSXStyleElement';
+	});
+}
+
+function isStyleTag(node: TsrxAstNode): boolean {
+	const name = isNode(node.openingElement) ? node.openingElement.name : undefined;
+	return isNode(name) && name.type === 'JSXIdentifier' && name.name === 'style';
+}
 
 /** True for a camelCase spelling, such as `strokeWidth`, that the compiler writes as a real attribute name. */
 export function isCamelCaseAttributeSpelling(name: string): boolean {
