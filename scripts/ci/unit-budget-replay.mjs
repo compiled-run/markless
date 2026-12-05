@@ -47,7 +47,7 @@ export function scaled(measurements, cpu, files) {
 }
 
 /** Each run's verdict under every given copy of the check, against the landed runs before it, oldest run first. */
-export function replay({ checks, budget, heavy, runs, landed, only = null, cpu = 1, files = 1, keep = 30 }) {
+export function replay({ checks, budget, heavy, runs, landed, only = null, cpu = 1, files = 1, keep = checks.after.MAIN_RUNS }) {
 	const order = [...runs.keys()].sort((a, b) => Number(a) - Number(b));
 	const landedOrder = order.filter((id) => landed.has(id));
 	const rows = [];

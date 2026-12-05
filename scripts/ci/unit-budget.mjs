@@ -642,6 +642,7 @@ export function mainBaseline(budget, mainRuns) {
 		levels.push({
 			source,
 			cpuS: counted.shards.reduce((sum, r) => sum + r.cpuS, 0),
+			calibrationCpuS: counted.shards.reduce((sum, r) => sum + r.calibration, 0),
 			peakRssMb: Math.max(...[...latest.values()].map((m) => m.peakRssMb)),
 			work: counted.scale === null ? null : counted.work,
 			scale: counted.scale,
@@ -649,12 +650,13 @@ export function mainBaseline(budget, mainRuns) {
 	}
 	const runs = levels.map((level) => level.source);
 	if (levels.length < MAIN_RUNS)
-		return { runs, cpuS: null, peakRssMb: null, workS: null, scale: null };
+		return { runs, cpuS: null, calibrationCpuS: null, peakRssMb: null, workS: null, scale: null };
 	const read = levels.filter((level) => level.scale !== null);
 	const enough = read.length >= MAIN_RUNS / 2;
 	return {
 		runs,
 		cpuS: round(median(levels.map((level) => level.cpuS))),
+		calibrationCpuS: round(median(levels.map((level) => level.calibrationCpuS))),
 		peakRssMb: Math.round(median(levels.map((level) => level.peakRssMb))),
 		workS: enough ? round(median(read.map((level) => level.work))) : null,
 		scale: enough ? round(median(read.map((level) => level.scale)), 4) : null,
@@ -784,6 +786,14 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 	if (budget.margin && budget.anchors) {
 		const percent = (value, base) =>
 			`${value >= base ? '+' : ''}${round(((value - base) / base) * 100)}%`;
+		const mainOverCeiling = (name, anchor, level, margin, unit, places = 1) => {
+			const ceiling = round(anchor * (1 + margin), places);
+			if (level === null || level <= ceiling) return false;
+			failures.push(
+				`over budget: ${name} on main's last ${main.runs.length} landed runs is ${level} ${unit}, over the ceiling of ${ceiling} ${unit} (the anchor of ${anchor} ${unit} plus the margin): main crept past its committed anchor, so no run passes until a re-anchor pull request with an attribution table (which merged changes moved it, by test file) lands: \`node scripts/ci/unit-budget.mjs accept --from ${main.runs.join(' ')} --reason "..."\``,
+			);
+			return true;
+		};
 		// The ceiling holds main's median, not one run: a run's noise is judged against main's level, never against the gap to the ceiling.
 		const band = (name, value, anchor, level, margin, unit, places = 1, why = '') => {
 			const ceiling = round(anchor * (1 + margin), places);
@@ -798,10 +808,7 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 				failures.push(
 					`over budget: ${name} ${change}. Find what made the unit suite heavier; if the cost is intended, re-anchor with a measured reason`,
 				);
-			else if (level !== null && level > ceiling)
-				failures.push(
-					`over budget: ${name} on main's last ${main.runs.length} landed runs is ${level} ${unit}, over the ceiling of ${ceiling} ${unit} (the anchor of ${anchor} ${unit} plus the margin): main crept past its committed anchor, so no run passes until a re-anchor pull request with an attribution table (which merged changes moved it, by test file) lands: \`node scripts/ci/unit-budget.mjs accept --from ${main.runs.join(' ')} --reason "..."\``,
-				);
+			else if (mainOverCeiling(name, anchor, level, margin, unit, places)) return;
 			else if (value > base * (1 + margin))
 				failures.push(
 					`over budget: ${name} ${change}, more than the margin above main${why}. Find what made the unit suite heavier; if the cost is intended, re-anchor with a measured reason`,
@@ -838,19 +845,22 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 		const fasterFiles = split ? medianFileShift(counted, main, split) : null;
 		if (fasterFiles) {
 			const against = main?.scale != null ? "main's median" : 'the anchor';
+			const byCalibration = round(counted.shards.reduce((sum, r) => sum + r.calibration, 0));
 			lines.push(
 				`  ${OWN_FILES}: ${round(counted.work)} CPU-s (${percent(counted.work, main?.workS ?? budget.anchors.cpuS)} against ${against}); ${EVERY_FILE}: ${round(counted.scale, 4)} times the anchors (${percent(counted.scale, fasterFiles.base)} against ${against}), under its band of -${round(split.everyFile * 100)}%. Neither reading is gated on this run.`,
-				`    Why: both readings take the median test file's speed against its reference time as the runner's speed. The second reading fell below its band, which the check takes as this change making most test files faster, not as a fast runner. A faster median file raises the first reading by the same factor that it lowers the second, so the first would count the speed-up as added CPU. Their product, the total below, does not depend on the median file, so the total is gated instead, with the ±${round(cpuMargin * 100)}% total margin.`,
+				`    Why: both readings take the median test file's speed against its reference time as the runner's speed. The second reading fell below its band, which the check takes as this change making most test files faster, not as a fast runner. A faster median file raises the first reading by the same factor that it lowers the second, so the first would count the speed-up as added CPU. Each shard's CPU-seconds read through its calibration, a fixed workload timed before the tests, do not depend on the test files, so their total is gated instead, against main's median read the same way, with the ±${round(cpuMargin * 100)}% margin the check uses when it counts by calibration alone.`,
 			);
+			mainOverCeiling(OWN_FILES, budget.anchors.cpuS, main?.workS ?? null, split.files, 'CPU-s');
+			mainOverCeiling(EVERY_FILE, 1, main?.scale ?? null, split.everyFile, 'times the anchors', 4);
 			band(
-				"total CPU at the anchors' speed",
-				cpuS,
+				"total CPU at the anchors' speed by the shards' calibration",
+				byCalibration,
 				budget.anchors.cpuS,
-				main?.cpuS ?? null,
+				main?.calibrationCpuS ?? null,
 				cpuMargin,
 				'CPU-s',
 				1,
-				` (gated as the total because ${EVERY_FILE} read ${percent(counted.scale, fasterFiles.base)}, under its band: most test files got faster in this change)`,
+				` (gated by calibration because ${EVERY_FILE} read ${percent(counted.scale, fasterFiles.base)}, under its band: most test files got faster in this change)`,
 			);
 		} else if (split) {
 			lines.push(`  total CPU at the anchors' speed: ${cpuS} CPU-s, gated as the two readings below`);
