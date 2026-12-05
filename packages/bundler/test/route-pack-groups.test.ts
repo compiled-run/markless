@@ -1525,10 +1525,38 @@ test('an app module importing several deferred targets gets one deferred pack pe
 	expect(groups.get('one-part')).toBe(one);
 	expect(isMarklessDeferredPack(groups.get('two'))).toBe(true);
 	expect(groups.get('two')).not.toBe(one);
-	// Code both targets share, and framework code, stay in the deferred pack every target shares.
-	expect(groups.get('common')).toBe(MARKLESS_DEFERRED_PACK);
+	// App code both targets share gets a pack of its own; framework code keeps the shared deferred pack.
+	const common = groups.get('common');
+	expect(isMarklessDeferredPack(common)).toBe(true);
+	expect([MARKLESS_DEFERRED_PACK, one, groups.get('two')]).not.toContain(common);
 	expect(groups.get('runtime-a')).toBe(MARKLESS_DEFERRED_PACK);
 	expect(groups.get('runtime-b')).toBe(MARKLESS_DEFERRED_PACK);
+});
+
+test("an app module's one deferred import keeps its app code out of the framework's deferred pack", () => {
+	const groups = planRoutePackGroups({
+		modules: new Map([
+			['page', { dependencies: ['start'], source: 'page', app: true }],
+			[
+				'start',
+				{ dependencies: [], dynamicDependencies: ['engine'], source: 'start', app: true },
+			],
+			['engine', { dependencies: ['helper'], source: 'engine', app: true }],
+			['helper', { dependencies: [], source: 'helper', app: true }],
+			[
+				'runtime',
+				{ dependencies: [], dynamicDependencies: ['capability'], source: 'runtime' },
+			],
+			['capability', { dependencies: [], source: 'capability' }],
+		]),
+		routes: new Map([['/page', ['page', 'runtime']]]),
+		undemandedDynamicTargets: new Set(['engine', 'capability']),
+	});
+	expect(groups.get('capability')).toBe(MARKLESS_DEFERRED_PACK);
+	const engine = groups.get('engine');
+	expect(isMarklessDeferredPack(engine)).toBe(true);
+	expect(engine).not.toBe(MARKLESS_DEFERRED_PACK);
+	expect(groups.get('helper')).toBe(engine);
 });
 
 // Art only a client render or a lazily loaded symbol draws must stay out of the packs a landing preloads.

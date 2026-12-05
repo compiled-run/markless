@@ -644,9 +644,10 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 }
 
 /**
- * An app module that imports several deferred targets picks one per run (a table of loaders), so
- * each target, with the code only it reaches, gets a deferred pack of its own instead of the one
- * every deferred module shares: choosing one never downloads the others.
+ * An app module's import() of app code loads that code alone, so each such target, with the app code
+ * it reaches, leaves the deferred pack every deferred module shares: loading a framework capability
+ * never downloads app code, and loading one target never downloads another. App code several targets
+ * reach gets one pack per set of targets reaching it.
  */
 function alternativeDeferredPacks(
 	modules: ReadonlyMap<
@@ -665,7 +666,7 @@ function alternativeDeferredPacks(
 	for (const [id, module] of modules) {
 		const targets = (module.dynamicDependencies ?? []).filter(deferred);
 		for (const target of targets) if (!deferred(id)) entries.add(target);
-		if (!module.app || targets.length < 2) continue;
+		if (!module.app) continue;
 		for (const target of targets) if (modules.get(target)?.app) alternatives.add(target);
 	}
 	const packs = new Map<string, string>();
@@ -686,15 +687,15 @@ function alternativeDeferredPacks(
 	for (const entry of entries)
 		if (!alternatives.has(entry))
 			for (const id of closure(entry, (id) => alternatives.has(id))) shared.add(id);
-	const owner = new Map<string, string | null>();
-	for (const root of alternatives)
-		for (const id of closure(root, (id) => alternatives.has(id)))
-			owner.set(id, owner.has(id) && owner.get(id) !== root ? null : root);
+	const reachedBy = new Map<string, string[]>();
+	for (const root of [...alternatives].sort())
+		for (const id of closure(root, (id) => alternatives.has(id))) push(reachedBy, id, root);
 	const labels = new Map<string, string>();
-	for (const [id, root] of owner) {
-		if (root === null || shared.has(id) || !modules.get(id)?.app) continue;
-		if (!labels.has(root)) labels.set(root, `${MARKLESS_DEFERRED_PACK}-alt${labels.size}`);
-		packs.set(id, labels.get(root)!);
+	for (const [id, roots] of [...reachedBy].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+		if (shared.has(id) || !modules.get(id)?.app) continue;
+		const key = roots.join('\0');
+		if (!labels.has(key)) labels.set(key, `${MARKLESS_DEFERRED_PACK}-alt${labels.size}`);
+		packs.set(id, labels.get(key)!);
 	}
 	return packs;
 }
