@@ -20,6 +20,10 @@ import {
 } from './content-hash-names.ts';
 import type { PackOwnership } from './native-packing.ts';
 import { collectModulePreloadInjections, injectHeadLinks } from './head-links.ts';
+import {
+	type DynamicImportPreloadChunk,
+	preloadDynamicImportDependencies,
+} from './dynamic-import-preloads.ts';
 import { marklessDeferredChunkFileNames } from './route-pack-groups.ts';
 import {
 	type PreloadHelperChunk,
@@ -131,6 +135,12 @@ if (tableIntegrity.errors.length > 0) {
 	);
 }
 
+preloadDynamicImportDependencies(
+	Object.values(manifestBundle as Record<string, unknown>).filter(
+		(output): output is DynamicImportPreloadChunk =>
+			isChunkWithCode(output) && isChunkFile(output),
+	),
+);
 const publicPath = options.publicPath ?? ((fileName: string) => `/${fileName}`);
 const specifiers = chunkImportMapEnabled(options)
 	? await specifyChunkReferences(manifestBundle, {

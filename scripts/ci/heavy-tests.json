@@ -132,6 +132,7 @@
 		"packages/router/test/vite/document-html-attributes.test.ts",
 		"packages/router/test/vite/document-html-element-build.test.ts",
 		"packages/router/test/vite/document-navigation.test.ts",
+		"packages/router/test/vite/dynamic-import-preload.test.ts",
 		"packages/router/test/vite/empty-arm-live-text.test.ts",
 		"packages/router/test/vite/first-write-keyed-rows.test.ts",
 		"packages/router/test/vite/first-write-sync.test.ts",
