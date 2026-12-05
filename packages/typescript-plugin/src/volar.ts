@@ -132,6 +132,9 @@ export function compileEditorSource(
 			repairSelectedSourceMappings(compiled, candidate.edits);
 			for (const edit of candidate.edits) {
 				if (edit.deletedText === '.') restoreTypedDot(compiled, edit.offset, source);
+				else if (edit.deletedText === '@' && edit.replacement.trim() === '') {
+					mapRemovedConstructStart(compiled, edit.offset);
+				}
 			}
 			return selectedSource(compiled, candidate.source, candidate.edits);
 		} catch {
@@ -643,6 +646,49 @@ function danglingMemberDotPositions(source: string): number[] {
 	const pattern = /[$#_\u200C\u200D\p{ID_Continue})\]}]\.(?=\s*(?:;|\n|$))/gu;
 	for (const match of source.matchAll(pattern)) positions.push(match.index + match[0].length - 1);
 	return positions;
+}
+
+const typedConstructStartData: TsrxCodeMapping['data'] = {
+	verification: false,
+	completion: true,
+	semantic: false,
+	navigation: false,
+	structure: false,
+	format: false,
+	customData: {},
+};
+
+// The editor host offers construct snippets only where the cursor maps for completion, so a removed `@` returns inside a generated comment.
+function mapRemovedConstructStart(compiled: MarklessTsrxTypeServiceResult, atOffset: number): void {
+	let following: TsrxCodeMapping | undefined;
+	for (const mapping of compiled.mappings) {
+		if (mapping.sourceOffsets[0] <= atOffset) continue;
+		if (
+			!following ||
+			mapping.sourceOffsets[0] < following.sourceOffsets[0] ||
+			(mapping.sourceOffsets[0] === following.sourceOffsets[0] &&
+				mapping.generatedOffsets[0] < following.generatedOffsets[0])
+		) {
+			following = mapping;
+		}
+	}
+	const position = following?.generatedOffsets[0] ?? compiled.code.length;
+	const comment = '/*@*/';
+	compiled.code = `${compiled.code.slice(0, position)}${comment}${compiled.code.slice(position)}`;
+	for (const mapping of [...compiled.mappings, ...compiled.cssMappings]) {
+		const generatedStart = mapping.generatedOffsets[0];
+		if (generatedStart >= position) mapping.generatedOffsets[0] += comment.length;
+		else if (generatedStart + mapping.generatedLengths[0] > position) {
+			mapping.generatedLengths[0] += comment.length;
+		}
+	}
+	compiled.mappings.push({
+		sourceOffsets: [atOffset],
+		generatedOffsets: [position + comment.indexOf('@')],
+		lengths: [1],
+		generatedLengths: [1],
+		data: { ...typedConstructStartData, customData: {} },
+	});
 }
 
 function restoreTypedDot(
