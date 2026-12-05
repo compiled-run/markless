@@ -56,6 +56,17 @@ describe('preloadDynamicImportDependencies', () => {
 		expect(parseSync('page.js', page.code).errors).toEqual([]);
 	});
 
+	test('a dependency whose file name starts with a dot is named with ./ in front', () => {
+		const page = chunk('build/page.js', 'export const go=()=>import("./engine.js");');
+		const chunks = [
+			page,
+			chunk('build/engine.js', 'import"./.shared.js";', ['build/.shared.js'], '/app/lib/engine.ts'),
+			chunk('build/.shared.js', 'export const s=1;'),
+		];
+		preloadDynamicImportDependencies(chunks);
+		expect(page.code).toContain('(import("./engine.js"),["./.shared.js"])');
+	});
+
 	test('a chunk that binds a global the helper reads keeps its bytes', () => {
 		for (const binding of [
 			'class Set{}',

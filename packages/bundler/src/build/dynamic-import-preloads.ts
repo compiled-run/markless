@@ -17,6 +17,9 @@ const HELPER_GLOBALS = ['globalThis', 'Set'];
 const preloadDependenciesSource = (name: string) =>
 	`function ${name}(loading,dependencies){const page=globalThis.document;if(page?.head){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
 
+// A chunk named `.shared.js` is `.shared.js` relative to its importer, which a browser reads as a bare specifier.
+const isRelativeSpecifier = (path: string) => path.startsWith('./') || path.startsWith('../');
+
 type Pattern = { readonly type: string; readonly [key: string]: unknown };
 
 /**
@@ -93,7 +96,7 @@ export function preloadDynamicImportDependencies(
 		const edits: { readonly start: number; readonly end: number; readonly specifiers: string }[] =
 			[];
 		for (const site of sites) {
-			if (!site.plain || !site.specifier?.startsWith('.')) continue;
+			if (!site.plain || !site.specifier || !isRelativeSpecifier(site.specifier)) continue;
 			const target = join(dirname(chunk.fileName), site.specifier);
 			const targetChunk = byFileName.get(target);
 			if (target === chunk.fileName || !targetChunk?.moduleIds.length) continue;
@@ -104,7 +107,7 @@ export function preloadDynamicImportDependencies(
 			if (!needed.length) continue;
 			const specifiers = needed.map((fileName) => {
 				const path = relative(dirname(chunk.fileName), fileName);
-				return JSON.stringify(path.startsWith('.') ? path : `./${path}`);
+				return JSON.stringify(isRelativeSpecifier(path) ? path : `./${path}`);
 			});
 			edits.push({ start: site.start, end: site.end, specifiers: specifiers.join(',') });
 		}
