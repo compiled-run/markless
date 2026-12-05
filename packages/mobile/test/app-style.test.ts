@@ -390,3 +390,26 @@ test("a route's plan ships in its own file as the text Dragon is sent, each entr
 		expect(route.plan.entryVariants).toEqual([1, 0]);
 	}
 });
+
+test("a route's plan file holds each distinct layout variant once, its entries naming the first copy", () => {
+	const shelf = page('Shelf', 1);
+	const ios = shelf.targets.ios!;
+	const box = (kind: string, id: string, children: unknown[] = []) => ({ kind, id, children });
+	const wide = { root: box('block', 'h0', [box('inline', 'h1')]) };
+	const narrow = { root: box('block', 'h0') };
+	const plan = {
+		version: 'dragon.markless-plan/1',
+		variants: [wide, narrow, structuredClone(wide), structuredClone(narrow), structuredClone(wide)],
+		assignments: [{ variant: 4 }, { variant: 3 }, { variant: 2 }, { variant: 0 }],
+	};
+	const planned = { ...shelf, targets: { ios: { ...ios, plan } } };
+	const style = nativeAppStyle([{ pattern: '/', exported: planned as unknown as DragonStyleExport }]);
+	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles'));
+	const written = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.plan.json')!)) as typeof plan;
+	expect(written.variants).toEqual([wide, narrow]);
+	expect(written.assignments).toEqual([{ variant: 0 }, { variant: 1 }, { variant: 0 }, { variant: 0 }]);
+	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as { plan: { inlineBoxes: string[][]; entryVariants: number[] } };
+	expect(route.plan.inlineBoxes).toEqual([['h1'], []]);
+	expect(route.plan.entryVariants).toEqual([0, 1, 0, 0]);
+	expect(written.assignments.map((entry) => written.variants[entry.variant])).toEqual(plan.assignments.map((entry) => plan.variants[entry.variant]));
+});
