@@ -274,6 +274,17 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	#expect(throws: PayloadError.self) { try StyleExport.decode(Data(text.utf8)) }
 }
 
+@Test func aProductWrittenAsArithmeticNamesTheFirstCombinationWithGivenValues() throws {
+	let got = try StyleExport.decode(try fixture("state-groups-arithmetic.native-style"))
+	for n in got.next.indices {
+		let values = got.values(of: n)
+		let digits = got.states.map { state in state.domain.firstIndex { $0.strictlyEquals(values[state.key]!) }! }
+		let first = got.next.indices.first { a in got.states.allSatisfy { got.values(of: a)[$0.key]!.strictlyEquals(values[$0.key]!) } }
+		#expect(got.next.combination(digits: digits) == first, "combination \(n)")
+	}
+	#expect(try StyleExport.decode(try fixture("state-groups.native-style")).next.combination(digits: [0]) == nil)
+}
+
 @Test func aProductTooLargeToNumberOrNamingNoIntegerIsRefusedNotTrappedOn() throws {
 	let tables = { (text: String) in try Reader(JSONValue.parse(Data(text.utf8)), at: "tables") }
 	#expect(throws: PayloadError.self) { try ProductArithmetic(try tables("[]"), radix: Array(repeating: 2, count: 63), tableSizes: []) }

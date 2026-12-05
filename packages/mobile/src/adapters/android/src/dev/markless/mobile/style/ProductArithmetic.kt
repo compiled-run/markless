@@ -13,6 +13,11 @@ import dev.markless.mobile.core.only
  * values (the first state's the most significant digit), so the combination a state change reaches is computed, and each
  * table's entry is looked up from the values of the states it depends on.
  */
+/** A `next` table whose combinations are numbered by their states' values: [combination] is the one at those value indices. */
+interface NumberedCombinations {
+	fun combination(digits: List<Int>): Int?
+}
+
 class ProductArithmetic private constructor(private val radix: IntArray, private val tables: List<Pair<IntArray, IntArray>>) {
 	private val stride = IntArray(radix.size).also { s -> for (i in radix.indices.reversed()) s[i] = if (i == radix.size - 1) 1 else s[i + 1] * radix[i + 1] }
 	val count = product(radix.asList())
@@ -30,7 +35,9 @@ class ProductArithmetic private constructor(private val radix: IntArray, private
 	}
 
 	/** The combination each state change reaches: combination a with state s taking value v. */
-	val next: List<List<List<Int>>> = object : AbstractList<List<List<Int>>>() {
+	val next: List<List<List<Int>>> = object : AbstractList<List<List<Int>>>(), NumberedCombinations {
+		override fun combination(digits: List<Int>): Int? = if (digits.size != radix.size) null else digits.indices.sumOf { digits[it] * stride[it] }
+
 		override val size get() = count
 
 		override fun get(index: Int): List<List<Int>> {
