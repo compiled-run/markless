@@ -632,6 +632,8 @@ export type BarrelComponentLinkInput = {
 	readonly rebase: (target: string) => string;
 	/** Follow a `.tsrx` import's re-exports too, for an import already in `resolution`. */
 	readonly followTsrxImports?: boolean;
+	/** Specifiers a dependency package's entry was rebased to: a `.tsrx` one is the module the package names. */
+	readonly packageEntries?: ReadonlySet<string>;
 };
 
 export type BarrelComponentLinkArtifact = {
@@ -850,8 +852,10 @@ export function linkBarrelComponents(
 	for (const moduleImport of input.moduleImports) {
 		if (moduleImport.typeOnly) continue;
 		if (!moduleImport.source.startsWith('.')) continue;
+		const packageEntry = input.packageEntries?.has(moduleImport.source) === true;
 		if (
 			TSRX_SOURCE_FILE.test(moduleImport.source) &&
+			!packageEntry &&
 			!(
 				input.followTsrxImports &&
 				Object.hasOwn(input.resolution, moduleLinkResolutionKey(moduleImport.source, input.parent))
@@ -879,6 +883,9 @@ export function linkBarrelComponents(
 			// A `.tsrx` module keeps its own surface; only the components it re-exports are added.
 			if (ownInterface !== null && linkedComponents.length > 0) {
 				publishInterface(moduleImport.source, { ...ownInterface, linkedComponents });
+			} else if (ownInterface !== null && packageEntry) {
+				publishInterface(moduleImport.source, ownInterface);
+				linkChild(barrel, moduleImport.source);
 			}
 			continue;
 		}
