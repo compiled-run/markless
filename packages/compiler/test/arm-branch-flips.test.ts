@@ -325,6 +325,45 @@ export function App() @{
 	expect(record?.armRecords?.[0]?.domUpdates).toEqual([]);
 });
 
+test('a page-level @if rebuilds an imported component given a local constant, and same-file one too', async () => {
+	const child = await compileTsrxModule({
+		filename: 'src/Mark.tsrx',
+		source: `export function Mark({ path }) @{ <span class="mark">{path}</span> }`,
+		symbols: [],
+	});
+	const result = await compileTsrxModule({
+		filename: 'src/ConstantMark.tsrx',
+		source: `
+import { state } from '@markless/core';
+import { Mark } from './Mark.tsrx';
+
+function Tag({ word }) @{ <b class="tag">{word}</b> }
+
+export function App() @{
+	const route = '/docs';
+	const word = 'hi';
+	let hidden = state(false);
+
+	<main>
+		<button type="button" onClick={() => hidden = !hidden}>Hide</button>
+		@if (!hidden) { <div><Mark path={route} /><Tag word={word} /></div> }
+	</main>
+}
+`,
+		symbols: [],
+		importedModuleInterfaces: { './Mark.tsrx': child.moduleGraphInterface },
+	});
+	expect(result.symbolModules.diagnostics).toEqual([]);
+	expect(result.symbolModules.armEscalationCandidates ?? []).toEqual([]);
+	const record = result.protocolView.branches?.[0];
+	const module = result.symbolModules.modules.find(
+		(candidate) => candidate.symbolId === record?.symbolId,
+	);
+	expect(module?.kind).toBe('branch-update');
+	expect(module?.source).toContain('<span class=\\"mark\\">/docs</span>');
+	expect(module?.source).toContain('<b class=\\"tag\\">hi</b>');
+});
+
 // The refresh records of an imported child belong to ITS module, and this one
 // cannot address them, so the markup is not rebuilt: the arm runs the child in
 // the browser when the page can be re-rendered, and is refused otherwise.
