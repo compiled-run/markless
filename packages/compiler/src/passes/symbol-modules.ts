@@ -1080,6 +1080,7 @@ function unresolvedGraphReferences(
 function crossModuleInlineOf(
 	symbol: PlannedSymbol | undefined,
 ): PlannedSymbolCrossModuleInline | undefined {
+	if (symbol?.kind === 'behavior') return symbol.graphAccess?.crossModuleInline;
 	if (symbol?.kind !== 'event-handler' && symbol?.kind !== 'callback-prop') return undefined;
 	return symbol.crossModuleInline;
 }
@@ -9230,11 +9231,14 @@ export function buildSymbolModuleEmission(
 					kind: 'event-handler',
 					hostNodeId: symbol.hostNodeId,
 					eventName: 'attach',
-					source: symbol.functionSource,
+					source: symbol.graphAccess.source ?? symbol.functionSource,
 					sourceSpan: symbol.graphAccess.sourceSpan,
 					parameters: symbol.graphAccess.parameters,
 					...(symbol.graphAccess.moduleImports
 						? { moduleImports: symbol.graphAccess.moduleImports }
+						: {}),
+					...(symbol.graphAccess.crossModuleInline
+						? { crossModuleInline: symbol.graphAccess.crossModuleInline }
 						: {}),
 					order: symbol.order,
 					reads: browserGraphReads(
