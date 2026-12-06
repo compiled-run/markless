@@ -5,7 +5,6 @@ import {
 	type ResumeRecordSet,
 } from '@markless/serializer/resume-record-merge';
 import type { ResumePayloadScriptsInput } from '../payload-full.ts';
-import type { ResumeDomElement } from '../resume-types.ts';
 import {
 	documentTemplateBranchHtml,
 	readPayloadScriptsFromDocument,
@@ -36,27 +35,6 @@ export async function derivePrerenderResumeRecords(
 
 function isPrerenderDataSurface(value: unknown): boolean {
 	return !!value && typeof value === 'object' && 'renderData' in value && 'components' in value;
-}
-
-// No settle-kernel shortcut here: the whole point of a branch escalation is
-// that the arm holds a component the kernel cannot express without running it.
-export async function renderPrerenderBranch(
-	page: unknown,
-	branchSiteId: string,
-	graph: { readonly read: (graphNodeId: string, path?: ReadonlyArray<string>) => unknown },
-	propsOrLoadSymbol?: unknown,
-	pageBranchId?: string,
-	root?: Pick<ResumeDomElement, '__marklessShownAsyncArm'>,
-) {
-	const evaluator = await loadPrerenderEvaluator();
-	return evaluator.renderPrerenderBranch(
-		page as never,
-		branchSiteId,
-		graph as never,
-		propsOrLoadSymbol,
-		pageBranchId,
-		root?.__marklessShownAsyncArm,
-	);
 }
 
 export async function renderPrerenderBoundary(
