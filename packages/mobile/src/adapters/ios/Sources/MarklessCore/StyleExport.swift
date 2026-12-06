@@ -478,21 +478,29 @@ struct LaidAnswer: Sendable {
 
 /// A route's `plan` when the build wrote the plan in its own file (`file`): the plan as Dragon's layout is sent it whole, the
 /// byte range of its entry list and of each entry, each plan entry's inline boxes, and a factored page's groups' `first` and `owned`.
+/// `scan` is the plan as Dragon's build read it, when the build wrote that file (`scan`).
 struct PlanFile: Sendable {
 	let bytes: Data
+	let scan: PlanScan?
 	let list: Range<Int>?
 	let entries: [Range<Int>]
 	let inline: [Set<String>]
 	let groups: [(first: Int, owned: [String])]
 
 	init(_ plan: Reader, read: (String) throws -> Data) throws {
-		let f = try plan.object(required: ["version", "file"], optional: ["assignments", "entries", "inlineBoxes", "entryVariants", "groups"])
+		let f = try plan.object(required: ["version", "file"], optional: ["scan", "assignments", "entries", "inlineBoxes", "entryVariants", "groups"])
 		let ints = { (key: String) throws -> [Int]? in
 			guard f.has(key) else { return nil }
 			return try f[key].array().map { n in
 				guard let v = Int(exactly: try n.number()) else { throw n.fail("is not a byte offset") }
 				return v
 			}
+		}
+		if f.has("scan") {
+			let name = try f["scan"].string()
+			scan = PlanScan(name: name, bytes: try read(name))
+		} else {
+			scan = nil
 		}
 		let read = try read(try f["file"].string())
 		bytes = read.startIndex == 0 ? read : Data(read)
@@ -636,12 +644,14 @@ public struct StyleExport: Sendable {
 	public var systemFaces: [String: SystemFace] = [:]
 	/// Dragon's layout plan (`dragon.markless-plan/1`) as JSON text: with it the page lays out at the screen's own size.
 	public var plan: String? { didSet { sent = SentPlanCell() } }
+	/// The plan Dragon's layout is sent, as Dragon's build read it, when the build wrote that file.
+	var planScan: PlanScan? { didSet { sent = SentPlanCell() } }
 	/// The plan as Dragon's layout is sent it once (`sentPlan`), made the first time the page is laid out.
 	var sent = SentPlanCell()
 	/// The plan Dragon's layout is sent once and then lays out from: `plan`, or a factored page's holding every plan entry.
 	public var sentPlan: SentPlan? {
 		guard let plan else { return nil }
-		return sent.plan { groupedPlan?.whole ?? plan }
+		return sent.plan({ groupedPlan?.whole ?? plan }, scan: planScan)
 	}
 	/// Per assignment: each Dragon id the plan's geometry names, with the export's id for it (empty: no ids differ).
 	public var planNames: LazyList<[String: String]> = []
@@ -1138,6 +1148,7 @@ public struct StyleExport: Sendable {
 			let file = try plan.keys().contains("file") ? try PlanFile(plan, read: read ?? { _ in throw plan.fail("names a file, and none can be read") }) : nil
 			if let file, !file.groups.isEmpty { throw plan.fail("has groups; only a factored page's plan has them") }
 			style.plan = file?.text ?? plan.value.jsonText
+			style.planScan = file?.scan
 			if try file.map({ $0.list != nil }) ?? plan.keys().contains("assignments") {
 				let entryCount = try file?.entries.count ?? plan.field("assignments").array().count
 				planEntryCount = entryCount
@@ -1498,6 +1509,7 @@ public struct StyleExport: Sendable {
 		style.interaction = interaction
 		let groupedPlan = sentPlan(parts, boxOwner)
 		style.plan = file == nil ? plan.value.jsonText : groupedPlan.whole
+		style.planScan = file?.scan
 		style.groupedPlan = groupedPlan
 		style.planRepeats = try planRepeats(t)
 		style.planSameLayout = try decodeSameLayout(t, planEntries: planEntries.count)

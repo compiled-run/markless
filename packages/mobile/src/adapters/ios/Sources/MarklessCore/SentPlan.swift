@@ -5,11 +5,14 @@ import Foundation
 public final class SentPlan: @unchecked Sendable {
 	/// The plan's JSON text: a factored page's holds every plan entry, and each layout names the ones it lays out from.
 	public let text: String
+	/// `text` as Dragon's build read it, when the build wrote that file: Dragon reads it instead of the text.
+	public let scan: PlanScan?
 	private let lock = NSLock()
 	private var kept: AnyObject?
 
-	public init(text: String) {
+	public init(text: String, scan: PlanScan? = nil) {
 		self.text = text
+		self.scan = scan
 	}
 
 	/// What `read` made of `text` the first time this plan was laid out.
@@ -28,12 +31,18 @@ final class SentPlanCell: @unchecked Sendable {
 	private let lock = NSLock()
 	private var made: SentPlan?
 
-	func plan(_ text: () -> String) -> SentPlan {
+	func plan(_ text: () -> String, scan: PlanScan?) -> SentPlan {
 		lock.lock()
 		defer { lock.unlock() }
 		if let made { return made }
-		let plan = SentPlan(text: text())
+		let plan = SentPlan(text: text(), scan: scan)
 		made = plan
 		return plan
 	}
+}
+
+/// A plan file as Dragon's build read it (`N.plan.scan`): the file's name in the app, for errors, and its bytes.
+public struct PlanScan: Sendable {
+	public let name: String
+	public let bytes: Data
 }

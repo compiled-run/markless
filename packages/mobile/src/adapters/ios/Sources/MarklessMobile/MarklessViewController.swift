@@ -512,9 +512,17 @@ public final class MarklessViewController: UIViewController {
 	}
 
 	#if canImport(DragonPlan)
-	/// Dragon's harness reads a page's plan the first time it lays the page out, and keeps it with the export for every later layout.
+	/// Dragon's harness reads a page's plan the first time it lays the page out, and keeps it with the export for every later layout:
+	/// the build's reading of it when the build wrote one, else its text.
 	private nonisolated static func dragonPlan(_ plan: SentPlan) -> DragonPlan.Plan {
-		plan.kept { DragonPlan.Plan($0) } as! DragonPlan.Plan
+		plan.kept { text in
+			guard let scan = plan.scan else { return DragonPlan.Plan(text) }
+			do {
+				return try DragonPlan.Plan(scan: scan.bytes)
+			} catch {
+				fatalError("\(scan.name): \(error)")
+			}
+		} as! DragonPlan.Plan
 	}
 
 	private nonisolated static func planLayout(_ plan: SentPlan, _ line: String) -> String {

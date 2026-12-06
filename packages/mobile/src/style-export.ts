@@ -24,6 +24,9 @@ const execFileAsync = promisify(execFile);
 /** The Dragon package script that turns `markless.native-style-input/0` into `dragon.native-style-export/1`. */
 export const DRAGON_STYLE_SCRIPT = 'markless:style-export';
 
+/** The Dragon package script that writes, for each pair of paths it is given, the plan text's build reading (a scanned plan). */
+export const DRAGON_PLAN_SCAN_SCRIPT = 'markless:plan-scan';
+
 /** The Dragon repository and the master commit this Markless builds against; CI checks Dragon out at this commit. */
 export const DRAGON_PIN: { readonly repository: string; readonly commit: string } = pin;
 
@@ -154,6 +157,20 @@ export async function ensurePinnedDragon(
 /** The Dragon checkout for this process: MARKLESS_DRAGON_DIR when set, else the runner's pinned one, made if missing. */
 export async function prepareDragonDir(): Promise<string> {
 	return process.env.MARKLESS_DRAGON_DIR ?? (await ensurePinnedDragon());
+}
+
+/** Throws unless the checkout at `dir` has the package script `script` and contains the pinned Dragon commit. */
+function assertDragonScript(dir: string, script: string): void {
+	const manifest = join(dir, 'package.json');
+	const scripts = existsSync(manifest)
+		? ((JSON.parse(readFileSync(manifest, 'utf8')) as { scripts?: Record<string, string> })
+				.scripts ?? {})
+		: {};
+	if (!scripts[script])
+		throw new Error(
+			`${dir} has no \`${script}\` script; set MARKLESS_DRAGON_DIR to a Dragon checkout at ${DRAGON_PIN.repository}@${DRAGON_PIN.commit}`,
+		);
+	assertDragonPin(dir);
 }
 
 /** Throws unless the checkout at `dir` contains the pinned Dragon commit. */
@@ -288,16 +305,7 @@ export async function dragonStyleExport(
 	dir: string = dragonDir(),
 	plan = false,
 ): Promise<Uint8Array> {
-	const manifest = join(dir, 'package.json');
-	const scripts = existsSync(manifest)
-		? ((JSON.parse(readFileSync(manifest, 'utf8')) as { scripts?: Record<string, string> })
-				.scripts ?? {})
-		: {};
-	if (!scripts[DRAGON_STYLE_SCRIPT])
-		throw new Error(
-			`${dir} has no \`${DRAGON_STYLE_SCRIPT}\` script; set MARKLESS_DRAGON_DIR to a Dragon checkout at ${DRAGON_PIN.repository}@${DRAGON_PIN.commit}`,
-		);
-	assertDragonPin(dir);
+	assertDragonScript(dir, DRAGON_STYLE_SCRIPT);
 	const key = styleExportKey(inputPath, dir, plan);
 	const inputDir = dirname(resolve(inputPath));
 	if (key && existsSync(join(cacheDir(key), 'export.json'))) {
@@ -360,6 +368,45 @@ export async function dragonStyleExport(
 			}
 		}
 		return bytes;
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+/**
+ * The scan files of `scans`, each Dragon's build reading of its plan file's text in `files`, written in one Dragon run; throws
+ * with Dragon's reasons when it refuses a plan, as a phone would.
+ */
+export async function dragonPlanScans(
+	files: ReadonlyArray<readonly [string, Uint8Array]>,
+	scans: ReadonlyArray<{ readonly plan: string; readonly scan: string }>,
+	dir: string = dragonDir(),
+): Promise<Array<[string, Uint8Array]>> {
+	if (scans.length === 0) return [];
+	assertDragonScript(dir, DRAGON_PLAN_SCAN_SCRIPT);
+	const texts = new Map(files);
+	const scratch = mkdtempSync(join(tmpdir(), 'markless-plan-scan-'));
+	try {
+		const paths = scans.map(({ plan }, k) => {
+			const text = join(scratch, `${k}.plan.json`);
+			const bytes = texts.get(plan);
+			if (bytes === undefined) throw new Error(`no plan file ${plan} among the app style's files`);
+			writeFileSync(text, bytes);
+			return [text, join(scratch, `${k}.plan.scan`)] as const;
+		});
+		try {
+			await execFileAsync(
+				'pnpm',
+				['--silent', '--dir', resolve(dir), 'run', DRAGON_PLAN_SCAN_SCRIPT, ...paths.flat()],
+				{ encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+			);
+		} catch (error) {
+			const failed = error as { stdout?: string; stderr?: string };
+			throw new Error(
+				`Dragon refused a plan:\n${[failed.stdout, failed.stderr].filter(Boolean).join('\n').trim()}`,
+			);
+		}
+		return scans.map(({ scan }, k) => [scan, readFileSync(paths[k]![1])]);
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}
