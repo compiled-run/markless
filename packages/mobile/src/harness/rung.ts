@@ -32,7 +32,7 @@ import {
 } from '../compile.ts';
 import type { DeviceAppConfig, DeviceManifest } from '../permissions.ts';
 import { pageScrollDiagnostics } from '../page-scroll.ts';
-import { dragonDir, dragonPlanScans, dragonStyleExport } from '../style-export.ts';
+import { dragonDir, dragonPlanScans, dragonStyleExport, type StylePlan } from '../style-export.ts';
 import type { NativeImage, NativeImageManifest } from '../images.ts';
 import { nativeStyleInput, nativeStyleInputAt, type NativeStyleInput } from '../style-input.ts';
 import { readProofExpected } from './expected.ts';
@@ -311,7 +311,7 @@ function writeStyleInput(file: string, input: NativeStyleInput, name: string): v
 }
 
 /** Dragon's export for one style input file, or the rung's refusal naming Dragon's reasons. */
-async function styleExport(inputPath: string, name: string, plan = false): Promise<Uint8Array> {
+async function styleExport(inputPath: string, name: string, plan: StylePlan = false): Promise<Uint8Array> {
 	try {
 		return await dragonStyleExport(inputPath, dragonDir(), plan);
 	} catch (error) {
@@ -348,30 +348,32 @@ async function inPool<T>(jobs: ReadonlyArray<() => Promise<T>>, workers: number)
 export type AppStyleRequest = {
 	readonly file: string;
 	readonly input: NativeStyleInput;
-	readonly plan: boolean;
+	readonly plan: StylePlan;
 };
 
 /**
  * The exports an app build asks Dragon for one styled page, its inputs under `base` (the page's path without `.tsrx`): the
- * page's own, laid out on the phone, then one per sheet and resting height (`index.sheet0-0.5.json`).
+ * page's own, laid out on the phone, then one per sheet and resting height (`index.sheet0-0.5.json`). `mac`: the plans reach a
+ * Mac window instead of a phone.
  */
 export function appStyleRequests(
 	base: string,
 	{ input, sheets }: NativeAppBuild['styleInputs'][number],
+	mac = false,
 ): {
 	readonly page: AppStyleRequest;
 	readonly sheets: ReadonlyArray<AppStyleRequest & { readonly node: string; readonly snapPoint: number }>;
 } {
 	const sheetNodes = [...new Set(sheets.map((sheet) => sheet.node))];
 	return {
-		page: { file: `${base}.json`, input, plan: true },
+		page: { file: `${base}.json`, input, plan: mac ? 'mac' : true },
 		sheets: sheets.map((sheet) => ({
 			node: sheet.node,
 			snapPoint: sheet.snapPoint,
 			file: `${base}.sheet${sheetNodes.indexOf(sheet.node)}-${sheet.snapPoint}.json`,
 			input: sheet.input,
 			// Only a sheet whose content holds a list is laid out on the phone: the others keep the build's boxes.
-			plan: (sheet.input.repeats?.length ?? 0) > 0,
+			plan: (sheet.input.repeats?.length ?? 0) > 0 && (mac ? 'mac' : true),
 		})),
 	};
 }
@@ -383,7 +385,7 @@ export function appStyleExport(request: AppStyleRequest, name: string): Promise<
 }
 
 /** Runs Dragon once per styled page, the pages at once, and joins the exports into the app's one style file. */
-async function appStyle(dir: string, name: string, inputs: NativeAppBuild['styleInputs']) {
+async function appStyle(dir: string, name: string, inputs: NativeAppBuild['styleInputs'], mac = false) {
 	rmSync(join(dir, APP_STYLE_INPUTS), { recursive: true, force: true });
 	const exportOf = (request: AppStyleRequest) => {
 		const { file } = request;
@@ -403,7 +405,7 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 	const jobs: Array<() => Promise<DragonStyleExport>> = [];
 	const planned = inputs.map((styled) => {
 		const base = join(dir, APP_STYLE_INPUTS, relative('pages', styled.page).slice(0, -'.tsrx'.length));
-		const { page, sheets } = appStyleRequests(base, styled);
+		const { page, sheets } = appStyleRequests(base, styled, mac);
 		return {
 			pattern: styled.pattern,
 			at: jobs.push(exportOf(page)) - 1,
@@ -430,6 +432,36 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 		`${JSON.stringify(nativeAppStyleSize(pages, style), null, '\t')}\n`,
 	);
 	return { style, fonts: appStyleFonts(pages) };
+}
+
+/**
+ * An app folder built for a Mac window (the iOS host as a Mac Catalyst app): the iOS payload, and styles whose plans reach a
+ * Mac's window sizes and display ratios. The files the shell carries, by path; the style inputs are written beside the app as
+ * for a phone build.
+ */
+export async function loadMacApp(dir: string): Promise<ProofAssets> {
+	const name = basename(dir);
+	const appConfig = readAppConfig(dir);
+	const build = await compileRungApp(dir, {
+		target: 'ios',
+		...(appConfig.device ? { device: appConfig.device } : {}),
+		...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
+		...(appConfig.navigationBar !== undefined ? { navigationBar: appConfig.navigationBar } : {}),
+	});
+	if (!build.payload)
+		throw new Error(
+			`${name}: the app has no ios build\n${build.diagnostics.map((d) => `  ${d.page}: ${d.code}: ${d.message}`).join('\n')}`,
+		);
+	const assets: Array<[string, Uint8Array]> = [
+		[PROOF_PAYLOAD_PATH, new TextEncoder().encode(JSON.stringify(build.payload))],
+		...imageAssets(build.images),
+	];
+	if (build.styleInputs.length > 0) {
+		const style = await appStyle(dir, name, build.styleInputs, true);
+		const { files, scans } = nativeAppStyleFiles(style.style, 'ios', PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
+		assets.push(...styleAssets([...files, ...(await dragonPlanScans(files, scans))], style.fonts, name, dir));
+	}
+	return new Map(assets);
 }
 
 /** A styled page whose scroll range Dragon cannot decide is a build error naming the file and the element. */

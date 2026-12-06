@@ -19,10 +19,21 @@ type DragonNode = {
 	readonly [field: string]: Json;
 };
 
+/** How far a build's layout plans reach when it asked Dragon for another reach than the phones' (a Mac window). */
+export type PlanReach = {
+	readonly densities: ReadonlyArray<number>;
+	readonly widths: { readonly min: number; readonly max: number };
+	readonly heights: { readonly min: number; readonly max: number };
+};
+
 type DragonTarget = {
 	readonly backend: string;
 	readonly viewport: { readonly width: number; readonly height: number };
 	readonly dpr: number;
+	/** Only when asked for: what a phone needs to lay the page out again at its own size. */
+	readonly plan?: Json;
+	/** Only with a plan of another reach than the phones'. */
+	readonly planReach?: PlanReach;
 	readonly readiness: Json;
 	readonly states: ReadonlyArray<Json>;
 	readonly initial: number;
@@ -150,7 +161,7 @@ function factoredLevel(level: { readonly [field: string]: Json }): { readonly [f
 	return { states: level['states']!, ...(level['planAssignments'] === undefined ? {} : { planAssignments: level['planAssignments'] }) };
 }
 
-type InternedTarget = Omit<DragonTarget, 'backend' | 'viewport' | 'dpr' | 'assignments' | 'interaction' | 'groups'> & {
+type InternedTarget = Omit<DragonTarget, 'backend' | 'viewport' | 'dpr' | 'planReach' | 'assignments' | 'interaction' | 'groups'> & {
 	readonly assignments: ReadonlyArray<InternedAssignment>;
 	readonly interaction?: {
 		readonly levels: ReadonlyArray<
@@ -212,6 +223,8 @@ export type NativeAppStyle = {
 				readonly backend: string;
 				readonly viewport: DragonTarget['viewport'];
 				readonly dpr: number;
+				/** Only when the pages' plans reach another device than a phone: every page's plans reach it. */
+				readonly planReach?: PlanReach;
 				/** Every distinct list of lowered writes in the app, once: a component styled alike on two pages shares its lists. */
 				readonly writes: ReadonlyArray<ReadonlyArray<Json>>;
 				/** Every distinct node of every assignment and interaction state, once, its `writes` an index into `writes`. */
@@ -254,7 +267,11 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 			);
 	}
 	for (const name of Object.keys(first.targets)) {
-		const { backend, viewport, dpr } = first.targets[name]!;
+		const { backend, viewport, dpr, planReach } = first.targets[name]!;
+		const reach = JSON.stringify(planReach);
+		for (const { pattern, exported } of exports)
+			if (exported.targets[name]!.plan !== undefined && JSON.stringify(exported.targets[name]!.planReach) !== reach)
+				throw new Error(`${pattern}: the ${name} export's plan reaches another device than the other pages'`);
 		const lists: Json[][] = [];
 		const indexOf = new Map<string, number>();
 		const intern = (writes: ReadonlyArray<Json>): number => {
@@ -307,13 +324,13 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 		};
 		const interned = (target: DragonTarget, what: string): InternedTarget => {
 			if (target.groups !== undefined) {
-				const { backend: _b, viewport: _v, dpr: _d, groups, ...page } = target;
+				const { backend: _b, viewport: _v, dpr: _d, planReach: _r, groups, ...page } = target;
 				return {
 					...(internedTable(page, what) as unknown as InternedTarget),
 					groups: groups.map((g, k) => internedTable(g, `${what}'s group ${k}`)),
 				};
 			}
-			const { backend: _b, viewport: _v, dpr: _d, assignments, interaction, groups: _g, ...rest } = target;
+			const { backend: _b, viewport: _v, dpr: _d, planReach: _r, assignments, interaction, groups: _g, ...rest } = target;
 			return {
 				...rest,
 				assignments: assignments.map((assignment, index) =>
@@ -377,7 +394,7 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 					: {}),
 			};
 		});
-		targets[name] = { backend, viewport, dpr, writes: lists, nodes, routes };
+		targets[name] = { backend, viewport, dpr, ...(planReach === undefined ? {} : { planReach }), writes: lists, nodes, routes };
 	}
 	const systemFonts = appStyleSystemFonts(pages);
 	return {

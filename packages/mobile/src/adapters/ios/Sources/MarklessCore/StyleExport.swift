@@ -334,6 +334,28 @@ public struct StyleAtom: Sendable {
 	public let keyword: String
 }
 
+/// The pointing device a page's `@media` reads: a phone's finger (a coarse pointer that does not hover), or a Mac's mouse or
+/// trackpad (a fine pointer that hovers).
+public enum StylePointer: Sendable {
+	case touch, mouse
+
+	/// Dragon's `rt-band` readings of it: the primary pointer, whether it hovers, any coarse, any fine, any hover.
+	var readings: String {
+		switch self {
+		case .touch: return "\"coarse\",false,true,false,false"
+		case .mouse: return "\"fine\",true,false,true,true"
+		}
+	}
+}
+
+/// How far an app style's layout plans reach (Dragon's PLAN_REACHES), when its build asked for another reach than the phones':
+/// the ratios they hold text for and the page sizes in CSS px they lay out.
+public struct PlanReach: Equatable, Sendable {
+	public let densities: [Double]
+	public let widths: ClosedRange<Double>
+	public let heights: ClosedRange<Double>
+}
+
 /// The `@media` bands of a page's styles: each band is the truth value of every atom; the state `@env#band` selects one.
 public struct StyleBands: Sendable {
 	public static let state = "@env#band"
@@ -342,6 +364,9 @@ public struct StyleBands: Sendable {
 
 	/// Dragon's translated `runLibraryCase`, which looks a band up by the root's size (`rt-band`); set by a host that links it.
 	nonisolated(unsafe) public static var library: ((String) -> String)?
+
+	/// The device's pointer as `pointer`, `hover`, `any-pointer` and `any-hover` read it; a host on a Mac sets `.mouse`.
+	nonisolated(unsafe) public static var pointer: StylePointer = .touch
 
 	/// The band of a page area `widthPx` x `heightPx` device px at `scale`: Dragon's own lookup (Chrome's media evaluation)
 	/// when any atom reads more than the colour scheme, else the colour scheme alone.
@@ -355,8 +380,7 @@ public struct StyleBands: Sendable {
 			"[\"\(atom.feature)\",\"\(atom.keyword)\",[\(atom.comparisons.map { "[\"\($0.op)\",\(bits($0.value)),\(bits($0.num)),\(bits($0.den))]" }.joined(separator: ","))]]"
 		}.joined(separator: ",")
 		let bandsText = bands.map { "[\($0.map { $0 ? "true" : "false" }.joined(separator: ","))]" }.joined(separator: ",")
-		// A phone's readings: a coarse primary pointer that does not hover, and no fine pointer.
-		let readings = "[\"coarse\",false,true,false,false,false,\(dark)]"
+		let readings = "[\(StyleBands.pointer.readings),false,\(dark)]"
 		let line = "[\"rt-band\",[[\(atomsText)],[\(bandsText)]],[[\(bits(widthPx.rounded())),\(bits(heightPx.rounded())),\(bits(scale)),\(readings)]]]"
 		let result = try Reader(JSONValue.parse(Data(library(line).utf8)), at: "band lookup").array()
 		guard result.count == 2, try result[0].string() == "ok", let size = try result[1].array().first, try size.array().count == 3 else {
@@ -846,7 +870,8 @@ public struct StyleExport: Sendable {
 		}
 		let fonts = try decodeFonts(fields["fonts"])
 		let chosen = try fields["targets"].field(target)
-		let targetFields = try chosen.object(required: ["backend", "viewport", "dpr", "writes", "routes"], optional: ["nodes"])
+		let targetFields = try chosen.object(required: ["backend", "viewport", "dpr", "writes", "routes"], optional: ["nodes", "planReach"])
+		let reach = targetFields.has("planReach") ? try decodePlanReach(targetFields["planReach"]) : nil
 		let writes = try targetFields["writes"].array().map { list in _ = try list.array(); return list.value }
 		let withWrites = { (node: Reader) throws -> JSONValue in
 			guard case let .object(entries) = node.value else { throw node.fail("expected an object") }
@@ -939,10 +964,23 @@ public struct StyleExport: Sendable {
 				entries.append((pattern, { listedAt }))
 			}
 		}
-		return AppStyle(patterns: entries.map(\.pattern)) { pattern in
+		return AppStyle(patterns: entries.map(\.pattern), reach: reach) { pattern in
 			guard let entry = entries.first(where: { $0.pattern == pattern }) else { return nil }
 			return try decodeRoute(try entry.route(), pattern)
 		}
+	}
+
+	private static func decodePlanReach(_ reader: Reader) throws -> PlanReach {
+		let f = try reader.object(["densities", "widths", "heights"])
+		let range = { (r: Reader) throws -> ClosedRange<Double> in
+			let o = try r.object(["min", "max"])
+			let (min, max) = (try o["min"].number(), try o["max"].number())
+			guard min > 0, min <= max else { throw r.fail("\(min) to \(max) is not a range of sizes") }
+			return min...max
+		}
+		let densities = try f["densities"].array().map { try $0.number() }
+		guard !densities.isEmpty, densities.allSatisfy({ $0 > 0 }) else { throw reader.fail("a plan reach needs its ratios") }
+		return PlanReach(densities: densities, widths: try range(f["widths"]), heights: try range(f["heights"]))
 	}
 
 	/// `systemFonts`: each system face with this target's face; an entry without this target, or a face of an unknown kind, is an error,

@@ -35,6 +35,27 @@ It exits 1 unless every rung passes on both platforms; there is no way to run on
 | Paths                    | Rungs and the modules they import compile with repo-relative filenames: the scope class hashes the filename, so every checkout builds the same payload                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Devices                  | `--simulator`, `--avd`, `--port` (or `MARKLESS_PROOF_SIMULATOR`, `MARKLESS_PROOF_AVD`, `MARKLESS_PROOF_EMULATOR_PORT`); a missing simulator or AVD is created. Devices already running are reused and left running.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
+## On a Mac (Mac Catalyst)
+
+The iOS host also runs in a Mac window, built as a Mac Catalyst app from the same iOS payload and styles:
+
+```sh
+MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac apps/notes
+MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac src/harness/fixture/mac-hover \
+  --shots /tmp/shots --sizes 402x778,1100x760,1800x1000 --hover 150,195
+```
+
+- The build asks Dragon for plans that reach a Mac (`--plan-reach mac`: 1x and 2x, windows from 320 to 2560 CSS px wide). The
+  app style says so in its target's `planReach`, and the host keeps the window inside it.
+- On a Mac the host reads `@media` as a fine pointer that hovers (`StyleBands.pointer`). It sends a mouse or trackpad press
+  to Dragon's interaction runtime as a mouse (`mouse-down`, `mouse-up`), and the pointer over the page as `move` and `exit`,
+  so `:hover` styles show.
+- `--shots` has the app draw its own window at each size into the folder (and with `--hover`, with the page's pointer at
+  that window point), then quit. No screen recording or pointer permission is needed, so the pointer is the harness's, not
+  the system's.
+- An app whose `app.json` origin is the app server port gets its `api/` routes served while it runs, as on the phones.
+- No CI job runs the Mac build, and Maestro does not drive a Mac app, so there are no journeys on the Mac yet.
+
 ## How a flow is checked
 
 `flow.yaml` must be exactly what `renderFlow()` in `proofs/ladder.ts` writes from `expected.json` (regenerate with
