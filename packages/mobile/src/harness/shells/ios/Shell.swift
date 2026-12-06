@@ -227,8 +227,11 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 		window.makeKeyAndVisible()
 		self.window = window
 		for context in options.urlContexts where context.url.host == "device" { ProofDevice.shared.open(context.url) }
+		#if targetEnvironment(macCatalyst)
+		WindowShots.start(window)
+		#endif
 		// The labels cover the app's own controls, so only a build whose flow reads them shows them (`markless/test-labels`).
-		guard FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appending(path: "markless/test-labels").path) else { return }
+		guard FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: "markless/test-labels").path) else { return }
 		let label = ProofDevice.shared.label
 		let cameraLabel = ProofDevice.shared.cameraLabel
 		let microphoneLabel = ProofDevice.shared.microphoneLabel
@@ -264,7 +267,7 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 	@MainActor
 	private static func root(path: String?) -> UIViewController {
 		do {
-			let bundle = Bundle.main.bundleURL
+			let bundle = Bundle.main.resourceURL!
 			let payload = try Data(contentsOf: bundle.appending(path: "markless/payload.json"))
 			let style = try? Data(contentsOf: bundle.appending(path: "markless/style.json"))
 			var fonts: [String: Data] = [:]
@@ -289,3 +292,42 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 		}
 	}
 }
+
+#if targetEnvironment(macCatalyst)
+/// `-markless-shots <dir> -markless-sizes <w>x<h>,... [-markless-hover <x>,<y>]`: a Mac build sizes its window to each size in
+/// turn and draws it into `<dir>/<w>x<h>.png`, and with the page's pointer at x,y into `<w>x<h>-hover.png`, then quits. The
+/// window draws itself, so no screen recording or pointer control is needed.
+@MainActor
+enum WindowShots {
+	static func start(_ window: UIWindow) {
+		let arguments = ProcessInfo.processInfo.arguments
+		let value = { (name: String) in arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+		guard let dir = value("-markless-shots") else { return }
+		let numbers = { (text: Substring, by: Character) in text.split(separator: by).compactMap { Double($0) } }
+		let sizes = (value("-markless-sizes") ?? "").split(separator: ",").map { numbers($0, "x") }.filter { $0.count == 2 }
+		let hover = value("-markless-hover").map { numbers(Substring($0), ",") }.flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }
+		Task {
+			try? await Task.sleep(for: .seconds(2))
+			for size in sizes {
+				window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: 40, y: 40, width: size[0], height: size[1])))
+				try? await Task.sleep(for: .seconds(2))
+				let name = "\(dir)/\(Int(size[0]))x\(Int(size[1]))"
+				draw(window, to: name + ".png")
+				guard let hover, let page = (window.rootViewController as? UINavigationController)?.topViewController as? MarklessViewController
+				else { continue }
+				page.pointerHovered(at: hover)
+				try? await Task.sleep(for: .seconds(1))
+				draw(window, to: name + "-hover.png")
+				page.pointerHovered(at: nil)
+			}
+			exit(0)
+		}
+	}
+
+	private static func draw(_ window: UIWindow, to path: String) {
+		let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+		try? image.pngData()?.write(to: URL(fileURLWithPath: path))
+		NSLog("markless-shot: %@ window %@ at %@x", path, NSCoder.string(for: window.bounds.size), "\(window.screen.scale)")
+	}
+}
+#endif
