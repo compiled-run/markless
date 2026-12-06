@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { SourceEdit } from '../src/index.ts';
+import type { SourceEdit } from '../src/diagnostics.ts';
 import { compileTsrxModule } from '../src/index.ts';
 import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support.ts';
 

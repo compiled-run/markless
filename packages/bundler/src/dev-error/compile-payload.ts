@@ -1,10 +1,5 @@
 // Builds the overlay's frames and before/after blocks; only the dev transform imports it, so the router runtime never loads the parser.
-import {
-	sourceHighlights,
-	type CompilerDiagnostic,
-	type SourceEdit,
-	type SourceSpan,
-} from '@markless/compiler';
+import { sourceHighlights, type CompilerDiagnostic, type SourceSpan } from '@markless/compiler';
 import { relative } from 'pathe';
 import {
 	createCompileErrorPayload,
@@ -16,6 +11,10 @@ import {
 	type MarklessDevFrame,
 	type MarklessDevFrameLine,
 } from './index.ts';
+
+type SourceEdit = NonNullable<
+	NonNullable<CompilerDiagnostic['fix']>['choices']
+>[number]['edits'][number];
 
 const CONTEXT_LINES = 2;
 const MOST_MARKED_LINES = 8;

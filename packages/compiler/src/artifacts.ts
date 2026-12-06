@@ -11,13 +11,7 @@ import type {
 } from '@markless/serializer';
 import type { CompilerDiagnostic, DiagnosticFix, SourceSpan } from './diagnostics.ts';
 
-export type {
-	CompilerDiagnostic,
-	DiagnosticFix,
-	DiagnosticSuggestion,
-	SourceEdit,
-	SourceSpan,
-} from './diagnostics.ts';
+export type { CompilerDiagnostic, DiagnosticSuggestion, SourceSpan } from './diagnostics.ts';
 
 export type SemanticGraphInput = {
 	/** Where the file is on disk: diagnostics and module ownership read it. */
