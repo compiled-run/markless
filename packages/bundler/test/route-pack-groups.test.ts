@@ -478,15 +478,30 @@ test("a closed arm's templates too small for a file of their own stay in the lan
 	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
 });
 
-// Gzip stand-in: the arm alone is 4000 B, and it adds `saving` bytes to the landing code it sits beside.
-const compressedBytes = (saving: number) => (ids: readonly string[]) =>
-	!ids.includes('a-arm') ? 50_000 : ids.length === 1 ? 4000 : 50_000 + saving;
+// Gzip stand-in: the arm alone is 4000 B and adds `saving` bytes to the landing code it sits beside; `chrome`,
+// render code the landing does not hold and the arm imports, is `imports` bytes.
+const compressedBytes =
+	(saving: number, imports = 0) =>
+	(ids: readonly string[]) =>
+		ids.includes('a-arm')
+			? ids.length === 1
+				? 4000
+				: 50_000 + saving
+			: ids.length === 1 && ids[0] === 'chrome'
+				? imports
+				: 50_000;
 
 test('a closed arm moves only when the bytes it takes off the landing outweigh what its file adds', () => {
 	const moving = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(3000) });
 	expect(isMarklessNavigationPack(moving.get('a-arm'))).toBe(true);
 	const staying = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(1000) });
 	expect(isStartupPack(staying.get('a-arm')!)).toBe(true);
+	// Its file brings the render code it imports, which the page then downloads too.
+	const importing = planRoutePackGroups({
+		...revealInput(20_000),
+		compressedBytes: compressedBytes(3000, 2000),
+	});
+	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
 });
 
 test("a closed arm's templates that code outside the routes reaches stay in the landing pack", () => {

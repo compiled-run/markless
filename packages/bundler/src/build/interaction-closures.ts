@@ -16,6 +16,7 @@ import {
 	withUndemandedReExportDoors,
 } from './undemanded-runtime.ts';
 import { symbolVirtualModuleId, symbolVirtualModuleSourceFile } from '../source-module.ts';
+import { isRevealPack } from './route-pack-groups.ts';
 import {
 	isClientRenderDataEntry,
 	isCompilerStatefulModuleId,
@@ -589,13 +590,18 @@ export function interactionClosuresAsset(input: {
 	// Per emitted stylesheet whose every style module the planner places: the routes that reach one of them.
 	readonly stylesheetRoutes?: ReadonlyMap<string, readonly string[]>;
 }): string {
-	const tierOf = (kind: InteractionConsumerKind) =>
-		kind === 'render' || kind === 'reveal' ? kind : 'firstUse';
+	// A reveal consumer's module leaves first use only when the planner moved it to a closed-arm pack.
+	const tierOf = (kind: InteractionConsumerKind, id: string) =>
+		kind === 'render'
+			? kind
+			: kind === 'reveal' && isRevealPack(input.packs.get(id))
+				? kind
+				: 'firstUse';
 	const filesFor = (route: RouteInteractionClosures, tier: 'firstUse' | 'render' | 'reveal') => {
 		const files = new Set<string>();
 		for (const consumer of route.consumers)
-			if (tierOf(consumer.kind) === tier)
-				for (const id of consumer.modules)
+			for (const id of consumer.modules)
+				if (tierOf(consumer.kind, id) === tier)
 					for (const file of input.chunkOf?.get(id) ?? []) files.add(file);
 		return [...files].sort();
 	};
@@ -648,7 +654,11 @@ export function interactionClosuresAsset(input: {
 						files: {
 							firstUse: filesFor(route, 'firstUse'),
 							render: filesFor(route, 'render'),
-							...(route.consumers.some((consumer) => consumer.kind === 'reveal')
+							...(route.consumers.some(
+								(consumer) =>
+									consumer.kind === 'reveal' &&
+									consumer.modules.some((id) => isRevealPack(input.packs.get(id))),
+							)
 								? { reveal: filesFor(route, 'reveal') }
 								: {}),
 						},
