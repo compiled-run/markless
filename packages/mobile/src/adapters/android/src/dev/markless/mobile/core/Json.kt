@@ -65,7 +65,7 @@ private class Parser(private val bytes: ByteArray) {
 		while (true) {
 			space()
 			if (i >= length || at(i) != '"') fail("expected key")
-			val k = str()
+			val k = key()
 			if (fields.containsKey(k)) fail("duplicate key $k")
 			space()
 			if (i >= length || at(i) != ':') fail("expected :")
@@ -94,8 +94,41 @@ private class Parser(private val bytes: ByteArray) {
 		}
 	}
 
+	// Style files repeat a few hundred keys thousands of times: each plain ASCII key is made once, by its bytes' hash.
+	private val keys = arrayOfNulls<String>(1024)
+
+	private fun key(): String {
+		val start = i + 1
+		var k = start
+		var h = 0
+		while (k < length) {
+			val c = bytes[k].toInt()
+			if (c == '"'.code || c == '\\'.code || c < ' '.code) break
+			h = 31 * h + c
+			k++
+		}
+		if (k >= length || bytes[k].toInt() != '"'.code) return str()
+		val n = k - start
+		val slot = (h xor (h ushr 10)) and (keys.size - 1)
+		val kept = keys[slot]
+		i = k + 1
+		if (kept != null && kept.length == n && (0 until n).all { kept[it].code == bytes[start + it].toInt() }) return kept
+		return String(bytes, start, n, Charsets.ISO_8859_1).also { keys[slot] = it }
+	}
+
 	private fun str(): String {
 		i++
+		val first = i
+		var ascii = true
+		while (i < length) {
+			val c = bytes[i].toInt()
+			if (c == '"'.code || c == '\\'.code || (c >= 0 && c < ' '.code)) break
+			if (c < 0) ascii = false
+			i++
+		}
+		// No escape: the string is its bytes.
+		if (i < length && bytes[i].toInt() == '"'.code) return String(bytes, first, i++ - first, if (ascii) Charsets.ISO_8859_1 else Charsets.UTF_8)
+		i = first
 		val b = StringBuilder()
 		while (true) {
 			// A run of plain bytes is decoded as UTF-8 at once.
@@ -132,7 +165,21 @@ private class Parser(private val bytes: ByteArray) {
 		if (i < length && at(i) == '-') i++
 		if (!digit(i)) fail("expected value")
 		if (at(i) == '0') i++ else while (digit(i)) i++
+		val negative = at(start) == '-'
+		val intEnd = i
 		if (i < length && at(i) == '.') { i++; if (!digit(i)) fail("bad number"); while (digit(i)) i++ }
+		// Up to 15 digits and no exponent: the digits as an integer over a power of ten, both exact as Doubles, divide to the same
+		// correctly rounded Double toDouble gives, without making a string.
+		if (i >= length || (at(i) != 'e' && at(i) != 'E')) {
+			val fraction = if (i > intEnd) i - intEnd - 1 else 0
+			val digits = intEnd - start - (if (negative) 1 else 0) + fraction
+			if (digits <= 15) {
+				var whole = 0L
+				for (k in (if (negative) start + 1 else start) until i) if (k != intEnd) whole = whole * 10 + (bytes[k] - '0'.code.toByte())
+				val v = if (fraction == 0) whole.toDouble() else whole.toDouble() / TENS[fraction]
+				return Json.Num(if (negative) -v else v)
+			}
+		}
 		if (i < length && (at(i) == 'e' || at(i) == 'E')) {
 			i++
 			if (i < length && (at(i) == '+' || at(i) == '-')) i++
@@ -142,6 +189,8 @@ private class Parser(private val bytes: ByteArray) {
 		return Json.Num(String(bytes, start, i - start, Charsets.ISO_8859_1).toDouble())
 	}
 }
+
+private val TENS = doubleArrayOf(1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15)
 
 fun Json.obj(what: String): Map<String, Json> = (this as? Json.Obj)?.fields ?: throw MarklessDecodeError("$what must be an object")
 fun Json.arr(what: String): List<Json> = (this as? Json.Arr)?.items ?: throw MarklessDecodeError("$what must be an array")
