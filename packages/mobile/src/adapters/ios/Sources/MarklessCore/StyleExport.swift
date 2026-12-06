@@ -666,7 +666,7 @@ public struct StyleExport: Sendable {
 	public var animCombinations: String?
 	/// Per assignment, its interaction states (`:hover`, `:active`, `:focus`): the runtime tables and the entries the states are,
 	/// after the assignments in `assignments`, `pageScrolls` and the plan. Empty when the page has none.
-	public var interaction: [StyleInteractionLevel] = []
+	public var interaction: LazyList<StyleInteractionLevel> = []
 	/// Only for a factored page: its plan, which lays an entry out from each table's.
 	public var groupedPlan: GroupedPlan? { didSet { sent = SentPlanCell() } }
 	/// Only for a factored page: every node its tables hold, of which its entries are composed.
@@ -1129,7 +1129,7 @@ public struct StyleExport: Sendable {
 			fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()),
 			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: NextTable(next), notReady: notReady,
 			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
-		style.interaction = interaction
+		style.interaction = LazyList(interaction)
 		if targetFields.has("plan") {
 			let plan = try targetFields["plan"]
 			guard try plan.field("version").string() == dragonMarklessPlanVersion else {
@@ -1408,15 +1408,14 @@ public struct StyleExport: Sendable {
 		// (a page can have millions): `firstState[a]` is combination a's first interaction state.
 		var firstState = [tuples.count]
 		firstState.reserveCapacity(tuples.count + 1)
-		var interaction: [StyleInteractionLevel] = []
-		for (a, p) in (levelOf ?? []).enumerated() {
-			let l = pool[p]
-			let first = firstState[a]
-			interaction.append(StyleInteractionLevel(tables: l.tables, addresses: l.addresses, rows: l.rows, entries: Array(first..<first + l.shown.count)))
-			firstState.append(first + l.shown.count)
-		}
+		for (a, p) in (levelOf ?? []).enumerated() { firstState.append(firstState[a] + pool[p].shown.count) }
 		let entryCount = firstState[firstState.count - 1]
 		let starts = firstState
+		// A combination's level, made when first read: every combination has one, and a touch reads a few.
+		let interaction = LazyList(count: levelOf?.count ?? 0) { a -> StyleInteractionLevel in
+			let l = pool[levelOf![a]]
+			return StyleInteractionLevel(tables: l.tables, addresses: l.addresses, rows: l.rows, entries: Array(starts[a]..<starts[a + 1]))
+		}
 		// An entry's combination, and for an interaction state the state each table shows (-1: its entry).
 		let entryOf: @Sendable (Int) -> (combination: Int, states: [Int]?) = { entry in
 			guard entry >= tuples.count, let levelOf else { return (entry, nil) }
