@@ -16,6 +16,7 @@ import type {
 	NativeViewPayload,
 	NativeScriptBinding,
 	NativeScriptService,
+	NativeScriptStandard,
 } from '@markless/serializer';
 import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import {
@@ -2880,7 +2881,8 @@ export function createNativeViewPayload(
 	const scriptServices = new Set<NativeScriptService>();
 	/** Task cells whose script is being lowered: an async value that reads one of them back would never settle. */
 	const taskCellsBuilding = new Set<string>();
-	let scriptReadsUrl = false;
+	/** The web standards a script uses, whose code the build adds for engines that lack them. */
+	const scriptStandards = new Set<NativeScriptStandard>();
 	let scriptBindsPageUrl = false;
 	/** The next name read may be the page's `url` as a whole: a member read's object, or a script's binding. */
 	let pageUrlReadable = false;
@@ -3003,8 +3005,11 @@ export function createNativeViewPayload(
 				continue;
 			}
 			if (service) {
-				if (service === 'url') scriptReadsUrl = true;
-				else if (service !== 'engine') scriptServices.add(service);
+				if (service === 'url' || service === 'encoding' || service === 'abort') {
+					scriptStandards.add(service);
+					// AbortSignal.timeout aborts from a timer.
+					if (service === 'abort') scriptServices.add('timers');
+				} else if (service !== 'engine') scriptServices.add(service);
 				if (Object.hasOwn(NATIVE_SCRIPT_DOM_CLASSES, name)) scriptNamesDomClasses = true;
 				continue;
 			}
@@ -3763,7 +3768,7 @@ export function createNativeViewPayload(
 			svgGeometry,
 			options.origin,
 			options.scriptEngine,
-			scriptReadsUrl,
+			scriptStandards,
 			scriptBindsPageUrl,
 		);
 	}

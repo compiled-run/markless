@@ -46,10 +46,13 @@ if (!host) {
 	Signal.prototype.removeEventListener = function (type, fn) { this.listeners = this.listeners.filter(function (other) { return other !== fn; }); };
 	Signal.prototype.throwIfAborted = function () { if (this.aborted) throw this.reason; };
 	host.signal = function () { return new Signal(); };
-	host.abort = function (signal) {
+	host.abort = function (signal, given) {
 		if (signal.aborted) return;
-		var reason = new Error('signal is aborted without reason');
-		reason.name = 'AbortError';
+		var reason = given;
+		if (reason === undefined) {
+			reason = new Error('signal is aborted without reason');
+			reason.name = 'AbortError';
+		}
 		signal.aborted = true;
 		signal.reason = reason;
 		var event = { type: 'abort', target: signal };
