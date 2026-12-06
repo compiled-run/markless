@@ -3216,7 +3216,8 @@ export function createNativeRuntime(
 
 	/**
 	 * Runs `apply` (which writes cells and returns the calls it made, or a navigation that ends the page) and returns the
-	 * journal: styled cells first, then every shown node whose output changed, in document order, then the calls.
+	 * journal: styled cells first, then every shown node whose output changed, in document order, then the calls, and last the
+	 * navigation.
 	 */
 	function change(
 		host: string | undefined,
@@ -3269,7 +3270,12 @@ export function createNativeRuntime(
 			} finally {
 				drawnArms = null;
 			}
-			if (calls[0]?.op === 'navigate') return calls;
+			// What the handler wrote before it navigated shows on its page, as on the web: a pushed page leaves it under.
+			const leaving = calls[0]?.op === 'navigate' ? calls[0] : undefined;
+			if (leaving) {
+				calls = [];
+				closing.length = 0;
+			}
 			// As the browser queues a dialog's close event, it runs after the handler that closed it.
 			for (let fired = 0; closing.length > 0 && fired < CLOSE_DEPTH; fired++) {
 				const node = closing.shift()!;
@@ -3508,6 +3514,7 @@ export function createNativeRuntime(
 				...releases,
 				...overlays,
 				...calls,
+				...(leaving ? [leaving] : []),
 			];
 		}
 	}

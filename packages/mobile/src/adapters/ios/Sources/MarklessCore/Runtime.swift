@@ -2333,7 +2333,13 @@ public final class NativeRuntime {
 		drawnArms = beforeArms
 		defer { drawnArms = nil }
 		var calls = try apply()
-		if case .navigate? = calls.first { return calls }
+		// What the handler wrote before it navigated shows on its page, as on the web: a pushed page leaves it under.
+		var leaving: [NativeJournalEntry] = []
+		if case .navigate? = calls.first {
+			leaving = [calls[0]]
+			calls = []
+			closing.removeAll()
+		}
 		// As the browser queues a dialog's close event, it runs after the handler that closed it.
 		var fired = 0
 		while !closing.isEmpty, fired < closeDepth {
@@ -2468,7 +2474,7 @@ public final class NativeRuntime {
 		let afterTitle = try title()
 		let titled: [NativeJournalEntry] = afterTitle != beforeTitle ? afterTitle.map { [.title(value: $0)] } ?? [] : []
 		var journal: [NativeJournalEntry] = styles
-		for part in [entries, checks, chosen, marked, titled, releases, overlays, calls] { journal += part }
+		for part in [entries, checks, chosen, marked, titled, releases, overlays, calls, leaving] { journal += part }
 		for cell in payload.cells where cell.app && !unset.contains(cell.id) { session.values[cell.id] = values[cell.id] }
 		return journal
 	}

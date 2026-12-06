@@ -47,6 +47,13 @@ final class SystemSheet: NSObject, UISheetPresentationControllerDelegate {
 		present(from: host)
 	}
 
+	/// Another page went over its page: put away until its page appears again, as it is still open.
+	func pageCovered() {
+		guard case let .shown(controller) = state else { return }
+		state = .waitingForWindow
+		controller.dismiss(animated: true)
+	}
+
 	/// Dismisses it if shown; a sheet the platform already closed stays closed.
 	func close(animated: Bool = true) {
 		let current = state
