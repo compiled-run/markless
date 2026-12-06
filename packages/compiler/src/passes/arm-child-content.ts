@@ -78,6 +78,10 @@ export function armChildDescent(
 			props.set(prop.name, { kind: 'constant', value: prop.value });
 			continue;
 		}
+		if (prop.kind === 'opaque' && prop.buildTimeValue && !prop.rowRead) {
+			props.set(prop.name, { kind: 'constant', value: prop.buildTimeValue.value });
+			continue;
+		}
 		// A function the caller passed wires the child's records through a bound
 		// symbol minted for this edge whether or not the arm is open; markup that
 		// tries to SHOW it refuses instead (see scopedPropPart).

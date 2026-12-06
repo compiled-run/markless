@@ -12,7 +12,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 240_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
-const pages = ['/stateful'];
+const pages = ['/stateful', '/known'];
 
 let root = '';
 let server: BuiltServer | undefined;
@@ -82,5 +82,25 @@ test('closing arms that hold a component that has to run renders the owner no ti
 		await expect.poll(() => counters(page)).toEqual(['left-0', 'middle-0', 'right-0']);
 		await page.locator('[data-counter="middle"]').click();
 		await expect.poll(() => counters(page)).toEqual(['left-0', 'middle-1', 'right-0']);
+	});
+});
+
+test('an arm of markup and a component given a build-time constant flips both ways with no render', async () => {
+	await visit('/known', async (page) => {
+		const arm = page.locator('[data-arm]');
+		const served = await arm.evaluate((element) => element.outerHTML);
+		const closing = await rendersFor(
+			page,
+			() => page.locator('[data-flip]').click(),
+			async () => (await arm.count()) === 0,
+		);
+		expect(closing).toBe(0);
+		const opening = await rendersFor(
+			page,
+			() => page.locator('[data-flip]').click(),
+			async () => (await arm.count()) === 1,
+		);
+		expect(opening).toBe(0);
+		expect(await arm.evaluate((element) => element.outerHTML)).toBe(served);
 	});
 });
