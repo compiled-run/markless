@@ -12,7 +12,7 @@ const yaml = createRequire(join(repoRoot, 'packages/cli/package.json'))('yaml') 
 	parse(source: string): Workflow;
 	stringify(value: unknown): string;
 };
-type Step = { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string };
+type Step = { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string; with?: Record<string, string> };
 type Job = { if?: string; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
@@ -111,5 +111,17 @@ describe('self-hosted routing', () => {
 				"${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}";
 		});
 		expect(found).toContain("Job `prepare-playwright` keys a cache on `lanes`'s runner image");
+	});
+
+	test('a job the PC can take that keys its browser cache on lanes\' image fails the check', () => {
+		const found = problems((workflow) => {
+			const step = workflow.jobs.browser!.steps!.find((each) => each.id === 'playwright-cache')!;
+			step.with!.key = step.with!.key!.replace('steps.lane.outputs.image_os', 'needs.lanes.outputs.image_os');
+		});
+		expect(found).toContain("Job `browser` keys a cache on `lanes`'s runner image");
+	});
+
+	test('a job the PC can take that keys its browser cache on its own image probe passes', () => {
+		expect(problems(() => {})).not.toContain("Job `browser` keys a cache on `lanes`'s runner image");
 	});
 });
