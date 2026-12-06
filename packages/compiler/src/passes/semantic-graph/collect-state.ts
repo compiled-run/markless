@@ -780,7 +780,7 @@ function collectUnsupportedHelperReturnShape(
 	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return false;
 	const helperName = getCallName(init);
 	if (!helperName) return false;
-	if (!state.helperFunctions.has(helperName) && !crossModuleHelperSource(helperName, state)) {
+	if (!crossModuleHelperSource(helperName, state) && !sameModuleStateHelper(helperName, state)) {
 		return false;
 	}
 	state.graph.diagnostics.push(
@@ -836,7 +836,7 @@ function collectHelperReturnAlias(
 		return true;
 	}
 
-	if (!state.helperFunctions.has(helperName)) return false;
+	if (!sameModuleStateHelper(helperName, state)) return false;
 	const diagnosticsBefore = state.graph.diagnostics.length;
 	const target = collectHelperBindingForCall(helperName, localName, init, state);
 	if (target === UNREACHABLE_INITIALIZER) return true;
@@ -861,6 +861,33 @@ function collectHelperReturnAlias(
 		sourceSpan: sourceSpan(id, state.filename),
 	});
 	return true;
+}
+
+/**
+ * Whether a function this module declares can hand graph state back to its caller: its body calls a framework API,
+ * a shared() definition, a function imported from a .tsrx module, or another such function of this module.
+ * A function that does none of these returns a plain value, and its caller keeps an ordinary local.
+ */
+function sameModuleStateHelper(
+	helperName: string,
+	state: WalkState,
+	visiting: ReadonlySet<string> = new Set(),
+): boolean {
+	const helper = state.helperFunctions.get(helperName);
+	if (!helper || visiting.has(helperName)) return false;
+	const inner = new Set([...visiting, helperName]);
+	let creates = false;
+	walkNode(helper.body as AnyNode | undefined, (node) => {
+		if (creates || node.type !== 'CallExpression') return;
+		const callee = getCallName(node);
+		creates =
+			getFrameworkApiForCall(node, state.frameworkApiImports) !== null ||
+			resolveSharedCall(node, state) !== null ||
+			(callee !== null &&
+				(crossModuleHelperSource(callee, state) !== null ||
+					sameModuleStateHelper(callee, state, inner)));
+	});
+	return creates;
 }
 
 const UNREACHABLE_INITIALIZER = Symbol('unreachable initializer');
