@@ -361,6 +361,23 @@ private func toggleExport(initial: Int = 0) throws -> (NativeViewPayload, Data) 
 	#expect(heart.accessibilityLabel == "Unlike")
 }
 
+@MainActor @Test func aStateChangePlacesOnlyTheViewsWhoseStyleItChanged() throws {
+	let (_, export) = try toggleExport()
+	let controller = try MarklessViewController(payload: vectorPayload("attributes"), style: export, store: MemoryStore())
+	let views = try tree(controller)
+	let heart = try #require(views.elements["h2"] as? UIButton)
+	// Every other box keeps its style across the toggle: a mark left on one shows whether it was placed again.
+	let (id, other) = try #require(views.elements.first { $0.key != "h2" && $0.value.backgroundColor != nil })
+	other.backgroundColor = .blue
+	var red: CGFloat = 0
+	for expected in [200, 10] {
+		heart.sendActions(for: .touchUpInside)
+		heart.backgroundColor?.getRed(&red, green: nil, blue: nil, alpha: nil)
+		#expect(Int((red * 255).rounded()) == expected)
+		#expect(other.backgroundColor == .blue, "\(id) was placed again with the style it already had")
+	}
+}
+
 @MainActor @Test func aModalOverlayLiftsIntoItsTopLayerAndReturns() throws {
 	let controller = try MarklessViewController(payload: vectorPayload("overlay"), store: MemoryStore())
 	let views = try tree(controller)
