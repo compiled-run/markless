@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative } from 'pathe';
-import type { SourceEdit } from '@markless/compiler';
+import type { SourceEdit } from './compile-payload.ts';
 import type { ResolvedServerOptions } from 'vite';
 
 export const MARKLESS_DEV_FIX_APPLY_EVENT = 'markless:dev-fix-apply';

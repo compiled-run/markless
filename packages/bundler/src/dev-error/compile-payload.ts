@@ -12,7 +12,7 @@ import {
 	type MarklessDevFrameLine,
 } from './index.ts';
 
-type SourceEdit = NonNullable<
+export type SourceEdit = NonNullable<
 	NonNullable<CompilerDiagnostic['fix']>['choices']
 >[number]['edits'][number];
 
