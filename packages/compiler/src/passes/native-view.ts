@@ -3685,6 +3685,11 @@ export function createNativeViewPayload(
 				imported(entry, candidate.star, name);
 				return;
 			}
+			// A shared() definition is framework code, so the module's phone script neither declares nor exports it.
+			if (entry.module.graph.sharedDefinitions.some((definition) => definition.exportedName === name))
+				refuseScript(
+					`a handler that runs as a phone's script reads \`${name}\` from ${where(entry.module)}, a shared() definition, which that module's phone script does not carry`,
+				);
 		};
 		const everything = (entry: Included): void => {
 			const facts = factsOf(entry.module)!;
