@@ -143,6 +143,8 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
+// A nested list worked out per enclosing row from an expression, folded only into a repeat that has one.
+const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
@@ -1107,6 +1109,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
+				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),
 				...(replacement.scalarRows || record.fixed ? [] : renderRuntimeModuleIds),
