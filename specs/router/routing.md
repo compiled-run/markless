@@ -190,6 +190,10 @@ Rules:
   replay the headers the page set. Nitro writes no file for a route that
   answers with an error status such as 404, and lists it as a failed route
   (the build stops only with `prerender.failOnError`).
+- In the dev server, a request whose URL matches a key of Vite's
+  `server.proxy` goes to that proxy before the router or Nitro sees it,
+  matched as Vite matches it: a key starting with `^` is a regular expression,
+  any other key a path prefix. Paths outside every key stay with the router.
 
 ## Navigation
 
