@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 355,
+	total: 356,
 	guided: 66,
 	groups: [
 		{
@@ -842,6 +842,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: true,
 					words: 'two rows of a list have the same key markless_repeat_key_duplicate two items in an @for list produced the same key.',
+				},
+				{
+					code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',
+					title: '',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: ' markless_row_collections_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_REPEAT_KEY_UNSTABLE',

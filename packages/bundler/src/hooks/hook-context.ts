@@ -26,6 +26,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	routeModules?: (moduleId: string) => boolean;
 	// Set once a client build compiled a @for keyed by fields joined into a string: the next build ships the key-joining runtime.
 	joinedRepeatKeys?: boolean;
+	// Set the same way once a client build compiled a nested @for over an expression of its enclosing rows.
+	nestedRowCollections?: boolean;
 	// The build driver runs that second client build; a client build without it refuses such a @for instead.
 	joinedKeysRebuild?: boolean;
 	// Set per build: a page no file imports, so only the router renders it and its props never change.

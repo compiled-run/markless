@@ -5,35 +5,11 @@
 			"path": [
 				"loadWeight",
 				"linux-x64",
-				"docs /",
-				"jsGzipBytes"
-			],
-			"delta": 88,
-			"reason": "A nested @for over an expression of its enclosing row now updates in the browser; every page with a nested @for carries the check that loads its module only when a list needs it (nested-repeats +68 B gzip, measured against #1431's CI run on the same merge base)",
-			"date": "2026-12-06"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
 				"docs / playground",
 				"jsGzipBytes"
 			],
 			"delta": 486,
-			"reason": "A nested @for over an expression of its enclosing row now updates in the browser; every page with a nested @for carries the check that loads its module only when a list needs it (nested-repeats +68 B gzip, measured against #1431's CI run on the same merge base)",
-			"date": "2026-12-06"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"docs /ui/accordion",
-				"jsGzipBytes"
-			],
-			"delta": 88,
-			"reason": "A nested @for over an expression of its enclosing row now updates in the browser; every page with a nested @for carries the check that loads its module only when a list needs it (nested-repeats +68 B gzip, measured against #1431's CI run on the same merge base)",
+			"reason": "The compiler learns nested @for lists over an expression of their enclosing rows; the docs playground's compile worker bundles the compiler (measured against #1431's CI run on the same merge base)",
 			"date": "2026-12-06"
 		}
 	]
