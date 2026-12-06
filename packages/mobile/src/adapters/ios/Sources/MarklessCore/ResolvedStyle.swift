@@ -202,7 +202,7 @@ public struct StyleLayout: Sendable {
 	/// Each assignment's document height in points: how far the laid-out content reaches down.
 	public let extents: LazyList<Double>
 	/// Per assignment, its interaction states, whose entries follow the assignments in every per-entry list here.
-	public let interaction: [StyleInteractionLevel]
+	public let interaction: LazyList<StyleInteractionLevel>
 	let clipping: Clipping
 
 	/// The boxes that clip their children past their borders, found without resolving every entry.
