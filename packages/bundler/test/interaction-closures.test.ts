@@ -296,6 +296,36 @@ test('the closures asset writes each module and each distinct closure once, what
 	expect(other.modules).toHaveLength(1_001);
 });
 
+test("a closed arm's files leave first use only for the modules the planner moved to a closed-arm pack", () => {
+	const closures = [
+		{
+			route: 'pages/p.tsrx',
+			consumers: [
+				{ key: 'action:pages/p.tsrx#h0:click', kind: 'action' as const, modules: [`${root}/a.ts`] },
+				{
+					key: 'reveal:pages/p.tsrx#h0:click',
+					kind: 'reveal' as const,
+					modules: [`${root}/arm.ts`, `${root}/settle.ts`],
+				},
+			],
+		},
+	];
+	const chunkOf = new Map([
+		[`${root}/a.ts`, ['a.js']],
+		[`${root}/arm.ts`, ['arm.js']],
+		[`${root}/settle.ts`, ['settle.js']],
+	]);
+	const filesOf = (packs: Map<string, string>) =>
+		(
+			JSON.parse(interactionClosuresAsset({ root, closures, packs, partition: 'tiers', chunkOf })) as {
+				routes: [{ files: Record<string, string[]> }];
+			}
+		).routes[0].files;
+	const moved = new Map([[`${root}/arm.ts`, 'navigation:reveal:pages/p.tsrx']]);
+	expect(filesOf(moved)).toEqual({ firstUse: ['a.js', 'settle.js'], render: [], reveal: ['arm.js'] });
+	expect(filesOf(new Map())).toEqual({ firstUse: ['a.js', 'arm.js', 'settle.js'], render: [] });
+});
+
 test('a control whose first use the compiler could not classify keeps everything landing code can import', () => {
 	const names = { handler: 'symbol:0', render: 'symbol:1', row: 'symbol:2', host: 'h1' };
 	const { closures } = closuresFor(names, { firstUse: 'unknown' });

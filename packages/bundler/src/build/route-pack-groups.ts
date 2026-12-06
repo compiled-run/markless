@@ -53,6 +53,10 @@ export function isMarklessNavigationPack(name: string | undefined): boolean {
 	return !!name?.startsWith(MARKLESS_NAVIGATION_PACK_PREFIX);
 }
 
+export function isRevealPack(name: string | undefined): boolean {
+	return !!name?.startsWith(`${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}`);
+}
+
 export function isStartupPack(group: string): boolean {
 	return !isMarklessDeferredPack(group) && !isMarklessNavigationPack(group);
 }
@@ -265,7 +269,7 @@ export function planRoutePackGroups(input: {
 		const landing = planned.filter((id) =>
 			[...(firstUse.get(id) ?? [])].some((route) => routes.has(route)),
 		);
-		if (revealPays(ids, landing, input.compressedBytes, gzipKb)) continue;
+		if (revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
 		for (const id of ids) firstUse.set(id, reveal.get(id)!);
 		revealPacks.delete(key);
 	}
@@ -670,12 +674,25 @@ function routeSetId(key: string): string {
 function revealPays(
 	ids: readonly string[],
 	landing: readonly string[],
+	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
 	compressedBytes: ((ids: readonly string[]) => number) | undefined,
 	gzipKb: (ids: readonly string[]) => number,
 ): boolean {
 	if (!compressedBytes) return deferralPays(gzipKb(ids));
+	// The arm's file brings its static imports; those the landing does not hold download with it.
+	const held = new Set([...landing, ...ids]);
+	const imports: string[] = [];
+	const pending = [...ids];
+	while (pending.length)
+		for (const dependency of modules.get(pending.pop()!)?.dependencies ?? []) {
+			if (held.has(dependency) || !modules.has(dependency)) continue;
+			held.add(dependency);
+			imports.push(dependency);
+			pending.push(dependency);
+		}
 	return revealSplitPays({
 		armGzipBytes: compressedBytes(ids),
+		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
 		landingGzipBytes: compressedBytes(landing),
 		togetherGzipBytes: compressedBytes([...landing, ...ids]),
 	});

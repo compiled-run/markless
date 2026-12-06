@@ -55,17 +55,21 @@ export function deferralPays(gzipKb: number, model: PackCostModel = PACK_COST_MO
 }
 
 // A closed arm's own file pays when the bytes it takes off the landing file outweigh what the page then
-// downloads in total: the file's framing plus the compression the arm loses apart from the landing code.
+// downloads in total: the file's framing, the compression the arm loses apart from the landing code, and
+// the static imports its file brings that the landing does not hold.
 export function revealSplitPays(
 	input: {
 		readonly armGzipBytes: number;
+		readonly importsGzipBytes: number;
 		readonly landingGzipBytes: number;
 		readonly togetherGzipBytes: number;
 	},
 	model: PackCostModel = PACK_COST_MODEL,
 ): boolean {
 	const saving = input.togetherGzipBytes - input.landingGzipBytes;
-	return saving > input.armGzipBytes + model.revealFileFramingGzipBytes - saving;
+	const added =
+		input.armGzipBytes + input.importsGzipBytes + model.revealFileFramingGzipBytes - saving;
+	return saving > added;
 }
 
 // A lazy sibling still loads in the landing round: it takes its bytes off the first event's path on the
