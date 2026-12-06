@@ -27,6 +27,8 @@ internal class SystemSheet(
 	private val closedByPlatform: () -> Unit,
 	/** For styled content: how far its laid-out content reaches down at a snap point, in device px. */
 	private val extent: ((snapPoint: Double) -> Int?)? = null,
+	/** Whether a page opened on top covers the sheet's page. */
+	private val isCovered: () -> Boolean = { false },
 ) {
 	// The sheet is its own window, so the activity never sees its touches.
 	private val dialog = object : BottomSheetDialog(context, com.google.android.material.R.style.Theme_Material3_Light_BottomSheetDialog) {
@@ -74,7 +76,10 @@ internal class SystemSheet(
 			override fun onStateChanged(sheet: View, state: Int) = rest(state)
 			override fun onSlide(sheet: View, offset: Float) {}
 		})
-		dialog.setOnCancelListener { closedByPlatform() }
+		dialog.setOnCancelListener {
+			moved(Place.Closed)
+			closedByPlatform()
+		}
 	}
 
 	/** Styled content rests no taller than Dragon laid it out, as Chrome draws a drawer as tall as its content. */
@@ -102,14 +107,57 @@ internal class SystemSheet(
 		}
 	}
 
-	val showing: Boolean get() = dialog.isShowing
+	/** Open or not, as the page set it; an open sheet whose page is covered is hidden, which `Dialog.isShowing` reads as closed. */
+	private sealed interface Place {
+		data object Closed : Place
+
+		data object Shown : Place
+
+		data object Covered : Place
+	}
+
+	private var place: Place = Place.Closed
+
+	private fun moved(next: Place) {
+		val allowed = when (place) {
+			Place.Closed -> next != Place.Closed
+			Place.Shown -> next != Place.Shown
+			Place.Covered -> next != Place.Covered
+		}
+		if (!allowed) throw MarklessHostError("sheet \"${node.id}\" cannot move from $place to $next")
+		place = next
+	}
+
+	val showing: Boolean get() = place != Place.Closed
 
 	fun open() {
-		if (!dialog.isShowing) dialog.show()
+		if (place != Place.Closed) return
+		dialog.show()
+		// As a sheet opened from a covered activity: it shows once its page does.
+		if (isCovered()) {
+			dialog.hide()
+			moved(Place.Covered)
+		} else moved(Place.Shown)
+	}
+
+	/** A page opened on top covers the sheet's page: an open sheet keeps its state but leaves the screen. */
+	fun covered() {
+		if (place == Place.Closed) return
+		dialog.hide()
+		moved(Place.Covered)
+	}
+
+	/** The sheet's page shows again, and an open sheet with it. */
+	fun uncovered() {
+		if (place == Place.Closed) return
+		dialog.show()
+		moved(Place.Shown)
 	}
 
 	/** The page closed it: no `dismiss` action follows. */
 	fun close() {
-		if (dialog.isShowing) dialog.dismiss()
+		if (place == Place.Closed) return
+		moved(Place.Closed)
+		dialog.dismiss()
 	}
 }

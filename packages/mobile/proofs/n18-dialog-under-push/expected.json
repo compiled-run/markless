@@ -1,0 +1,26 @@
+{
+	"rung": "N18",
+	"name": "A modal dialog left open on a page a link inside it covered stays on that page: the next page shows without it, and Back shows it again as it was left",
+	"steps": [
+		{ "visible": ["Home page", "Pick a site"], "absent": ["Sites nearby"], "title": "Home" },
+		{ "do": { "tap": "Pick a site" }, "visible": ["Sites nearby", "Open site page"] },
+		{
+			"do": { "tap": "Open site page" },
+			"visible": ["Site page"],
+			"absent": ["Sites nearby", "Open site page", "Home page"],
+			"title": "Site"
+		},
+		{
+			"do": { "back": "button" },
+			"visible": ["Sites nearby", "Open site page"],
+			"absent": ["Site page"],
+			"title": "Home",
+			"onWeb": {
+				"why": "the web restores a page on Back from the server HTML it cached, so the page's state starts over; a native stack keeps the screen as it was left",
+				"visible": ["Home page", "Pick a site"],
+				"absent": ["Sites nearby", "Site page"]
+			}
+		},
+		{ "do": { "escape": true }, "visible": ["Home page", "Pick a site"], "absent": ["Sites nearby"], "title": "Home" }
+	]
+}
