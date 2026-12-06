@@ -442,6 +442,94 @@ test('an entry-rooted startup pack stays whole over the size cap', () => {
 	for (const [id, name] of whole) if (isStartupPack(name)) expect(capped.get(id)).toBe(name);
 });
 
+function revealInput(size: number) {
+	const input = tierInput();
+	const modules = new Map(input.modules);
+	modules.set('a', { ...modules.get('a')!, dynamicDependencies: ['a-open', 'a-draw', 'a-arm'] });
+	modules.set('a-arm', { dependencies: ['chrome'], source: 'a-arm', size });
+	const [a, b] = input.closures;
+	const closures = [
+		{
+			...a!,
+			consumers: [
+				...a!.consumers.map((consumer) =>
+					consumer.kind === 'render'
+						? { ...consumer, modules: [...consumer.modules, 'a-arm'] }
+						: consumer,
+				),
+				{ key: 'reveal:open', kind: 'reveal' as const, modules: ['a-arm'] },
+			],
+		},
+		b!,
+	];
+	return { ...input, modules, closures };
+}
+
+test("a closed arm's templates get a navigation pack of their own, apart from render data", () => {
+	const groups = planRoutePackGroups(revealInput(20_000));
+	const arm = groups.get('a-arm');
+	expect(isMarklessNavigationPack(arm)).toBe(true);
+	expect(arm).not.toBe(groups.get('a-draw'));
+	expect(isStartupPack(groups.get('a-open')!)).toBe(true);
+});
+
+test("a closed arm's templates too small for a file of their own stay in the landing pack", () => {
+	const groups = planRoutePackGroups(revealInput(200));
+	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
+// Gzip stand-in: the arm alone is 4000 B and adds `saving` bytes to the landing code it sits beside; `chrome`,
+// render code the landing does not hold and the arm imports, is `imports` bytes.
+const compressedBytes =
+	(saving: number, imports = 0) =>
+	(ids: readonly string[]) =>
+		ids.includes('a-arm')
+			? ids.length === 1
+				? 4000
+				: 50_000 + saving
+			: ids.length === 1 && ids[0] === 'chrome'
+				? imports
+				: 50_000;
+
+test('a closed arm moves only when the bytes it takes off the landing outweigh what its file adds', () => {
+	const moving = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(3000) });
+	expect(isMarklessNavigationPack(moving.get('a-arm'))).toBe(true);
+	const staying = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(1000) });
+	expect(isStartupPack(staying.get('a-arm')!)).toBe(true);
+	// Its file brings the render code it imports, which the page then downloads too.
+	const importing = planRoutePackGroups({
+		...revealInput(20_000),
+		compressedBytes: compressedBytes(3000, 2000),
+	});
+	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
+});
+
+test("a closed arm's code another route's first use needs lands on both routes, as when arms rode their actions", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('b', { ...modules.get('b')!, dynamicDependencies: ['b-open', 'b-draw', 'a-arm'] });
+	const [a, b] = input.closures;
+	const closures = [
+		a!,
+		{
+			...b!,
+			consumers: b!.consumers.map((consumer) =>
+				consumer.kind === 'action' ? { ...consumer, modules: [...consumer.modules, 'a-arm'] } : consumer,
+			),
+		},
+	];
+	const groups = planRoutePackGroups({ ...input, modules, closures });
+	expect(groups.get('a-arm')).toMatch(/^shared/);
+});
+
+test("a closed arm's templates that code outside the routes reaches stay in the landing pack", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('frame', { dependencies: ['chrome'], dynamicDependencies: ['a-arm'], size: 100 });
+	const groups = planRoutePackGroups({ ...input, modules });
+	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
 test('code no boot, first use or render needs is deferred', () => {
 	const groups = planRoutePackGroups(tierInput());
 	expect(groups.get('a-idle')).toBe(MARKLESS_DEFERRED_PACK);

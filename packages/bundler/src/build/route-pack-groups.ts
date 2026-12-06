@@ -6,12 +6,15 @@ import {
 	lazySiblingPays,
 	mergeIntoWiderPack,
 	PACK_COST_MODEL,
+	revealSplitPays,
 } from './pack-cost-model.ts';
 
 // Code nothing needs at landing or navigation time; fetched on first import().
 export const MARKLESS_DEFERRED_PACK = 'markless-deferred';
 // Navigation-only code: fetched on navigation intent, never on a landing page.
 export const MARKLESS_NAVIGATION_PACK_PREFIX = 'navigation:';
+// A navigation pack of closed-arm templates: a landing page preloads it after its markup, a navigation with the rest.
+const REVEAL_PACK_MARK = 'reveal:';
 
 export function isMarklessDeferredPack(name: string | undefined): boolean {
 	return name === MARKLESS_DEFERRED_PACK || !!name?.startsWith(`${MARKLESS_DEFERRED_PACK}-`);
@@ -48,6 +51,10 @@ export function marklessDeferredChunkFileNames(
 
 export function isMarklessNavigationPack(name: string | undefined): boolean {
 	return !!name?.startsWith(MARKLESS_NAVIGATION_PACK_PREFIX);
+}
+
+export function isRevealPack(name: string | undefined): boolean {
+	return !!name?.startsWith(`${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}`);
 }
 
 export function isStartupPack(group: string): boolean {
@@ -91,6 +98,8 @@ export function planRoutePackGroups(input: {
 	readonly maxPackBytes?: number;
 	// Filled with the routes whose closure reaches each module; a route importing another route's root counts as reaching what that route reaches.
 	readonly moduleRoutes?: Map<string, ReadonlySet<string>>;
+	// Gzip bytes of these modules' code joined in order; without it, size estimates stand in.
+	readonly compressedBytes?: (ids: readonly string[]) => number;
 }): Map<string, string> {
 	const sources = new Map<string, string[]>();
 	for (const [id, module] of input.modules) {
@@ -219,13 +228,22 @@ export function planRoutePackGroups(input: {
 	// render (only a client render runs it: navigation packs), or neither (fetched on demand).
 	const firstUse = new Map<string, Set<string>>();
 	const render = new Map<string, Set<string>>();
+	const reveal = new Map<string, Set<string>>();
 	const known = new Set<string>();
 	for (const route of input.closures ?? []) {
 		if (route.fallback) continue;
 		known.add(route.route);
 		for (const consumer of route.consumers)
 			for (const id of consumer.modules)
-				add(consumer.kind === 'render' ? render : firstUse, id, route.route);
+				add(
+					consumer.kind === 'render'
+						? render
+						: consumer.kind === 'reveal'
+							? reveal
+							: firstUse,
+					id,
+					route.route,
+				);
 	}
 	const planned = [...owners.keys()].filter(
 		(id) => eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)),
@@ -237,10 +255,31 @@ export function planRoutePackGroups(input: {
 	const gzipKb = (ids: readonly string[]) =>
 		estimatedGzipKb(ids.reduce((sum, id) => sum + (input.modules.get(id)?.size ?? 0), 0));
 	// A tier too small to pay for its own file rides the landing packs of the routes that reach it.
-	const renderIds = planned.filter((id) => !firstUse.has(id) && render.has(id));
+	// A closed arm's templates leave the resume module for a pack of their own when the split pays.
+	// Only a page the router's server writes preloads that pack; code outside the routes keeps them in its landing.
+	// Code some first use already lands with keeps landing wherever an arm needs it, as when arms rode their actions.
+	const outsidePages = reachedOutsidePages(input.modules, owners, roots);
+	for (const id of planned)
+		if (reveal.has(id) && (firstUse.has(id) || outsidePages.has(id)))
+			for (const route of reveal.get(id)!) add(firstUse, id, route);
+	const revealPacks = new Map<string, string[]>();
+	for (const id of planned)
+		if (!firstUse.has(id) && reveal.has(id)) push(revealPacks, routeKey(reveal.get(id)!), id);
+	for (const [key, ids] of revealPacks) {
+		const routes = new Set(routesOf(key));
+		const landing = planned.filter((id) =>
+			[...(firstUse.get(id) ?? [])].some((route) => routes.has(route)),
+		);
+		if (revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
+		for (const id of ids) firstUse.set(id, reveal.get(id)!);
+		revealPacks.delete(key);
+	}
+	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
-	const idleIds = planned.filter((id) => !firstUse.has(id) && !render.has(id));
+	const idleIds = planned.filter(
+		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
+	);
 	const deferIdle = deferralPays(gzipKb(idleIds));
 	if (!deferIdle) for (const id of idleIds) firstUse.set(id, owners.get(id)!);
 
@@ -275,6 +314,12 @@ export function planRoutePackGroups(input: {
 					: `shared:${routeSetId(key)}`;
 		if (name.startsWith('shared:')) input.routeSets?.set(name, routes);
 		for (const id of ids) groups.set(id, name);
+	}
+	for (const [key, ids] of revealPacks) {
+		const routes = routesOf(key);
+		const label = routes.length === 1 ? routes[0] : routeSetId(key);
+		for (const id of ids)
+			groups.set(id, `${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}${label}`);
 	}
 	if (deferRender) {
 		const rendered = new Map<string, string[]>();
@@ -625,6 +670,56 @@ function routeSetId(key: string): string {
 	for (let index = 0; index < key.length; index++)
 		hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0;
 	return hash.toString(36);
+}
+
+function revealPays(
+	ids: readonly string[],
+	landing: readonly string[],
+	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
+	compressedBytes: ((ids: readonly string[]) => number) | undefined,
+	gzipKb: (ids: readonly string[]) => number,
+): boolean {
+	if (!compressedBytes) return deferralPays(gzipKb(ids));
+	// The arm's file brings its static imports; those the landing does not hold download with it.
+	const held = new Set([...landing, ...ids]);
+	const imports: string[] = [];
+	const pending = [...ids];
+	while (pending.length)
+		for (const dependency of modules.get(pending.pop()!)?.dependencies ?? []) {
+			if (held.has(dependency) || !modules.has(dependency)) continue;
+			held.add(dependency);
+			imports.push(dependency);
+			pending.push(dependency);
+		}
+	return revealSplitPays({
+		armGzipBytes: compressedBytes(ids),
+		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
+		landingGzipBytes: compressedBytes(landing),
+		togetherGzipBytes: compressedBytes([...landing, ...ids]),
+	});
+}
+
+// Route modules that code outside every route reaches, by static or lazy import, short of another route's root.
+function reachedOutsidePages(
+	modules: ReadonlyMap<
+		string,
+		{ readonly dependencies: readonly string[]; readonly dynamicDependencies?: readonly string[] }
+	>,
+	owners: ReadonlyMap<string, ReadonlySet<string>>,
+	roots: ReadonlyMap<string, string>,
+): Set<string> {
+	const reached = new Set<string>();
+	const pending = [...modules.keys()].filter((id) => !owners.has(id) && !roots.has(id));
+	while (pending.length) {
+		const module = modules.get(pending.pop()!);
+		const dependencies = [...(module?.dependencies ?? []), ...(module?.dynamicDependencies ?? [])];
+		for (const dependency of dependencies) {
+			if (roots.has(dependency) || !owners.has(dependency) || reached.has(dependency)) continue;
+			reached.add(dependency);
+			pending.push(dependency);
+		}
+	}
+	return reached;
 }
 
 function routesOf(key: string): string[] {
