@@ -311,6 +311,13 @@ export function createRuntimeDemandMap(
 		input.overlays ?? [],
 		fixedBranchSymbolIds(input.symbolModules),
 	);
+	const nestedRecords = nestedRecordDemand(
+		input.protocolView,
+		closedSymbolDemand,
+		renderRuntimeModuleIds,
+		dispatchCore,
+		fullTier,
+	);
 	const scope: FirstUseScope = {
 		resolver: input.symbolResolver,
 		view: input.protocolView,
@@ -325,6 +332,11 @@ export function createRuntimeDemandMap(
 		version: 1,
 		...((input.keyedRepeats ?? []).some((repeat) => repeat.keyParts)
 			? { joinedRepeatKeys: true as const }
+			: {}),
+		...([...payloadRecords.flatMap((record) => record.runtimeModuleIds), ...(nestedRecords.nestedRecordModuleIds ?? [])].some(
+			(moduleId) => NESTED_ROW_COLLECTION.includes(moduleId),
+		)
+			? { nestedRowCollections: true as const }
 			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
@@ -349,13 +361,7 @@ export function createRuntimeDemandMap(
 				? OWNER_PLACEMENT
 				: []),
 		],
-		...nestedRecordDemand(
-			input.protocolView,
-			closedSymbolDemand,
-			renderRuntimeModuleIds,
-			dispatchCore,
-			fullTier,
-		),
+		...nestedRecords,
 		unknownRecordModuleIds: unique([
 			...dispatchCore,
 			...(classRouting.scalarEvents ? CLOSURE_DISPATCH_CORE : []),

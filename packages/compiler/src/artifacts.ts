@@ -3387,6 +3387,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly firstUsePage?: RuntimeDemandMapFirstUsePage;
 	/** A `@for` of this module is keyed by `keyParts`, so the app's browser runtime must join keys; absent otherwise. */
 	readonly joinedRepeatKeys?: true;
+	/** A nested `@for` of this module reads its list from an expression over its enclosing rows, so the app's browser runtime must work such lists out; absent otherwise. */
+	readonly nestedRowCollections?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

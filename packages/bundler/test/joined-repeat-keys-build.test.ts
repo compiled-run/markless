@@ -6,8 +6,8 @@ import { createBuilder, type Plugin } from 'vite';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 
-// A client build that compiles a @for keyed by fields joined into a string runs once more with the key-joining
-// runtime; an app with no such key builds once, with the key-joining branches folded away.
+// A client build that compiles a @for keyed by fields joined into a string, or a nested @for over an expression of
+// its enclosing rows, runs once more with that runtime; an app with neither builds once, with those branches folded away.
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const roots: string[] = [];
 afterEach(async () => {
@@ -29,7 +29,27 @@ export function App() @{
 }
 `;
 
-async function build(key: string) {
+const board = `import { state } from '@markless/core';
+
+export function App() @{
+	let lanes = state([{ key: 'todo' }]);
+	let cards = state([{ id: 1, lane: 'todo' }]);
+	<main>
+		<button onClick={() => (cards = [...cards, { id: 2, lane: 'todo' }])}>add</button>
+		@for (const lane of lanes; key lane.key) {
+			<section>
+				<ol>
+					@for (const card of cards.filter((each) => each.lane === lane.key); key card.id) {
+						<li>{card.id}</li>
+					}
+				</ol>
+			</section>
+		}
+	</main>
+}
+`;
+
+async function build(key: string, source = page(key), flag = '__MARKLESS_JOINED_KEYS__') {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
 	roots.push(root);
 	await mkdir(join(root, 'src'), { recursive: true });
@@ -41,7 +61,7 @@ async function build(key: string) {
 		join(root, 'src/main.ts'),
 		"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nawait render(App, { target: document.querySelector('#app')! });\n",
 	);
-	await writeFile(join(root, 'src/root.tsrx'), page(key));
+	await writeFile(join(root, 'src/root.tsrx'), source);
 	// What each client build defined the flag the key-joining branches fold on.
 	const builds: unknown[] = [];
 	const watch: Plugin = {
@@ -53,7 +73,7 @@ async function build(key: string) {
 			handler(options) {
 				builds.push(
 					(options as { transform?: { define?: Record<string, string> } }).transform?.define
-						?.__MARKLESS_JOINED_KEYS__,
+						?.[flag],
 				);
 			},
 		},
@@ -76,4 +96,12 @@ test('an app whose @for keys are paths on the item builds its client once, witho
 
 test('an app with a @for keyed by fields joined into a string builds its client again with the key-joining runtime', async () => {
 	expect(await build('`${seat.row}${seat.n}`')).toEqual(['false', 'true']);
+});
+
+test('an app with no nested @for over an expression builds its client once, without that runtime', async () => {
+	expect(await build('seat.row', page('seat.row'), '__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false']);
+});
+
+test('an app with a nested @for over an expression of its enclosing rows builds its client again with that runtime', async () => {
+	expect(await build('', board, '__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false', 'true']);
 });
