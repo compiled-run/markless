@@ -68,13 +68,21 @@ public final class MarklessViewController: UIViewController {
 	var navigator: ((_ route: String, _ params: [NativeRouteParam], _ search: String, _ replace: Bool) throws -> Void)?
 
 	/// `route`: the path a page opens at, matched against the payload's route; by default the `-route` launch argument.
-	public init(
+	public convenience init(
 		payload: Data, style: Data? = nil, fonts: [String: Data] = [:], images: [String: NativeImageAsset] = [:], store: NativeStore = UserDefaultsStore(),
 		device: NativeDevice? = nil, route: String? = MarklessViewController.launchRoute()
 	) throws {
+		try self.init(decoded: try NativeViewPayload.decode(payload), style: style, fonts: fonts, images: images, store: store, device: device, route: route)
+	}
+
+	/// As `init(payload:)`, from a payload already decoded.
+	init(
+		decoded payload: NativeViewPayload, style: Data?, fonts: [String: Data], images: [String: NativeImageAsset], store: NativeStore,
+		device: NativeDevice?, route: String?
+	) throws {
 		FirstFrame.controllerCreated()
 		self.device = device ?? PlatformDevice()
-		self.payload = try NativeViewPayload.decode(payload)
+		self.payload = payload
 		self.style = try style.map { try StyleExport.decode($0) }
 		if let reason = self.style?.notReady { NSLog("Markless iOS host: applying a style export Dragon marks analysis-only: %@", reason) }
 		self.fonts = fonts
