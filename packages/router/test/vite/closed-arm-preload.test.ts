@@ -128,7 +128,7 @@ describe('a page whose @if arm starts closed', () => {
 		}
 	});
 
-	test("the body's end preloads the arm low priority, fetched before the page finishes loading", async () => {
+	test('the page preloads the arm low priority after first contentful paint, before it finishes loading', async () => {
 		const facts = await buildFacts(app!);
 		const browser = await launchBrowser(chromium);
 		let release = () => {};
@@ -142,16 +142,25 @@ describe('a page whose @if arm starts closed', () => {
 			const requested: string[] = [];
 			tab.on('request', (request) => requested.push(new URL(request.url()).pathname));
 			await tab.goto(app!.server.origin, { waitUntil: 'domcontentloaded' });
-			const links = await tab.evaluate(() =>
-				[...document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload]')]
-					.filter((link) => link.closest('body'))
-					.map((link) => ({ file: link.href.split('/').pop(), priority: link.fetchPriority })),
-			);
-			expect(links).toEqual(facts.idle.map((file) => ({ file, priority: 'low' })));
 			const fetchedIdle = () =>
 				facts.idle.filter((file) => requested.some((path) => path.endsWith(`/${file}`)));
 			await expect.poll(fetchedIdle).toEqual(facts.idle);
-			expect(await tab.evaluate(() => document.readyState)).not.toBe('complete');
+			const page = await tab.evaluate((idle) => {
+				const paint = performance.getEntriesByName('first-contentful-paint')[0]!.startTime;
+				const starts = performance
+					.getEntriesByType('resource')
+					.filter((entry) => idle.some((file) => entry.name.endsWith(`/${file}`)))
+					.map((entry) => entry.startTime);
+				const links = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload]')]
+					.filter((link) => idle.some((file) => link.href.endsWith(`/${file}`)))
+					.map((link) => link.fetchPriority);
+				return { afterPaint: starts.every((start) => start > paint), links, ready: document.readyState };
+			}, facts.idle);
+			expect(page).toEqual({
+				afterPaint: true,
+				links: facts.idle.map(() => 'low'),
+				ready: expect.not.stringMatching(/^complete$/),
+			});
 		} finally {
 			release();
 			await browser.close();
