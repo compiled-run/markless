@@ -725,7 +725,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		// A state has its assignment's key when it has the same layout class (so the same tree, texts and boxes) and each of its
 		// rows is laid out from a plan entry of the same class at the same place in the line; read without building the line.
 		/** An assignment's shown rows, each with the plan entry it is laid out from, and the assignment's classes with them. */
-		class RowsLaid(val rows: List<Pair<PlanRepeat, LaidOutRow>>, val entries: List<Int>, val classes: List<Int>)
+		class RowsLaid(val rows: List<LaidOutRow>, val at: List<LayoutPlan.RowAt>, val entries: List<Int>, val classes: List<Int>)
 		// Read once per assignment for all its states (about 200 on a factored page), not once per state; null when unreadable.
 		val rowsLaid = HashMap<Int, RowsLaid?>()
 		fun rowsLaidOf(a: Int, rows: (Int) -> Map<String, List<LaidOutRow>>): RowsLaid? {
@@ -733,17 +733,21 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val made = run {
 				val shown = runCatching { rows(a) }.getOrNull() ?: return@run null
 				val names = planNames.getOrNull(a) ?: emptyMap()
-				val listed = ArrayList<Pair<PlanRepeat, LaidOutRow>>()
+				val sent = plan.partsOf(a)
+				val listed = ArrayList<LaidOutRow>()
+				val ats = ArrayList<LayoutPlan.RowAt>()
 				val entries = ArrayList<Int>()
 				val aRows = ArrayList<Int>()
 				for (r in planRepeats) {
 					if (r.parent != "body" && assignments[a].byId[names[r.parent] ?: r.parent]?.frame == null) continue
 					for (row in shown[r.id] ?: emptyList()) {
-						entries.add(runCatching { plan.rowEntry(a, a, row.assignment, r.template, aRows) }.getOrNull() ?: return@run null)
-						listed.add(r to row)
+						val at = runCatching { plan.rowAt(a, row.assignment, r.template) }.getOrNull() ?: return@run null
+						entries.add(plan.rowEntry(a, row.assignment, at, sent, aRows))
+						listed.add(row)
+						ats.add(at)
 					}
 				}
-				RowsLaid(listed, entries, plan.classes(listOf(a), aRows))
+				RowsLaid(listed, ats, entries, plan.classes(listOf(a), aRows))
 			}
 			rowsLaid[a] = made
 			return made
@@ -753,11 +757,10 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			// An ungrouped page sends the entry first, then each row's in the order the rows name them: a row of `a` names `c`'s.
 			if (!plan.grouped || planRepeats.isEmpty() || rows == null) return true
 			val laid = rowsLaidOf(a, rows) ?: return false
+			val sent = plan.partsOf(c)
 			val cRows = ArrayList<Int>()
-			for ((i, at) in laid.rows.withIndex()) {
-				val (r, row) = at
-				val atC = runCatching { plan.rowEntry(c, a, if (row.assignment == a) c else row.assignment, r.template, cRows) }.getOrNull() ?: return false
-				if (atC != laid.entries[i]) return false
+			for ((i, row) in laid.rows.withIndex()) {
+				if (plan.rowEntry(c, if (row.assignment == a) c else row.assignment, laid.at[i], sent, cRows) != laid.entries[i]) return false
 			}
 			return plan.classes(listOf(c), cRows) == laid.classes
 		}
@@ -1908,17 +1911,34 @@ class LayoutPlan(private val source: PlanText, private val parts: ((Int) -> List
 	 * at entry [row] is laid out from: the entry, at the row's combination, of the table that owns the row's [template] boxes.
 	 * One the page's entries do not hold is added to [rows]. A row whose states change any other table is refused.
 	 */
-	fun rowEntry(entry: Int, combination: Int, row: Int, template: List<String>, rows: MutableList<Int>): Int {
-		val p = parts ?: throw MarklessDecodeError("only a factored page lays a row out from a table's entry")
-		val table = template.map { boxOwner[it] ?: 0 }.distinct().singleOrNull() ?: throw MarklessDecodeError("a row's boxes ${template.joinToString()} belong to more than one table")
-		if (row == entry) return table
-		val own = p(row)
-		val page = p(combination)
+	fun rowEntry(entry: Int, combination: Int, row: Int, template: List<String>, rows: MutableList<Int>): Int =
+		if (row == entry) rowTable(template) else rowEntry(entry, row, rowAt(combination, row, template), partsOf(entry), rows)
+
+	/** [rowEntry] from the row's [at] and the plan entries of [entry] before its rows' ([sent], [partsOf]). */
+	fun rowEntry(entry: Int, row: Int, at: RowAt, sent: List<Int>, rows: MutableList<Int>): Int {
+		if (row == entry) return at.table
+		sent.indexOf(at.own).takeIf { it >= 0 }?.let { return it }
+		val i = rows.indexOf(at.own).takeIf { it >= 0 } ?: rows.size.also { rows.add(at.own) }
+		return sent.size + i
+	}
+
+	/** What [rowEntry] reads of a row at entry [row] of [combination], the same at every entry of it: the table owning its boxes and that table's entry at the row. */
+	class RowAt(val table: Int, val own: Int)
+
+	fun rowAt(combination: Int, row: Int, template: List<String>): RowAt {
+		val table = rowTable(template)
+		val own = partsOf(row)
+		val page = partsOf(combination)
 		page.indices.firstOrNull { it != table && own[it] != page[it] }?.let { throw MarklessDecodeError("a row's states change table $it, which does not own the row's boxes ${template.joinToString()}") }
-		val sent = p(entry)
-		sent.indexOf(own[table]).takeIf { it >= 0 }?.let { return it }
-		val at = rows.indexOf(own[table]).takeIf { it >= 0 } ?: rows.size.also { rows.add(own[table]) }
-		return sent.size + at
+		return RowAt(table, own[table])
+	}
+
+	/** The plan entries a factored page's [entry] is laid out from before its rows': the page's and each group's. */
+	fun partsOf(entry: Int): List<Int> = (parts ?: throw MarklessDecodeError("only a factored page lays a row out from a table's entry"))(entry)
+
+	private fun rowTable(template: List<String>): Int {
+		if (parts == null) throw MarklessDecodeError("only a factored page lays a row out from a table's entry")
+		return template.map { boxOwner[it] ?: 0 }.distinct().singleOrNull() ?: throw MarklessDecodeError("a row's boxes ${template.joinToString()} belong to more than one table")
 	}
 
 	/** Whether the page's states are factored into groups, each entry a combination of the tables'. */

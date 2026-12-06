@@ -589,21 +589,41 @@ public struct GroupedPlan: Sendable {
 	/// at entry `row` is laid out from: the entry, at the row's combination, of the table that owns the row's `template` boxes. One
 	/// the page's entries do not hold is added to `rows`. A row whose states change any other table is refused.
 	public func rowEntry(entry: Int, combination: Int, row: Int, template: [String], rows: inout [Int]) throws -> Int {
-		let tables = Set(template.map { boxOwner[$0] ?? 0 })
-		guard tables.count == 1, let table = tables.first else {
-			throw PayloadError(path: "plan layout", reason: "a row's boxes \(template.joined(separator: ", ")) belong to more than one table")
-		}
-		if row == entry { return table }
+		if row == entry { return try rowTable(template) }
+		return rowEntry(entry: entry, row: row, at: try rowAt(combination: combination, row: row, template: template), sent: parts(entry), rows: &rows)
+	}
+
+	/// `rowEntry` from the row's `at` and the plan entries of `entry` before its rows' (`sent`, `parts`).
+	public func rowEntry(entry: Int, row: Int, at: RowAt, sent: [Int], rows: inout [Int]) -> Int {
+		if row == entry { return at.table }
+		if let i = sent.firstIndex(of: at.own) { return i }
+		if let i = rows.firstIndex(of: at.own) { return sent.count + i }
+		rows.append(at.own)
+		return sent.count + rows.count - 1
+	}
+
+	/// What `rowEntry` reads of a row at entry `row` of a combination, the same at every entry of it: the table owning its boxes and that table's entry at the row.
+	public struct RowAt: Sendable {
+		let table: Int
+		let own: Int
+	}
+
+	public func rowAt(combination: Int, row: Int, template: [String]) throws -> RowAt {
+		let table = try rowTable(template)
 		let own = parts(row)
 		let page = parts(combination)
 		if let other = page.indices.first(where: { $0 != table && own[$0] != page[$0] }) {
 			throw PayloadError(path: "plan layout", reason: "a row's states change table \(other), which does not own the row's boxes \(template.joined(separator: ", "))")
 		}
-		let sent = parts(entry)
-		if let at = sent.firstIndex(of: own[table]) { return at }
-		if let at = rows.firstIndex(of: own[table]) { return sent.count + at }
-		rows.append(own[table])
-		return sent.count + rows.count - 1
+		return RowAt(table: table, own: own[table])
+	}
+
+	private func rowTable(_ template: [String]) throws -> Int {
+		let tables = Set(template.map { boxOwner[$0] ?? 0 })
+		guard tables.count == 1, let table = tables.first else {
+			throw PayloadError(path: "plan layout", reason: "a row's boxes \(template.joined(separator: ", ")) belong to more than one table")
+		}
+		return table
 	}
 }
 
@@ -1889,7 +1909,7 @@ public struct StyleExport: Sendable {
 		// rows is laid out from a plan entry of the same class at the same place in the line; read without building the line.
 		/// An assignment's shown rows, each with the plan entry it is laid out from, and the assignment's classes with them.
 		struct RowsLaid {
-			let rows: [(repeat: PlanRepeat, row: LaidOutRow)]
+			let rows: [(row: LaidOutRow, at: GroupedPlan.RowAt)]
 			let entries: [Int]
 			let classes: [Int]
 		}
@@ -1900,17 +1920,18 @@ public struct StyleExport: Sendable {
 			let made: RowsLaid? = {
 				guard let shown = try? rows(a) else { return nil }
 				let names = a < planNames.count ? planNames[a] : [:]
-				var listed: [(repeat: PlanRepeat, row: LaidOutRow)] = [], entries: [Int] = [], aRows: [Int] = []
+				let sent = groupedPlan.parts(a)
+				var listed: [(row: LaidOutRow, at: GroupedPlan.RowAt)] = [], entries: [Int] = [], aRows: [Int] = []
 				for r in planRepeats {
 					let parentId = names[r.parent] ?? r.parent
 					guard r.parent == "body" || assignments[a].nodes.first(where: { $0.id == parentId })?.frame != nil else { continue }
 					for row in shown[r.id] ?? [] {
-						guard let atA = try? groupedPlan.rowEntry(entry: a, combination: a, row: row.assignment, template: r.template, rows: &aRows) else { return nil }
-						listed.append((r, row))
-						entries.append(atA)
+						guard let at = try? groupedPlan.rowAt(combination: a, row: row.assignment, template: r.template) else { return nil }
+						listed.append((row, at))
+						entries.append(groupedPlan.rowEntry(entry: a, row: row.assignment, at: at, sent: sent, rows: &aRows))
 					}
 				}
-				return RowsLaid(rows: listed, entries: entries, classes: (groupedPlan.parts(a) + aRows).map(sameLayout))
+				return RowsLaid(rows: listed, entries: entries, classes: (sent + aRows).map(sameLayout))
 			}()
 			rowsLaid[a] = .some(made)
 			return made
@@ -1920,12 +1941,13 @@ public struct StyleExport: Sendable {
 			// An ungrouped page names each row's plan entry, which for a row of `a` is `c`'s, of the same class.
 			guard let groupedPlan, !planRepeats.isEmpty, let rows else { return true }
 			guard let laid = rowsLaidOf(a, groupedPlan, rows) else { return false }
+			let sent = groupedPlan.parts(c)
 			var cRows: [Int] = []
-			for (i, at) in laid.rows.enumerated() {
-				guard let atC = try? groupedPlan.rowEntry(entry: c, combination: a, row: at.row.assignment == a ? c : at.row.assignment, template: at.repeat.template, rows: &cRows), atC == laid.entries[i]
-				else { return false }
+			for (i, laidRow) in laid.rows.enumerated() {
+				let row = laidRow.row.assignment == a ? c : laidRow.row.assignment
+				guard groupedPlan.rowEntry(entry: c, row: row, at: laidRow.at, sent: sent, rows: &cRows) == laid.entries[i] else { return false }
 			}
-			return (groupedPlan.parts(c) + cRows).map(sameLayout) == laid.classes
+			return (sent + cRows).map(sameLayout) == laid.classes
 		}
 		let earlier = previous?.laidAlike ?? []
 		var alike: [Int: LaidAnswer] = [:]
