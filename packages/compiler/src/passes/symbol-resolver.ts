@@ -1131,20 +1131,27 @@ function behaviorGraphAccess(
 ): Pick<Extract<PlannedSymbol, { readonly kind: 'behavior' }>, 'graphAccess'> {
 	const sourceSpan = authored?.functionSpan;
 	if (!authored || !sourceSpan) return {};
-	const source = authored.functionSource;
-	const reads = eventReads(input.stateLowering?.reads, [sourceSpan], source, semanticsReader);
-	const writes = eventWrites(source, input.stateLowering?.writes, [sourceSpan]);
+	// An inline attach function carries no runtime shared instance either, so a method it calls is inlined as a handler's is.
+	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
+	const source = inlined.source;
+	const spans = [sourceSpan, ...inlined.spans];
+	const reads = eventReads(input.stateLowering?.reads, spans, source, semanticsReader);
+	const writes = eventWrites(source, input.stateLowering?.writes, spans);
 	const catchResets = (authored.catchResets ?? []).map((reset) => ({
 		name: reset.name,
 		resets: boundaryResets(reset.boundaryId),
 	}));
-	if (reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
+	const changed = source !== authored.functionSource;
+	if (!changed && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
 	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
+	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
 	return {
 		graphAccess: {
 			sourceSpan,
 			parameters: authored.functionParameters ?? [],
+			...(changed ? { source } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
+			...(crossModuleInline ? { crossModuleInline } : {}),
 			reads,
 			writes,
 			...(catchResets.length > 0 ? { catchResets } : {}),
