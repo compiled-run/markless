@@ -1357,6 +1357,8 @@ final class ViewTree {
 		fingerDown = false
 		guard restackAfterTouch else { return }
 		restackAfterTouch = false
+		// The restacks the touch held back are made now, so every view is placed again.
+		placed = [:]
 		repaintShown()
 	}
 
@@ -1508,10 +1510,33 @@ final class ViewTree {
 		return layout?.assignments[entry][id] ?? layout?.assignments[entry][template]
 	}
 
+	/// What a view was last placed with: placing it again with all of it the same changes nothing.
+	private struct Placed: Equatable {
+		let view: ObjectIdentifier
+		let superview: ObjectIdentifier?
+		let style: ResolvedStyle
+		let frames: PageFrames
+		let inset: [Double]?
+	}
+
+	private var placed: [String: Placed] = [:]
+
 	private func repaint(where included: (String) -> Bool) throws {
 		for (id, view) in elements.map({ ($0.key, $0.value as UIView) }) + labels.map({ ($0.key, $0.value as UIView) }) where included(id) {
-			if let style = style(of: id) { try place(id, view, style) }
+			guard let style = style(of: id) else { continue }
+			// A sticky view is moved off its place by the scroll offset, so it is placed again each time.
+			if stickyRest[id] == nil, placed[id] == placing(view, style) { continue }
+			placed[id] = nil
+			try place(id, view, style)
+			placed[id] = placing(view, style)
 		}
+	}
+
+	private func placing(_ view: UIView, _ style: ResolvedStyle) -> Placed {
+		let inset = (view.superview as? ContainerScrollView)?.inset
+		return Placed(
+			view: ObjectIdentifier(view), superview: view.superview.map(ObjectIdentifier.init), style: style, frames: frames,
+			inset: inset.map { [$0.top, $0.left, $0.bottom, $0.right] })
 	}
 
 	/// The entries each resting height of `sheet` shows now: its assignment and, at the height it rests at, the touched state.
@@ -1858,6 +1883,7 @@ final class ViewTree {
 						clipViews[id] = clip
 					}
 					try place(id, view, style)
+					placed[id] = placing(view, style)
 				}
 				try wire(events[template] ?? [], on: view, element: element, id: id)
 				let boundFor = try bindings.first { $0.name == "for" }.map { try runtime.evaluate($0.value, in: context.scope).text }
@@ -1903,7 +1929,10 @@ final class ViewTree {
 				labels[id] = label
 				container.insertSubview(label, at: index)
 				index += 1
-				if let style = style(of: id) { try place(id, label, style) }
+				if let style = style(of: id) {
+					try place(id, label, style)
+					placed[id] = placing(label, style)
+				}
 				if let button = context.button { refreshLabel(of: button) }
 			case .branch:
 				let marker = anchor(in: container, at: &index)
@@ -2038,6 +2067,7 @@ final class ViewTree {
 			for child in slots[template] ?? [] { remove(child + suffix) }
 		}
 		labels.removeValue(forKey: id)?.removeFromSuperview()
+		placed.removeValue(forKey: id)
 		scrollViews.removeValue(forKey: id)
 		shadows.removeValue(forKey: id)?.remove()
 		outlines.removeValue(forKey: id)?.removeFromSuperview()
