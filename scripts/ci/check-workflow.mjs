@@ -532,26 +532,33 @@ if (isCiSuite && !jobNames.includes(PLAYWRIGHT_JOB)) {
 				fail(`Step \`${step.name ?? step.id ?? 'unnamed'}\` in \`${name}\` keys \`${cachePath}\` without the runner image; WebKit and its system packages differ per Ubuntu release.`);
 		}
 	}
-	// The lanes job names the image for every job's cache key, so that image has to be the one each job runs on.
+	// A job reading the image from `lanes` keys its cache on lanes' runner, so it has to run where lanes runs; a lane's
+	// own probe names the image of the runner it is on.
 	const lanesRunner = jobs[LANES_JOB]?.['runs-on'];
 	if (lanesRunner === 'ubuntu-latest')
 		fail(`Job \`${LANES_JOB}\` runs on \`ubuntu-latest\`, which moves between Ubuntu releases mid-rollout; pin the release.`);
 	for (const name of jobNames) {
-		if (IMAGE_KEYS.some((image) => jobText(name).includes(image)) && jobs[name]?.['runs-on'] !== lanesRunner)
+		if (jobText(name).includes(IMAGE_KEYS[1]) && jobs[name]?.['runs-on'] !== lanesRunner)
 			fail(`Job \`${name}\` keys a cache on \`${LANES_JOB}\`'s runner image but runs on \`${jobs[name]?.['runs-on']}\`, not \`${lanesRunner}\`.`);
 	}
 	// A self-hosted runner is reachable only from a merge_group run; the runner's own job-started hook refuses the rest.
 	const HOSTED_RUNNER = /^(ubuntu|macos|windows)-[0-9a-z.-]+$/;
 	const QUEUE_RUNNER =
-		/^\$\{\{ github\.event_name == 'merge_group' && (?:contains\(format\(' \{0\} ', vars\.MERGE_QUEUE_RUNNER_JOBS\), ' ([a-z0-9-]+) '\) && )?vars\.MERGE_QUEUE_RUNNER \|\| '(ubuntu-[0-9.]+)' \}\}$/;
+		/^\$\{\{ github\.event_name == 'merge_group' && (?:(?:contains\(format\(' \{0\} ', vars\.MERGE_QUEUE_RUNNER_JOBS\), ' ([a-z0-9-]+) '\) && )?vars\.MERGE_QUEUE_RUNNER|\(contains\(format\(' \{0\} ', vars\.MERGE_QUEUE_RUNNER_JOBS\), ' ([a-z0-9-]+) '\) && vars\.MERGE_QUEUE_RUNNER \|\| vars\.MERGE_QUEUE_LINUX_RUNNER\)|vars\.MERGE_QUEUE_LINUX_RUNNER) \|\| '(ubuntu-[0-9.]+)' \}\}$/;
 	for (const name of jobNames) {
 		const runsOn = jobs[name]?.['runs-on'];
 		if (typeof runsOn === 'string' && HOSTED_RUNNER.test(runsOn)) continue;
 		const queue = typeof runsOn === 'string' ? QUEUE_RUNNER.exec(runsOn) : null;
+		const listedAs = queue?.[1] ?? queue?.[2];
 		if (!queue)
-			fail(`Job \`${name}\` runs on \`${JSON.stringify(runsOn)}\`; use a GitHub-hosted image, or the merge_group-only MERGE_QUEUE_RUNNER expression with a hosted fallback.`);
-		else if (queue[1] !== undefined && queue[1] !== name)
-			fail(`Job \`${name}\` routes by MERGE_QUEUE_RUNNER_JOBS under the name \`${queue[1]}\`; use its own job name.`);
+			fail(`Job \`${name}\` runs on \`${JSON.stringify(runsOn)}\`; use a GitHub-hosted image, or a merge_group-only MERGE_QUEUE_RUNNER or MERGE_QUEUE_LINUX_RUNNER expression with a hosted fallback.`);
+		else if (listedAs !== undefined && listedAs !== name)
+			fail(`Job \`${name}\` routes by MERGE_QUEUE_RUNNER_JOBS under the name \`${listedAs}\`; use its own job name.`);
+		// A self-hosted job user has no sudo and its system packages are installed once by the runner's owner.
+		for (const step of queue ? stepsOf(name) : []) {
+			if (/\bsudo\b|playwright install-deps/.test(String(step.run ?? '')) && !String(step.if ?? '').includes("runner.environment == 'github-hosted'"))
+				fail(`Step \`${step.name ?? 'unnamed'}\` in \`${name}\` needs root, but \`${name}\` can run on a self-hosted runner; gate it on \`runner.environment == 'github-hosted'\`.`);
+		}
 	}
 	const launchers = nodeTestsLaunchingBrowsers();
 	if (launchers.length > 0 && jobNames.includes('unit')) {
