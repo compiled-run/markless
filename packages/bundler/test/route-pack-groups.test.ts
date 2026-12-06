@@ -1719,3 +1719,80 @@ test('code a landing reaches only lazily stays out of every startup pack when on
 			expect(isStartupPack(groups.get(id)!), `${id} with resume ${resume}`).toBe(false);
 	}
 });
+
+// A pack's style modules become one stylesheet every route loading the pack links.
+test('style modules share a pack only when every route reaching them imports them back to back', () => {
+	const sheet = { dependencies: [], stylesheet: true, size: 40 };
+	const groups = planRoutePackGroups({
+		modules: new Map([
+			['/app/routes/x', { dependencies: ['/s/head.css', '/s/own-x.css', '/s/tail.css', '/lib/util'], source: '/app/routes/x' }],
+			['/app/routes/y', { dependencies: ['/s/head.css', '/s/tail.css', '/s/pair-1.css', '/s/pair-2.css', '/lib/util'], source: '/app/routes/y' }],
+			['/app/routes/z', { dependencies: ['/lib/util', '/s/pair-1.css', '/s/pair-2.css'], source: '/app/routes/z' }],
+			['/lib/util', { dependencies: [], source: '/lib/util', size: 40 }],
+			['/s/head.css', sheet],
+			['/s/own-x.css', sheet],
+			['/s/tail.css', sheet],
+			['/s/pair-1.css', sheet],
+			['/s/pair-2.css', sheet],
+		]),
+		routes: new Map([
+			['x', ['/app/routes/x']],
+			['y', ['/app/routes/y']],
+			['z', ['/app/routes/z']],
+		]),
+		pagesLoadOneRoute: true,
+	});
+	const pack = (id: string) => groups.get(id)!;
+	const sheets = ['/s/head.css', '/s/own-x.css', '/s/tail.css', '/s/pair-1.css', '/s/pair-2.css'];
+	for (const id of sheets) expect(pack(id), id).not.toBe(pack('/lib/util'));
+	// Route x puts its own sheet between head and tail, so the two y also imports stay apart.
+	expect(new Set(['/s/head.css', '/s/own-x.css', '/s/tail.css'].map(pack)).size).toBe(3);
+	expect(pack('/s/pair-1.css')).toBe(pack('/s/pair-2.css'));
+	expect(pack('/s/pair-1.css')).not.toBe(pack('/s/tail.css'));
+	// The one run only route x reaches rides its route pack instead of a file of its own.
+	expect(pack('/s/own-x.css')).toBe(pack('/app/routes/x'));
+});
+
+test('an entry-rooted build leaves style modules where it packs code, since a page may load all its roots', () => {
+	const modules = (stylesheet: boolean) =>
+		new Map([
+			['/app/one', { dependencies: ['/s/a.css', '/s/b.css'], source: '/app/one' }],
+			['/app/two', { dependencies: ['/s/b.css', '/s/a.css'], source: '/app/two' }],
+			['/s/a.css', { dependencies: [], stylesheet, size: 40 }],
+			['/s/b.css', { dependencies: [], stylesheet, size: 40 }],
+		]);
+	const routes = new Map([
+		['one', ['/app/one']],
+		['two', ['/app/two']],
+	]);
+	expect(planRoutePackGroups({ modules: modules(true), routes })).toEqual(
+		planRoutePackGroups({ modules: modules(false), routes }),
+	);
+});
+
+// A page's symbol table reaches its components in render order; its source imports them in another.
+test('style modules follow the order a source imports them, not the order the graph reaches them', () => {
+	const sheet = { dependencies: [], stylesheet: true, size: 40 };
+	const modules = new Map([
+		['/app/home?symbols', { dependencies: ['/c/one', '/c/two'], source: '/app/home' }],
+		['/app/menu?symbols', { dependencies: ['/c/two', '/c/one'], source: '/app/menu' }],
+		['/c/one', { dependencies: ['/c/one.css'], source: '/c/one' }],
+		['/c/two', { dependencies: ['/c/two.css'], source: '/c/two' }],
+		['/c/one.css', sheet],
+		['/c/two.css', sheet],
+	]);
+	const routes = new Map([
+		['home', ['/app/home?symbols']],
+		['menu', ['/app/menu?symbols']],
+	]);
+	const graphOrder = planRoutePackGroups({ modules, routes, pagesLoadOneRoute: true });
+	expect(graphOrder.get('/c/one.css')).not.toBe(graphOrder.get('/c/two.css'));
+	const sourceOrder = planRoutePackGroups({
+		modules,
+		routes,
+		pagesLoadOneRoute: true,
+		styleOrder: (source) =>
+			source === '/app/home' || source === '/app/menu' ? ['/c/one.css', '/c/two.css'] : undefined,
+	});
+	expect(sourceOrder.get('/c/one.css')).toBe(sourceOrder.get('/c/two.css'));
+});

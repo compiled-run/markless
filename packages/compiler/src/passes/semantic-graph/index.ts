@@ -21,6 +21,7 @@ import {
 	propagateAsyncComputedCapability,
 } from './collect-async.ts';
 import {
+	collectImportOrder,
 	collectImports,
 	collectModuleImports,
 	collectUiImportShapeDiagnostics,
@@ -137,6 +138,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	);
 	const apiSources = frameworkApiSources(input.additionalFrameworkApiSources);
 	graph.moduleImports.push(...collectModuleImports(statements, apiSources));
+	graph.importOrder = collectImportOrder(statements);
 	const frameworkApiImports = collectImports(statements, apiSources);
 	const state = createWalkState({
 		filename: input.filename,

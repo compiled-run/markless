@@ -589,6 +589,8 @@ export function interactionClosuresAsset(input: {
 	readonly moduleHashes?: ReadonlyMap<string, string>;
 	// Per emitted stylesheet whose every style module the planner places: the routes that reach one of them.
 	readonly stylesheetRoutes?: ReadonlyMap<string, readonly string[]>;
+	// Per route linking several planned stylesheets: those stylesheets in the order its imports apply them.
+	readonly stylesheetOrder?: ReadonlyMap<string, readonly string[]>;
 }): string {
 	// A reveal consumer's module leaves first use only when the planner moved it to a closed-arm pack.
 	const tierOf = (kind: InteractionConsumerKind, id: string) =>
@@ -692,6 +694,13 @@ export function interactionClosuresAsset(input: {
 						[...input.stylesheetRoutes]
 							.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 							.map(([file, routes]) => [file, [...routes].sort()]),
+					),
+				}
+			: {}),
+		...(input.stylesheetOrder?.size
+			? {
+					stylesheetOrder: Object.fromEntries(
+						[...input.stylesheetOrder].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
 					),
 				}
 			: {}),

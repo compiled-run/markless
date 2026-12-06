@@ -204,6 +204,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			runtimeDemandSources: MarklessRolldownPluginApi['runtimeDemandSources'];
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
+			styleOrder: MarklessRolldownPluginApi['styleOrder'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 		};
 	};
@@ -217,6 +218,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				(files, roots, importers) =>
 					basePlugin.api.unreachableChildren(files, roots, importers),
 				isCSSRequest,
+				(source) => basePlugin.api.styleOrder(source),
 			)
 		: undefined;
 	const packOwnership = packingPlugins?.[0]?.api;

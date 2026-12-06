@@ -65,6 +65,7 @@ export type MutableSemanticGraphArtifact = {
 	componentPropBindings: SemanticComponentPropDeclaration[];
 	componentEdges: SemanticComponentEdge[];
 	moduleImports: SemanticModuleImport[];
+	importOrder?: string[];
 	deviceObjects?: ReadonlyArray<import('../../artifacts.ts').SemanticDeviceObject>;
 	webDeviceEdits?: ReadonlyArray<{
 		readonly start: number;

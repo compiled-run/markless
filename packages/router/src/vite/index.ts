@@ -36,6 +36,7 @@ import {
 	isSymbolOnlySourceRequest,
 	plannedLandingFiles,
 	plannedRevealFiles,
+	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
 	resolverVirtualModuleSourceFile,
 	warmEvaluatedImports,
@@ -1749,6 +1750,7 @@ function routeModulePreloadsFromBundle(input: {
 	const plannedLanding = plannedLandingFiles(input.bundle);
 	const plannedReveal = plannedRevealFiles(input.bundle);
 	const stylesheetRoutes = plannedStylesheetRoutes(input.bundle);
+	const stylesheetOrder = plannedStylesheetOrder(input.bundle);
 	const deferredFileNames = new Set(deferredChunks.map((chunk) => chunk.fileName));
 	const resumeRuntimeFileNames = new Set<string>();
 	for (const entry of [input.resumeChunk, input.prerenderWakeChunk])
@@ -1973,6 +1975,7 @@ function routeModulePreloadsFromBundle(input: {
 			chunksByFileName,
 			input.base,
 			(stylesheet) => stylesheetRoutes.get(stylesheet)?.has(routeFile) ?? true,
+			stylesheetOrder.get(routeFile),
 		);
 	}
 	return { navigation, ssr, styles, ...(Object.keys(idle).length ? { idle } : {}) };
@@ -1989,6 +1992,8 @@ function routeStylesheetsForChunks(
 	chunksByFileName: ReadonlyMap<string, OutputChunkLike>,
 	base: string,
 	rendered: (stylesheet: string) => boolean = () => true,
+	// The planner's order for this route's planned stylesheets; the rest keep discovery order ahead of them.
+	plannedOrder: readonly string[] = [],
 ): readonly string[] {
 	const styles = new Set<string>();
 	const visited = new Set<string>();
@@ -2010,7 +2015,12 @@ function routeStylesheetsForChunks(
 	// Route-owned chunks the preload closure skips (the symbols-only chunk)
 	// still carry the route's scoped styles.
 	for (const chunk of routeFileChunks) visit(chunk);
-	return [...styles];
+	const planned = plannedOrder.map((stylesheet) => joinURL(base, stylesheet));
+	const ranked = new Set(planned);
+	return [
+		...[...styles].filter((href) => !ranked.has(href)),
+		...planned.filter((href) => styles.has(href)),
+	];
 }
 
 // Maps each authored source file to the chunks holding its compiled symbol

@@ -2221,6 +2221,8 @@ export type SemanticGraphArtifact = {
 	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	readonly moduleImports: ReadonlyArray<SemanticModuleImport>;
+	/** The request of each import declaration but `import type`, side-effect imports (stylesheets) included, in source order. */
+	readonly importOrder?: ReadonlyArray<string>;
 	/** Web builds only: device calls removed from handler code and target constants written in place, by source span. */
 	/** The device objects components make; collected when the build passes `deviceTargetFacts`. */
 	readonly deviceObjects?: ReadonlyArray<SemanticDeviceObject>;

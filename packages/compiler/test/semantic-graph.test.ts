@@ -6,6 +6,21 @@ import {
 	planPayloadArena,
 } from '../src/index.ts';
 
+test('records each import declaration in source order, stylesheets included and type-only ones left out', async () => {
+	const graph = await buildSemanticGraph({
+		filename: 'src/Page.tsrx',
+		source: [
+			"import './first.css';",
+			"import type { Shape } from './shape';",
+			"import Card from './card.tsrx';",
+			"import './last.css';",
+			"import Card2 from './card.tsrx';",
+			'export default function Page() @{ <Card /> }',
+		].join('\n'),
+	});
+	expect(graph.importOrder).toEqual(['./first.css', './card.tsrx', './last.css']);
+});
+
 const source = `
 import { state, computed, element } from '@markless/core';
 import { makeChart } from './chart';
