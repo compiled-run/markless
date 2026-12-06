@@ -266,6 +266,7 @@ function linkedBranchEscalationSymbols(
 						source: linkedRenderDataBranchSymbolSource({
 							branchSiteId: candidate.branchSiteId,
 							rootsWidgets: candidate.rootsWidgets === true,
+							emptyArms: candidate.emptyArms ?? [],
 							exportName,
 							renderDataId: input.renderDataId,
 							resolverId: input.resolverId,
@@ -318,6 +319,7 @@ const branchWidgetFiling = [
 function linkedRenderDataBranchSymbolSource(input: {
 	readonly branchSiteId: string;
 	readonly rootsWidgets: boolean;
+	readonly emptyArms: ReadonlyArray<number>;
 	readonly exportName: string;
 	readonly renderDataId: string;
 	readonly resolverId: string;
@@ -329,6 +331,11 @@ function linkedRenderDataBranchSymbolSource(input: {
 			? ["import { marklessGraphWidgetRegistry, marklessInstancePath, marklessNoteWidgetRoot } from '@markless/web/fns/instance-scope';"]
 			: []),
 		`export async function ${input.exportName}(context) {`,
+		...(input.emptyArms.length > 0
+			? [
+					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,
+				]
+			: []),
 		`\tconst rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
