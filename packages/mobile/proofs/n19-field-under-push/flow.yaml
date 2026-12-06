@@ -1,0 +1,54 @@
+appId: ${APP_ID}
+name: n19-field-under-push
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Home page
+- assertVisible: Focused 0
+- assertVisible: Left 0
+- assertVisible: Home
+- tapOn: Site name
+- eraseText
+- inputText: North yard
+- assertVisible: North yard
+- assertVisible: Focused 1
+- assertVisible: Left 0
+- assertVisible: North yard
+- tapOn: Site name
+- pressKey: Enter
+- assertVisible: Next
+- assertVisible: Next page
+- assertNotVisible: Home page
+- assertVisible: Next
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: BackButton
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- assertVisible: Home page
+- assertNotVisible: Next page
+- assertVisible: Home
+- assertVisible: Home page
+- assertVisible: Focused 1
+- assertNotVisible: Next page
+- assertVisible: Home
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: Left 1
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: Left 0

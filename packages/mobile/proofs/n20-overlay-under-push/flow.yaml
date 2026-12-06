@@ -1,0 +1,61 @@
+appId: ${APP_ID}
+name: n20-overlay-under-push
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Home page
+- assertVisible: Open guide
+- assertVisible: Home
+- tapOn: Open guide
+- assertVisible: Guide
+- assertVisible: Guide page
+- assertVisible: Steps
+- assertVisible: Last nothing yet
+- assertNotVisible: Step one
+- assertVisible: Guide
+- tapOn: Steps
+- assertVisible: Step one
+- assertVisible: Step one
+- assertVisible: Open help page
+- tapOn: Open help page
+- assertNotVisible: Step one
+- assertVisible: Help
+- assertVisible: Help page
+- assertNotVisible: Step one
+- assertNotVisible: Guide page
+- assertVisible: Help
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: BackButton
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- assertVisible: Guide page
+- assertVisible: Step one
+- assertNotVisible: Help page
+- assertVisible: Guide
+- assertVisible: Guide page
+- assertVisible: Step one
+- assertVisible: Last nothing yet
+- assertNotVisible: Help page
+- assertVisible: Guide
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+      - assertNotVisible: Step one
+      - assertVisible: Guide page
+      - assertVisible: Last escape
+      - assertNotVisible: Step one
+      - assertNotVisible: Home page
+      - assertVisible: Guide

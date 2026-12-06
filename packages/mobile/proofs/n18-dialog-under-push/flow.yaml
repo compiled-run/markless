@@ -1,0 +1,55 @@
+appId: ${APP_ID}
+name: n18-dialog-under-push
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Home page
+- assertVisible: Pick a site
+- assertNotVisible: Sites nearby
+- assertVisible: Home
+- tapOn: Pick a site
+- assertVisible: Sites nearby
+- assertVisible: Sites nearby
+- assertVisible: Open site page
+- tapOn: Open site page
+- assertNotVisible: Sites nearby
+- assertNotVisible: Open site page
+- assertVisible: Site
+- assertVisible: Site page
+- assertNotVisible: Sites nearby
+- assertNotVisible: Open site page
+- assertNotVisible: Home page
+- assertVisible: Site
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: BackButton
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- assertVisible: Sites nearby
+- assertVisible: Open site page
+- assertNotVisible: Site page
+- assertVisible: Home
+- assertVisible: Sites nearby
+- assertVisible: Open site page
+- assertNotVisible: Site page
+- assertVisible: Home
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+      - assertNotVisible: Sites nearby
+      - assertVisible: Home page
+      - assertVisible: Pick a site
+      - assertNotVisible: Sites nearby
+      - assertVisible: Home

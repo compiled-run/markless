@@ -196,8 +196,12 @@ function mirror(
 	const sheetOpen = new Map<string, boolean>();
 	// Each option's selectedness as the journal reported it; an option a new row adds starts unselected.
 	const selected = new Map<string, boolean>();
+	// A closed <dialog> shows nothing (the UA's dialog:not([open]) rule); the journal opens and closes it.
+	const openDialogs = new Map<string, boolean>();
 	const mount = (next: NativeRuntime) => {
 		runtime = next;
+		openDialogs.clear();
+		for (const [node, open] of runtime.dialogs()) openDialogs.set(node, open);
 		texts.clear();
 		attributes.clear();
 		chosen.clear();
@@ -254,6 +258,7 @@ function mirror(
 		const node = nodeOf.get(baseOf(id));
 		if (!node) return false;
 		if (node.kind === 'element') {
+			if (openDialogs.get(id) === false) return true;
 			// An option shows only in its select's list, which is closed between steps.
 			if (node.element === 'option') return true;
 			const bound = attributes.get(`${id}\0hidden`);
@@ -318,6 +323,7 @@ function mirror(
 	const apply = (entry: NativeJournalEntry, index: number) => {
 		if (entry.op === 'text') texts.set(entry.node, entry.value);
 		else if (entry.op === 'sheet') sheetOpen.set(entry.node, entry.open);
+		else if (entry.op === 'dialog') openDialogs.set(entry.node, entry.open);
 		else if (entry.op === 'title') title = entry.value;
 		else if (entry.op === 'attribute')
 			attributes.set(`${entry.node}\0${entry.name}`, entry.value);
@@ -551,6 +557,16 @@ function walkApp(
 				);
 			for (const entry of appRuntime.dispatch({ event: 'choose', host: choice.option }))
 				top.apply(entry, index);
+		} else if (action && 'escape' in action) {
+			const top = stack.at(-1)!;
+			// A modal dialog takes Escape as its cancel, as both hosts send it; otherwise the top overlay is dismissed.
+			const dialog = top.runtime.dialogs().findLast(([, open]) => open)?.[0];
+			const overlay = top.runtime.overlays().at(-1)?.[0];
+			if (!dialog && !overlay) throw new Error(`step ${index}: no dialog or overlay is open to escape`);
+			const journal = dialog
+				? appRuntime.dispatch({ event: 'cancel', host: dialog })
+				: appRuntime.dispatch({ event: 'dismiss', host: overlay!, reason: 'escape' });
+			for (const entry of journal) top.apply(entry, index);
 		} else if (action) {
 			const top = stack.at(-1)!;
 			const reading = top.elementReading(
@@ -560,13 +576,17 @@ function walkApp(
 						? action.type.field
 						: 'clear' in action
 							? action.clear
-							: '',
+							: 'submit' in action
+								? action.submit
+								: '',
 			);
 			const host =
-				reading && ('type' in action || 'clear' in action) ? (top.labelled(reading) ?? reading) : reading;
+				reading && ('type' in action || 'clear' in action || 'submit' in action)
+					? (top.labelled(reading) ?? reading)
+					: reading;
 			if (!host) throw new Error(`step ${index}: nothing on the top screen to act on`);
 			// A field takes the keyboard when typed into, and gives it up when anything else is tapped: its focus and blur run.
-			const handles = (node: string, event: 'focus' | 'blur' | 'activate') =>
+			const handles = (node: string, event: 'focus' | 'blur' | 'activate' | 'keyup') =>
 				pageOf(appRuntime.screens().at(-1)!.route).events.some(
 					(candidate) => candidate.host === node.split('@')[0] && candidate.event === event,
 				);
@@ -597,7 +617,9 @@ function walkApp(
 								host,
 								value: top.typed(host, 'type' in action ? action.type.text : ''),
 							})
-						: [];
+						: 'submit' in action && handles(host, 'keyup')
+							? appRuntime.dispatch({ event: 'keyup', host, key: 'Enter' })
+							: [];
 			// What a journal shows goes to the top screen; a navigation opens the next one, as the hosts push it.
 			const show = (entries: ReadonlyArray<NativeJournalEntry>) => {
 				const answered: NativeAction[] = [];
