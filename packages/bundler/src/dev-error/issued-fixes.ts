@@ -1,5 +1,4 @@
-// The dev server's record of the fixes it offered; the transform imports it, so it never touches the disk.
-import { createHash, randomUUID } from 'node:crypto';
+// The dev server's record of offered fixes; the docs bundle the transform for the browser, so no Node imports.
 import type { SourceEdit } from './compile-payload.ts';
 
 export const MARKLESS_DEV_FIX_APPLY_EVENT = 'markless:dev-fix-apply';
@@ -7,7 +6,7 @@ export const MARKLESS_DEV_FIX_RESULT_EVENT = 'markless:dev-fix-result';
 
 export type IssuedFix = {
 	readonly filename: string;
-	readonly sourceHash: string;
+	readonly source: string;
 	readonly edits: ReadonlyArray<SourceEdit>;
 };
 
@@ -15,18 +14,14 @@ export type IssuedFix = {
 const MOST_ISSUED = 200;
 const issued = new Map<string, IssuedFix>();
 
-export function contentHash(source: string): string {
-	return createHash('sha256').update(source).digest('hex');
-}
-
 /** Records edits the compiler produced against `source`, returning the id the browser may send back. */
 export function issueFix(
 	filename: string,
 	source: string,
 	edits: ReadonlyArray<SourceEdit>,
 ): string {
-	const id = randomUUID();
-	issued.set(id, { filename, sourceHash: contentHash(source), edits });
+	const id = globalThis.crypto.randomUUID();
+	issued.set(id, { filename, source, edits });
 	for (const oldest of issued.keys()) {
 		if (issued.size <= MOST_ISSUED) break;
 		issued.delete(oldest);

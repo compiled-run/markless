@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative } from 'pathe';
 import type { ResolvedServerOptions } from 'vite';
-import { contentHash, forgetIssuedFix, issuedFix } from './issued-fixes.ts';
+import { forgetIssuedFix, issuedFix } from './issued-fixes.ts';
 
 type ApplyGuardConfig = {
 	readonly legacy?: { readonly skipWebSocketTokenCheck?: boolean };
@@ -46,7 +46,7 @@ export async function applyIssuedFix(id: unknown, root: string): Promise<ApplyRe
 	} catch {
 		return { ok: false, reason: `${path} could not be read.` };
 	}
-	if (contentHash(source) !== fix.sourceHash)
+	if (source !== fix.source)
 		return {
 			ok: false,
 			reason: `${path} changed since this error was found, so the fix was not applied. Save again to get a fresh suggestion.`,
