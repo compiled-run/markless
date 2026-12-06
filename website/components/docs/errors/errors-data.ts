@@ -13047,7 +13047,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 	},
 	{
 		code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',
-		title: '',
+		title: 'A nested list read from an expression needs Vite’s app builder',
 		area: 'lists',
 		packageName: '@markless/bundler',
 		stage: 'build',
