@@ -1743,12 +1743,11 @@ test('style modules share a pack only when every route reaching them imports the
 		pagesLoadOneRoute: true,
 	});
 	const pack = (id: string) => groups.get(id)!;
-	const sheets = ['/s/head.css', '/s/own-x.css', '/s/tail.css', '/s/pair-1.css', '/s/pair-2.css'];
-	for (const id of sheets) expect(pack(id), id).not.toBe(pack('/lib/util'));
 	// Route x puts its own sheet between head and tail, so the two y also imports stay apart.
-	expect(new Set(['/s/head.css', '/s/own-x.css', '/s/tail.css'].map(pack)).size).toBe(3);
+	expect(
+		new Set(['/s/head.css', '/s/own-x.css', '/s/tail.css', '/s/pair-1.css'].map(pack)).size,
+	).toBe(4);
 	expect(pack('/s/pair-1.css')).toBe(pack('/s/pair-2.css'));
-	expect(pack('/s/pair-1.css')).not.toBe(pack('/s/tail.css'));
 	// The one run only route x reaches rides its route pack instead of a file of its own.
 	expect(pack('/s/own-x.css')).toBe(pack('/app/routes/x'));
 });

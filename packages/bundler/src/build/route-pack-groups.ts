@@ -499,24 +499,27 @@ function packStyleModulesInImportRuns(
 			run.push(after);
 		runs.push(run);
 	}
-	// A pack of style modules alone still ships a JS file (Rolldown's init export), so a run rides the startup pack
-	// serving exactly its routes when it is the only run those routes share.
+	// A page links a sheet only when it reaches one of the sheet's style modules, so a pack may host any one run.
+	// A pack of style modules alone still ships a JS file (Rolldown's init export), so a run first takes the pack
+	// serving exactly its routes, then the pack it was planned into, and only then a pack of its own.
 	const packed = new Set(groups.values());
 	const packFor = new Map<string, string>();
 	for (const route of input.routes.keys())
 		if (packed.has(`route:${route}`)) packFor.set(route, `route:${route}`);
 	for (const [pack, routes] of input.routeSets ?? [])
 		if (packed.has(pack)) packFor.set(routeKey(new Set(routes)), pack);
-	const runsPerKey = new Map<string, number>();
+	const hosts = new Map<string[], string>();
+	const hosting = new Set<string>();
+	const host = (run: string[], pack: string | undefined) => {
+		if (!pack || hosting.has(pack) || hosts.has(run)) return;
+		hosts.set(run, pack);
+		hosting.add(pack);
+	};
+	for (const run of runs) host(run, packFor.get(routeKey(owners.get(run[0]!)!)));
+	for (const run of runs) host(run, groups.get(run[0]!));
 	for (const run of runs) {
-		const key = routeKey(owners.get(run[0]!)!);
-		runsPerKey.set(key, (runsPerKey.get(key) ?? 0) + 1);
-	}
-	for (const run of runs) {
-		const key = routeKey(owners.get(run[0]!)!);
 		const name =
-			(runsPerKey.get(key) === 1 && packFor.get(key)) ||
-			`${STYLE_PACK_PREFIX}${routeSetId(run.join(ROUTE_KEY_SEPARATOR))}`;
+			hosts.get(run) ?? `${STYLE_PACK_PREFIX}${routeSetId(run.join(ROUTE_KEY_SEPARATOR))}`;
 		for (const member of run) groups.set(member, name);
 	}
 	return groups;
