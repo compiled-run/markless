@@ -14,8 +14,8 @@ import {
 	evaluatePrerenderClosure,
 	renderPrerenderDataSurface,
 	renderPrerenderBoundary,
-	renderPrerenderBranch,
 } from '../src/prerender/evaluator.ts';
+import { renderPrerenderBranch } from '../src/prerender/branch-render.ts';
 import { attachPrerenderStagedGraphRegistration } from '../src/prerender/staged-graph.ts';
 import {
 	assemblePrerenderContainer,

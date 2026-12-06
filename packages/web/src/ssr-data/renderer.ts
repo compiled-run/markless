@@ -267,9 +267,9 @@ export type RenderSsrDataInput = {
 		readonly key?: unknown;
 		readonly hostSegment?: string;
 	};
-	// The branch whose arm this render is bringing into the DOM: everything
-	// inside it is a new instance, so its own state starts from its declaration.
-	readonly freshBranchSiteId?: string;
+	// Whether this render brings a branch's arm into the DOM: everything inside
+	// it is a new instance, so its own state starts from its declaration.
+	readonly freshBranch?: (branchSiteId: string, arm: number) => boolean;
 	// What the component that placed this one seeded: it travels the composed
 	// edge as well as the projection, because a part may sit behind either.
 	readonly sharedSeeds?: ReadonlyMap<string, unknown>;
@@ -832,7 +832,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									index: context.repeatIndex,
 									key: context.repeatKey,
 									...(context.freshInstances ||
-									slot.branchSiteId === input.freshBranchSiteId
+									input.freshBranch?.(slot.branchSiteId, arm)
 										? { freshInstances: true as const }
 										: {}),
 								})

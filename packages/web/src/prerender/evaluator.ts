@@ -40,7 +40,6 @@ import {
 	marklessRowPath,
 	type MarklessScopedGraph,
 } from '../fns/instance-scope.ts';
-import { prerenderBranchArm } from './branch-arm.ts';
 import { branchOwnerPlacement, type BranchOwnerPlacement, type OwnerPlacementStep } from './owner-placement.ts';
 import type { OwnerRootedRender } from './owner-rooted.ts';
 import { registerPrerenderStagedComputeds } from './staged-graph.ts';
@@ -404,7 +403,7 @@ function unplacedOwnerError(pageId: string): Error {
 }
 
 // Where the render root stands on the page: the page id of what it renders, less its own id.
-function pagePrefix(pageId: string | undefined, localId: string): string {
+export function pagePrefix(pageId: string | undefined, localId: string): string {
 	return pageId?.endsWith(localId) ? pageId.slice(0, pageId.length - localId.length) : '';
 }
 
@@ -435,191 +434,55 @@ function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string):
 	return depth;
 }
 
+/** A page render made for a flipped branch, from which `branch-render.ts` cuts each branch's arm. */
+export type BranchOwnerRender = {
+	readonly output: SsrRenderOutput;
+	readonly owner?: BranchOwnerPlacement;
+	readonly drawnAt: string;
+	readonly siteId: string;
+	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+};
+
 /**
- * Re-render the page and hand back one branch's markup with arm-relative
- * records. The graph the flip already wrote decides the arm, so the render
- * takes the new arm and RUNS the component it holds under that component's own
- * instance identity — the identity a parent rebuilding markup could never
- * spell. `commitArm` registers what comes back against the fresh DOM.
+ * Re-render the page for a branch flip. The graph the flip already wrote
+ * decides the arm, so the render takes the new arm and RUNS the component it
+ * holds under that component's own instance identity — the identity a parent
+ * rebuilding markup could never spell. `freshBranch` names the arms it brings in.
  */
-export async function renderPrerenderBranch(
+export async function renderBranchOwner(
 	page: SsrRenderable | PrerenderDataSurface,
 	branchSiteId: string,
 	graph: RuntimeGraph,
-	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
-	pageBranchId?: string,
-	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
-): Promise<{
-	readonly html: string;
-	readonly armRecords: ResumeArmRecordSet;
-	readonly computed: ProtocolStatePayload['computed'];
-	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
-	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
-	// Bound symbol ids are spelled from the module root, which stands here on the page.
-	readonly moduleRootPath?: string;
-}> {
-	let output: SsrRenderOutput;
-	let owner: BranchOwnerPlacement | undefined;
-	const freshCellIds = new Set<string>();
-	const drawnAt = isPrerenderDataSurface(page) ? pagePrefix(pageBranchId, branchSiteId) : '';
+	propsOrLoadSymbol: unknown | PrerenderLoadSymbol,
+	pageBranchId: string | undefined,
+	shownAsyncArm: ((boundaryId: string) => ShownAsyncArm | undefined) | undefined,
+	freshBranch: (branchSiteId: string, arm: number) => boolean,
+): Promise<BranchOwnerRender> {
 	// A whole-page render spells every id from the page root, as the boundary render reads it.
-	const siteId = isPrerenderDataSurface(page) ? branchSiteId : (pageBranchId ?? branchSiteId);
-	if (isPrerenderDataSurface(page)) {
-		if (!isPrerenderLoadSymbol(propsOrLoadSymbol)) {
-			throw new TypeError('Prerender render data requires a symbol loader.');
-		}
-		const ownerName = branchOwnerName(page, branchSiteId);
-		owner = branchOwnerPlacement(page, ownerName, graph);
-		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
-		output = await evaluatePrerenderDataSurface(
-			page,
-			propsOrLoadSymbol,
-			graph,
-			true,
-			servedPageProps(graph, page, ownerName),
-			{ branchSiteId, cellIds: freshCellIds, drawnAt, ...(owner && { owner }), shownAsyncArm },
-		);
-	} else {
-		output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
-	}
-	const records = await prepareSsrResumeRecords(output);
-	const inArm = armBranchRange(output, records.view, siteId, drawnAt);
-	// The widgets this render rooted, which a flip whose arm can root one files before its records register.
-	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), sharedDefinitions: records.state.sharedDefinitions };
-	if (inArm)
+	if (!isPrerenderDataSurface(page))
 		return {
-			...inArm,
-			computed: records.state.computed,
-			cells: freshArmCells(output, freshCellIds),
-			...placed,
+			output: await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } }),
+			drawnAt: '',
+			siteId: pageBranchId ?? branchSiteId,
+			cells: [],
 		};
-	const arm = prerenderBranchArm({
-		structure: output.structure,
-		branchSiteId: drawnAt + siteId,
-		// The structure's element ranges count the render's own elements; the
-		// prepared view has already shifted for the container root, so the range
-		// has to be read off the render's own locators.
-		view: { ...records.view, locators: output.view?.locators ?? [] } as never,
-	});
-	// An escalating branch is armized while its own view is composed, so its
-	// records already left the flat streams as one arm-relative set.
-	const served = (
-		output.view?.branches as
-			| ReadonlyArray<{ readonly id: string; readonly servedArmRecords?: ResumeArmRecordSet }>
-			| undefined
-	)?.find((branch) => branch.id === siteId)?.servedArmRecords;
-	const range = records.view.branches?.find((candidate) => candidate.id === siteId);
-	const nested = range ? boundariesInside(records.view, range) : [];
-	const flips = range ? branchesInside(records.view, range) : [];
-	const armRecords = served ?? arm.armRecords;
-	return {
-		...arm,
-		armRecords: {
-			...armRecords,
-			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
-			...(nested.length > 0 && { asyncBoundaries: nested }),
-		},
-		computed: records.state.computed,
-		cells: freshArmCells(output, freshCellIds),
-		...placed,
-	};
-}
-
-type StructureAnchor = SsrDataStructure['anchors'][number];
-
-// A branch inside a @try arm: its records left the flat streams with that arm's, arm-relative to the @try.
-function armBranchRange(
-	output: SsrRenderOutput,
-	view: Awaited<ReturnType<typeof prepareSsrResumeRecords>>['view'],
-	branchSiteId: string,
-	drawnAt: string,
-): { readonly html: string; readonly armRecords: ResumeArmRecordSet } | undefined {
-	const anchors = (output.structure as SsrDataStructure | undefined)?.anchors ?? [];
-	const range = anchors.find(
-		(candidate) => candidate.kind === 'arm-branch' && candidate.id === drawnAt + branchSiteId,
+	if (!isPrerenderLoadSymbol(propsOrLoadSymbol)) {
+		throw new TypeError('Prerender render data requires a symbol loader.');
+	}
+	const freshCellIds = new Set<string>();
+	const drawnAt = pagePrefix(pageBranchId, branchSiteId);
+	const ownerName = branchOwnerName(page, branchSiteId);
+	const owner = branchOwnerPlacement(page, ownerName, graph);
+	if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
+	const output = await evaluatePrerenderDataSurface(
+		page,
+		propsOrLoadSymbol,
+		graph,
+		true,
+		servedPageProps(graph, page, ownerName),
+		{ branchSiteId, freshBranch, cellIds: freshCellIds, drawnAt, ...(owner && { owner }), shownAsyncArm },
 	);
-	if (!range) return undefined;
-	let owner: StructureAnchor | undefined;
-	for (const candidate of anchors)
-		if (
-			candidate.kind === 'async' &&
-			candidate.startIndex < range.startIndex &&
-			candidate.endIndex >= range.endIndex &&
-			candidate.startIndex > (owner?.startIndex ?? -1)
-		)
-			owner = candidate;
-	const served = view.asyncBoundaries.find((boundary) => drawnAt + boundary.id === owner?.id)?.armRecords;
-	if (!owner || !served || Array.isArray(served))
-		throw new Error(`MARKLESS_PRERENDER_BRANCH_MISSING: ${branchSiteId}`);
-	const set = served as ResumeArmRecordSet;
-	const arm = prerenderBranchArm({
-		structure: { anchors: [{ ...range, kind: 'branch' }] },
-		branchSiteId: range.id,
-		view: {
-			...set,
-			locators: set.locators.map((locator) => ({
-				...locator,
-				index: locator.index + owner.elementStart,
-			})),
-		},
-	});
-	const nested = view.asyncBoundaries
-		.filter(
-			(boundary) =>
-				boundary.startAnchor.index >= range.startIndex &&
-				boundary.endAnchor.index < range.endIndex,
-		)
-		.map(({ armRecords: own, ...boundary }) => ({
-			...boundary,
-			...(own && !Array.isArray(own) && { armRecords: own as ResumeArmRecordSet }),
-			startAnchor: {
-				...boundary.startAnchor,
-				index: boundary.startAnchor.index - range.startIndex,
-			},
-			endAnchor: {
-				...boundary.endAnchor,
-				index: boundary.endAnchor.index - range.startIndex,
-			},
-		}));
-	// Branches the range's markup holds flip inside it, so the commit wires them again.
-	const outer = new Map(anchors.map((anchor) => [anchor.id, anchor.outer]));
-	const inRange = (id: string | undefined): boolean =>
-		id !== undefined && (outer.get(id) === range.id || inRange(outer.get(id)));
-	const branches = (set.branches ?? []).filter((branch) => inRange(drawnAt + branch.id));
-	return {
-		...arm,
-		armRecords: {
-			...arm.armRecords,
-			...(branches.length > 0 && { branches }),
-			...(nested.length > 0 && { asyncBoundaries: nested }),
-		},
-	};
-}
-
-// @if and @switch blocks inside a range, outside any @try in it (whose own records carry those);
-// their comment anchors resolve by text against the committed content.
-function branchesInside(
-	view: Awaited<ReturnType<typeof prepareSsrResumeRecords>>['view'],
-	range: {
-		readonly id: string;
-		readonly startAnchor: { readonly index: number };
-		readonly endAnchor: { readonly index: number };
-	},
-): NonNullable<ResumeArmRecordSet['branches']> {
-	type Range = {
-		readonly startAnchor: { readonly index: number };
-		readonly endAnchor: { readonly index: number };
-	};
-	const within = (inner: Range, outer: Range) =>
-		inner.startAnchor.index > outer.startAnchor.index &&
-		inner.endAnchor.index < outer.endAnchor.index;
-	const boundaries = view.asyncBoundaries.filter((boundary) => within(boundary, range));
-	return (view.branches ?? []).filter(
-		(branch) =>
-			branch.id !== range.id &&
-			within(branch, range) &&
-			!boundaries.some((boundary) => within(branch, boundary)),
-	) as unknown as NonNullable<ResumeArmRecordSet['branches']>;
+	return { output, ...(owner && { owner }), drawnAt, siteId: branchSiteId, cells: freshArmCells(output, freshCellIds) };
 }
 
 // The error each shown @catch renders, for the commit to write into its cell; it never passes through serialization.
@@ -670,6 +533,7 @@ async function evaluatePrerenderDataSurface(
 	fresh?: {
 		readonly rootName?: string | undefined;
 		readonly branchSiteId?: string;
+		readonly freshBranch?: (branchSiteId: string, arm: number) => boolean;
 		readonly owner?: BranchOwnerPlacement;
 		readonly cellIds: Set<string>;
 		readonly settling?: string;
@@ -708,7 +572,7 @@ async function evaluatePrerenderDataSurface(
 		requireHtml,
 		sharedSeeds,
 		...(fresh?.branchSiteId
-			? { freshBranchSiteId: fresh.branchSiteId, placingBranchSiteId: fresh.branchSiteId }
+			? { freshBranch: fresh.freshBranch, placingBranchSiteId: fresh.branchSiteId }
 			: {}),
 		...(fresh ? { freshCellIds: fresh.cellIds, mountedInstances: mountedNow } : {}),
 		...(fresh?.settling && { settling: fresh.settling }),
@@ -1010,9 +874,9 @@ export function evaluatePrerenderDataComponent(input: {
 	readonly freshCellIds?: Set<string>;
 	readonly mountedInstances?: Set<string>;
 	readonly settling?: string;
-	// The branch site whose arm this render brings in, forwarded to the renderer
-	// so it can mark that arm's subtree.
-	readonly freshBranchSiteId?: string;
+	// Which branch arms this render brings in, forwarded to the renderer so it
+	// can mark those arms' subtrees.
+	readonly freshBranch?: (branchSiteId: string, arm: number) => boolean;
 	// Set through the whole render when it brings in an escalated arm, whose commit feeds the props of what it places.
 	readonly placingBranchSiteId?: string;
 	// Set on a render rooted at a flip's owner its own file places.
@@ -1384,8 +1248,8 @@ export function evaluatePrerenderDataComponent(input: {
 						idPrefix: input.idPrefix,
 						projectionSegment: definition.rowHosts?.segment,
 						rowSegment: marklessRowPath,
-						...(input.freshBranchSiteId
-							? { freshBranchSiteId: input.freshBranchSiteId }
+						...(input.freshBranch
+							? { freshBranch: input.freshBranch }
 							: {}),
 						sharedSeeds: input.sharedSeeds,
 						read: (residue, context) => {
