@@ -3186,6 +3186,8 @@ export type ArmEscalationCandidate = {
 	readonly symbolId: string;
 	/** An arm content can render a widget in, which the flip files before its records register. */
 	readonly rootsWidgets?: true;
+	/** The arms with no content, which the flip shows without rendering the page. */
+	readonly emptyArms?: ReadonlyArray<number>;
 };
 
 /**

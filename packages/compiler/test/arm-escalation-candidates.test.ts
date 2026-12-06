@@ -89,6 +89,32 @@ test('a linker that names branch exports fulfills the candidate with a prerender
 	expect(escalation?.module.source).toContain('arm: context.arm');
 });
 
+test('an escalating branch shows its arm with no content without rendering the page', async () => {
+	const compiled = await compilePage(OWN_STATE_CHILD);
+	const candidate = (compiled.symbolModules.armEscalationCandidates ?? [])[0]!;
+	expect(candidate.emptyArms).toEqual([1]);
+	const source = linkedRenderDataBoundarySymbols({
+		...linkInput(compiled),
+		branchExportName: (index: number) => `branchUpdate${String(index)}`,
+	} as never).find((symbol) => symbol.manifest.kind === 'branch-update')!.module.source;
+	const emptyAnswer = source.indexOf(`[1].includes(context.arm)) return { arm: context.arm, html: '', resolved: true }`);
+	expect(emptyAnswer).toBeGreaterThan(-1);
+	expect(emptyAnswer).toBeLessThan(source.indexOf('await renderPrerenderBranch('));
+});
+
+test('an escalating branch whose every arm holds content answers each arm from a render', async () => {
+	const compiled = await compilePage(
+		OWN_STATE_CHILD.replace('@if (armed) { <Panel label="ready" /> }', '@if (armed) { <Panel label="ready" /> } @else { <Panel label="idle" /> }'),
+	);
+	const candidate = (compiled.symbolModules.armEscalationCandidates ?? [])[0]!;
+	expect(candidate.emptyArms).toBeUndefined();
+	const source = linkedRenderDataBoundarySymbols({
+		...linkInput(compiled),
+		branchExportName: (index: number) => `branchUpdate${String(index)}`,
+	} as never).find((symbol) => symbol.manifest.kind === 'branch-update')!.module.source;
+	expect(source).not.toContain('.includes(context.arm)');
+});
+
 // The flip replaces the whole range from a fresh render, so the compiler's
 // per-arm plan must not also register: the served arm already carries it.
 test('an escalating branch is marked in the view and carries no per-arm plan', async () => {
