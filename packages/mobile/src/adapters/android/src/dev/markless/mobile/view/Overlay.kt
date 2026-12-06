@@ -77,7 +77,7 @@ internal class Overlays(private val host: MarklessHost, private val context: Con
 					val top = host.runtime.overlays().lastOrNull()?.first ?: return@OnBackInvokedCallback
 					host.apply(host.runtime.dispatch(top, EventName.Dismiss, reason = "escape"))
 				}
-				activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+				if (host.takesBack) activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
 				back = callback
 			}
 		} else {
@@ -87,10 +87,20 @@ internal class Overlays(private val host: MarklessHost, private val context: Con
 		}
 	}
 
+	/** A page opened on top covers this one: its open overlays keep their place, and back is the top page's. */
+	fun covered() {
+		back?.let { activity().onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+	}
+
+	/** This page shows again: back dismisses its top overlay first, as before it was covered. */
+	fun uncovered() {
+		back?.let { activity().onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, it) }
+	}
+
 	private fun lift(id: String, activity: Activity) {
 		if (lifted != null) throw MarklessHostError("a second modal overlay over \"$id\" has no top layer yet")
 		val view = host.view(id)
-		val content = activity.findViewById<ViewGroup>(android.R.id.content)
+		val content = host.layerRoot()
 		val parent = view.parent as? ViewGroup ?: throw MarklessHostError("overlay \"$id\" has no place in the page")
 		val place = Lifted(id, view, TopLayer(context), parent, parent.indexOfChild(view), view.layoutParams, view.background, intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom))
 		parent.removeView(view)
@@ -116,7 +126,7 @@ internal class Overlays(private val host: MarklessHost, private val context: Con
 
 	private fun drop(activity: Activity) {
 		val place = lifted ?: return
-		val content = activity.findViewById<ViewGroup>(android.R.id.content)
+		val content = host.layerRoot()
 		place.layer.removeView(place.view)
 		content.removeView(place.layer)
 		for (i in 0 until content.childCount) content.getChildAt(i).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -224,7 +234,6 @@ internal class Overlays(private val host: MarklessHost, private val context: Con
 			return nodes[v]
 		}
 		lifted?.let { return deepest(it.layer) ?: it.id }
-		val content = (context as? Activity)?.findViewById<ViewGroup>(android.R.id.content) ?: return null
-		return deepest(content) ?: host.payload.nodes.first().id
+		return deepest(host.layerRootOrNull() ?: return null) ?: host.payload.nodes.first().id
 	}
 }

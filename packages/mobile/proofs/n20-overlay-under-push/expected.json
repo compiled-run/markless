@@ -1,0 +1,37 @@
+{
+	"rung": "N20",
+	"name": "Back from a page a link in an open overlay opened shows the overlay's page with the overlay still open; the next Back dismisses the overlay, not the page",
+	"steps": [
+		{ "visible": ["Home page", "Open guide"], "title": "Home" },
+		{ "do": { "tap": "Open guide" }, "visible": ["Guide page", "Steps", "Last nothing yet"], "absent": ["Step one"], "title": "Guide" },
+		{ "do": { "tap": "Steps" }, "visible": ["Step one", "Open help page"] },
+		{
+			"do": { "tap": "Open help page" },
+			"visible": ["Help page"],
+			"absent": ["Step one", "Guide page"],
+			"title": "Help"
+		},
+		{
+			"do": { "back": "button" },
+			"visible": ["Guide page", "Step one", "Last nothing yet"],
+			"absent": ["Help page"],
+			"title": "Guide",
+			"onWeb": {
+				"why": "the web restores a page on Back from the server HTML it cached, so the page's state starts over; a native stack keeps the screen as it was left",
+				"visible": ["Guide page", "Last nothing yet"],
+				"absent": ["Help page", "Step one"]
+			}
+		},
+		{
+			"do": { "escape": true },
+			"visible": ["Guide page", "Last escape"],
+			"absent": ["Step one", "Home page"],
+			"title": "Guide",
+			"onWeb": {
+				"why": "the overlay the web started over without is not open, so Escape dismisses nothing",
+				"visible": ["Guide page", "Last nothing yet"],
+				"absent": ["Step one", "Home page"]
+			}
+		}
+	]
+}
