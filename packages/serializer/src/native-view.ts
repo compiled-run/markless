@@ -1854,9 +1854,12 @@ export const NATIVE_SCRIPT_DOM_CLASSES: Readonly<Record<string, string | null>> 
 	),
 };
 
-/** Globals a host provides to scripts, by the service behind each; for `url` the build adds the URL Standard's code. */
+/** A web standard's classes as plain JavaScript, which the build adds to a script that uses them, for engines that lack them. */
+export type NativeScriptStandard = 'url' | 'encoding' | 'abort';
+
+/** Globals a host provides to scripts, by the service behind each; for a standard the build adds its code. */
 export const NATIVE_SCRIPT_HOST_GLOBALS: Readonly<
-	Record<string, NativeScriptService | 'engine' | 'url'>
+	Record<string, NativeScriptService | 'engine' | NativeScriptStandard>
 > = {
 	setTimeout: 'timers',
 	clearTimeout: 'timers',
@@ -1872,6 +1875,10 @@ export const NATIVE_SCRIPT_HOST_GLOBALS: Readonly<
 	getComputedStyle: 'engine',
 	URL: 'url',
 	URLSearchParams: 'url',
+	TextEncoder: 'encoding',
+	TextDecoder: 'encoding',
+	AbortController: 'abort',
+	AbortSignal: 'abort',
 	console: 'console',
 	fetch: 'fetch',
 	crypto: 'crypto',
