@@ -2,6 +2,7 @@ import { builtinModules } from 'node:module';
 import { isCSSRequest, type Plugin } from 'vite';
 import { relative } from 'pathe';
 import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
+import { testProvesGlobalPresent } from '@markless/compiler';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
 import { STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
@@ -98,37 +99,8 @@ function testsTypeof(module: Module, test: AstNode | undefined, name: string) {
 	return false;
 }
 
-const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self']);
-
-// `'X' in globalThis` (or `window`, `self`) on the global object itself, not on a local of that name.
-function isPresenceTest(module: Module, test: AstNode, name: string) {
-	if (test.type !== 'BinaryExpression' || test.operator !== 'in') return false;
-	const key = test.left as AstNode & { value?: unknown };
-	const object = test.right as AstNode & { name?: unknown };
-	if (key.type !== 'Literal' || key.value !== name) return false;
-	if (object.type !== 'Identifier' || !GLOBAL_OBJECTS.has(String(object.name))) return false;
-	const reference = module.referenceOf(object as never);
-	return !!reference && reference.binding === null;
-}
-
-// Whether `test` coming out `outcome` proves the global object holds `name`, through `!`, `&&`, `||` and parentheses.
-function provesPresent(module: Module, test: AstNode, name: string, outcome: boolean): boolean {
-	if (test.type === 'ParenthesizedExpression') return provesPresent(module, test.expression as AstNode, name, outcome);
-	if (test.type === 'UnaryExpression')
-		return test.operator === '!' && provesPresent(module, test.argument as AstNode, name, !outcome);
-	if (test.type === 'LogicalExpression') {
-		const left = test.left as AstNode;
-		const right = test.right as AstNode;
-		if (test.operator === '&&')
-			return outcome && (provesPresent(module, left, name, true) || provesPresent(module, right, name, true));
-		if (test.operator === '||')
-			return outcome
-				? provesPresent(module, left, name, true) && provesPresent(module, right, name, true)
-				: provesPresent(module, left, name, false) || provesPresent(module, right, name, false);
-		return false;
-	}
-	return outcome && isPresenceTest(module, test, name);
-}
+const provesPresent = (module: Module, test: AstNode, name: string, outcome: boolean) =>
+	testProvesGlobalPresent(module, test as never, name, outcome);
 
 function allowedUse(module: Module, reference: Reference) {
 	const node = reference.node as unknown as AstNode;
