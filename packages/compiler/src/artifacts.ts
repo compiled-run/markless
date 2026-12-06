@@ -980,6 +980,8 @@ export type SemanticSharedReturnProperty =
 			readonly sourceSpan?: SourceSpan;
 			/** Written `async`, so the inlined body is an async function. */
 			readonly async?: true;
+			/** Names the body reads that nothing in its own file binds, so they are globals wherever the body is copied. */
+			readonly globalNames?: ReadonlyArray<string>;
 			/** The method's body as statements and its parameter names, for native builds only (`nativeFacts`). */
 			readonly nativeStatements?: ReadonlyArray<SemanticHandlerStatement>;
 			readonly parameters?: ReadonlyArray<string>;
@@ -2692,6 +2694,8 @@ export type PlannedSymbolCrossModuleInline = {
 	readonly adopted: ReadonlyArray<{
 		readonly definitionId: string;
 		readonly freeNames?: ReadonlyArray<string>;
+		/** The subset of those names the definition's own file binds nowhere: globals there, and globals in the copy. */
+		readonly globalNames?: ReadonlyArray<string>;
 	}>;
 	/** The `instance.method` calls whose bodies were adopted. */
 	readonly methods: ReadonlyArray<string>;
