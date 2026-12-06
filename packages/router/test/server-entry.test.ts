@@ -233,6 +233,19 @@ describe('the page http object', () => {
 		},
 	);
 
+	it('gives the page its params decoded from the address', async () => {
+		const seen: string[] = [];
+		const entry = pageEntry(({ params }) => {
+			seen.push(params.id!);
+			return { html: '<p>ok</p>' };
+		});
+
+		await entry.fetch(new Request('http://localhost/invoices/tag%3Aone'));
+		await entry.fetch(new Request('http://localhost/invoices/bad%zz'));
+
+		expect(seen).toEqual(['tag:one', 'bad%zz']);
+	});
+
 	it('gives the page the request, its url, and the locals middleware set on that request', async () => {
 		let seen: HttpContext | undefined;
 		const entry = pageEntry(({ http }) => {

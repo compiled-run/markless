@@ -724,17 +724,17 @@ public struct NativeRoute: Equatable, Sendable {
 	public let pattern: String
 	public let params: [String]
 
-	/// The params a path opens this page with: a `[name]` segment matches one URL-decoded segment; nil when it does not match.
+	/// The params a path opens this page with: a `[name]` segment matches one URL-decoded segment, kept as written when its escapes are malformed, as the web router does; nil when it does not match.
 	public func match(_ path: String) -> [NativeRouteParam]? {
 		let want = pattern.split(separator: "/", omittingEmptySubsequences: true)
 		let have = path.split(separator: "/", omittingEmptySubsequences: true)
 		guard want.count == have.count else { return nil }
 		var found: [NativeRouteParam] = []
 		for (segment, actual) in zip(want, have) {
+			let decoded = String(actual).removingPercentEncoding ?? String(actual)
 			if segment.hasPrefix("["), segment.hasSuffix("]") {
-				guard let decoded = String(actual).removingPercentEncoding else { return nil }
 				found.append(NativeRouteParam(name: String(segment.dropFirst().dropLast()), value: decoded))
-			} else if segment != actual {
+			} else if segment != decoded {
 				return nil
 			}
 		}

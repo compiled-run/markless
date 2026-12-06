@@ -1036,6 +1036,10 @@ private fun routes() {
 	check("route decodes a segment", r.match("/p%C3%A9ar") == mapOf("fruit" to "péar")) { "${r.match("/p%C3%A9ar")}" }
 	check("route keeps a plus", r.match("/a+b") == mapOf("fruit" to "a+b")) { "${r.match("/a+b")}" }
 	check("route refuses another depth", r.match("/a/b") == null && r.match("/") == null) { "" }
+	for ((path, want) in listOf("/tag%3Aone" to "tag:one", "/left%2Fright" to "left/right", "/bad%zz" to "bad%zz", "/bad%E0%A4" to "bad%E0%A4", "/bad%" to "bad%", "/%EF%BC%90" to "\uFF10", "/%\uFF10\uFF10" to "%\uFF10\uFF10")) {
+		check("route decodes $path as decodeURIComponent does", r.match(path) == mapOf("fruit" to want)) { "${r.match(path)}" }
+	}
+	check("a static segment matches decoded", dev.markless.mobile.core.Route("/about", emptyList()).match("/%61bout") == emptyMap<String, String>()) { "" }
 	check("a static route matches itself", dev.markless.mobile.core.Route("/about", emptyList()).match("/about/") == emptyMap<String, String>()) { "" }
 }
 
