@@ -179,6 +179,8 @@ class MarklessHost(
 	now: () -> Double = { System.currentTimeMillis().toDouble() },
 	/** The query the page opens with (`?tab=done`), or "". */
 	search: String = "",
+	/** Where the page's top layers go (an open dialog, a lifted overlay, a stopped submit's message): an app page's own screen, else the activity's content. */
+	private val layers: ViewGroup? = null,
 ) {
 	constructor(
 		context: Context,
@@ -476,6 +478,8 @@ class MarklessHost(
 	private val stickyApplied = HashMap<String, FloatArray>()
 	/** What each view was last placed with, by instance id. */
 	private val placed = HashMap<String, Placed>()
+	// Declared before init: building the page can open a dialog, which reads it.
+	private var cover: Cover = Cover.Shown
 
 	init {
 		val single = (payload.nodes.firstOrNull() as? Node.Element)?.takeIf { it.parent == null && it.arm == null && payload.nodes.count { n -> n.parent == null } == 1 }
@@ -494,7 +498,7 @@ class MarklessHost(
 				content.setBackgroundColor(android.graphics.Color.WHITE)
 			}
 			val extent = sheetLayouts[sheet.id]?.let { s -> { snapPoint: Double -> s.layouts.getOrNull(s.snapPoints.indexOf(snapPoint))?.contentBottom()?.roundToInt() } }
-			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }, closedByPlatform = { closedByPlatform(sheet.id) }, extent = extent)
+			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }, closedByPlatform = { closedByPlatform(sheet.id) }, extent = extent, isCovered = { cover != Cover.Shown })
 		}
 		for (cell in payload.cells) cell.device?.let { runtime.device(cell.id, needDevice().read(it, cell.obj)) }
 		buildShown()
@@ -594,6 +598,57 @@ class MarklessHost(
 	/** Set when another page replaces this one: device answers that arrive later change nothing. */
 	var released = false
 		private set
+
+	internal fun layerRootOrNull(): ViewGroup? = layers ?: (context as? Activity)?.findViewById(android.R.id.content)
+
+	internal fun layerRoot(): ViewGroup = layerRootOrNull() ?: throw MarklessHostError("a top layer needs an Activity to show over")
+
+	/** Whether back reaches this page's dialogs and overlays: not while a page opened on top covers it. */
+	internal val takesBack: Boolean get() = cover == Cover.Shown
+
+	/**
+	 * Whether a page an app opened on top covers this one, as another activity covered it: its views are out of the window, so the
+	 * field that held focus loses it with no event and gets it back the same way, and its back callbacks and sheets wait.
+	 */
+	private sealed interface Cover {
+		data object Shown : Cover
+
+		data class Covered(val field: EditText?) : Cover
+
+		/** Shown again, while the field it held takes focus back without an event. */
+		data object Uncovering : Cover
+	}
+
+	private fun coverMoved(next: Cover) {
+		val allowed = when (cover) {
+			Cover.Shown -> next is Cover.Covered
+			is Cover.Covered -> next == Cover.Uncovering
+			Cover.Uncovering -> next == Cover.Shown
+		}
+		if (!allowed) throw MarklessHostError("a page cannot move from $cover to $next")
+		cover = next
+	}
+
+	/** A page opened on top of this one: call before its views leave the window. */
+	fun covered() {
+		coverMoved(Cover.Covered(focusedField()))
+		val activity = context as? Activity
+		topLayer?.let { (_, _, back) -> activity?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(back) }
+		overlays.covered()
+		for (sheet in sheets.values) sheet.covered()
+	}
+
+	/** This page shows again: call once its views are back in the window, after the activity's own back callback is registered. */
+	fun uncovered() {
+		val field = (cover as? Cover.Covered ?: throw MarklessHostError("a page cannot be uncovered from $cover")).field
+		coverMoved(Cover.Uncovering)
+		val activity = context as? Activity
+		topLayer?.let { (_, _, back) -> activity?.onBackInvokedDispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back) }
+		overlays.uncovered()
+		for (sheet in sheets.values) sheet.uncovered()
+		field?.requestFocus()
+		coverMoved(Cover.Shown)
+	}
 
 	/** Another page replaces this one: its device objects end, and device answers that arrive later change nothing. */
 	fun release() {
@@ -1546,6 +1601,7 @@ class MarklessHost(
 				filters = arrayOf(LengthLimit { nativeMaxLength(attrs[inst.id]?.get("maxlength")) })
 				val focusEvents = events[node.id].orEmpty().map { it.event }
 				setOnFocusChangeListener { v, focused ->
+					if (cover != Cover.Shown) return@setOnFocusChangeListener
 					if (focused) bringIntoView(v, dev.markless.mobile.core.FOCUS_INTO_VIEW)
 					if (views[inst.id] === v) fieldFocusChanged(inst, focused)
 					val event = if (focused) EventName.Focus else EventName.Blur
@@ -1874,8 +1930,7 @@ class MarklessHost(
 	/** A stopped submit: focus moves to the field as `focus()` would, and the message shows at the top of the page until the next action. */
 	private fun invalid(id: String, text: String) {
 		if (id !in inert) command(view(id), "focus", false)
-		val activity = context as? Activity ?: throw MarklessHostError("an invalid field's message needs an Activity to show over")
-		val content = activity.findViewById<ViewGroup>(android.R.id.content)
+		val content = layerRoot()
 		val pad = (12 * dpr).roundToInt()
 		val label = TextView(context).apply {
 			this.text = text
@@ -1916,7 +1971,7 @@ class MarklessHost(
 	private fun dialog(id: String, open: Boolean) {
 		val view = view(id)
 		val activity = context as? Activity ?: throw MarklessHostError("a dialog needs an Activity for its top layer")
-		val content = activity.findViewById<ViewGroup>(android.R.id.content)
+		val content = layerRoot()
 		if (open) {
 			if (topLayer != null) throw MarklessHostError("a second dialog over \"$id\" has no top layer yet")
 			val parent = view.parent as ViewGroup
@@ -1941,7 +1996,7 @@ class MarklessHost(
 			content.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 			for (i in 0 until content.childCount) content.getChildAt(i).takeIf { it !== layer }?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 			val back = OnBackInvokedCallback { apply(runtime.dispatch(id, EventName.Cancel)) }
-			activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+			if (cover == Cover.Shown) activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
 			topLayer = Triple(layer, parent to index, back)
 			layer.requestApplyInsets()
 		} else {

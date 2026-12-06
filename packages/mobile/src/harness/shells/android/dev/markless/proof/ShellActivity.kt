@@ -24,9 +24,17 @@ import java.io.FileNotFoundException
 class ProofDevice(private val platform: NativeDevice, private val label: TextView, private val cameraLabel: TextView, private val microphoneLabel: TextView) : NativeDevice {
 	private val calls = ArrayList<String>()
 	private val recording = HashSet<String>()
+	private var cameraOn = false
 
 	private fun recorded(obj: String, on: Boolean) {
 		if (on) recording.add(obj) else recording.remove(obj)
+		microphoneLabel.text = if (recording.isEmpty()) "microphone off" else "microphone on"
+	}
+
+	/** Each page has its own device, as it had its own activity and labels: the labels show this page's. */
+	override fun shown() {
+		label.text = if (calls.isEmpty()) "calls: none" else "calls: " + calls.joinToString(", ")
+		cameraLabel.text = if (cameraOn) "camera on" else "camera off"
 		microphoneLabel.text = if (recording.isEmpty()) "microphone off" else "microphone on"
 	}
 	private val faked = HashMap<String, JsValue>()
@@ -38,7 +46,10 @@ class ProofDevice(private val platform: NativeDevice, private val label: TextVie
 		watchers.getOrPut(name) { ArrayList() }.add(changed)
 		platform.watch(name, obj) {
 			// The emulator's camera is real: the label only reports whether its session runs.
-			if (name == "camera.ready") cameraLabel.text = if (it == JsValue.Bool(true)) "camera on" else "camera off"
+			if (name == "camera.ready") {
+				cameraOn = it == JsValue.Bool(true)
+				cameraLabel.text = if (cameraOn) "camera on" else "camera off"
+			}
 			// Recording is the platform's real MediaRecorder: the label reports whether one records.
 			if (name == "recorder.active" && obj != null) recorded(obj, it == JsValue.Bool(true))
 			if (name !in faked) changed(it)
@@ -100,7 +111,7 @@ class ShellActivity : MarklessActivity() {
 		}
 	}
 
-	override val device: ProofDevice by lazy { ProofDevice(PlatformDevice(this), label, cameraLabel, microphoneLabel) }
+	override fun pageDevice(): NativeDevice = ProofDevice(PlatformDevice(this), label, cameraLabel, microphoneLabel)
 
 	override fun payloadBytes(): ByteArray = assets.open("markless/payload.json").use { it.readBytes() }
 
@@ -157,6 +168,6 @@ class ShellActivity : MarklessActivity() {
 		val link = intent.data ?: return
 		if (link.scheme != "markless-proof" || link.host != "device") return
 		val value = link.getQueryParameter("value") ?: return
-		device.set(link.path.orEmpty().removePrefix("/"), JsValue.fromJson(Json.parse(value.toByteArray())))
+		(device as ProofDevice).set(link.path.orEmpty().removePrefix("/"), JsValue.fromJson(Json.parse(value.toByteArray())))
 	}
 }

@@ -22,8 +22,11 @@ import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import dev.markless.mobile.core.AppPayload
 import dev.markless.mobile.core.FOCUS_INTO_VIEW
+import dev.markless.mobile.core.JournalEntry
 import dev.markless.mobile.core.Payload
 import dev.markless.mobile.core.jsonNumber
 import dev.markless.mobile.core.jsonString
@@ -35,8 +38,8 @@ import kotlin.math.roundToInt
 /**
  * An Activity that shows one Markless component: override [payloadBytes], and [styleExportBytes] to apply Dragon's styles
  * (a page's own export, or for an app payload the app's `markless.native-app-style/0` file).
- * For an app payload (`markless.native-app/0`) each instance is one screen of the task's back stack: links start the next
- * screen's activity, and the system back button and gesture finish this one, so the screen below shows as it was left.
+ * For an app payload (`markless.native-app/0`) one instance holds the app's back stack of pages: a link opens the next page in
+ * it, and the system back button and gesture leave the shown page, so the page below shows as it was left.
  */
 abstract class MarklessActivity : Activity() {
 	lateinit var host: MarklessHost
@@ -75,10 +78,21 @@ abstract class MarklessActivity : Activity() {
 
 	override fun onSaveInstanceState(outState: Bundle) {
 		super.onSaveInstanceState(outState)
-		val page = pageView ?: return
+		if (pages.isEmpty()) return
+		val scrolls = pages.map(::scrollOf)
+		outState.putStringArray(STACK_PATHS, pages.map { it.path }.toTypedArray())
+		outState.putStringArray(STACK_SEARCHES, pages.map { it.search }.toTypedArray())
+		outState.putIntArray(STACK_DEPTHS, pages.map { it.depth }.toIntArray())
+		outState.putIntArray(STACK_SCROLL_X, scrolls.map { it.first }.toIntArray())
+		outState.putIntArray(STACK_SCROLL_Y, scrolls.map { it.second }.toIntArray())
+	}
+
+	/** A page's scroll as a rebuilt page gives it back: still waiting to be given back, as it is, or as it was saved. */
+	private fun scrollOf(page: Page): Pair<Int, Int> {
 		val waiting = scrollRestore as? ScrollRestore.Waiting
-		outState.putInt(SCROLL_X, waiting?.x ?: page.scrollX)
-		outState.putInt(SCROLL_Y, waiting?.y ?: page.scrollY)
+		if (page === pages.last() && waiting != null) return waiting.x to waiting.y
+		page.view?.let { return it.scrollX to it.scrollY }
+		return page.savedScroll ?: (0 to 0)
 	}
 
 	/** A touch that starts outside the focused text field takes its focus and keyboard away, as a tap elsewhere does on the web. */
@@ -110,12 +124,18 @@ abstract class MarklessActivity : Activity() {
 	open val warmsScriptEngine: Boolean get() = true
 
 	override fun onDestroy() {
-		if (::host.isInitialized) host.stopTimersAndRequests()
+		if (pages.isEmpty()) { if (::host.isInitialized) host.stopTimersAndRequests() }
+		else for (page in pages) page.host?.stopTimersAndRequests()
 		super.onDestroy()
 	}
 
-	/** Where device values come from and device calls go; the phone's own by default. */
-	open val device: NativeDevice by lazy { PlatformDevice(this) }
+	/** A new page's device, where its device values come from and its calls go; the phone's own by default. Each page has its own. */
+	open fun pageDevice(): NativeDevice = PlatformDevice(this)
+
+	private var shownDevice: NativeDevice? = null
+
+	/** The shown page's device. */
+	val device: NativeDevice get() = shownDevice ?: pageDevice().also { shownDevice = it }
 
 	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
 		super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -177,40 +197,222 @@ abstract class MarklessActivity : Activity() {
 		val path = route() ?: "/"
 		val stack = app.backStack(path)
 		if (!intent.hasExtra(DEPTH) && stack.size > 1) {
-			val screens = stack.mapIndexed { index, prefix -> screen(prefix, index) }
-			screens[0].addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-			startActivities(screens.toTypedArray())
+			// A fresh task holding the route's prefixes as the pages under it, as a browser's history would after visiting each.
+			startActivity(screen(path, stack.size - 1).putExtra(BACK_STACK, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
 			finish()
 			overridePendingTransition(0, 0)
 			return
 		}
-		if (savedInstanceState?.containsKey(SCROLL_Y) == true) scrollRestoreMoved(ScrollRestore.Waiting(savedInstanceState.getInt(SCROLL_X), savedInstanceState.getInt(SCROLL_Y)))
-		val (route, params) = app.match(path) ?: throw MarklessHostError("$path is not a route of this app")
 		val styles = appStyles.getOrPut(javaClass) {
 			styleExportBytes()?.let {
 				StyleExport.openApp(it, decoding = { WorkCounts.count(WorkCounts.Work.StyleFiles) }, read = ::styleFileBytes)
 			}
 		}
 		for (pattern in styles?.patterns ?: emptySet()) if (app.routes.none { it.route.pattern == pattern }) throw MarklessHostError("the app style has styles for $pattern, which is not a route of this app")
-		show(MarklessHost(this, route.page, styles?.route(route.route.pattern), params = params, device = device, search = intent.getStringExtra(SEARCH) ?: ""))
-		title = host.runtime.title() ?: ""
-		host.onTitle = { title = it }
-		host.onNavigate = { entry ->
-			startActivity(screen(AppPayload.path(entry.route, entry.params), if (entry.replace) depth else depth + 1).putExtra(SEARCH, entry.search))
-			if (entry.replace) finish()
+		appPages = app to styles
+		val saved = savedInstanceState?.getStringArray(STACK_PATHS)
+		if (saved != null) {
+			val searches = savedInstanceState.getStringArray(STACK_SEARCHES) ?: throw MarklessHostError("the saved page stack has no queries")
+			val depths = savedInstanceState.getIntArray(STACK_DEPTHS) ?: throw MarklessHostError("the saved page stack has no depths")
+			val xs = savedInstanceState.getIntArray(STACK_SCROLL_X) ?: throw MarklessHostError("the saved page stack has no scroll")
+			val ys = savedInstanceState.getIntArray(STACK_SCROLL_Y) ?: throw MarklessHostError("the saved page stack has no scroll")
+			saved.forEachIndexed { k, at -> pages.add(Page(at, searches[k], depths[k]).apply { savedScroll = xs[k] to ys[k] }) }
+		} else if (intent.getBooleanExtra(BACK_STACK, false)) stack.forEachIndexed { k, prefix -> pages.add(Page(prefix, "", k)) }
+		else pages.add(Page(path, intent.getStringExtra(SEARCH) ?: "", depth))
+		backFollowsStack()
+		build(pages.last())
+	}
+
+	/**
+	 * One page of an app's back stack, all in this activity as a browser keeps one document's history: where it opened, and once
+	 * built, its host, views and device. A page under the shown one keeps running as it was left, as a covered activity did; one
+	 * the system rebuilt after the process was killed is built again, at its saved scroll, when back reaches it.
+	 */
+	private class Page(val path: String, val search: String, val depth: Int) {
+		var host: MarklessHost? = null
+		var device: NativeDevice? = null
+		var screen: View? = null
+		var view: PageScrollView? = null
+		var title: CharSequence = ""
+		/** The configuration the page last saw, so one that changed while it was covered reaches it when it shows. */
+		var configuration: Configuration? = null
+		/** The scroll a page rebuilt after the process was killed gives back; null once built. */
+		var savedScroll: Pair<Int, Int>? = null
+	}
+
+	/** The app's pages, bottom first; the last one shows. Empty for a single page's activity. */
+	private val pages = ArrayList<Page>()
+
+	private var appPages: Pair<AppPayload, AppStyle?>? = null
+
+	/** The shown page's whole view tree, which [show] put in [frame]. */
+	private var shownScreen: View? = null
+
+	/** The content view the shown page's screen sits in; views a subclass adds to the content after it stay above every page. */
+	private val frame: FrameLayout by lazy {
+		FrameLayout(this).also {
+			it.setOnApplyWindowInsetsListener { v, insets -> frameInsets = insets; v.onApplyWindowInsets(insets) }
+			setContentView(it)
 		}
-		actionBar?.setDisplayHomeAsUpEnabled(depth > 0)
+	}
+
+	/** The insets [frame] last received, inside the title bar; the window sends them again only when they change. */
+	private var frameInsets: WindowInsets? = null
+
+	/** Builds [page] and shows it as the top of the stack. */
+	private fun build(page: Page) {
+		val (app, styles) = appPages ?: throw MarklessHostError("only an app's activity builds pages")
+		val (route, params) = app.match(page.path) ?: throw MarklessHostError("${page.path} is not a route of this app")
+		val device = page.device ?: pageDevice().also { page.device = it }
+		shownDevice = device
+		page.savedScroll?.let { (x, y) -> scrollRestoreMoved(ScrollRestore.Waiting(x, y)) }
+		page.savedScroll = null
+		val layers = FrameLayout(this)
+		val opened = MarklessHost(this, route.page, styles?.route(route.route.pattern), params = params, device = device, search = page.search, layers = layers)
+		page.host = opened
+		show(opened, layers)
+		page.screen = shownScreen
+		page.view = pageView
+		page.configuration = Configuration(resources.configuration)
+		page.title = opened.runtime.title() ?: ""
+		title = page.title
+		opened.onTitle = { page.title = it; if (pages.lastOrNull() === page) title = it }
+		opened.onNavigate = { entry -> navigate(page, entry) }
+		device.shown()
+		actionBar?.setDisplayHomeAsUpEnabled(page.depth > 0)
+	}
+
+	/**
+	 * [from] navigates: the next page opens on top of the stack, as `startActivity` from any page's activity put it on top of the
+	 * task. A replace removes [from] itself, wherever it is, as its activity finished.
+	 */
+	private fun navigate(from: Page, entry: JournalEntry.Navigate) {
+		val at = pages.indexOf(from)
+		if (at < 0) return
+		if (scrollRestore is ScrollRestore.Waiting) scrollRestoreMoved(ScrollRestore.Settled)
+		val top = pages.last()
+		if (entry.replace) {
+			pages.removeAt(at)
+			if (from === top) from.host?.let(::leave) else from.host?.stopTimersAndRequests()
+		}
+		if (pages.lastOrNull() === top) cover(top)
+		pages.add(Page(AppPayload.path(entry.route, entry.params), entry.search, if (entry.replace) from.depth else from.depth + 1))
+		// Before the page is built, so a dialog it opens with takes back first.
+		backFollowsStack()
+		build(pages.last())
+		// As the new page's activity resumed once it was created.
+		device.resumed()
+		host.apply(host.runtime.resume())
+	}
+
+	/** [page] leaves the screen under a page opened on top; the keyboard goes, as it does when another activity opens. */
+	private fun cover(page: Page) {
+		val host = page.host ?: return
+		host.covered()
+		(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(window.decorView.windowToken, 0)
+	}
+
+	/**
+	 * Shows [screen] in [frame], with the window's bars and keyboard as they are now. The other pages' screens stay there hidden, as
+	 * a covered activity kept its views; a gone page's screen leaves once [screen] has drawn, since taking a page's views off the
+	 * window costs about 50 ms (check-in's new check-in page).
+	 */
+	private fun place(screen: View) {
+		val kept = pages.mapNotNullTo(HashSet()) { it.screen }
+		val gone = ArrayList<View>()
+		for (i in 0 until frame.childCount) {
+			val child = frame.getChildAt(i)
+			if (child === screen) continue
+			child.visibility = View.GONE
+			if (child !in kept) gone.add(child)
+		}
+		if (screen.parent === frame) screen.visibility = View.VISIBLE
+		else frame.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		// The window dispatched its insets before this screen was in it; the first page gets them when the window first lays out.
+		frameInsets?.let { screen.dispatchApplyWindowInsets(WindowInsets(it)) }
+		if (gone.isNotEmpty()) afterDraw(screen) { for (view in gone) frame.removeView(view) }
+	}
+
+	/** Runs [then] once, after [view] next draws. */
+	private fun afterDraw(view: View, then: () -> Unit) {
+		view.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+			var posted = false
+
+			override fun onDraw() {
+				if (posted) return
+				posted = true
+				// A draw listener can't be removed while the tree draws.
+				view.post {
+					view.viewTreeObserver.removeOnDrawListener(this)
+					then()
+				}
+			}
+		})
+	}
+
+	/** The shown page is gone, as its finished activity was: nothing of it stays on the screen, and its timers and requests stop. */
+	private fun leave(host: MarklessHost) {
+		host.covered()
+		host.stopTimersAndRequests()
+	}
+
+	/** Back from the shown page: it is gone, and the page under it shows as it was left (or is built again, after the process was killed). */
+	private fun back() {
+		if (scrollRestore is ScrollRestore.Waiting) scrollRestoreMoved(ScrollRestore.Settled)
+		pages.removeAt(pages.lastIndex).host?.let(::leave)
+		val page = pages.last()
+		val shown = page.host
+		if (shown == null) {
+			backFollowsStack()
+			build(page)
+		} else {
+			host = shown
+			pageView = page.view
+			shownScreen = page.screen
+			val device = page.device ?: throw MarklessHostError("a built page has no device")
+			shownDevice = device
+			val screen = page.screen ?: throw MarklessHostError("a built page has no screen")
+			place(screen)
+			title = page.title
+			actionBar?.setDisplayHomeAsUpEnabled(page.depth > 0)
+			backFollowsStack()
+			shown.uncovered()
+			device.shown()
+			val now = resources.configuration
+			if (page.configuration?.diff(now) != 0) shown.configurationChanged(now)
+			page.configuration = Configuration(now)
+		}
+		// As the activity under a finished one resumed: its device looks again, and app-wide and storage cells changed above reach it.
+		device.resumed()
+		host.apply(host.runtime.resume())
+	}
+
+	private val backToBelow: Any? = if (Build.VERSION.SDK_INT >= 33) OnBackInvokedCallback { back() } else null
+
+	/** The system back button and gesture go back a page while one is under the shown page, and leave the app at the bottom. */
+	private fun backFollowsStack() {
+		if (Build.VERSION.SDK_INT < 33) return
+		val callback = backToBelow as OnBackInvokedCallback
+		onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
+		if (pages.size > 1) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+	}
+
+	// Below API 33 the system back reaches the activity here.
+	@Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+	override fun onBackPressed() {
+		if (pages.size > 1) back() else super.onBackPressed()
 	}
 
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
 		if (isApp) followAppearance(newConfig)
 		if (::host.isInitialized) host.configurationChanged(newConfig)
+		pages.lastOrNull()?.configuration = Configuration(newConfig)
 	}
 
 	override fun onOptionsItemSelected(item: MenuItem): Boolean {
 		if (item.itemId != android.R.id.home) return super.onOptionsItemSelected(item)
-		finish()
+		if (pages.size > 1) back() else finish()
 		return true
 	}
 
@@ -286,8 +488,32 @@ abstract class MarklessActivity : Activity() {
 		}
 	}
 
-	private fun show(next: MarklessHost) {
+	/**
+	 * A page's screen: its scroll view and the chin. With Dragon's plan the page lays out at the area inside
+	 * the bars before it is measured: at first show and after a rotation. The keyboard leaves that layout viewport as it is, as
+	 * Chrome's does (interactive-widget=resizes-visual): only what the page shows shrinks, and the page scrolls under it.
+	 */
+	private inner class PageScreen : FrameLayout(this@MarklessActivity) {
+		/** The system bars and cutout, as the page's scroll view last received them. */
+		var bars: Insets = Insets.NONE
+
+		/** The width and height of the area inside the bars with no keyboard up, which the page lays out at. */
+		private var layoutViewport: Pair<Int, Int>? = null
+
+		override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+			val width = MeasureSpec.getSize(widthMeasureSpec) - bars.left - bars.right
+			val shown = MeasureSpec.getSize(heightMeasureSpec) - bars.top - bars.bottom
+			val keyboard = Build.VERSION.SDK_INT >= 30 && rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+			val height = layoutViewport?.takeIf { keyboard && it.first == width }?.second ?: shown.also { layoutViewport = width to it }
+			host.layOutAt(width, height)
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+		}
+	}
+
+	/** Shows [next] in [layers], beside its top layers: a layer added in the screen itself would measure it and lay the page out again. */
+	private fun show(next: MarklessHost, layers: FrameLayout = FrameLayout(this)) {
 		host = next
+		val screen = PageScreen()
 		// The page's own scroll view, as a browser's viewport: its content starts inside the system bars and scrolls under them.
 		val page = PageScrollView(this).apply {
 			isFillViewport = true
@@ -328,9 +554,8 @@ abstract class MarklessActivity : Activity() {
 		page.setOnScrollChangeListener { _, x, y, _, _ -> host.stick(x, y) }
 		// Chrome's chin over the gesture bar: the page's background there, not the page scrolled under its bottom-fixed boxes.
 		val chin = View(this).apply { setBackgroundColor(host.canvasColor ?: themeBackground()) }
-		var bars = Insets.NONE
 		page.setOnApplyWindowInsetsListener { v, insets ->
-			bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+			val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).also { screen.bars = it }
 			val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
 			// The keyboard takes the bottom of the screen, as it shrinks a phone browser's viewport; the page ends above it.
 			v.setPadding(bars.left, bars.top, bars.right, if (keyboard > 0) 0 else bars.bottom)
@@ -350,25 +575,12 @@ abstract class MarklessActivity : Activity() {
 			chin.setBackgroundColor(color)
 			content.invalidate()
 		}
-		// With Dragon's plan the page lays out at the area inside the bars before it is measured: at first show and after a rotation.
-		// The keyboard leaves that layout viewport as it is, as Chrome's does (interactive-widget=resizes-visual): only what the
-		// page shows shrinks, and the page scrolls under it.
-		val screen = object : FrameLayout(this) {
-			/** The width and height of the area inside the bars with no keyboard up, which the page lays out at. */
-			private var layoutViewport: Pair<Int, Int>? = null
-
-			override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-				val width = MeasureSpec.getSize(widthMeasureSpec) - bars.left - bars.right
-				val shown = MeasureSpec.getSize(heightMeasureSpec) - bars.top - bars.bottom
-				val keyboard = Build.VERSION.SDK_INT >= 30 && rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-				val height = layoutViewport?.takeIf { keyboard && it.first == width }?.second ?: shown.also { layoutViewport = width to it }
-				host.layOutAt(width, height)
-				super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-			}
-		}
 		screen.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		screen.addView(chin, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM))
-		setContentView(screen)
+		// Under any top layer the page opened with, which the host put in the layers while it was built.
+		layers.addView(screen, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		place(layers)
+		shownScreen = layers
 		if (layoutDump) {
 			screen.viewTreeObserver.addOnGlobalLayoutListener { writeLayoutDump(content) }
 			val journaled = host.onJournal
@@ -417,7 +629,12 @@ abstract class MarklessActivity : Activity() {
 		const val SEARCH = "markless.search"
 		/** A deep link's host: `markless-proof://app/<path>`; a test build's device links use another. */
 		const val APP_LINK_HOST = "app"
-		private const val SCROLL_X = "markless.scrollX"
-		private const val SCROLL_Y = "markless.scrollY"
+		/** Started for a deep link: the pages under the route are its prefixes. */
+		private const val BACK_STACK = "markless.backStack"
+		private const val STACK_PATHS = "markless.stack.paths"
+		private const val STACK_SEARCHES = "markless.stack.searches"
+		private const val STACK_DEPTHS = "markless.stack.depths"
+		private const val STACK_SCROLL_X = "markless.stack.scrollX"
+		private const val STACK_SCROLL_Y = "markless.stack.scrollY"
 	}
 }
