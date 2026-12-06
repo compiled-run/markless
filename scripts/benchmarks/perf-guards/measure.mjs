@@ -376,14 +376,16 @@ export function readPlaygroundPrefetch(publicDir, site) {
 }
 
 /**
- * Splits the JS fetched at load into the page's own code and the playground's prefetch: a file the playground
- * lists is the page's own when the page's HTML preloads it too.
+ * Splits the JS fetched at load by who asked for it: a file the page requested (its HTML, an import, the router's
+ * preload) is the page's, and a file only the playground's `<link rel="prefetch">` requested is the playground's.
  */
-export function splitLoadFiles(loaded, { playground, preloaded }) {
+export function splitLoadFiles(loaded, { playground, own }) {
 	if (!playground) return { page: loaded, playground: undefined };
-	const own = new Set(preloaded);
-	const prefetched = (path) => playground.has(path) && !own.has(path);
-	return { page: loaded.filter((path) => !prefetched(path)), playground: loaded.filter(prefetched) };
+	const prefetched = loaded.filter((path) => !own.has(path));
+	const unlisted = prefetched.filter((path) => !playground.has(path));
+	if (unlisted.length)
+		throw new Error(`G16: only a <link rel="prefetch"> the playground does not list asked for ${unlisted.join(', ')}`);
+	return { page: loaded.filter((path) => own.has(path)), playground: prefetched };
 }
 
 // What a reader's browser downloads and runs from load until the page goes idle, before any input: JS downloaded
@@ -391,11 +393,11 @@ export function splitLoadFiles(loaded, { playground, preloaded }) {
 // The window ends where G2's first input starts, at the first idle period that starts no request. `executedRuns` keeps each counted
 // load's count; `preloadRaceLost` counts the loads discarded because a head modulepreload arrived after the load event.
 // A site with a <Code> playground reports its prefetch apart, as `playground`.
-async function loadWeight(browser, origin, route, read, split, loads = LOAD_WEIGHT_RUNS) {
+async function loadWeight(browser, origin, route, read, listed, loads = LOAD_WEIGHT_RUNS) {
 	const executedRuns = [];
 	let jsGzipBytes = Infinity;
 	let files = [];
-	let playground = split.playground && { jsGzipBytes: Infinity, files: [] };
+	let playground = listed && { jsGzipBytes: Infinity, files: [] };
 	const bytesOf = (paths) => paths.reduce((total, path) => total + (read(path)?.gzipBytes ?? 0), 0);
 	let preloadRaceLost = 0;
 	while (executedRuns.length < loads) {
@@ -425,7 +427,8 @@ async function loadWeight(browser, origin, route, read, split, loads = LOAD_WEIG
 						.map((url) => new URL(url).pathname),
 				),
 			].sort();
-			const parts = splitLoadFiles(loaded, split);
+			const own = new Set([...(await visit.ownRequests('load'))].map((url) => new URL(url).pathname));
+			const parts = splitLoadFiles(loaded, { playground: listed, own });
 			const bytes = bytesOf(parts.page);
 			if (bytes < jsGzipBytes) {
 				jsGzipBytes = bytes;
@@ -635,10 +638,7 @@ export async function measure({ build = true, sites = ['bench', 'docs'], log = (
 						: {}),
 				};
 				log(`${site} ${route}: load weight`);
-				routes[route].load = await loadWeight(browser, server.origin, route, read, {
-					playground,
-					preloaded: staticInfo.files,
-				});
+				routes[route].load = await loadWeight(browser, server.origin, route, read, playground);
 				routes[route].html = staticInfo.html;
 				routes[route].resumeData = resumeDataBreakdown(staticInfo.html).total;
 			}
