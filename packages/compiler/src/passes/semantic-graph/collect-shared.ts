@@ -2095,6 +2095,19 @@ function unbindableSeedName(value: AnyNode, bindable: ReadonlySet<string>): stri
 	return free;
 }
 
+/** The value names read inside `node` that resolve to no binding anywhere in this file, from yuku's reference table. */
+function unboundReferenceNames(state: WalkState, node: AnyNode): ReadonlyArray<string> {
+	const start = node.start as number;
+	const end = node.end as number;
+	const names = new Set<string>();
+	for (const reference of state.semantic().references) {
+		if (reference.inTypePosition || reference.binding) continue;
+		if (reference.node.start < start || reference.node.start >= end) continue;
+		names.add(reference.name);
+	}
+	return [...names].sort();
+}
+
 function sharedReturnExpressions(factory: AnyNode | undefined): AnyNode[] {
 	const body = factory?.body as AnyNode | undefined;
 	if (!body) return [];
@@ -2154,12 +2167,14 @@ function collectReturnedObjectProperties(input: {
 			collectExpressionReads(value.body as AnyNode | undefined, input.state);
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
 			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value as never) : undefined;
+			const globalNames = unboundReferenceNames(input.state, value);
 			properties.push({
 				kind: 'method',
 				name,
 				source: propertySource,
 				sourceSpan: sourceSpan(property, input.state.filename),
 				...(value.async === true ? { async: true as const } : {}),
+				...(globalNames.length > 0 ? { globalNames } : {}),
 				...(nativeStatements
 					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value as never) }
 					: {}),

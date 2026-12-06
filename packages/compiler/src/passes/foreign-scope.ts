@@ -214,10 +214,14 @@ function neededFactoryScope(
 } {
 	const scope = definition?.factoryModuleScope ?? [];
 	const factoryImports = definition?.factoryModuleImports ?? [];
+	// A name the defining file binds at module scope is that binding, even where a platform global shares it.
+	const boundThere = new Set([
+		...factoryImports.map((moduleImport) => moduleImport.localName),
+		...scope.flatMap((declaration) => declaration.names),
+	]);
+	const carryable = (name: string) => boundThere.has(name) || !isPlatformGlobal(name);
 	const wanted = new Set(
-		[...(body.freeNames ?? freeIdentifierNames(body.source))].filter(
-			(name) => !isPlatformGlobal(name),
-		),
+		[...(body.freeNames ?? freeIdentifierNames(body.source))].filter(carryable),
 	);
 	const keptDeclarations = new Set<SemanticSharedModuleDeclaration>();
 	const keptImports = new Set<SemanticModuleImport>();
@@ -232,7 +236,7 @@ function neededFactoryScope(
 			changed = true;
 			for (const name of declaration.names) satisfied.add(name);
 			for (const name of freeDeclarationNames(declaration.source))
-				if (!isPlatformGlobal(name)) wanted.add(name);
+				if (carryable(name)) wanted.add(name);
 		}
 		for (const moduleImport of factoryImports) {
 			if (keptImports.has(moduleImport) || !wanted.has(moduleImport.localName)) continue;

@@ -682,3 +682,173 @@ export default function Header() @{
 	expect(handler).toContain('import { authClient } from "./auth-client.ts";');
 	expect(handler).toContain('(async (email) => {');
 });
+
+const ledger = {
+	filename: 'src/ledger.tsrx',
+	importSource: './ledger.tsrx',
+	source: `
+import { shared, state } from '@markless/core';
+
+export const ledger = shared(() => {
+	const book = state({ status: 'idle', entry: '' });
+	return {
+		...book,
+		async record(entry: string) {
+			book.status = 'saving';
+			const saved = await Promise.resolve(entry.toUpperCase());
+			book.entry = saved;
+			book.status = 'saved';
+		},
+		stamp(entry: string) {
+			book.entry = encodeURIComponent(entry) + new URL('https://example.test/' + entry).pathname.length + typeof crypto.randomUUID;
+		},
+	};
+});
+`,
+};
+
+async function compileLedgerConsumer(markup: string) {
+	const results = await compileTsrxModulesWithInterfaces([
+		ledger,
+		{
+			filename: 'src/desk.tsrx',
+			source: `
+import { element } from '@markless/core';
+import { ledger } from './ledger.tsrx';
+
+export default function Desk() @{
+	const book = ledger();
+	const field = element<HTMLInputElement>();
+	<form>
+		<input el={field} />
+		${markup}
+		<output>{book.status}</output>
+	</form>
+}
+`,
+		},
+	]);
+	const desk = results.at(-1)!;
+	const handler = desk.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
+	return { desk, handler };
+}
+
+function runHandler(source: string, value: string) {
+	const writes: Array<{ path: ReadonlyArray<string>; value: unknown }> = [];
+	const body = source.replace(/export (async )?function symbol_0/, 'return $1function symbol_0');
+	const handler = new Function('__MARKLESS_DEV_ENABLED__', body)(false);
+	const done = handler({
+		event: {},
+		getElementHandle: () => ({ value }),
+		graph: { write: (write: { path: ReadonlyArray<string>; value: unknown }) => writes.push(write) },
+	});
+	return { writes, done };
+}
+
+// The handler's required element() read emits a development check naming a compiler global; only the method's own reads are asked of its file.
+test('an async method that writes, awaits, then writes again compiles beside a required element() read, and every write lands', async () => {
+	const { desk, handler } = await compileLedgerConsumer(
+		`<button onClick={async () => { await book.record(field.value); }}>save</button>`,
+	);
+
+	expect(errors(desk)).toEqual([]);
+	const { writes, done } = runHandler(handler, 'memo');
+	expect(writes.map((write) => [write.path.join('.'), write.value])).toEqual([['status', 'saving']]);
+	await done;
+	expect(writes.map((write) => [write.path.join('.'), write.value])).toEqual([
+		['status', 'saving'],
+		['entry', 'MEMO'],
+		['status', 'saved'],
+	]);
+});
+
+test('a method reading platform globals the definition file never binds compiles from another file and runs', async () => {
+	const { desk, handler } = await compileLedgerConsumer(
+		`<button onClick={() => book.stamp(field.value)}>stamp</button>`,
+	);
+
+	expect(errors(desk)).toEqual([]);
+	const { writes } = runHandler(handler, 'a b');
+	expect(writes.map((write) => write.value)).toEqual(['a%20b6function']);
+});
+
+test('an import under another name, read by an async method, is carried under that name', async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/clock.ts',
+			importSource: './clock.ts',
+			source: `export async function tick(label: string) { return label + '!'; }\n`,
+		},
+		{
+			filename: 'src/timer.tsrx',
+			importSource: './timer.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+import { tick as advance } from './clock.ts';
+
+export const timer = shared(() => {
+	const t = state({ label: '' });
+	return { ...t, async run(label: string) { t.label = 'running'; t.label = await advance(label); } };
+});
+`,
+		},
+		{
+			filename: 'src/face.tsrx',
+			source: `
+import { element } from '@markless/core';
+import { timer } from './timer.tsrx';
+
+export default function Face() @{
+	const t = timer();
+	const name = element<HTMLInputElement>();
+	<div><input el={name} /><button onClick={() => t.run(name.value)}>{t.label}</button></div>
+}
+`,
+		},
+	]);
+
+	const face = results.at(-1)!;
+	expect(errors(face)).toEqual([]);
+	const handler = face.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
+	expect(handler).toContain('import { tick as advance } from "./clock.ts";');
+});
+
+// A name that looks like a platform global but is imported in the definition file is that import.
+test("an import named like a platform global is carried as the definition file's binding", async () => {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/links.ts',
+			importSource: './links.ts',
+			source: `export function link(path: string) { return '/' + path; }\n`,
+		},
+		{
+			filename: 'src/nav.tsrx',
+			importSource: './nav.tsrx',
+			source: `
+import { shared, state } from '@markless/core';
+import { link as URL } from './links.ts';
+
+export const nav = shared(() => {
+	const n = state({ href: '' });
+	return { ...n, go(path: string) { n.href = URL(path); } };
+});
+`,
+		},
+		{
+			filename: 'src/bar.tsrx',
+			source: `
+import { nav } from './nav.tsrx';
+
+export default function Bar() @{
+	const n = nav();
+	<button onClick={() => n.go('home')}>{n.href}</button>
+}
+`,
+		},
+	]);
+
+	const bar = results.at(-1)!;
+	expect(errors(bar)).toEqual([]);
+	const handler = bar.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
+	expect(handler).toContain('import { link as URL } from "./links.ts";');
+});
