@@ -27,6 +27,7 @@ export const ENTRIES = [
 	'@t3tools/client-runtime/state/shell',
 	'@t3tools/client-runtime/state/threads',
 	'@t3tools/client-runtime/work-log/item-detail',
+	'@t3tools/client-runtime/work-log/thread-feed',
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

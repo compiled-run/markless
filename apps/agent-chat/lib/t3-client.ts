@@ -16,6 +16,12 @@ import { fetchRemoteEnvironmentDescriptor } from '@t3tools/client-runtime/enviro
 import { layerRemoteHttpClient, makeEnvironmentHttpApiClient } from '@t3tools/client-runtime/rpc';
 import { createEnvironmentCatalogAtoms, enabledEnvironmentIds } from '@t3tools/client-runtime/state/connections';
 import { turnItemDetailRevision, turnItemNeedsDetailFetch } from '@t3tools/client-runtime/work-log/item-detail';
+import {
+	buildThreadFeed,
+	createThreadFeedCache,
+	deriveThreadFeedPresentation,
+	type ThreadFeedCache,
+} from '@t3tools/client-runtime/work-log/thread-feed';
 import { createOrchestrationEnvironmentAtoms } from '@t3tools/client-runtime/state/orchestration';
 import { runAtomCommand, selectEnvironmentQueryData } from '@t3tools/client-runtime/state/runtime';
 import { createEnvironmentShellAtoms, ShellSnapshotLoader } from '@t3tools/client-runtime/state/shell';
@@ -36,10 +42,12 @@ import {
 	type OrchestrationV2TurnItem,
 	ProjectId,
 	ProviderInstanceId,
+	type RunId,
 	ThreadId,
 } from '@t3tools/contracts';
 import { RelayWebClientId } from '@t3tools/contracts/relay';
 import * as Context from 'effect/Context';
+import * as DateTime from 'effect/DateTime';
 import * as Digest from 'effect/crypto/Digest';
 import * as SecureRandom from 'effect/crypto/SecureRandom';
 import * as Effect from 'effect/Effect';
@@ -58,14 +66,20 @@ export interface ProjectRow {
 export interface ThreadRow {
 	readonly id: string;
 	readonly projectId: string;
+	readonly projectTitle: string;
+	readonly projectBadge: string;
+	readonly environment: string;
 	readonly title: string;
+	readonly ago: string;
 }
 
 export interface TimelineEntry {
 	readonly key: string;
-	readonly kind: 'user' | 'assistant' | 'command' | 'file' | 'other';
+	readonly kind: 'user' | 'assistant' | 'fold' | 'command' | 'file' | 'other';
 	readonly text: string;
 	readonly streaming: boolean;
+	readonly runId: string;
+	readonly expanded: boolean;
 	readonly input: string;
 	readonly output: string;
 	readonly exitCode: string;
@@ -77,57 +91,86 @@ export interface TimelineEntry {
 export const DEV_REPLAY_INSTANCE = 'devReplay';
 export const DEV_REPLAY_MODELS = ['showcase', 'command-output'] as const;
 
+// T3's own feed rules (work-log/thread-feed, as its phone app uses them) fold a settled run's work under "Worked for".
 function timelineFrom(
 	projection: OrchestrationV2ThreadProjection,
 	details: ReadonlyMap<string, OrchestrationV2TurnItem>,
+	expandedRuns: ReadonlySet<RunId>,
+	cache: ThreadFeedCache,
 ): TimelineEntry[] {
-	const messageText = new Map(projection.messages.map((message) => [message.id, message.text]));
+	const feed = buildThreadFeed(projection.visibleTurnItems, {
+		attempts: projection.attempts,
+		nodes: projection.nodes,
+		cache,
+	});
+	const run = projection.runs.at(-1);
+	const iso = (value: DateTime.Utc | null) => (value === null ? null : DateTime.formatIso(value));
+	const latestRun =
+		run === undefined
+			? null
+			: { runId: run.id, status: run.status, startedAt: iso(run.startedAt), completedAt: iso(run.completedAt) };
+	const rows = deriveThreadFeedPresentation(feed, latestRun, expandedRuns, new Set(), null, false, cache);
 	const entries: TimelineEntry[] = [];
-	for (const projected of projection.visibleTurnItems) {
-		const item = details.get(projected.item.id) ?? projected.item;
-		const base = {
-			key: projected.sourceItemId,
-			text: '',
-			streaming: false,
-			input: '',
-			output: '',
-			exitCode: '',
-			fileName: '',
-			additions: '',
-			deletions: '',
-		};
-		switch (item.type) {
-			case 'user_message':
-				entries.push({ ...base, kind: 'user', text: item.textOmitted ? (messageText.get(item.messageId) ?? '') : item.text });
-				break;
-			case 'assistant_message':
+	const base = {
+		text: '',
+		streaming: false,
+		runId: '',
+		expanded: false,
+		input: '',
+		output: '',
+		exitCode: '',
+		fileName: '',
+		additions: '',
+		deletions: '',
+	};
+	for (const row of rows) {
+		switch (row.type) {
+			case 'message':
 				entries.push({
 					...base,
-					kind: 'assistant',
-					text: item.textOmitted ? (messageText.get(item.messageId) ?? '') : item.text,
-					streaming: item.streaming,
+					key: row.id,
+					kind: row.message.role === 'user' ? 'user' : 'assistant',
+					text: row.message.text,
+					streaming: row.message.streaming,
 				});
 				break;
-			case 'command_execution':
-				entries.push({
-					...base,
-					kind: 'command',
-					input: item.input,
-					output: item.output ?? '',
-					exitCode: item.exitCode === undefined ? '' : String(item.exitCode),
-				});
+			case 'run-fold':
+				entries.push({ ...base, key: row.id, kind: 'fold', text: row.label, runId: row.runId, expanded: row.expanded, streaming: row.workingSince !== undefined });
 				break;
-			case 'file_change':
-				entries.push({
-					...base,
-					kind: 'file',
-					fileName: item.fileName,
-					additions: item.additions === undefined ? '' : String(item.additions),
-					deletions: item.deletions === undefined ? '' : String(item.deletions),
-				});
+			case 'thinking':
+				entries.push({ ...base, key: row.id, kind: 'other', text: row.label ?? 'Thinking', streaming: true });
+				break;
+			case 'activity-group':
+				for (const activity of row.activities) {
+					const item = details.get(activity.projectedItem.item.id) ?? activity.projectedItem.item;
+					const key = `${row.id}:${activity.id}`;
+					if (item.type === 'command_execution') {
+						entries.push({
+							...base,
+							key,
+							kind: 'command',
+							text: activity.summary,
+							input: item.input,
+							output: item.output ?? '',
+							exitCode: item.exitCode === undefined ? '' : String(item.exitCode),
+						});
+					} else if (item.type === 'file_change') {
+						entries.push({
+							...base,
+							key,
+							kind: 'file',
+							text: activity.summary,
+							fileName: item.fileName,
+							additions: item.additions === undefined ? '' : String(item.additions),
+							deletions: item.deletions === undefined ? '' : String(item.deletions),
+						});
+					} else {
+						entries.push({ ...base, key, kind: 'other', text: activity.summary });
+					}
+				}
 				break;
 			default:
-				entries.push({ ...base, kind: 'other', text: item.type });
+				break;
 		}
 	}
 	return entries;
@@ -331,8 +374,13 @@ export function routeParam(value: string): string {
 	return decodeURIComponent(value);
 }
 
-export function threadsOf(threads: readonly ThreadRow[], projectId: string): ThreadRow[] {
-	return threads.filter((thread) => thread.projectId === projectId);
+export function projectTitle(projects: readonly ProjectRow[], projectId: string): string {
+	return (projects.find((project) => project.id === projectId) ?? projects[0])?.title ?? '';
+}
+
+export function matchingThreads(threads: readonly ThreadRow[], query: string): ThreadRow[] {
+	const needle = query.trim().toLowerCase();
+	return needle === '' ? [...threads] : threads.filter((thread) => thread.title.toLowerCase().includes(needle));
 }
 
 export function newThreadPath(projectId: string): string {
@@ -363,6 +411,21 @@ export async function exchangePairingToken(token: string): Promise<{ readonly au
 	}
 }
 
+// The two-letter badge T3 shows for a project without a favicon.
+export function projectBadge(title: string): string {
+	const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+	const letters = words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : (words[0] ?? '').slice(0, 2);
+	return letters.toUpperCase();
+}
+
+function ago(epochMillis: number): string {
+	const seconds = Math.max(0, (Date.now() - epochMillis) / 1000);
+	if (seconds < 60) return 'now';
+	if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+	if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
+	return `${Math.floor(seconds / 86_400)}d`;
+}
+
 export interface ShellView {
 	readonly status: 'connecting' | 'live' | 'failed';
 	readonly error: string;
@@ -371,7 +434,7 @@ export interface ShellView {
 }
 
 export function watchShell(onShell: (view: ShellView) => void): void {
-	const { registry, shell } = t3();
+	const { registry, shell, catalog } = t3();
 	environmentReady((environmentId) => {
 		registry.subscribe(
 			shell.stateValueAtom(environmentId),
@@ -382,11 +445,20 @@ export function watchShell(onShell: (view: ShellView) => void): void {
 					status: error !== '' ? 'failed' : value.status === 'live' ? 'live' : 'connecting',
 					error,
 					projects: (snapshot?.projects ?? []).map((project) => ({ id: project.id, title: project.title })),
-					threads: (snapshot?.threads ?? []).map((thread) => ({
-						id: thread.id,
-						projectId: thread.projectId,
-						title: thread.title,
-					})),
+					threads: [...(snapshot?.threads ?? [])]
+						.sort((a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt))
+						.map((thread) => {
+							const projectTitle = snapshot?.projects.find((project) => project.id === thread.projectId)?.title ?? '';
+							return {
+								id: thread.id,
+								projectId: thread.projectId,
+								projectTitle,
+								projectBadge: projectBadge(projectTitle),
+								environment: registry.get(catalog.catalogValueAtom).entries.get(environmentId)?.target.label ?? '',
+								title: thread.title,
+								ago: ago(DateTime.toEpochMillis(thread.updatedAt)),
+							};
+						}),
 				});
 			},
 			{ immediate: true },
@@ -396,7 +468,19 @@ export function watchShell(onShell: (view: ShellView) => void): void {
 
 export interface ThreadView {
 	readonly title: string;
+	readonly projectId: string;
 	readonly timeline: TimelineEntry[];
+}
+
+const expandedRuns = new Set<RunId>();
+let reemit: () => void = () => {};
+
+/** Opens or closes a settled run's "Worked for" fold in the open thread. */
+export function toggleRun(runId: string): void {
+	const id = runId as RunId;
+	if (expandedRuns.has(id)) expandedRuns.delete(id);
+	else expandedRuns.add(id);
+	reemit();
 }
 
 // The thread snapshot leaves settled tool bodies out; T3's own item-detail rules say which to fetch with getTurnItem.
@@ -404,10 +488,18 @@ export function watchThread(threadId: string, onThread: (view: ThreadView) => vo
 	const { registry, threadState, orchestration } = t3();
 	const details = new Map<string, OrchestrationV2TurnItem>();
 	const requested = new Set<string>();
+	const cache = createThreadFeedCache();
 	let latest: OrchestrationV2ThreadProjection | undefined;
 	const emit = () => {
-		if (latest !== undefined) onThread({ title: latest.thread.title, timeline: timelineFrom(latest, details) });
+		if (latest === undefined) return;
+		onThread({
+			title: latest.thread.title,
+			projectId: latest.thread.projectId,
+			timeline: timelineFrom(latest, details, expandedRuns, cache),
+		});
 	};
+	expandedRuns.clear();
+	reemit = emit;
 	environmentReady((environmentId) => {
 		registry.subscribe(
 			threadState.stateAtom(environmentId, ThreadId.make(threadId)),
@@ -435,6 +527,21 @@ export function watchThread(threadId: string, onThread: (view: ThreadView) => vo
 			{ immediate: true },
 		);
 	});
+}
+
+export async function sendToThread(threadId: string, text: string): Promise<{ readonly error: string }> {
+	const { registry, commands } = t3();
+	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(resolve));
+	const sent = await runAtomCommand(registry, commands.startTurn, {
+		environmentId,
+		input: {
+			threadId: ThreadId.make(threadId),
+			message: { messageId: MessageId.make(crypto.randomUUID()), role: 'user', text, attachments: [] },
+			runtimeMode: DEFAULT_RUNTIME_MODE,
+			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+		},
+	});
+	return { error: sent._tag === 'Success' ? '' : 'The server did not accept the message.' };
 }
 
 export async function startDevReplayThread(input: {

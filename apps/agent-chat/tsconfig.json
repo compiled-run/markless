@@ -22,5 +22,5 @@
 			}
 		]
 	},
-	"include": ["markless-router-env.d.ts", "document.tsrx", "pages", "lib", "journey", "vendor/vendor.ts", "vite.config.ts"]
+	"include": ["markless-router-env.d.ts", "document.tsrx", "pages", "components", "lib", "journey", "vendor/vendor.ts", "vite.config.ts"]
 }

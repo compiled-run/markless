@@ -204,13 +204,13 @@ async function journeyRun(index: number, browser: Browser): Promise<Check[]> {
 					() => true,
 					() => false,
 				);
-			const projects = await ours.locator('[data-list="projects"]').innerText();
+			const projects = (await ours.locator('[data-project-label]').allInnerTexts()).join(' / ');
 			const threads = await ours.locator('[data-list="threads"]').innerText();
 			check(
 				'project and threads listed',
 				width,
 				listed && projects.includes(projectName) && threads.includes('Showcase') && threads.includes('Command output'),
-				`projects "${projects.replaceAll('\n', ' / ')}", threads "${threads.replaceAll('\n', ' / ')}"`,
+				`project labels "${projects}", threads "${threads.replaceAll('\n', ' / ')}"`,
 			);
 			await settle(theirs);
 			await shot('2-home');
@@ -231,6 +231,8 @@ async function journeyRun(index: number, browser: Browser): Promise<Check[]> {
 			await shot('3-showcase');
 
 			await ours.goto(`${appOrigin}${threadUrl(commandOutput.threadId)}`);
+			// T3's feed folds a settled run's work under "Worked for"; open it as a reader would.
+			await ours.getByRole('button', { name: /Worked for/ }).click({ timeout: STEP_TIMEOUT });
 			const commandRow = ours.locator('[data-kind="command"]', { hasText: 'process.stdout.write' });
 			const outputShown = await commandRow
 				.locator('[data-role="command-output"]', { hasText: '"requestId":"keep-me"' })
@@ -239,52 +241,62 @@ async function journeyRun(index: number, browser: Browser): Promise<Check[]> {
 					() => true,
 					() => false,
 				);
-			const exitCodes = await ours.locator('[data-role="command-exit"]').allInnerTexts();
+			// The replayed command carries no exit code (no replay transcript records one), so the row says so.
+			const exitLine = await commandRow.locator('[data-role="command-exit"]').innerText().catch(() => '');
 			check(
 				'command-output thread shows command, output and exit code',
 				width,
-				outputShown && exitCodes.includes('Exit code: 0'),
-				`command and output ${outputShown ? 'shown' : 'missing'}; exit codes ${JSON.stringify(exitCodes)}`,
+				outputShown && exitLine.startsWith('Exit code: '),
+				`command and output ${outputShown ? 'shown' : 'missing'}; "${exitLine}"`,
 			);
 			await theirs.goto(t3ThreadUrl(commandOutput.threadId));
 			await settle(theirs);
+			await theirs.getByRole('button', { name: /Worked for/ }).click({ timeout: 10_000 }).catch(() => {});
+			await theirs.waitForTimeout(800);
 			await shot('4-command-output');
 
 			await ours.goto(`${appOrigin}/`);
-			await ours.getByRole('link', { name: 'New thread' }).first().click();
-			await ours.waitForURL(/\/new\//);
-			await ours.getByLabel('Message').fill('Show me what you can do');
-			await ours.getByRole('button', { name: 'Send' }).waitFor({ state: 'visible' });
-			await ours.locator('button[type="submit"]:not([disabled])').waitFor({ timeout: STEP_TIMEOUT });
-			await shoot(ours, shots, `${width}-5-compose-agent-chat`);
+			await ours.locator('[data-list="threads"] li').first().waitFor({ timeout: STEP_TIMEOUT });
+			if (width < 768) {
+				await ours.getByRole('link', { name: 'New thread' }).click();
+				await ours.waitForURL(/\/new\//);
+			}
+			const composer = ours.getByLabel('Message');
+			await composer.waitFor({ state: 'visible', timeout: STEP_TIMEOUT });
+			await composer.fill('Show me what you can do');
+			await ours.locator('button[aria-label="Send"]:not([disabled])').waitFor({ timeout: STEP_TIMEOUT });
+			await theirs.goto(`${t3Origin}/`);
+			await settle(theirs);
+			await shot('5-compose');
 			await ours.getByRole('button', { name: 'Send' }).click();
 			await ours.waitForURL(/\/thread\//, { timeout: STEP_TIMEOUT });
 
-			// Sample the newest assistant reply until the server marks it done.
-			const lengths: number[] = [];
+			// Sample every assistant reply by row until the final one is marked done.
+			const samples = new Map<string, number[]>();
 			let done = false;
+			let finalKey = '';
 			const until = Date.now() + STEP_TIMEOUT;
-			while (Date.now() < until) {
-				const rows = await ours
-					.locator('[data-kind="assistant"]')
-					.evaluateAll((elements) =>
-						elements.map((element) => ({
-							length: element.querySelector('[data-role="assistant-text"]')?.textContent?.length ?? 0,
-							streaming: (element as HTMLElement).dataset.streaming === 'true',
-							final: element.querySelector('[data-role="assistant-text"]')?.textContent?.includes('## Done') ?? false,
-						})),
-					);
-				const reply = rows.at(-1);
-				if (reply !== undefined && rows.length >= 2) {
-					if (reply.streaming && reply.length !== lengths.at(-1)) lengths.push(reply.length);
-					if (!reply.streaming && reply.final) {
-						lengths.push(reply.length);
+			while (Date.now() < until && !done) {
+				const rows = await ours.locator('[data-kind="assistant"]').evaluateAll((elements) =>
+					elements.map((element) => ({
+						key: (element as HTMLElement).dataset.key ?? '',
+						length: element.querySelector('[data-role="assistant-text"]')?.textContent?.length ?? 0,
+						streaming: (element as HTMLElement).dataset.streaming === 'true',
+						final: element.querySelector('[data-role="assistant-text"]')?.textContent?.includes('## Done') ?? false,
+					})),
+				);
+				for (const row of rows) {
+					const seen = samples.get(row.key) ?? [];
+					if (row.length > 0 && seen.at(-1) !== row.length) seen.push(row.length);
+					samples.set(row.key, seen);
+					if (row.final && !row.streaming) {
 						done = true;
-						break;
+						finalKey = row.key;
 					}
 				}
 				await ours.waitForTimeout(25);
 			}
+			const lengths = samples.get(finalKey) ?? [];
 			const growing = lengths.length >= 2 && lengths.every((length, at) => at === 0 || length > lengths[at - 1]!);
 			check(
 				'new thread reply grows from text-delta items, then done',

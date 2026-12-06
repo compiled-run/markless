@@ -3,7 +3,9 @@ import { shared, state } from '@markless/core';
 import {
 	exchangePairingToken,
 	type ProjectRow,
+	sendToThread,
 	startDevReplayThread,
+	toggleRun,
 	type ThreadRow,
 	type TimelineEntry,
 	watchShell,
@@ -25,6 +27,7 @@ export const agentChat = shared(
 			threads: [] as ThreadRow[],
 			threadId: '',
 			threadTitle: '',
+			threadProjectId: '',
 			timeline: [] as TimelineEntry[],
 			send: 'idle' as SendPhase,
 			sendError: '',
@@ -61,7 +64,21 @@ export const agentChat = shared(
 				box.timeline = [];
 				watchThread(threadId, (view) => {
 					box.threadTitle = view.title;
+					box.threadProjectId = view.projectId;
 					box.timeline = view.timeline;
+				});
+			},
+
+			toggleFold(runId: string) {
+				toggleRun(runId);
+			},
+
+			sendFollowUp(threadId: string, text: string) {
+				box.send = 'sending';
+				box.sendError = '';
+				return sendToThread(threadId, text).then((result) => {
+					box.sendError = result.error;
+					box.send = result.error === '' ? 'sent' : 'failed';
 				});
 			},
 

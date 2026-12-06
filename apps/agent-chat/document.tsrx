@@ -1,5 +1,6 @@
 import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
+import './styles/app.css';
 
 export default function Document({ children }: { readonly children?: Children }) @{
 	<Html>
@@ -8,12 +9,6 @@ export default function Document({ children }: { readonly children?: Children })
 			<meta name="viewport" content="width=device-width, initial-scale=1" />
 			<title>agent-chat</title>
 		</head>
-		<body>
-			{children}
-			<footer>
-				agent-chat is an unofficial client based on the T3 Code source code. It is not affiliated
-				with or endorsed by T3 Tools Inc.
-			</footer>
-		</body>
+		<body>{children}</body>
 	</Html>
 }

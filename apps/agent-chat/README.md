@@ -14,7 +14,10 @@ T3 Code is MIT licensed: `vendor/t3code/LICENSE`. Notices for the npm packages t
 
 - `lib/t3-client.ts`: builds T3's client-runtime connection, atoms and commands in the browser (no Markless state).
 - `lib/agent-chat.tsrx`: the one `shared()` state the pages read, written from the client's subscriptions.
-- `pages/`: pairing, projects and threads, a thread, and a new thread.
+- `components/`: the sidebar, timeline and composer. At 768 px and wider they follow T3 Code's desktop markup and Tailwind classes; below that, T3 Code's phone app screens. The timeline rows come from T3's own feed rules (`work-log/thread-feed`).
+- `styles/app.css`: Tailwind 4 with T3 Code's theme tokens. `public/fonts/`: Inter (SIL Open Font License, `inter-LICENSE.txt`).
+- `pages/`: pairing, home (new thread), a thread, and a new thread for a project.
+- `journey/phone-census.ts`: compiles the app for phones with `compileNativeApp` and counts the refusals by cause.
 - `journey/web.ts`: starts a T3 Code server with the free `devReplay` agent and drives this app and T3's own web app side by side.
 
 ## Run
