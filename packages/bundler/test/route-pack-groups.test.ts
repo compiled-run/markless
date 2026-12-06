@@ -504,6 +504,24 @@ test('a closed arm moves only when the bytes it takes off the landing outweigh w
 	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
 });
 
+test("a closed arm's code another route's first use needs lands on both routes, as when arms rode their actions", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('b', { ...modules.get('b')!, dynamicDependencies: ['b-open', 'b-draw', 'a-arm'] });
+	const [a, b] = input.closures;
+	const closures = [
+		a!,
+		{
+			...b!,
+			consumers: b!.consumers.map((consumer) =>
+				consumer.kind === 'action' ? { ...consumer, modules: [...consumer.modules, 'a-arm'] } : consumer,
+			),
+		},
+	];
+	const groups = planRoutePackGroups({ ...input, modules, closures });
+	expect(groups.get('a-arm')).toMatch(/^shared/);
+});
+
 test("a closed arm's templates that code outside the routes reaches stay in the landing pack", () => {
 	const input = revealInput(20_000);
 	const modules = new Map(input.modules);
