@@ -1760,14 +1760,23 @@ public struct StyleExport: Sendable {
 			// The template of each list: one row's nodes, which no view shows; each row is a copy of them laid out here.
 			var template: [String: (list: PlanRepeat, top: Bool)] = [:]
 			if shown != nil {
+				let parentOf = Dictionary(assignment.nodes.map { ($0.id, $0.parent) }, uniquingKeysWith: { first, _ in first })
 				for r in planRepeats {
 					let tops = Set(r.template.map { names[$0] ?? $0 })
 					for node in assignment.nodes {
 						var at: String? = node.id
-						while let id = at, !tops.contains(id) { at = assignment.nodes.first { $0.id == id }?.parent }
+						while let id = at, !tops.contains(id) { at = parentOf[id] ?? nil }
 						if at != nil { template[node.id] = (r, tops.contains(node.id)) }
 					}
 				}
+			}
+			// Each row's assignment's nodes by id, read once per assignment rather than searched per node.
+			var rowNodes: [Int: [String: StyleNode]] = [:]
+			let rowNode = { (a: Int, id: String) -> StyleNode? in
+				if let known = rowNodes[a] { return known[id] }
+				let byId = Dictionary(self.assignments[a].nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+				rowNodes[a] = byId
+				return byId[id]
 			}
 			var withRows: [StyleNode] = []
 			for node in assignment.nodes {
@@ -1777,7 +1786,7 @@ public struct StyleExport: Sendable {
 				}
 				withRows.append(node.hidden())
 				for row in shown[list.id] ?? [] {
-					guard let own = assignments[rowEntry(row.assignment)].nodes.first(where: { $0.id == node.id }) else {
+					guard let own = rowNode(rowEntry(row.assignment), node.id) else {
 						throw PayloadError(path: "plan layout", reason: "assignment \(row.assignment) has no node \(node.id) for row \(row.key)")
 					}
 					let copy = StyleNode(
