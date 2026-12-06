@@ -6,7 +6,7 @@ type PlannedAsset = {
 	readonly routes: ReadonlyArray<{
 		readonly route: string;
 		readonly fallback?: string;
-		readonly files?: { readonly firstUse: readonly string[] };
+		readonly files?: { readonly firstUse: readonly string[]; readonly reveal?: readonly string[] };
 	}>;
 	readonly stylesheetRoutes?: Readonly<Record<string, readonly string[]>>;
 };
@@ -30,6 +30,17 @@ export function plannedLandingFiles(
 	const planned = new Map<string, ReadonlySet<string>>();
 	for (const route of parsed.routes)
 		if (!route.fallback && route.files) planned.set(route.route, new Set(route.files.firstUse));
+	return planned;
+}
+
+// Per route: the output files its branch flips render, which no first use needs before the flip.
+export function plannedRevealFiles(
+	bundle: Readonly<Record<string, unknown>>,
+): Map<string, ReadonlySet<string>> {
+	const planned = new Map<string, ReadonlySet<string>>();
+	for (const route of plannedAsset(bundle)?.routes ?? [])
+		if (!route.fallback && route.files?.reveal?.length)
+			planned.set(route.route, new Set(route.files.reveal));
 	return planned;
 }
 
