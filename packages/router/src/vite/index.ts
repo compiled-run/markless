@@ -89,6 +89,7 @@ import {
 	devNitroState,
 	type DevNitroState,
 } from './nitro-dev-close.ts';
+import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
 import {
 	prerenderRendererModule,
 	recordServerEntry,
@@ -259,6 +260,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
+		devProxyPrecedencePlugin(),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
