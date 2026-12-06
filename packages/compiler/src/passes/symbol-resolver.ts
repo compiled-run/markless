@@ -753,7 +753,9 @@ function inlineInstanceMethodCalls(
 			// A call on an instance this definition's factory composes is inlined inside the copy, from that instance,
 			// unless the copy binds that name itself (a parameter or local shadows it).
 			const body = `(${method.parameters}) => {${method.body}}`;
-			const copied = semanticsReader.read(body);
+			// An `await` only parses inside an async function, so an async body is read as one.
+			const readableBody = property.async ? `async ${body}` : body;
+			const copied = semanticsReader.read(readableBody);
 			const inner = inlineInstanceMethodCalls(
 				`(${body})`,
 				(semanticGraph.composedSharedInstances ?? []).filter(
@@ -797,11 +799,11 @@ function inlineInstanceMethodCalls(
 			const definitionFilename =
 				property.sourceSpan?.filename ?? definition.sourceSpan?.filename;
 			if (definitionFilename !== undefined && definitionFilename !== semanticGraph.filename) {
-				const semantics = semanticsReader.read(`(${method.parameters}) => {${method.body}}`);
 				foreignBodies.push({
 					filename: definitionFilename,
 					definitionId: definition.id,
-					...(semantics.analysisFailed ? {} : { freeNames: semantics.freeNames }),
+					...(copied.analysisFailed ? {} : { freeNames: copied.freeNames }),
+					globalNames: property.globalNames ?? [],
 					method: `${instance.localName}.${property.name}`,
 					body: method.body,
 				});
@@ -816,6 +818,7 @@ type ForeignInlinedBody = {
 	readonly filename: string;
 	readonly definitionId: string;
 	readonly freeNames?: ReadonlySet<string>;
+	readonly globalNames: ReadonlyArray<string>;
 	readonly method: string;
 	readonly body: string;
 };
@@ -843,9 +846,14 @@ function crossModuleInlineMark(
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
 		adopted: sortedUnique(foreignBodies.map((item) => item.definitionId)).map((definitionId) => {
 			const bodies = foreignBodies.filter((item) => item.definitionId === definitionId);
-			return bodies.every((item) => item.freeNames)
-				? { definitionId, freeNames: sortedUnique(bodies.flatMap((item) => [...item.freeNames!])) }
-				: { definitionId };
+			const globalNames = sortedUnique(bodies.flatMap((item) => item.globalNames));
+			return {
+				definitionId,
+				...(bodies.every((item) => item.freeNames)
+					? { freeNames: sortedUnique(bodies.flatMap((item) => [...item.freeNames!])) }
+					: {}),
+				...(globalNames.length > 0 ? { globalNames } : {}),
+			};
 		}),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
 		capturedImportNames: sortedUnique(

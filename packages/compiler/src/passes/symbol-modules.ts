@@ -481,9 +481,8 @@ function carryAdoptedMethodScope(
 	origins: ReadonlyMap<string, BindingOrigin>,
 	consumerModuleId: string,
 ): { readonly scope: CarriedForeignScope; readonly names: ReadonlySet<string> } {
-	const unbound = [...freeIdentifierNames(module), ...mark.capturedImportNames].filter(
-		(name) => !isPlatformGlobal(name) && !CROSS_MODULE_KNOWN_GLOBALS.has(name),
-	);
+	const unbound = [...freeIdentifierNames(module), ...mark.capturedImportNames];
+	const platformGlobal = (name: string) => isPlatformGlobal(name) || CROSS_MODULE_KNOWN_GLOBALS.has(name);
 	const names = new Set<string>();
 	const bodies = mark.adopted.flatMap(({ definitionId, freeNames: read }) => {
 		const definition = definitions.find((item) => item.id === definitionId);
@@ -493,8 +492,11 @@ function carryAdoptedMethodScope(
 			...(definition.factoryModuleImports ?? []).map((moduleImport) => moduleImport.localName),
 			...(definition.factoryModuleScope ?? []).flatMap((declaration) => declaration.names),
 		]);
+		// A body the analysis read names its own reads; a global-looking name it reads and its file binds is that binding.
 		const freeNames = new Set(
-			unbound.filter((name) => bound.has(name) && (read === undefined || read.includes(name))),
+			unbound.filter(
+				(name) => bound.has(name) && (read === undefined ? !platformGlobal(name) : read.includes(name)),
+			),
 		);
 		if (freeNames.size === 0) return [];
 		for (const name of freeNames) names.add(name);
@@ -1043,6 +1045,7 @@ function unresolvedGraphReferences(
 		const bodyNames = crossModuleInline.adopted.every((entry) => entry.freeNames)
 			? new Set(crossModuleInline.adopted.flatMap((entry) => entry.freeNames!))
 			: undefined;
+		const bodyGlobals = new Set(crossModuleInline.adopted.flatMap((entry) => entry.globalNames ?? []));
 		const mark = (name: string, captured: boolean) => ({
 			symbolId: emitted.symbolId,
 			kind: emitted.kind,
@@ -1060,6 +1063,7 @@ function unresolvedGraphReferences(
 					(name) =>
 						!reported.has(name) &&
 						!CROSS_MODULE_KNOWN_GLOBALS.has(name) &&
+						!bodyGlobals.has(name) &&
 						(bodyNames === undefined || bodyNames.has(name)),
 				)
 				.sort()
@@ -4155,6 +4159,7 @@ function deriveReferencedIdentifierNames(root: unknown): ReadonlySet<string> {
 				continue;
 			}
 			if (node.computed !== true && key === 'key' && node.type === 'Property') continue;
+			if (key === 'imported' && node.type === 'ImportSpecifier') continue;
 			stack.push(child);
 		}
 	}
