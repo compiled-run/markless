@@ -137,6 +137,14 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	try stateGroups("state-groups", combinations: 16)
 }
 
+@Test func eachCombinationsInteractionStatesFollowTheCombinationsInOrder() throws {
+	for name in ["state-groups", "state-groups-arithmetic"] {
+		let style = try StyleExport.decode(try fixture("\(name).native-style"))
+		#expect(style.interaction.count == style.next.count, "\(name)")
+		#expect(style.interaction.flatMap(\.entries) == Array(style.next.count..<style.assignments.count), "\(name)")
+	}
+}
+
 @Test func factoredLayerItemsRestackPerCombination() throws {
 	try stateGroups("state-groups-stacked", combinations: 16)
 }
