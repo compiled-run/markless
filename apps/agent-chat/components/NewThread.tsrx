@@ -1,5 +1,5 @@
 import { agentChat } from '../lib/agent-chat.tsrx';
-import { projectTitle, routeParam } from '../lib/t3-client.ts';
+import { projectTitle } from '../lib/t3-client.ts';
 import Composer from './Composer.tsrx';
 
 // T3's home: breadcrumb, "What should we build in <project>?" and the composer. Below 768px: the phone app's new chat screen.
@@ -19,14 +19,14 @@ export default function NewThread({ projectParam, home }: { readonly projectPara
 		</header>
 		<header class="hidden h-(--workspace-topbar-height) shrink-0 items-center px-5 text-sm md:flex">
 			<ol class="m-0 flex min-w-0 list-none items-center gap-3 p-0">
-				<li class="font-medium text-muted-foreground">{projectTitle(chat.projects, routeParam(projectParam))}</li>
+				<li class="font-medium text-muted-foreground">{projectTitle(chat.projects, projectParam)}</li>
 				<li aria-hidden="true" class="text-icon-muted">/</li>
 				<li aria-current="page" class="font-medium text-foreground">New thread</li>
 			</ol>
 		</header>
 		<div class="flex flex-1 flex-col justify-end px-3 pb-3 md:justify-center md:px-12 md:pb-24">
 			<h1 class="mx-auto mb-6 hidden text-center text-[28px] tracking-tight text-foreground md:block">
-				What should we build in <strong class="font-semibold">{projectTitle(chat.projects, routeParam(projectParam))}</strong>?
+				What should we build in <strong class="font-semibold">{projectTitle(chat.projects, projectParam)}</strong>?
 			</h1>
 			<Composer projectParam={projectParam} inThread={false} />
 		</div>

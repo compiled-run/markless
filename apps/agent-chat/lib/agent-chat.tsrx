@@ -37,14 +37,12 @@ export const agentChat = shared(
 		return {
 			...box,
 
-			// Written with .then: Markless refuses an async shared method that writes on both sides of an await.
-			pair(token: string) {
+			async pair(token: string) {
 				box.pairing = 'pairing';
 				box.pairingError = '';
-				return exchangePairingToken(token).then((result) => {
-					box.pairing = result.authenticated ? 'paired' : 'rejected';
-					box.pairingError = result.error;
-				});
+				const result = await exchangePairingToken(token);
+				box.pairing = result.authenticated ? 'paired' : 'rejected';
+				box.pairingError = result.error;
 			},
 
 			connectShell() {
@@ -73,23 +71,21 @@ export const agentChat = shared(
 				toggleRun(runId);
 			},
 
-			sendFollowUp(threadId: string, text: string) {
+			async sendFollowUp(threadId: string, text: string) {
 				box.send = 'sending';
 				box.sendError = '';
-				return sendToThread(threadId, text).then((result) => {
-					box.sendError = result.error;
-					box.send = result.error === '' ? 'sent' : 'failed';
-				});
+				const result = await sendToThread(threadId, text);
+				box.sendError = result.error;
+				box.send = result.error === '' ? 'sent' : 'failed';
 			},
 
-			startThread(projectId: string, model: string, text: string) {
+			async startThread(projectId: string, model: string, text: string) {
 				box.send = 'sending';
 				box.sendError = '';
-				return startDevReplayThread({ projectId, model, text }).then((result) => {
-					box.sentThreadId = result.threadId;
-					box.sendError = result.error;
-					box.send = result.error === '' ? 'sent' : 'failed';
-				});
+				const result = await startDevReplayThread({ projectId, model, text });
+				box.sentThreadId = result.threadId;
+				box.sendError = result.error;
+				box.send = result.error === '' ? 'sent' : 'failed';
 			},
 		};
 	},

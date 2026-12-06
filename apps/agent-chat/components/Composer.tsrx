@@ -1,7 +1,7 @@
 import { element, state } from '@markless/core';
 import { navigate } from '@markless/router';
 import { agentChat } from '../lib/agent-chat.tsrx';
-import { DEV_REPLAY_MODELS, routeParam, threadPath } from '../lib/t3-client.ts';
+import { DEV_REPLAY_MODELS, threadPath } from '../lib/t3-client.ts';
 
 // Desktop: T3's ChatComposer frame and toolbar. Below 768px: the phone app's rounded composer (ThreadComposer.tsx).
 // `projectParam` is the raw route param of the new-thread page, or '' for the first project; `inThread` sends to the open thread.
@@ -21,7 +21,7 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 				if (chat.send === 'sent') draft = '';
 				return;
 			}
-			await chat.startThread(routeParam(projectParam) || (chat.projects[0]?.id ?? ''), model?.value ?? DEV_REPLAY_MODELS[0], text);
+			await chat.startThread(projectParam || (chat.projects[0]?.id ?? ''), model?.value ?? DEV_REPLAY_MODELS[0], text);
 			if (chat.send === 'sent') navigate(threadPath(chat.sentThreadId));
 		}}
 	>

@@ -6,7 +6,7 @@ import { agentChat } from '../../lib/agent-chat.tsrx';
 export default function NewThreadPage({ params }: PageProps<{ projectId: string }>) @{
 	const chat = agentChat();
 
-	<div data-connection={chat.connection} onIdle={() => chat.connectShell()}>
+	<div data-connection={chat.connection} attach={() => chat.connectShell()} onIdle={() => {}}>
 		<Sidebar home={false} />
 		<NewThread projectParam={params.projectId} home={false} />
 	</div>

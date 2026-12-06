@@ -369,11 +369,6 @@ export function threadPath(threadId: string): string {
 	return `/thread/${encodeURIComponent(threadId)}`;
 }
 
-// Route params arrive still percent-encoded from the Markless router.
-export function routeParam(value: string): string {
-	return decodeURIComponent(value);
-}
-
 export function projectTitle(projects: readonly ProjectRow[], projectId: string): string {
 	return (projects.find((project) => project.id === projectId) ?? projects[0])?.title ?? '';
 }
