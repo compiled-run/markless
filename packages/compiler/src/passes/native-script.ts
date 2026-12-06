@@ -1,4 +1,4 @@
-import type { NativeScript, NativeScriptService } from '@markless/serializer';
+import type { NativeScript, NativeScriptService, NativeScriptStandard } from '@markless/serializer';
 import { DEVICE_CALLS } from '@markless/serializer/native-device';
 import {
 	NATIVE_SCRIPT_DOM_CLASSES,
@@ -10,6 +10,8 @@ import {
 	NATIVE_SCRIPT_SUBMITTED_FORM,
 	NATIVE_UNBOUND_HANDLE,
 } from '@markless/serializer/native-view';
+import { NATIVE_SCRIPT_ABORT } from './native-script-abort.ts';
+import { NATIVE_SCRIPT_ENCODING } from './native-script-encoding.ts';
 import { NATIVE_SCRIPT_URL } from './native-script-url.ts';
 import { SVG_GEOMETRY_SOURCE } from './native-svg-geometry.ts';
 
@@ -73,10 +75,13 @@ if (!host) {
 	Signal.prototype.removeEventListener = function (type, fn) { this.listeners = this.listeners.filter(function (other) { return other !== fn; }); };
 	Signal.prototype.throwIfAborted = function () { if (this.aborted) throw this.reason; };
 	host.signal = function () { return new Signal(); };
-	host.abort = function (signal) {
+	host.abort = function (signal, given) {
 		if (signal.aborted) return;
-		var reason = new Error('signal is aborted without reason');
-		reason.name = 'AbortError';
+		var reason = given;
+		if (reason === undefined) {
+			reason = new Error('signal is aborted without reason');
+			reason.name = 'AbortError';
+		}
 		signal.aborted = true;
 		signal.reason = reason;
 		var event = { type: 'abort', target: signal };
@@ -1144,8 +1149,8 @@ export function nativeScriptOf(
 	/** The app's origin (app.json `origin`), which a URL from the root resolves against. */
 	origin?: string,
 	engine: NativeScriptEngine = NATIVE_SCRIPT_ENGINE,
-	/** The script reads `URL` or `URLSearchParams`: the engine carries the URL Standard's code for engines without them. */
-	url = false,
+	/** The web standards the script uses (`URL`, `TextDecoder`, `AbortController`...): it carries their code for engines without them. */
+	standards: ReadonlySet<NativeScriptStandard> = new Set(),
 	/** A script function reads the page's `url` prop, which it gets as a `URL`. */
 	pageUrl = false,
 ): NativeScript {
@@ -1182,6 +1187,14 @@ export function nativeScriptOf(
 		engine.entries,
 	].join('\n');
 	const id = contentId(body);
-	const source = `(function (g, id) {\n${engine.services}\n${url || pageUrl ? `${NATIVE_SCRIPT_URL}\n` : ''}${pageUrl ? `${PAGE_URL_SOURCE}\n` : ''}g.__markless = g.__markless || {};\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
+	const standardSources = [
+		...(standards.has('url') || pageUrl ? [NATIVE_SCRIPT_URL] : []),
+		...(standards.has('encoding') ? [NATIVE_SCRIPT_ENCODING] : []),
+		...(standards.has('abort') ? [NATIVE_SCRIPT_ABORT] : []),
+		...(pageUrl ? [PAGE_URL_SOURCE] : []),
+	]
+		.map((code) => `${code}\n`)
+		.join('');
+	const source = `(function (g, id) {\n${engine.services}\n${standardSources}g.__markless = g.__markless || {};\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
 	return { id, source, services };
 }
