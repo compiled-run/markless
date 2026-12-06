@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
 import { isStartupPack, planRoutePackGroups } from './route-pack-groups.ts';
@@ -212,9 +213,11 @@ export function nativePackingPlugins(
 				});
 				// Entry-rooted builds resolve symbols through their source's symbol chunk, so their first use counts as unknown.
 				partitioned = routeSources.size > 0;
+				const moduleCode = (id: string) => this.getModuleInfo(id)?.code ?? '';
 				groups = planRoutePackGroups({
 					modules,
 					routes,
+					compressedBytes: (ids) => gzipSync(ids.map(moduleCode).join('\n')).length,
 					routeSets,
 					eagerLazyRoutes,
 					moduleRoutes,

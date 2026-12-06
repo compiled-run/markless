@@ -478,6 +478,17 @@ test("a closed arm's templates too small for a file of their own stay in the lan
 	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
 });
 
+// Gzip stand-in: the arm alone is 4000 B, and it adds `saving` bytes to the landing code it sits beside.
+const compressedBytes = (saving: number) => (ids: readonly string[]) =>
+	!ids.includes('a-arm') ? 50_000 : ids.length === 1 ? 4000 : 50_000 + saving;
+
+test('a closed arm moves only when the bytes it takes off the landing outweigh what its file adds', () => {
+	const moving = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(3000) });
+	expect(isMarklessNavigationPack(moving.get('a-arm'))).toBe(true);
+	const staying = planRoutePackGroups({ ...revealInput(20_000), compressedBytes: compressedBytes(1000) });
+	expect(isStartupPack(staying.get('a-arm')!)).toBe(true);
+});
+
 test("a closed arm's templates that code outside the routes reaches stay in the landing pack", () => {
 	const input = revealInput(20_000);
 	const modules = new Map(input.modules);

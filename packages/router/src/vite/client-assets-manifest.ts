@@ -14,7 +14,7 @@ export interface MarklessRouterClientAssetRoutes {
 	readonly navigation: Record<string, readonly string[]>;
 	readonly ssr: Record<string, readonly string[]>;
 	readonly styles: Record<string, readonly string[]>;
-	// Code a landing fetches once it has settled, low priority: the templates its branch flips render.
+	// Code a landing preloads low priority after its markup: the templates its branch flips render.
 	readonly idle?: Record<string, readonly string[]>;
 }
 

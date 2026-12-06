@@ -102,7 +102,7 @@ describe('a page whose @if arm starts closed', () => {
 		if (app) await rm(app.root, { recursive: true, force: true });
 	});
 
-	test("the head does not preload the arm's templates; the page fetches them once it is idle", async () => {
+	test("the head does not preload the arm's templates; the route's idle files list them", async () => {
 		const facts = await buildFacts(app!);
 		const armChunk = facts.chunkOf(await branchSymbolModule(app!));
 		expect(armChunk).toBeDefined();
@@ -128,7 +128,7 @@ describe('a page whose @if arm starts closed', () => {
 		}
 	});
 
-	test('a pointer over the page before it finishes loading starts fetching the arm', async () => {
+	test("the body's end preloads the arm low priority, fetched before the page finishes loading", async () => {
 		const facts = await buildFacts(app!);
 		const browser = await launchBrowser(chromium);
 		let release = () => {};
@@ -139,23 +139,17 @@ describe('a page whose @if arm starts closed', () => {
 				await held;
 				await route.fulfill({ status: 404 });
 			});
-			// The browser may report a pointer or focus of its own before the test's; either one starts the fetch.
-			await tab.addInitScript(() => {
-				const seen: string[] = ((globalThis as { __intents?: string[] }).__intents = []);
-				for (const type of ['pointerover', 'pointerdown', 'focusin'])
-					document.addEventListener(type, (event) => seen.push(`${type} on ${(event.target as Node)?.nodeName}`), true);
-			});
 			const requested: string[] = [];
 			tab.on('request', (request) => requested.push(new URL(request.url()).pathname));
 			await tab.goto(app!.server.origin, { waitUntil: 'domcontentloaded' });
-			await tab.waitForSelector('[data-toggle]');
+			const links = await tab.evaluate(() =>
+				[...document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload]')]
+					.filter((link) => link.closest('body'))
+					.map((link) => ({ file: link.href.split('/').pop(), priority: link.fetchPriority })),
+			);
+			expect(links).toEqual(facts.idle.map((file) => ({ file, priority: 'low' })));
 			const fetchedIdle = () =>
 				facts.idle.filter((file) => requested.some((path) => path.endsWith(`/${file}`)));
-			const early = fetchedIdle();
-			const intents = await tab.evaluate(() => (globalThis as { __intents?: string[] }).__intents ?? []);
-			// Before load, only an intent starts the fetch.
-			if (early.length) expect(intents, `fetched before the hover: ${early}`).not.toEqual([]);
-			await tab.hover('[data-toggle]');
 			await expect.poll(fetchedIdle).toEqual(facts.idle);
 			expect(await tab.evaluate(() => document.readyState)).not.toBe('complete');
 		} finally {
