@@ -2789,7 +2789,10 @@ export type PlannedSymbol =
 			readonly graphAccess?: {
 				readonly sourceSpan: SourceSpan;
 				readonly parameters: ReadonlyArray<string>;
+				/** The function with the shared() method calls it makes replaced by their bodies, when it makes any. */
+				readonly source?: string;
 				readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
+				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
 				readonly catchResets?: ReadonlyArray<{
