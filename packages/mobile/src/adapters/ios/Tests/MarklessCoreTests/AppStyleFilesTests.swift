@@ -202,3 +202,28 @@ func aPlanInItsOwnFileIsSentToDragonAsTheWholeAppStylesPlan(name: String) throws
 	let refused = try StyleExport.openApp(index) { try #require(short[$0]) }
 	#expect(throws: PayloadError.self) { for pattern in refused.patterns { _ = try refused.route(pattern) } }
 }
+
+private func withReach(_ reach: Any?) throws -> Data {
+	var root = try object(try fixture())
+	var targets = try #require(root["targets"] as? [String: Any])
+	var ios = try #require(targets["ios"] as? [String: Any])
+	ios["planReach"] = reach
+	targets["ios"] = ios
+	root["targets"] = targets
+	return try JSONSerialization.data(withJSONObject: root)
+}
+
+@Test func aMacBuildsPlanReachIsTheAppsAndAPhoneBuildHasNone() throws {
+	let reach: [String: Any] = ["densities": [1, 2], "widths": ["min": 320, "max": 2560], "heights": ["min": 320, "max": 1600]]
+	let mac = try StyleExport.openApp(try withReach(reach)) { _ in throw PayloadError(path: "style", reason: "no files") }
+	#expect(mac.reach == PlanReach(densities: [1, 2], widths: 320...2560, heights: 320...1600))
+	#expect(try StyleExport.openApp(try fixture()) { _ in Data() }.reach == nil)
+	let backwards: [String: Any] = ["densities": [1, 2], "widths": ["min": 2560, "max": 320], "heights": ["min": 320, "max": 1600]]
+	#expect(throws: PayloadError.self) { try StyleExport.openApp(try withReach(backwards)) { _ in Data() } }
+	#expect(throws: PayloadError.self) { try StyleExport.openApp(try withReach(["densities": []])) { _ in Data() } }
+}
+
+@Test func aMouseReadsAsAFinePointerThatHoversAndAFingerAsACoarseOneThatDoesNot() {
+	#expect(StylePointer.touch.readings == "\"coarse\",false,true,false,false")
+	#expect(StylePointer.mouse.readings == "\"fine\",true,false,true,true")
+}

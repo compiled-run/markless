@@ -27,6 +27,9 @@ export const DRAGON_STYLE_SCRIPT = 'markless:style-export';
 /** The Dragon package script that writes, for each pair of paths it is given, the plan text's build reading (a scanned plan). */
 export const DRAGON_PLAN_SCAN_SCRIPT = 'markless:plan-scan';
 
+/** Whether an export carries Dragon's layout plan: none, a phone's, or one for a Mac window (Dragon's `--plan-reach mac`). */
+export type StylePlan = boolean | 'mac';
+
 /** The Dragon repository and the master commit this Markless builds against; CI checks Dragon out at this commit. */
 export const DRAGON_PIN: { readonly repository: string; readonly commit: string } = pin;
 
@@ -263,7 +266,7 @@ type InputFiles = {
 export function styleExportKey(
 	inputPath: string,
 	dir: string,
-	plan: boolean,
+	plan: StylePlan,
 	env: NodeJS.ProcessEnv = process.env,
 	machineFonts: (dir: string, env: NodeJS.ProcessEnv) => DragonMachineFonts = dragonMachineFonts,
 	root: string = repoRoot,
@@ -298,12 +301,13 @@ const cacheDir = (key: string) => join(cacheRoot(), 'style-exports', key);
 /**
  * The export for one style input file from the Dragon checkout, or from the cache when the same inputs were exported before;
  * throws with Dragon's reasons when it refuses. Dragon writes the fonts it decodes beside the input, and a cached export puts
- * them back there. `plan`: each target also carries Dragon's layout plan, so a phone lays the page out at its own size.
+ * them back there. `plan`: each target also carries Dragon's layout plan, so a phone (or with 'mac', a Mac window) lays the page
+ * out at its own size.
  */
 export async function dragonStyleExport(
 	inputPath: string,
 	dir: string = dragonDir(),
-	plan = false,
+	plan: StylePlan = false,
 ): Promise<Uint8Array> {
 	assertDragonScript(dir, DRAGON_STYLE_SCRIPT);
 	const key = styleExportKey(inputPath, dir, plan);
@@ -331,6 +335,7 @@ export async function dragonStyleExport(
 					styleInputName(inputPath),
 					out,
 					...(plan ? ['--plan'] : []),
+					...(plan === 'mac' ? ['--plan-reach', 'mac'] : []),
 				],
 				// Dragon resolves a relative input against INIT_CWD, which pnpm keeps when a caller set it.
 				{ cwd: repoRoot, env: { ...process.env, INIT_CWD: repoRoot }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },

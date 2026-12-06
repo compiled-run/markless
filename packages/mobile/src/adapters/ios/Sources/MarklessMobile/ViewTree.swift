@@ -694,6 +694,9 @@ final class ViewTree {
 			let interaction = InteractionWatcher { [weak self] phase, point in self?.interacted(phase, at: point) }
 			screen.addGestureRecognizer(interaction)
 			interactionWatcher = interaction
+			if StyleBands.pointer == .mouse {
+				screen.addGestureRecognizer(HoverWatcher { [weak self] point in self?.hovered(at: point) })
+			}
 		}
 		do { try overlays.mount(in: screen) } catch { hostFailed("\(error)") }
 		guard layout == nil else { return }
@@ -1311,22 +1314,38 @@ final class ViewTree {
 
 	/// A touch on the page as Dragon's interaction runtime takes it: the element under the finger, then the state it selects.
 	private func interacted(_ phase: InteractionWatcher.Phase, at point: CGPoint) {
-		let node = phase == .cancelled ? nil : touchedNode(at: point)
+		let node = phase == .cancelled || phase == .mouseUp ? nil : touchedNode(at: point)
 		switch phase {
-		case .began:
+		case .began, .mouseDown:
 			fingerDown = true
 			pressedRow = node?.row
-			interactionSteps.append(("touch-down", node?.id))
+			if phase == .mouseDown { focusedRow = node?.row }
+			interactionSteps.append((phase == .began ? "touch-down" : "mouse-down", node?.id))
 		case .ended:
 			pressedRow = nil
 			focusedRow = node?.row
 			interactionSteps.append(("touch-up", node?.id))
-		case .cancelled:
+		case .cancelled, .mouseUp:
 			pressedRow = nil
-			interactionSteps.append(("touch-cancel", nil))
+			interactionSteps.append((phase == .cancelled ? "touch-cancel" : "mouse-up", nil))
 		}
 		// The views take the lift in this pass; the boxes a pressed state left in place move once it is over.
-		if phase != .began { DispatchQueue.main.async { [weak self] in self?.touchOver() } }
+		if phase != .began && phase != .mouseDown { DispatchQueue.main.async { [weak self] in self?.touchOver() } }
+		let before = shown
+		reselect()
+		guard shown != before else { return }
+		repaintShown()
+	}
+
+	/// A Mac pointer over the page (nil: it left), as Chrome's hover takes it; a run of moves keeps only its last.
+	func hovered(at point: CGPoint?) {
+		let node = point.flatMap { touchedNode(at: $0) }
+		let step = (op: node == nil ? "exit" : "move", node: node?.id)
+		if let last = interactionSteps.last, last.op == "move" || last.op == "exit" {
+			guard last.op != step.op || last.node != step.node else { return }
+			interactionSteps.removeLast()
+		}
+		interactionSteps.append(step)
 		let before = shown
 		reselect()
 		guard shown != before else { return }
@@ -1336,18 +1355,19 @@ final class ViewTree {
 	/// A touch on a styled sheet's content, taken as on the page but against that sheet's interaction tables.
 	private func interacted(_ phase: InteractionWatcher.Phase, at point: CGPoint, inSheet sheet: String, _ content: UIView?) {
 		guard var touch = sheetTouches[sheet] else { return }
-		let node = phase == .cancelled ? nil : touchedNode(at: point, in: content)
+		let node = phase == .cancelled || phase == .mouseUp ? nil : touchedNode(at: point, in: content)
 		switch phase {
-		case .began:
+		case .began, .mouseDown:
 			touch.pressedRow = node?.row
-			touch.steps.append(("touch-down", node?.id))
+			if phase == .mouseDown { touch.focusedRow = node?.row }
+			touch.steps.append((phase == .began ? "touch-down" : "mouse-down", node?.id))
 		case .ended:
 			touch.pressedRow = nil
 			touch.focusedRow = node?.row
 			touch.steps.append(("touch-up", node?.id))
-		case .cancelled:
+		case .cancelled, .mouseUp:
 			touch.pressedRow = nil
-			touch.steps.append(("touch-cancel", nil))
+			touch.steps.append((phase == .cancelled ? "touch-cancel" : "mouse-up", nil))
 		}
 		let before = touch.shown
 		sheetTouches[sheet] = touch
@@ -1455,7 +1475,7 @@ final class ViewTree {
 		}
 		let steps = interactionSteps.compactMap { step -> String? in
 			switch step.op {
-			case "touch-cancel": return "[\"touch-cancel\"]"
+			case "touch-cancel", "mouse-up", "exit": return "[\"\(step.op)\"]"
 			// Focus moves to the field itself, which this level may not address: then its tables have no :focus for it to change.
 			case "key-focus":
 				guard let node = step.node else { return "[\"key-focus\",-1]" }
@@ -2474,7 +2494,7 @@ final class ViewTree {
 		if tableCells.contains(ObjectIdentifier(container)) {
 			label.setContentCompressionResistancePriority(.required - 1, for: .horizontal)
 			// A fixed wrap width keeps UIKit from wrapping at the narrow width it tries first.
-			label.preferredMaxLayoutWidth = root.window?.windowScene?.screen.bounds.width ?? 390
+			label.preferredMaxLayoutWidth = root.window?.bounds.width ?? 390
 		}
 		let paragraph = Paragraph(nodes: run, suffix: context.suffix, look: context.look, label: label, view: outer)
 		func register(_ template: String) throws {
@@ -3264,7 +3284,8 @@ private final class TouchWatcher: UIGestureRecognizer {
 
 /// Every touch on the page, observed for Dragon's interaction runtime: it never recognises, so it takes no touch from a control.
 private final class InteractionWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
-	enum Phase { case began, ended, cancelled }
+	/// A finger's down, lift or cancel, or a Mac pointer's button press and release, which Chrome takes as a mouse.
+	enum Phase { case began, ended, cancelled, mouseDown, mouseUp }
 	private let report: (Phase, CGPoint) -> Void
 	init(_ report: @escaping (Phase, CGPoint) -> Void) {
 		self.report = report
@@ -3286,23 +3307,24 @@ private final class InteractionWatcher: UIGestureRecognizer, UIGestureRecognizer
 		guard finger == nil, let touch = touches.first, let view else { return }
 		let at = touch.location(in: view)
 		finger = (touch, at, touch.timestamp)
-		report(.began, at)
+		report(touch.type == .indirectPointer ? .mouseDown : .began, at)
 	}
 
 	override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-		guard let finger, touches.contains(finger.touch), let view else { return }
+		guard let finger, touches.contains(finger.touch), finger.touch.type != .indirectPointer, let view else { return }
 		let at = finger.touch.location(in: view)
 		if hypot(at.x - finger.at.x, at.y - finger.at.y) > slop { end(.cancelled, .zero) }
 	}
 
 	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
 		guard let finger, touches.contains(finger.touch), let view else { return }
+		if finger.touch.type == .indirectPointer { return end(.mouseUp, finger.touch.location(in: view)) }
 		if finger.touch.timestamp - finger.time >= longPress { end(.cancelled, .zero) } else { end(.ended, finger.touch.location(in: view)) }
 	}
 
 	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
 		guard let finger, touches.contains(finger.touch) else { return }
-		end(.cancelled, .zero)
+		end(finger.touch.type == .indirectPointer ? .mouseUp : .cancelled, .zero)
 	}
 
 	private func end(_ phase: Phase, _ at: CGPoint) {
@@ -3317,6 +3339,23 @@ private final class InteractionWatcher: UIGestureRecognizer, UIGestureRecognizer
 	}
 
 	func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
+}
+
+/// A Mac pointer moving over the view, and leaving it (nil).
+private final class HoverWatcher: UIHoverGestureRecognizer {
+	private let report: (CGPoint?) -> Void
+	init(_ report: @escaping (CGPoint?) -> Void) {
+		self.report = report
+		super.init(target: nil, action: nil)
+		addTarget(self, action: #selector(moved))
+	}
+
+	@objc private func moved() {
+		switch state {
+		case .began, .changed: report(view.map { location(in: $0) })
+		default: report(nil)
+		}
+	}
 }
 
 /// A tap that presses an element which is not a button.
