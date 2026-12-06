@@ -35,9 +35,29 @@ export function findAll(root: Node, types: NodeType | readonly NodeType[]): Node
 	return found;
 }
 
-/** The references that bind to no declaration in the module. */
+/**
+ * A read of an ordinary function's own `arguments` object: the function that owns it, and whether the read sits in an
+ * async arrow inside that function. Null for every other reference; an arrow has no `arguments`, nor does module code.
+ */
+export type ArgumentsUse = { readonly owner: Node; readonly inAsyncArrow: boolean };
+
+export function argumentsUseOf(reference: Reference): ArgumentsUse | null {
+	if (reference.binding !== null || reference.name !== 'arguments' || reference.inTypePosition) return null;
+	let inAsyncArrow = false;
+	for (const scope of reference.scope.ancestors()) {
+		if (scope.kind !== 'function') continue;
+		const node = scope.node as Node & { readonly async?: boolean };
+		if (node.type !== 'ArrowFunctionExpression') return { owner: node, inAsyncArrow };
+		if (node.async === true) inAsyncArrow = true;
+	}
+	return null;
+}
+
+/** The references that bind to no declaration in the module and are not a function's own `arguments`. */
 export function unresolvedReferences(module: AnalyzedModule): Reference[] {
-	return module.references.filter((reference) => reference.binding === null);
+	return module.references.filter(
+		(reference) => reference.binding === null && argumentsUseOf(reference) === null,
+	);
 }
 
 export type MarklessSourcePosition = {

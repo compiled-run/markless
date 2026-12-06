@@ -1,0 +1,23 @@
+appId: ${APP_ID}
+name: j55-own-arguments
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Arguments
+- assertVisible: "Joined: none"
+- assertVisible: "Count: none"
+- assertVisible: "Last: none"
+- tapOn: Read arguments
+- assertNotVisible: "Joined: none"
+- assertNotVisible: "Count: none"
+- assertNotVisible: "Last: none"
+- assertVisible: "Joined: 1b3"
+- assertVisible: "Count: args 4"
+- assertVisible: "Last: final"
+- assertNotVisible: "Joined: none"
+- assertNotVisible: "Count: none"
+- assertNotVisible: "Last: none"
