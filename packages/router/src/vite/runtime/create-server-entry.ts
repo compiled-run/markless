@@ -1137,14 +1137,17 @@ function renderRouteScript(route: RouteScript): string {
 	return `<script type="${ROUTE_SCRIPT_TYPE}">${escapeScriptJson(route)}</script>`;
 }
 
-// At the end of the body and low priority: fetched once the page is parsed, before a press, and run by no script.
+// A page arrives in one round trip, so any link in it starts before first paint; an inert template holds the
+// links until first contentful paint is reported (or load, where paint timing is missing), still well before a press.
 function renderIdlePreloadLinks(hrefs: readonly string[] | undefined): string {
-	return (hrefs ?? [])
+	if (!hrefs?.length) return '';
+	const links = hrefs
 		.map(
 			(href) =>
 				`<link rel="modulepreload" href="${escapeHtml(href)}" crossorigin="anonymous" fetchpriority="low">`,
 		)
 		.join('');
+	return `<template>${links}</template><script>{let t=document.currentScript.previousSibling,f=()=>document.head.append(t.content);new PerformanceObserver(l=>l.getEntriesByName("first-contentful-paint")[0]&&f()).observe({type:"paint",buffered:!0});addEventListener("load",f)}</script>`;
 }
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
