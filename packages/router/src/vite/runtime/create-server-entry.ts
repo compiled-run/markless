@@ -118,7 +118,7 @@ export interface ServerEntryOptions {
 	readonly routeSsrModulePreloads?: Record<string, readonly ModulePreloadInput[]>;
 	// Per route: the built chunk holding its resume module and the export that evaluates it; the route script carries it.
 	readonly routeResumeModules?: Readonly<Record<string, readonly string[]>>;
-	// Fetched low priority once the landing has loaded and gone idle, before a press can need them.
+	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	readonly routeStylesheets?: Record<string, readonly string[]>;
 	// The document shell's scoped CSS, linked on every route ahead of the route's own.
@@ -735,7 +735,7 @@ function routedPageArtifact(
 			if (!output) return { html: '' };
 			const routeScript =
 				output.state || output.view
-					? renderRouteScript(route) + renderIdlePreloadScript(idlePreloads)
+					? renderRouteScript(route) + renderIdlePreloadLinks(idlePreloads)
 					: '';
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
@@ -1137,11 +1137,14 @@ function renderRouteScript(route: RouteScript): string {
 	return `<script type="${ROUTE_SCRIPT_TYPE}">${escapeScriptJson(route)}</script>`;
 }
 
-// After load and an idle moment, so first paint never waits on them, or at the first pointer or
-// focus intent if that comes sooner, so an early press does not wait on the network either.
-function renderIdlePreloadScript(hrefs: readonly string[] | undefined): string {
-	if (!hrefs?.length) return '';
-	return `<script>${escapeInlineScript(`(()=>{let f,p=q=>{if(!f){f=1;for(const h of ${escapeScriptJson(hrefs)})document.head.append(Object.assign(document.createElement("link"),{rel:"modulepreload",href:h,crossOrigin:"anonymous",fetchPriority:q}))}};for(const e of["pointerover","pointerdown","focusin"])addEventListener(e,()=>p("auto"),{once:!0,capture:!0});addEventListener("load",()=>(self.requestIdleCallback||setTimeout)(()=>p("low")))})()`)}</script>`;
+// At the end of the body and low priority: fetched once the page is parsed, before a press, and run by no script.
+function renderIdlePreloadLinks(hrefs: readonly string[] | undefined): string {
+	return (hrefs ?? [])
+		.map(
+			(href) =>
+				`<link rel="modulepreload" href="${escapeHtml(href)}" crossorigin="anonymous" fetchpriority="low">`,
+		)
+		.join('');
 }
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
