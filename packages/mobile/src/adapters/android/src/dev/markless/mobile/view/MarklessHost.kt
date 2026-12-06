@@ -2640,11 +2640,29 @@ class MarklessHost(
 			null
 		}
 
-		/** Dragon's translated `parseMarklessPlan` of a page's plan and its session, made the first time the page is laid out and kept with its plan. */
-		fun keptPlan(plan: LayoutPlan): DragonPage = plan.kept { text ->
+		/**
+		 * Dragon's translated read of a page's plan and its session, made the first time the page is laid out and kept with its plan:
+		 * `parseMarklessPlanScanned` of the build's reading when the build wrote one, else `parseMarklessPlan` of the text.
+		 */
+		fun keptPlan(plan: LayoutPlan): DragonPage = plan.kept { p ->
+			val harness = Class.forName("dev.dragon.layout.HarnessKt")
+			val scan = p.scan
 			DragonPage(
 				try {
-					Class.forName("dev.dragon.layout.HarnessKt").getMethod("harness_parseMarklessPlan", String::class.java).invoke(null, text)!!
+					if (scan == null) {
+						harness.getMethod("harness_parseMarklessPlan", String::class.java).invoke(null, p.whole)!!
+					} else {
+						val list = ArrayList::class.java
+						val strs = ArrayList<String>()
+						val nums = ArrayList<Double>()
+						val places = ArrayList<Double>()
+						val ops = try {
+							Class.forName("dev.dragon.layout.HostKt").getMethod("hostReadPlanScan", ByteArray::class.java, list, list, list).invoke(null, scan.bytes, strs, nums, places)
+						} catch (e: java.lang.reflect.InvocationTargetException) {
+							throw MarklessHostError("${scan.name}: ${(e.cause ?: e).message}")
+						}
+						harness.getMethod("harness_parseMarklessPlanScanned", list, list, list, list).invoke(null, ops, strs, nums, places)!!
+					}
 				} catch (e: java.lang.reflect.InvocationTargetException) {
 					throw e.cause ?: e
 				},
