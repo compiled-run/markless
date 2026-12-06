@@ -338,15 +338,16 @@ function matchRoutePathname(
 		if (routeSegment === '**') {
 			const catchAllParam = route.params.find((param) => param.kind === 'catch-all');
 			if (!catchAllParam) return undefined;
-			params[catchAllParam.name] = joinURL(
-				requestSegment,
-				...requestSegments.slice(index + 1),
-			);
+			params[catchAllParam.name] = requestSegments
+				.slice(index)
+				.filter(Boolean)
+				.map((segment) => decode(segment))
+				.join('/');
 			return params;
 		}
 
 		if (routeSegment.startsWith(':')) {
-			params[routeSegment.slice(1)] = requestSegment;
+			params[routeSegment.slice(1)] = decode(requestSegment);
 			continue;
 		}
 
