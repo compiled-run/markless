@@ -1629,6 +1629,11 @@ function renderBranchArms(
 	const armsBySite = new Map<string, PublicRenderPlanBranchArms>();
 	const diagnostics: SymbolModulesDiagnostic[] = [];
 	const escalationCandidates: ArmEscalationCandidate[] = [];
+	const sharingArms: {
+		readonly componentName: string;
+		readonly branchSiteId: string;
+		readonly arms: ReadonlyArray<number>;
+	}[] = [];
 	const propDecided: PropDecidedBranch[] = [];
 	// A branch each row flips from its own row template needs no page-level flip module.
 	const rowFlipped = new Set(
@@ -1729,6 +1734,15 @@ function renderBranchArms(
 					refusals.every((refusal) => refusal.escalatable)
 				) {
 					const emptyArms = arms.flatMap((arm, index) => (arm?.length === 0 ? [index] : []));
+					const seeded = (input.protocolView?.branches ?? [])
+						.find((record) => record.id === branch.branchSiteId)
+						?.armSeeds?.map((seed) => seed.arm);
+					// A seeded arm renders after its own writes, so it takes no render made before them.
+					const sharing = arms.flatMap((arm, index) =>
+						arm?.length === 0 || seeded?.includes(index) ? [] : [index],
+					);
+					if (componentName !== undefined && sharing.length > 0)
+						sharingArms.push({ componentName, branchSiteId: branch.branchSiteId, arms: sharing });
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
@@ -1750,7 +1764,18 @@ function renderBranchArms(
 			...(branch.declaredEmptyArms ? { declaredEmptyArms: branch.declaredEmptyArms } : {}),
 		});
 	}
-	return { armsBySite, diagnostics, escalationCandidates, propDecided };
+	return {
+		armsBySite,
+		diagnostics,
+		escalationCandidates: escalationCandidates.map((candidate) => {
+			const owner = sharingArms.find((entry) => entry.branchSiteId === candidate.branchSiteId)?.componentName;
+			const group = sharingArms.filter((entry) => entry.componentName === owner);
+			return owner !== undefined && group.length > 1
+				? { ...candidate, sharedArms: Object.fromEntries(group.map((entry) => [entry.branchSiteId, entry.arms])) }
+				: candidate;
+		}),
+		propDecided,
+	};
 }
 
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
