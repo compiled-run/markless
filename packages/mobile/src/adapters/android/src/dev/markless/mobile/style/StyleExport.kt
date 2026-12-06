@@ -1264,9 +1264,11 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val firstState = IntArray(tuples.size + 1).also { it[0] = tuples.size }
 			levelOf?.forEachIndexed { a, p -> firstState[a + 1] = firstState[a] + pool[p].states.size }
 			val entryCount = if (levelOf == null) tuples.size else firstState[tuples.size]
-			val interaction = levelOf?.mapIndexed { a, p ->
-				val l = pool[p]
-				InteractionLevel(l.tables, l.addresses, l.rows, EntrySpan(firstState[a], l.states.size))
+			val interaction = levelOf?.let { levels ->
+				LazyList(levels.size) { a ->
+					val l = pool[levels[a]]
+					InteractionLevel(l.tables, l.addresses, l.rows, EntrySpan(firstState[a], l.states.size))
+				}
 			} ?: emptyList()
 			// An entry's combination, and for an interaction state the state each table shows (null: each its entry).
 			fun combinationOf(entry: Int): Int {
