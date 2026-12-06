@@ -30,6 +30,14 @@ public enum DragonPlan {
 			parsed = try? harness_parseMarklessPlan(JsString(text))
 			session = parsed.flatMap { try? harness_newMarklessSession($0) }
 		}
+
+		/// The plan as Dragon's build read it (`parseMarklessPlanScanned`); a file Dragon's reader refuses throws its reason.
+		public init(scan bytes: Data) throws {
+			let strs = JsArray<JsString>([]), nums = JsArray<Double>([]), places = JsArray<Double>([])
+			let ops = try hostReadPlanScan([UInt8](bytes), strs, nums, places)
+			parsed = try? harness_parseMarklessPlanScanned(ops, strs, nums, places)
+			session = parsed.flatMap { try? harness_newMarklessSession($0) }
+		}
 	}
 
 	/// `runMarklessLayoutInSession`: a layout line without its plan, laid out in the page's session; it answers as
