@@ -780,6 +780,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rowTemplateMint?: true;
 			/** Present when this component's tree holds a keyed repeat inside another repeat's rows. */
 			readonly nestedRepeats?: true;
+			/** Present when this component's tree holds a nested repeat whose collection is an expression over the enclosing rows. */
+			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
 			readonly rowBranchMint?: true;
 			/** Present when this component's tree holds a keyed repeat whose `@empty` arm shows a live value. */

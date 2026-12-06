@@ -306,8 +306,12 @@ test('a nested @for over an expression of the enclosing item and page state read
 			(record) => record.recordId === `keyed-repeat:${inner?.id}`,
 		)?.runtimeModuleIds ?? [];
 	expect(modules).toEqual(
-		expect.arrayContaining(['web/fns/nested-repeats', 'web/fns/row-slot-mint']),
+		expect.arrayContaining(['web/fns/nested-repeats', 'web/fns/nested-row-collection', 'web/fns/row-slot-mint']),
 	);
+	const outerModules =
+		result.runtimeDemandMap.payloadRecords?.find((record) => record.recordId === `keyed-repeat:${outer?.id}`)
+			?.runtimeModuleIds ?? [];
+	expect(outerModules).not.toContain('web/fns/nested-row-collection');
 });
 
 test('a nested @for over an expression with the same shape under other names reads it per enclosing row', async () => {
