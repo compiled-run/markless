@@ -106,7 +106,11 @@ public final class MarklessViewController: UIViewController {
 	}
 
 	/// Dragon's band lookup, when the host links Dragon's translated harness.
+	/// A Mac runs this host with a mouse or trackpad (Mac Catalyst, or the iPhone app on a Mac).
+	static let onMac = ProcessInfo.processInfo.isMacCatalystApp || ProcessInfo.processInfo.isiOSAppOnMac
+
 	private static func linkDragon() {
+		if onMac { StyleBands.pointer = .mouse }
 		#if canImport(DragonPlan)
 		StyleBands.library = DragonPlan.library
 		RuntimeImagePaint.engine = { fit, position, content, width, height, zoom in
@@ -152,6 +156,12 @@ public final class MarklessViewController: UIViewController {
 	private func followsAppearance() {
 		registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: MarklessViewController, _: UITraitCollection) in
 			self.applyBand()
+		}
+		// A Mac window moves between displays of other ratios; a phone's ratio never changes.
+		guard Self.onMac else { return }
+		registerForTraitChanges([UITraitDisplayScale.self]) { (self: MarklessViewController, _: UITraitCollection) in
+			self.laidOutFor = nil
+			self.view.setNeedsLayout()
 		}
 	}
 
@@ -776,6 +786,12 @@ public final class MarklessViewController: UIViewController {
 		appeared = true
 		scheduleLoadEvents()
 		if let script = payload.script { MarklessScripting.shared.warm(script) }
+	}
+
+	/// A Mac pointer at `point` in the window (nil: it left), taken as UIKit's hover recognizer reports one; for a harness that
+	/// cannot move the system pointer.
+	public func pointerHovered(at point: CGPoint?) {
+		tree?.hovered(at: point.map { view.convert($0, from: nil) })
 	}
 
 	/// Runs the handler for an action and applies its journal, exactly as a tap does; answers whether it called `preventDefault()`.

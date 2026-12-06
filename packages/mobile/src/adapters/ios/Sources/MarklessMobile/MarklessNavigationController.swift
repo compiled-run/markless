@@ -51,6 +51,15 @@ public final class MarklessNavigationController: UINavigationController {
 		#endif
 	}
 
+	/// A Mac window stays inside the page sizes its plans reach (Mac Catalyst); a phone's scene has no size restrictions.
+	public override func viewDidAppear(_ animated: Bool) {
+		super.viewDidAppear(animated)
+		guard let reach = styles?.reach, let window = view.window, let restrictions = window.windowScene?.sizeRestrictions else { return }
+		let bar = window.safeAreaInsets.top + window.safeAreaInsets.bottom
+		restrictions.minimumSize = CGSize(width: reach.widths.lowerBound, height: reach.heights.lowerBound + bar)
+		restrictions.maximumSize = CGSize(width: reach.widths.upperBound, height: reach.heights.upperBound)
+	}
+
 	@available(*, unavailable)
 	required init?(coder: NSCoder) { fatalError("MarklessNavigationController is created from a payload") }
 

@@ -19,7 +19,8 @@
 	},
 	"scripts": {
 		"proof": "node src/harness/cli.ts",
-		"phones": "node src/runner/cli.ts"
+		"phones": "node src/runner/cli.ts",
+		"mac": "node src/harness/mac.ts"
 	},
 	"dependencies": {
 		"@markless/compiler": "workspace:*",

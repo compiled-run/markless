@@ -99,6 +99,28 @@ test('pages laid out for different devices are refused by name', () => {
 	).toThrow('/basil: the ios export was laid out for another device');
 });
 
+test("a Mac build's plan reach is the target's, once, and no route carries it; a phone build has none", () => {
+	const reach = { densities: [1, 2], widths: { min: 320, max: 2560 }, heights: { min: 320, max: 1600 } };
+	const planned = (component: string, background: number, planReach?: typeof reach): DragonStyleExport => {
+		const exported = page(component, background);
+		return { ...exported, targets: { ios: { ...exported.targets.ios!, plan: {}, ...(planReach ? { planReach } : {}) } } };
+	};
+	const mac = nativeAppStyle([
+		{ pattern: '/', exported: planned('Shelf', 1, reach) },
+		{ pattern: '/basil', exported: planned('Basil', 2, reach) },
+	]).targets.ios!;
+	expect(mac.planReach).toEqual(reach);
+	expect(mac.routes.map((route) => 'planReach' in route)).toEqual([false, false]);
+	const phone = nativeAppStyle([{ pattern: '/', exported: planned('Shelf', 1) }]).targets.ios!;
+	expect('planReach' in phone).toBe(false);
+	expect(() =>
+		nativeAppStyle([
+			{ pattern: '/', exported: planned('Shelf', 1, reach) },
+			{ pattern: '/basil', exported: planned('Basil', 2) },
+		]),
+	).toThrow("/basil: the ios export's plan reaches another device than the other pages'");
+});
+
 test('an export without a canvas colour is refused by name', () => {
 	const other = page('Basil', 2);
 	const [assignment] = other.targets.ios!.assignments;
