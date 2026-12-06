@@ -46,9 +46,8 @@ export default box(
 		// actually in the tree.
 		await expect.page.exists(page, YOUTUBE_IFRAME, FOREIGN_DOM_WAIT);
 		receipt.note('youtube iframe replaced .youtube-player-target before the later clicks');
-		// The sheet's slide transition lags the class flip (same settle as the
-		// csr-library-song sibling).
-		await new Promise((resolve) => setTimeout(resolve, 250));
+		// The sheet slides over 0.5 s; its computed opacity reads 1 or 0 only once the transition has ended.
+		await expect.page.computedStyle(page, '.library', { opacity: '1' }, WAIT);
 
 		// Trigger group 2: a library song select, whose host sits after the widget.
 		await page.click('.library-songs .library-song:nth-child(2)', WAIT);
@@ -65,7 +64,7 @@ export default box(
 		// position:fixed over the whole viewport and would swallow player clicks.
 		await page.click(LIBRARY_BUTTON, WAIT);
 		await expect.page.attribute(page, '.library', 'class', 'library', WAIT);
-		await new Promise((resolve) => setTimeout(resolve, 250));
+		await expect.page.computedStyle(page, '.library', { opacity: '0' }, WAIT);
 
 		// Trigger group 3: previous track. Track one is a state no other control
 		// on the page can produce, so a misrouted click cannot fake this pass.
