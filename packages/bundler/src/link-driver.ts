@@ -391,7 +391,9 @@ async function barrelModuleInterface(
 	if (!existsSync(filename) || !statSync(filename).isFile()) return null;
 	watchFile?.(filename);
 	await yieldToEventLoop();
-	const compiled = await compileTsrxModule(compileInput(filename, readFileSync(filename, 'utf8')));
+	const compiled = await compileTsrxModule(
+		compileInput(filename, readFileSync(filename, 'utf8')),
+	);
 	return compiled.moduleGraphInterface;
 }
 
@@ -428,8 +430,16 @@ export async function forceImportedModules(
 			metadata.waitsOn(environment, child.source, pathname(child.parent))
 				? undefined
 				: artifact?.provisionalUntil;
+		// A dev failure may come from an import edited since, which invalidates only that import, so it compiles again.
+		const staleFailure =
+			options.dev === true &&
+			metadata.compileFailedAndIdle(environment, child.source) &&
+			!metadata.waitsOn(environment, child.source, pathname(child.parent));
 		const loadSource =
-			linkedModuleLoadSource(child, artifact !== undefined && pendingRequest === undefined) &&
+			linkedModuleLoadSource(
+				child,
+				artifact !== undefined && pendingRequest === undefined && !staleFailure,
+			) &&
 			(pendingRequest ?? firstLoadSource(child.source, environment, options));
 		if (loadSource !== undefined) {
 			await metadata.whileWaiting(
