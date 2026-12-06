@@ -2592,6 +2592,15 @@ export type PayloadKeyedRepeat = {
 	// See SemanticKeyedRepeat: set only for a repeat inside another repeat's row.
 	readonly enclosingRepeatId?: string;
 	readonly enclosingItemPath?: ReadonlyArray<string>;
+	// A collection written as an expression over the enclosing rows; the collection fields then name the enclosing item.
+	readonly enclosingRowCollection?: {
+		readonly source: string;
+		readonly componentName: string;
+		readonly reads: ReadonlyArray<{
+			readonly graphNodeId: string;
+			readonly path: ReadonlyArray<string>;
+		}>;
+	};
 	readonly rowElementHandles?: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly handleId: string;

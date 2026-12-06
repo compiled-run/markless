@@ -11,6 +11,7 @@ import type {
 	SemanticKeyedRepeat,
 	SemanticTemplateRead,
 } from '../artifacts.ts';
+import { enclosingRowCollection } from './row-mint.ts';
 import {
 	graphBindingMap,
 	templateReadPath,
@@ -163,11 +164,13 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 		const nested = input.semanticGraph.keyedRepeats.find(
 			(candidate) => candidate.id === repeat.repeatId && candidate.enclosingRepeatId,
 		);
-		const collection = nested?.enclosingItemPath
-			? eachEnclosingRowCollection(nested, input.semanticGraph, bindingsById)
-			: repeat.collectionGraphNodeId
-				? clientCollection(repeat.collectionGraphNodeId, repeat.collectionPath, bindingsById)
-				: null;
+		const rowCollection = nested ? enclosingRowCollection(input.semanticGraph, nested.id) : null;
+		const collection =
+			nested?.enclosingItemPath || rowCollection
+				? eachEnclosingRowCollection(nested!, input.semanticGraph, bindingsById)
+				: repeat.collectionGraphNodeId
+					? clientCollection(repeat.collectionGraphNodeId, repeat.collectionPath, bindingsById)
+					: null;
 		if (!collection) return [];
 
 		const rowElementHandles = input.semanticGraph.elementHandleBindings.flatMap((binding) => {
@@ -199,6 +202,7 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 				...(repeat.keyParts ? { keyParts: repeat.keyParts } : {}),
 				...(nested?.enclosingRepeatId ? { enclosingRepeatId: nested.enclosingRepeatId } : {}),
 				...(nested?.enclosingItemPath ? { enclosingItemPath: nested.enclosingItemPath } : {}),
+				...(rowCollection ? { enclosingRowCollection: rowCollection } : {}),
 				...(rowElementHandles.length > 0 ? { rowElementHandles } : {}),
 				...(rowBehaviors.length > 0 ? { rowBehaviors } : {}),
 			},

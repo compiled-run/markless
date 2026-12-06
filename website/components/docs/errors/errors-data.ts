@@ -12252,6 +12252,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			},
 			{
 				id: 'f1',
+				file: 'packages/web/src/fns/nested-repeats.ts',
+			},
+			{
+				id: 'f2',
 				file: 'packages/web/src/resume-keyed-repeats.ts',
 			},
 		],
