@@ -474,6 +474,8 @@ class MarklessHost(
 	private var stickyAt = 0 to 0
 	/** The sticky move this host last added to each view's translation, which a placement does not undo. */
 	private val stickyApplied = HashMap<String, FloatArray>()
+	/** What each view was last placed with, by instance id. */
+	private val placed = HashMap<String, Placed>()
 
 	init {
 		val single = (payload.nodes.firstOrNull() as? Node.Element)?.takeIf { it.parent == null && it.arm == null && payload.nodes.count { n -> n.parent == null } == 1 }
@@ -760,6 +762,8 @@ class MarklessHost(
 			fingerDown = false
 			if (restackAfterTouch && page === p) {
 				restackAfterTouch = false
+				// The restacks the touch held back are made now, so every view is placed again.
+				placed.clear()
 				repaint()
 			}
 		}
@@ -810,8 +814,10 @@ class MarklessHost(
 	private fun endStates() {
 		if (!statesRunning) return
 		statesRunning = false
-		page?.let { reselect(it) }
-		repaint()
+		val p = page ?: return repaint()
+		pickShown(p)
+		// A layout at the run's last assignment repaints; without one, the run's styles are painted here.
+		if (layingOut || laidOutFor?.let { (w, h) -> layOutAt(w, h) } != true) repaint()
 	}
 
 	/** A touch, a focus or a rest moved [l] to another entry: a sheet's is laid out if it has not been (a journal's, once it is applied). */
@@ -1293,6 +1299,7 @@ class MarklessHost(
 		heldTexts.keys.removeAll { it !in live && inScope(it, only) }
 		for (inst in built.values.sortedByDescending { order.getValue(it.node.id) }) {
 			if (inst.id in live || (only != null && !only(inst))) continue
+			placed.remove(inst.id)
 			if (shapeOwners.remove(inst.id) != null) {
 				built.remove(inst.id)
 				continue
@@ -2026,6 +2033,11 @@ class MarklessHost(
 		if (parentId != null && exportParent != null && exportParent != parentId)
 			checkFlattenedInline(inst.id, parentId, exportParent, styled, inline) { id -> runtime.node(id.substringBefore('@')).parent?.let { rowCopyOf(id, it, styled) } }
 		val paintOrder = s.writes.filterIsInstance<StyleWrite.PaintOrder>().firstOrNull()
+		val alike = placesAlone(inst, view, s)
+		val text = (view as? TextView)?.takeIf { node is Node.Text }?.text?.toString()
+		val placing = if (alike) Placed(view, view.parent, s, origin, parentId?.let { styled.byId[it] }, parentId?.let { absolute[it] }, s.parent?.let { styled.byId[it] }, inst.id.substringBefore('@') in inline, text) else null
+		if (placing != null && placed[inst.id] == placing) return
+		placed.remove(inst.id)
 		// The node's frame origin inside its view: a label's inside its button, other text's inside its outward-rounded view.
 		var inView = (ax - Math.floor(ax)) to (ay - Math.floor(ay))
 		if (node is Node.Text && view is Button) {
@@ -2093,7 +2105,19 @@ class MarklessHost(
 		val paintsNothing = (view as? MarklessBox)?.clip?.isEmpty == true
 		// A button's text is the button's own view, whose order its element keeps.
 		if (!(node is Node.Text && view is Button)) (view.parent as? MarklessBox)?.order(view, paintOrder?.takeIf { !paintsNothing }?.let { it.bucket * 100_000 + it.rank + 1 } ?: 0)
+		if (placing != null) placed[inst.id] = placing.copy(parent = view.parent)
 	}
+
+	/** What a view was last placed with: placing it again with all of it the same changes nothing. */
+	private data class Placed(val view: View, val parent: android.view.ViewParent?, val node: StyledNode, val origin: Pair<Double, Double>, val parentNode: StyledNode?, val parentOrigin: Pair<Double, Double>?, val exportParent: StyledNode?, val inline: Boolean, val text: String?)
+
+	/**
+	 * Whether placing [view] reads only its own node, its parents' and its origin. A sticky view is moved off its place by the
+	 * scroll offset; stacking, shadows, outlines, a select's label, a field's editor and a button's label read other nodes.
+	 */
+	private fun placesAlone(inst: Instance, view: View, s: StyledNode): Boolean =
+		inst.id !in stickyApplied && view !is SelectBox && view !is MarklessField && !(inst.node is Node.Text && view is Button) &&
+			s.writes.none { it is StyleWrite.PaintOrder || it is StyleWrite.BoxShadow || it is StyleWrite.Outline }
 
 	/** outline: a view in its host's box, drawn after the flow children and before the stacking context's later boxes. */
 	private fun paintOutline(id: String, s: StyledNode, styled: Assignment) {
