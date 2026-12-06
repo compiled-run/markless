@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 15839,
+			"reason": "G16 attributes a file by who asked for it: files the router preloads for a linked page and the playground also lists move from the playground figure to the page figure; every page downloads the same files and bytes as before",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 175236,
+			"reason": "G16 attributes a file by who asked for it: files the router preloads for a linked page and the playground also lists move from the playground figure to the page figure; every page downloads the same files and bytes as before",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 38718,
+			"reason": "G16 attributes a file by who asked for it: files the router preloads for a linked page and the playground also lists move from the playground figure to the page figure; every page downloads the same files and bytes as before",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": -15839,
+			"reason": "G16 attributes a file by who asked for it: files the router preloads for a linked page and the playground also lists move from the playground figure to the page figure; every page downloads the same files and bytes as before",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": -175236,
+			"reason": "G16 attributes a file by who asked for it: files the router preloads for a linked page and the playground also lists move from the playground figure to the page figure; every page downloads the same files and bytes as before",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion playground",
+				"jsGzipBytes"
+			],
+			"delta": -38718,
+			"reason": "G16 attributes a file by who asked for it: files the router preloads for a linked page and the playground also lists move from the playground figure to the page figure; every page downloads the same files and bytes as before",
+			"date": "2026-12-06"
+		}
+	]
+}

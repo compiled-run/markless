@@ -122,6 +122,7 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 		documents: 0,
 	};
 	const phaseOf = new WeakMap();
+	const purposes = { load: [], input: [] };
 	// Playwright's `networkidle` load state fires once per document, so waiting on it again after load returns at once.
 	const network = { open: new Set(), started: 0, last: Date.now() };
 	const done = (request) => {
@@ -145,6 +146,7 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 		if (!isJsUrl(request.url())) return;
 		state.js[state.phase].push(request.url());
 		phaseOf.set(request, state.phase);
+		purposes[state.phase].push(request.headerValue('sec-purpose').then((purpose) => [request.url(), purpose]));
 	});
 	// `fetched` keeps the requests that went to the network; one the HTTP cache answered transfers no bytes and costs no round trip.
 	page.on('requestfinished', async (request) => {
@@ -196,6 +198,11 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 		},
 		latePreloads() {
 			return page.evaluate(() => globalThis.__marklessLatePreloads);
+		},
+		// Every JS URL of a phase the page itself requested, cache hits included: a `<link rel="prefetch">` request carries `Sec-Purpose: prefetch`.
+		async ownRequests(phase) {
+			const requested = await Promise.all(purposes[phase]);
+			return new Set(requested.filter(([, purpose]) => purpose !== 'prefetch').map(([url]) => url));
 		},
 		async close() {
 			await cov?.stop();
