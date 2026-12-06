@@ -257,6 +257,8 @@ export async function compileNativeComponent(input: {
 				await analyze(dependency, visiting)
 			).moduleGraphInterface;
 		}
+		// Only the modules still being analyzed above this one form a cycle; a sibling that imports a finished one links it.
+		visiting.delete(file);
 		const graph =
 			Object.keys(importedModuleInterfaces).length === 0
 				? plain
@@ -268,6 +270,18 @@ export async function compileNativeComponent(input: {
 		interfaces.set(file, graph);
 		return graph;
 	};
+	const linked: Record<string, ModuleGraphInterfaceArtifact> = {};
+	// A page that calls a shared() definition from another of the app's modules (`const chat = agentChat()`) is
+	// analyzed with that module's interface, as the web build links it, so the call resolves to the definition.
+	for (const entry of compiled.semanticGraph.moduleImports) {
+		if (entry.typeOnly || entry.kind === 'namespace' || !entry.source.startsWith('.')) continue;
+		const file = resolve(entry.source, input.filename);
+		if (!file) continue;
+		const surface = (await analyze(file, new Set())).moduleGraphInterface;
+		const name = entry.kind === 'default' ? 'default' : (entry.importedName ?? entry.localName);
+		if (surface.sharedDefinitions?.some((shared) => shared.exportName === name))
+			linked[entry.source] = surface;
+	}
 	// A shared() accessor the app reaches through a package's barrel (`calendar.state()` from `@markless/ui`) resolves
 	// against the interfaces of the modules the barrel re-exports, as the web build links them: the app is analyzed
 	// again with those, following only the names it imports.
@@ -276,7 +290,6 @@ export async function compileNativeComponent(input: {
 			(diagnostic) => diagnostic.code === 'MARKLESS_SHARED_CALL_UNRESOLVED',
 		)
 	) {
-		const linked: Record<string, ModuleGraphInterfaceArtifact> = {};
 		const follow = async (
 			file: string,
 			names: ReadonlySet<string> | null,
@@ -304,9 +317,9 @@ export async function compileNativeComponent(input: {
 			);
 			linked[entry.source] = linked[file]!;
 		}
-		if (Object.keys(linked).length > 0)
-			compiled = await compileTsrxModule({ ...rootInput, importedModuleInterfaces: linked });
 	}
+	if (Object.keys(linked).length > 0)
+		compiled = await compileTsrxModule({ ...rootInput, importedModuleInterfaces: linked });
 	const linkedSheets: NativeStylesheet[] = [];
 	const images = new Map<string, NativeImage>();
 	const imageRefusals: CompilerDiagnostic[] = [];
