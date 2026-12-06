@@ -420,7 +420,7 @@ final class ViewTree {
 	/// The entry the page shows: its assignment, or the interaction state (`:active`, `:focus`) Dragon's runtime selects in it.
 	private(set) var shown: Int
 	/// Dragon's translated library cases (`DragonPlan.library`), which run `rt-interaction`; nil without Dragon's plan module.
-	var library: ((String) -> String)?
+	var library: ((String) -> String)? { didSet { interactionRecords = [:] } }
 	/// Called after a touch shows another entry, so the screen repaints its canvas and the layout dump follows.
 	var onShown: (() -> Void)?
 	/// Called after the page moves to another assignment or entry, so the host lays it out if it has not yet.
@@ -1430,6 +1430,9 @@ final class ViewTree {
 		return focused >= 0 && Int(focused) < level.addresses.count ? level.addresses[Int(focused)] : nil
 	}
 
+	/// `rt-interaction`'s last record by the line it was sent: its answer follows from the line alone, and a touch asks the same one several times.
+	private var interactionRecords: [String: [JSONValue]] = [:]
+
 	/// `rt-interaction` over the steps in the assignment's level: the level and the record after the last step.
 	private func interactionRecord(_ layout: StyleLayout, _ assignment: Int, _ interactionSteps: [(op: String, node: String?)])
 		-> (StyleInteractionLevel, [JSONValue])?
@@ -1457,9 +1460,12 @@ final class ViewTree {
 			}
 		}
 		let line = "[\"rt-interaction\",\(level.tables),\(level.entries.count),[\(steps.joined(separator: ","))]]"
+		if let known = interactionRecords[line] { return (level, known) }
 		guard let records = try? JSONValue.parse(Data(library(line).utf8)), case let .array(out) = records, out.count == 2,
 			case .string("ok") = out[0], case let .array(trace) = out[1], case let .array(last)? = trace.last, last.count == 6
 		else { return nil }
+		if interactionRecords.count >= 64 { interactionRecords.removeAll() }
+		interactionRecords[line] = last
 		return (level, last)
 	}
 
