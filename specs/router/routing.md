@@ -31,6 +31,18 @@ pages/404.tsrx or .mdx    -> unmatched page requests, status 404
 pages/500.tsrx or .mdx    -> unhandled page rendering errors, status 500
 ```
 
+A page's `params` hold the address decoded, as React Router and TanStack Router
+give them: `/blog/tag%3Aone` gives `params.slug === 'tag:one'`. The path is
+split at its `/` first and each segment decoded on its own with
+`decodeURIComponent`, so `%2F` inside a segment is a `/` in the value and a
+catch-all param is its decoded segments joined with `/`
+(`/docs/a%20b/c` gives `'a b/c'`). A segment whose escapes are malformed or
+not UTF-8 (`/blog/100%zz`) is kept exactly as written rather than failing the
+request. The server render, a fragment navigation and a browser-rendered route
+give the same values, the phone hosts decode a `[name]` param the same way, and
+a typed link built from
+`params` encodes each value back, so the value round-trips.
+
 Route conflict rules are extension-neutral. `pages/docs.tsrx` and
 `pages/docs.mdx` both map to `/docs`, so the router must fail with a direct
 conflict error.

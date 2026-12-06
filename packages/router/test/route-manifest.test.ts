@@ -75,6 +75,25 @@ test('matches a page whose file name a URL percent-encodes', () => {
 	expect(matchRouteManifest('/a%2', manifest)?.route.file).toBe('pages/[slug].tsrx');
 });
 
+test('decodes params one path segment at a time, as web routers do', () => {
+	const manifest = buildRouteManifestFromFileIds([
+		'/pages/item/[itemId].tsrx',
+		'/pages/files/[...path].tsrx',
+	]);
+	const params = (pathname: string) => matchRouteManifest(pathname, manifest)?.params;
+
+	expect(params('/item/tag%3Aone')).toEqual({ itemId: 'tag:one' });
+	expect(params('/item/blood%20orange')).toEqual({ itemId: 'blood orange' });
+	expect(params('/item/a+b')).toEqual({ itemId: 'a+b' });
+	expect(params('/item/%C3%A6%C3%B8')).toEqual({ itemId: 'æø' });
+	expect(params('/item/left%2Fright')).toEqual({ itemId: 'left/right' });
+	expect(params('/item/100%25')).toEqual({ itemId: '100%' });
+	expect(params('/item/bad%E0%A4%A')).toEqual({ itemId: 'bad%E0%A4%A' });
+	expect(params('/files/a%20b/c%3Ad')).toEqual({ path: 'a b/c:d' });
+	expect(params('/files/x%2Fy/z')).toEqual({ path: 'x/y/z' });
+	expect(params('/files/ok%20/bad%zz')).toEqual({ path: 'ok /bad%zz' });
+});
+
 test('reserves root status pages without adding normal status routes', () => {
 	const manifest = buildRouteManifestFromFileIds([
 		'/pages/index.tsrx',

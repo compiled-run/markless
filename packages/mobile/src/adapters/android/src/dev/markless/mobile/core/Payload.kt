@@ -279,7 +279,7 @@ data class Task(val call: String, val arguments: List<Expr>)
 
 /** A page's route as the router spells it (`/[fruit]`) and its param names. */
 data class Route(val pattern: String, val params: List<String>) {
-	/** The params of [path] when it matches the pattern: a `[name]` segment matches one URL-decoded path segment. */
+	/** The params of [path] when it matches the pattern: a `[name]` segment matches one URL-decoded path segment, kept as written when its escapes are malformed, as the web router does. */
 	fun match(path: String): Map<String, String>? {
 		val want = pattern.trim('/').split('/').filter { it.isNotEmpty() }
 		val got = path.substringBefore('?').substringBefore('#').trim('/').split('/').filter { it.isNotEmpty() }
@@ -287,10 +287,40 @@ data class Route(val pattern: String, val params: List<String>) {
 		val out = LinkedHashMap<String, String>()
 		for ((w, g) in want.zip(got)) {
 			if (w.startsWith("[...") || w.startsWith("[[")) throw MarklessDecodeError("route segment \"$w\" is not supported yet")
-			if (w.startsWith("[") && w.endsWith("]")) out[w.substring(1, w.length - 1)] = java.net.URLDecoder.decode(g.replace("+", "%2B"), "UTF-8")
-			else if (w != g) return null
+			val decoded = decodeSegment(g)
+			if (w.startsWith("[") && w.endsWith("]")) out[w.substring(1, w.length - 1)] = decoded
+			else if (w != decoded) return null
 		}
 		return out
+	}
+
+	/** decodeURIComponent: a malformed escape or bytes that are not UTF-8 leave [segment] as written. */
+	private fun decodeSegment(segment: String): String {
+		if ('%' !in segment) return segment
+		val bytes = java.io.ByteArrayOutputStream()
+		var i = 0
+		while (i < segment.length) {
+			if (segment[i] == '%') {
+				val high = if (i + 2 < segment.length) HEX.indexOf(segment[i + 1].lowercaseChar()) else -1
+				val low = if (high >= 0) HEX.indexOf(segment[i + 2].lowercaseChar()) else -1
+				if (low < 0) return segment
+				bytes.write(high * 16 + low)
+				i += 3
+			} else {
+				val end = segment.indexOf('%', i).let { if (it < 0) segment.length else it }
+				bytes.write(segment.substring(i, end).toByteArray(Charsets.UTF_8))
+				i = end
+			}
+		}
+		return try {
+			Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString()
+		} catch (e: java.nio.charset.CharacterCodingException) {
+			segment
+		}
+	}
+
+	private companion object {
+		const val HEX = "0123456789abcdef"
 	}
 }
 
