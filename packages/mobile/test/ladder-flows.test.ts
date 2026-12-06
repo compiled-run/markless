@@ -319,6 +319,7 @@ test('the navigation ladder has one app folder per rung, in rung order', () => {
 		'N15',
 		'N16',
 		'N17',
+		'N21',
 		138,
 		139,
 		140,

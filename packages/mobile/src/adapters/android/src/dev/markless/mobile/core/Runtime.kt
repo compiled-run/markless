@@ -2035,7 +2035,12 @@ class Runtime(
 		val signaturesBefore = rowSignatures()
 		drawnArms = beforeArms
 		val calls = try { apply().toMutableList() } finally { drawnArms = null }
-		if (calls.firstOrNull() is JournalEntry.Navigate) return calls
+		// What the handler wrote before it navigated shows on its page, as on the web: a pushed page leaves it under.
+		val leaving = calls.firstOrNull() as? JournalEntry.Navigate
+		if (leaving != null) {
+			calls.clear()
+			closing.clear()
+		}
 		// As the browser queues a dialog's close event, it runs after the handler that closed it.
 		var fired = 0
 		while (closing.isNotEmpty() && fired < CLOSE_DEPTH) {
@@ -2141,6 +2146,7 @@ class Runtime(
 		for (o in released) journal.add(JournalEntry.Overlay(o, open = false, modal = isModal(o)))
 		for (o in enlisted) journal.add(JournalEntry.Overlay(o, open = true, modal = isModal(o)))
 		journal.addAll(synced)
+		leaving?.let(journal::add)
 		for (c in payload.cells) if (c.app && c.id !in unset) session.values[c.id] = values.getValue(c.id)
 		return journal
 	}

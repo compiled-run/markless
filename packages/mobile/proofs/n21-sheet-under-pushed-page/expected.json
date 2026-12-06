@@ -1,0 +1,40 @@
+{
+	"rung": "N21",
+	"name": "A button or link in an open system sheet opens a page over the sheet's page, which takes its sheet with it, the button's change shown, and shows it again on Back",
+	"steps": [
+		{
+			"visible": ["Fruit stall", "Choose fruit"],
+			"absent": ["Chosen Pick one", "Read about plums"],
+			"title": "Stall"
+		},
+		{ "do": { "tap": "Choose fruit" }, "visible": ["Chosen Pick one", "Read about plums", "Read about pears"] },
+		{
+			"do": { "tap": "Read about plums" },
+			"visible": ["Plums ripen in late summer"],
+			"absent": ["Chosen Pick one", "Chosen Plum", "Read about plums", "Read about pears"],
+			"title": "Plum"
+		},
+		{
+			"do": { "back": "button" },
+			"visible": ["Chosen Plum", "Read about pears"],
+			"absent": ["Plums ripen in late summer", "Chosen Pick one"]
+		},
+		{
+			"do": { "tap": "Read about pears" },
+			"visible": ["Pears ripen off the tree"],
+			"absent": ["Chosen Plum", "Read about plums", "Read about pears"],
+			"title": "Pear"
+		},
+		{
+			"do": { "back": "button" },
+			"visible": ["Chosen Plum", "Read about plums"],
+			"absent": ["Pears ripen off the tree"]
+		}
+	],
+	"web": {
+		"steps": [
+			{ "visible": ["Fruit stall", "Choose fruit", "On the web, fruit open in a drawer"], "title": "Stall" }
+		],
+		"absentFromOutput": ["Read about plums", "@markless/device"]
+	}
+}
