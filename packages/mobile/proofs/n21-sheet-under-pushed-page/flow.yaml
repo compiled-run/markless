@@ -1,0 +1,75 @@
+appId: ${APP_ID}
+name: n21-sheet-under-pushed-page
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Fruit stall
+- assertVisible: Choose fruit
+- assertNotVisible: Chosen Pick one
+- assertNotVisible: Read about plums
+- assertVisible: Stall
+- tapOn: Choose fruit
+- assertVisible: Chosen Pick one
+- assertVisible: Read about plums
+- assertVisible: Chosen Pick one
+- assertVisible: Read about plums
+- assertVisible: Read about pears
+- tapOn: Read about plums
+- assertNotVisible: Chosen Pick one
+- assertNotVisible: Read about plums
+- assertNotVisible: Read about pears
+- assertVisible: Plum
+- assertVisible: Plums ripen in late summer
+- assertNotVisible: Chosen Pick one
+- assertNotVisible: Chosen Plum
+- assertNotVisible: Read about plums
+- assertNotVisible: Read about pears
+- assertVisible: Plum
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: BackButton
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- assertVisible: Chosen Plum
+- assertVisible: Read about pears
+- assertNotVisible: Plums ripen in late summer
+- assertVisible: Chosen Plum
+- assertVisible: Read about pears
+- assertNotVisible: Plums ripen in late summer
+- assertNotVisible: Chosen Pick one
+- tapOn: Read about pears
+- assertNotVisible: Chosen Plum
+- assertNotVisible: Read about pears
+- assertVisible: Pear
+- assertVisible: Pears ripen off the tree
+- assertNotVisible: Chosen Plum
+- assertNotVisible: Read about plums
+- assertNotVisible: Read about pears
+- assertVisible: Pear
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: BackButton
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- assertVisible: Chosen Plum
+- assertVisible: Read about plums
+- assertNotVisible: Pears ripen off the tree
+- assertVisible: Chosen Plum
+- assertVisible: Read about plums
+- assertNotVisible: Pears ripen off the tree

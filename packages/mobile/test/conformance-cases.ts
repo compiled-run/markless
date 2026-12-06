@@ -2080,6 +2080,17 @@ export const APP_CONFORMANCE_CASES: ReadonlyArray<{
 		],
 	},
 	{
+		// A handler that writes and then navigates journals what its page shows now, then the navigation: Back shows the write.
+		name: 'navigate-after-write',
+		app: 'proofs/n21-sheet-under-pushed-page',
+		open: '/',
+		actions: [
+			{ event: 'activate', host: 'h3' },
+			{ event: 'activate', host: 'h5' },
+			{ event: 'back' },
+		],
+	},
+	{
 		name: 'navigation-replace',
 		app: 'proofs/n3-navigate',
 		open: '/',
