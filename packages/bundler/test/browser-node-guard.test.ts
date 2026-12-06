@@ -228,6 +228,23 @@ describe('a browser build still passes', () => {
 		expect(await buildFailure(root)).toBe('');
 	});
 
+	test("a dependency that uses Buffer only where 'Buffer' in globalThis came out true", async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': "import { indexOf } from 'search';\nexport const find = indexOf();",
+			'node_modules/search/package.json': '{ "name": "search", "type": "module", "main": "index.js" }',
+			'node_modules/search/index.js': [
+				'export function indexOf() {',
+				"	if ('Buffer' in globalThis && !('Bun' in globalThis || 'Deno' in globalThis)) {",
+				'		return (chunk, needle) => Buffer.prototype.indexOf.call(chunk, needle);',
+				'	}',
+				'	return (chunk, needle) => chunk.indexOf(needle);',
+				'}',
+			].join('\n'),
+		});
+		expect(await buildFailure(root)).toBe('');
+	});
+
 	test('a typeof flag that can change, or tests another global, still fails', async () => {
 		const root = await app({
 			'index.html': html,
@@ -382,6 +399,28 @@ describe('Node-only globals', () => {
 		expect(nodeGlobalUses(code).map((use) => use.name)).toEqual(['Buffer']);
 	});
 
+	test.each([
+		"export function indexOf() {\n\tif ('Buffer' in globalThis && !('Bun' in globalThis || 'Deno' in globalThis)) {\n\t\treturn (chunk, needle) => Buffer.prototype.indexOf.call(chunk, needle);\n\t}\n\treturn null;\n}",
+		"export const b = 'Buffer' in globalThis ? Buffer.from('a') : null;",
+		"export const b = ('Buffer' in window) && Buffer.from('a');",
+		"export const b = !('Buffer' in self) ? null : Buffer.from('a');",
+		"export const b = !('Buffer' in globalThis) || Buffer.from('a');",
+		"export function f() { if (!('process' in globalThis)) { return null; } else { return process.version; } }",
+	])('a test that the global object holds the name guards: %s', (code) => {
+		expect(nodeGlobalUses(code)).toEqual([]);
+	});
+
+	test.each([
+		["export const b = 'Buffer' in globalThis ? null : Buffer.from('a');", 'the branch where it is absent'],
+		["export const b = ('Buffer' in globalThis || ready) && Buffer.from('a');", 'one side of ||'],
+		["export const b = !('Buffer' in globalThis) && Buffer.from('a');", 'negated'],
+		["const globalThis = {};\nexport const b = 'Buffer' in globalThis ? Buffer.from('a') : null;", 'a local named globalThis'],
+		["export const b = 'process' in globalThis ? Buffer.from('a') : null;", 'tests another global'],
+		["const box = { Buffer: 1 };\nexport const b = 'Buffer' in box ? Buffer.from('a') : null;", 'tests a local object'],
+		["export const b = 'Buffer' in globalThis;\nexport const c = Buffer.from('a');", 'outside the branch'],
+	])('%s (%s) is still a use', (code) => {
+		expect(nodeGlobalUses(code).map((use) => use.name)).toEqual(['Buffer']);
+	});
 });
 
 test('the chain is the shortest path from an entry, with each dynamic step marked', () => {
