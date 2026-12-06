@@ -76,7 +76,7 @@ import {
 } from './inline-resumer.ts';
 import { createCompileErrorPayload, MarklessCompileError } from './dev-error/index.ts';
 import { createDetailedCompileErrorPayload } from './dev-error/compile-payload.ts';
-import { issueFix } from './dev-error/apply-fix.ts';
+import { issueFix } from './dev-error/issued-fixes.ts';
 import { modulePropFlow } from './prop-flow.ts';
 import {
 	emitPrerenderBoundaryRendererModule,

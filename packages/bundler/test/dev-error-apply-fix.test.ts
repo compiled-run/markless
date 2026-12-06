@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { applyIssuedFix, applyRefusal, issueFix } from '../src/dev-error/apply-fix.ts';
+import { applyIssuedFix, applyRefusal } from '../src/dev-error/apply-fix.ts';
+import { issueFix } from '../src/dev-error/issued-fixes.ts';
 
 const roots: string[] = [];
 afterEach(async () => {

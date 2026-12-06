@@ -1,12 +1,8 @@
-// The dev server's record of the fixes it offered, and the one write path that applies them.
-import { createHash, randomUUID } from 'node:crypto';
+// The one write path for fixes the dev server offered; only the dev server's socket handler imports it.
 import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative } from 'pathe';
-import type { SourceEdit } from './compile-payload.ts';
 import type { ResolvedServerOptions } from 'vite';
-
-export const MARKLESS_DEV_FIX_APPLY_EVENT = 'markless:dev-fix-apply';
-export const MARKLESS_DEV_FIX_RESULT_EVENT = 'markless:dev-fix-result';
+import { contentHash, forgetIssuedFix, issuedFix } from './issued-fixes.ts';
 
 type ApplyGuardConfig = {
 	readonly legacy?: { readonly skipWebSocketTokenCheck?: boolean };
@@ -26,42 +22,13 @@ export function applyRefusal(config: ApplyGuardConfig): string | undefined {
 	return undefined;
 }
 
-type IssuedFix = {
-	readonly filename: string;
-	readonly sourceHash: string;
-	readonly edits: ReadonlyArray<SourceEdit>;
-};
-
-// Each diagnosis of a file mints new ids; old ones stay valid only while the file is unchanged.
-const MOST_ISSUED = 200;
-const issued = new Map<string, IssuedFix>();
-
-export function contentHash(source: string): string {
-	return createHash('sha256').update(source).digest('hex');
-}
-
-/** Records edits the compiler produced against `source`, returning the id the browser may send back. */
-export function issueFix(
-	filename: string,
-	source: string,
-	edits: ReadonlyArray<SourceEdit>,
-): string {
-	const id = randomUUID();
-	issued.set(id, { filename, sourceHash: contentHash(source), edits });
-	for (const oldest of issued.keys()) {
-		if (issued.size <= MOST_ISSUED) break;
-		issued.delete(oldest);
-	}
-	return id;
-}
-
 export type ApplyResult =
 	| { readonly ok: true; readonly path: string }
 	| { readonly ok: false; readonly reason: string };
 
 /** Writes an issued fix if its file is inside `root` and unchanged since the diagnosis. */
 export async function applyIssuedFix(id: unknown, root: string): Promise<ApplyResult> {
-	const fix = typeof id === 'string' ? issued.get(id) : undefined;
+	const fix = issuedFix(id);
 	if (!fix)
 		return {
 			ok: false,
@@ -92,6 +59,6 @@ export async function applyIssuedFix(id: unknown, root: string): Promise<ApplyRe
 	}
 	next += source.slice(from);
 	await writeFile(fix.filename, next);
-	issued.delete(id as string);
+	forgetIssuedFix(id as string);
 	return { ok: true, path };
 }

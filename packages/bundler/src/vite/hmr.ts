@@ -29,12 +29,11 @@ import {
 	marklessEnvironment,
 } from './environment.ts';
 import { moduleIdFor } from '../module-id.ts';
+import { applyIssuedFix, applyRefusal } from '../dev-error/apply-fix.ts';
 import {
 	MARKLESS_DEV_FIX_APPLY_EVENT,
 	MARKLESS_DEV_FIX_RESULT_EVENT,
-	applyIssuedFix,
-	applyRefusal,
-} from '../dev-error/apply-fix.ts';
+} from '../dev-error/issued-fixes.ts';
 
 const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
