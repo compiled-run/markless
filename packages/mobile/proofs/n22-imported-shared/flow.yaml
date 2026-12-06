@@ -1,0 +1,51 @@
+appId: ${APP_ID}
+name: n22-imported-shared
+---
+- runFlow:
+      when:
+          platform: Android
+      commands:
+          - clearState
+- launchApp
+- assertVisible: Home page
+- assertVisible: Home taps 0
+- assertVisible: Tap at home
+- assertVisible: Open other
+- assertNotVisible: Tapped at least once
+- assertVisible: Home
+- tapOn: Tap at home
+- assertVisible: Tapped at least once
+- assertNotVisible: Home taps 0
+- assertVisible: Home taps 1
+- assertVisible: Tapped at least once
+- assertNotVisible: Home taps 0
+- tapOn: Open other
+- assertVisible: Other
+- assertVisible: Other page
+- assertVisible: Other taps 1
+- assertVisible: 1 tap so far
+- assertVisible: Other
+- tapOn: Tap here
+- assertNotVisible: Other taps 1
+- assertNotVisible: 1 tap so far
+- assertVisible: Other taps 2
+- assertVisible: 2 taps so far
+- assertNotVisible: Other taps 1
+- assertNotVisible: 1 tap so far
+- runFlow:
+      when:
+          platform: iOS
+      commands:
+          - tapOn:
+                id: BackButton
+- runFlow:
+      when:
+          platform: Android
+      commands:
+          - pressKey: back
+- assertVisible: Home
+- assertVisible: Home page
+- assertVisible: Home taps 2
+- assertVisible: Tapped at least once
+- assertNotVisible: Home taps 1
+- assertVisible: Home
