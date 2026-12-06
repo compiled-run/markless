@@ -45,6 +45,8 @@ export interface MarklessDevFixChoice {
 	readonly path: string;
 	readonly before: ReadonlyArray<MarklessDevFrameLine>;
 	readonly after: ReadonlyArray<MarklessDevFrameLine>;
+	/** What the browser sends to apply this change; the dev server keeps the edits themselves. */
+	readonly applyId?: string;
 }
 
 export interface MarklessDevDiagnostic {

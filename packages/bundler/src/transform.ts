@@ -76,6 +76,7 @@ import {
 } from './inline-resumer.ts';
 import { createCompileErrorPayload, MarklessCompileError } from './dev-error/index.ts';
 import { createDetailedCompileErrorPayload } from './dev-error/compile-payload.ts';
+import { issueFix } from './dev-error/apply-fix.ts';
 import { modulePropFlow } from './prop-flow.ts';
 import {
 	emitPrerenderBoundaryRendererModule,
@@ -1412,7 +1413,8 @@ export async function preflightTsrxModuleDiagnostics(
 	input: Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'buildId'>,
 ): Promise<void> {
 	const { blockingDiagnostics } = await compileWithBlockingDiagnostics(input);
-	throwIfBlocked(input, blockingDiagnostics);
+	// Only the dev server preflights an edit.
+	throwIfBlocked({ ...input, dev: true }, blockingDiagnostics);
 }
 
 // The naming closures that decide what this bundler links.
@@ -1512,7 +1514,7 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 }
 
 function throwIfBlocked(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'moduleId'>,
+	input: Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'moduleId' | 'dev'>,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
 ) {
 	if (blockingDiagnostics.length === 0) return;
@@ -1534,6 +1536,7 @@ function throwIfBlocked(
 					return undefined;
 				}
 			},
+			...(input.dev === true ? { issueFix } : {}),
 		}),
 	);
 }

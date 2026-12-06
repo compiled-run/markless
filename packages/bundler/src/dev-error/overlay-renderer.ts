@@ -12,6 +12,8 @@ export type OverlayVariant = 'focus' | 'pair' | 'change';
 export interface OverlayRenderOptions {
 	readonly openInEditor: string;
 	readonly variant: OverlayVariant;
+	/** Present only where the page holds the dev server's socket. */
+	readonly onApply?: (applyId: string) => Promise<{ readonly ok: boolean; readonly reason?: string }>;
 }
 
 export function renderMarklessDevError(
@@ -116,12 +118,39 @@ export function renderMarklessDevError(
 			return;
 		}
 		const view = el(section, 'div', 'diff');
+		const actions = el(section, 'div', 'actions');
+		const status = el(doc.createDocumentFragment(), 'p', 'status');
+		status.setAttribute('role', 'status');
+		let selected = choices[0]!;
+		const apply = options.onApply && el(actions, 'button', 'apply');
+		if (apply) {
+			apply.type = 'button';
+			apply.addEventListener('click', async () => {
+				if (!selected.applyId) return;
+				apply.disabled = true;
+				status.textContent = 'Applying…';
+				const result = await options.onApply!(selected.applyId).catch(() => ({
+					ok: false,
+					reason: 'The dev server did not answer.',
+				}));
+				status.textContent = result.ok
+					? `Changed ${selected.path}. The page reloads once it compiles.`
+					: (result.reason ?? 'The change was not applied.');
+				if (!result.ok) apply.disabled = false;
+			});
+		}
+		actions.append(status);
 		const show = (choice: MarklessDevFixChoice) => {
+			selected = choice;
 			view.replaceChildren();
 			el(view, 'p', 'diff-path', choice.path);
 			const code = el(el(view, 'pre'), 'code');
 			codeLines(code, choice.before, '-');
 			codeLines(code, choice.after, '+');
+			if (apply) {
+				apply.textContent = `Apply to ${choice.path}`;
+				apply.hidden = !choice.applyId;
+			}
 		};
 		if (choices.length > 1) {
 			const group = el(section, 'div', 'choices');
@@ -265,6 +294,8 @@ mark{background:none;color:inherit;text-decoration:underline wavy var(--red);tex
 .diff{border:1px solid var(--line);border-radius:.4rem;overflow:hidden;margin-bottom:1rem}
 .diff-path{margin:0;padding:.35rem .75rem;border-bottom:1px solid var(--line);font:.8rem ui-monospace,monospace;color:var(--muted)}
 .choices{display:flex;gap:1rem;margin:.25rem 0 .5rem;font:.85rem ui-monospace,monospace}
+.actions{display:flex;align-items:center;gap:.75rem;margin:-.4rem 0 1rem}.actions .status{margin:0;color:var(--muted);font-size:.85rem}
+.apply{padding:.35rem .8rem;border:1px solid color-mix(in srgb,#1a7f37 60%,transparent);border-radius:.35rem;background:color-mix(in srgb,#1a7f37 14%,Canvas);color:inherit;font:600 .85rem system-ui,sans-serif;cursor:pointer}.apply:disabled{opacity:.6;cursor:default}.apply:focus-visible{outline:2px solid LinkText;outline-offset:2px}
 .pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1rem}
 @media (max-width:52rem){.pair{grid-template-columns:1fr}}
 .variant-change .change h2{margin-top:.75rem}

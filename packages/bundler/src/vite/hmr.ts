@@ -29,6 +29,12 @@ import {
 	marklessEnvironment,
 } from './environment.ts';
 import { moduleIdFor } from '../module-id.ts';
+import {
+	MARKLESS_DEV_FIX_APPLY_EVENT,
+	MARKLESS_DEV_FIX_RESULT_EVENT,
+	applyIssuedFix,
+	applyRefusal,
+} from '../dev-error/apply-fix.ts';
 
 const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
@@ -454,6 +460,20 @@ export function createViteHmr(options: ViteHmrOptions) {
 					await settledHotUpdate();
 					return edits.length;
 				});
+				nextServer.environments?.[options.clientEnvironment]?.hot?.on?.(
+					MARKLESS_DEV_FIX_APPLY_EVENT,
+					async (data: { id?: unknown } | undefined, client) => {
+						const refused = applyRefusal(nextServer.config);
+						const result = refused
+							? { ok: false as const, reason: refused }
+							: await applyIssuedFix(data?.id, nextServer.config.root);
+						client.send({
+							type: 'custom',
+							event: MARKLESS_DEV_FIX_RESULT_EVENT,
+							data: { id: data?.id, ...result },
+						});
+					},
+				);
 				nextServer.environments?.[options.clientEnvironment]?.hot?.on?.(
 					MARKLESS_DEV_RELOADS_EVENT,
 					(data: { reloads?: unknown; href?: unknown } | undefined, client) => {
