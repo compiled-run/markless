@@ -4,6 +4,7 @@ import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
+	DiagnosticFix,
 	SemanticElementHandleBinding,
 	SemanticGraphDiagnostic,
 	SemanticGraphBinding,
@@ -441,9 +442,10 @@ export function projectedRepeatHoleRepeatedDiagnostic(input: {
 export function childRepeatWithoutElementDiagnostic(input: {
 	readonly childComponentName: string;
 	readonly span?: SourceSpan;
+	readonly fix: DiagnosticFix;
 }): SemanticGraphDiagnostic {
 	const child = `<${input.childComponentName}>`;
-	return semanticGraphDiagnostic({
+	const diagnostic = semanticGraphDiagnostic({
 		code: 'MARKLESS_CHILD_REPEAT_WITHOUT_ELEMENT',
 		title: 'This component renders a list with no element around it',
 		message: `${child} has a @for loop at the top level of its template, with no element of its own around the rows. As a page that works, because the page's container holds the rows, but inside another component the rows have no element of their own, so they would never update after the page loads.`,
@@ -452,6 +454,7 @@ export function childRepeatWithoutElementDiagnostic(input: {
 		suggestion: `Wrap the @for in ${child} in an element, for example <ul>@for (...) { <li>...</li> }</ul>.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_CHILD_REPEAT_WITHOUT_ELEMENT',
 	});
+	return { ...diagnostic, fix: { ...input.fix, primaryLabel: `${child} used here` } };
 }
 
 export function rowValueLocalUnfollowedDiagnostic(input: {

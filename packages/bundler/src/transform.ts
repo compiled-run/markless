@@ -1,5 +1,6 @@
 import { protocolGlobalEvent } from '@markless/serializer/protocol-global-events';
 import { factorRenderDataLiterals } from './render-data-literals.ts';
+import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'pathe';
 import { parseSync, transformSync } from 'rolldown/experimental';
 import { sourceForModuleId } from './module-id.ts';
@@ -74,6 +75,7 @@ import {
 	compilePrerenderInlineResumerSources,
 } from './inline-resumer.ts';
 import { createCompileErrorPayload, MarklessCompileError } from './dev-error/index.ts';
+import { createDetailedCompileErrorPayload } from './dev-error/compile-payload.ts';
 import { modulePropFlow } from './prop-flow.ts';
 import {
 	emitPrerenderBoundaryRendererModule,
@@ -1510,17 +1512,28 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 }
 
 function throwIfBlocked(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source'>,
+	input: Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'moduleId'>,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
 ) {
 	if (blockingDiagnostics.length === 0) return;
 	const details = formatBlockedCompileError(input, blockingDiagnostics);
+	const moduleId = input.moduleId?.startsWith('/') ? input.moduleId.slice(1) : input.moduleId;
 	throw new MarklessCompileError(
-		createCompileErrorPayload({
+		createDetailedCompileErrorPayload({
 			filename: input.filename,
 			source: input.source,
 			diagnostics: blockingDiagnostics,
 			details,
+			...(moduleId && input.filename.endsWith(`/${moduleId}`)
+				? { root: input.filename.slice(0, -moduleId.length - 1) }
+				: {}),
+			readSource: (filename) => {
+				try {
+					return readFileSync(filename, 'utf8');
+				} catch {
+					return undefined;
+				}
+			},
 		}),
 	);
 }

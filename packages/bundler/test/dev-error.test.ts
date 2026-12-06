@@ -59,7 +59,7 @@ describe('development error surface', () => {
 		expect(html).toContain('>Why<');
 		expect(html).toContain('>Suggested fix<');
 		expect(html).toContain('<details><summary>MARKLESS_SECONDARY — Another problem</summary>');
-		expect(html).toContain('<details><summary>Technical details</summary>');
+		expect(html).toContain('<details class="more"><summary>Technical details</summary>');
 		expect(html).toContain('window.__MARKLESS_DEV_ERROR__ = ');
 		expect(html).toContain('\\u003cscript>');
 
@@ -113,10 +113,9 @@ describe('development error surface', () => {
 		expect(source).toContain('from "/docs/@vite/client"');
 		expect(source).toContain('markless-dev-error-overlay');
 		expect(source).toContain('const OPEN_IN_EDITOR = "/docs/__open-in-editor"');
-		expect(source).toContain(
-			"encodeURIComponent(diagnostic.filename + ':' + diagnostic.line + ':' + diagnostic.column)",
-		);
-		expect(source).toContain("url.protocol === 'http:' || url.protocol === 'https:'");
+		expect(source).toMatch(/encodeURIComponent\(`\$\{filename\}:\$\{line\}:\$\{column\}`\)/);
+		expect(source).toMatch(/setAttribute\(["']role["'], ["']dialog["']\)/);
+		expect(source).toMatch(/url\.protocol === ["']http:["'] \|\| url\.protocol === ["']https:["']/);
 		expect(source).toContain("attachShadow({ mode: 'open' })");
 		for (const forbidden of [
 			'@markless/web',

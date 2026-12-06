@@ -35,8 +35,8 @@ test('a top-level keyed @for records the container as its rows parent', async ()
 	expect(
 		result.moduleGraphInterface.render.components.find(
 			(component) => component.componentName === 'Board',
-		)?.containerRepeat,
-	).toBe(true);
+		)?.containerRepeat?.span,
+	).toMatchObject({ filename: 'src/board.tsrx' });
 });
 
 test('a @for inside an element keeps that element as its parent and publishes no container rows', async () => {
