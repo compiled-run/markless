@@ -1723,10 +1723,12 @@ function renderBranchArms(
 					refusals.length > 0 &&
 					refusals.every((refusal) => refusal.escalatable)
 				) {
+					const emptyArms = arms.flatMap((arm, index) => (arm?.length === 0 ? [index] : []));
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
 						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(emptyArms.length > 0 && { emptyArms }),
 					});
 					diagnostics.push(
 						branchArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
