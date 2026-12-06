@@ -1,5 +1,6 @@
 import { BindingFlags } from 'yuku';
 import { printJavaScript } from '../emit-codegen.ts';
+import { argumentsUseOf, type ArgumentsUse } from '../../js-ast.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import type {
 	SemanticScriptDeviceCall,
@@ -544,6 +545,15 @@ function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string)
 	return false;
 }
 
+/** Why a script cannot read this `arguments` as the web does, or null when it can: its owner must be code the script carries. */
+function argumentsStop(use: ArgumentsUse, carried: AnyNode): string | null {
+	if (!within(use.owner as never, carried as never))
+		return '`arguments` of a function the phone does not run as part of this script';
+	// The phone rewrites an async arrow as an async function, which would read its own `arguments` instead.
+	if (use.inAsyncArrow) return "an async arrow that reads its enclosing function's `arguments`";
+	return null;
+}
+
 const FUNCTIONS = new Set([
 	'FunctionDeclaration',
 	'FunctionExpression',
@@ -669,7 +679,10 @@ export function scriptFunctionOf(
 			if (dead.some((branch) => within(node as never, branch as never))) continue;
 			const binding = reference.binding;
 			if (!binding) {
-				globals.push(globalOf(semantic, reference, filename));
+				const ownArguments = argumentsUseOf(reference);
+				const stop = ownArguments && argumentsStop(ownArguments, part);
+				if (stop) unsupported.push({ construct: stop, span: spanOf(node as never, filename) });
+				else if (!ownArguments) globals.push(globalOf(semantic, reference, filename));
 				continue;
 			}
 			const declared = binding.declarations[0] as unknown as AnyNode | undefined;
@@ -873,6 +886,12 @@ export function scriptModuleOf(semantic: ModuleSemantics, filename: string): Sem
 			if (dead.some((branch) => within(at as never, branch as never))) continue;
 			const binding = reference.binding;
 			if (!binding) {
+				const ownArguments = argumentsUseOf(reference);
+				if (ownArguments) {
+					const stop = argumentsStop(ownArguments, range);
+					if (stop) unsupported.push({ construct: stop, span: spanOf(at as never, filename) });
+					continue;
+				}
 				const global = globalOf(semantic, reference, filename);
 				globals.push(insideFunction(semantic, at, range) ? { ...global, deferred: true } : global);
 				continue;
