@@ -24,7 +24,7 @@ permissions:
 
 jobs:
     agent-files:
-        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
             - uses: actions/checkout@v4
@@ -65,7 +65,7 @@ jobs:
     # `vp check --no-fmt` adds the lint stage (fmt is excluded: the tree has
     # pre-existing formatting drift that is scheduled separately).
     typecheck:
-        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' typecheck ') && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' typecheck ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         env:
             NPM_CONFIG_AUDIT: 'false'
@@ -115,7 +115,7 @@ jobs:
     # https://github.com/tsrx-org/tsrx/issues/136
     typecheck-ts7:
         if: github.event_name != 'pull_request'
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 10
         env:
             NPM_CONFIG_AUDIT: 'false'
@@ -137,7 +137,7 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - name: Install Markless dependencies
               run: pnpm install --frozen-lockfile
@@ -513,7 +513,7 @@ jobs:
     # @markless/ui runs 670 s of files serially, 125 s of it in one conformance file; on one shard it
     # made that shard a 15-minute run while the other took under 3.
     browser:
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -556,7 +556,7 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - name: Install Markless dependencies
               if: steps.lane.outputs.run == 'true'
@@ -572,7 +572,7 @@ jobs:
                   path: ${{ github.workspace }}-ms-playwright
 
             - name: Restore the Playwright system packages
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
@@ -582,11 +582,11 @@ jobs:
                   path: ${{ github.workspace }}-playwright-apt
 
             - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && (steps.apt-cache.outputs.cache-matched-key != '')
+              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted' && (steps.apt-cache.outputs.cache-matched-key != '')
               run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
 
             - name: Install Playwright system dependencies
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
               run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the vitest browser project
@@ -611,7 +611,7 @@ jobs:
     # owns a runner instead of serializing behind the test suites.
     completion-matrix:
         if: github.event_name != 'pull_request'
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -649,7 +649,7 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - name: Install Markless dependencies
               if: steps.lane.outputs.run == 'true'
@@ -1189,7 +1189,7 @@ jobs:
     # runner gives the same answer. The full set runs on every PR in parallel
     # with the box lanes; docs/ci-process.md has the measured cost.
     perf-guards:
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -1231,7 +1231,7 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - name: Install Markless dependencies
               if: steps.lane.outputs.run == 'true'
@@ -1246,7 +1246,7 @@ jobs:
                   path: ${{ github.workspace }}-ms-playwright
 
             - name: Restore the Playwright system packages
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
               id: apt-cache
               uses: actions/cache/restore@v4
               with:
@@ -1256,11 +1256,11 @@ jobs:
                   path: ${{ github.workspace }}-playwright-apt
 
             - name: Hand the cached system packages to apt
-              if: steps.lane.outputs.run == 'true' && (steps.apt-cache.outputs.cache-matched-key != '')
+              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted' && (steps.apt-cache.outputs.cache-matched-key != '')
               run: sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/
 
             - name: Install Playwright system dependencies
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
               run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the perf guards
@@ -1889,7 +1889,7 @@ jobs:
     # work is the behavior only a real install can show.
     package-manager-matrix:
         if: github.event_name != 'pull_request'
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 20
         env:
             # Turns the matrix file on. Without it every lane is skipped.
@@ -1910,7 +1910,7 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - uses: oven-sh/setup-bun@v2
 
@@ -1927,7 +1927,7 @@ jobs:
     # build artifact against scripts/benchmarks/build-scale/budgets.json, and the built server answers.
     build-scale:
         if: github.event_name != 'pull_request'
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -1957,7 +1957,7 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - name: Install Markless dependencies
               if: steps.lane.outputs.run == 'true'
@@ -1983,7 +1983,7 @@ jobs:
     # (scripts/ci/browser-output-scan.mjs); the starters are held to the same in the unit lane.
     build-warnings:
         if: github.event_name != 'pull_request'
-        runs-on: ubuntu-26.04
+        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -2013,7 +2013,7 @@ jobs:
               if: steps.lane.outputs.run == 'true'
               with:
                   node-version: 24
-                  cache: pnpm
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - name: Install Markless dependencies
               if: steps.lane.outputs.run == 'true'
@@ -2035,7 +2035,7 @@ jobs:
                   path: build-warnings-completed.txt
 
     changes:
-        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' changes ') && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' changes ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         permissions:
             contents: read

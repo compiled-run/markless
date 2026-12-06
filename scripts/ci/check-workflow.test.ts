@@ -12,8 +12,8 @@ const yaml = createRequire(join(repoRoot, 'packages/cli/package.json'))('yaml') 
 	parse(source: string): Workflow;
 	stringify(value: unknown): string;
 };
-type Step = { id?: string; env?: Record<string, string>; run?: string };
-type Job = { if?: string; env?: Record<string, string>; steps?: Step[] };
+type Step = { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string };
+type Job = { if?: string; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
 const source = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
@@ -91,5 +91,25 @@ describe('merge-queue-only lanes', () => {
 			workflow.jobs.test!.env!.RUN_RECEIPTS = '${{ needs.lanes.outputs.run_receipts }}';
 		});
 		expect(found).toContain('has to set `RUN_RECEIPTS` false on them');
+	});
+});
+
+describe('self-hosted routing', () => {
+	test('a step that needs root in a job a self-hosted runner can take fails the check', () => {
+		const found = problems((workflow) => {
+			const step = workflow.jobs.browser!.steps!.find(
+				(each) => each.name === 'Install Playwright system dependencies',
+			)!;
+			step.if = "steps.lane.outputs.run == 'true'";
+		});
+		expect(found).toContain('Step `Install Playwright system dependencies` in `browser` needs root');
+	});
+
+	test('a job reading the runner image from lanes that runs elsewhere fails the check', () => {
+		const found = problems((workflow) => {
+			workflow.jobs['prepare-playwright']!['runs-on'] =
+				"${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}";
+		});
+		expect(found).toContain("Job `prepare-playwright` keys a cache on `lanes`'s runner image");
 	});
 });
