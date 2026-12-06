@@ -325,15 +325,18 @@ public final class MarklessViewController: UIViewController {
 		}
 	}
 
+	private func show(_ journal: [NativeJournalEntry]) throws {
+		for case let .title(value) in journal { navigationItem.title = value }
+		try tree?.apply(journal.filter(\.isForViews))
+		followSlots(journal)
+		if movesRows(journal) { layOutAtScreenSize() }
+		layOutSheets(again: sheetsMoveRows(journal))
+		try runCalls(journal)
+	}
+
 	private func apply(_ journalOf: () throws -> [NativeJournalEntry]) {
 		do {
-			let journal = try journalOf()
-			for case let .title(value) in journal { navigationItem.title = value }
-			try tree?.apply(journal.filter(\.isForViews))
-			followSlots(journal)
-			if movesRows(journal) { layOutAtScreenSize() }
-			layOutSheets(again: sheetsMoveRows(journal))
-			try runCalls(journal)
+			try show(try journalOf())
 			if let tree { animation?.moved(to: tree.assignment) }
 		} catch {
 			hostFailed("\(error)")
@@ -745,6 +748,12 @@ public final class MarklessViewController: UIViewController {
 		if tree != nil { apply { try runtime.resume() } }
 	}
 
+	// A page pushed over this one covers its sheets too, as a page's own content goes with it on the web.
+	public override func viewWillDisappear(_ animated: Bool) {
+		super.viewWillDisappear(animated)
+		if let navigationController, navigationController.topViewController !== self { tree?.pageCovered() }
+	}
+
 	public override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
 		tree?.pageAppeared(self)
@@ -759,18 +768,15 @@ public final class MarklessViewController: UIViewController {
 		var prevented = false
 		do {
 			let journal = try runtime.dispatch(action)
+			// What the handler changed before it navigated is shown, as on Android: a pushed page leaves this one under it.
 			if case let .navigate(route, params, search, replace)? = journal.last {
+				try show(Array(journal.dropLast()))
 				if replace || navigator == nil { leave() }
 				if let navigator { try navigator(route, params, search, replace) } else { try navigate(route, params, search) }
 				return false
 			}
 			prevented = journal.contains(.preventDefault)
-			for case let .title(value) in journal { navigationItem.title = value }
-			try tree?.apply(journal.filter(\.isForViews))
-			followSlots(journal)
-			if movesRows(journal) { layOutAtScreenSize() }
-			layOutSheets(again: sheetsMoveRows(journal))
-			try runCalls(journal)
+			try show(journal)
 			paintCanvas()
 			if let tree { animation?.moved(to: tree.assignment) }
 		} catch {

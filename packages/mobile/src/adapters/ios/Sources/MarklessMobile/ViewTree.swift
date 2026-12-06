@@ -599,6 +599,10 @@ final class ViewTree {
 		for sheet in sheets.values { sheet.hostAppeared(host) }
 	}
 
+	func pageCovered() {
+		for sheet in sheets.values { sheet.pageCovered() }
+	}
+
 	/// Before the page is rebuilt: its sheets go with it, without a `dismiss` action.
 	func closeSheets() {
 		for sheet in sheets.values { sheet.close(animated: false) }
