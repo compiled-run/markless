@@ -1096,9 +1096,14 @@ function payloadDemandRecords(
 			runtimeModuleIds: unique([
 				...rowDispatchCore,
 				...KEYED_REPEAT,
-				...((record.rowTemplate ?? record.emptyArm) ? ROW_MINT : []),
+				...((record.rowTemplate ?? record.emptyArm ?? record.enclosingRow?.collection)
+					? ROW_MINT
+					: []),
 				...(record.rowComponent ? ROW_COMPONENT_MINT : []),
-				...(!record.rowComponent && record.rowTemplate?.componentName ? ROW_SLOT_MINT : []),
+				...(!record.rowComponent &&
+				(record.rowTemplate?.componentName ?? record.enclosingRow?.collection)
+					? ROW_SLOT_MINT
+					: []),
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),

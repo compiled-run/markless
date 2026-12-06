@@ -507,7 +507,23 @@ export function expressionSlotValue(
 ): ProtocolRowTemplateSlotValue | null {
 	if (slot.kind !== 'text' && slot.kind !== 'attribute') return null;
 	if (slot.residue.kind !== 'authored-expression') return null;
-	const names = readResidueNames(slot.residue.source, 'expression');
+	const source = slot.residue.source;
+	const reads = authoredExpressionReads(source, graph, componentName, rowNames);
+	if (!reads) return null;
+	return { source, ...(reads.length > 0 ? { reads } : {}) };
+}
+
+/**
+ * The graph nodes outside the row an authored expression in `componentName` reads,
+ * or null when it reads something the page cannot follow.
+ */
+export function authoredExpressionReads(
+	source: string,
+	graph: SemanticGraphArtifact,
+	componentName: string,
+	rowNames: ReadonlySet<string>,
+): ReadonlyArray<{ readonly graphNodeId: string; readonly path: ReadonlyArray<string> }> | null {
+	const names = readResidueNames(source, 'expression');
 	if (names.analysisFailed) return null;
 	const bindings = graphBindingMap(graph, null, componentName);
 	const aliases = semanticAliasMap(graph, null, componentName);
@@ -533,7 +549,7 @@ export function expressionSlotValue(
 					(candidate.componentName ?? componentName) === componentName,
 			);
 			if (!instance) continue;
-			const members = sharedInstanceMemberReads(graph, instance, slot.residue.source);
+			const members = sharedInstanceMemberReads(graph, instance, source);
 			if (!members) return null;
 			reads.push(...members);
 			continue;
@@ -548,7 +564,7 @@ export function expressionSlotValue(
 		if (resolved.binding.sharedDefinitionId !== undefined) return null;
 		if (resolved.binding.kind === 'prop' && resolved.path.length === 0) {
 			// A whole-props parameter: each member read follows its own prop.
-			const members = memberReads(slot.residue.source, name);
+			const members = memberReads(source, name);
 			if (!members) return null;
 			for (const member of members)
 				reads.push({ graphNodeId: resolved.binding.id, path: [member] });
@@ -564,7 +580,7 @@ export function expressionSlotValue(
 					JSON.stringify(other.path) === JSON.stringify(read.path),
 			) === index,
 	);
-	return { source: slot.residue.source, ...(distinct.length > 0 ? { reads: distinct } : {}) };
+	return distinct;
 }
 
 // A shared() instance's members are its definition's graph nodes; the row reader qualifies a widget's per root.
@@ -678,4 +694,46 @@ export function constantInBrowser(
 	return (binding.dependencies ?? []).every((dependency) =>
 		constantInBrowser(graph, component, dependency.graphNodeId, seen),
 	);
+}
+
+export type EnclosingRowCollection = {
+	readonly source: string;
+	readonly componentName: string;
+	readonly reads: ReadonlyArray<{
+		readonly graphNodeId: string;
+		readonly path: ReadonlyArray<string>;
+	}>;
+};
+
+/**
+ * A nested `@for` whose collection is an expression over the rows enclosing it and
+ * the page's graph (`cards.filter((card) => card.lane === lane.key)`): the owning
+ * component's render-data reader answers it per enclosing row, as it answers a row's
+ * expression slots. Null for a collection the analysis already follows, a repeat
+ * inside no other, or an expression reading something the page cannot follow.
+ */
+export function enclosingRowCollection(
+	graph: SemanticGraphArtifact,
+	repeatId: string,
+): EnclosingRowCollection | null {
+	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === repeatId);
+	if (!repeat?.enclosingRepeatId || repeat.collectionGraphNodeId || repeat.enclosingItemPath)
+		return null;
+	const componentName = graph.markup.chunks.find(
+		(chunk) => chunk.id === `repeat:${repeatId}:row`,
+	)?.componentName;
+	if (!componentName) return null;
+	const rowNames = new Set<string>();
+	for (
+		let enclosing = graph.keyedRepeats.find(
+			(candidate) => candidate.id === repeat.enclosingRepeatId,
+		);
+		enclosing;
+		enclosing = graph.keyedRepeats.find(
+			(candidate) => candidate.id === enclosing!.enclosingRepeatId,
+		)
+	)
+		for (const name of rowBoundNames(enclosing)) rowNames.add(name);
+	const reads = authoredExpressionReads(repeat.collectionSource, graph, componentName, rowNames);
+	return reads ? { source: repeat.collectionSource, componentName, reads } : null;
 }

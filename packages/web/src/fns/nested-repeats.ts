@@ -14,6 +14,9 @@ import type {
 } from '../resume-types.ts';
 
 type WireInput = Parameters<typeof wireKeyedRepeats>[0];
+type RowMintLoader = (
+	...load: unknown[]
+) => Promise<{ readonly slotReader?: (repeat: ResumeKeyedRepeatRecord, graph: RuntimeGraph) => unknown }>;
 // `locals` answers the items of the rows enclosing an instance, for its row handlers;
 // `rowOuter` the enclosing row, by its authored repeat id, for its row slots.
 type NestedRecord = RowScopedRepeat & {
@@ -28,6 +31,13 @@ type RowOuter = {
 	readonly repeatOuter: RowOuter | undefined;
 };
 type Scoped = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
+type RowCollectionReader = (source: string, item: unknown, index: number) => unknown;
+// A collection the reader answers per enclosing row, read as one graph node the instance alone knows.
+type DerivedCollection = {
+	readonly graphNodeId: string;
+	readonly value: () => unknown;
+	readonly sources: ReadonlyArray<Scoped>;
+};
 
 /**
  * Keyed repeats written inside another repeat's rows. Every enclosing row wires its
@@ -80,33 +90,54 @@ export function wireNestedRepeats(
 			// A rebuilt row's new root, or a flipped arm, replaces the instances it carried.
 			rows.get(rowKey)?.();
 			const releases: Array<() => void> = [];
+			let live = true;
 			for (const record of records) {
 				const parent = parentOf(record);
 				if (!parent) continue;
 				const item = () => findRepeatItemByKey(input.graph, enclosing, rowKey);
-				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item);
-				const root = record.enclosingRow!.itemPath
-					? (roots.get(enclosing) ?? {
-							graphNodeId: enclosing.collectionGraphNodeId ?? '',
-							path: enclosing.collectionPath,
-						})
-					: undefined;
-				if (root) roots.set(instance, root);
-				const wiring = wireKeyedRepeats(
-					{
-						...input,
-						graph: instanceGraph(input.graph, root, () => item() === undefined, ++serial),
-						view: { ...input.view, keyedRepeats: [instance] },
-						elementsByHostId: new Map([[instance.parentHostNodeId, parent]]),
-						storeContainerSubscription: (release) => releases.push(release),
-						...(built && { built }),
-					},
-					rowComponentHost,
-					onRow,
-				);
-				if (wiring) settling.push(wiring.catch(() => undefined));
+				const outer: Scoped = roots.get(enclosing) ?? {
+					graphNodeId: enclosing.collectionGraphNodeId ?? '',
+					path: enclosing.collectionPath,
+				};
+				const collection = record.enclosingRow!.collection;
+				const wire = (read?: RowCollectionReader) => {
+					if (!live) return;
+					const derived: DerivedCollection | undefined =
+						read && collection
+							? {
+									graphNodeId: `${record.id}@row:${++serial}`,
+									value: () =>
+										read(
+											collection.source,
+											item(),
+											readKeyedRepeatCollection(input.graph, enclosing).indexOf(item()),
+										),
+									sources: [outer, ...(collection.reads ?? [])],
+								}
+							: undefined;
+					const instance = nestedInstance(input.graph, record, enclosing, rowKey, item, derived);
+					const root = record.enclosingRow!.itemPath ? outer : undefined;
+					if (root) roots.set(instance, root);
+					const wiring = wireKeyedRepeats(
+						{
+							...input,
+							graph: instanceGraph(input.graph, root, () => item() === undefined, ++serial, derived),
+							view: { ...input.view, keyedRepeats: [instance] },
+							elementsByHostId: new Map([[instance.parentHostNodeId, parent]]),
+							storeContainerSubscription: (release) => releases.push(release),
+							...(built && { built }),
+						},
+						rowComponentHost,
+						onRow,
+					);
+					if (wiring) settling.push(wiring.catch(() => undefined));
+				};
+				if (collection)
+					settling.push(collectionReader(enclosing, collection.componentName).then(wire).catch(() => undefined));
+				else wire();
 			}
 			rows.set(rowKey, () => {
+				live = false;
 				for (const release of releases.splice(0)) release();
 			});
 		};
@@ -127,6 +158,14 @@ export function wireNestedRepeats(
 				: undefined,
 		);
 	};
+	// The owning component's render-data reader answers a collection written as an expression, in the enclosing row's scope.
+	const collectionReader = (enclosing: NestedRecord, componentName: string) =>
+		(globalThis as unknown as { readonly __marklessRowMint: RowMintLoader })
+			.__marklessRowMint(input.renderData, input.graph, rowComponentHost)
+			.then(async ({ slotReader }) => {
+				if (!slotReader) throw new Error(`MARKLESS_REPEAT_ROW_SLOT_READER_MISSING: ${enclosing.id}`);
+				return (await slotReader({ ...enclosing, rowTemplate: { html: '', componentName } }, input.graph)) as RowCollectionReader;
+			});
 	const topLevel = repeats.filter((repeat) => !repeat.enclosingRow);
 	const settled = () =>
 		settling.length ? Promise.all(settling.splice(0)).then(() => undefined) : undefined;
@@ -144,6 +183,7 @@ function nestedInstance(
 	enclosing: NestedRecord,
 	rowKey: unknown,
 	item: () => unknown,
+	derived?: DerivedCollection,
 ): NestedRecord {
 	const { enclosingRow, ...own } = record;
 	const enclosingId = enclosingRow?.repeatId ?? enclosing.id,
@@ -160,6 +200,7 @@ function nestedInstance(
 			repeatOuter: enclosing.rowOuter?.(),
 		}),
 	};
+	if (derived) return { ...instance, collectionGraphNodeId: derived.graphNodeId, collectionPath: [] };
 	const itemPath = enclosingRow?.itemPath;
 	if (!itemPath) return instance;
 	return Object.defineProperties(instance, {
@@ -182,8 +223,10 @@ function instanceGraph(
 	root: Scoped | undefined,
 	gone: () => boolean,
 	serial: number,
+	derived?: DerivedCollection,
 ): RuntimeGraph {
 	const own = (entry: Scoped) => root !== undefined && entry.graphNodeId === root.graphNodeId;
+	if (derived) return derivedGraph(graph, derived, gone, serial);
 	return {
 		...graph,
 		subscribe: (subscription) =>
@@ -202,6 +245,58 @@ function instanceGraph(
 								? { ...observer, path: root!.path, run: () => gone() || observer.run() }
 								: observer,
 						),
+				}
+			: {}),
+	};
+}
+
+// The derived collection moves when the enclosing item, or any node its expression reads, is written.
+function derivedGraph(
+	graph: RuntimeGraph,
+	derived: DerivedCollection,
+	gone: () => boolean,
+	serial: number,
+): RuntimeGraph {
+	const mine = (entry: Scoped) => entry.graphNodeId === derived.graphNodeId;
+	const eachSource = (subscribe: (source: Scoped, at: number) => () => void) => {
+		const releases = derived.sources.map(subscribe);
+		return () => {
+			for (const release of releases) release();
+		};
+	};
+	return {
+		...graph,
+		read: (graphNodeId, path = []) => {
+			if (graphNodeId !== derived.graphNodeId) return graph.read(graphNodeId, path);
+			let value = derived.value();
+			for (const key of path) value = (value as Record<string, unknown> | null | undefined)?.[key];
+			return value;
+		},
+		subscribe: (subscription) =>
+			mine(subscription)
+				? eachSource((source, at) =>
+						graph.subscribe({
+							...subscription,
+							id: `${subscription.id}@${serial}:${at}`,
+							graphNodeId: source.graphNodeId,
+							...(source.path ? { path: source.path } : {}),
+							run: () => (gone() ? undefined : subscription.run(derived.value())),
+						}),
+					)
+				: graph.subscribe({ ...subscription, id: `${subscription.id}@${serial}` }),
+		...(graph.subscribeWrite
+			? {
+					subscribeWrite: (observer) =>
+						mine(observer)
+							? eachSource((source) =>
+									graph.subscribeWrite!({
+										...observer,
+										graphNodeId: source.graphNodeId,
+										...(source.path ? { path: source.path } : {}),
+										run: () => gone() || observer.run(),
+									}),
+								)
+							: graph.subscribeWrite!(observer),
 				}
 			: {}),
 	};
