@@ -854,11 +854,13 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 		private class PlanFile(val text: PlanText, val inline: List<Set<String>>, val groups: List<Pair<Int, List<String>>>)
 
 		private fun planFile(p: Map<String, Json>, what: String, read: ((String) -> ByteArray)?): PlanFile {
-			p.only(setOf("version", "file", "assignments", "entries", "inlineBoxes", "entryVariants", "groups"), what)
+			p.only(setOf("version", "file", "scan", "assignments", "entries", "inlineBoxes", "entryVariants", "groups"), what)
 			val ints = { key: String -> p[key]?.arr("$what.$key")?.map { it.num("$what.$key[]").toInt() } }
-			val bytes = (read ?: throw MarklessDecodeError("$what names a file, and none can be read"))(p.field("file", what).str("$what.file"))
+			val reader = read ?: throw MarklessDecodeError("$what names a file, and none can be read")
+			val bytes = reader(p.field("file", what).str("$what.file"))
+			val scan = p["scan"]?.str("$what.scan")?.let { name -> PlanScan(name, reader(name)) }
 			val list = ints("assignments")?.let { if (it.size != 2) throw MarklessDecodeError("$what.assignments: expected the entry list's start and end") else it[0] to it[1] }
-			val text = PlanText.file(bytes, list, (ints("entries") ?: emptyList()).toIntArray(), what)
+			val text = PlanText.file(bytes, list, (ints("entries") ?: emptyList()).toIntArray(), what, scan)
 			val variants = p["inlineBoxes"]?.arr("$what.inlineBoxes")?.mapIndexed { v, ids -> ids.arr("$what.inlineBoxes[$v]").map { it.str("$what.inlineBoxes[$v][]") }.toSet() }
 			val inline = variants?.let { vs ->
 				val of = ints("entryVariants") ?: throw MarklessDecodeError("$what.inlineBoxes: no entryVariants")
@@ -1782,12 +1784,14 @@ class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleE
 
 /**
  * A plan's text as Dragon's layout reads it: [prefix], the plan entries sent, comma-separated, then [suffix]. [entries] is each
- * plan entry's text, once; a plan without entries is [prefix] alone. [whole] sends every entry.
+ * plan entry's text, once; a plan without entries is [prefix] alone. [whole] sends every entry. [scan] is [whole] as Dragon's
+ * build read it, when the build wrote that file; [length] is [whole]'s length, a file's in bytes so it is not decoded to count it.
  */
-class PlanText private constructor(prefixText: Lazy<String>, val entries: List<String>?, suffixText: Lazy<String>, wholeText: Lazy<String>?) {
+class PlanText private constructor(prefixText: Lazy<String>, val entries: List<String>?, suffixText: Lazy<String>, wholeText: Lazy<String>?, val scan: PlanScan? = null, private val fileLength: Int? = null) {
 	val prefix: String by prefixText
 	private val suffix: String by suffixText
 	val whole: String by wholeText ?: lazy { of(entries.orEmpty()) }
+	val length: Int get() = fileLength ?: whole.length
 
 	fun of(sent: List<String>): String = if (entries == null) prefix else "$prefix${sent.joinToString(",")}$suffix"
 
@@ -1804,13 +1808,13 @@ class PlanText private constructor(prefixText: Lazy<String>, val entries: List<S
 
 		/**
 		 * The plan file the build wrote: the plan as it is sent whole, its entry list's contents at bytes [list] and each entry at
-		 * bytes [ranges] (start, end), decoded when first read.
+		 * bytes [ranges] (start, end), decoded when first read, and its [scan].
 		 */
-		fun file(bytes: ByteArray, list: Pair<Int, Int>?, ranges: IntArray, what: String): PlanText {
+		fun file(bytes: ByteArray, list: Pair<Int, Int>?, ranges: IntArray, what: String, scan: PlanScan? = null): PlanText {
 			val whole = lazy { String(bytes, Charsets.UTF_8) }
 			if (list == null) {
 				if (ranges.isNotEmpty()) throw MarklessDecodeError("$what: plan entries without the plan's entry list")
-				return PlanText(whole, null, lazyOf(""), whole)
+				return PlanText(whole, null, lazyOf(""), whole, scan, bytes.size)
 			}
 			val (start, end) = list
 			val bounds = listOf(start) + ranges.asList() + end
@@ -1820,10 +1824,13 @@ class PlanText private constructor(prefixText: Lazy<String>, val entries: List<S
 				override val size get() = texts.size
 				override fun get(index: Int): String = texts[index] ?: String(bytes, ranges[2 * index], ranges[2 * index + 1] - ranges[2 * index], Charsets.UTF_8).also { texts[index] = it }
 			}
-			return PlanText(lazy { String(bytes, 0, start, Charsets.UTF_8) }, entries, lazy { String(bytes, end, bytes.size - end, Charsets.UTF_8) }, whole)
+			return PlanText(lazy { String(bytes, 0, start, Charsets.UTF_8) }, entries, lazy { String(bytes, end, bytes.size - end, Charsets.UTF_8) }, whole, scan, bytes.size)
 		}
 	}
 }
+
+/** A plan file as Dragon's build read it (`N.plan.scan`): the file's name in the app, for errors, and its bytes. */
+class PlanScan(val name: String, val bytes: ByteArray)
 
 /**
  * [assignments] are the plan's entries, each once; an unfactored page's assignment k lays out as entry [entryOf] (k) (alike
@@ -1864,23 +1871,27 @@ class LayoutPlan(private val source: PlanText, private val parts: ((Int) -> List
 	 */
 	val whole: String get() = source.whole
 
+	/** [whole] as Dragon's build read it, when the build wrote it: Dragon reads that instead of the text. */
+	val scan: PlanScan? get() = source.scan
+
 	private var kept: Any? = null
 
 	/**
-	 * What [read] made of [whole] when this plan was first laid out: Dragon's harness reads a page's plan once. A read plan costs
-	 * about 30 bytes a character, so the app keeps only the plans laid out most recently, up to [KEPT_CHARS] characters and always
-	 * the one asked for; a plan let go is read again if its page is laid out again. The app holds them only weakly, so a closed
-	 * page's read plan goes with its export instead of filling the heap the next page is built in.
+	 * What [read] made of this plan ([whole], or its [scan]) when it was first laid out: Dragon's harness reads a page's plan once. A
+	 * read plan costs about 30 bytes a character, so the app keeps only the plans laid out most recently, up to [KEPT_CHARS]
+	 * characters and always the one asked for; a plan let go is read again if its page is laid out again. The app holds them only
+	 * weakly, so a closed page's read plan goes with its export instead of filling the heap the next page is built in.
 	 */
-	fun kept(read: (String) -> Any): Any = synchronized(Kept) {
+	fun kept(read: (LayoutPlan) -> Any): Any = synchronized(Kept) {
 		Kept.order.removeAll { (plan, chars) ->
 			val gone = plan.get().let { it == null || it === this }
 			if (gone) Kept.chars -= chars
 			gone
 		}
-		val made = kept ?: read(whole).also { kept = it }
-		Kept.order.addLast(java.lang.ref.WeakReference(this) to whole.length.toLong())
-		Kept.chars += whole.length
+		val made = kept ?: read(this).also { kept = it }
+		val length = source.length
+		Kept.order.addLast(java.lang.ref.WeakReference(this) to length.toLong())
+		Kept.chars += length
 		while (Kept.chars > KEPT_CHARS && Kept.order.size > 1) {
 			val (oldest, chars) = Kept.order.removeFirst()
 			oldest.get()?.kept = null
