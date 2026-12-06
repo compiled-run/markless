@@ -638,6 +638,8 @@ final class ViewTree {
 		guard let layout else { return }
 		let viewport = layout.viewport
 		let range = layout.pageScrolls[shown]
+		// Resizing the page moves its offset, which would put the sticky views back at the old layout's places.
+		stickyRest = [:]
 		page.contentSize = CGSize(width: viewport.width + (range?.maxX ?? 0), height: viewport.height + (range?.maxY ?? 0))
 		root.frame = CGRect(origin: .zero, size: page.contentSize)
 		try restSticky()
@@ -650,7 +652,6 @@ final class ViewTree {
 
 	/// The sticky views' places as just laid out, then moved for the page's current scroll offset.
 	private func restSticky() throws {
-		stickyRest = [:]
 		guard let layout, let run = stickyShift else { return }
 		for (id, d) in try layout.stickyShifts(assignment: assignment, x: 0, y: 0, run: run) {
 			guard let view = elements[id] else { continue }
