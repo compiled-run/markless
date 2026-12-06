@@ -257,10 +257,11 @@ export function planRoutePackGroups(input: {
 	// A tier too small to pay for its own file rides the landing packs of the routes that reach it.
 	// A closed arm's templates leave the resume module for a pack of their own when the split pays.
 	// Only a page the router's server writes preloads that pack; code outside the routes keeps them in its landing.
+	// Code some first use already lands with keeps landing wherever an arm needs it, as when arms rode their actions.
 	const outsidePages = reachedOutsidePages(input.modules, owners, roots);
 	for (const id of planned)
-		if (!firstUse.has(id) && reveal.has(id) && outsidePages.has(id))
-			firstUse.set(id, reveal.get(id)!);
+		if (reveal.has(id) && (firstUse.has(id) || outsidePages.has(id)))
+			for (const route of reveal.get(id)!) add(firstUse, id, route);
 	const revealPacks = new Map<string, string[]>();
 	for (const id of planned)
 		if (!firstUse.has(id) && reveal.has(id)) push(revealPacks, routeKey(reveal.get(id)!), id);
