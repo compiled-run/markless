@@ -597,6 +597,10 @@ private fun productArithmetic(fixtures: File) {
 	check("decodes a product written as arithmetic", decoded.isSuccess) { decoded.exceptionOrNull().toString() }
 	val got = decoded.getOrNull() ?: return
 	check("as many combinations and entries as the stored tables", got.next.size == tables.next.size && got.assignments.size == tables.assignments.size) { "${got.next.size} ${got.assignments.size}" }
+	for (e in listOf(tables, got)) {
+		val states = e.interaction.flatMap { it.entries }
+		check("each combination's interaction states follow the combinations, in combination order", e.interaction.size == e.next.size && states == (e.next.size until e.assignments.size).toList()) { "$states" }
+	}
 	val key = { e: StyleExport, a: Int -> e.values(a).entries.sortedBy { it.key }.joinToString { "${it.key}=${it.value}" } }
 	val old = tables.next.indices.associateBy { key(tables, it) }
 	val map = got.next.indices.map { n -> old[key(got, n)] ?: -1 }
