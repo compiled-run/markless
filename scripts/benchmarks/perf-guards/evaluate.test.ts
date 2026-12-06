@@ -713,17 +713,26 @@ describe('splitting what a page fetches at load', () => {
 	const playground = new Set(['/assets/compile-worker.js', '/build/frame.js', '/build/shared.js']);
 	const loaded = ['/assets/compile-worker.js', '/build/frame.js', '/build/page.js', '/build/shared.js'];
 
-	test("a file the playground lists counts as the playground's unless the page's HTML preloads it too", () => {
-		expect(
-			splitLoadFiles(loaded, { playground, preloaded: ['/build/page.js', '/build/shared.js'] }),
-		).toEqual({
+	test("a file counts as the playground's only when nothing but its prefetch asked for it", () => {
+		expect(splitLoadFiles(loaded, { playground, own: new Set(['/build/page.js', '/build/shared.js']) })).toEqual({
 			page: ['/build/page.js', '/build/shared.js'],
 			playground: ['/assets/compile-worker.js', '/build/frame.js'],
 		});
 	});
 
+	test("a file the playground lists is the page's when the page asked for it too, as the router's preload does", () => {
+		const own = new Set(['/build/frame.js', '/build/page.js']);
+		expect(splitLoadFiles(loaded, { playground, own }).page).toEqual(['/build/frame.js', '/build/page.js']);
+	});
+
+	test('a file only a prefetch the playground does not list asked for fails the measurement', () => {
+		expect(() => splitLoadFiles([...loaded, '/build/stray.js'], { playground, own: new Set(['/build/page.js']) })).toThrow(
+			'/build/stray.js',
+		);
+	});
+
 	test('a site without a playground keeps every file as its own', () => {
-		expect(splitLoadFiles(loaded, { playground: undefined, preloaded: [] })).toEqual({
+		expect(splitLoadFiles(loaded, { playground: undefined, own: new Set() })).toEqual({
 			page: loaded,
 			playground: undefined,
 		});
