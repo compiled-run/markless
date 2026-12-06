@@ -98,6 +98,38 @@ function testsTypeof(module: Module, test: AstNode | undefined, name: string) {
 	return false;
 }
 
+const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self']);
+
+// `'X' in globalThis` (or `window`, `self`) on the global object itself, not on a local of that name.
+function isPresenceTest(module: Module, test: AstNode, name: string) {
+	if (test.type !== 'BinaryExpression' || test.operator !== 'in') return false;
+	const key = test.left as AstNode & { value?: unknown };
+	const object = test.right as AstNode & { name?: unknown };
+	if (key.type !== 'Literal' || key.value !== name) return false;
+	if (object.type !== 'Identifier' || !GLOBAL_OBJECTS.has(String(object.name))) return false;
+	const reference = module.referenceOf(object as never);
+	return !!reference && reference.binding === null;
+}
+
+// Whether `test` coming out `outcome` proves the global object holds `name`, through `!`, `&&`, `||` and parentheses.
+function provesPresent(module: Module, test: AstNode, name: string, outcome: boolean): boolean {
+	if (test.type === 'ParenthesizedExpression') return provesPresent(module, test.expression as AstNode, name, outcome);
+	if (test.type === 'UnaryExpression')
+		return test.operator === '!' && provesPresent(module, test.argument as AstNode, name, !outcome);
+	if (test.type === 'LogicalExpression') {
+		const left = test.left as AstNode;
+		const right = test.right as AstNode;
+		if (test.operator === '&&')
+			return outcome && (provesPresent(module, left, name, true) || provesPresent(module, right, name, true));
+		if (test.operator === '||')
+			return outcome
+				? provesPresent(module, left, name, true) && provesPresent(module, right, name, true)
+				: provesPresent(module, left, name, false) || provesPresent(module, right, name, false);
+		return false;
+	}
+	return outcome && isPresenceTest(module, test, name);
+}
+
 function allowedUse(module: Module, reference: Reference) {
 	const node = reference.node as unknown as AstNode;
 	const parent = module.parentOf(reference.node) as unknown as AstNode | null;
@@ -123,6 +155,22 @@ function allowedUse(module: Module, reference: Reference) {
 		return true;
 	for (const ancestor of module.ancestors(reference.node) as Iterable<AstNode>) {
 		if (ancestor === node) continue;
+		if (
+			(ancestor.type === 'ConditionalExpression' || ancestor.type === 'IfStatement') &&
+			!contains(ancestor.test as AstNode, node) &&
+			((contains(ancestor.consequent as AstNode, node) &&
+				provesPresent(module, ancestor.test as AstNode, name, true)) ||
+				(contains((ancestor.alternate as AstNode | null) ?? undefined, node) &&
+					provesPresent(module, ancestor.test as AstNode, name, false)))
+		)
+			return true;
+		if (
+			ancestor.type === 'LogicalExpression' &&
+			contains(ancestor.right as AstNode, node) &&
+			(ancestor.operator === '&&' || ancestor.operator === '||') &&
+			provesPresent(module, ancestor.left as AstNode, name, ancestor.operator === '&&')
+		)
+			return true;
 		if (
 			(ancestor.type === 'ConditionalExpression' || ancestor.type === 'IfStatement') &&
 			!contains(ancestor.test as AstNode, node) &&
@@ -156,7 +204,8 @@ function lineAndColumn(code: string, offset: number) {
 
 /**
  * The places `code` uses a Node-only global a browser does not have. `typeof X`, a branch that runs
- * only after testing `typeof X` (inline or held in a never-reassigned variable), `process.env`
+ * only after testing `typeof X` (inline or held in a never-reassigned variable), a branch that runs only
+ * where `'X' in globalThis` (or `window`, `self`) came out true, `process.env`
  * (Vite replaces it, Vitest's browser runner provides it) and a literal `require("x")` (the bundler resolves it) are allowed.
  */
 export function nodeGlobalUses(code: string): NodeGlobalUse[] {
