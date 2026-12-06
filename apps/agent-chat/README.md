@@ -1,0 +1,28 @@
+# agent-chat
+
+**agent-chat is an unofficial web client based on the T3 Code source code. It is not affiliated with, endorsed by or sponsored by T3 Tools Inc.** "T3 Code" and the T3 names, wordmark, logos and icons are trademarks of T3 Tools Inc.; none of them ship in this app (see `vendor/t3code/TRADEMARK.md`).
+
+It is a Markless app that talks to a T3 Code server with T3 Code's own client packages, vendored unchanged:
+
+- `vendor/t3code/packages/{contracts,client-runtime,shared}`: whole, from [pingdotgg/t3code](https://github.com/pingdotgg/t3code) at `bc3d093280be6a2eb4d301d59f0541c23a052021`;
+- the files of other `@t3tools` packages those reach, found by module graph;
+- `vendor/t3code/SOURCE.json`: the commit, the files copied by module graph, and every manifest line changed.
+
+T3 Code is MIT licensed: `vendor/t3code/LICENSE`. Notices for the npm packages the vendored code brings into the browser: `vendor/THIRD-PARTY-NOTICES.md`.
+
+## Layout
+
+- `lib/t3-client.ts`: builds T3's client-runtime connection, atoms and commands in the browser (no Markless state).
+- `lib/agent-chat.tsrx`: the one `shared()` state the pages read, written from the client's subscriptions.
+- `pages/`: pairing, projects and threads, a thread, and a new thread.
+- `journey/web.ts`: starts a T3 Code server with the free `devReplay` agent and drives this app and T3's own web app side by side.
+
+## Run
+
+```sh
+pnpm --dir apps/agent-chat run vendor        # re-copy from ~/src/t3code at the pinned commit, then pnpm install
+AGENT_CHAT_SERVER=http://127.0.0.1:3773 pnpm --dir apps/agent-chat dev
+node apps/agent-chat/journey/web.ts --runs 3
+```
+
+The dev server proxies `/api` and `/.well-known/t3` to `AGENT_CHAT_SERVER` with nitro `routeRules`, and `/ws` with Vite's `server.proxy`, so the browser reaches the server same-origin and signs in with the server's browser-session cookie.

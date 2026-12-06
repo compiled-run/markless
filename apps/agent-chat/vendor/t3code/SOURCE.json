@@ -1,0 +1,2294 @@
+{
+  "upstream": "https://github.com/pingdotgg/t3code",
+  "commit": "bc3d093280be6a2eb4d301d59f0541c23a052021",
+  "whole": [
+    "packages/contracts",
+    "packages/client-runtime",
+    "packages/shared"
+  ],
+  "byModuleGraph": {
+    "entries": [
+      "@t3tools/contracts",
+      "@t3tools/contracts/relay",
+      "@t3tools/client-runtime/authorization",
+      "@t3tools/client-runtime/relay",
+      "@t3tools/client-runtime/connection",
+      "@t3tools/client-runtime/environment",
+      "@t3tools/client-runtime/platform",
+      "@t3tools/client-runtime/rpc",
+      "@t3tools/client-runtime/operations",
+      "@t3tools/client-runtime/state/connections",
+      "@t3tools/client-runtime/state/orchestration",
+      "@t3tools/client-runtime/state/runtime",
+      "@t3tools/client-runtime/state/shell",
+      "@t3tools/client-runtime/state/threads",
+      "@t3tools/client-runtime/work-log/item-detail"
+    ],
+    "note": "Files of other @t3tools packages that the entries reach, traced with rolldown resolving from T3 apps/web at the commit.",
+    "files": {
+      "provider-acp-registry": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "provider-core": [
+        "src/client.ts",
+        "src/modelShortName.ts"
+      ],
+      "provider-cursor": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "provider-fx": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "provider-kiro": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "provider-muse": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "provider-opencode": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "provider-pi": [
+        "src/client.ts",
+        "src/settings.ts"
+      ],
+      "source-control-azure-devops": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts"
+      ],
+      "source-control-bitbucket": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts"
+      ],
+      "source-control-core": [
+        "src/shared/definition.ts",
+        "src/shared/threadPullRequests.ts"
+      ],
+      "source-control-cursor-origin": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts"
+      ],
+      "source-control-definitions": [
+        "src/registry.ts"
+      ],
+      "source-control-forgejo": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts"
+      ],
+      "source-control-gitcafe": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts"
+      ],
+      "source-control-github": [
+        "src/shared/definition.ts",
+        "src/shared/gitHubMedia.ts",
+        "src/shared/icon.ts",
+        "src/shared/referenceAutolinks.ts"
+      ],
+      "source-control-gitlab": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts",
+        "src/shared/referenceAutolinks.ts"
+      ],
+      "source-control-tanstack-source": [
+        "src/shared/definition.ts",
+        "src/shared/icon.ts"
+      ]
+    }
+  },
+  "npmPackagesReached": [
+    "@generaltranslation/api",
+    "@generaltranslation/format",
+    "@generaltranslation/icu",
+    "@noble/hashes",
+    "@types/mdast",
+    "@types/node",
+    "@types/unist",
+    "bail",
+    "ccount",
+    "decode-named-character-reference",
+    "devlop",
+    "effect",
+    "escape-string-regexp",
+    "extend",
+    "generaltranslation",
+    "get-east-asian-width",
+    "gt-i18n",
+    "is-plain-obj",
+    "longest-streak",
+    "markdown-table",
+    "mdast-util-find-and-replace",
+    "mdast-util-from-markdown",
+    "mdast-util-gfm",
+    "mdast-util-gfm-autolink-literal",
+    "mdast-util-gfm-footnote",
+    "mdast-util-gfm-strikethrough",
+    "mdast-util-gfm-table",
+    "mdast-util-gfm-task-list-item",
+    "mdast-util-phrasing",
+    "mdast-util-to-markdown",
+    "mdast-util-to-string",
+    "micromark",
+    "micromark-core-commonmark",
+    "micromark-extension-gfm",
+    "micromark-extension-gfm-autolink-literal",
+    "micromark-extension-gfm-footnote",
+    "micromark-extension-gfm-strikethrough",
+    "micromark-extension-gfm-table",
+    "micromark-extension-gfm-tagfilter",
+    "micromark-extension-gfm-task-list-item",
+    "micromark-factory-destination",
+    "micromark-factory-label",
+    "micromark-factory-space",
+    "micromark-factory-title",
+    "micromark-factory-whitespace",
+    "micromark-util-character",
+    "micromark-util-chunked",
+    "micromark-util-classify-character",
+    "micromark-util-combine-extensions",
+    "micromark-util-decode-numeric-character-reference",
+    "micromark-util-decode-string",
+    "micromark-util-encode",
+    "micromark-util-html-tag-name",
+    "micromark-util-normalize-identifier",
+    "micromark-util-resolve-all",
+    "micromark-util-sanitize-uri",
+    "micromark-util-subtokenize",
+    "micromark-util-symbol",
+    "micromark-util-types",
+    "remark-gfm",
+    "remark-parse",
+    "trough",
+    "typescript",
+    "undici-types",
+    "unified",
+    "unist-util-is",
+    "unist-util-stringify-position",
+    "unist-util-visit",
+    "unist-util-visit-parents",
+    "valibot",
+    "vfile",
+    "vfile-message",
+    "zwitch"
+  ],
+  "upstreamPatchesNotApplied": [
+    "micromark-extension-gfm-table@2.1.1",
+    "micromark@4.0.2",
+    "effect@4.2.0"
+  ],
+  "manifestChanges": [
+    {
+      "package": "@t3tools/contracts",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/contracts",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/contracts",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/contracts",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/contracts",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "dependencies",
+      "key": "@t3tools/issue-tracker-linear",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "dependencies",
+      "key": "@t3tools/secret-provider-definitions",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "dependencies",
+      "key": "@pierre/diffs",
+      "from": "catalog:",
+      "to": "1.7.0-beta.4"
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "devDependencies",
+      "key": "remark-gfm",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "devDependencies",
+      "key": "remark-parse",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "devDependencies",
+      "key": "unified",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/client-runtime",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "@noble/curves",
+      "from": "catalog:",
+      "to": "1.9.1"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "@noble/hashes",
+      "from": "catalog:",
+      "to": "1.8.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "mdast-util-directive",
+      "from": "catalog:",
+      "to": "3.1.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "micromark-extension-directive",
+      "from": "catalog:",
+      "to": "4.0.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "micromark-util-character",
+      "from": "catalog:",
+      "to": "2.1.1"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "micromark-util-decode-string",
+      "from": "catalog:",
+      "to": "2.0.1"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "rehype-raw",
+      "from": "catalog:",
+      "to": "7.0.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "rehype-sanitize",
+      "from": "catalog:",
+      "to": "6.0.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "remark-breaks",
+      "from": "catalog:",
+      "to": "4.0.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "remark-cjk-friendly",
+      "from": "catalog:",
+      "to": "2.3.4"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "remark-cjk-friendly-gfm-strikethrough",
+      "from": "catalog:",
+      "to": "2.3.3"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "remark-gfm",
+      "from": "catalog:",
+      "to": "4.0.1"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "remark-parse",
+      "from": "catalog:",
+      "to": "11.0.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "remark-rehype",
+      "from": "catalog:",
+      "to": "11.1.2"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "unified",
+      "from": "catalog:",
+      "to": "11.0.5"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "yaml",
+      "from": "catalog:",
+      "to": "^2.9.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
+      "key": "hast-util-to-html",
+      "from": "^9.0.5",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
+      "key": "micromark-util-types",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "dependencies",
+      "key": "@noble/hashes",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "dependencies",
+      "key": "@t3tools/provider-acp",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "exports",
+      "key": "./testing",
+      "from": "{\"types\":\"./src/testing.ts\",\"import\":\"./src/testing.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "exports",
+      "key": "./server/AcpRegistrySupport",
+      "from": "{\"types\":\"./src/server/AcpRegistrySupport.ts\",\"import\":\"./src/server/AcpRegistrySupport.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "exports",
+      "key": "./server/AcpRegistryRuntimeCoordinator",
+      "from": "{\"types\":\"./src/server/AcpRegistryRuntimeCoordinator.ts\",\"import\":\"./src/server/AcpRegistryRuntimeCoordinator.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "devDependencies",
+      "key": "@t3tools/provider-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "devDependencies",
+      "key": "effect-acp",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/adapterDriver",
+      "from": "{\"types\":\"./src/server/adapterDriver.ts\",\"import\":\"./src/server/adapterDriver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/attachmentPrompt",
+      "from": "{\"types\":\"./src/server/attachmentPrompt.ts\",\"import\":\"./src/server/attachmentPrompt.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/compatibility",
+      "from": "{\"types\":\"./src/server/compatibility.ts\",\"import\":\"./src/server/compatibility.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/auth",
+      "from": "{\"types\":\"./src/server/auth.ts\",\"import\":\"./src/server/auth.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/collectStreamText",
+      "from": "{\"types\":\"./src/server/collectStreamText.ts\",\"import\":\"./src/server/collectStreamText.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/errors",
+      "from": "{\"types\":\"./src/server/errors.ts\",\"import\":\"./src/server/errors.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/failure",
+      "from": "{\"types\":\"./src/server/failure.ts\",\"import\":\"./src/server/failure.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/handoffBudget",
+      "from": "{\"types\":\"./src/server/handoffBudget.ts\",\"import\":\"./src/server/handoffBudget.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/IdAllocator",
+      "from": "{\"types\":\"./src/server/IdAllocator.ts\",\"import\":\"./src/server/IdAllocator.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/instanceEnvironment",
+      "from": "{\"types\":\"./src/server/instanceEnvironment.ts\",\"import\":\"./src/server/instanceEnvironment.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/instanceIdentity",
+      "from": "{\"types\":\"./src/server/instanceIdentity.ts\",\"import\":\"./src/server/instanceIdentity.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/maintenance",
+      "from": "{\"types\":\"./src/server/maintenance.ts\",\"import\":\"./src/server/maintenance.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/maintenanceResolver",
+      "from": "{\"types\":\"./src/server/maintenanceResolver.ts\",\"import\":\"./src/server/maintenanceResolver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/managedProvider",
+      "from": "{\"types\":\"./src/server/managedProvider.ts\",\"import\":\"./src/server/managedProvider.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/McpProviderSessions",
+      "from": "{\"types\":\"./src/server/McpProviderSessions.ts\",\"import\":\"./src/server/McpProviderSessions.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/mcpSession",
+      "from": "{\"types\":\"./src/server/mcpSession.ts\",\"import\":\"./src/server/mcpSession.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/mcpToolPresentation",
+      "from": "{\"types\":\"./src/server/mcpToolPresentation.ts\",\"import\":\"./src/server/mcpToolPresentation.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/ModelCatalog",
+      "from": "{\"types\":\"./src/server/ModelCatalog.ts\",\"import\":\"./src/server/ModelCatalog.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/nativeProtocolLogging",
+      "from": "{\"types\":\"./src/server/nativeProtocolLogging.ts\",\"import\":\"./src/server/nativeProtocolLogging.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/notification",
+      "from": "{\"types\":\"./src/server/notification.ts\",\"import\":\"./src/server/notification.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/orchestrationInstructions",
+      "from": "{\"types\":\"./src/server/orchestrationInstructions.ts\",\"import\":\"./src/server/orchestrationInstructions.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/pathExpansion",
+      "from": "{\"types\":\"./src/server/pathExpansion.ts\",\"import\":\"./src/server/pathExpansion.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/processGroup",
+      "from": "{\"types\":\"./src/server/processGroup.ts\",\"import\":\"./src/server/processGroup.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/ProviderAdapter",
+      "from": "{\"types\":\"./src/server/ProviderAdapter.ts\",\"import\":\"./src/server/ProviderAdapter.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/providerAuthFlow",
+      "from": "{\"types\":\"./src/server/providerAuthFlow.ts\",\"import\":\"./src/server/providerAuthFlow.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/ProviderContinuationRequests",
+      "from": "{\"types\":\"./src/server/ProviderContinuationRequests.ts\",\"import\":\"./src/server/ProviderContinuationRequests.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/ProviderEventLoggers",
+      "from": "{\"types\":\"./src/server/ProviderEventLoggers.ts\",\"import\":\"./src/server/ProviderEventLoggers.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/ProviderHost",
+      "from": "{\"types\":\"./src/server/ProviderHost.ts\",\"import\":\"./src/server/ProviderHost.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/ProviderLatestVersions",
+      "from": "{\"types\":\"./src/server/ProviderLatestVersions.ts\",\"import\":\"./src/server/ProviderLatestVersions.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/randomUuid",
+      "from": "{\"types\":\"./src/server/randomUuid.ts\",\"import\":\"./src/server/randomUuid.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/runtimeInstructions",
+      "from": "{\"types\":\"./src/server/runtimeInstructions.ts\",\"import\":\"./src/server/runtimeInstructions.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/selectionTransition",
+      "from": "{\"types\":\"./src/server/selectionTransition.ts\",\"import\":\"./src/server/selectionTransition.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/snapshot",
+      "from": "{\"types\":\"./src/server/snapshot.ts\",\"import\":\"./src/server/snapshot.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/snapshotProbe",
+      "from": "{\"types\":\"./src/server/snapshotProbe.ts\",\"import\":\"./src/server/snapshotProbe.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/snapshotSettings",
+      "from": "{\"types\":\"./src/server/snapshotSettings.ts\",\"import\":\"./src/server/snapshotSettings.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/subagentProjection",
+      "from": "{\"types\":\"./src/server/subagentProjection.ts\",\"import\":\"./src/server/subagentProjection.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/textGeneration",
+      "from": "{\"types\":\"./src/server/textGeneration.ts\",\"import\":\"./src/server/textGeneration.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/textGenerationOperations",
+      "from": "{\"types\":\"./src/server/textGenerationOperations.ts\",\"import\":\"./src/server/textGenerationOperations.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/textGenerationPolicy",
+      "from": "{\"types\":\"./src/server/textGenerationPolicy.ts\",\"import\":\"./src/server/textGenerationPolicy.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/textGenerationPrompts",
+      "from": "{\"types\":\"./src/server/textGenerationPrompts.ts\",\"import\":\"./src/server/textGenerationPrompts.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/textGenerationUtils",
+      "from": "{\"types\":\"./src/server/textGenerationUtils.ts\",\"import\":\"./src/server/textGenerationUtils.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/threadTitleContext",
+      "from": "{\"types\":\"./src/server/threadTitleContext.ts\",\"import\":\"./src/server/threadTitleContext.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/usage",
+      "from": "{\"types\":\"./src/server/usage.ts\",\"import\":\"./src/server/usage.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/usageLimits",
+      "from": "{\"types\":\"./src/server/usageLimits.ts\",\"import\":\"./src/server/usageLimits.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "dependencies",
+      "key": "@cursor/sdk",
+      "from": "1.5.5",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "dependencies",
+      "key": "jsonc-parser",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "dependencies",
+      "key": "yaml",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./testing",
+      "from": "{\"types\":\"./src/testing.ts\",\"import\":\"./src/testing.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/CursorAgentSdk",
+      "from": "{\"types\":\"./src/server/CursorAgentSdk.ts\",\"import\":\"./src/server/CursorAgentSdk.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/CursorAgentSdkProcessRunner",
+      "from": "{\"types\":\"./src/server/CursorAgentSdkProcessRunner.ts\",\"import\":\"./src/server/CursorAgentSdkProcessRunner.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/worker",
+      "from": "{\"types\":\"./src/server/CursorAgentSdkWorker.ts\",\"import\":\"./src/server/CursorAgentSdkWorker.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/accountUsage",
+      "from": "{\"types\":\"./src/server/accountUsage.ts\",\"import\":\"./src/server/accountUsage.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/CursorAccountReader",
+      "from": "{\"types\":\"./src/server/CursorAccountReader.ts\",\"import\":\"./src/server/CursorAccountReader.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/CursorUsageAccounts",
+      "from": "{\"types\":\"./src/server/CursorUsageAccounts.ts\",\"import\":\"./src/server/CursorUsageAccounts.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "exports",
+      "key": "./server/CursorSdk",
+      "from": "{\"types\":\"./src/server/CursorSdk.ts\",\"import\":\"./src/server/CursorSdk.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "devDependencies",
+      "key": "@t3tools/provider-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-cursor",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "dependencies",
+      "key": "@t3tools/provider-acp",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "exports",
+      "key": "./testing",
+      "from": "{\"types\":\"./src/testing.ts\",\"import\":\"./src/testing.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "devDependencies",
+      "key": "effect-acp",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-fx",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "dependencies",
+      "key": "@t3tools/provider-acp",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "exports",
+      "key": "./testing",
+      "from": "{\"types\":\"./src/testing.ts\",\"import\":\"./src/testing.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "devDependencies",
+      "key": "effect-acp",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-kiro",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "dependencies",
+      "key": "@muse-code/sdk",
+      "from": "1.4.6",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "exports",
+      "key": "./server/usage",
+      "from": "{\"types\":\"./src/server/usage.ts\",\"import\":\"./src/server/usage.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "exports",
+      "key": "./testing",
+      "from": "{\"types\":\"./src/testing.ts\",\"import\":\"./src/testing.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "devDependencies",
+      "key": "@t3tools/provider-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "dependencies",
+      "key": "@opencode-ai/sdk",
+      "from": "^1.3.15",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "dependencies",
+      "key": "@opencode/client",
+      "from": "2.0.28",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "dependencies",
+      "key": "@opencode/protocol",
+      "from": "2.0.28",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "dependencies",
+      "key": "@opencode/schema",
+      "from": "2.0.28",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./testing",
+      "from": "{\"types\":\"./src/testing.ts\",\"import\":\"./src/testing.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/OpenCodeRuntime",
+      "from": "{\"types\":\"./src/server/OpenCodeRuntime.ts\",\"import\":\"./src/server/OpenCodeRuntime.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/OpenCodeServerLedger",
+      "from": "{\"types\":\"./src/server/OpenCodeServerLedger.ts\",\"import\":\"./src/server/OpenCodeServerLedger.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/v2/adapter",
+      "from": "{\"types\":\"./src/server/v2/adapter.ts\",\"import\":\"./src/server/v2/adapter.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/v2/OpenCode2Client",
+      "from": "{\"types\":\"./src/server/v2/OpenCode2Client.ts\",\"import\":\"./src/server/v2/OpenCode2Client.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/v2/OpenCode2Server",
+      "from": "{\"types\":\"./src/server/v2/OpenCode2Server.ts\",\"import\":\"./src/server/v2/OpenCode2Server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/v2/textGeneration",
+      "from": "{\"types\":\"./src/server/v2/textGeneration.ts\",\"import\":\"./src/server/v2/textGeneration.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "devDependencies",
+      "key": "@t3tools/provider-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "exports",
+      "key": "./server",
+      "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "exports",
+      "key": "./server/usage",
+      "from": "{\"types\":\"./src/server/usage.ts\",\"import\":\"./src/server/usage.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "devDependencies",
+      "key": "@t3tools/provider-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "dependencies",
+      "key": "diff",
+      "from": "8.0.3",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-azure-devops",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "dependencies",
+      "key": "@t3tools/provider-core",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-bitbucket",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/diffFileRevisions",
+      "from": "{\"types\":\"./src/server/diffFileRevisions.ts\",\"import\":\"./src/server/diffFileRevisions.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/discovery",
+      "from": "{\"types\":\"./src/server/discovery.ts\",\"import\":\"./src/server/discovery.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/mergeMessage",
+      "from": "{\"types\":\"./src/server/mergeMessage.ts\",\"import\":\"./src/server/mergeMessage.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/pullRequestUtils",
+      "from": "{\"types\":\"./src/server/pullRequestUtils.ts\",\"import\":\"./src/server/pullRequestUtils.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/pullRequestChecks",
+      "from": "{\"types\":\"./src/server/pullRequestChecks.ts\",\"import\":\"./src/server/pullRequestChecks.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/IssueTracker",
+      "from": "{\"types\":\"./src/server/IssueTracker.ts\",\"import\":\"./src/server/IssueTracker.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/IssueTrackerHost",
+      "from": "{\"types\":\"./src/server/IssueTrackerHost.ts\",\"import\":\"./src/server/IssueTrackerHost.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/PullRequestProvider",
+      "from": "{\"types\":\"./src/server/PullRequestProvider.ts\",\"import\":\"./src/server/PullRequestProvider.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/SourceControlHost",
+      "from": "{\"types\":\"./src/server/SourceControlHost.ts\",\"import\":\"./src/server/SourceControlHost.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/SourceControlProvider",
+      "from": "{\"types\":\"./src/server/SourceControlProvider.ts\",\"import\":\"./src/server/SourceControlProvider.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "exports",
+      "key": "./server/SourceControlRateLimit",
+      "from": "{\"types\":\"./src/server/SourceControlRateLimit.ts\",\"import\":\"./src/server/SourceControlRateLimit.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-core",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "dependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "dependencies",
+      "key": "@t3tools/provider-core",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-cursor-origin",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-definitions",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "dependencies",
+      "key": "@t3tools/provider-core",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-forgejo",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "dependencies",
+      "key": "@t3tools/provider-core",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitcafe",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "dependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "dependencies",
+      "key": "@t3tools/provider-core",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "dependencies",
+      "key": "yaml",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "devDependencies",
+      "key": "@effect/graphql-generator",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-github",
+      "field": "scripts",
+      "key": "generate",
+      "from": "graphqlgen",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "devDependencies",
+      "key": "@effect/platform-node",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-gitlab",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "dependencies",
+      "key": "@t3tools/shared",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "dependencies",
+      "key": "effect",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "devDependencies",
+      "key": "@effect/vitest",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "devDependencies",
+      "key": "@t3tools/source-control-testing",
+      "from": "workspace:*",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "devDependencies",
+      "key": "@types/node",
+      "from": "catalog:",
+      "to": "24.12.4"
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "devDependencies",
+      "key": "vite-plus",
+      "from": "catalog:",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "scripts",
+      "key": "typecheck",
+      "from": "effect-tsgo tsrs --noEmit",
+      "to": null
+    },
+    {
+      "package": "@t3tools/source-control-tanstack-source",
+      "field": "scripts",
+      "key": "test",
+      "from": "vp test run --config ../../vite.config.ts --dir .",
+      "to": null
+    }
+  ]
+}

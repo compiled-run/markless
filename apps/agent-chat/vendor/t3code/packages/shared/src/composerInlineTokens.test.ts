@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  collectComposerInlineTokens as collectWithoutMath,
+  type CollectComposerInlineTokensOptions,
+  composerFileLinksToPlainText,
+  restoreTrailingTokenSpace,
+} from "./composerInlineTokens.ts";
+import { markdownMathRanges } from "./markdownMath.ts";
+import { serializeComposerFileLink } from "./composerTrigger.ts";
+
+const collectComposerInlineTokens = (
+  text: string,
+  options: CollectComposerInlineTokensOptions = {},
+) => collectWithoutMath(text, { findMath: markdownMathRanges, ...options });
+
+describe("collectComposerInlineTokens", () => {
+  it("collects file links, mentions, and skills with source ranges", () => {
+    const text = "Use $ui and inspect [Chat.tsx](src/Chat.tsx) with @AGENTS.md please";
+
+    expect(collectComposerInlineTokens(text)).toEqual([
+      {
+        type: "skill",
+        value: "ui",
+        source: "$ui",
+        start: 4,
+        end: 7,
+      },
+      {
+        type: "mention",
+        value: "src/Chat.tsx",
+        source: "[Chat.tsx](src/Chat.tsx)",
+        start: 20,
+        end: 44,
+      },
+      {
+        type: "mention",
+        value: "AGENTS.md",
+        source: "@AGENTS.md",
+        start: 50,
+        end: 60,
+      },
+    ]);
+  });
+
+  it("leaves digits-only dollar amounts and compact monetary expressions as text", () => {
+    expect(collectComposerInlineTokens("I'll pay $20 tomorrow")).toEqual([]);
+    expect(collectComposerInlineTokens("Budget is $1_000 total")).toEqual([]);
+    expect(collectComposerInlineTokens("Budget is $20k tomorrow")).toEqual([]);
+    expect(collectComposerInlineTokens("Cost is $100M total")).toEqual([]);
+    expect(collectComposerInlineTokens("Limit is $1e6 here")).toEqual([]);
+  });
+
+  it("does not convert incomplete trailing tokens", () => {
+    expect(collectComposerInlineTokens("Use $ui")).toEqual([]);
+    expect(collectComposerInlineTokens("Inspect @AGENTS.md")).toEqual([]);
+  });
+
+  it("preserves a confirmed pill when only its trailing delimiter is removed", () => {
+    const withDelimiter = "[package.json](package.json) ";
+    const confirmed = collectComposerInlineTokens(withDelimiter);
+
+    expect(
+      collectComposerInlineTokens(withDelimiter.trimEnd(), { preserveTrailingFrom: confirmed }),
+    ).toEqual([
+      {
+        type: "mention",
+        value: "package.json",
+        source: "[package.json](package.json)",
+        start: 0,
+        end: 28,
+      },
+    ]);
+  });
+
+  it.each(["@expo/ui"])("keeps scoped package reference %s as plain text", (reference) => {
+    expect(collectComposerInlineTokens(`Install ${reference} next`)).toEqual([]);
+  });
+
+  it.each(["@namespace.foo(bar)"])("keeps decorator call %s as plain text", (reference) => {
+    expect(collectComposerInlineTokens(`${reference}\nclass Example {}`)).toEqual([]);
+  });
+
+  it.each([[String.raw`@"C:\My Files\notes.md"`, String.raw`C:\My Files\notes.md`]])(
+    "decodes quoted file mention %s without losing path characters",
+    (source, value) => {
+      expect(collectComposerInlineTokens(`${source} `)).toEqual([
+        {
+          type: "mention",
+          value,
+          source,
+          start: 0,
+          end: source.length,
+        },
+      ]);
+    },
+  );
+
+  it("leaves a context reference link alone", () => {
+    expect(
+      collectComposerInlineTokens("see [checkout.png](t3-context://v1/image/ctx_abc) ok"),
+    ).toEqual([]);
+    expect(collectComposerInlineTokens("see ![ctx_abc](t3-context://v1/image/ctx_abc) ok")).toEqual(
+      [],
+    );
+  });
+
+  it.each(["app/routes/posts.$postId.tsx", "pages/posts/[id].tsx"])(
+    "keeps a file link whose name looks like TeX as one mention: %s",
+    (path) => {
+      const link = serializeComposerFileLink(path);
+      expect(collectComposerInlineTokens(`fix ${link} please`)).toMatchObject([
+        { type: "mention", value: path, source: link },
+      ]);
+    },
+  );
+
+  // regression: #41223 the composer's `./` is not part of the mention's path
+  it.each(["C#/Program.cs", "icon@2x.png"])(
+    "reads a link to the punctuated file %s as that file's path",
+    (path) => {
+      const link = serializeComposerFileLink(path);
+      expect(collectComposerInlineTokens(`fix ${link} please`)).toMatchObject([
+        { type: "mention", value: path, source: link },
+      ]);
+    },
+  );
+
+  it("keeps external links out of file chips even with matching labels", () => {
+    for (const link of [
+      "[docs](https://example.com/docs)",
+      "[reports:final.md](reports:final.md)",
+      "[guide.md](//example.com/docs/guide.md)",
+    ]) {
+      expect(collectComposerInlineTokens(`${link} `)).toEqual([]);
+      expect(composerFileLinksToPlainText(`${link} `)).toBe(`${link} `);
+    }
+  });
+});
+
+describe("composerFileLinksToPlainText", () => {
+  it("shows file mentions by name and leaves other links as written", () => {
+    const mentions = [
+      "src/foo.ts",
+      ".gitignore",
+      "pkg/__init__.py",
+      "docs/My File (draft).md",
+      "notes/[TODO].md",
+      "notes/~~draft~~.md",
+      "notes/&#91;TODO&#93;.md",
+    ]
+      .map(serializeComposerFileLink)
+      .join(" ");
+    expect(composerFileLinksToPlainText(`Review ${mentions}`)).toBe(
+      "Review foo.ts .gitignore __init__.py My File (draft).md [TODO].md ~~draft~~.md &#91;TODO&#93;.md",
+    );
+    const links = "See [docs](https://example.com) and [the config](src/config.ts)";
+    expect(composerFileLinksToPlainText(links)).toBe(links);
+    expect(composerFileLinksToPlainText("See [WIP and [app.ts](src/app.ts) please")).toBe(
+      "See [WIP and app.ts please",
+    );
+  });
+});
+
+describe("restoreTrailingTokenSpace", () => {
+  const collect = (text: string) => collectComposerInlineTokens(text);
+
+  it("gives a sent prompt's trailing skill or mention back the space that makes it a chip", () => {
+    expect(restoreTrailingTokenSpace("use $ui-taste $ui-ux-pro-max", collect)).toBe(
+      "use $ui-taste $ui-ux-pro-max ",
+    );
+    expect(restoreTrailingTokenSpace("look at @AGENTS.md", collect)).toBe("look at @AGENTS.md ");
+  });
+});

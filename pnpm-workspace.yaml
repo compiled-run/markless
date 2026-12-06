@@ -3,6 +3,7 @@ packages:
   - packages/*/fixtures/*
   - packages/headless/*
   - apps/*
+  - apps/agent-chat/vendor/t3code/packages/*
   - demos/*
   - website
   - scripts/typescript-7
