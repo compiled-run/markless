@@ -17,10 +17,16 @@ public final class MarklessNavigationController: UINavigationController {
 	/// `path`: where the app opens; the stack holds every route above it (`/`, `/orders`, `/orders/42`).
 	/// `style`: the app's `markless.native-app-style/0` index; `styleFile` reads a route's styles file it names, when a screen of the
 	/// route opens. `fonts`: the faces it names, by id.
-	public init(app: Data, style: Data? = nil, styleFile: @escaping (String) throws -> Data = MarklessRoot.noStyleFile, fonts: [String: Data] = [:],
+	public convenience init(app: Data, style: Data? = nil, styleFile: @escaping (String) throws -> Data = MarklessRoot.noStyleFile, fonts: [String: Data] = [:],
 		images: [String: NativeImageAsset] = [:], path: String? = nil, store: NativeStore = UserDefaultsStore(), device: NativeDevice? = nil
 	) throws {
-		let decoded = try NativeAppPayload.decode(app)
+		try self.init(decoded: try NativeAppPayload.decode(app), style: style, styleFile: styleFile, fonts: fonts, images: images, path: path, store: store, device: device)
+	}
+
+	/// As `init(app:)`, from an app payload already decoded.
+	init(decoded: NativeAppPayload, style: Data?, styleFile: @escaping (String) throws -> Data, fonts: [String: Data],
+		images: [String: NativeImageAsset], path: String?, store: NativeStore, device: NativeDevice?
+	) throws {
 		self.app = decoded
 		self.store = store
 		styles = try style.map { try StyleExport.openApp($0, read: styleFile) }
