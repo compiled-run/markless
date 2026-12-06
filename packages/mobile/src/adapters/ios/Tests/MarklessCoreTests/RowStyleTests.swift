@@ -61,6 +61,38 @@ private func notes() throws -> (StyleExport, NativeViewPayload) {
 	#expect(rows.map { $0.assignment == layout.start } == [false, true, false])
 }
 
+// Each row's copy takes its nodes from the row's own assignment: a row in another state wears that state's writes.
+@Test func aRowsCopyTakesItsOwnAssignmentsNodes() throws {
+	let frame = #"{"x":0,"y":0,"width":10,"height":10}"#
+	let nodes = { (red: Int) in
+		#"[{"id":"h0","parent":null,"kind":"element","native":"DragonBoxView","text":null,"frame":\#(frame),"borderWidths":null,"writes":[]},"# +
+			#"{"id":"h1","parent":"h0","kind":"element","native":"DragonBoxView","text":null,"frame":\#(frame),"borderWidths":null,"writes":[{"kind":"background-color","color":{"r":\#(red),"g":0,"b":0,"alpha":255},"key":"backgroundColor"}]},"# +
+			#"{"id":"h2","parent":"h1","kind":"element","native":"DragonBoxView","text":null,"frame":\#(frame),"borderWidths":null,"writes":[{"kind":"background-color","color":{"r":\#(red),"g":0,"b":0,"alpha":255},"key":"backgroundColor"}]}]"#
+	}
+	let export = #"{"schema":"dragon.native-style-export/1","units":"device px; frames relative to the parent box","fonts":[],"targets":{"ios":{"backend":"uikit","viewport":{"width":100,"height":100},"dpr":2,"# +
+		#""states":[{"key":"s","domain":[false,true]}],"initial":0,"next":[[[0,1]],[[0,1]]],"assignments":[{"values":{"s":false},"nodes":\#(nodes(10))},{"values":{"s":true},"nodes":\#(nodes(200))}],"# +
+		#""plan":{"version":"dragon.markless-plan/1"},"planRepeats":[{"id":"repeat:0","parent":"h0","template":["h1"]}]}}}"#
+	let style = try StyleExport.decode(Data(export.utf8))
+	let hex = { (v: Double) -> String in
+		let digits = String(v.bitPattern, radix: 16)
+		return "\"" + String(repeating: "0", count: 16 - digits.count) + digits + "\""
+	}
+	let box = "[\(hex(0)),\(hex(0)),\(hex(10)),\(hex(10))]"
+	let laidBoxes = ["h0", "h1@a", "h2@a", "h1@b", "h2@b"].map { "[\"\($0)\",\(box),null,null,null,null]" }.joined(separator: ",")
+	let answer = "[\"ok\",[\(hex(0)),\(hex(0)),\(hex(0)),\(hex(0))],[\(laidBoxes)]]"
+	let rows: (Int) throws -> [String: [LaidOutRow]] = { _ in
+		["repeat:0": [LaidOutRow(key: "a", assignment: 0, texts: [:]), LaidOutRow(key: "b", assignment: 1, texts: [:])]]
+	}
+	let laid = try style.laidOut(width: 100, height: 100, scale: 2, layout: { _, _ in answer }, rows: rows, rowsLayout: { _, _ in answer }, entries: [0])
+	let writes = { (id: String) throws -> String in "\(try #require(laid.assignments[0].nodes.first { $0.id == id }).writes)" }
+	let own = { (a: Int, id: String) throws -> String in "\(try #require(style.assignments[a].nodes.first { $0.id == id }).writes)" }
+	for id in ["h1", "h2"] {
+		#expect(try writes("\(id)@a") == own(0, id))
+		#expect(try writes("\(id)@b") == own(1, id))
+	}
+	#expect(try own(0, "h1") != own(1, "h1"))
+}
+
 // A row's text its item empties has no box, as on the web: Dragon's layout gives it none, and the row's other boxes keep theirs.
 @Test func aRowsEmptiedTextHasNoBox() throws {
 	let frame = #"{"x":0,"y":0,"width":10,"height":10}"#
