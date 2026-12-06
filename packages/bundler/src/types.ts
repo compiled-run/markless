@@ -140,6 +140,8 @@ export interface TransformTsrxModuleResult {
 	moduleImports: SemanticGraphArtifact['moduleImports'];
 	/** The resolved ids of the stylesheets the module imports for their effect, in source order. */
 	stylesheetImports: ReadonlyArray<string>;
+	/** Each import but `import type`, in source order: a stylesheet by its resolved id, any other by its specifier. */
+	importOrder?: ReadonlyArray<{ readonly stylesheet: string } | { readonly specifier: string }>;
 	artifactChildren: ReadonlyArray<ArtifactChildCandidate>;
 	propFlow?: import('./prop-flow.ts').ModulePropFlow;
 	/** Imported constants a prop reads that this compile was not given. */
@@ -299,6 +301,8 @@ export type MarklessRolldownPluginApi = {
 	directCsrOnly: () => boolean;
 	/** Per component file of a route: the child files it imports only for arms no caller on the route renders. */
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
+	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
+	styleOrder: (source: string) => Iterable<string> | undefined;
 	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,

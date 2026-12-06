@@ -9,6 +9,7 @@ type PlannedAsset = {
 		readonly files?: { readonly firstUse: readonly string[]; readonly reveal?: readonly string[] };
 	}>;
 	readonly stylesheetRoutes?: Readonly<Record<string, readonly string[]>>;
+	readonly stylesheetOrder?: Readonly<Record<string, readonly string[]>>;
 };
 
 function plannedAsset(bundle: Readonly<Record<string, unknown>>): PlannedAsset | undefined {
@@ -42,6 +43,13 @@ export function plannedRevealFiles(
 		if (!route.fallback && route.files?.reveal?.length)
 			planned.set(route.route, new Set(route.files.reveal));
 	return planned;
+}
+
+// Per route linking several planned stylesheets: those stylesheets in the order the route's imports apply them.
+export function plannedStylesheetOrder(
+	bundle: Readonly<Record<string, unknown>>,
+): Map<string, readonly string[]> {
+	return new Map(Object.entries(plannedAsset(bundle)?.stylesheetOrder ?? {}));
 }
 
 // Per emitted stylesheet the planner could attribute: the routes that render one of its style modules.

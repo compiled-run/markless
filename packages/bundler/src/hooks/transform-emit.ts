@@ -262,16 +262,25 @@ export async function emitTransformResult(
 			currentEnvironment,
 		);
 	}
+	// In the cascade order the source's imports run: each import in source order, then the module's own <style>.
+	const childClosure = (child: LinkedModuleChildResolution) => [
+		...(state.styleClosures.get(child.source) ?? []),
+	];
 	state.styleClosures.set(
 		source,
 		new Set([
+			...(transformed.importOrder ?? []).flatMap((entry) =>
+				'stylesheet' in entry
+					? [entry.stylesheet]
+					: resolvedChildren
+							.filter((child) => child.specifier === entry.specifier)
+							.flatMap(childClosure),
+			),
 			...transformed.stylesheetImports,
+			...resolvedChildren.flatMap(childClosure),
 			...transformed.virtualModules.flatMap((module) =>
 				module.type === 'style' ? [module.id] : [],
 			),
-			...resolvedChildren.flatMap((child) => [
-				...(state.styleClosures.get(child.source) ?? []),
-			]),
 		]),
 	);
 	if (currentEnvironment === 'client' && isResumeSourceRequest(id)) {
