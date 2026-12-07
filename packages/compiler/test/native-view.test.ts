@@ -4189,8 +4189,15 @@ export function App() @{
 		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 		const code = payload!.script!.source;
 		expect(code).not.toMatch(/\bclass\s+Bits/);
-		expect(code).toContain('Bits.prototype.add = function');
-		expect(code).toContain('this.bits = []');
+		expect(code).toContain(
+			'Object.defineProperty(Bits.prototype, "add", { value: function(bit) {\n  this.bits.push(bit);\n  return this;\n }, writable: true, enumerable: false, configurable: true });',
+		);
+		expect(code).toContain(
+			'Object.defineProperty(this, "bits", { value: [], writable: true, enumerable: true, configurable: true });',
+		);
+		expect(code).toContain(
+			'if (!new.target) throw new TypeError("Class constructor Bits cannot be invoked without \'new\'");',
+		);
 	});
 
 	it("lowers a class's getters and setters to definitions on its prototype and on itself", async () => {
@@ -4202,27 +4209,50 @@ export function App() @{
 		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 		const code = payload!.script!.source;
 		expect(code).not.toMatch(/\bclass\s+Bits/);
-		expect(code).toContain('Object["defineProperty"](Bits.prototype, "size", { get: function');
 		expect(code).toContain(
-			'}, enumerable: false, configurable: true });\n Object["defineProperty"](Bits, "kind", { get: function',
+			'Object.defineProperty(Bits.prototype, "size", { get: function() {\n  return this.bits.length;\n }, enumerable: false, configurable: true });\n Object.defineProperty(Bits.prototype, "size", { set: function(n) {\n  this.bits.length = n;\n }, enumerable: false, configurable: true });\n Object.defineProperty(Bits, "kind", { get: function() {',
 		);
 	});
 
-	it('refuses a getter or setter with a computed name', async () => {
-		const { diagnostics } = await nativeView(
+	it('lowers a getter with a computed name, its key evaluated once', async () => {
+		const { payload, diagnostics } = await nativeView(
 			source("class Bits {\n\tget ['size']() { return this.bits.length; }"),
 		);
-		expect(diagnostics.map((diagnostic) => diagnostic.message).join('\n')).toContain(
-			'a class getter or setter with a computed name, which Hermes cannot run',
-		);
+		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+		const code = payload!.script!.source;
+		expect(code).toContain("var __key0 = 'size';");
+		expect(code).toContain('Object.defineProperty(Bits.prototype, __key0, { get: function() {');
 	});
 
-	it('refuses a class it cannot lower, naming why', async () => {
+	it('lowers a class that extends another, constructing through the parent with new.target', async () => {
+		const { payload, diagnostics } = await nativeView(`import { state } from '@markless/core';
+class Base {}
+class Bits extends Base {
+	bits = [] as number[];
+	constructor(first: number) { super(); this.bits.push(first); }
+}
+function count(): number { return new Bits(1).bits.length; }
+export function App() @{
+	const shown = state({ n: 0 });
+	<button onClick={() => (shown.n = count())}>{shown.n}</button>
+}`);
+		expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+		const code = payload!.script!.source;
+		expect(code).not.toMatch(/\bclass\s+Bits/);
+		expect(code).toContain(
+			'__self = Reflect.construct(__base, [], new.target), Object.defineProperty(__self, "bits", { value: [], writable: true, enumerable: true, configurable: true }), __self;',
+		);
+		expect(code).toContain('__self.bits.push(first);');
+		expect(code).toContain('Object.setPrototypeOf(Bits.prototype, __base.prototype);');
+		expect(code).toContain('Object.setPrototypeOf(Bits, __base);');
+	});
+
+	it('refuses a class form it does not lower, naming why', async () => {
 		const { diagnostics } = await nativeView(
-			source('class Base {}\nclass Bits extends Base {'),
+			source('class Bits {\n\t#hidden() { return 1; }'),
 		);
 		expect(diagnostics.map((diagnostic) => diagnostic.message).join('\n')).toContain(
-			'a class that extends another, which Hermes cannot run',
+			'a private method or accessor, which the Android build cannot lower to the functions Hermes runs',
 		);
 	});
 });

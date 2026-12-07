@@ -1253,6 +1253,8 @@ export type NativeViewOptions = {
 	 * `never`: data only.
 	 */
 	readonly scriptHandlers?: 'fallback' | 'all' | 'never';
+	/** The phone this payload is for; without one it serves both, so its script is written for the engine that runs less. */
+	readonly target?: 'ios' | 'android';
 	/** The engine text the payload's script carries; conformance vectors write markers in its place. */
 	readonly scriptEngine?: NativeScriptEngine;
 	/** Keep elements' keydown handlers, which a script's `KeyboardEvent` can raise though a phone has no hardware keyboard. */
@@ -2850,7 +2852,9 @@ export function createNativeViewPayload(
 		const file = module.graph.filename;
 		if (!factsByFile.has(file)) {
 			const source = options.readSource?.(file);
-			factsByFile.set(file, source === undefined ? undefined : scriptFactsOf(source, file));
+			// JavaScriptCore runs classes as written; Hermes runs none, so a build that may reach Android lowers them.
+			const classes = options.target === 'ios' ? 'keep' : 'lower';
+			factsByFile.set(file, source === undefined ? undefined : scriptFactsOf(source, file, classes));
 		}
 		return factsByFile.get(file);
 	};
