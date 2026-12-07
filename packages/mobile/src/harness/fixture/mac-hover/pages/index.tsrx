@@ -1,4 +1,7 @@
+import { state } from '@markless/core';
+
 export default function Hover() @{
+	let clicks = state(0);
 	<main class="page">
 		<style>
 			.page {
@@ -34,6 +37,11 @@ export default function Hover() @{
 				border-radius: 12px;
 				background: rgb(255, 255, 255);
 			}
+			button.card {
+				font: inherit;
+				text-align: start;
+				color: inherit;
+			}
 			.card:hover {
 				border-color: rgb(37, 99, 235);
 				background: rgb(239, 246, 255);
@@ -46,7 +54,9 @@ export default function Hover() @{
 		</style>
 		<p class="pointer">Blue when the pointer is fine and hovers, yellow for a finger</p>
 		<ul class="cards">
-			<li class="card">First</li>
+			<li>
+				<button class="card" onClick={() => clicks++}>First, clicked {clicks} times</button>
+			</li>
 			<li class="card">Second</li>
 			<li class="card">Third</li>
 		</ul>
