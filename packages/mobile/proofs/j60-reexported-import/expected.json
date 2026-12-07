@@ -1,0 +1,16 @@
+{
+	"rung": "J60",
+	"name": "A module that exports names it imports (named, renamed, default and namespace) gives their values, as the web does",
+	"steps": [
+		{
+			"visible": ["Relayed", "Shown: none"]
+		},
+		{
+			"do": {
+				"tap": "Relay"
+			},
+			"visible": ["Shown: core marker / core marker / hello phone / core marker"],
+			"absent": ["Shown: none"]
+		}
+	]
+}
