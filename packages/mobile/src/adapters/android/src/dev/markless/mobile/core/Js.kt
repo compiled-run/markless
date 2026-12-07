@@ -200,6 +200,25 @@ object Js {
 		return if (x - f >= 0.5) f + 1 else f
 	}
 
+	/** `encodeURIComponent`: UTF-8 percent-escapes, keeping `A-Z a-z 0-9 - _ . ! ~ * ' ( )`; a lone surrogate is a URIError. */
+	fun encodeURIComponent(text: String): String {
+		val kept = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
+		val out = StringBuilder()
+		var i = 0
+		while (i < text.length) {
+			val c = text[i]
+			val point = when {
+				Character.isHighSurrogate(c) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1]) -> Character.toCodePoint(c, text[++i])
+				Character.isSurrogate(c) -> throw MarklessRuntimeError("URIError: URI malformed")
+				else -> c.code
+			}
+			i++
+			if (point < 0x80 && kept.indexOf(point.toChar()) >= 0) out.append(point.toChar())
+			else for (byte in String(Character.toChars(point)).toByteArray(Charsets.UTF_8)) out.append('%').append("%02X".format(byte.toInt() and 0xff))
+		}
+		return out.toString()
+	}
+
 	/** The builtins a payload may call; a missing argument is undefined. [now] is the device's clock, in ms since 1970 (UTC). */
 	fun call(name: String, args: List<JsValue>, now: () -> Double = { System.currentTimeMillis().toDouble() }): JsValue {
 		fun num(i: Int): Double = if (i < args.size) toNumber(args[i]) else Double.NaN
@@ -212,6 +231,7 @@ object Js {
 			"Math.abs" -> JsValue.Num(Math.abs(num(0)))
 			"Math.floor" -> JsValue.Num(Math.floor(num(0)))
 			"Math.round" -> JsValue.Num(round(num(0)))
+			"encodeURIComponent" -> JsValue.Str(encodeURIComponent(if (args.isEmpty()) "undefined" else toStr(args[0])))
 			"Math.max" -> JsValue.Num(args.map(::toNumber).fold(Double.NEGATIVE_INFINITY) { acc, x -> if (acc.isNaN() || x.isNaN()) Double.NaN else if (x > acc || (x == 0.0 && acc == 0.0 && 1 / acc < 0)) x else acc })
 			"Math.min" -> JsValue.Num(args.map(::toNumber).fold(Double.POSITIVE_INFINITY) { acc, x -> if (acc.isNaN() || x.isNaN()) Double.NaN else if (x < acc || (x == 0.0 && acc == 0.0 && 1 / x < 0)) x else acc })
 			else -> throw MarklessRuntimeError("unknown builtin \"$name\"")

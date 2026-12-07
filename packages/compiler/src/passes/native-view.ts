@@ -874,6 +874,7 @@ const BUILTINS = new Set<string>([
 	'Math.max',
 	'Math.min',
 	'Math.round',
+	'encodeURIComponent',
 ] satisfies NativeBuiltin[]);
 
 /** Methods with JavaScript meaning that return a new value; `reverse` mutates, so only a fresh array may take it. */
