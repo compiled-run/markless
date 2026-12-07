@@ -19,7 +19,8 @@ export const ENUM_REFUSAL = 'TypeScript enums cannot be stripped to JavaScript';
 export const NAMESPACE_REFUSAL = 'TypeScript namespaces cannot be stripped to JavaScript';
 export const IMPORT_EQUALS_REFUSAL = '`import = require()` cannot be stripped to JavaScript';
 export const EXPORT_EQUALS_REFUSAL = '`export =` cannot be stripped to JavaScript';
-export const PARAMETER_PROPERTY_REFUSAL = 'parameter properties cannot be stripped to JavaScript';
+export const PARAMETER_PROPERTY_REFUSAL =
+	'parameter properties of a derived class whose constructor has no `super(...)` statement of its own cannot be written';
 
 type Fields = Record<string, unknown> & { type: string; start?: number; end?: number };
 
@@ -66,6 +67,7 @@ export function eraseTypes<T extends object>(root: T): ErasedTree<T> {
 				removeStatement(fields, ctx);
 				return;
 			}
+			if (fields.type === 'ClassDeclaration' || fields.type === 'ClassExpression') writeParameterProperties(fields);
 			if (fields.type === 'TSParameterProperty') {
 				refuse(fields, PARAMETER_PROPERTY_REFUSAL);
 				ctx.replace(fields.parameter as Node);
@@ -106,6 +108,82 @@ export function eraseTypes<T extends object>(root: T): ErasedTree<T> {
 	// A root erased whole leaves the empty holder, which prints nothing.
 	const node = (holder.body.length === 1 ? holder.body[0] : holder) as T;
 	return { node, diagnostics };
+}
+
+type ParameterProperties = {
+	readonly constructor: Fields;
+	readonly body: Fields[];
+	readonly at: number;
+};
+
+function parameterProperties(classNode: Fields): ParameterProperties | 'unwritable' | null {
+	const members = ((classNode.body as Fields | undefined)?.body as Fields[] | undefined) ?? [];
+	const constructor = members.find((member) => member.type === 'MethodDefinition' && member.kind === 'constructor')
+		?.value as Fields | undefined;
+	const params = (constructor?.params as Fields[] | undefined) ?? [];
+	const body = (constructor?.body as Fields | null | undefined)?.body as Fields[] | undefined;
+	if (!constructor || !body || !params.some((param) => param.type === 'TSParameterProperty')) return null;
+	if (classNode.superClass == null) return { constructor, body, at: 0 };
+	const superCall = body.findIndex(
+		(statement) =>
+			statement.type === 'ExpressionStatement' &&
+			(statement.expression as Fields).type === 'CallExpression' &&
+			((statement.expression as Fields).callee as Fields).type === 'Super',
+	);
+	return superCall < 0 ? 'unwritable' : { constructor, body, at: superCall + 1 };
+}
+
+/** Whether a class has parameter properties with no place to write them: a derived constructor whose `super(...)` is not a statement of its own. */
+export function parameterPropertiesUnwritable(classNode: object): boolean {
+	return parameterProperties(classNode as Fields) === 'unwritable';
+}
+
+/**
+ * Writes a class's `constructor(public x)` in place as the web's TypeScript transform does: a field `x;` declared ahead
+ * of the class's own fields, `x` an ordinary parameter, and `this.x = x;` opening the constructor's body, after a
+ * derived class's `super(...)` statement.
+ */
+export function writeParameterProperties(classNode: object): void {
+	const plan = parameterProperties(classNode as Fields);
+	if (plan === null || plan === 'unwritable') return;
+	const fields: Fields[] = [];
+	const assignments: Fields[] = [];
+	plan.constructor.params = (plan.constructor.params as Fields[]).map((param) => {
+		if (param.type !== 'TSParameterProperty') return param;
+		const declared = param.parameter as Fields;
+		const name = (declared.type === 'AssignmentPattern' ? (declared.left as Fields) : declared).name as string;
+		const at = { start: param.start ?? 0, end: param.end ?? 0 };
+		fields.push({
+			type: 'PropertyDefinition',
+			...at,
+			key: { type: 'Identifier', ...at, name },
+			value: null,
+			computed: false,
+			static: false,
+			decorators: [],
+		});
+		assignments.push({
+			type: 'ExpressionStatement',
+			...at,
+			expression: {
+				type: 'AssignmentExpression',
+				...at,
+				operator: '=',
+				left: {
+					type: 'MemberExpression',
+					...at,
+					object: { type: 'ThisExpression', ...at },
+					property: { type: 'Identifier', ...at, name },
+					computed: false,
+					optional: false,
+				},
+				right: { type: 'Identifier', ...at, name },
+			},
+		});
+		return declared;
+	});
+	plan.body.splice(plan.at, 0, ...assignments);
+	((classNode as Fields).body as Fields).body = [...fields, ...(((classNode as Fields).body as Fields).body as Fields[])];
 }
 
 function refusalOf(node: Fields): string | null {
