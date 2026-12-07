@@ -30,6 +30,7 @@ export {
 export {
 	plannedLandingFiles,
 	plannedRevealFiles,
+	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
 } from './build/planned-landing.ts';
 export { warmEvaluatedImports } from './build/warm-packs.ts';

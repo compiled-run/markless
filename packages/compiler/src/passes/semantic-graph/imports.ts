@@ -44,6 +44,16 @@ export function collectImports(
 	return imports;
 }
 
+export function collectImportOrder(statements: ReadonlyArray<AnyNode>): string[] {
+	const order: string[] = [];
+	for (const statement of statements) {
+		if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') continue;
+		const source = importSource(statement);
+		if (source && !order.includes(source)) order.push(source);
+	}
+	return order;
+}
+
 export function collectModuleImports(
 	statements: ReadonlyArray<AnyNode>,
 	sources: ReadonlySet<string> = frameworkApiSources(),

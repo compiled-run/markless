@@ -73,10 +73,12 @@ export function nativePackingPlugins(
 	unreachableChildren?: UnreachableChildren,
 	// Whether a module id is a stylesheet; Vite owns that convention, so only its adapter passes it.
 	isStylesheet?: (id: string) => boolean,
+	styleOrder?: (source: string) => Iterable<string> | undefined,
 ): NativePackingPlugin[] {
 	let groups = new Map<string, string>();
 	let moduleRoutes = new Map<string, ReadonlySet<string>>();
 	let stylesheetModules = new Map<string, Set<string>>();
+	let routeStyleOrders = new Map<string, readonly string[]>();
 	let routeSets = new Map<string, ReadonlyArray<string>>();
 	let eagerLazyRoutes = new Map<string, ReadonlyArray<string>>();
 	let closures: RouteInteractionClosures[] | undefined;
@@ -100,6 +102,7 @@ export function nativePackingPlugins(
 			async buildEnd(error) {
 				groups = new Map();
 				moduleRoutes = new Map();
+				routeStyleOrders = new Map();
 				routeSets = new Map();
 				eagerLazyRoutes = new Map();
 				closures = undefined;
@@ -119,6 +122,7 @@ export function nativePackingPlugins(
 						handler?: boolean;
 						size?: number;
 						app?: boolean;
+						stylesheet?: boolean;
 						reExportsOnly?: boolean;
 					}
 				>();
@@ -128,8 +132,7 @@ export function nativePackingPlugins(
 				const entryIds = new Set<string>();
 				for (const id of entryReachableModuleIds(this)) {
 					const info = this.getModuleInfo(id);
-					if (!info || ('isExternal' in info && info.isExternal)) continue;
-					const handlerSource = sourceForSymbolVirtualImporter(id);
+					if (!info || ('isExternal' in info && info.isExternal)) continue;					const handlerSource = sourceForSymbolVirtualImporter(id);
 					const eventSource =
 						handlerSource ??
 						sourceForResumeVirtualImporter(id) ??
@@ -160,6 +163,7 @@ export function nativePackingPlugins(
 						reachedFrom: renderDataReachedFromQuery(id),
 						size: info.code?.length ?? 0,
 						app: isAppModule(id, root()),
+						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
 					});
 					if (!source) continue;
@@ -222,6 +226,8 @@ export function nativePackingPlugins(
 					eagerLazyRoutes,
 					moduleRoutes,
 					maxPackBytes: maxPackBytes(),
+					...(styleOrder ? { styleOrder: buildStyleOrder(styleOrder, modules.keys()) } : {}),
+					routeStyleOrders,
 					pagesLoadOneRoute: routeSources.size > 0,
 					closures: partitioned ? closures : [],
 					undemandedDynamicTargets: withUndemandedReExportDoors(
@@ -320,6 +326,13 @@ export function nativePackingPlugins(
 					if (routes.length === 0 || routes.some((reaching) => reaching === undefined)) continue;
 					stylesheetRoutes.set(sheet, [...new Set(routes.flatMap((reaching) => [...reaching!]))]);
 				}
+				const sheetOf = new Map<string, string>();
+				for (const [sheet, ids] of stylesheetModules) for (const id of ids) sheetOf.set(id, sheet);
+				const stylesheetOrder = new Map<string, readonly string[]>();
+				for (const [route, ids] of routeStyleOrders) {
+					const sheets = [...new Set(ids.flatMap((id) => sheetOf.get(id) ?? []))];
+					if (sheets.length > 1) stylesheetOrder.set(route, sheets);
+				}
 				const chunkOf = new Map<string, string[]>();
 				const add = (id: string, fileName: string) =>
 					chunkOf.set(id, [...(chunkOf.get(id) ?? []), fileName]);
@@ -341,6 +354,7 @@ export function nativePackingPlugins(
 						chunkOf,
 						moduleHashes,
 						stylesheetRoutes,
+						stylesheetOrder,
 					}),
 				});
 			},
@@ -349,6 +363,19 @@ export function nativePackingPlugins(
 		packTopLevelPlugin(),
 		shortExportNamesPlugin(() => facades.api.removedChunks()),
 	];
+}
+
+// A transform names its style modules by virtual id; the build graph names them with Rolldown's `\0` prefix.
+function buildStyleOrder(
+	styleOrder: (source: string) => Iterable<string> | undefined,
+	moduleIds: Iterable<string>,
+): (source: string) => Iterable<string> | undefined {
+	const built = new Map<string, string>();
+	for (const id of moduleIds) built.set(normalizeVirtualId(id), id);
+	return (source) => {
+		const ids = styleOrder(source);
+		return ids && [...ids].map((id) => built.get(normalizeVirtualId(id)) ?? id);
+	};
 }
 
 async function codeHash(code: string): Promise<string> {

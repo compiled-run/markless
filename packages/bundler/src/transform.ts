@@ -861,10 +861,15 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		),
 	];
 
-	const stylesheetImports = await resolvedStylesheetImports(
+	const resolvedStylesheets = await resolvedStylesheetImports(
 		compiled.publicRenderPlan.stylesheetImports,
 		input.resolveStylesheetImport,
 	);
+	const stylesheetImports = [...new Set(resolvedStylesheets.values())];
+	const importOrder = (compiled.semanticGraph.importOrder ?? []).map((specifier) => {
+		const stylesheet = resolvedStylesheets.get(specifier);
+		return stylesheet === undefined ? { specifier } : { stylesheet };
+	});
 	const styleImport = [...stylesheetImports, ...(styleId ? [styleId] : [])]
 		.map((id) => `import ${JSON.stringify(id)};\n`)
 		.join('');
@@ -1000,6 +1005,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
 		stylesheetImports,
+		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),
 		propFlow: modulePropFlow(compiled, moduleDiagnostics(compiled), input.source),
 		importedConstantRequests: compiled.semanticGraph.componentEdges.flatMap((edge) =>
@@ -1823,7 +1829,10 @@ function authorsPendingArm(markup: {
 async function resolvedStylesheetImports(
 	requests: ReadonlyArray<string>,
 	resolve: TransformTsrxModuleInput['resolveStylesheetImport'],
-): Promise<ReadonlyArray<string>> {
-	const ids = await Promise.all(requests.map(async (request) => (await resolve?.(request)) ?? request));
-	return [...new Set(ids)];
+): Promise<ReadonlyMap<string, string>> {
+	return new Map(
+		await Promise.all(
+			requests.map(async (request) => [request, (await resolve?.(request)) ?? request] as const),
+		),
+	);
 }

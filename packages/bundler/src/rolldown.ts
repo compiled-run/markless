@@ -223,6 +223,7 @@ export function createMarklessRolldownPlugin(input: {
 			directCsrOnly,
 			joinedRepeatKeys,
 			unreachableChildren,
+			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
 				source: string,
 				instances: ReadonlyArray<LiteralComponentInstance>,
