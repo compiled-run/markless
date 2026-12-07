@@ -53,6 +53,8 @@ export type NativeBuiltin =
 	| 'Math.max'
 	| 'Math.min'
 	| 'Math.round'
+	/** UTF-8 percent-escapes of `String(value)`, keeping `A-Z a-z 0-9 - _ . ! ~ * ' ( )`; a lone surrogate is a `URIError`. */
+	| 'encodeURIComponent'
 	/** The clock when the expression is evaluated, in milliseconds since 1970 (UTC): `Date.now()`, `new Date().getTime()`. */
 	| 'Date.now'
 	/** `new Date(ms).toISOString()`: UTC, `YYYY-MM-DDTHH:mm:ss.sssZ` (six-digit signed years outside 0 to 9999). */

@@ -412,6 +412,7 @@ const BUILTINS: { readonly [name in NativeBuiltin]: (...args: Value[]) => Value 
 	'Math.max': (...values) => Math.max(...(values as number[])),
 	'Math.min': (...values) => Math.min(...(values as number[])),
 	'Math.round': (value) => Math.round(value as number),
+	encodeURIComponent: (value) => encodeURIComponent(value as string),
 	// Answered from the scope's clock below; listed so every builtin has an entry.
 	'Date.now': () => Date.now(),
 	'Date.toISOString': (time) => new Date(time as number).toISOString(),
