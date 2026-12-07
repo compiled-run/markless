@@ -229,6 +229,7 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 		for context in options.urlContexts where context.url.host == "device" { ProofDevice.shared.open(context.url) }
 		#if targetEnvironment(macCatalyst)
 		WindowShots.start(window)
+		ResizeSweep.start(window)
 		#endif
 		// The labels cover the app's own controls, so only a build whose flow reads them shows them (`markless/test-labels`).
 		guard FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: "markless/test-labels").path) else { return }
@@ -328,6 +329,70 @@ enum WindowShots {
 		let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
 		try? image.pngData()?.write(to: URL(fileURLWithPath: path))
 		NSLog("markless-shot: %@ window %@ at %@x", path, NSCoder.string(for: window.bounds.size), "\(window.screen.scale)")
+	}
+}
+/// `-markless-sweep <out.jsonl> -markless-sweep-from <w>x<h>,... [-markless-sweep-px <n>] [-markless-sweep-runs <n>]`: a Mac build
+/// steps its window one point wider per layout from each size, n points up then down, and writes one line per layout: the
+/// host's split, and the time until the run loop idles after it (the turn's Core Animation commit included), then quits.
+@MainActor
+enum ResizeSweep {
+	static func start(_ window: UIWindow) {
+		let arguments = ProcessInfo.processInfo.arguments
+		let value = { (name: String) in arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+		guard let out = value("-markless-sweep") else { return }
+		let froms = (value("-markless-sweep-from") ?? "").split(separator: ",").map { $0.split(separator: "x").compactMap { Double($0) } }.filter { $0.count == 2 }
+		let px = Int(value("-markless-sweep-px") ?? "") ?? 60
+		let runs = Int(value("-markless-sweep-runs") ?? "") ?? 3
+		var lines: [String] = []
+		var pending: (MarklessViewController.LayoutTiming, CFAbsoluteTime)?
+		let idle = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, Int.max) { _, _ in
+			MainActor.assumeIsolated {
+				guard let (t, at) = pending else { return }
+				pending = nil
+				let laid = t.prepare + t.dragon + t.resolve + t.views
+				let total = laid + (CFAbsoluteTimeGetCurrent() - at) * 1000
+				lines.append(String(format: "{\"width\":%.0f,\"height\":%.0f,\"entries\":%d,\"prepare\":%.3f,\"dragon\":%.3f,\"resolve\":%.3f,\"views\":%.3f,\"layout\":%.3f,\"untilIdle\":%.3f}",
+					t.width, t.height, t.entries, t.prepare, t.dragon, t.resolve, t.views, laid, total))
+			}
+		}
+		CFRunLoopAddObserver(CFRunLoopGetMain(), idle, .commonModes)
+		Task {
+			try? await Task.sleep(for: .seconds(2))
+			guard let page = (window.rootViewController as? UINavigationController)?.topViewController as? MarklessViewController else { exit(3) }
+			var laid: CheckedContinuation<Void, Never>?
+			var token = 0
+			page.onLayout = { t in
+				pending = (t, CFAbsoluteTimeGetCurrent())
+				laid?.resume()
+				laid = nil
+			}
+			let frame = { (w: Double, h: Double) in
+				window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: 40, y: 40, width: w, height: h)))
+			}
+			for from in froms {
+				frame(from[0], from[1])
+				try? await Task.sleep(for: .seconds(2))
+				for _ in 0..<runs {
+					for step in Array(1...px) + Array((0..<px).reversed()) {
+						token += 1
+						let mine = token
+						await withCheckedContinuation { c in
+							laid = c
+							frame(from[0] + Double(step), from[1])
+							Task {
+								try? await Task.sleep(for: .seconds(1))
+								guard token == mine else { return }
+								laid?.resume()
+								laid = nil
+							}
+						}
+						try? await Task.sleep(for: .milliseconds(16))
+					}
+				}
+			}
+			try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
+			exit(0)
+		}
 	}
 }
 #endif

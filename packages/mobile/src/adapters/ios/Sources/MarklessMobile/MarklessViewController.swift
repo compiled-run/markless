@@ -41,6 +41,12 @@ public final class MarklessViewController: UIViewController {
 	private var mountTexts: [(node: String, text: String)] = []
 	/// How long the last layout at the screen's size took, in milliseconds (Dragon's layout of every assignment and the views' move).
 	private var layoutMilliseconds: Double?
+	/// One layout at the window's size, in milliseconds: choosing what to lay out, Dragon's plan layout, the resolve, and the views' move.
+	public struct LayoutTiming: Sendable {
+		public let width: Double, height: Double, entries: Int, prepare: Double, dragon: Double, resolve: Double, views: Double
+	}
+	/// Called after each layout at the window's size (a resize sweep measures with it).
+	public var onLayout: ((LayoutTiming) -> Void)?
 	private let fonts: [String: Data]
 	private let images: [String: NativeImageAsset]
 	private let store: NativeStore
@@ -610,13 +616,16 @@ public final class MarklessViewController: UIViewController {
 			let relaid: StyleExport
 			// The layout holds the texts the page shows now, unless it kept the build's boxes.
 			var laidTexts = try runtime.texts()
+			let prepared = CFAbsoluteTimeGetCurrent()
 			do { relaid = try lay(texts) } catch where unshaped && !texts.isEmpty {
 				relaid = try lay([:])
 				laidTexts = mountTexts
 			}
+			let dragonDone = CFAbsoluteTimeGetCurrent()
 			let now = try relaid.resolve(
 				for: payload, initialTexts: laidTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
 				dark: traitCollection.userInterfaceStyle == .dark)
+			let resolved = CFAbsoluteTimeGetCurrent()
 			// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
 			laidEntries.formUnion(entries.union(relaid.laidAlike))
 			laidExport = relaid
@@ -628,7 +637,11 @@ public final class MarklessViewController: UIViewController {
 			try anchorScroll(followers, in: tree)
 			layout = now
 			applyBand()
-			layoutMilliseconds = (CFAbsoluteTimeGetCurrent() - started) * 1000
+			let done = CFAbsoluteTimeGetCurrent()
+			layoutMilliseconds = (done - started) * 1000
+			onLayout?(LayoutTiming(
+				width: Double(size.width), height: Double(size.height), entries: entries.count, prepare: (prepared - started) * 1000, dragon: (dragonDone - prepared) * 1000,
+				resolve: (resolved - dragonDone) * 1000, views: (done - resolved) * 1000))
 		} catch {
 			hostFailed("\(error)")
 		}
