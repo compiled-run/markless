@@ -1,0 +1,17 @@
+{
+	"rung": "J68",
+	"name": "fetch sends a body of UTF-8 bytes as its text, a response gives arrayBuffer(), and its headers can be iterated, as on the web",
+	"server": "echo",
+	"steps": [
+		{
+			"visible": ["Bytes", "Status: idle"]
+		},
+		{
+			"do": {
+				"tap": "Send"
+			},
+			"visible": ["Status: 200 POST /j68/echo text/plain hello bytes | text/plain; charset=utf-8"],
+			"absent": ["Status: idle"]
+		}
+	]
+}
