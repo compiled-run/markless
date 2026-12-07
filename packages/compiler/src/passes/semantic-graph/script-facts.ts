@@ -1,5 +1,6 @@
 import { BindingFlags } from 'yuku';
 import { printJavaScript } from '../emit-codegen.ts';
+import { parameterPropertiesUnwritable, writeParameterProperties } from '../type-erase.ts';
 import { argumentsUseOf, testProvesGlobalPresent, type ArgumentsUse } from '../../js-ast.ts';
 import { classLoweringStop, lowerClass } from './class-lowering.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
@@ -166,8 +167,10 @@ function cloneWith(
 		classes === 'lower' &&
 		(copy.type === 'ClassDeclaration' || copy.type === 'ClassExpression') &&
 		classLoweringStop(copy as never) === null
-	)
+	) {
+		writeParameterProperties(copy);
 		return lowerClass(copy as never);
+	}
 	// Hermes runs async functions but not async arrows: one becomes an async function bound to the `this` around it.
 	if (copy.type === 'ArrowFunctionExpression' && copy.async === true) {
 		const body = copy.body as AnyNode;
@@ -542,6 +545,11 @@ function unsupportedIn(
 				span: spanOf(node as never, filename),
 			});
 	}
+	if ((node.type === 'ClassDeclaration' || node.type === 'ClassExpression') && parameterPropertiesUnwritable(node))
+		into.push({
+			construct: 'a parameter property in a derived class whose constructor calls `super(...)` inside another statement',
+			span: spanOf(node as never, filename),
+		});
 	if (node.type === 'TSEnumDeclaration' || node.type === 'TSModuleDeclaration')
 		into.push({
 			construct: node.type === 'TSEnumDeclaration' ? 'an `enum`' : 'a `namespace`',

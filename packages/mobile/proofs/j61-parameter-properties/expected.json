@@ -1,0 +1,19 @@
+{
+	"rung": "J61",
+	"name": "TypeScript parameter properties set their fields as the web does: declared before the class's own fields, assigned after a derived class's super()",
+	"steps": [
+		{
+			"visible": ["Parameter properties", "Cat: none", "Dog: none"]
+		},
+		{
+			"do": {
+				"tap": "Make animals"
+			},
+			"visible": [
+				"Cat: mew mewmew undefined! sound+volume+legs+early",
+				"Dog: REX woof woof undefined tail sound+volume+legs+early+name+tail"
+			],
+			"absent": ["Cat: none", "Dog: none"]
+		}
+	]
+}
