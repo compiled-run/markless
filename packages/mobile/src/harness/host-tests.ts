@@ -1,6 +1,6 @@
 // The hosts' own tests, run before any rung (the harness pre-flight) and by CI (`cli.ts host-tests`): the iOS package's
 // tests, its UIKit ones included, on the simulator the rungs use; the Kotlin host's JVM conformance test.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { dragonDir } from '../style-export.ts';
 import { exec } from './exec.ts';
@@ -131,15 +131,16 @@ export function androidHostTests(androidSources: string): Promise<HostTestOutcom
 		script,
 	];
 	return remembered('android', contentKey(hostDir, sources), async () => {
+		// One build folder per run: two chunks on one machine (the PC agent's emulators) run these at once, and a shared
+		// folder let one run's kotlinc rewrite the jar the other's java was still loading classes from.
+		mkdirSync(join(cacheRoot(), 'host-tests'), { recursive: true });
+		const out = mkdtempSync(join(cacheRoot(), 'host-tests', 'android-out-'));
 		const result = await exec(script, [], {
 			cwd: hostDir,
-			env: {
-				...process.env,
-				MARKLESS_ANDROID_OUT: join(cacheRoot(), 'host-tests', 'android'),
-			},
+			env: { ...process.env, MARKLESS_ANDROID_OUT: out },
 			allowFailure: true,
 			timeoutMs: 1_800_000,
-		});
+		}).finally(() => rmSync(out, { recursive: true, force: true }));
 		const output = `${result.stdout}\n${result.stderr}`;
 		return {
 			platform: 'android',
