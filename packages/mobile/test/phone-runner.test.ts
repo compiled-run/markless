@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadProjectGraph, type ProjectGraph } from '../../analyzer/test-support/project-graph.ts';
 import { allRungFolders } from '../proofs/ladder.ts';
 import { affectedRungs } from '../src/runner/affected.ts';
-import { repoRoot } from '../src/runner/bundle.ts';
+import { repoRoot, rungDir } from '../src/runner/bundle.ts';
 import { parsePhone, transitionPhone, type PhoneState } from '../src/runner/pool.ts';
 import {
 	checkoutFacts,
@@ -625,5 +625,18 @@ describe('a pass an earlier job already ran', () => {
 			else process.env.MARKLESS_PHONES_HOME = before;
 			rmSync(home, { recursive: true, force: true });
 		}
+	});
+});
+
+describe('a rung named on the command line or by a failed job', () => {
+	const mobile = join(repoRoot, 'packages', 'mobile');
+
+	it('is a proof folder, or one of the yardstick apps', () => {
+		expect(rungDir('03-counter')).toBe(join(mobile, 'proofs', '03-counter'));
+		expect(rungDir('checkin')).toBe(join(mobile, 'apps', 'checkin'));
+	});
+
+	it('names both folders it looked in when it is neither', () => {
+		expect(() => rungDir('no-such-rung')).toThrow(/no-such-rung is not a rung folder.*proofs.*apps/);
 	});
 });
