@@ -1158,13 +1158,12 @@ public struct StyleExport: Sendable {
 					throw reader.fail("the states' offsets do not split their file")
 				}
 				interaction = try levelReaders.map { level in
-					let l = try level.object(required: ["tables", "addresses", "states", "matches"], optional: ["rows", "planAssignments"])
+					let l = try level.object(required: ["tables", "addresses", "states"], optional: ["rows", "planAssignments", "matches"])
 					let addresses = try l["addresses"].array().map { try $0.string() }
 					var rows: [String: String] = [:]
 					if l.has("rows") { let r = try l["rows"]; for key in try r.keys() { rows[key] = try r.field(key).string() } }
 					let states = offsets == nil ? try l["states"].array() : []
 					let count = offsets == nil ? states.count : Int(try l["states"].number())
-					guard try l["matches"].array().count == count else { throw level.fail("each state needs its matches") }
 					var entries: [Int] = []
 					if let offsets {
 						for _ in 0..<count {
