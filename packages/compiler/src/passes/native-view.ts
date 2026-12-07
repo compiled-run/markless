@@ -42,6 +42,7 @@ import {
 	NATIVE_SCRIPT_POINTER_ENGINE_FIELDS,
 	NATIVE_SCRIPT_CONTEXTMENU_FIELDS,
 	NATIVE_SCRIPT_POINTER_FIELDS,
+	NATIVE_SCRIPT_ATTACHED_ELEMENT,
 	NATIVE_SCRIPT_SUBMITTED_FORM,
 	NATIVE_SCRIPT_GLOBAL_OBJECTS,
 	NATIVE_ELEMENT_INTERFACES,
@@ -5690,6 +5691,8 @@ export function createNativeViewPayload(
 	const loweredEvents = new Set<string>();
 	const loweredBehaviors = new Set<number>();
 	/** An element's `attach` behavior as the handlers a phone runs: its own run when the element shows, and the cleanup it returns when the element leaves. */
+	/** The cleanup events of `attach` behaviors with no cleanup written inline: only a script's run can return one. */
+	const cleanupsUnwritten = new Set<string>();
 	const attachEvents = (behavior: SemanticBehavior, id: string): SemanticEvent[] => {
 		const what = `the attach behavior \`${behavior.source}\``;
 		if (!behavior.functionSpan || !behavior.statements) {
@@ -5706,6 +5709,7 @@ export function createNativeViewPayload(
 			handlerSpan: behavior.functionSpan,
 			...(behavior.catchResets ? { handlerCatchResets: behavior.catchResets } : {}),
 		};
+		if (!behavior.cleanupStatements) cleanupsUnwritten.add(`${id}/cleanup`);
 		return [
 			{
 				...shared,
@@ -5714,17 +5718,15 @@ export function createNativeViewPayload(
 				handlerParameters: behavior.functionParameters ?? [],
 				handlerStatements: behavior.statements,
 			},
-			...(behavior.cleanupStatements
-				? [
-						{
-							...shared,
-							id: `${id}/cleanup`,
-							eventName: DETACH_EVENT,
-							handlerParameters: [],
-							handlerStatements: behavior.cleanupStatements,
-						},
-					]
-				: []),
+			// A script `attach` may return a cleanup data cannot see, so the cleanup event is always made; it is dropped again
+			// when `attach` ran as data and returned none.
+			{
+				...shared,
+				id: `${id}/cleanup`,
+				eventName: DETACH_EVENT,
+				handlerParameters: [],
+				handlerStatements: behavior.cleanupStatements ?? [],
+			},
 		];
 	};
 	const lowerChunk = (
@@ -7475,9 +7477,8 @@ export function createNativeViewPayload(
 		handler: string,
 		pressed?: NonNullable<Scope['pressed']>,
 	): NativeOp[] {
-		// A phone's script carries no behaviors, so one runs as data or is refused by name.
 		if (event.eventName === ATTACH_EVENT || event.eventName === DETACH_EVENT)
-			return dataHandlerOps(event, scope, handler, pressed);
+			return behaviorOps(event, scope, handler, pressed);
 		if (scriptMode === 'never' || !event.handlerSpan || !scriptFacts(scope.module))
 			return dataHandlerOps(event, scope, handler, pressed);
 		// A submit or change handler stays data where it can, with the app helpers it calls running as JavaScript.
@@ -7566,6 +7567,56 @@ export function createNativeViewPayload(
 		const again = scriptOp(event, scope, form);
 		// A refused script still cancels its submit, so the form is not refused a second time for that.
 		return again ? ran(again) : form === undefined ? [] : [PREVENT];
+	}
+	/** Each `attach` behavior that runs as the page's script, by its event id: its cleanup runs there too. */
+	const scriptedAttach = new Map<string, Extract<NativeOp, { op: 'script' }>>();
+	/** The cleanup handlers of `attach` behaviors that ran as data and returned no cleanup: they are dropped. */
+	const unwrittenCleanups = new Set<string>();
+	/**
+	 * An `attach` behavior's ops, or its cleanup's. `attach` stays data where it lowers, else runs as the page's script with
+	 * its element as the argument, as the web calls it; its cleanup then runs the function that run returned, from the
+	 * script, in the event that removes the element.
+	 */
+	function behaviorOps(
+		event: SemanticEvent,
+		scope: Scope,
+		handler: string,
+		pressed?: NonNullable<Scope['pressed']>,
+	): NativeOp[] {
+		if (event.eventName === DETACH_EVENT) {
+			const attached = scriptedAttach.get(event.id.slice(0, -'/cleanup'.length));
+			if (attached) return [{ ...attached, type: DETACH_EVENT }];
+			if (cleanupsUnwritten.has(event.id)) {
+				unwrittenCleanups.add(handler);
+				return [];
+			}
+			return dataHandlerOps(event, scope, handler, pressed);
+		}
+		if (scriptMode === 'never' || !event.handlerSpan || !scriptFacts(scope.module) || !pressed)
+			return dataHandlerOps(event, scope, handler, pressed);
+		const data = attempt(() => dataHandlerOps(event, scope, handler, pressed));
+		if (!data.failed) return data.value;
+		data.rollBack();
+		const element = { [NATIVE_SCRIPT_ATTACHED_ELEMENT]: { elements: { literal: pressed.currentTarget } } };
+		const scripted = attempt(() => scriptOp(event, scope));
+		if (scripted.value && !scripted.failed && scripted.value.op === 'script') {
+			// A dispatch entry names no list row, so the cleanups of a row's elements would share one key.
+			if (nodeById().get(pressed.currentTarget)?.row !== undefined) {
+				scripted.rollBack();
+				refuse(
+					`the attach behavior needs JavaScript, which a phone runs for an attach only outside a list row so far`,
+					event.handlerSpan,
+				);
+				return [];
+			}
+			const op = { ...scripted.value, bindings: { ...scripted.value.bindings, ...element } };
+			scriptedAttach.set(event.id, op);
+			return [op];
+		}
+		scripted.rollBack();
+		// When the script cannot run it either, what stops the script names what a phone lacks: those refusals stay.
+		scriptOp(event, scope);
+		return [];
 	}
 	/** While a handler is lowered as data with its helpers allowed to run as JavaScript. */
 	let scriptCalls = false;
@@ -7821,7 +7872,8 @@ export function createNativeViewPayload(
 				? [...NATIVE_SCRIPT_EVENT_MEMBERS, ...NATIVE_SCRIPT_DISMISS_EVENT_MEMBERS]
 				: NATIVE_SCRIPT_EVENT_MEMBERS;
 		const press = semantic === 'contextmenu';
-		for (const read of fact.event ?? []) {
+		// An `attach` behavior's parameter is its element, which the script holds as a proxy, not an event.
+		for (const read of event.eventName === ATTACH_EVENT ? [] : (fact.event ?? [])) {
 			if (semantic === 'pointerdown' && read.path[0] === 'preventDefault')
 				pointerdownPrevented = true;
 			if (
@@ -9797,6 +9849,10 @@ export function createNativeViewPayload(
 			}
 		}
 	}
+	// An `attach` that ran as data with no cleanup has none to run: its cleanup event goes, as it never was.
+	const kept = <T,>(list: T[], keep: (item: T) => boolean) => list.splice(0, list.length, ...list.filter(keep));
+	kept(events, (event) => !unwrittenCleanups.has(event.handler));
+	kept(handlers, (handler) => !unwrittenCleanups.has(handler.id));
 	const script = buildScript();
 	const readers = nativeReaders({ nodes, slots, styleCases, ...(title ? { title } : {}) });
 	return done({
