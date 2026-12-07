@@ -3657,7 +3657,7 @@ export function createNativeViewPayload(
 			checkNavigates(statement.navigates, at);
 			checkDevices(statement.devices);
 			for (const name of statement.uses) local(entry, name);
-			for (const use of statement.imports) imported(entry, use.slot, use.name);
+			for (const use of statement.imports) imported(entry, use.slot, use.name, use.members);
 		};
 		const local = (entry: Included, name: string): void =>
 			factsOf(entry.module)!.statements.forEach((statement, index) => {
