@@ -69,6 +69,64 @@ export function isGlobalPresenceTest(module: AnalyzedModule, test: Node, name: s
 	return reference !== null && reference.binding === null;
 }
 
+/** Whether the read `node` is the global `name`, bare or off the global object (`globalThis.name`), not a local. */
+function readsGlobal(module: AnalyzedModule, node: TestNode, name: string): boolean {
+	if (node.type === 'Identifier')
+		return node.name === name && module.referenceOf(node as never)?.binding === null;
+	if (node.type !== 'MemberExpression' || node.computed) return false;
+	const object = node.object as TestNode;
+	return (
+		(node.property as TestNode).name === name &&
+		object.type === 'Identifier' &&
+		GLOBAL_OBJECT_NAMES.has(String(object.name)) &&
+		module.referenceOf(object as never)?.binding === null
+	);
+}
+
+/**
+ * `typeof name === 'undefined'` gives true, `typeof name !== 'undefined'` false (either side, strict or loose, `name`
+ * bare or off the global object); null for any other test.
+ */
+function typeofAbsentTest(module: AnalyzedModule, test: Node, name: string): boolean | null {
+	const node = test as TestNode;
+	if (node.type !== 'BinaryExpression') return null;
+	const equal = node.operator === '===' || node.operator === '==';
+	if (!equal && node.operator !== '!==' && node.operator !== '!=') return null;
+	const isTypeof = (side: TestNode) =>
+		side.type === 'UnaryExpression' &&
+		side.operator === 'typeof' &&
+		readsGlobal(module, side.argument as TestNode, name);
+	const isUndefined = (side: TestNode) => side.type === 'Literal' && side.value === 'undefined';
+	const left = node.left as TestNode;
+	const right = node.right as TestNode;
+	return (isTypeof(left) && isUndefined(right)) || (isTypeof(right) && isUndefined(left))
+		? equal
+		: null;
+}
+
+function proves(
+	test: Node,
+	outcome: boolean,
+	leaf: (test: Node, outcome: boolean) => boolean,
+): boolean {
+	const node = test as TestNode;
+	if (node.type === 'ParenthesizedExpression') return proves(node.expression as Node, outcome, leaf);
+	if (node.type === 'UnaryExpression' && node.operator === '!')
+		return proves(node.argument as Node, !outcome, leaf);
+	if (node.type === 'LogicalExpression') {
+		const left = node.left as Node;
+		const right = node.right as Node;
+		if (node.operator === '&&')
+			return outcome && (proves(left, true, leaf) || proves(right, true, leaf));
+		if (node.operator === '||')
+			return outcome
+				? proves(left, true, leaf) && proves(right, true, leaf)
+				: proves(left, false, leaf) || proves(right, false, leaf);
+		return false;
+	}
+	return leaf(test, outcome);
+}
+
 /** Whether `test` coming out `outcome` proves the global object holds `name`, through `!`, `&&`, `||` and parentheses. */
 export function testProvesGlobalPresent(
 	module: AnalyzedModule,
@@ -76,29 +134,21 @@ export function testProvesGlobalPresent(
 	name: string,
 	outcome: boolean,
 ): boolean {
-	const node = test as TestNode;
-	if (node.type === 'ParenthesizedExpression')
-		return testProvesGlobalPresent(module, node.expression as Node, name, outcome);
-	if (node.type === 'UnaryExpression')
-		return node.operator === '!' && testProvesGlobalPresent(module, node.argument as Node, name, !outcome);
-	if (node.type === 'LogicalExpression') {
-		const left = node.left as Node;
-		const right = node.right as Node;
-		if (node.operator === '&&')
-			return (
-				outcome &&
-				(testProvesGlobalPresent(module, left, name, true) ||
-					testProvesGlobalPresent(module, right, name, true))
-			);
-		if (node.operator === '||')
-			return outcome
-				? testProvesGlobalPresent(module, left, name, true) &&
-						testProvesGlobalPresent(module, right, name, true)
-				: testProvesGlobalPresent(module, left, name, false) ||
-						testProvesGlobalPresent(module, right, name, false);
-		return false;
-	}
-	return outcome && isGlobalPresenceTest(module, test, name);
+	return proves(test, outcome, (leaf, held) => held && isGlobalPresenceTest(module, leaf, name));
+}
+
+/** As `testProvesGlobalPresent`, also counting `typeof name` (or `typeof globalThis.name`) against 'undefined'. */
+export function testProvesGlobalDefined(
+	module: AnalyzedModule,
+	test: Node,
+	name: string,
+	outcome: boolean,
+): boolean {
+	return proves(test, outcome, (leaf, held) => {
+		if (held && isGlobalPresenceTest(module, leaf, name)) return true;
+		const absent = typeofAbsentTest(module, leaf, name);
+		return absent !== null && absent !== held;
+	});
 }
 
 /** The references that bind to no declaration in the module and are not a function's own `arguments`. */
