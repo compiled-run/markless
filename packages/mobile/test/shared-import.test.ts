@@ -126,17 +126,17 @@ export default function Home() @{
 	).toEqual([]);
 	const homePage = payload!.routes[0]!.page;
 	const [op] = homePage.handlers[0]!.ops;
+	const count = 'app/shared:src/lib/labelled.tsrx#labelled/state:box.count';
+	const text = 'app/shared:src/lib/labelled.tsrx#labelled/state:box.text';
+	// The handler's script holds the page's store: its cells, and its method run over the same cells.
 	expect(op).toMatchObject({
 		op: 'script',
 		bindings: {
-			__m: {
-				bindings: {
-					box: {
-						fields: {
-							count: 'app/shared:src/lib/labelled.tsrx#labelled/state:box.count',
-							text: 'app/shared:src/lib/labelled.tsrx#labelled/state:box.text',
-						},
-					},
+			tally: {
+				object: {
+					count: { cell: count },
+					text: { cell: text },
+					bump: { method: expect.any(String), bindings: { box: { fields: { count, text } } } },
 				},
 			},
 		},
@@ -195,4 +195,93 @@ export default function Home() @{
 		'app/shared:src/lib/counter.tsrx#counter/state:box.count',
 		'app/shared:src/lib/counter.tsrx#counter/state:box.phase',
 	]);
+});
+
+// A handler that runs whole as script binds the page's store instance, never re-runs its factory: the store's cells are
+// the app-wide cells the page renders, and its methods run as script over those same cells.
+it('runs a handler as script on a shared() store from another module, its methods handing callbacks to a library', async () => {
+	const files: Record<string, string> = {
+		'src/lib/feed.ts': `export function watch(onView: (view: { ticks: number }) => void): void {
+	let ticks = 0;
+	const next = () => {
+		ticks += 1;
+		onView({ ticks });
+		if (ticks < 3) setTimeout(next, 100);
+	};
+	setTimeout(next, 100);
+}
+export async function ask(text: string): Promise<{ ok: boolean }> {
+	await Promise.resolve();
+	return { ok: text !== '' };
+}`,
+		'src/lib/store.tsrx': `import { shared, state } from '@markless/core';
+import { ask, watch } from './feed.ts';
+export const feed = shared(() => {
+	const box = state({ phase: 'idle' as 'idle' | 'live', ticks: 0, ok: false });
+	return {
+		...box,
+		connect() {
+			if (box.phase !== 'idle') return;
+			box.phase = 'live';
+			watch((view) => {
+				box.ticks = view.ticks;
+			});
+		},
+		async send(text: string) {
+			const result = await ask(text);
+			box.ok = result.ok;
+		},
+	};
+});`,
+	};
+	const read = (specifier: string, importer: string) => {
+		const filename = new URL(specifier, `file:///${importer}`).pathname.slice(1);
+		const source = files[filename];
+		return source === undefined ? undefined : { filename, source };
+	};
+	const home = page(
+		'index',
+		`import { feed as appFeed } from '../lib/store.tsrx';
+export default function Home() @{
+	const app = appFeed();
+	<main>
+		<p>{app.phase} {app.ticks}</p>
+		<button
+			type="button"
+			onClick={async () => {
+				await app.send('hello');
+				if (app.ok) app.connect();
+			}}
+		>Send</button>
+	</main>
+}`,
+	);
+	const { payload, diagnostics } = await compileNativeApp({ pages: [home], readModule: read });
+	expect(
+		diagnostics
+			.filter((diagnostic) => diagnostic.severity === 'error')
+			.map((diagnostic) => diagnostic.message),
+	).toEqual([]);
+	const homePage = payload!.routes[0]!.page;
+	const cell = (field: string) => `app/shared:src/lib/store.tsrx#feed/state:box.${field}`;
+	expect(homePage.cells.map((entry) => entry.id)).toEqual([
+		cell('phase'),
+		cell('ticks'),
+		cell('ok'),
+	]);
+	const [op, ...rest] = homePage.handlers[0]!.ops;
+	expect(rest).toEqual([]);
+	expect(op).toMatchObject({ op: 'script' });
+	const app = (op as { bindings: Record<string, { object?: Record<string, unknown> }> }).bindings
+		.app!.object!;
+	expect(app.phase).toEqual({ cell: cell('phase') });
+	expect(app.ticks).toEqual({ cell: cell('ticks') });
+	expect(app.ok).toEqual({ cell: cell('ok') });
+	for (const method of ['connect', 'send'])
+		expect(app[method]).toMatchObject({
+			method: expect.any(String),
+			bindings: {
+				box: { fields: { phase: cell('phase'), ticks: cell('ticks'), ok: cell('ok') } },
+			},
+		});
 });
