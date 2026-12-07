@@ -198,38 +198,41 @@ private struct JSONParser {
 			index += 1
 			return text
 		}
-		var scalars = String.UnicodeScalarView()
+		// A string with escapes is built as UTF-8 bytes and made a String once: a payload's script source is one, tens of KB long.
+		var utf8: [UInt8] = []
 		var runStart = index
-		func flush(_ parser: JSONParser, _ scalars: inout String.UnicodeScalarView, _ runStart: Int) throws {
-			guard let run = String(validating: parser.bytes[runStart..<parser.index], as: UTF8.self) else {
-				throw parser.failure("invalid UTF-8")
-			}
-			scalars.append(contentsOf: run.unicodeScalars)
-		}
+		var runASCII = true
 		while true {
 			guard index < bytes.count else { throw failure("unterminated string") }
 			let byte = bytes[index]
+			if byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "\\") {
+				// Each run is checked where it ends, as before, so a bad byte fails at the same offset.
+				if !runASCII, String(validating: bytes[runStart..<index], as: UTF8.self) == nil { throw failure("invalid UTF-8") }
+				utf8.append(contentsOf: bytes[runStart..<index])
+			}
 			if byte == UInt8(ascii: "\"") {
-				try flush(self, &scalars, runStart)
 				index += 1
-				return String(scalars)
+				return String(decoding: utf8, as: UTF8.self)
 			}
 			if byte < 0x20 { throw failure("control character in string") }
-			if byte != UInt8(ascii: "\\") { index += 1; continue }
-			try flush(self, &scalars, runStart)
+			if byte != UInt8(ascii: "\\") {
+				if byte >= 0x80 { runASCII = false }
+				index += 1
+				continue
+			}
 			index += 1
 			guard index < bytes.count else { throw failure("unterminated escape") }
 			let escape = bytes[index]
 			index += 1
 			switch escape {
-			case UInt8(ascii: "\""): scalars.append("\"")
-			case UInt8(ascii: "\\"): scalars.append("\\")
-			case UInt8(ascii: "/"): scalars.append("/")
-			case UInt8(ascii: "b"): scalars.append("\u{08}")
-			case UInt8(ascii: "f"): scalars.append("\u{0C}")
-			case UInt8(ascii: "n"): scalars.append("\n")
-			case UInt8(ascii: "r"): scalars.append("\r")
-			case UInt8(ascii: "t"): scalars.append("\t")
+			case UInt8(ascii: "\""): utf8.append(UInt8(ascii: "\""))
+			case UInt8(ascii: "\\"): utf8.append(UInt8(ascii: "\\"))
+			case UInt8(ascii: "/"): utf8.append(UInt8(ascii: "/"))
+			case UInt8(ascii: "b"): utf8.append(0x08)
+			case UInt8(ascii: "f"): utf8.append(0x0C)
+			case UInt8(ascii: "n"): utf8.append(0x0A)
+			case UInt8(ascii: "r"): utf8.append(0x0D)
+			case UInt8(ascii: "t"): utf8.append(0x09)
 			case UInt8(ascii: "u"):
 				var code = try hex4()
 				if (0xD800...0xDBFF).contains(code) {
@@ -243,10 +246,11 @@ private struct JSONParser {
 					throw failure("lone surrogate")
 				}
 				guard let scalar = Unicode.Scalar(code) else { throw failure("bad \\u escape") }
-				scalars.append(scalar)
+				UTF8.encode(scalar) { utf8.append($0) }
 			default: throw failure("bad escape")
 			}
 			runStart = index
+			runASCII = true
 		}
 	}
 }
