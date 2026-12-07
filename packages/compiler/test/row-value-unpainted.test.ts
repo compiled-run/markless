@@ -46,6 +46,8 @@ export function Page() @{
 	let rows = state([{ id: 'a' }, { id: 'b' }]);
 	const fixed = computed(() => [{ id: 'a' }, { id: 'b' }]);
 	let picked = state('a');
+	let art: typeof ART;
+	art = ART;
 	<section>
 		<button onClick={() => (picked = 'b')}>pick</button>
 		<ul>
@@ -94,7 +96,7 @@ test('a state list whose rows hold a list only the server renders, and read stat
 		servedOnly(
 			'rows',
 			`<li class={picked === row.id ? 'on' : 'off'}>
-				@for (const p of ART[row.id].paths; key p.key) {
+				@for (const p of art[row.id].paths; key p.key) {
 					<span>{p.d}</span>
 				}
 			</li>`,
@@ -103,7 +105,27 @@ test('a state list whose rows hold a list only the server renders, and read stat
 	expect(compiled.protocolView.keyedRepeats?.[0]?.rowTemplate).toBeUndefined();
 	expect(errors).toHaveLength(1);
 	expect(errors[0]![0]).toBe('error');
-	expect(errors[0]![1]).toContain('ART[row.id].paths');
+	expect(errors[0]![1]).toContain('art[row.id].paths');
+});
+
+test('a state list whose rows hold a list read per row from a module value builds those rows itself, so it is no error', async () => {
+	const { compiled, errors } = await compile(
+		servedOnly(
+			'rows',
+			`<li class={picked === row.id ? 'on' : 'off'}>
+				@for (const p of ART[row.id].paths; key p.key) {
+					<span>{p.d}</span>
+				}
+			</li>`,
+		),
+	);
+	expect(errors).toEqual([]);
+	const [outer, inner] = compiled.protocolView.keyedRepeats ?? [];
+	expect(outer?.rowTemplate?.attributeSlots).toHaveLength(1);
+	expect(inner?.enclosingRow?.collection).toEqual({
+		componentName: 'Page',
+		source: 'ART[row.id].paths',
+	});
 });
 
 test('a list that never gains rows patches rows holding server-only lists in place, so it is no error', async () => {
@@ -127,7 +149,7 @@ test('a list that never gains rows, holding server-only rows and text reading st
 			'fixed',
 			`<li>
 				<b>{picked === row.id ? 'on' : 'off'}</b>
-				@for (const p of ART[row.id].paths; key p.key) {
+				@for (const p of art[row.id].paths; key p.key) {
 					<span>{p.d}</span>
 				}
 			</li>`,

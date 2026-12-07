@@ -1,0 +1,16 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 486,
+			"reason": "The compiler learns nested @for lists over an expression of their enclosing rows; the docs playground's compile worker bundles the compiler (measured against #1431's CI run on the same merge base)",
+			"date": "2026-12-06"
+		}
+	]
+}

@@ -16,6 +16,7 @@ import type {
 import {
 	constantInBrowser,
 	expressionSlotValue,
+	enclosingRowCollection,
 	isLoweredStyleObject,
 	mintableSlotValue,
 	resolveRowChunkMint,
@@ -266,7 +267,12 @@ function unpaintedRowValues(
 	const servedOnly = chunk.slots.flatMap((slot) => {
 		if (slot.kind !== 'repeat') return [];
 		const nested = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
-		return nested && !nested.collectionGraphNodeId && !nested.enclosingItemPath ? [nested] : [];
+		return nested &&
+			!nested.collectionGraphNodeId &&
+			!nested.enclosingItemPath &&
+			!enclosingRowCollection(graph, nested.id)
+			? [nested]
+			: [];
 	});
 	const servedOnlyRefused =
 		servedOnly.length > 0 &&
@@ -607,7 +613,12 @@ function nestedRepeatMints(input: Parameters<typeof rowMintRefusal>[0], repeatId
 		(candidate) => candidate.id === repeatId && candidate.enclosingRepeatId === input.repeatId,
 	);
 	if (!nested) return false;
-	if (!nested.collectionGraphNodeId && !nested.enclosingItemPath) return false;
+	if (
+		!nested.collectionGraphNodeId &&
+		!nested.enclosingItemPath &&
+		!enclosingRowCollection(input.graph, repeatId)
+	)
+		return false;
 	const chunk = input.chunks.find((candidate) => candidate.id === `repeat:${repeatId}:row`);
 	if (!chunk || chunk.slots.some((slot) => slot.kind === 'child-component')) return false;
 	return (

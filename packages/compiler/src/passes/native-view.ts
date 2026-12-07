@@ -2980,6 +2980,8 @@ export function createNativeViewPayload(
 					? global.property
 					: global.name;
 			if (name === 'FormData' && forms) continue;
+			// Every engine has the runtime's FormData; only one built from a form outside its submit handler would differ from the web.
+			if (name === 'FormData' && !global.constructedWithArguments) continue;
 			if (GLOBAL_OBJECTS.has(name) && name === 'globalThis' && global.property === undefined)
 				continue;
 			if (LANGUAGE_GLOBALS.has(name)) continue;

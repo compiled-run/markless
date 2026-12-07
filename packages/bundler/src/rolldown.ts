@@ -156,6 +156,13 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build has a nested @for over an expression of its enclosing rows.
+	function nestedRowCollections() {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.nestedRowCollections) return true;
+		return false;
+	}
+
 	// Every compiled module of this build mounts through the direct-DOM renderer.
 	function directCsrOnly() {
 		let compiled = false;
@@ -222,6 +229,7 @@ export function createMarklessRolldownPlugin(input: {
 			runtimeDemandSources,
 			directCsrOnly,
 			joinedRepeatKeys,
+			nestedRowCollections,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
@@ -308,6 +316,11 @@ export function createMarklessRolldownPlugin(input: {
 							internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
 								internalOptions.joinedRepeatKeys === true,
+						),
+						__MARKLESS_ROW_COLLECTIONS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.nestedRowCollections === true,
 						),
 					},
 				},

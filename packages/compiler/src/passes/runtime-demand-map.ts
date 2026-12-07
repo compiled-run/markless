@@ -143,6 +143,8 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
+// A nested list worked out per enclosing row from an expression, folded only into a repeat that has one.
+const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
@@ -309,6 +311,13 @@ export function createRuntimeDemandMap(
 		input.overlays ?? [],
 		fixedBranchSymbolIds(input.symbolModules),
 	);
+	const nestedRecords = nestedRecordDemand(
+		input.protocolView,
+		closedSymbolDemand,
+		renderRuntimeModuleIds,
+		dispatchCore,
+		fullTier,
+	);
 	const scope: FirstUseScope = {
 		resolver: input.symbolResolver,
 		view: input.protocolView,
@@ -323,6 +332,11 @@ export function createRuntimeDemandMap(
 		version: 1,
 		...((input.keyedRepeats ?? []).some((repeat) => repeat.keyParts)
 			? { joinedRepeatKeys: true as const }
+			: {}),
+		...([...payloadRecords.flatMap((record) => record.runtimeModuleIds), ...(nestedRecords.nestedRecordModuleIds ?? [])].some(
+			(moduleId) => NESTED_ROW_COLLECTION.includes(moduleId),
+		)
+			? { nestedRowCollections: true as const }
 			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
@@ -347,13 +361,7 @@ export function createRuntimeDemandMap(
 				? OWNER_PLACEMENT
 				: []),
 		],
-		...nestedRecordDemand(
-			input.protocolView,
-			closedSymbolDemand,
-			renderRuntimeModuleIds,
-			dispatchCore,
-			fullTier,
-		),
+		...nestedRecords,
 		unknownRecordModuleIds: unique([
 			...dispatchCore,
 			...(classRouting.scalarEvents ? CLOSURE_DISPATCH_CORE : []),
@@ -1096,12 +1104,18 @@ function payloadDemandRecords(
 			runtimeModuleIds: unique([
 				...rowDispatchCore,
 				...KEYED_REPEAT,
-				...((record.rowTemplate ?? record.emptyArm) ? ROW_MINT : []),
+				...((record.rowTemplate ?? record.emptyArm ?? record.enclosingRow?.collection)
+					? ROW_MINT
+					: []),
 				...(record.rowComponent ? ROW_COMPONENT_MINT : []),
-				...(!record.rowComponent && record.rowTemplate?.componentName ? ROW_SLOT_MINT : []),
+				...(!record.rowComponent &&
+				(record.rowTemplate?.componentName ?? record.enclosingRow?.collection)
+					? ROW_SLOT_MINT
+					: []),
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
+				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),
 				...(replacement.scalarRows || record.fixed ? [] : renderRuntimeModuleIds),
