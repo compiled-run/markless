@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: j59-formdata-anywhere
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Entries
+- assertVisible: "Result: none"
+- tapOn: Pack
+- assertNotVisible: "Result: none"
+- assertVisible: "Result: true false north 2"
+- assertNotVisible: "Result: none"
