@@ -1,0 +1,16 @@
+{
+	"rung": "J59",
+	"name": "FormData outside a submit handler: a test for it and an empty one filled by the script, as the web has them",
+	"steps": [
+		{
+			"visible": ["Entries", "Result: none"]
+		},
+		{
+			"do": {
+				"tap": "Pack"
+			},
+			"visible": ["Result: true false north 2"],
+			"absent": ["Result: none"]
+		}
+	]
+}

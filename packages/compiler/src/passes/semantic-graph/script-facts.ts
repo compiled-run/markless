@@ -493,12 +493,20 @@ function globalOf(
 			? String((parent.property as AnyNode).name)
 			: undefined;
 	const property = GLOBAL_OBJECTS.has(reference.name) ? member : undefined;
+	// The constructor `new` calls: the name itself, or the global object's property this use reads.
+	const callee = property ? parent : node;
+	const constructing = semantic.parentOf(callee as never) as AnyNode | null;
+	const constructedWithArguments =
+		constructing?.type === 'NewExpression' &&
+		constructing.callee === callee &&
+		((constructing.arguments as AnyNode[]) ?? []).length > 0;
 	return {
 		name: reference.name,
 		span: spanOf(node as never, filename),
 		reach,
 		...(property ? { property } : {}),
 		...(member ? { member } : {}),
+		...(constructedWithArguments ? { constructedWithArguments: true as const } : {}),
 	};
 }
 
