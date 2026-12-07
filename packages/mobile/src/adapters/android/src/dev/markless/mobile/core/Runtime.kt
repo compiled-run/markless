@@ -351,7 +351,10 @@ class Runtime(
 ) {
 	private val opened = now()
 	private val computed = HashMap<String, JsValue>()
-	private var computedCells: String? = null
+	/** [version] when [computed] was last cleared. */
+	private var computedAt = -1
+	/** Moves on each cell write, so a script computed is run again only once a cell may have changed. */
+	private var version = 0
 	/** Cells still `undefined` on the web: a script reads them so until one is written. */
 	private val unset = HashSet<String>().apply { for (c in payload.cells) if (c.unset && c.storageKey?.let(store::get) == null && !(c.app && c.id in session.values)) add(c.id) }
 	/** The cells written since the outputs were last read: only their readers can have moved. */
@@ -359,11 +362,13 @@ class Runtime(
 	private val values = object : LinkedHashMap<String, JsValue>() {
 		override fun put(key: String, value: JsValue): JsValue? {
 			touched.add(key)
+			version++
 			return super.put(key, value)
 		}
 
 		override fun remove(key: String): JsValue? {
 			touched.add(key)
+			version++
 			return super.remove(key)
 		}
 	}.apply { for (c in payload.cells) put(c.id, if (c.clock) JsValue.Num(opened) else (if (c.app) session.values[c.id] else null) ?: c.storageKey?.let(store::get) ?: c.initial) }
@@ -566,19 +571,18 @@ class Runtime(
 			}
 			is Expr.Call -> Js.call(e.name, e.arguments.map(::eval), now)
 			is Expr.Script -> {
-				val cells = entryCells()
 				// As on the web, a computed is not run again while nothing it reads has changed.
-				if (cells != computedCells) {
+				if (computedAt != version) {
 					computed.clear()
-					computedCells = cells
+					computedAt = version
 				}
-				val entry = "{\"kind\":\"compute\",\"fn\":${jsonString(e.fn)},\"frame\":${frameOf(e.bindings, scope)},\"elements\":${elementFacts(e.bindings, scope)}$cells}"
-				computed[entry] ?: run {
+				val call = "{\"kind\":\"compute\",\"fn\":${jsonString(e.fn)},\"frame\":${frameOf(e.bindings, scope)},\"elements\":${elementFacts(e.bindings, scope)}"
+				computed[call] ?: run {
 					val started = System.nanoTime()
-					val result = Json.parse(scriptCall("enter", entry)).obj("compute")
+					val result = Json.parse(scriptCall("enter", "$call${entryCells()}}")).obj("compute")
 					val value = nonFiniteJoin(result.field("json", "compute"), result["nonFinite"])
 					onScriptEntry?.invoke(System.nanoTime() - started)
-					computed[entry] = value
+					computed[call] = value
 					value
 				}
 			}
