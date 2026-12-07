@@ -239,6 +239,10 @@ func callMethod(_ method: NativeMethod, on target: NativeValue, _ arguments: [Me
 			let body = try function()
 			for (index, item) in items.enumerated() where try body([item, .number(Double(index)), target]).isTruthy { return .number(Double(index)) }
 			return .number(-1)
+		case .find:
+			let body = try function()
+			for (index, item) in items.enumerated() where try body([item, .number(Double(index)), target]).isTruthy { return item }
+			return .null
 		case .some:
 			let body = try function()
 			for (index, item) in items.enumerated() where try body([item, .number(Double(index)), target]).isTruthy { return .bool(true) }

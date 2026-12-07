@@ -144,6 +144,14 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		],
 	},
 	{
+		name: 'find-title',
+		fixture: 'test/fixtures/FindTitle.tsrx',
+		actions: [
+			{ event: 'activate', host: 'h3' },
+			{ event: 'activate', host: 'h4' },
+		],
+	},
+	{
 		name: 'uri-component',
 		fixture: 'test/fixtures/UriComponent.tsrx',
 		actions: [{ event: 'activate', host: 'h4' }],
