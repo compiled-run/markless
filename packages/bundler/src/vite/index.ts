@@ -123,6 +123,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	publicPath?: (fileName: string) => string;
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
 	joinedRepeatKeys?: boolean;
+	nestedRowCollections?: boolean;
 	joinedKeysRebuild?: boolean;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
@@ -239,12 +240,16 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		);
 	};
 
-	// A client build that compiled a @for keyed by fields joined into a string runs once more with the key-joining runtime.
+	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression) runs once more with it.
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
 		rolldownOptions.joinedKeysRebuild = true;
 		await builder.build(client);
-		if (rolldownOptions.joinedRepeatKeys || !basePlugin.api.joinedRepeatKeys()) return;
-		rolldownOptions.joinedRepeatKeys = true;
+		const joined = !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys();
+		const collections =
+			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
+		if (!joined && !collections) return;
+		if (joined) rolldownOptions.joinedRepeatKeys = true;
+		if (collections) rolldownOptions.nestedRowCollections = true;
 		client.isBuilt = false;
 		await builder.build(client);
 	};
@@ -335,15 +340,19 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// A build Vite runs without `buildApp`, such as `build()`, never flushes the store, so it settles here.
 			await compileCache?.settle();
-			if (
-				!error &&
-				!rolldownOptions.joinedKeysRebuild &&
-				!rolldownOptions.joinedRepeatKeys &&
-				this.environment?.config.consumer === 'client' &&
-				basePlugin.api.joinedRepeatKeys()
-			)
+			const rebuildMissing =
+				!error && !rolldownOptions.joinedKeysRebuild && this.environment?.config.consumer === 'client';
+			if (rebuildMissing && !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys())
 				this.error(
 					'MARKLESS_JOINED_KEYS_REBUILD_UNAVAILABLE: a @for here is keyed by fields joined into a string, which needs a second client build with the key-joining runtime, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
+			if (
+				rebuildMissing &&
+				!rolldownOptions.nestedRowCollections &&
+				basePlugin.api.nestedRowCollections()
+			)
+				this.error(
+					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
 		},
 		configResolved(resolvedConfig) {

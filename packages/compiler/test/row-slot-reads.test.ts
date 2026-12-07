@@ -132,6 +132,8 @@ const ROWS = [{ key: 0, a: [{ key: 0 }], b: [{ key: 0 }] }, { key: 1, a: [{ key:
 const SHAPES = [[{ key: 0 }], [{ key: 0 }], [{ key: 0 }]];
 export function Page() @{
 	let lit = state(0);
+	let shapes: typeof SHAPES;
+	shapes = SHAPES;
 	<div>
 		<button onClick={() => (lit = lit + 1)}>go</button>
 		<svg>
@@ -190,7 +192,21 @@ test('a row slot between two inner lists has no count, so the row ships no templ
 test('a row holding a list only the server renders ships no template when a text slot could force a rebuild', async () => {
 	expect(
 		await rowTemplateOf(
-			`<g><g>@for (const x of SHAPES[row.key + 1]!; key x.key) {<path d="M0 0" />}</g><text>{lit > row.key ? 'on' : 'off'}</text></g>`,
+			`<g><g>@for (const x of shapes[row.key + 1]!; key x.key) {<path d="M0 0" />}</g><text>{lit > row.key ? 'on' : 'off'}</text></g>`,
 		),
 	).toBeUndefined();
+});
+
+test('a row holding a list read per row from a module value ships a template that rebuilds that list', async () => {
+	const compiled = await compile(
+		CONSTANT_ROWS_WITH_INNER_LISTS(
+			`<g><g>@for (const x of SHAPES[row.key + 1]!; key x.key) {<path d="M0 0" />}</g><text>{lit > row.key ? 'on' : 'off'}</text></g>`,
+		),
+	);
+	const [outer, inner] = compiled.protocolView.keyedRepeats ?? [];
+	expect(outer?.rowTemplate).toBeDefined();
+	expect(inner?.enclosingRow?.collection).toEqual({
+		componentName: 'Page',
+		source: 'SHAPES[row.key + 1]!',
+	});
 });

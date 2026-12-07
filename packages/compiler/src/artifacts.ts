@@ -780,6 +780,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rowTemplateMint?: true;
 			/** Present when this component's tree holds a keyed repeat inside another repeat's rows. */
 			readonly nestedRepeats?: true;
+			/** Present when this component's tree holds a nested repeat whose collection is an expression over the enclosing rows. */
+			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
 			readonly rowBranchMint?: true;
 			/** Present when this component's tree holds a keyed repeat whose `@empty` arm shows a live value. */
@@ -2596,6 +2598,15 @@ export type PayloadKeyedRepeat = {
 	// See SemanticKeyedRepeat: set only for a repeat inside another repeat's row.
 	readonly enclosingRepeatId?: string;
 	readonly enclosingItemPath?: ReadonlyArray<string>;
+	// A collection written as an expression over the enclosing rows; the collection fields then name the enclosing item.
+	readonly enclosingRowCollection?: {
+		readonly source: string;
+		readonly componentName: string;
+		readonly reads: ReadonlyArray<{
+			readonly graphNodeId: string;
+			readonly path: ReadonlyArray<string>;
+		}>;
+	};
 	readonly rowElementHandles?: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly handleId: string;
@@ -3385,6 +3396,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly firstUsePage?: RuntimeDemandMapFirstUsePage;
 	/** A `@for` of this module is keyed by `keyParts`, so the app's browser runtime must join keys; absent otherwise. */
 	readonly joinedRepeatKeys?: true;
+	/** A nested `@for` of this module reads its list from an expression over its enclosing rows, so the app's browser runtime must work such lists out; absent otherwise. */
+	readonly nestedRowCollections?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

@@ -292,6 +292,7 @@ export type MarklessRolldownPluginApi = {
 	) => string[] | Promise<string[]>;
 	runtimeDemandMaps: () => Iterable<RuntimeDemandMapManifest | undefined>;
 	joinedRepeatKeys: () => boolean;
+	nestedRowCollections: () => boolean;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
 		readonly map: RuntimeDemandMapManifest | undefined;

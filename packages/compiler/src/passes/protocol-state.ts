@@ -171,7 +171,10 @@ function deriveOnReadGraphNodeIds(
 		...input.payloadArena.view.behaviors.flatMap((behavior) =>
 			(behavior.inputGraphReads ?? []).map((read) => read.graphNodeId),
 		),
-		...input.payloadArena.view.keyedRepeats.map((repeat) => repeat.collectionGraphNodeId),
+		...input.payloadArena.view.keyedRepeats.flatMap((repeat) => [
+			repeat.collectionGraphNodeId,
+			...(repeat.enclosingRowCollection?.reads ?? []).map((read) => read.graphNodeId),
+		]),
 		...input.semanticGraph.componentEdges.flatMap((edge) =>
 			edge.props.flatMap((prop) =>
 				prop.kind === 'graph-reference' ? [prop.graphNodeId] : [],
