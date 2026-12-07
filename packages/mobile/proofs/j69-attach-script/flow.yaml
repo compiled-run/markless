@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: j69-attach-script
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Attach script
+- assertVisible: Panel shown
+- assertVisible: Started 1, stopped 0
+- assertVisible: "Label: panel"
+- assertVisible: Watching 1
+- tapOn: Toggle panel
+- assertNotVisible: Panel shown
+- assertNotVisible: Started 1, stopped 0
+- assertNotVisible: Watching 1
+- assertVisible: Started 1, stopped 1
+- assertVisible: Watching 0
+- assertNotVisible: Panel shown
+- assertNotVisible: Started 1, stopped 0
+- assertNotVisible: Watching 1
+- tapOn: Toggle panel
+- assertVisible: Panel shown
+- assertVisible: Watching 1
+- assertNotVisible: Started 1, stopped 1
+- assertNotVisible: Watching 0
+- assertVisible: Panel shown
+- assertVisible: Started 2, stopped 1
+- assertVisible: Watching 1
+- assertNotVisible: Started 1, stopped 1
+- assertNotVisible: Watching 0
