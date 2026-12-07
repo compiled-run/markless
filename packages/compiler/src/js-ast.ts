@@ -53,6 +53,54 @@ export function argumentsUseOf(reference: Reference): ArgumentsUse | null {
 	return null;
 }
 
+const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self']);
+
+type TestNode = Node & Record<string, unknown>;
+
+/** `'X' in globalThis` (or `window`, `self`), on the global object itself rather than a local of that name. */
+export function isGlobalPresenceTest(module: AnalyzedModule, test: Node, name: string): boolean {
+	const node = test as TestNode;
+	if (node.type !== 'BinaryExpression' || node.operator !== 'in') return false;
+	const key = node.left as TestNode;
+	const object = node.right as TestNode;
+	if (key.type !== 'Literal' || key.value !== name) return false;
+	if (object.type !== 'Identifier' || !GLOBAL_OBJECT_NAMES.has(String(object.name))) return false;
+	const reference = module.referenceOf(object as never);
+	return reference !== null && reference.binding === null;
+}
+
+/** Whether `test` coming out `outcome` proves the global object holds `name`, through `!`, `&&`, `||` and parentheses. */
+export function testProvesGlobalPresent(
+	module: AnalyzedModule,
+	test: Node,
+	name: string,
+	outcome: boolean,
+): boolean {
+	const node = test as TestNode;
+	if (node.type === 'ParenthesizedExpression')
+		return testProvesGlobalPresent(module, node.expression as Node, name, outcome);
+	if (node.type === 'UnaryExpression')
+		return node.operator === '!' && testProvesGlobalPresent(module, node.argument as Node, name, !outcome);
+	if (node.type === 'LogicalExpression') {
+		const left = node.left as Node;
+		const right = node.right as Node;
+		if (node.operator === '&&')
+			return (
+				outcome &&
+				(testProvesGlobalPresent(module, left, name, true) ||
+					testProvesGlobalPresent(module, right, name, true))
+			);
+		if (node.operator === '||')
+			return outcome
+				? testProvesGlobalPresent(module, left, name, true) &&
+						testProvesGlobalPresent(module, right, name, true)
+				: testProvesGlobalPresent(module, left, name, false) ||
+						testProvesGlobalPresent(module, right, name, false);
+		return false;
+	}
+	return outcome && isGlobalPresenceTest(module, test, name);
+}
+
 /** The references that bind to no declaration in the module and are not a function's own `arguments`. */
 export function unresolvedReferences(module: AnalyzedModule): Reference[] {
 	return module.references.filter(

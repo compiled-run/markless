@@ -17,7 +17,12 @@ export {
 	type PersistentCompileStore,
 } from './compile-cache.ts';
 export { compileTsrxForTypeService, compile_to_volar_mappings } from './type-service.ts';
-export { parseJavaScriptModule, resetParseCache, type JavaScriptAstNode } from './js-ast.ts';
+export {
+	parseJavaScriptModule,
+	resetParseCache,
+	testProvesGlobalPresent,
+	type JavaScriptAstNode,
+} from './js-ast.ts';
 export {
 	globalEventAttribute,
 	isEventAttribute,

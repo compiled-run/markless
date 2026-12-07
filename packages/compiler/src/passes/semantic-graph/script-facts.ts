@@ -1,6 +1,6 @@
 import { BindingFlags } from 'yuku';
 import { printJavaScript } from '../emit-codegen.ts';
-import { argumentsUseOf, type ArgumentsUse } from '../../js-ast.ts';
+import { argumentsUseOf, testProvesGlobalPresent, type ArgumentsUse } from '../../js-ast.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import type {
 	SemanticScriptDeviceCall,
@@ -504,26 +504,33 @@ function exits(statement: AnyNode | null | undefined): boolean {
 	return statement.type === 'BlockStatement' && exits((statement.body as AnyNode[]).at(-1));
 }
 
-/** Whether a read of the global `name` runs only past a `typeof name` test that found it defined. */
+/**
+ * Whether a read of the global `name` runs only past a test that found it defined: `typeof name` against 'undefined',
+ * or `'name' in globalThis` (or `window`, `self`).
+ */
 function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string): boolean {
 	const parentOf = (at: AnyNode) => semantic.parentOf(at as never) as AnyNode | null;
+	const proves = (test: AnyNode, outcome: boolean) =>
+		testProvesGlobalPresent(semantic, test as never, name, outcome);
 	for (
 		let child = node, parent = parentOf(node);
 		parent;
 		child = parent, parent = parentOf(parent)
 	) {
 		if (parent.type === 'IfStatement' || parent.type === 'ConditionalExpression') {
-			const absent = absentTest(parent.test as AnyNode, name);
+			const test = parent.test as AnyNode;
+			const absent = absentTest(test, name);
 			if (
-				(absent === false && child === parent.consequent) ||
-				(absent === true && child === parent.alternate)
+				(child === parent.consequent && (absent === false || proves(test, true))) ||
+				(child === parent.alternate && (absent === true || proves(test, false)))
 			)
 				return true;
 		} else if (parent.type === 'LogicalExpression' && child === parent.right) {
-			const absent = absentTest(parent.left as AnyNode, name);
+			const left = parent.left as AnyNode;
+			const absent = absentTest(left, name);
 			if (
-				(parent.operator === '&&' && absent === false) ||
-				(parent.operator === '||' && absent === true)
+				(parent.operator === '&&' && (absent === false || proves(left, true))) ||
+				(parent.operator === '||' && (absent === true || proves(left, false)))
 			)
 				return true;
 		} else if (parent.type === 'BlockStatement' || parent.type === 'Program') {
@@ -535,7 +542,8 @@ function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string)
 						(statement) =>
 							statement.type === 'IfStatement' &&
 							!statement.alternate &&
-							absentTest(statement.test as AnyNode, name) === true &&
+							(absentTest(statement.test as AnyNode, name) === true ||
+								proves(statement.test as AnyNode, false)) &&
 							exits(statement.consequent as AnyNode),
 					)
 			)

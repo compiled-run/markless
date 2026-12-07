@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+name: j56-absent-globals
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Absent globals
+- assertVisible: "Runtime: unknown"
+- assertVisible: "Timer: unknown"
+- assertVisible: "Bytes: 0"
+- tapOn: Check
+- assertNotVisible: "Runtime: unknown"
+- assertNotVisible: "Timer: unknown"
+- assertVisible: "Runtime: not node"
+- assertVisible: "Timer: setTimeout"
+- assertVisible: "Bytes: 4"
+- assertNotVisible: "Runtime: unknown"
+- assertNotVisible: "Timer: unknown"
