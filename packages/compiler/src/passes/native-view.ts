@@ -3014,10 +3014,12 @@ export function createNativeViewPayload(
 				continue;
 			}
 			if (global.reach === 'ifPresent') continue;
-			ok = false;
 			const page = Object.hasOwn(NATIVE_SCRIPT_PAGE_GLOBALS, name)
 				? NATIVE_SCRIPT_PAGE_GLOBALS[name]
 				: undefined;
+			// Read off the global object, a name the phone lacks is undefined, as in a browser that lacks it.
+			if (name === global.property && !page) continue;
+			ok = false;
 			const spelled = name === global.name ? name : `${global.name}.${name}`;
 			refuseScript(
 				page
