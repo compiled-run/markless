@@ -80,6 +80,8 @@ export function planRoutePackGroups(input: {
 			readonly size?: number;
 			// App source, as opposed to framework or dependency code: it changes with nearly every deploy.
 			readonly app?: boolean;
+			// A style module: its pack's one stylesheet is linked by every route loading the pack.
+			readonly stylesheet?: boolean;
 		}
 	>;
 	readonly routes: ReadonlyMap<string, readonly string[]>;
@@ -94,6 +96,10 @@ export function planRoutePackGroups(input: {
 	readonly pagesLoadOneRoute?: boolean;
 	// Filled with the routes whose first event needs a lazy sibling pack at once; their route pack imports it.
 	readonly eagerLazyRoutes?: Map<string, ReadonlyArray<string>>;
+	// The style modules a source and the components it imports bring, in the order its imports run.
+	readonly styleOrder?: (source: string) => Iterable<string> | undefined;
+	// Filled with each route's style modules in the order its page applies them.
+	readonly routeStyleOrders?: Map<string, readonly string[]>;
 	// The largest file a navigation or deferred pack may become; a bigger one splits by source.
 	readonly maxPackBytes?: number;
 	// Filled with the routes whose closure reaches each module; a route importing another route's root counts as reaching what that route reaches.
@@ -386,19 +392,159 @@ export function planRoutePackGroups(input: {
 	}
 	for (const [id, pack] of alternativeDeferredPacks(input.modules, groups)) groups.set(id, pack);
 	// Entry-rooted builds resolve symbols through their source's symbol chunk, so their packs stay whole.
-	return splitOversizedLazyPacks(
-		input.pagesLoadOneRoute
-			? splitOversizedStartupPacks(
-					splitFrameworkFromApp(
-						splitStartupPacksByStaticReach(groups, roots, sources, owners, input),
+	return packStyleModulesInImportRuns(
+		splitOversizedLazyPacks(
+			input.pagesLoadOneRoute
+				? splitOversizedStartupPacks(
+						splitFrameworkFromApp(
+							splitStartupPacksByStaticReach(groups, roots, sources, owners, input),
+							input,
+						),
 						input,
-					),
-					input,
-				)
-			: groups,
+					)
+				: groups,
+			input,
+		),
+		roots,
+		owners,
 		input,
 	);
 }
+
+// A pack's style modules become one stylesheet that every route loading the pack links, so style modules share a
+// pack only when every route reaching them imports them back to back: a page then links exactly its own rules, in
+// its own import order.
+function packStyleModulesInImportRuns(
+	groups: Map<string, string>,
+	roots: ReadonlyMap<string, string>,
+	owners: ReadonlyMap<string, ReadonlySet<string>>,
+	input: Parameters<typeof planRoutePackGroups>[0],
+): Map<string, string> {
+	const placed = (id: string) =>
+		!!input.modules.get(id)?.stylesheet && groups.has(id) && owners.has(id);
+	const styleModules = [...input.modules.keys()].filter(placed).sort();
+	// An entry-rooted page may load all its roots at once, so no root's sheet is foreign to it.
+	if (styleModules.length === 0 || !input.pagesLoadOneRoute) return groups;
+	const next = new Map<string, Map<string, string | undefined>>();
+	for (const [route, ids] of input.routes) {
+		const order: string[] = [];
+		const seen = new Set<string>();
+		for (const source of new Set(ids.map((id) => input.modules.get(id)?.source)))
+			for (const id of (source && input.styleOrder?.(source)) || [])
+				if (!seen.has(id) && placed(id) && owners.get(id)!.has(route)) {
+					seen.add(id);
+					order.push(id);
+				}
+		// What the source's import order misses (a style module a plain module imports) follows in graph order.
+		const visit = (start: string) => {
+			const stack: Array<[string, number]> = [[start, 0]];
+			seen.add(start);
+			while (stack.length) {
+				const top = stack[stack.length - 1]!;
+				const module = input.modules.get(top[0]);
+				const edges = [
+					...(module?.dependencies ?? []),
+					...(module?.dynamicDependencies ?? []),
+				];
+				const index = edges
+					.slice(top[1])
+					.findIndex(
+						(id) =>
+							!seen.has(id) &&
+							owners.get(id)?.has(route) &&
+							(!roots.has(id) || roots.get(id) === route),
+					);
+				if (index < 0) {
+					if (placed(top[0])) order.push(top[0]);
+					stack.pop();
+					continue;
+				}
+				const id = edges[top[1] + index]!;
+				top[1] += index + 1;
+				seen.add(id);
+				stack.push([id, 0]);
+			}
+		};
+		for (const id of ids) if (!seen.has(id)) visit(id);
+		// Style modules only a source sibling reaches follow in a stable order.
+		for (const id of styleModules)
+			if (!seen.has(id) && owners.get(id)!.has(route)) order.push(id);
+		input.routeStyleOrders?.set(route, order);
+		order.forEach((id, index) => {
+			const after = next.get(id) ?? new Map<string, string | undefined>();
+			after.set(route, order[index + 1]);
+			next.set(id, after);
+		});
+	}
+	const followedBy = (id: string) => {
+		const after = new Set(next.get(id)?.values());
+		const [only] = after;
+		return after.size === 1 &&
+			only !== undefined &&
+			routeKey(owners.get(only)!) === routeKey(owners.get(id)!)
+			? only
+			: undefined;
+	};
+	// Following `id` on every route of one shared route set, `after` has no other predecessor.
+	const hasLeader = new Set<string>();
+	for (const id of next.keys()) {
+		const after = followedBy(id);
+		if (after) hasLeader.add(after);
+	}
+	const runs: string[][] = [];
+	for (const id of [...next.keys()].sort()) {
+		if (hasLeader.has(id)) continue;
+		const run = [id];
+		for (let after = followedBy(id); after && hasLeader.has(after); after = followedBy(after))
+			run.push(after);
+		runs.push(run);
+	}
+	// A page links a sheet only when it reaches one of the sheet's style modules, so a pack may host any one run.
+	// A pack of style modules alone still ships a JS file (Rolldown's init export), so a run first takes the pack
+	// serving exactly its routes, then the pack it was planned into or a piece of it, and only then a pack of its own.
+	const packed = new Set(groups.values());
+	const packFor = new Map<string, string>();
+	for (const route of input.routes.keys())
+		if (packed.has(`route:${route}`)) packFor.set(route, `route:${route}`);
+	for (const [pack, routes] of input.routeSets ?? [])
+		if (packed.has(pack)) packFor.set(routeKey(new Set(routes)), pack);
+	const hosts = new Map<string[], string>();
+	const hosting = new Set<string>();
+	const host = (run: string[], pack: string | undefined) => {
+		if (!pack || hosting.has(pack) || hosts.has(run)) return;
+		hosts.set(run, pack);
+		hosting.add(pack);
+	};
+	for (const run of runs) host(run, packFor.get(routeKey(owners.get(run[0]!)!)));
+	for (const run of runs) host(run, groups.get(run[0]!));
+	// Any startup pack every route of the run lands with: its pieces and lazy sibling are preloaded with it.
+	const served = new Map<string, ReadonlySet<string>>();
+	for (const pack of packed) {
+		const base = packOfPiece(startupPackOfLazy(pack));
+		const routes = base.startsWith('route:')
+			? [base.slice('route:'.length)]
+			: base === 'shared'
+				? [...input.routes.keys()]
+				: input.routeSets?.get(base);
+		if (routes && isStartupPack(pack)) served.set(pack, new Set(routes));
+	}
+	const landers = [...served].sort(
+		([a, left], [b, right]) => left.size - right.size || (a < b ? -1 : a > b ? 1 : 0),
+	);
+	for (const run of runs) {
+		const routes = owners.get(run[0]!)!;
+		for (const [pack, serves] of landers)
+			if ([...routes].every((route) => serves.has(route))) host(run, pack);
+	}
+	for (const run of runs) {
+		const name =
+			hosts.get(run) ?? `${STYLE_PACK_PREFIX}${routeSetId(run.join(ROUTE_KEY_SEPARATOR))}`;
+		for (const member of run) groups.set(member, name);
+	}
+	return groups;
+}
+
+const STYLE_PACK_PREFIX = 'style:';
 
 // A routed page preloads every piece of its startup pack at once; pieces cut from the pack's execution order import only earlier pieces.
 function splitOversizedStartupPacks(

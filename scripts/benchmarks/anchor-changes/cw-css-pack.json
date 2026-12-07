@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 242,
+			"reason": "a page links only the CSS its imports bring, in import order: its style runs are separate sheets, so route tables list more sheet names and packs import a few more init functions (same file count)",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 185,
+			"reason": "a page links only the CSS its imports bring, in import order: its style runs are separate sheets, so route tables list more sheet names and packs import a few more init functions (same file count)",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 190,
+			"reason": "a page links only the CSS its imports bring, in import order: its style runs are separate sheets, so route tables list more sheet names and packs import a few more init functions (same file count)",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 540,
+			"reason": "the playground's compile worker bundles the compiler and bundler, which now record each source's import order and pack style modules by it",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 689,
+			"reason": "the playground's compile worker bundles the compiler and bundler, which now record each source's import order and pack style modules by it",
+			"date": "2026-12-06"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion playground",
+				"jsGzipBytes"
+			],
+			"delta": 24,
+			"reason": "the playground's compile worker bundles the compiler and bundler, which now record each source's import order and pack style modules by it",
+			"date": "2026-12-06"
+		}
+	]
+}
