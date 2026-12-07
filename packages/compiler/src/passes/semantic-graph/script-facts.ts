@@ -1,7 +1,7 @@
 import { BindingFlags } from 'yuku';
 import { printJavaScript } from '../emit-codegen.ts';
 import { parameterPropertiesUnwritable, writeParameterProperties } from '../type-erase.ts';
-import { argumentsUseOf, testProvesGlobalPresent, type ArgumentsUse } from '../../js-ast.ts';
+import { argumentsUseOf, testProvesGlobalDefined, type ArgumentsUse } from '../../js-ast.ts';
 import { classLoweringStop, lowerClass } from './class-lowering.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import type {
@@ -378,24 +378,6 @@ function importSlots(semantic: ModuleSemantics) {
 	return { specifiers, spans, reach, slot, record };
 }
 
-/** `typeof name === 'undefined'` gives true, `typeof name !== 'undefined'` false (either side, strict or loose); else null. */
-function absentTest(test: AnyNode | null | undefined, name: string): boolean | null {
-	if (test?.type !== 'BinaryExpression') return null;
-	const equal = test.operator === '===' || test.operator === '==';
-	if (!equal && test.operator !== '!==' && test.operator !== '!=') return null;
-	const isTypeof = (side: AnyNode) =>
-		side.type === 'UnaryExpression' &&
-		side.operator === 'typeof' &&
-		(side.argument as AnyNode).type === 'Identifier' &&
-		(side.argument as AnyNode).name === name;
-	const isUndefined = (side: AnyNode) => side.type === 'Literal' && side.value === 'undefined';
-	const left = test.left as AnyNode;
-	const right = test.right as AnyNode;
-	return (isTypeof(left) && isUndefined(right)) || (isTypeof(right) && isUndefined(left))
-		? equal
-		: null;
-}
-
 /** A statement control never falls out of: a `return` or `throw`, or a block ending in one. */
 function exits(statement: AnyNode | null | undefined): boolean {
 	if (!statement) return false;
@@ -404,34 +386,37 @@ function exits(statement: AnyNode | null | undefined): boolean {
 }
 
 /**
- * Whether a read of the global `name` runs only past a test that found it defined: `typeof name` against 'undefined',
- * or `'name' in globalThis` (or `window`, `self`).
+ * Whether a read of the global `name` runs only past a test that found it defined (`typeof name` or
+ * `typeof globalThis.name` against 'undefined', `'name' in globalThis`, joined by `!`, `&&` and `||`), or inside a `try`
+ * whose `catch` in the same function answers the error a missing name throws.
  */
 function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string): boolean {
 	const parentOf = (at: AnyNode) => semantic.parentOf(at as never) as AnyNode | null;
 	const proves = (test: AnyNode, outcome: boolean) =>
-		testProvesGlobalPresent(semantic, test as never, name, outcome);
+		testProvesGlobalDefined(semantic, test as never, name, outcome);
+	let sameFunction = true;
 	for (
 		let child = node, parent = parentOf(node);
 		parent;
 		child = parent, parent = parentOf(parent)
 	) {
+		if (FUNCTIONS.has(String(child.type))) sameFunction = false;
 		if (parent.type === 'IfStatement' || parent.type === 'ConditionalExpression') {
 			const test = parent.test as AnyNode;
-			const absent = absentTest(test, name);
 			if (
-				(child === parent.consequent && (absent === false || proves(test, true))) ||
-				(child === parent.alternate && (absent === true || proves(test, false)))
+				(child === parent.consequent && proves(test, true)) ||
+				(child === parent.alternate && proves(test, false))
 			)
 				return true;
 		} else if (parent.type === 'LogicalExpression' && child === parent.right) {
 			const left = parent.left as AnyNode;
-			const absent = absentTest(left, name);
 			if (
-				(parent.operator === '&&' && (absent === false || proves(left, true))) ||
-				(parent.operator === '||' && (absent === true || proves(left, false)))
+				(parent.operator === '&&' && proves(left, true)) ||
+				(parent.operator === '||' && proves(left, false))
 			)
 				return true;
+		} else if (parent.type === 'TryStatement') {
+			if (sameFunction && child === parent.block && parent.handler) return true;
 		} else if (parent.type === 'BlockStatement' || parent.type === 'Program') {
 			const body = parent.body as AnyNode[];
 			if (
@@ -441,8 +426,7 @@ function guardedByTypeof(semantic: ModuleSemantics, node: AnyNode, name: string)
 						(statement) =>
 							statement.type === 'IfStatement' &&
 							!statement.alternate &&
-							(absentTest(statement.test as AnyNode, name) === true ||
-								proves(statement.test as AnyNode, false)) &&
+							proves(statement.test as AnyNode, false) &&
 							exits(statement.consequent as AnyNode),
 					)
 			)
@@ -483,12 +467,6 @@ function globalOf(
 ): SemanticScriptGlobal {
 	const node = reference.node as unknown as AnyNode;
 	const parent = semantic.parentOf(node as never) as AnyNode | null;
-	const reach =
-		parent?.type === 'UnaryExpression' && parent.operator === 'typeof'
-			? 'typeof'
-			: guardedByTypeof(semantic, node, reference.name)
-				? 'ifPresent'
-				: 'read';
 	const member =
 		parent?.type === 'MemberExpression' &&
 		parent.object === node &&
@@ -497,6 +475,15 @@ function globalOf(
 			? String((parent.property as AnyNode).name)
 			: undefined;
 	const property = GLOBAL_OBJECTS.has(reference.name) ? member : undefined;
+	// `globalThis.X` is a read of X: its `typeof` and the tests that guard it are X's.
+	const read = property ? parent! : node;
+	const around = property ? (semantic.parentOf(parent as never) as AnyNode | null) : parent;
+	const reach =
+		around?.type === 'UnaryExpression' && around.operator === 'typeof'
+			? 'typeof'
+			: guardedByTypeof(semantic, read, property ?? reference.name)
+				? 'ifPresent'
+				: 'read';
 	// The constructor `new` calls: the name itself, or the global object's property this use reads.
 	const callee = property ? parent : node;
 	const constructing = semantic.parentOf(callee as never) as AnyNode | null;

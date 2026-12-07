@@ -1,0 +1,16 @@
+{
+	"rung": "J67",
+	"name": "A script reads a global the engine lacks only past a check (typeof tests joined by ||, typeof or in on the global object, a try with a catch) and takes the same branch as the web",
+	"steps": [
+		{
+			"visible": ["Checked", "Shown: none"]
+		},
+		{
+			"do": {
+				"tap": "Check"
+			},
+			"visible": ["Shown: plain / no clock / not in / caught"],
+			"absent": ["Shown: none"]
+		}
+	]
+}
