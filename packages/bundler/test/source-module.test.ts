@@ -1181,6 +1181,26 @@ test('only a repeat nested in another repeat\'s rows installs the nested-repeat 
 	).not.toContain('nested-repeats');
 });
 
+test('only a nested repeat over an expression of its enclosing rows installs the row-collection loader', () => {
+	const loader = "import('@markless/web/fns/nested-row-collection')";
+	const nested = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/nested-repeats'];
+	const collected = repeatDemandMap([...nested, 'web/fns/nested-row-collection']);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: collected })).toContain(loader);
+	expect(
+		emitSourceModule({ ...baseInput, environment: 'client', runtimeDemandMap: collected }),
+	).toContain(loader);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(nested) })).not.toContain(
+		'nested-row-collection',
+	);
+	expect(
+		emitResumeModule({
+			...baseInput,
+			runtimeDemandMap: repeatDemandMap(nested),
+			linkedNestedRowCollections: true,
+		}),
+	).toContain(loader);
+});
+
 test('emitResumeModule leaves a reorder-only repeat with no row-mint specifier', () => {
 	const reorderOnly = emitResumeModule({
 		...baseInput,

@@ -16,15 +16,18 @@ type RowMintFlag =
 	| 'rowComponentMint'
 	| 'rowTemplateMint'
 	| 'nestedRepeats'
+	| 'nestedRowCollection'
 	| 'rowBranchMint'
 	| 'emptyArmSlots';
 
 /** Components whose tree rebuilds rows through a render-data reader, transitively through imports. */
 export function rowSlotReaderComponents(input: RowSlotReaderComponentsInput): ReadonlySet<string> {
 	const reading = new Set<string>();
-	for (const repeat of input.protocolView.keyedRepeats ?? [])
+	for (const repeat of input.protocolView.keyedRepeats ?? []) {
 		if (!repeat.rowComponent && repeat.rowTemplate?.componentName)
 			reading.add(repeat.rowTemplate.componentName);
+		if (repeat.enclosingRow?.collection) reading.add(repeat.enclosingRow.collection.componentName);
+	}
 	return withComposingComponents(reading, input, 'rowSlotReader');
 }
 
@@ -49,13 +52,20 @@ export function rowComponentMintComponents(
 export function rowTemplateMintComponents(
 	input: RowSlotReaderComponentsInput,
 	componentNames: ReadonlyArray<string>,
-	flag: 'rowTemplateMint' | 'nestedRepeats' | 'rowBranchMint' | 'emptyArmSlots' = 'rowTemplateMint',
+	flag:
+		| 'rowTemplateMint'
+		| 'nestedRepeats'
+		| 'nestedRowCollection'
+		| 'rowBranchMint'
+		| 'emptyArmSlots' = 'rowTemplateMint',
 ): ReadonlySet<string> {
 	// A plain row record names no component, so every component of its module may own it.
 	const owns = (input.protocolView.keyedRepeats ?? []).some((repeat) =>
 		flag === 'nestedRepeats'
 			? repeat.enclosingRow !== undefined
-			: flag === 'rowBranchMint'
+			: flag === 'nestedRowCollection'
+				? repeat.enclosingRow?.collection !== undefined
+				: flag === 'rowBranchMint'
 				? repeat.rowTemplate?.branchSlots !== undefined
 				: flag === 'emptyArmSlots'
 					? emptyArmShowsValues(repeat)
@@ -102,6 +112,7 @@ export function withRowSlotReaders(
 	);
 	const templating = rowTemplateMintComponents(input, componentNames);
 	const nesting = rowTemplateMintComponents(input, componentNames, 'nestedRepeats');
+	const collecting = rowTemplateMintComponents(input, componentNames, 'nestedRowCollection');
 	const flipping = rowTemplateMintComponents(input, componentNames, 'rowBranchMint');
 	const emptyArms = rowTemplateMintComponents(input, componentNames, 'emptyArmSlots');
 	if (
@@ -109,6 +120,7 @@ export function withRowSlotReaders(
 		minting.size === 0 &&
 		templating.size === 0 &&
 		nesting.size === 0 &&
+		collecting.size === 0 &&
 		flipping.size === 0 &&
 		emptyArms.size === 0
 	)
@@ -127,6 +139,9 @@ export function withRowSlotReaders(
 					? { rowTemplateMint: true as const }
 					: {}),
 				...(nesting.has(component.componentName) ? { nestedRepeats: true as const } : {}),
+				...(collecting.has(component.componentName)
+					? { nestedRowCollection: true as const }
+					: {}),
 				...(flipping.has(component.componentName) ? { rowBranchMint: true as const } : {}),
 				...(emptyArms.has(component.componentName) ? { emptyArmSlots: true as const } : {}),
 			})),
@@ -167,6 +182,15 @@ export function importedNestedRepeats(
 ): boolean {
 	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
 		moduleInterface.render.components.some((component) => component.nestedRepeats === true),
+	);
+}
+
+/** Whether any component a module imports holds a nested repeat over an expression of its enclosing rows, in its tree. */
+export function importedNestedRowCollections(
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): boolean {
+	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
+		moduleInterface.render.components.some((component) => component.nestedRowCollection === true),
 	);
 }
 

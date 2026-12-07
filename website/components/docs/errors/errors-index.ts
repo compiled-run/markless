@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 355,
+	total: 356,
 	guided: 66,
 	groups: [
 		{
@@ -866,6 +866,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a component in a position-keyed row has its own state markless_row_component_interactive a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',
+					title: 'A nested list read from an expression needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a nested list read from an expression needs vite’s app builder markless_row_collections_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_KEYED_REPEAT_ROW_NOT_ONE_ELEMENT',

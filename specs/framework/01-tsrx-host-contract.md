@@ -141,6 +141,15 @@ instance's own prop values, which the payload carries for every prop an async
 `[subject]`, is tracked like any other value built from state, so its rows
 follow it.
 
+A loop nested in another loop's row follows its collection the same way when
+that collection reads the enclosing row's item, whether as a path on it
+(`@for (const card of lane.cards; ...)`) or as an expression over it and page
+state (`@for (const card of cards.filter((c) => c.lane === lane.key); ...)`).
+The browser works out each enclosing row's list again when the enclosing item
+or any state the expression reads changes, so rows added after the page loads
+appear in the right enclosing rows. A nested loop over such an expression whose
+rows hold handlers is still the build error `MARKLESS_REPEAT_ROW_HANDLERS_UNWIRED`.
+
 ### Conditional identity
 
 `@if` branches create branch-local graph scopes. When a branch is removed from
