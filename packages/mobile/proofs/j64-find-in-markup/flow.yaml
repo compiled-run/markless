@@ -1,0 +1,19 @@
+appId: ${APP_ID}
+name: j64-find-in-markup
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Breadcrumb
+- assertVisible: Projects / Site
+- tapOn: Open p3
+- assertNotVisible: Projects / Site
+- assertVisible: Projects / p3
+- assertNotVisible: Projects / Site
+- tapOn: Add Blog
+- assertNotVisible: Projects / p3
+- assertVisible: Projects / Blog
+- assertNotVisible: Projects / p3

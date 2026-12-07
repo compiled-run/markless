@@ -10,6 +10,7 @@ import dev.markless.mobile.core.JsValue
 import dev.markless.mobile.core.Runtime
 import dev.markless.mobile.core.ScriptEngine
 import dev.markless.mobile.core.ScriptHost
+import dev.markless.mobile.core.SocketEvent
 import java.lang.reflect.InvocationTargetException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -96,7 +97,7 @@ object AppScriptEngine : ScriptHost {
 	private fun millis(nanos: Long) = String.format(Locale.ROOT, "%.1f", nanos / 1e6)
 }
 
-/** The requests one screen's script sent: each is sent on its own thread and answered on the main thread, unless aborted first. */
+/** The requests and sockets one screen's script made: each request is sent on its own thread and answered on the main thread, unless aborted first. */
 internal class ScriptServices(private val context: android.content.Context) {
 	private val main = Handler(Looper.getMainLooper())
 	private var stopped = false
@@ -126,11 +127,32 @@ internal class ScriptServices(private val context: android.content.Context) {
 		inFlight.remove(id)?.cancel()
 	}
 
-	/** The screen is gone: every request is cancelled and no answer lands after this. */
+	private val sockets = HashMap<Int, ScriptSocket>()
+
+	/** Opens the script's socket [id]; [reported] gets what it reports, in order, until it closes or the screen goes. */
+	fun openSocket(id: Int, url: String, protocols: List<String>, reported: (List<SocketEvent>) -> Unit) {
+		sockets[id] = ScriptSocket(id, url, protocols) { events ->
+			if (events.any { it is SocketEvent.Close }) sockets.remove(id)
+			if (!stopped) reported(events)
+		}
+	}
+
+	fun sendSocket(id: Int, data: String) {
+		sockets[id]?.send(data)
+	}
+
+	/** The script closed socket [id], or its page went away for good (1001), when it reports nothing more. */
+	fun closeSocket(id: Int, code: Int?, reason: String?) {
+		if (code == 1001) sockets.remove(id)?.drop() else sockets[id]?.close(code, reason)
+	}
+
+	/** The screen is gone: every request is cancelled, every socket closes, and no answer lands after this. */
 	fun stop() {
 		stopped = true
 		for (call in inFlight.values) call.cancel()
 		inFlight.clear()
+		for (socket in sockets.values) socket.drop()
+		sockets.clear()
 	}
 
 	/**

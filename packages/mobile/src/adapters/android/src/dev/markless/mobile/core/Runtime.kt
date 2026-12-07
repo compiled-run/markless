@@ -141,6 +141,46 @@ sealed interface JournalEntry {
 		override val node get() = ""
 		override fun toJson() = "{\"op\":\"abort\",\"id\":$id}"
 	}
+
+	/** The script made a WebSocket: connect to [url] offering [protocols], and report what happens with `socket(events)`. */
+	data class Socket(val id: Int, val url: String, val protocols: List<String>) : JournalEntry {
+		override val node get() = ""
+		override fun toJson() = "{\"op\":\"socket\",\"id\":$id,\"url\":${jsonString(url)},\"protocols\":${protocols.joinToString(",", "[", "]") { jsonString(it) }}}"
+	}
+
+	/** The script sent [data] on open socket [id]: send it as one text frame, after every earlier one. */
+	data class SocketSend(val id: Int, val data: String) : JournalEntry {
+		override val node get() = ""
+		override fun toJson() = "{\"op\":\"socketSend\",\"id\":$id,\"data\":${jsonString(data)}}"
+	}
+
+	/** Socket [id] closes (`close()`, or 1001 when its page went away for good): start the closing handshake or stop connecting. */
+	data class SocketClose(val id: Int, val code: Int?, val reason: String?) : JournalEntry {
+		override val node get() = ""
+		override fun toJson() = "{\"op\":\"socketClose\",\"id\":$id${code?.let { ",\"code\":$it" } ?: ""}${reason?.let { ",\"reason\":${jsonString(it)}" } ?: ""}}"
+	}
+}
+
+/** What a host reports of a socket, in the order it happened (`NativeSocketEvent` in the serializer). */
+sealed interface SocketEvent {
+	val id: Int
+	fun toJson(): String
+
+	data class Open(override val id: Int, val protocol: String, val extensions: String) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"open\",\"protocol\":${jsonString(protocol)},\"extensions\":${jsonString(extensions)}}"
+	}
+
+	data class Message(override val id: Int, val data: String) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"message\",\"data\":${jsonString(data)}}"
+	}
+
+	data class Error(override val id: Int) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"error\"}"
+	}
+
+	data class Close(override val id: Int, val code: Int, val reason: String, val wasClean: Boolean) : SocketEvent {
+		override fun toJson() = "{\"id\":$id,\"type\":\"close\",\"code\":$code,\"reason\":${jsonString(reason)},\"wasClean\":$wasClean}"
+	}
 }
 
 /** A request as the script made it: an absolute [url], and a text [body] or none. */
@@ -796,6 +836,20 @@ class Runtime(
 				)
 				JournalEntry.Fetch(id(o.field("id", "leave().requests[]")), request)
 			} +
+			(result["sockets"]?.arr("leave().sockets") ?: emptyList()).map { op ->
+				val o = op.obj("leave().sockets[]")
+				o.only(setOf("op", "id", "url", "protocols", "data", "code", "reason"), "leave().sockets[]")
+				val socket = id(o.field("id", "leave().sockets[]"))
+				when (val name = o.field("op", "leave().sockets[]").str("leave().sockets[].op")) {
+					"socket" -> {
+						socketsMade = true
+						JournalEntry.Socket(socket, o.field("url", "leave().sockets[]").str("leave().sockets[].url"), o.field("protocols", "leave().sockets[]").arr("leave().sockets[].protocols").map { it.str("a subprotocol") })
+					}
+					"socketSend" -> JournalEntry.SocketSend(socket, o.field("data", "leave().sockets[]").str("leave().sockets[].data"))
+					"socketClose" -> JournalEntry.SocketClose(socket, o["code"]?.let(::id), o["reason"]?.str("leave().sockets[].reason"))
+					else -> throw MarklessRuntimeError("leave().sockets[] has op $name, not socket, socketSend or socketClose")
+				}
+			} +
 			(result["calls"]?.arr("leave().calls") ?: emptyList()).map { c ->
 				val o = c.obj("leave().calls[]")
 				o.only(setOf("id", "call", "object", "arguments"), "leave().calls[]")
@@ -902,6 +956,8 @@ class Runtime(
 	private val asyncCells = payload.cells.filter { it.async != null }
 	/** What the async values' runs depend on as last told to the engine; null before the first. */
 	private var asyncSent: String? = null
+	/** Whether the script made a socket, which this screen's leaving closes. */
+	private var socketsMade = false
 	/** Async values a `reset` asked to run again, by slot: sent with the next `tasks` entry. */
 	private val retry = LinkedHashSet<String>()
 
@@ -943,8 +999,12 @@ class Runtime(
 
 	/** The screen is gone: its async values' runs are aborted; the journal holds the requests to cancel. */
 	fun leave(): List<JournalEntry> =
-		if (asyncSent == null) emptyList()
-		else enter("\"kind\":\"tasks\",\"tasks\":[],\"leave\":true").filter { it is JournalEntry.Abort }
+		if (asyncSent == null && !socketsMade) emptyList()
+		else enter("\"kind\":\"tasks\",\"tasks\":[],\"leave\":true").filter { it is JournalEntry.Abort || it is JournalEntry.SocketClose }
+
+	/** What the host's sockets reported since the last call, in order; the script sees each as its own event. */
+	fun socket(events: List<SocketEvent>): List<JournalEntry> =
+		change(null, null) { enter("\"kind\":\"socket\",\"events\":${events.joinToString(",", "[", "]") { it.toJson() }}") }
 
 	/** The host's answer to a `fetch` entry: `{ status, statusText, headers, body }`, or `{ error }` for a network failure. */
 	fun response(id: Int, response: JsValue): List<JournalEntry> =

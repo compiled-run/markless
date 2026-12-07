@@ -734,6 +734,8 @@ public struct StyleExport: Sendable {
 	var clippingSource: LazyList<StyleAssignment>?
 	/// The build's list of the entries holding a box with a padding-box clip: the only ones that can clip; nil reads every entry.
 	var clippingCandidates: [Int]?
+	/// The target's shared nodes, which entries name by number, and an entry's node list read without decoding the entry.
+	var nodePool: NodePool?
 	/// Which boxes clip past their borders, found once per page (by sheet, "" for the page) and shared with its layouts.
 	let clippingFound = ClippingFound()
 
@@ -909,7 +911,8 @@ public struct StyleExport: Sendable {
 				page.append(try raw(f, "interaction"))
 			}
 			return try decodeTarget(
-				try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes, read: read)
+				try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes, read: read,
+				pool: pool)
 		}
 		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
 		let sheetStyles = { (sheets: Reader) throws -> [SheetStyle] in
@@ -1058,7 +1061,8 @@ public struct StyleExport: Sendable {
 
 	private static func decodeTarget(
 		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil,
-		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil, read: ((String) throws -> Data)? = nil
+		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil, read: ((String) throws -> Data)? = nil,
+		pool: [StyleNode] = []
 	) throws -> StyleExport {
 		let targetFields = try chosen.object(
 			required: perState ? ["backend", "viewport", "dpr", "states", "initial", "assignments", "next"] : ["backend", "viewport", "dpr", "nodes"],
@@ -1089,6 +1093,7 @@ public struct StyleExport: Sendable {
 		var planEntries: [Int] = []
 		var planEntryCount: Int?
 		var laterStates: [Range<Int>] = []
+		var entryNodes: [JSONValue] = []
 		var laterState: (Reader) throws -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) = { throw $0.fail("no states file") }
 		if perState {
 			states = try targetFields["states"].array().map { state in
@@ -1118,7 +1123,10 @@ public struct StyleExport: Sendable {
 				_ = try state.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"])
 				return try decodeAssignment(state)
 			}
-			assignments = try targetFields["assignments"].array().map(decodeAssignment)
+			assignments = try targetFields["assignments"].array().map { assignment in
+				entryNodes.append(try assignment.field("nodes").value)
+				return try decodeAssignment(assignment)
+			}
 			initial = Int(try targetFields["initial"].number())
 			next = try targetFields["next"].array().map { row in try row.array().map { column in try column.array().map { Int(try $0.number()) } } }
 			let shapeIsRight = next.count == assignments.count && next.allSatisfy { row in
@@ -1165,6 +1173,7 @@ public struct StyleExport: Sendable {
 					}
 					for state in states {
 						entries.append(assignments.count)
+						entryNodes.append(try state.field("nodes").value)
 						assignments.append(try decodeAssignment(state))
 					}
 					if l.has("planAssignments") {
@@ -1198,6 +1207,16 @@ public struct StyleExport: Sendable {
 			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: NextTable(next), notReady: notReady,
 			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
 		style.interaction = LazyList(interaction)
+		if perState, !pool.isEmpty {
+			let inMemory = entryNodes, later = laterStates
+			style.nodePool = NodePool(nodes: pool) { k in
+				guard k >= inMemory.count else { return inMemory[k] }
+				guard case let .object(fields) = try JSONValue.parse(stateBytes!.subdata(in: later[k - inMemory.count])),
+					let nodes = fields.first(where: { $0.0 == "nodes" })?.1
+				else { throw PayloadError(path: "interaction state \(k - inMemory.count)", reason: "a state needs its nodes") }
+				return nodes
+			}
+		}
 		if targetFields.has("plan") {
 			let plan = try targetFields["plan"]
 			guard try plan.field("version").string() == dragonMarklessPlanVersion else {

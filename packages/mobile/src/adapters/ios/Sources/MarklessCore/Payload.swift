@@ -29,6 +29,8 @@ public enum NativeEventField: String, Sendable {
 public enum NativeBuiltin: String, Sendable {
 	case string = "String", number = "Number", boolean = "Boolean"
 	case abs = "Math.abs", floor = "Math.floor", max = "Math.max", min = "Math.min", round = "Math.round"
+	/// UTF-8 percent-escapes of the text, keeping `A-Z a-z 0-9 - _ . ! ~ * ' ( )`.
+	case encodeURIComponent
 	/// The device's clock, in milliseconds since 1970 (UTC).
 	case dateNow = "Date.now"
 	/// `new Date(ms).toISOString()`.
@@ -37,7 +39,7 @@ public enum NativeBuiltin: String, Sendable {
 
 /// A value computed from cells, with JavaScript's meaning (see `JavaScript.swift`).
 public enum NativeMethod: String, Sendable {
-	case filter, map, findIndex, some, every, includes, indexOf, join, concat, slice, reverse, toReversed
+	case filter, map, findIndex, find, some, every, includes, indexOf, join, concat, slice, reverse, toReversed
 	case toUpperCase, toLowerCase, trim
 }
 

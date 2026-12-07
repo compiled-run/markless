@@ -136,6 +136,12 @@ public enum NativeJournalEntry: Equatable, Sendable {
 	case fetch(id: Int, request: NativeFetchRequest)
 	/// The signal of request `id` aborted (its async value was superseded or left the screen): cancel it, send no response.
 	case abort(id: Int)
+	/// The script made a WebSocket: connect to `url` offering `protocols`, and report what happens with `socket(_:)`.
+	case socket(id: Int, url: String, protocols: [String])
+	/// The script sent `data` on open socket `id`: send it as one text frame, after every earlier one.
+	case socketSend(id: Int, data: String)
+	/// Socket `id` closes (`close()`, or 1001 when its page went away for good): start the closing handshake or stop connecting.
+	case socketClose(id: Int, code: Int?, reason: String?)
 	/// An element marked `overlay` joined the overlay stack (`open`) or left it; a modal one goes in the top layer.
 	case overlay(node: String, open: Bool, modal: Bool)
 	/// The `keydown` or `paste` handler called `preventDefault()`: the host leaves out what the key or paste does.
@@ -186,6 +192,12 @@ public enum NativeJournalEntry: Equatable, Sendable {
 		case let .clearTimer(timer): return .object([("op", .string("clearTimer")), ("timer", .string(timer))])
 		case let .fetch(id, request): return .object([("op", .string("fetch")), ("id", .number(Double(id))), ("request", request.json)])
 		case let .abort(id): return .object([("op", .string("abort")), ("id", .number(Double(id)))])
+		case let .socket(id, url, protocols):
+			return .object([("op", .string("socket")), ("id", .number(Double(id))), ("url", .string(url)), ("protocols", .array(protocols.map(JSONValue.string)))])
+		case let .socketSend(id, data): return .object([("op", .string("socketSend")), ("id", .number(Double(id))), ("data", .string(data))])
+		case let .socketClose(id, code, reason):
+			return .object([("op", .string("socketClose")), ("id", .number(Double(id)))]
+				+ (code.map { [("code", .number(Double($0)))] } ?? []) + (reason.map { [("reason", .string($0))] } ?? []))
 		case let .overlay(node, open, modal):
 			return .object([("op", .string("overlay")), ("node", .string(node)), ("open", .bool(open)), ("modal", .bool(modal))])
 		case .preventDefault: return .object([("op", .string("preventDefault"))])
@@ -386,6 +398,8 @@ public final class NativeRuntime {
 	private let asyncCells: [NativeCell]
 	/// What the async values' runs depend on as last told to the engine; nil before the first.
 	private var asyncSent: String?
+	/// Whether the script made a socket, which this screen's leaving closes.
+	private var socketsMade = false
 	/// Async values a `reset` asked to run again, by slot, in order: sent with the next `tasks` entry.
 	private var retry: [String] = []
 	/// Why a first value taken when the screen opened failed; every later read fails with it, as the web's render does.
@@ -881,7 +895,7 @@ public final class NativeRuntime {
 			return try callScript("leave")
 		}
 		let result = try Reader(try JSONValue.parse(Data(text.utf8)), at: "leave")
-			.object(required: ["writes", "aborts", "timers", "clears", "requests", "logs", "pending", "settled"], optional: ["calls", "commands", "navigate", "prevented", "stopped", "raises", "value", "listening", "watch"])
+			.object(required: ["writes", "aborts", "timers", "clears", "requests", "logs", "pending", "settled"], optional: ["calls", "commands", "navigate", "prevented", "stopped", "raises", "value", "listening", "watch", "sockets"])
 		for write in try result["writes"].array() {
 			let pair = try write.array()
 			guard pair.count == 2 || pair.count == 3 else { throw write.fail("a write is [slot, value] or [slot, value, nonFinite]") }
@@ -924,6 +938,19 @@ public final class NativeRuntime {
 			return .fetch(id: try wholeNumber(fields["id"]), request: NativeFetchRequest(
 				url: try asked["url"].string(), method: try asked["method"].string(), headers: try decodeHeaders(asked["headers"]),
 				body: try NativeFetchBody.decode(asked["body"].value)))
+		}
+		let sockets = try (result.has("sockets") ? result["sockets"].array() : []).map { op -> NativeJournalEntry in
+			let fields = try op.object(required: ["op", "id"], optional: ["url", "protocols", "data", "code", "reason"])
+			let id = try wholeNumber(fields["id"])
+			switch try fields["op"].string() {
+			case "socket":
+				socketsMade = true
+				return .socket(id: id, url: try fields["url"].string(), protocols: try fields["protocols"].array().map { try $0.string() })
+			case "socketSend": return .socketSend(id: id, data: try fields["data"].string())
+			case "socketClose":
+				return .socketClose(id: id, code: fields.has("code") ? try wholeNumber(fields["code"]) : nil, reason: fields.has("reason") ? try fields["reason"].string() : nil)
+			default: throw op.fail("a socket op is socket, socketSend or socketClose")
+			}
 		}
 		let calls = try (result.has("calls") ? result["calls"].array() : []).map { asked -> NativeJournalEntry in
 			let fields = try asked.object(required: ["call", "arguments"], optional: ["id", "object"])
@@ -970,7 +997,7 @@ public final class NativeRuntime {
 			edited[field] = text
 			typed = [.property(node: field, name: "value", value: text)]
 		}
-		let entries: [NativeJournalEntry] = aborts + clears + timers + requests
+		let entries: [NativeJournalEntry] = aborts + clears + timers + requests + sockets
 		guard result.has("navigate") else { return entries + calls + commands + prevented + typed + raised }
 		let opened = try result["navigate"].object(required: ["route", "params", "replace"], optional: ["search"])
 		let params = try opened["params"].keys().map { NativeRouteParam(name: $0, value: try opened["params"].field($0).string()) }
@@ -1128,11 +1155,21 @@ public final class NativeRuntime {
 		}
 	}
 
-	/// The screen is gone: its async values' runs are aborted; the journal holds the requests to cancel.
+	/// The screen is gone: its async values' runs are aborted and its sockets close; the journal holds the requests to cancel and the sockets to close.
 	public func leave() throws -> [NativeJournalEntry] {
-		guard asyncSent != nil else { return [] }
+		guard asyncSent != nil || socketsMade else { return [] }
 		return try enter([("kind", .string("tasks")), ("tasks", .array([])), ("leave", .bool(true))])
-			.filter { if case .abort = $0 { true } else { false } }
+			.filter {
+				switch $0 {
+				case .abort, .socketClose: true
+				default: false
+				}
+			}
+	}
+
+	/// What the host's sockets reported since the last call, in order; the script sees each as its own event.
+	public func socket(_ events: [NativeSocketEvent]) throws -> [NativeJournalEntry] {
+		try change(host: nil) { try self.enter([("kind", .string("socket")), ("events", .array(events.map(\.json)))]) }
 	}
 
 	/// The host's answer to a `fetch` entry.

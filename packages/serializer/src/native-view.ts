@@ -30,6 +30,8 @@ export type NativeMethod =
 	| 'filter'
 	| 'map'
 	| 'findIndex'
+	/** The first element its callback accepts; `null` (the native `undefined`) when none does. */
+	| 'find'
 	| 'some'
 	| 'every'
 	| 'includes'
@@ -53,6 +55,8 @@ export type NativeBuiltin =
 	| 'Math.max'
 	| 'Math.min'
 	| 'Math.round'
+	/** UTF-8 percent-escapes of `String(value)`, keeping `A-Z a-z 0-9 - _ . ! ~ * ' ( )`; a lone surrogate is a `URIError`. */
+	| 'encodeURIComponent'
 	/** The clock when the expression is evaluated, in milliseconds since 1970 (UTC): `Date.now()`, `new Date().getTime()`. */
 	| 'Date.now'
 	/** `new Date(ms).toISOString()`: UTC, `YYYY-MM-DDTHH:mm:ss.sssZ` (six-digit signed years outside 0 to 9999). */
@@ -219,7 +223,8 @@ export type NativeScriptBindings = Readonly<Record<string, NativeScriptBinding>>
  * Host services a payload's script uses, so a host provides only those: timers (`setTimeout` and the rest, through
  * `timer` entries), `fetch` (through `fetch` entries), `console`, `crypto.randomUUID` (from a `seed` the host passes),
  * `navigate` from @markless/router (through a `navigate` entry; the host passes the page's route `params`), and
- * `@markless/device` calls (through `call` entries, answered with `resume` or `reject` actions).
+ * `@markless/device` calls (through `call` entries, answered with `resume` or `reject` actions), and `WebSocket`
+ * (through `socket`, `socketSend` and `socketClose` entries, answered with `socket` actions).
  */
 export type NativeScriptService =
 	| 'timers'
@@ -229,7 +234,11 @@ export type NativeScriptService =
 	| 'navigate'
 	| 'device'
 	| 'media'
-	| 'screen';
+	| 'screen'
+	| 'socket';
+
+/** The services through which a script reaches the network, so an app that uses one needs the platform's network access. */
+export const NATIVE_NETWORK_SERVICES: ReadonlySet<NativeScriptService> = new Set(['fetch', 'socket']);
 
 /** The media features a script's `matchMedia` reads, each with the values a phone answers from its settings, first the web's default. */
 export const NATIVE_SCRIPT_MEDIA_FEATURES = {
@@ -295,7 +304,21 @@ export type NativeReaders = {
 };
 
 /** Expression parts whose value comes from somewhere other than cells, so no cell write tells a host they moved. */
-const OUTSIDE_CELLS = new Set(['field', 'checked', 'focused', 'focusOrigin', 'contains', 'captures', 'formData', 'shown', 'byId', 'drawn', 'event', 'elements', 'device']);
+const OUTSIDE_CELLS = new Set([
+	'field',
+	'checked',
+	'focused',
+	'focusOrigin',
+	'contains',
+	'captures',
+	'formData',
+	'shown',
+	'byId',
+	'drawn',
+	'event',
+	'elements',
+	'device',
+]);
 
 /** Whether an expression reads anything besides cells, its row's item and position, the route and pure builtins. */
 export function nativeExprReadsOutsideCells(expr: unknown): boolean {
@@ -311,55 +334,118 @@ export function nativeExprReadsOutsideCells(expr: unknown): boolean {
 }
 
 /** For each cell, the outputs that read it, and the outputs read after every event: the payload's `readers`. */
-export function nativeReaders(payload: Pick<NativeViewPayload, 'nodes' | 'slots' | 'styleCases' | 'title'>): NativeReaders | undefined {
+export function nativeReaders(
+	payload: Pick<NativeViewPayload, 'nodes' | 'slots' | 'styleCases' | 'title'>,
+): NativeReaders | undefined {
 	const byId = new Map(payload.nodes.map((node) => [node.id, node]));
-	const cells = new Map<string, { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }>();
-	const always = { nodes: new Set<string>(), slots: new Set<string>(), cases: new Set<string>(), title: false };
+	const cells = new Map<
+		string,
+		{ nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }
+	>();
+	const always = {
+		nodes: new Set<string>(),
+		slots: new Set<string>(),
+		cases: new Set<string>(),
+		title: false,
+	};
 	const entry = (cell: string) => {
 		let at = cells.get(cell);
-		if (!at) cells.set(cell, (at = { nodes: new Set(), slots: new Set(), cases: new Set(), title: false }));
+		if (!at)
+			cells.set(
+				cell,
+				(at = { nodes: new Set(), slots: new Set(), cases: new Set(), title: false }),
+			);
 		return at;
 	};
 	// A row's output also reads its list's item, so every cell the lists around it read.
 	const rowExprs = (row: string | undefined): unknown[] => {
 		const out: unknown[] = [];
-		for (let at = row ? byId.get(row) : undefined; at && at.kind === 'repeat'; at = at.row ? byId.get(at.row) : undefined) out.push(at.list);
+		for (
+			let at = row ? byId.get(row) : undefined;
+			at && at.kind === 'repeat';
+			at = at.row ? byId.get(at.row) : undefined
+		)
+			out.push(at.list);
 		return out;
 	};
-	const add = (exprs: ReadonlyArray<unknown>, row: string | undefined, put: (into: { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }) => void) => {
+	const add = (
+		exprs: ReadonlyArray<unknown>,
+		row: string | undefined,
+		put: (into: {
+			nodes: Set<string>;
+			slots: Set<string>;
+			cases: Set<string>;
+			title: boolean;
+		}) => void,
+	) => {
 		const all = [...exprs, ...rowExprs(row)];
 		if (all.some(nativeExprReadsOutsideCells)) put(always);
 		const read = new Set<string>();
-		for (const expr of all) if (expr && typeof expr === 'object') nativeExprCells(expr as NativeExpr, read);
+		for (const expr of all)
+			if (expr && typeof expr === 'object') nativeExprCells(expr as NativeExpr, read);
 		for (const cell of read) put(entry(cell));
 	};
-	const partExprs = (parts: ReadonlyArray<NativeTextPart>) => parts.flatMap((part): NativeExpr[] => ('cell' in part ? [{ cell: part.cell }] : 'expr' in part ? [part.expr] : []));
+	const partExprs = (parts: ReadonlyArray<NativeTextPart>) =>
+		parts.flatMap((part): NativeExpr[] =>
+			'cell' in part ? [{ cell: part.cell }] : 'expr' in part ? [part.expr] : [],
+		);
 	for (const node of payload.nodes) {
 		const exprs: unknown[] =
-			node.kind === 'text' ? partExprs(node.parts)
-			: node.kind === 'element' ? (node.bindings ?? []).map((binding) => binding.value)
-			: node.kind === 'branch' ? [node.test, ...(node.tests ?? [])].filter((test) => test != null)
-			: node.kind === 'repeat' ? [node.list]
-			: node.kind === 'sheet' ? [node.open]
-			: [];
+			node.kind === 'text'
+				? partExprs(node.parts)
+				: node.kind === 'element'
+					? (node.bindings ?? []).map((binding) => binding.value)
+					: node.kind === 'branch'
+						? [node.test, ...(node.tests ?? [])].filter((test) => test != null)
+						: node.kind === 'repeat'
+							? [node.list]
+							: node.kind === 'sheet'
+								? [node.open]
+								: [];
 		if (exprs.length > 0) add(exprs, node.row, (into) => into.nodes.add(node.id));
 	}
 	for (const slot of payload.slots ?? []) {
-		const owner = payload.nodes.find((node) => node.kind === 'element' && (node.style ?? []).some((part) => typeof part !== 'string' && part.slot === slot.id));
+		const owner = payload.nodes.find(
+			(node) =>
+				node.kind === 'element' &&
+				(node.style ?? []).some(
+					(part) => typeof part !== 'string' && part.slot === slot.id,
+				),
+		);
 		// A slot read only while its style case holds is read again when that case moves.
-		const when = slot.when && (payload.styleCases ?? []).find((styleCase) => styleCase.id === slot.when!.case);
-		add([slot.value, ...(when ? [when.value] : [])], slot.row ? (owner?.row ?? slot.row) : undefined, (into) => into.slots.add(slot.id));
+		const when =
+			slot.when &&
+			(payload.styleCases ?? []).find((styleCase) => styleCase.id === slot.when!.case);
+		add(
+			[slot.value, ...(when ? [when.value] : [])],
+			slot.row ? (owner?.row ?? slot.row) : undefined,
+			(into) => into.slots.add(slot.id),
+		);
 	}
-	for (const styleCase of payload.styleCases ?? []) add([styleCase.value], undefined, (into) => into.cases.add(styleCase.id));
+	for (const styleCase of payload.styleCases ?? [])
+		add([styleCase.value], undefined, (into) => into.cases.add(styleCase.id));
 	if (payload.title) add(partExprs(payload.title), undefined, (into) => (into.title = true));
-	if (cells.size === 0 && always.nodes.size + always.slots.size + always.cases.size === 0 && !always.title) return undefined;
-	const set = (at: { nodes: Set<string>; slots: Set<string>; cases: Set<string>; title: boolean }): NativeReaderSet => ({
+	if (
+		cells.size === 0 &&
+		always.nodes.size + always.slots.size + always.cases.size === 0 &&
+		!always.title
+	)
+		return undefined;
+	const set = (at: {
+		nodes: Set<string>;
+		slots: Set<string>;
+		cases: Set<string>;
+		title: boolean;
+	}): NativeReaderSet => ({
 		...(at.nodes.size ? { nodes: [...at.nodes] } : {}),
 		...(at.slots.size ? { slots: [...at.slots] } : {}),
 		...(at.cases.size ? { cases: [...at.cases] } : {}),
 		...(at.title ? { title: true as const } : {}),
 	});
-	return { cells: Object.fromEntries([...cells].map(([cell, at]) => [cell, set(at)])), always: set(always) };
+	return {
+		cells: Object.fromEntries([...cells].map(([cell, at]) => [cell, set(at)])),
+		always: set(always),
+	};
 }
 
 export type NativeTextPart =
@@ -580,7 +666,16 @@ export type NativeGradientStop = { readonly offset: number; readonly color: Nati
 export type NativeGradient = (
 	| { readonly linear: readonly [x1: number, y1: number, x2: number, y2: number] }
 	/** From the focal circle (fx, fy, fr) to the circle (cx, cy, r), which holds it. */
-	| { readonly radial: readonly [fx: number, fy: number, fr: number, cx: number, cy: number, r: number] }
+	| {
+			readonly radial: readonly [
+				fx: number,
+				fy: number,
+				fr: number,
+				cx: number,
+				cy: number,
+				r: number,
+			];
+	  }
 ) & {
 	readonly stops: ReadonlyArray<NativeGradientStop>;
 	/** The affine map from the gradient's units to the shape's: its bounding box, then `gradientTransform`. */
@@ -775,7 +870,9 @@ export type NativeNode = NativePlace &
 				/** A key joined from the item's fields, as the web joins it; `key` is then empty and is not the key. */
 				readonly keyParts?: ProtocolRepeatKeyParts;
 				/** The only values an item's field can hold, by its path joined with `.`, where the build can list them. */
-				readonly itemValues?: Readonly<Record<string, ReadonlyArray<string | number | boolean | null>>>;
+				readonly itemValues?: Readonly<
+					Record<string, ReadonlyArray<string | number | boolean | null>>
+				>;
 		  }
 		| {
 				/**
@@ -853,7 +950,11 @@ export type NativeEventName =
  * A CSS animation's events on a styled page, as the host's run of Dragon's animator gives them (css-animations-1 §4.2): it
  * started, began another iteration, ended, or was removed while it ran.
  */
-export type NativeAnimationEventName = 'animationstart' | 'animationiteration' | 'animationend' | 'animationcancel';
+export type NativeAnimationEventName =
+	| 'animationstart'
+	| 'animationiteration'
+	| 'animationend'
+	| 'animationcancel';
 
 /** What an animation event carries: the `@keyframes` name and the elapsed time in seconds. */
 export type NativeAnimationField = 'animationName' | 'elapsedTime';
@@ -1676,7 +1777,47 @@ export type NativeJournalEntry =
 	/** The script called `fetch`: the host sends the request and answers with a `response` action naming `id`. */
 	| { readonly op: 'fetch'; readonly id: number; readonly request: NativeFetchRequest }
 	/** The signal of the request `id` aborted (its async value was superseded or left the screen): cancel it, send no response. */
-	| { readonly op: 'abort'; readonly id: number };
+	| { readonly op: 'abort'; readonly id: number }
+	/** The script made a WebSocket: the host connects to `url` (ws: or wss:) offering `protocols`, and answers with `socket` actions naming `id`. */
+	| {
+			readonly op: 'socket';
+			readonly id: number;
+			readonly url: string;
+			readonly protocols: ReadonlyArray<string>;
+	  }
+	/** The script sent `data` on open socket `id`: the host sends it as one text frame, after every earlier one. */
+	| { readonly op: 'socketSend'; readonly id: number; readonly data: string }
+	/**
+	 * Socket `id` closes: the script called `close()` (`code` and `reason` as given, none when absent), or its page went
+	 * away for good (1001). The host starts the closing handshake, or stops connecting, and reports the `close`.
+	 */
+	| {
+			readonly op: 'socketClose';
+			readonly id: number;
+			readonly code?: number;
+			readonly reason?: string;
+	  };
+
+/**
+ * What a host reports of a socket, in the order it happened: the handshake finished (the subprotocol and extensions
+ * the server chose), a text message, the connection failed, or it closed (as the web's `CloseEvent` reads).
+ */
+export type NativeSocketEvent =
+	| {
+			readonly id: number;
+			readonly type: 'open';
+			readonly protocol: string;
+			readonly extensions: string;
+	  }
+	| { readonly id: number; readonly type: 'message'; readonly data: string }
+	| { readonly id: number; readonly type: 'error' }
+	| {
+			readonly id: number;
+			readonly type: 'close';
+			readonly code: number;
+			readonly reason: string;
+			readonly wasClean: boolean;
+	  };
 
 /** A request as the script made it; `url` is absolute (a relative one rejects in the script, as with no page to resolve it). */
 export type NativeFetchRequest = {
@@ -1714,8 +1855,12 @@ export type NativeFetchResponse =
  * A presence attribute (`hidden`, `disabled`) whose binding reads state the build cannot enumerate becomes a style case of its
  * own: the payload's `styleCases` entry with this id holds while the attribute is present.
  */
-export const NATIVE_PRESENCE_STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(['hidden', 'disabled']);
-export const nativeAttributeStyleCaseId = (node: string, attribute: string): string => `case:${node}#${attribute}`;
+export const NATIVE_PRESENCE_STYLE_ATTRIBUTES: ReadonlySet<string> = new Set([
+	'hidden',
+	'disabled',
+]);
+export const nativeAttributeStyleCaseId = (node: string, attribute: string): string =>
+	`case:${node}#${attribute}`;
 
 /** The package and export that name the platform's own pieces (`<native.sheet>`); one place, so the name is cheap to change. */
 export const PLATFORM_PIECES_PACKAGE = DEVICE_MODULE;
@@ -1887,6 +2032,7 @@ export const NATIVE_SCRIPT_HOST_GLOBALS: Readonly<
 	AbortSignal: 'abort',
 	console: 'console',
 	fetch: 'fetch',
+	WebSocket: 'socket',
 	crypto: 'crypto',
 	matchMedia: 'media',
 	devicePixelRatio: 'screen',

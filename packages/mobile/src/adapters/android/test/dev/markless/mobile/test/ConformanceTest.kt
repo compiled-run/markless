@@ -18,6 +18,7 @@ import dev.markless.mobile.core.Payload
 import dev.markless.mobile.core.ReaderSet
 import dev.markless.mobile.core.Readers
 import dev.markless.mobile.core.Runtime
+import dev.markless.mobile.core.SocketEvent
 import dev.markless.mobile.core.ScriptEngine
 import dev.markless.mobile.core.ScriptHost
 import dev.markless.mobile.core.TouchPoint
@@ -230,6 +231,24 @@ private fun runVector(file: File, vector: Map<String, Json>, runtime: Runtime) {
 		if (event == "reject") {
 			val error = field(action, "error", "action").obj("action.error")
 			val journal = runtime.reject(field(action, "continuation", "action").str("action.continuation"), field(error, "name", "error").str("name"), field(error, "message", "error").str("message"))
+			val expected = canonical(field(s, "journal", "steps[$n]"))
+			val actual = journal.joinToString(",", "[", "]") { it.toJson() }
+			check("${file.name} step $n", actual == expected) { "expected $expected\n  actual   $actual" }
+			continue
+		}
+		if (event == "socket") {
+			val events = field(action, "events", "action").arr("action.events").map { e ->
+				val o = e.obj("action.events[]")
+				val id = field(o, "id", "event").num("event.id").toInt()
+				when (val type = field(o, "type", "event").str("event.type")) {
+					"open" -> SocketEvent.Open(id, field(o, "protocol", "event").str("event.protocol"), field(o, "extensions", "event").str("event.extensions"))
+					"message" -> SocketEvent.Message(id, field(o, "data", "event").str("event.data"))
+					"error" -> SocketEvent.Error(id)
+					"close" -> SocketEvent.Close(id, field(o, "code", "event").num("event.code").toInt(), field(o, "reason", "event").str("event.reason"), (field(o, "wasClean", "event") as Json.Bool).value)
+					else -> throw IllegalStateException("socket event type $type")
+				}
+			}
+			val journal = runtime.socket(events)
 			val expected = canonical(field(s, "journal", "steps[$n]"))
 			val actual = journal.joinToString(",", "[", "]") { it.toJson() }
 			check("${file.name} step $n", actual == expected) { "expected $expected\n  actual   $actual" }
@@ -1004,6 +1023,10 @@ private fun jsOps() {
 		Js.call("Math.round", listOf(n(-2.5))) to n(-2.0), Js.call("Math.round", listOf(n(2.5))) to n(3.0), Js.call("Math.round", listOf(n(0.49999999999999994))) to n(0.0),
 		Js.call("Math.round", listOf(n(4503599627370497.0))) to n(4503599627370497.0), Js.call("Math.max", listOf()) to n(Double.NEGATIVE_INFINITY), Js.call("Math.max", listOf(n(1.0), n(Double.NaN))) to n(Double.NaN),
 		Js.call("String", listOf()) to str(""), Js.call("Boolean", listOf(str("0"))) to JsValue.Bool(true), Js.call("Math.abs", listOf(str("-3"))) to n(3.0),
+		Js.call("encodeURIComponent", listOf(str("mcp:one é/€ \uD83D\uDE00?#%"))) to str("mcp%3Aone%20%C3%A9%2F%E2%82%AC%20%F0%9F%98%80%3F%23%25"),
+		Js.call("encodeURIComponent", listOf(str("-_.!~*'()AZaz09"))) to str("-_.!~*'()AZaz09"),
+		Js.call("encodeURIComponent", listOf(n(1.5))) to str("1.5"), Js.call("encodeURIComponent", listOf(JsValue.Null)) to str("null"),
+		Js.call("encodeURIComponent", listOf()) to str("undefined"),
 	)
 	for ((n2, pair) in cases.withIndex()) {
 		val (got, want) = pair
@@ -1015,6 +1038,8 @@ private fun jsOps() {
 	val posZero = Js.call("Math.max", listOf(n(-0.0), n(0.0))) as JsValue.Num
 	check("Math.max(-0, 0) is 0", 1 / posZero.value > 0) { "${posZero.value}" }
 	check("round keeps -0 for -0.4", 1 / Js.round(-0.4) < 0) { "${Js.round(-0.4)}" }
+	val lone = runCatching { Js.call("encodeURIComponent", listOf(str("a\uD800b"))) }.exceptionOrNull()
+	check("encodeURIComponent of a lone surrogate is a URIError", lone?.message?.startsWith("URIError") == true) { "$lone" }
 }
 
 private fun attributeRule() {
@@ -1062,6 +1087,9 @@ private fun arrays() {
 		"[1,2,3].slice(-2)" to (show(Js.method("slice", arr(n(1.0), n(2.0), n(3.0)), listOf(v(n(-2.0))))) to "[2,3]"),
 		"[1,2,3].slice(2,1)" to (show(Js.method("slice", arr(n(1.0), n(2.0), n(3.0)), listOf(v(n(2.0)), v(n(1.0))))) to "[]"),
 		"[1,null].join('-')" to (show(Js.method("join", arr(n(1.0), JsValue.Null), listOf(v(str("-"))))) to "\"1-\""),
+		"[3,1,1].find(x => x === 1)" to (show(Js.method("find", arr(n(3.0), n(1.0), n(1.0)), listOf(Js.Arg.Callback { args -> JsValue.Bool(args[0] == n(1.0)) }))) to "1"),
+		"[3,1].find((x, i) => i > 0)" to (show(Js.method("find", arr(n(3.0), n(1.0)), listOf(Js.Arg.Callback { args -> JsValue.Bool((args[1] as JsValue.Num).value > 0) }))) to "1"),
+		"[3].find(() => false)" to (show(Js.method("find", arr(n(3.0)), listOf(Js.Arg.Callback { JsValue.Bool(false) }))) to "null"),
 		"[1].concat(2,[3,[4]])" to (show(Js.method("concat", arr(n(1.0)), listOf(v(n(2.0)), v(arr(n(3.0), arr(n(4.0))))))) to "[1,2,3,[4]]"),
 		"map with index" to (show(Js.method("map", arr(str("a"), str("b")), listOf(Js.Arg.Callback { (item, i) -> Js.binary("+", item, i) }))) to "[\"a0\",\"b1\"]"),
 		"'abc'.slice(-2)" to (show(Js.method("slice", str("abc"), listOf(v(n(-2.0))))) to "\"bc\""),

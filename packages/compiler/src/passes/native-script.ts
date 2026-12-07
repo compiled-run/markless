@@ -12,6 +12,7 @@ import {
 } from '@markless/serializer/native-view';
 import { NATIVE_SCRIPT_ABORT } from './native-script-abort.ts';
 import { NATIVE_SCRIPT_ENCODING } from './native-script-encoding.ts';
+import { NATIVE_SCRIPT_SOCKET } from './native-script-socket.ts';
 import { NATIVE_SCRIPT_URL } from './native-script-url.ts';
 import { SVG_GEOMETRY_SOURCE } from './native-svg-geometry.ts';
 
@@ -1074,6 +1075,9 @@ g.__markless[id] = {
 				if (runs[at].done && kept && kept.state === 'value' && kept.error) cells[slot] = { state: 'error', error: kept.error };
 				if (!runs[at].done || entry.leave) delete runs[at];
 			}
+			if (entry.leave && host.leaveSockets) host.leaveSockets(entry.screen);
+		} else if (entry.kind === 'socket') {
+			host.socketEntry(entry.events);
 		} else if (entry.kind === 'answer') {
 			host.answer(entry.call, entry);
 		} else if (entry.kind === 'response') {
@@ -1097,6 +1101,7 @@ g.__markless[id] = {
 		host.out = null;
 		var left = { writes: writes, timers: out.timers, clears: out.clears, requests: out.requests, aborts: out.aborts, logs: out.logs, commands: out.commands, pending: out.pending, settled: out.settled, raises: out.raises };
 		if (out.calls.length > 0) left.calls = out.calls;
+		if (out.sockets) left.sockets = out.sockets;
 		if (out.prevented) left.prevented = true;
 		if (out.stopped) left.stopped = true;
 		if (out.value !== undefined) left.value = out.value;
@@ -1125,7 +1130,10 @@ function contentId(text: string): string {
 
 /** The engine text every payload's script carries around its own modules: the host services, then the entry points. */
 export type NativeScriptEngine = { readonly services: string; readonly entries: string };
-export const NATIVE_SCRIPT_ENGINE: NativeScriptEngine = { services: HOST_SERVICES, entries: ENTRIES };
+export const NATIVE_SCRIPT_ENGINE: NativeScriptEngine = {
+	services: HOST_SERVICES,
+	entries: ENTRIES,
+};
 
 /**
  * The script a payload's `script` ops and computeds run. Every module is a function run once on first use, imports first,
@@ -1187,10 +1195,12 @@ export function nativeScriptOf(
 		engine.entries,
 	].join('\n');
 	const id = contentId(body);
+	const sockets = services.includes('socket');
 	const standardSources = [
-		...(standards.has('url') || pageUrl ? [NATIVE_SCRIPT_URL] : []),
+		...(standards.has('url') || pageUrl || sockets ? [NATIVE_SCRIPT_URL] : []),
 		...(standards.has('encoding') ? [NATIVE_SCRIPT_ENCODING] : []),
 		...(standards.has('abort') ? [NATIVE_SCRIPT_ABORT] : []),
+		...(sockets ? [NATIVE_SCRIPT_SOCKET] : []),
 		...(pageUrl ? [PAGE_URL_SOURCE] : []),
 	]
 		.map((code) => `${code}\n`)

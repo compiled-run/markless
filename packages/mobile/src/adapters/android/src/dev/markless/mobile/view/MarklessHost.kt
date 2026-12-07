@@ -677,11 +677,15 @@ class MarklessHost(
 
 	private var left = false
 
-	/** The screen is gone: its async values' runs abort, no timer fires and no pending request answers after this. */
+	/** The screen is gone: its async values' runs abort, its sockets close, no timer fires and no pending request answers after this. */
 	fun stopTimersAndRequests() {
 		if (!left) {
 			left = true
-			for (entry in runtime.leave()) if (entry is JournalEntry.Abort) scriptServices.abort(entry.id)
+			for (entry in runtime.leave()) when (entry) {
+				is JournalEntry.Abort -> scriptServices.abort(entry.id)
+				is JournalEntry.SocketClose -> scriptServices.closeSocket(entry.id, entry.code, entry.reason)
+				else -> {}
+			}
 		}
 		timers.removeCallbacksAndMessages(null)
 		pendingTimers.clear()
@@ -1042,6 +1046,14 @@ class MarklessHost(
 					}
 				}
 				is JournalEntry.Abort -> scriptServices.abort(entry.id)
+				is JournalEntry.Socket -> scriptServices.openSocket(entry.id, entry.url, entry.protocols) {
+					if (!released) {
+						WorkCounts.saw(WorkCounts.Event.Data)
+						apply(runtime.socket(it))
+					}
+				}
+				is JournalEntry.SocketSend -> scriptServices.sendSocket(entry.id, entry.data)
+				is JournalEntry.SocketClose -> scriptServices.closeSocket(entry.id, entry.code, entry.reason)
 				is JournalEntry.Rows -> {
 					// An inner list's copy in one outer row is `<list>@<outer key>`.
 					if (runtime.node(entry.node.substringBefore('@')) !is Node.Repeat) throw MarklessHostError("journal names \"${entry.node}\", which is not a list")

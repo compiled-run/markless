@@ -125,7 +125,7 @@ func reproducesConformanceVector(file: URL) throws {
 	let start = try runtime.start().map(\.json)
 	#expect(start.isEmpty ? field("start") == nil : JSONValue.array(start).jsonText == field("start")?.jsonText)
 	defer {
-		let leave = runtime.payload.cells.contains { $0.async != nil } ? (try? runtime.leave().map(\.json)) ?? [.string("leave threw")] : []
+		let leave = runtime.payload.cells.contains { $0.async != nil } || runtime.payload.script?.services.contains(.socket) == true ? (try? runtime.leave().map(\.json)) ?? [.string("leave threw")] : []
 		#expect(leave.isEmpty ? field("leave") == nil : JSONValue.array(leave).jsonText == field("leave")?.jsonText)
 	}
 
@@ -140,6 +140,17 @@ func reproducesConformanceVector(file: URL) throws {
 		{
 			let journal = try runtime.response(Int(id), try NativeFetchResponse.decode(try Reader(try #require(actionFields.first(where: { $0.0 == "response" })?.1), at: "response")))
 			#expect(Array(JSONValue.array(journal.map(\.json)).jsonText.utf8) == Array(expected.jsonText.utf8), "\(file.lastPathComponent) \(eventName) \(id)")
+			continue
+		}
+		if case let .object(stepFields) = step,
+			case let .object(actionFields)? = stepFields.first(where: { $0.0 == "action" })?.1,
+			case let .string(eventName)? = actionFields.first(where: { $0.0 == "event" })?.1,
+			eventName == "socket",
+			let events = actionFields.first(where: { $0.0 == "events" })?.1,
+			let expected = stepFields.first(where: { $0.0 == "journal" })?.1
+		{
+			let journal = try runtime.socket(try Reader(events, at: "events").array().map(NativeSocketEvent.decode))
+			#expect(Array(JSONValue.array(journal.map(\.json)).jsonText.utf8) == Array(expected.jsonText.utf8), "\(file.lastPathComponent) \(eventName)")
 			continue
 		}
 		if case let .object(stepFields) = step,
