@@ -3842,10 +3842,17 @@ export function App() @{
 		expect(awaited.diagnostics).toEqual([]);
 		expect(awaited.payload?.handlers[0]?.ops).toMatchObject([{ op: 'script', type: 'submit' }]);
 
-		const elsewhere = await nativeView(`import { state } from '@markless/core';
+		const empty = await nativeView(`import { state } from '@markless/core';
 export function App() @{
 	let size = state(0);
 	<button onClick={() => (size = [...new FormData()].length + JSON.stringify(size).length)}>{size}</button>
+}`);
+		expect(empty.diagnostics).toEqual([]);
+
+		const elsewhere = await nativeView(`import { state } from '@markless/core';
+export function App() @{
+	let size = state(0);
+	<button onClick={(event) => (size = [...new FormData(event.currentTarget as HTMLFormElement)].length + JSON.stringify(size).length)}>{size}</button>
 }`);
 		expect(elsewhere.diagnostics.map((d) => d.message)).toContain(
 			'the click handler uses `FormData`: an HTML form, which a phone does not have',
