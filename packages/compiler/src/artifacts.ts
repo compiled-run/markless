@@ -139,6 +139,8 @@ export type SemanticScriptGlobal = {
 	readonly member?: string;
 	/** A module statement's use inside a function it declares: it runs when that function is called, not as the module loads. */
 	readonly deferred?: true;
+	/** `new X(…)` with at least one argument, `X` this use (read directly or off the global object). */
+	readonly constructedWithArguments?: true;
 };
 
 /** A handler's or computed's own JavaScript, as a phone's script engine runs it. Native builds only. */
