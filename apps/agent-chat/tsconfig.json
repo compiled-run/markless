@@ -2,6 +2,13 @@
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
+	"contentMappers": [
+		{
+			"package": "@tsrx/content-mapper",
+			"extensions": [".tsrx"],
+			"options": { "compiler": "@markless/compiler/editor" }
+		}
+	],
 	"compilerOptions": {
 		"target": "ES2023",
 		"lib": ["ES2023", "DOM", "DOM.Iterable"],

@@ -9,7 +9,7 @@
 		"dev": "vp dev",
 		"build": "vp build",
 		"preview": "vp preview",
-		"typecheck": "node ../../packages/typescript-plugin/src/tsc.ts -p tsconfig.json",
+		"typecheck": "node ../../scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.json --runExternalCode --noEmit",
 		"vendor": "node vendor/vendor.ts",
 		"notices": "node vendor/notices.ts",
 		"journey": "node journey/web.ts"
