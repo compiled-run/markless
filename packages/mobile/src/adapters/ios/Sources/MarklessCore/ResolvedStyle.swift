@@ -209,8 +209,14 @@ public struct StyleLayout: Sendable {
 	enum Clipping {
 		/// A factored page: each node that does in some entry, read from its tables' nodes.
 		case nodes(Set<String>)
-		/// Each entry in which a box does: those boxes, and every box the entry styles.
-		case entries([(clips: Set<String>, styled: Set<String>)])
+		/// Each entry in which a box does: those boxes, and every box the entry styles; and each clipping box's entries, by box.
+		case entries([(clips: Set<String>, styled: Set<String>)], clippers: [String: [Int]])
+
+		static func entries(_ entries: [(clips: Set<String>, styled: Set<String>)]) -> Clipping {
+			var clippers: [String: [Int]] = [:]
+			for (index, entry) in entries.enumerated() { for id in entry.clips { clippers[id, default: []].append(index) } }
+			return .entries(entries, clippers: clippers)
+		}
 	}
 }
 
@@ -234,7 +240,10 @@ extension StyleLayout {
 	public func clipsPastBordersInAnyEntry(_ id: String, template: String) -> Bool {
 		switch clipping {
 		case let .nodes(ids): return ids.contains(id) || ids.contains(template)
-		case let .entries(entries): return entries.contains { $0.clips.contains(id) || (!$0.styled.contains(id) && $0.clips.contains(template)) }
+		case let .entries(entries, clippers):
+			// Asked once per view built: walking every entry cost 6.7 ms over shop's product list.
+			if clippers[id] != nil { return true }
+			return clippers[template]?.contains { !entries[$0].styled.contains(id) } ?? false
 		}
 	}
 

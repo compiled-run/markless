@@ -937,11 +937,14 @@ final class ViewTree {
 				guard let branch = branches[node], let context = contexts[node] else { throw HostError("journal names branch \(node), which is not shown") }
 				let container = branch.anchor.superview ?? root
 				for id in branch.built { remove(id) }
+				branches[node] = (branch.anchor, index, [])
+				// The page lays out at the state the arm selects before its views are built, so each is placed once, at its own box.
+				let moved = try followArms()
 				var position = (container.subviews.firstIndex(of: branch.anchor) ?? container.subviews.count) + 1
 				let built = try index.map { try build("\(templates[node] ?? node)#\($0)", in: container, at: &position, context) } ?? []
 				branches[node] = (branch.anchor, index, built)
 				settle(container, built: built, context)
-				try followArms()
+				if moved { try sizePage() }
 			case let .rows(node, keys):
 				guard let list = lists[node], var context = contexts[node] else { throw HostError("journal names list \(node), which is not shown") }
 				// An inner list's copy reads its outer row's item as it is now, not as it was when the row was built.
@@ -1285,8 +1288,9 @@ final class ViewTree {
 		label.textColor = .clear
 	}
 
-	/// Moves each styled branch's style state to the arm it shows now, inner ones included, and lays the page out again.
-	private func followArms() throws {
+	/// Moves each styled branch's style state to the arm it shows now, inner ones included, and lays the page out again; answers
+	/// whether the state moved, after which the caller sizes the page once it has built the arm's views.
+	private func followArms() throws -> Bool {
 		var moved = false
 		if let layout {
 			for cell in layout.stateCells {
@@ -1307,10 +1311,10 @@ final class ViewTree {
 			moved = moved || next.assignments != styles.assignments
 			sheetStyles[sheet] = next
 		}
-		guard moved else { return }
+		guard moved else { return false }
 		reselect()
 		try repaint { _ in true }
-		try sizePage()
+		return true
 	}
 
 	/// A touch on the page as Dragon's interaction runtime takes it: the element under the finger, then the state it selects.
