@@ -39,7 +39,7 @@ public enum NativeBuiltin: String, Sendable {
 
 /// A value computed from cells, with JavaScript's meaning (see `JavaScript.swift`).
 public enum NativeMethod: String, Sendable {
-	case filter, map, findIndex, some, every, includes, indexOf, join, concat, slice, reverse, toReversed
+	case filter, map, findIndex, find, some, every, includes, indexOf, join, concat, slice, reverse, toReversed
 	case toUpperCase, toLowerCase, trim
 }
 

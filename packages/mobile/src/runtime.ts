@@ -551,6 +551,8 @@ export function evaluateNativeExpr(
 		const result = (method as (...a: unknown[]) => unknown).apply(target, args) as
 			| Value
 			| undefined;
+		// The native value of `undefined` is null: `find` with no match.
+		if (result === undefined && expr.method === 'find') return null;
 		if (result === undefined) throw new Error(`.${expr.method}() gave undefined`);
 		return result;
 	}
