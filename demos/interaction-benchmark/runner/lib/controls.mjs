@@ -146,7 +146,10 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 		if (!isJsUrl(request.url())) return;
 		state.js[state.phase].push(request.url());
 		phaseOf.set(request, state.phase);
-		purposes[state.phase].push(request.headerValue('sec-purpose').then((purpose) => [request.url(), purpose]));
+		const purpose = request.headerValue('sec-purpose').then((purpose) => [request.url(), purpose]);
+		// Only a caller asking for this phase's requests awaits it; a page closed first must not leave it unhandled.
+		purpose.catch(() => {});
+		purposes[state.phase].push(purpose);
 	});
 	// `fetched` keeps the requests that went to the network; one the HTTP cache answered transfers no bytes and costs no round trip.
 	page.on('requestfinished', async (request) => {
