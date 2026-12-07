@@ -9,6 +9,7 @@ import type {
 	SemanticScriptExport,
 	SemanticScriptFunction,
 	SemanticScriptGlobal,
+	SemanticScriptImportUse,
 	SemanticScriptModule,
 	SemanticScriptStatement,
 	SourceSpan,
@@ -804,7 +805,7 @@ export function scriptModuleOf(
 	): void => {
 		const replaced = new Map<AnyNode, AnyNode>();
 		const uses = new Set<string>();
-		const used = new Map<string, { slot: number; name: string | null }>();
+		const used = new Map<string, SemanticScriptImportUse>();
 		const globals: SemanticScriptGlobal[] = [];
 		const dropped: { name: string; span: SourceSpan }[] = [];
 		const framework: { name: string; source: string; span: SourceSpan }[] = [];
@@ -853,7 +854,15 @@ export function scriptModuleOf(
 			if (imported) {
 				replaced.set(at, imported);
 				const slot = imports.record(binding)!;
-				used.set(`${slot.index}\0${slot.name}`, { slot: slot.index, name: slot.name });
+				const key = `${slot.index}\0${slot.name}`;
+				// `Atom.family(...)`: only the members read reach the script, as in a handler.
+				const member = memberReadOn(semantic, at);
+				const known = used.get(key);
+				const members =
+					(known === undefined || known.members !== undefined) && member !== undefined
+						? [...new Set([...(known?.members ?? []), member])]
+						: undefined;
+				used.set(key, { slot: slot.index, name: slot.name, ...(members ? { members } : {}) });
 			} else if (droppedBindings.has(binding.id))
 				dropped.push({ name: reference.name, span: spanOf(at as never, filename) });
 			else if (binding.scope.id === rootScope.id && !declares.includes(binding.name))
