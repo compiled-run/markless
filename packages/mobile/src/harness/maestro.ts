@@ -19,7 +19,7 @@ export type FlowFailure = {
 	readonly step: number;
 	readonly action: string;
 	/** `flow`: one of the rung's own commands (its action or an expected.json check) failed. */
-	readonly role: 'flow' | 'screenshot' | 'counts' | 'unknown';
+	readonly role: 'flow' | 'screenshot' | 'counts' | 'backMenu' | 'unknown';
 	/** The Maestro command that failed, as Maestro records it (`assertConditionCommand`, `tapOnElement`...). */
 	readonly command?: string;
 	readonly message: string;
@@ -30,6 +30,8 @@ export type FlowResult = {
 	readonly seconds: number;
 	/** For a flow that reads the host's counts: the totals read after each step, or why they could not be. */
 	readonly counts?: ReadonlyArray<HostCounts | string | undefined>;
+	/** The steps whose tap on Back iOS read as a hold, opening the history menu, whose top entry the flow then chose. */
+	readonly backMenu?: ReadonlyArray<number>;
 };
 
 /** Serves the flow's counts reads on a free local port: each `GET /<step>` reads the host's totals before Maestro goes on. */
@@ -51,7 +53,7 @@ async function countsServer(read: () => Promise<HostCounts>) {
 	};
 }
 
-type CommandRecord = {
+export type CommandRecord = {
 	readonly command: Record<string, unknown>;
 	readonly metadata: {
 		readonly status: string;
@@ -62,6 +64,24 @@ type CommandRecord = {
 
 /** Commands Maestro records before the flow's own: variable definitions and the config header. */
 const SETUP_COMMANDS = new Set(['defineVariablesCommand', 'applyConfigurationCommand']);
+
+/** The steps whose history-menu choice ran: Maestro records SKIPPED for a `runFlow` whose condition does not hold. */
+export function backMenuSteps(
+	records: ReadonlyArray<CommandRecord>,
+	flow: Pick<InstrumentedFlow, 'commands'>,
+): number[] {
+	return topLevel(records).flatMap((record, index) => {
+		const owner = flow.commands[index];
+		return owner?.role === 'backMenu' && record.metadata.status === 'COMPLETED' ? [owner.step] : [];
+	});
+}
+
+/** The flow's own top-level commands in the order Maestro ran them, without the setup Maestro records first. */
+const topLevel = (records: ReadonlyArray<CommandRecord>) =>
+	records.filter(
+		(record) =>
+			(record.metadata.depth ?? 0) === 0 && !SETUP_COMMANDS.has(Object.keys(record.command)[0]!),
+	);
 
 /**
  * Runs an instrumented flow on one device, copies its before/after screenshots to `screenshotDir`, and names the first
@@ -115,13 +135,12 @@ export async function runFlow(input: {
 	}
 
 	let failure: FlowFailure | null = null;
+	let backMenu: number[] = [];
 	const recordFile = flowOut ? join(flowOut, 'commands.json') : null;
 	if (recordFile && existsSync(recordFile)) {
-		const records = (JSON.parse(readFileSync(recordFile, 'utf8')) as CommandRecord[]).filter(
-			(record) =>
-				(record.metadata.depth ?? 0) === 0 &&
-				!SETUP_COMMANDS.has(Object.keys(record.command)[0]!),
-		);
+		const all = JSON.parse(readFileSync(recordFile, 'utf8')) as CommandRecord[];
+		backMenu = backMenuSteps(all, input.flow);
+		const records = topLevel(all);
 		const failedAt = records.findIndex((record) => record.metadata.status === 'FAILED');
 		if (failedAt >= 0) {
 			const role = input.flow.commands[failedAt];
@@ -152,5 +171,10 @@ export async function runFlow(input: {
 			message: `maestro exited ${run.code}\n${run.stdout}${run.stderr}`.trim(),
 		};
 	}
-	return { failure, seconds: (performance.now() - started) / 1000, ...(counts && { counts: counts.reads }) };
+	return {
+		failure,
+		seconds: (performance.now() - started) / 1000,
+		...(counts && { counts: counts.reads }),
+		...(backMenu.length > 0 && { backMenu }),
+	};
 }

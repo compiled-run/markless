@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parseAllDocuments, stringify } from 'yaml';
-import { flowSteps, type LadderRung } from '../../proofs/ladder.ts';
+import { backMenuChoice, flowSteps, type LadderRung } from '../../proofs/ladder.ts';
 import { PROOF_APP_ID, PROOF_APP_ID_VARIABLE } from './proof-app.ts';
 import { COUNTS_ARGUMENT, COUNTS_URL_VARIABLE, RELAYOUT_FAULT_ARGUMENT } from './speed-budget.ts';
 
@@ -15,10 +15,13 @@ export type ProofFlowStep = {
 export type InstrumentedFlow = {
 	readonly yaml: string;
 	readonly steps: ReadonlyArray<ProofFlowStep>;
-	/** For each top-level command of `yaml` in order: the step it belongs to and whether it is the rung's own or a screenshot. */
+	/**
+	 * For each top-level command of `yaml` in order: the step it belongs to and whether it is the rung's own, a screenshot,
+	 * or (`backMenu`) the choice of the history menu's top entry that iOS opens when it reads the tap on Back as a hold.
+	 */
 	readonly commands: ReadonlyArray<{
 		readonly step: number;
-		readonly role: 'flow' | 'screenshot' | 'counts';
+		readonly role: 'flow' | 'screenshot' | 'counts' | 'backMenu';
 	}>;
 	/** Set when the flow launches the app counting its work and reads the counts after every step. */
 	readonly counts?: { readonly fault: boolean };
@@ -88,7 +91,12 @@ export function instrumentFlow(
 		const before = index > 0 ? `${pad(index)}-${action}-before` : null;
 		const after = `${pad(index)}-${action}-after`;
 		if (index > 0) push(index, 'screenshot', { takeScreenshot: before });
-		for (const command of commands) push(index, 'flow', launch ? withLaunchArguments(command, launch) : command);
+		for (const command of commands)
+			push(
+				index,
+				isDeepStrictEqual(command, backMenuChoice()) ? 'backMenu' : 'flow',
+				launch ? withLaunchArguments(command, launch) : command,
+			);
 		push(index, 'screenshot', { takeScreenshot: after });
 		// Maestro waits for the harness's answer, which it gives once it has read the host's totals after this step.
 		if (launch) push(index, 'counts', { evalScript: `\${http.get(${COUNTS_URL_VARIABLE} + '/${index}').status}` });

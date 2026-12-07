@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { allRungFolders, PHONE_REFUSED_RUNGS } from '../../proofs/ladder.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from '../harness/proof-app.ts';
-import type { ProofReport } from '../harness/report.ts';
+import { backMenuLine, type ProofReport } from '../harness/report.ts';
 import { affectedRungs, changedPaths, defaultBase } from './affected.ts';
 import { buildAppServer } from '../harness/app-server.ts';
 import { type BundledRung, rungDir, writeBundle } from './bundle.ts';
@@ -302,6 +302,11 @@ function printResult(id: string): Summary | undefined {
 					`FAIL ${rung.name} ${platform} at step ${rung.failure.step} (${rung.failure.action}) (${timing})\n  ${rung.failure.message.split('\n').slice(0, 12).join('\n  ')}`,
 				);
 		}
+	}
+	for (const platform of spec.platforms) {
+		const report = readJson<ProofReport>(join(resultDir(job), `${platform}.json`))!;
+		for (const rung of report.rungs)
+			if (rung.backMenu) console.log(`${rung.name} ${platform}: ${backMenuLine(rung.backMenu)}`);
 	}
 	for (const rung of summary.rerun)
 		console.log(`ran again because its phone was unreachable: ${rung}`);
