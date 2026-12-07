@@ -18,6 +18,7 @@ import dev.markless.mobile.core.Payload
 import dev.markless.mobile.core.ReaderSet
 import dev.markless.mobile.core.Readers
 import dev.markless.mobile.core.Runtime
+import dev.markless.mobile.core.SocketEvent
 import dev.markless.mobile.core.ScriptEngine
 import dev.markless.mobile.core.ScriptHost
 import dev.markless.mobile.core.TouchPoint
@@ -230,6 +231,24 @@ private fun runVector(file: File, vector: Map<String, Json>, runtime: Runtime) {
 		if (event == "reject") {
 			val error = field(action, "error", "action").obj("action.error")
 			val journal = runtime.reject(field(action, "continuation", "action").str("action.continuation"), field(error, "name", "error").str("name"), field(error, "message", "error").str("message"))
+			val expected = canonical(field(s, "journal", "steps[$n]"))
+			val actual = journal.joinToString(",", "[", "]") { it.toJson() }
+			check("${file.name} step $n", actual == expected) { "expected $expected\n  actual   $actual" }
+			continue
+		}
+		if (event == "socket") {
+			val events = field(action, "events", "action").arr("action.events").map { e ->
+				val o = e.obj("action.events[]")
+				val id = field(o, "id", "event").num("event.id").toInt()
+				when (val type = field(o, "type", "event").str("event.type")) {
+					"open" -> SocketEvent.Open(id, field(o, "protocol", "event").str("event.protocol"), field(o, "extensions", "event").str("event.extensions"))
+					"message" -> SocketEvent.Message(id, field(o, "data", "event").str("event.data"))
+					"error" -> SocketEvent.Error(id)
+					"close" -> SocketEvent.Close(id, field(o, "code", "event").num("event.code").toInt(), field(o, "reason", "event").str("event.reason"), (field(o, "wasClean", "event") as Json.Bool).value)
+					else -> throw IllegalStateException("socket event type $type")
+				}
+			}
+			val journal = runtime.socket(events)
 			val expected = canonical(field(s, "journal", "steps[$n]"))
 			val actual = journal.joinToString(",", "[", "]") { it.toJson() }
 			check("${file.name} step $n", actual == expected) { "expected $expected\n  actual   $actual" }

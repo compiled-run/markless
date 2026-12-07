@@ -446,6 +446,9 @@ g.__markless[id] = {
 				if (runs[at].done && kept && kept.state === 'value' && kept.error) cells[slot] = { state: 'error', error: kept.error };
 				if (!runs[at].done || entry.leave) delete runs[at];
 			}
+			if (entry.leave && host.leaveSockets) host.leaveSockets(entry.screen);
+		} else if (entry.kind === 'socket') {
+			host.socketEntry(entry.events);
 		} else if (entry.kind === 'answer') {
 			host.answer(entry.call, entry);
 		} else if (entry.kind === 'response') {
@@ -469,6 +472,7 @@ g.__markless[id] = {
 		host.out = null;
 		var left = { writes: writes, timers: out.timers, clears: out.clears, requests: out.requests, aborts: out.aborts, logs: out.logs, commands: out.commands, pending: out.pending, settled: out.settled, raises: out.raises };
 		if (out.calls.length > 0) left.calls = out.calls;
+		if (out.sockets) left.sockets = out.sockets;
 		if (out.prevented) left.prevented = true;
 		if (out.stopped) left.stopped = true;
 		if (out.value !== undefined) left.value = out.value;
