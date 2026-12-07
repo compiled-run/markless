@@ -159,9 +159,12 @@ a state change, runs its behaviors once the element is in the DOM.
 A phone build renders every element itself, so each instance of a host runs its
 behavior once it is on screen, with no trigger to wait for, and runs the
 cleanup the behavior returned in the event that removes that instance. A phone
-runs a behavior written inline as a function, lowered as data like an event
-handler; a named or factory behavior, or one that needs a script, is a build
-refusal naming it.
+runs a behavior written inline as a function. It is lowered as data where it
+can be, like an event handler. Otherwise it runs as the page's script, called
+with its element as on the web, and a function that run returns is kept and
+called once when the element leaves. A named or factory behavior is a build
+refusal naming it, and so is a behavior inside a `@for` row that needs the
+script.
 
 A host with `attach` and none of those triggers on it or inside it fails the
 build with `MARKLESS_ATTACH_NO_START_TRIGGER`, since its behavior would never
