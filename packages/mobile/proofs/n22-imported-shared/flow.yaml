@@ -2,10 +2,10 @@ appId: ${APP_ID}
 name: n22-imported-shared
 ---
 - runFlow:
-      when:
-          platform: Android
-      commands:
-          - clearState
+    when:
+      platform: Android
+    commands:
+      - clearState
 - launchApp
 - assertVisible: Home page
 - assertVisible: Home taps 0
@@ -33,16 +33,39 @@ name: n22-imported-shared
 - assertNotVisible: Other taps 1
 - assertNotVisible: 1 tap so far
 - runFlow:
-      when:
-          platform: iOS
-      commands:
-          - tapOn:
-                id: BackButton
+    when:
+      platform: iOS
+    commands:
+      - evalScript: ${output.backLanded = false}
+      - copyTextFrom:
+          id: BackButton
+      - tapOn:
+          id: BackButton
 - runFlow:
-      when:
-          platform: Android
-      commands:
-          - pressKey: back
+    when:
+      platform: iOS
+      visible: Home page
+    commands:
+      - evalScript: ${output.backLanded = true}
+- runFlow:
+    when:
+      platform: iOS
+      "true": ${output.backLanded !== true}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              text: ${maestro.copiedText}
+              id: (?!BackButton$).*
+          commands:
+            - tapOn:
+                text: ${maestro.copiedText}
+                id: (?!BackButton$).*
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
 - assertVisible: Home
 - assertVisible: Home page
 - assertVisible: Home taps 2

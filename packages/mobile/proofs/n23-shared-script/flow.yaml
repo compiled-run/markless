@@ -2,10 +2,10 @@ appId: ${APP_ID}
 name: n23-shared-script
 ---
 - runFlow:
-      when:
-          platform: Android
-      commands:
-          - clearState
+    when:
+      platform: Android
+    commands:
+      - clearState
 - launchApp
 - assertVisible: Shared script
 - assertVisible: Feed idle
@@ -30,8 +30,8 @@ name: n23-shared-script
 - assertNotVisible: Feed idle
 - assertNotVisible: Ticks 3
 - extendedWaitUntil:
-      visible: Ticks 3
-      timeout: 16000
+    visible: Ticks 3
+    timeout: 16000
 - assertVisible: Ticks 3
 - assertVisible: Ticks 3
 - assertNotVisible: Ticks 0
@@ -42,16 +42,39 @@ name: n23-shared-script
 - assertVisible: Seen feed live
 - assertVisible: Other
 - runFlow:
-      when:
-          platform: iOS
-      commands:
-          - tapOn:
-                id: BackButton
+    when:
+      platform: iOS
+    commands:
+      - evalScript: ${output.backLanded = false}
+      - copyTextFrom:
+          id: BackButton
+      - tapOn:
+          id: BackButton
 - runFlow:
-      when:
-          platform: Android
-      commands:
-          - pressKey: back
+    when:
+      platform: iOS
+      visible: Shared script
+    commands:
+      - evalScript: ${output.backLanded = true}
+- runFlow:
+    when:
+      platform: iOS
+      "true": ${output.backLanded !== true}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              text: ${maestro.copiedText}
+              id: (?!BackButton$).*
+          commands:
+            - tapOn:
+                text: ${maestro.copiedText}
+                id: (?!BackButton$).*
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
 - assertVisible: Home
 - assertVisible: Shared script
 - assertVisible: Ticks 3
