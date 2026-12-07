@@ -1693,7 +1693,10 @@ export function createNativeViewPayload(
 	/** The module a specifier written in `importer` names, or undefined (and a request for its analysis) when not given. */
 	const moduleAt = (importer: ModuleFacts, specifier: string): ModuleFacts | undefined => {
 		const file = options.modules?.resolve(specifier, importer.graph.filename);
-		if (file === undefined) return undefined;
+		return file === undefined ? undefined : moduleOfFile(file);
+	};
+	/** The module at `file`, or undefined (and a request for its analysis) when the build was not given it. */
+	const moduleOfFile = (file: string): ModuleFacts | undefined => {
 		const known = moduleFactsByFile.get(file);
 		if (known) return known;
 		const analysis = options.modules?.graphs.get(file);
@@ -2854,7 +2857,21 @@ export function createNativeViewPayload(
 			const source = options.readSource?.(file);
 			// JavaScriptCore runs classes as written; Hermes runs none, so a build that may reach Android lowers them.
 			const classes = options.target === 'ios' ? 'keep' : 'lower';
-			factsByFile.set(file, source === undefined ? undefined : scriptFactsOf(source, file, classes));
+			// A definition from another module is not in this module's phone script, so its instance is bound, not re-run.
+			const sharedCalls = new Set(
+				module.graph.sharedInstances.flatMap((use) => {
+					const definition = module.sharedDefinitions.get(use.definitionId);
+					const own =
+						definition !== undefined &&
+						sharedDefinitionId(module.graph.moduleId, definition.exportedName) ===
+							use.definitionId;
+					return !own && use.sourceSpan?.filename === file ? [use.sourceSpan.start] : [];
+				}),
+			);
+			factsByFile.set(
+				file,
+				source === undefined ? undefined : scriptFactsOf(source, file, classes, sharedCalls),
+			);
 		}
 		return factsByFile.get(file);
 	};
@@ -7658,11 +7675,12 @@ export function createNativeViewPayload(
 		what: string,
 	): NativeScriptBinding | null {
 		// An app-wide definition's state may be listed in the module that uses it; its methods are in the module that defines them.
-		const own = scriptFacts(instance.module)?.method(span);
-		const definer = own
-			? instance.module
-			: (moduleFactsByFile.get(span.filename) ?? instance.module);
-		const fact = own ?? scriptFacts(definer)?.method(span);
+		const definer =
+			span.filename === instance.module.graph.filename
+				? instance.module
+				: moduleOfFile(span.filename);
+		if (!definer && missingModules.size > 0) return null;
+		const fact = definer && scriptFacts(definer)?.method(span);
 		if (!fact)
 			return refuseScript(
 				`${what} has no source the build read, so it cannot run as JavaScript`,

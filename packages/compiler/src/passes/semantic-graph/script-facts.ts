@@ -575,6 +575,8 @@ export function scriptFunctionOf(
 	/** A shared factory's method, whose parameters are its arguments rather than an event. */
 	method = false,
 	classes: ScriptClasses = 'lower',
+	/** Where the analyzer found a component calling a shared() definition (`store()`), by start offset. */
+	sharedCalls: ReadonlySet<number> = new Set(),
 ): SemanticScriptFunction | undefined {
 	const root = semanticNodeOf(semantic, graphNode);
 	if (!root) return undefined;
@@ -674,7 +676,8 @@ export function scriptFunctionOf(
 					declaring?.type === 'ClassDeclaration' ||
 					(declaring?.type === 'VariableDeclarator' &&
 						!!declaring.init &&
-						!isFrameworkCall(semantic, declaring.init as AnyNode)));
+						!isFrameworkCall(semantic, declaring.init as AnyNode) &&
+						!sharedCalls.has((declaring.init as AnyNode).start as number)));
 			if (inline && declaring) {
 				if (!inlined.has(declaring)) {
 					inlined.add(declaring);
@@ -1018,7 +1021,13 @@ function nodeOver(
  * A native build's script facts for one module, from the module's own analysis: what the native pass asks for, found
  * by the places the semantic graph records. The web build never loads this.
  */
-export function scriptFactsOf(source: string, filename: string, classes: ScriptClasses = 'lower') {
+export function scriptFactsOf(
+	source: string,
+	filename: string,
+	classes: ScriptClasses = 'lower',
+	/** The start of each `store()` call the analyzer read as a shared instance: its local is bound, not re-run. */
+	sharedCalls: ReadonlySet<number> = new Set(),
+) {
 	const semantic = moduleSemantics(source, filename);
 	let module: SemanticScriptModule | undefined;
 	/** The first argument of the framework call (`computed(...)`, `state(...)`) bound to `name` in `component`. */
@@ -1049,18 +1058,18 @@ export function scriptFactsOf(source: string, filename: string, classes: ScriptC
 		/** A handler written at `span`: an inline function, or the name of one. */
 		handler: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename, false, false, classes);
+			return node && scriptFunctionOf(node, semantic, filename, false, false, classes, sharedCalls);
 		},
 		/** A shared factory's method written at `span` (its property). */
 		method: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
 			const fn = node?.type === 'Property' ? (node.value as AnyNode | undefined) : undefined;
-			return fn && scriptFunctionOf(fn, semantic, filename, false, true, classes);
+			return fn && scriptFunctionOf(fn, semantic, filename, false, true, classes, sharedCalls);
 		},
 		/** A value the template reads, written at `span`. */
 		value: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename, true, false, classes);
+			return node && scriptFunctionOf(node, semantic, filename, true, false, classes, sharedCalls);
 		},
 		/** The list a `@for` iterates, found from where its row element is written. */
 		forList: (rowSpan: SourceSpan): SemanticScriptFunction | undefined => {
@@ -1068,13 +1077,13 @@ export function scriptFactsOf(source: string, filename: string, classes: ScriptC
 			if (!at) return undefined;
 			for (const node of semantic.ancestors(at) as Iterable<AnyNode>)
 				if (node.type === 'JSXForExpression')
-					return scriptFunctionOf(node.right as AnyNode, semantic, filename, true, false, classes);
+					return scriptFunctionOf(node.right as AnyNode, semantic, filename, true, false, classes, sharedCalls);
 			return undefined;
 		},
 		/** The function a `computed(...)` is given, written at `span` (a shared factory's returned `path: computed(...)`). */
 		computedAt: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename, false, false, classes);
+			return node && scriptFunctionOf(node, semantic, filename, false, false, classes, sharedCalls);
 		},
 		/** The function of `computed(...)` bound to `name` in `component` (module level when there is none). */
 		computed: (
@@ -1082,7 +1091,7 @@ export function scriptFactsOf(source: string, filename: string, classes: ScriptC
 			name: string,
 		): SemanticScriptFunction | undefined => {
 			const fn = frameworkArgument(component, name);
-			return fn && scriptFunctionOf(fn, semantic, filename, false, false, classes);
+			return fn && scriptFunctionOf(fn, semantic, filename, false, false, classes, sharedCalls);
 		},
 		/** The first value of `state(...)` bound to `name` in `component` (module level when there is none), as a value. */
 		stateSeed: (
@@ -1090,7 +1099,7 @@ export function scriptFactsOf(source: string, filename: string, classes: ScriptC
 			name: string,
 		): SemanticScriptFunction | undefined => {
 			const seed = frameworkArgument(component, name);
-			return seed && scriptFunctionOf(seed, semantic, filename, true, false, classes);
+			return seed && scriptFunctionOf(seed, semantic, filename, true, false, classes, sharedCalls);
 		},
 		/**
 		 * A call to `name`, a function this module declares or imports from app code, with the arguments the caller passes as
