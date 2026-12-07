@@ -15,6 +15,8 @@ import { bundleMobile, bundleRung, type JobSpec, JOB_VERSION, writeJson } from '
 const mobileDir = resolve(import.meta.dirname, '..', '..');
 export const repoRoot = resolve(mobileDir, '..', '..');
 export const proofsDir = join(mobileDir, 'proofs');
+/** The yardstick apps, whose rungs a failed job names as bare folder names like the proofs. */
+const appsDir = join(mobileDir, 'apps');
 
 /** The folders a run reads besides the rungs, relative to the mobile package: hosts, their tests' vectors, the shells. */
 const HOST_FOLDERS = [
@@ -27,14 +29,18 @@ const HOST_FOLDERS = [
 /** Build output and the hosts' own screenshots: never inputs. */
 const SKIPPED = new Set(['.build', 'build', 'out', 'screenshots', '.swiftpm', 'node_modules']);
 
-/** A rung folder named on the command line: a path, or a folder name under `proofs/`. */
+/** A rung folder named on the command line or by a failed job: a path, or a folder name under `proofs/` or `apps/`. */
 export function rungDir(name: string): string {
 	const asPath = resolve(name);
 	if (existsSync(join(asPath, 'expected.json'))) return asPath;
-	const underProofs = join(proofsDir, name);
-	if (existsSync(join(underProofs, 'expected.json'))) return underProofs;
+	const found = [proofsDir, appsDir]
+		.map((dir) => join(dir, name))
+		.filter((dir) => existsSync(join(dir, 'expected.json')));
+	if (found.length > 1)
+		throw new Error(`${name} names a rung under both ${found.map((dir) => relative(process.cwd(), dir)).join(' and ')}`);
+	if (found[0]) return found[0];
 	throw new Error(
-		`${name} is not a rung folder (no expected.json there or under ${relative(process.cwd(), proofsDir)})`,
+		`${name} is not a rung folder (no expected.json there or under ${relative(process.cwd(), proofsDir)} or ${relative(process.cwd(), appsDir)})`,
 	);
 }
 
