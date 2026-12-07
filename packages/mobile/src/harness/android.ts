@@ -14,6 +14,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	NATIVE_APP_VERSION,
+	NATIVE_NETWORK_SERVICES,
 	type NativeAppPayload,
 	type NativeScript,
 	type NativeViewPayload,
@@ -387,7 +388,7 @@ const ANDROID_ENGINE_DIR = resolve(
 /** A test-build asset: `0` turns off warming the engine at idle, so the first entry starts it (cold). */
 const ENGINE_WARM_ASSET = 'markless/engine-warm';
 
-/** The network security config a build whose script fetches gets: cleartext to the test's 127.0.0.1 server only. */
+/** The network security config a build whose script reaches the network gets: cleartext to the test's 127.0.0.1 server only. */
 const NETWORK_CONFIG = 'markless_network';
 const networkConfig = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
@@ -566,7 +567,7 @@ export async function packProofApk(
 	}
 	// The engine ships only in an APK whose payload has a script; one that fetches may reach the test's server.
 	const scripts = payloadScripts(assets);
-	const fetches = scripts.some((script) => script.services.includes('fetch'));
+	const fetches = scripts.some((script) => script.services.some((service) => NATIVE_NETWORK_SERVICES.has(service)));
 	if (scripts.length > 0 && process.env.MARKLESS_PROOF_ENGINE_WARM === '0')
 		writeFileSync(join(assetDir, ENGINE_WARM_ASSET), '0');
 	const permissions = [

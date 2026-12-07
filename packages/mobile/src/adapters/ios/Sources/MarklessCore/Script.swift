@@ -2,7 +2,7 @@ import Foundation
 
 /// A host service a payload's script uses; a host provides only those it names.
 public enum NativeScriptService: String, Sendable {
-	case timers, fetch, console, crypto, navigate, device, media, screen
+	case timers, fetch, console, crypto, navigate, device, media, screen, socket
 }
 
 /// The JavaScript a payload's `script` ops and script computeds run, in the platform's engine, started on first use.
@@ -163,6 +163,38 @@ public enum NativeFetchResponse: Equatable, Sendable {
 		return .response(
 			status: try wholeNumber(fields["status"]), statusText: try fields["statusText"].string(),
 			headers: try decodeHeaders(fields["headers"]), body: try fields["body"].string())
+	}
+}
+
+/// What a host reports of a socket, in the order it happened (`NativeSocketEvent` in the serializer).
+public enum NativeSocketEvent: Equatable, Sendable {
+	case open(id: Int, protocol: String, extensions: String)
+	case message(id: Int, data: String)
+	case error(id: Int)
+	case close(id: Int, code: Int, reason: String, wasClean: Bool)
+
+	var json: JSONValue {
+		switch self {
+		case let .open(id, chosen, extensions):
+			return .object([("id", .number(Double(id))), ("type", .string("open")), ("protocol", .string(chosen)), ("extensions", .string(extensions))])
+		case let .message(id, data): return .object([("id", .number(Double(id))), ("type", .string("message")), ("data", .string(data))])
+		case let .error(id): return .object([("id", .number(Double(id))), ("type", .string("error"))])
+		case let .close(id, code, reason, wasClean):
+			return .object([("id", .number(Double(id))), ("type", .string("close")), ("code", .number(Double(code))), ("reason", .string(reason)), ("wasClean", .bool(wasClean))])
+		}
+	}
+
+	static func decode(_ reader: Reader) throws -> NativeSocketEvent {
+		let fields = try reader.object(required: ["id", "type"], optional: ["protocol", "extensions", "data", "code", "reason", "wasClean"])
+		let id = try wholeNumber(fields["id"])
+		switch try fields["type"].string() {
+		case "open": return .open(id: id, protocol: try fields["protocol"].string(), extensions: try fields["extensions"].string())
+		case "message": return .message(id: id, data: try fields["data"].string())
+		case "error": return .error(id: id)
+		case "close":
+			return .close(id: id, code: try wholeNumber(fields["code"]), reason: try fields["reason"].string(), wasClean: try fields["wasClean"].bool())
+		default: throw reader.fail("a socket event is open, message, error or close")
+		}
 	}
 }
 
