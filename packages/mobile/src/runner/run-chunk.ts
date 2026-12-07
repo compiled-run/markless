@@ -10,6 +10,7 @@ import { exec } from '../harness/exec.ts';
 import { buildIosShell, installProofApp } from '../harness/ios.ts';
 import { showOnScreenKeyboard, simctl, SimulatorStuck } from '../harness/simctl.ts';
 import { runFlow } from '../harness/maestro.ts';
+import { backMenuLine } from '../harness/report.ts';
 import type { ProofPlatform } from '../harness/proof-app.ts';
 import { hostCountsReader, speedVerdict } from '../harness/speed-budget.ts';
 import { androidTools, type AndroidTools, cacheRoot } from '../harness/tools.ts';
@@ -211,10 +212,12 @@ try {
 					installSeconds,
 					flowSeconds: flow.seconds,
 					...(speed && { steps: speed.steps }),
+					...(flow.backMenu && { backMenu: flow.backMenu }),
 				});
 			}
 		}
 		const last = results.at(-1)!;
+		if (last.backMenu) console.log(`  ${backMenuLine(last.backMenu)}`);
 		console.log(
 			`${last.failure ? 'FAIL' : 'PASS'} ${name} ${platform} (install ${last.installSeconds.toFixed(1)} s, flow ${last.flowSeconds.toFixed(1)} s)${last.failure ? `\n  ${last.failure.action}: ${last.failure.message.split('\n').join('\n  ')}` : ''}`,
 		);

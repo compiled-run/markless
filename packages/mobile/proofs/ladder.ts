@@ -522,6 +522,41 @@ const screenAssertions = (step: LadderStep): unknown[] => [
 		: [{ assertVisible: { id: ENGINE_STARTS_ID, text: engineStartsText(step.engineStarts) } }]),
 ];
 
+/** The back button's label as the flow copied it just before tapping: the title of the page Back goes to. */
+const BACK_TITLE = '${maestro.copiedText}';
+/** The top entry of iOS's back-button history menu: it carries the back button's label, and it is not the button. */
+const backMenuEntry = () => ({ text: BACK_TITLE, id: '(?!BackButton$).*' });
+
+/**
+ * Back by the button on iOS. On a loaded simulator iOS can hold the tap past its long-press time, which opens the
+ * button's history menu instead of going Back. The menu's top entry is the page Back goes to, so choosing it lands where
+ * Back lands. The flow first looks for `destination`, which answers at once after a plain Back, and goes on to the menu
+ * only when that page is not on screen. There it taps only an entry with the button's label that is not the button, so
+ * it never presses Back a second time.
+ */
+export const iosBack = (destination: LadderText): unknown[] => [
+	onPlatform('iOS', [
+		{ evalScript: '${output.backLanded = false}' },
+		{ copyTextFrom: { id: 'BackButton' } },
+		{ tapOn: { id: 'BackButton' } },
+	]),
+	{
+		runFlow: {
+			when: { platform: 'iOS', visible: selector(destination) },
+			commands: [{ evalScript: '${output.backLanded = true}' }],
+		},
+	},
+	backMenuChoice(),
+];
+
+/** The menu path, a top-level command of its own so Maestro's record says whether it ran: the report counts those steps. */
+export const backMenuChoice = () => ({
+	runFlow: {
+		when: { platform: 'iOS', true: '${output.backLanded !== true}' },
+		commands: [{ runFlow: { when: { visible: backMenuEntry() }, commands: [{ tapOn: backMenuEntry() }] } }],
+	},
+});
+
 const onPlatform = (platform: 'iOS' | 'Android', commands: unknown[]) => ({
 	runFlow: { when: { platform }, commands },
 });
@@ -616,7 +651,9 @@ const actionCommands = (action: LadderAction, step: LadderStep): unknown[] => {
 		return action.back === 'gesture'
 			? [EDGE_SWIPE]
 			: [
-					onPlatform('iOS', [{ tapOn: { id: 'BackButton' } }]),
+					...(step.visible[0] === undefined
+						? [onPlatform('iOS', [{ tapOn: { id: 'BackButton' } }])]
+						: iosBack(step.visible[0])),
 					onPlatform('Android', [{ pressKey: 'back' }]),
 				];
 	if ('swipe' in action) {

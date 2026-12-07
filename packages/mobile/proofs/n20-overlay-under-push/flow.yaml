@@ -32,8 +32,31 @@ name: n20-overlay-under-push
     when:
       platform: iOS
     commands:
+      - evalScript: ${output.backLanded = false}
+      - copyTextFrom:
+          id: BackButton
       - tapOn:
           id: BackButton
+- runFlow:
+    when:
+      platform: iOS
+      visible: Guide page
+    commands:
+      - evalScript: ${output.backLanded = true}
+- runFlow:
+    when:
+      platform: iOS
+      "true": ${output.backLanded !== true}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              text: ${maestro.copiedText}
+              id: (?!BackButton$).*
+          commands:
+            - tapOn:
+                text: ${maestro.copiedText}
+                id: (?!BackButton$).*
 - runFlow:
     when:
       platform: Android

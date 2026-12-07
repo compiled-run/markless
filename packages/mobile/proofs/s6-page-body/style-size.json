@@ -1,10 +1,10 @@
 {
 	"perPage": {
-		"/": 55037,
-		"/boats": 55192
+		"/": 55495,
+		"/boats": 55650
 	},
-	"perPageTotal": 110229,
-	"app": 95208,
+	"perPageTotal": 111145,
+	"app": 96196,
 	"targets": {
 		"ios": {
 			"writeLists": 15,
