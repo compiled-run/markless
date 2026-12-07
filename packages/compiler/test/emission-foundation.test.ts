@@ -9,6 +9,7 @@
  */
 import { expect, test } from 'vitest';
 import { print } from '@tsrx/yuku';
+import { PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
 import {
 	EMISSION_CODEGEN_FAILED_CODE,
 	EMISSION_NONDETERMINISTIC_CODE,
@@ -202,9 +203,9 @@ test.each([
 		EMISSION_TSRX_NODE_CODE,
 	],
 	[
-		'parameter property',
-		'class C {\n  constructor(private a: number) {}\n}',
-		'parameter properties cannot be stripped to JavaScript',
+		'parameter property with no super() statement to follow',
+		'class C extends B {\n  constructor(private a: number) {\n    if (a) super(a);\n    else super();\n  }\n}',
+		PARAMETER_PROPERTY_REFUSAL,
 		EMISSION_CODEGEN_FAILED_CODE,
 	],
 	[
@@ -238,9 +239,9 @@ test.each([
 		'TypeScript namespaces cannot be stripped to JavaScript',
 	],
 	[
-		'parameter property',
-		'class C {\n  constructor(private a: number) {}\n}',
-		'parameter properties cannot be stripped to JavaScript',
+		'parameter property with no super() statement to follow',
+		'class C extends B {\n  constructor(private a: number) {\n    if (a) super(a);\n    else super();\n  }\n}',
+		PARAMETER_PROPERTY_REFUSAL,
 	],
 	[
 		'import = require',
