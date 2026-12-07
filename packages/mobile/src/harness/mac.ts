@@ -1,6 +1,6 @@
 // pnpm --filter @markless/mobile mac build <app folder> --out <dir>: writes <dir>/<app>.app, the app as a Mac app (the iOS host
 // as a Mac Catalyst app, its plans reaching a Mac's window sizes and display ratios), signed ad hoc and runnable with `open`.
-// pnpm --filter @markless/mobile mac open <app folder> [--shots <dir> --sizes <w>x<h>,... [--hover <x>,<y>]]: builds it and opens
+// pnpm --filter @markless/mobile mac open <app folder> [--shots <dir> --sizes <w>x<h>,... [--hover <x>,<y>] [--click <x>,<y>]]: builds it and opens
 // it. With --shots the app draws its window at each size into <dir> and quits (WindowShots in shells/ios/Shell.swift). An app
 // whose app.json origin is the runner's app server has its api/ routes served from its web build while it runs, as on the phones.
 // Arguments after `--` go to the app (`-markless-sweep`, ResizeSweep in shells/ios/Shell.swift).
@@ -60,7 +60,13 @@ export async function buildMacApp(appDir: string, outDir: string, origin?: strin
 /** Builds `appDir` as a Mac app and opens it; with `shots`, waits until it has drawn every size and quit. */
 export async function openMacApp(
 	appDir: string,
-	options: { readonly shots?: string; readonly sizes?: string; readonly hover?: string; readonly appArguments?: readonly string[] } = {},
+	options: {
+		readonly shots?: string;
+		readonly sizes?: string;
+		readonly hover?: string;
+		readonly click?: string;
+		readonly appArguments?: readonly string[];
+	} = {},
 ): Promise<string> {
 	const work = mkdtempSync(join(tmpdir(), `markless-mac-${basename(appDir)}-`));
 	// A port of its own, so a phone runner's app server on the same machine keeps the runner's port.
@@ -78,7 +84,10 @@ export async function openMacApp(
 	}
 	const shots = options.shots === undefined ? [] : ['-markless-shots', resolve(options.shots), '-markless-sizes', options.sizes ?? ''];
 	if (options.shots !== undefined) mkdirSync(resolve(options.shots), { recursive: true });
-	const hover = options.hover === undefined ? [] : ['-markless-hover', options.hover];
+	const hover = [
+		...(options.hover === undefined ? [] : ['-markless-hover', options.hover]),
+		...(options.click === undefined ? [] : ['-markless-click', options.click]),
+	];
 	const passed = options.appArguments ?? [];
 	try {
 		await exec('open', ['-n', ...(shots.length > 0 || passed.length > 0 || server ? ['-W'] : []), app, '--args', ...shots, ...hover, ...passed], {
@@ -91,7 +100,7 @@ export async function openMacApp(
 }
 
 const usage = `usage: mac build <app folder> --out <dir>
-       mac open <app folder> [--shots <dir> --sizes <w>x<h>,... [--hover <x>,<y>]] [-- <app arguments>]`;
+       mac open <app folder> [--shots <dir> --sizes <w>x<h>,... [--hover <x>,<y>] [--click <x>,<y>]] [-- <app arguments>]`;
 
 if (import.meta.main) {
 	const [command, ...rest] = process.argv.slice(2);
@@ -106,6 +115,7 @@ if (import.meta.main) {
 	const shots = option('--shots');
 	const sizes = option('--sizes');
 	const hover = option('--hover');
+	const click = option('--click');
 	if (args.length !== 1 || !(command === 'open' || (command === 'build' && out !== undefined))) {
 		console.error(usage);
 		process.exit(2);
@@ -122,6 +132,7 @@ if (import.meta.main) {
 				...(shots === undefined ? {} : { shots }),
 				...(sizes === undefined ? {} : { sizes }),
 				...(hover === undefined ? {} : { hover }),
+				...(click === undefined ? {} : { click }),
 				appArguments,
 			}),
 		);

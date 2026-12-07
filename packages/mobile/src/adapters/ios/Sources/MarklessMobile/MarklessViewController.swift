@@ -801,12 +801,6 @@ public final class MarklessViewController: UIViewController {
 		if let script = payload.script { MarklessScripting.shared.warm(script) }
 	}
 
-	/// A Mac pointer at `point` in the window (nil: it left), taken as UIKit's hover recognizer reports one; for a harness that
-	/// cannot move the system pointer.
-	public func pointerHovered(at point: CGPoint?) {
-		tree?.hovered(at: point.map { view.convert($0, from: nil) })
-	}
-
 	/// Runs the handler for an action and applies its journal, exactly as a tap does; answers whether it called `preventDefault()`.
 	@discardableResult public func perform(_ action: NativeAction) -> Bool {
 		tree?.dismissMessage()
