@@ -1017,11 +1017,12 @@ class MarklessHost(
 				is JournalEntry.Arm -> {
 					val branch = entry.node.substringBefore('@')
 					if (runtime.node(branch) !is Node.Branch) throw MarklessHostError("journal names \"${entry.node}\", which is not a branch")
+					// The page lays out at the state the arm selects before its views are built, so each is placed once, at its own box.
+					followArms()
 					if ('@' !in entry.node) rebuild() else {
 						val key = entry.node.substringAfter('@')
 						rebuild { it.rowKey == key && inArm(it.node, branch) }
 					}
-					followArms()
 				}
 				is JournalEntry.Invalid -> invalid(entry.node, entry.message)
 				is JournalEntry.Timer -> scheduleTimer(entry.node, entry.ms)
@@ -1320,16 +1321,18 @@ class MarklessHost(
 
 	/** Moves each styled branch's style state to the arm it shows now, inner ones included, and lays the page out again. */
 	private fun followArms() {
-		if (page == null) return
-		var moved = false
+		val p = page ?: return
+		var pageMoved = false
+		var sheetMoved = false
 		for (b in styledBranches) {
 			val value = runtime.styleArm(b) ?: continue
 			for (l in allLayouts()) {
 				val before = l.assignment
-				if (l.advance(b, value)) moved = moved || l.assignment != before
+				if (l.advance(b, value) && l.assignment != before) if (l === p) pageMoved = true else sheetMoved = true
 			}
 		}
-		if (moved) repaint()
+		// A page laid out at its new entry was repainted by that layout.
+		if (sheetMoved || (pageMoved && p.shown != painted)) repaint()
 	}
 
 	/** The page assignment the views were last placed for. */
