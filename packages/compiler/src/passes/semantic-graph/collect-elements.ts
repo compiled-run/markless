@@ -2679,7 +2679,7 @@ function behaviorSourceParts(
 				carried?.source ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
 			inputSources: [],
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
-			...(span ? behaviorStatementsField(fn, state) : {}),
+			...(NATIVE_FACTS && span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
 			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
