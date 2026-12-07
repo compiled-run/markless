@@ -215,6 +215,12 @@ public struct StyleLayout: Sendable {
 }
 
 /// A page's `StyleLayout.Clipping` by sheet ("" for the page), found by its first resolve and read by every later one.
+struct NodePool: Sendable {
+	let nodes: [StyleNode]
+	/// An entry's `nodes` as written: pool numbers, or a node written out in full.
+	let entryNodes: @Sendable (Int) throws -> JSONValue
+}
+
 final class ClippingFound: @unchecked Sendable {
 	private let lock = NSLock()
 	private var found: [String: StyleLayout.Clipping] = [:]
@@ -424,13 +430,70 @@ extension StyleExport {
 			payloadIds.contains(id) || id.firstIndex(of: "@").map { allPayloadIds.contains(String(id[..<$0])) } == true
 		}
 		let source = clippingSource ?? assignments
-		return try (clippingCandidates ?? Array(source.indices)).compactMap { index in
+		let candidates = clippingCandidates ?? Array(source.indices)
+		if let nodePool, let grouped = try clippingGroups(candidates, nodePool, styles: styles) { return grouped }
+		return try candidates.compactMap { index in
 			let nodes = try source.element(index).nodes
 			var clips: Set<String> = []
 			for node in nodes where styles(node.id) && node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } }) {
 				if try resolve(node, node.writes).childClip != nil { clips.insert(node.id) }
 			}
 			return clips.isEmpty ? nil : (clips, Set(nodes.map(\.id).filter(styles)))
+		}
+	}
+
+	/// `clippingEntries` from each entry's pool numbers alone, nil when an entry writes a node out in full. Entries clipping the same
+	/// boxes are one group, styling the boxes all of them style: the answer `clipsPastBordersInAnyEntry` reads is the same.
+	private func clippingGroups(
+		_ candidates: [Int], _ pool: NodePool, styles: (String) -> Bool
+	) throws -> [(clips: Set<String>, styled: Set<String>)]? {
+		// Pool nodes sharing an id are one box.
+		var ids: [String] = []
+		var idNumbers: [String: Int] = [:]
+		var idOf: [Int] = []
+		idOf.reserveCapacity(pool.nodes.count)
+		for node in pool.nodes {
+			if let known = idNumbers[node.id] { idOf.append(known); continue }
+			idNumbers[node.id] = ids.count
+			idOf.append(ids.count)
+			ids.append(node.id)
+		}
+		let styledId = ids.map(styles)
+		var clipsAt: [Bool?] = Array(repeating: nil, count: pool.nodes.count)
+		var groupAt: [[Int]: Int] = [:]
+		var keys: [[Int]] = [], entries: [Int] = [], styledIn: [[Int]] = []
+		var numbers: [Int] = []
+		for index in candidates {
+			guard case let .array(items) = try pool.entryNodes(index) else { throw styleError("entry \(index)'s nodes are not a list") }
+			numbers.removeAll(keepingCapacity: true)
+			for item in items {
+				guard case let .number(n) = item, let k = Int(exactly: n), pool.nodes.indices.contains(k) else { return nil }
+				numbers.append(k)
+			}
+			var clips: [Int] = []
+			for k in numbers where styledId[idOf[k]] {
+				if clipsAt[k] == nil {
+					let node = pool.nodes[k]
+					clipsAt[k] = try node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } })
+						&& resolve(node, node.writes).childClip != nil
+				}
+				if clipsAt[k] == true { clips.append(idOf[k]) }
+			}
+			guard !clips.isEmpty else { continue }
+			let key = Set(clips).sorted()
+			let g: Int
+			if let known = groupAt[key] { g = known } else {
+				g = keys.count
+				groupAt[key] = g
+				keys.append(key)
+				entries.append(0)
+				styledIn.append(Array(repeating: 0, count: ids.count))
+			}
+			entries[g] += 1
+			for k in numbers where styledId[idOf[k]] && styledIn[g][idOf[k]] < entries[g] { styledIn[g][idOf[k]] += 1 }
+		}
+		return keys.indices.map { g in
+			(Set(keys[g].map { ids[$0] }), Set(ids.indices.filter { styledIn[g][$0] == entries[g] }.map { ids[$0] }))
 		}
 	}
 
