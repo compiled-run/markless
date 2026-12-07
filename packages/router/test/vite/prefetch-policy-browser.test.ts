@@ -667,6 +667,8 @@ describe('guess budget, every exit', () => {
 				{ timeout: 15_000 },
 			)
 			.toBe(IN_VIEW);
+		// The page counts a fetch when it starts it, so the last request may not have reached the server yet.
+		await expect.poll(() => s.answered.length).toBe(IN_VIEW);
 		s.release();
 		await expect.poll(s.allArrived).toBe(true);
 		await afterFrames(s.page);
