@@ -3,7 +3,7 @@ import { parse as parseTsrx } from '@tsrx/yuku';
 import { parse } from 'yuku';
 import { expect, test } from 'vitest';
 import { EMISSION_PRINT_OPTIONS, printJavaScript } from '../src/passes/emit-codegen.ts';
-import { eraseTypes } from '../src/passes/type-erase.ts';
+import { eraseTypes, PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
 import { TYPE_ERASE_CORPUS, type TypeEraseCase } from './type-erase/corpus.ts';
 
 type Recorded = {
@@ -21,6 +21,15 @@ const FORMATTING_ONLY: Record<string, { readonly code: string; readonly reason: 
 		code: "import { Value } from 'e';\nimport Def from 'f';\nimport 'g';\nimport 'h';\nimport { UsedAsType } from 'i';\nimport * as ns from 'j';\nlet x;\nconsole.log(Value, Def, ns);",
 		reason:
 			'`import Def, { type Another }` loses its only named specifier, so the tree holds a default import alone; the strip printer skipped the specifier while printing and left an empty `{  }`. Both import Def from f and nothing else.',
+	},
+};
+
+// Where erasure writes what the strip printer refused and dropped.
+const WRITTEN: Record<string, { readonly code: string; readonly reason: string }> = {
+	'refused parameter property': {
+		code: 'class Holder {\n  value;\n  other;\n  constructor(value, other = 1) {\n    this.value = value;\n    this.other = other;\n  }\n}',
+		reason:
+			'The strip printer refused the parameter properties and printed plain parameters, so a build that ignored the refusal lost both fields. Erasure writes the assignments, as the web does.',
 	},
 };
 
@@ -44,7 +53,8 @@ test.each(TYPE_ERASE_CORPUS.map((entry) => [entry.name, entry] as const))(
 		const file = parseCase(entry);
 		expect(file.diagnostics).toEqual([]);
 		const printed = printJavaScript(file.program, EMISSION_PRINT_OPTIONS);
-		const recorded = fixtures.cases[name]!;
+		const written = WRITTEN[name];
+		const recorded = written ? { code: written.code, diagnostics: [] } : fixtures.cases[name]!;
 		expect(
 			printed.diagnostics.map(({ message, start, end }) => ({ message, start, end })),
 		).toEqual(recorded.diagnostics);
@@ -78,6 +88,27 @@ test('a tree whose root is itself a cast or a type-only declaration erases inste
 	expect(printJavaScript(cast!.expression, EMISSION_PRINT_OPTIONS).code).toBe('value');
 	expect(printJavaScript(nonNull!.expression, EMISSION_PRINT_OPTIONS).code).toBe('count');
 	expect(printJavaScript(alias, EMISSION_PRINT_OPTIONS)).toMatchObject({ code: '', diagnostics: [] });
+});
+
+test('a derived class writes its parameter properties after its super() statement', () => {
+	const file = parseTsrx(
+		"class Dog extends Animal {\n  tail = 1;\n  constructor(public readonly name: string, sound: string) {\n    const loud = sound.toUpperCase();\n    super(loud);\n    this.wag();\n  }\n}",
+		{ path: 'module.ts' },
+	);
+	expect(printJavaScript(file.program, EMISSION_PRINT_OPTIONS)).toEqual({
+		code: 'class Dog extends Animal {\n  name;\n  tail = 1;\n  constructor(name, sound) {\n    const loud = sound.toUpperCase();\n    super(loud);\n    this.name = name;\n    this.wag();\n  }\n}',
+		map: null,
+		diagnostics: [],
+	});
+});
+
+test('a derived constructor whose super() is inside another statement keeps the refusal', () => {
+	const source = 'class Dog extends Animal {\n  constructor(public name: string) {\n    if (name) super(name);\n    else super();\n  }\n}';
+	const printed = printJavaScript(parseTsrx(source, { path: 'module.ts' }).program, EMISSION_PRINT_OPTIONS);
+	expect(printed.diagnostics).toEqual([
+		{ message: PARAMETER_PROPERTY_REFUSAL, start: source.indexOf('public'), end: source.indexOf(') {') },
+	]);
+	expect(printed.code).not.toContain('this.name');
 });
 
 test('erasure copies the tree and leaves the input as parsed', () => {
