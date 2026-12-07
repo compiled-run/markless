@@ -49,3 +49,56 @@ test('a behavior named rather than written inline is refused by name', async () 
 		expect.stringContaining('the attach behavior `focusIt` is not a function written inline'),
 	);
 });
+
+// A behavior that only a script can run (it hands a callback to a plain store) runs as the page's script.
+const watching = `const watchers = new Set<(name: string) => void>();
+const feed = {
+	watch(name: string, heard: (name: string) => void) {
+		watchers.add(heard);
+		heard(name);
+		return () => {
+			watchers.delete(heard);
+		};
+	},
+};`;
+const scripted = '(element) => { const stop = feed.watch(element.getAttribute("data-name") ?? "none", () => { count += 1; }); return () => { stop(); count -= 1; }; }';
+
+test('a behavior that needs a script runs as the page’s script with its element, and its cleanup there too', async () => {
+	const { payload, diagnostics } = await compile(page(scripted, watching));
+	expect(diagnostics).toEqual([]);
+	const bound = payload!.events.filter((event) => event.event === 'attach' || event.event === 'detach');
+	expect(bound.map((event) => [event.host, event.event])).toEqual([
+		['h1', 'attach'],
+		['h1', 'detach'],
+	]);
+	const [attach, detach] = bound.map((event) => payload!.handlers.find((handler) => handler.id === event.handler)!.ops);
+	expect(attach).toEqual([
+		expect.objectContaining({
+			op: 'script',
+			type: 'markless:attach',
+			bindings: expect.objectContaining({ 'attached element': { elements: { literal: 'h1' } } }),
+		}),
+	]);
+	// The cleanup runs what the attach run returned: the same function and names, as a detach.
+	expect(detach).toEqual([{ ...attach![0], type: 'markless:detach' }]);
+});
+
+test('a behavior that needs a script inside a list row is refused by name', async () => {
+	const source = `import { state } from '@markless/core';
+${watching}
+export function Panel() @{
+	let count = state(0);
+	let names = state(['a', 'b']);
+	<ul>
+		@for (const name of names; key name) {
+			<li onIdle={() => {}} attach={${scripted}}>{name}</li>
+		}
+	</ul>
+}
+`;
+	const { payload, diagnostics } = await compile(source);
+	expect(payload).toBeNull();
+	expect(diagnostics.map((diagnostic) => diagnostic.message)).toContainEqual(
+		expect.stringContaining('a phone runs for an attach only outside a list row so far'),
+	);
+});

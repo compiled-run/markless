@@ -2076,6 +2076,12 @@ export const NATIVE_SCRIPT_DISMISS_EVENT_MEMBERS: ReadonlyArray<ReadonlyArray<st
 /** A submit handler's binding for its form's entries now, which its event's `target` and `currentTarget` carry for FormData. */
 export const NATIVE_SCRIPT_SUBMITTED_FORM = 'submitted form';
 
+/**
+ * The frame name under which a script `attach` behavior receives its element, and its cleanup that element's id: a name
+ * no source can spell, as the submitted form's.
+ */
+export const NATIVE_SCRIPT_ATTACHED_ELEMENT = 'attached element';
+
 /** Members of a page global a phone answers, read straight off it: the focused element, as a proxy, and the screen's history state. */
 export const NATIVE_SCRIPT_PAGE_MEMBERS: Readonly<Record<string, ReadonlyArray<string>>> = {
 	document: ['activeElement', 'addEventListener', 'removeEventListener'],
