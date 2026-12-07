@@ -150,7 +150,7 @@ function mayBeNumber(e: NativeExpr): boolean {
 			? mayBeNumber(e.left) && mayBeNumber(e.right)
 			: e.binary === '-' || e.binary === '*' || e.binary === '/' || e.binary === '%';
 	if ('call' in e) return NUMBER_CALLS.has(e.call);
-	if ('method' in e) return e.method === 'indexOf' || e.method === 'findIndex';
+	if ('method' in e) return e.method === 'indexOf' || e.method === 'findIndex' || e.method === 'find';
 	if ('if' in e) return mayBeNumber(e.whenTrue) && mayBeNumber(e.whenFalse);
 	if ('logical' in e) return mayBeNumber(e.left) && mayBeNumber(e.right);
 	return true;
@@ -881,6 +881,7 @@ const METHODS = new Set<string>([
 	'filter',
 	'map',
 	'findIndex',
+	'find',
 	'some',
 	'every',
 	'includes',

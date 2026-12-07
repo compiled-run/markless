@@ -30,6 +30,8 @@ export type NativeMethod =
 	| 'filter'
 	| 'map'
 	| 'findIndex'
+	/** The first element its callback accepts; `null` (the native `undefined`) when none does. */
+	| 'find'
 	| 'some'
 	| 'every'
 	| 'includes'

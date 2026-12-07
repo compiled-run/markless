@@ -197,6 +197,12 @@ for (const target of [
 			target,
 			lambda(['value'], { binary: '===', left: local('value'), right: literal(1) }),
 		),
+		method(
+			'find',
+			target,
+			lambda(['value'], { binary: '===', left: local('value'), right: literal(1) }),
+		),
+		method('find', target, lambda(['value', 'index'], { binary: '>', left: local('index'), right: literal(0) })),
 	);
 	cases.push(
 		method(
