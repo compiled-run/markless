@@ -70,6 +70,8 @@ public final class MarklessViewController: UIViewController {
 	private var scrollWatches: [ObjectIdentifier: NSKeyValueObservation] = [:]
 	/// This screen's in-flight script requests: the request id the script gave, to the token that cancels it.
 	private var requests: [Int: Int] = [:]
+	/// This screen's script sockets, by the id the script gave.
+	private var sockets: [Int: ScriptSocket] = [:]
 	/// In an app: opens the page a `navigate` entry names, pushed or in this screen's place.
 	var navigator: ((_ route: String, _ params: [NativeRouteParam], _ search: String, _ replace: Bool) throws -> Void)?
 
@@ -287,13 +289,15 @@ public final class MarklessViewController: UIViewController {
 		apply { try self.runtime.start() }
 	}
 
-	/// The screen is gone: the requests of its async values are cancelled and their responses never arrive.
+	/// The screen is gone: the requests of its async values are cancelled and their responses never arrive, and its sockets close.
 	private func leave() {
 		do {
 			try runCalls(try runtime.leave())
 		} catch {
 			hostFailed("\(error)")
 		}
+		for socket in sockets.values { socket.drop() }
+		sockets = [:]
 	}
 
 	public override func didMove(toParent parent: UIViewController?) {
@@ -307,6 +311,19 @@ public final class MarklessViewController: UIViewController {
 		for entry in journal {
 			if case let .release(object) = entry { device.release(object) }
 			if case let .abort(id) = entry, let token = requests.removeValue(forKey: id) { MarklessScripting.shared.cancel(token) }
+			if case let .socket(id, url, protocols) = entry {
+				let runtime = self.runtime
+				sockets[id] = ScriptSocket(id: id, url: url, protocols: protocols) { [weak self] events in
+					guard let self, self.runtime === runtime else { return }
+					if events.contains(where: { if case .close = $0 { true } else { false } }) { self.sockets[id] = nil }
+					WorkCounts.shared.saw(.data)
+					self.apply { try runtime.socket(events) }
+				}
+			}
+			if case let .socketSend(id, data) = entry { sockets[id]?.send(data) }
+			if case let .socketClose(id, code, reason) = entry {
+				if code == 1001 { sockets.removeValue(forKey: id)?.drop() } else { sockets[id]?.close(code: code, reason: reason) }
+			}
 			if case let .fetch(id, request) = entry {
 				let runtime = self.runtime
 				requests[id] = MarklessScripting.shared.fetch(request) { [weak self] response in
@@ -876,7 +893,7 @@ extension NativeJournalEntry {
 	/// Every entry but the ones the page's device runs and the title, which the screen's navigation bar shows.
 	var isForViews: Bool {
 		switch self {
-		case .call, .release, .title, .fetch, .preventDefault, .abort, .slot: false
+		case .call, .release, .title, .fetch, .preventDefault, .abort, .slot, .socket, .socketSend, .socketClose: false
 		default: true
 		}
 	}

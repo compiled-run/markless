@@ -868,7 +868,7 @@ final class ViewTree {
 				if open { sheet.open(from: presenter) } else { sheet.close() }
 			case .navigate, .title, .slot:
 				throw HostError("navigate, title and slot entries reach the screen's controller, not its views")
-			case .call, .release, .fetch, .abort:
+			case .call, .release, .fetch, .abort, .socket, .socketSend, .socketClose:
 				throw HostError("a \(entry.json.jsonText) entry reaches the page's device or script services, not its views")
 			case let .dialog(node, open):
 				try present(node, open: open)
