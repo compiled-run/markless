@@ -193,6 +193,56 @@ if (!host) {
 		};
 		this.has = function (name) { return this.get(name) !== null; };
 		this.forEach = function (fn) { for (var index = 0; index < pairs.length; index++) fn(pairs[index][1], pairs[index][0].toLowerCase()); };
+		// As the web iterates: each name once, lower case and sorted, with its values joined.
+		var names = function () {
+			var found = [];
+			for (var index = 0; index < pairs.length; index++) {
+				var key = pairs[index][0].toLowerCase();
+				if (found.indexOf(key) < 0) found.push(key);
+			}
+			return found.sort();
+		};
+		var self = this;
+		this.keys = function () { return names()[Symbol.iterator](); };
+		this.values = function () { return names().map(function (name) { return self.get(name); })[Symbol.iterator](); };
+		this.entries = function () { return names().map(function (name) { return [name, self.get(name)]; })[Symbol.iterator](); };
+		this[Symbol.iterator] = this.entries;
+	};
+	var utf8Bytes = function (text) {
+		var bytes = [];
+		for (var index = 0; index < text.length; index++) {
+			var code = text.codePointAt(index);
+			if (code > 0xffff) index++;
+			else if (code >= 0xd800 && code <= 0xdfff) code = 0xfffd;
+			if (code < 0x80) bytes.push(code);
+			else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+			else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+			else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+		}
+		return new Uint8Array(bytes);
+	};
+	// The bytes as UTF-8 text, or null when they are not text.
+	var utf8Text = function (bytes) {
+		var out = '';
+		var index = 0;
+		while (index < bytes.length) {
+			var first = bytes[index++];
+			if (first < 0x80) {
+				out += String.fromCharCode(first);
+				continue;
+			}
+			var need = first >= 0xc2 && first <= 0xdf ? 1 : first >= 0xe0 && first <= 0xef ? 2 : first >= 0xf0 && first <= 0xf4 ? 3 : 0;
+			if (need === 0 || index + need > bytes.length) return null;
+			var code = first & (0x3f >> need);
+			for (var part = 0; part < need; part++) {
+				var next = bytes[index++];
+				if ((next & 0xc0) !== 0x80) return null;
+				code = (code << 6) | (next & 0x3f);
+			}
+			if ((need === 2 && (code < 0x800 || (code >= 0xd800 && code <= 0xdfff))) || (need === 3 && (code < 0x10000 || code > 0x10ffff))) return null;
+			out += String.fromCodePoint(code);
+		}
+		return out;
 	};
 	var Response = function (answer, url) {
 		var body = answer.body;
@@ -203,6 +253,7 @@ if (!host) {
 		this.headers = new Headers(answer.headers);
 		this.text = function () { return Promise.resolve(body); };
 		this.json = function () { return Promise.resolve().then(function () { return JSON.parse(body); }); };
+		this.arrayBuffer = function () { return Promise.resolve().then(function () { return utf8Bytes(body).buffer; }); };
 	};
 	g.fetch = function (input, init) {
 		return new Promise(function (resolve, reject) {
@@ -230,8 +281,12 @@ if (!host) {
 					return;
 				}
 			} else if (body !== null && typeof body !== 'string') {
-				reject(new TypeError('a phone sends a text body or a FormData only'));
-				return;
+				var text = body instanceof ArrayBuffer ? utf8Text(new Uint8Array(body)) : ArrayBuffer.isView(body) ? utf8Text(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)) : null;
+				if (text === null) {
+					reject(new TypeError('a phone sends a text body (a string, or bytes that are UTF-8 text) or a FormData only'));
+					return;
+				}
+				body = text;
 			}
 			var signal = options.signal;
 			if (signal && signal.aborted) {

@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: j68-fetch-bytes
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Bytes
+- assertVisible: "Status: idle"
+- tapOn: Send
+- assertNotVisible: "Status: idle"
+- assertVisible: "Status: 200 POST /j68/echo text/plain hello bytes \\|
+    text/plain; charset=utf-8"
+- assertNotVisible: "Status: idle"
