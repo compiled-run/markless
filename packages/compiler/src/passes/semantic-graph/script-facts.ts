@@ -935,6 +935,12 @@ export function scriptModuleOf(
 	for (const entry of semantic.exports) {
 		if (entry.typeOnly || (entry.specifier && isFrameworkImport(entry.specifier))) continue;
 		if (entry.kind === 'named') {
+			// `import { x } from './a'; export { x }`: the import is a slot, not a statement, so export it from that slot.
+			const imported = entry.local ? imports.record(entry.local) : undefined;
+			if (imported) {
+				exports.push({ name: entry.name ?? 'default', slot: imported.index, from: imported.name });
+				continue;
+			}
 			if (
 				!entry.local ||
 				droppedBindings.has(entry.local.id) ||
