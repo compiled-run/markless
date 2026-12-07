@@ -1,0 +1,247 @@
+{
+	"version": "markless.native-conformance/0",
+	"payload": {
+		"version": "markless.native-view/0",
+		"component": "UriComponent",
+		"cells": [
+			{
+				"id": "state:id",
+				"name": "id",
+				"initial": "mcp:one",
+				"styled": true,
+				"domain": [
+					"mcp:one",
+					"é/€ 😀?#"
+				]
+			},
+			{
+				"id": "state:name",
+				"name": "name",
+				"initial": "a b&c",
+				"styled": true,
+				"domain": [
+					"a b&c",
+					"100% sure"
+				]
+			}
+		],
+		"nodes": [
+			{
+				"kind": "element",
+				"id": "h0",
+				"element": "section",
+				"parent": null
+			},
+			{
+				"kind": "element",
+				"id": "h1",
+				"element": "a",
+				"parent": "h0",
+				"bindings": [
+					{
+						"attribute": "href",
+						"value": {
+							"script": "fn:3",
+							"bindings": {
+								"id": {
+									"cell": "state:id"
+								}
+							}
+						}
+					}
+				]
+			},
+			{
+				"kind": "text",
+				"id": "h1:text0",
+				"parent": "h1",
+				"parts": [
+					{
+						"expr": {
+							"script": "fn:0",
+							"bindings": {
+								"id": {
+									"cell": "state:id"
+								}
+							}
+						}
+					}
+				]
+			},
+			{
+				"kind": "element",
+				"id": "h2",
+				"element": "p",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h2:text0",
+				"parent": "h2",
+				"parts": [
+					{
+						"text": "query q="
+					},
+					{
+						"expr": {
+							"script": "fn:1",
+							"bindings": {
+								"name": {
+									"cell": "state:name"
+								}
+							}
+						}
+					}
+				]
+			},
+			{
+				"kind": "element",
+				"id": "h3",
+				"element": "p",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h3:text0",
+				"parent": "h3",
+				"parts": [
+					{
+						"text": "kept "
+					},
+					{
+						"expr": {
+							"script": "fn:2",
+							"bindings": {}
+						}
+					}
+				]
+			},
+			{
+				"kind": "element",
+				"id": "h4",
+				"element": "button",
+				"parent": "h0"
+			},
+			{
+				"kind": "text",
+				"id": "h4:text0",
+				"parent": "h4",
+				"parts": [
+					{
+						"text": "Change"
+					}
+				]
+			}
+		],
+		"events": [
+			{
+				"host": "h4",
+				"event": "activate",
+				"handler": "handler:event:0"
+			}
+		],
+		"handlers": [
+			{
+				"id": "handler:event:0",
+				"ops": [
+					{
+						"op": "assign",
+						"cell": "state:id",
+						"value": {
+							"literal": "é/€ 😀?#"
+						}
+					},
+					{
+						"op": "assign",
+						"cell": "state:name",
+						"value": {
+							"literal": "100% sure"
+						}
+					}
+				]
+			}
+		],
+		"readers": {
+			"cells": {
+				"state:id": {
+					"nodes": [
+						"h1",
+						"h1:text0"
+					]
+				},
+				"state:name": {
+					"nodes": [
+						"h2:text0"
+					]
+				}
+			},
+			"always": {}
+		},
+		"script": {
+			"id": "2dfcbc52abee8726",
+			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0,\"fn:2\":0,\"fn:3\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction threadPath(id) {\n return `/thread/${encodeURIComponent(id)}`;\n}\nfunctions[\"fn:0\"] = function (__s) {\nreturn function () {\nreturn (threadPath(__s.id));\n};\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn function () {\nreturn (encodeURIComponent(__s.name));\n};\n};\nfunctions[\"fn:2\"] = function (__s) {\nreturn function () {\nreturn (encodeURIComponent(\"-_.!~*'()AZaz09\"));\n};\n};\nfunctions[\"fn:3\"] = function (__s) {\nreturn function () {\nreturn (threadPath(__s.id));\n};\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"2dfcbc52abee8726\");\n",
+			"services": []
+		}
+	},
+	"initial": [
+		[
+			"h1:text0",
+			"/thread/mcp%3Aone"
+		],
+		[
+			"h2:text0",
+			"query q=a%20b%26c"
+		],
+		[
+			"h3:text0",
+			"kept -_.!~*'()AZaz09"
+		],
+		[
+			"h4:text0",
+			"Change"
+		]
+	],
+	"initialAttributes": [
+		[
+			"h1",
+			"href",
+			"/thread/mcp%3Aone"
+		]
+	],
+	"steps": [
+		{
+			"action": {
+				"event": "activate",
+				"host": "h4"
+			},
+			"journal": [
+				{
+					"op": "state",
+					"cell": "state:id",
+					"value": "é/€ 😀?#"
+				},
+				{
+					"op": "state",
+					"cell": "state:name",
+					"value": "100% sure"
+				},
+				{
+					"op": "attribute",
+					"node": "h1",
+					"name": "href",
+					"value": "/thread/%C3%A9%2F%E2%82%AC%20%F0%9F%98%80%3F%23"
+				},
+				{
+					"op": "text",
+					"node": "h1:text0",
+					"value": "/thread/%C3%A9%2F%E2%82%AC%20%F0%9F%98%80%3F%23"
+				},
+				{
+					"op": "text",
+					"node": "h2:text0",
+					"value": "query q=100%25%20sure"
+				}
+			]
+		}
+	]
+}

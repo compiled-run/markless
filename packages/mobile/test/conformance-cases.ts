@@ -144,6 +144,11 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		],
 	},
 	{
+		name: 'uri-component',
+		fixture: 'test/fixtures/UriComponent.tsrx',
+		actions: [{ event: 'activate', host: 'h4' }],
+	},
+	{
 		name: 'choices',
 		fixture: 'test/fixtures/Choices.tsrx',
 		actions: [

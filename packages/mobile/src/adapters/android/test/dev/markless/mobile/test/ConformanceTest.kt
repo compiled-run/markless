@@ -1004,6 +1004,10 @@ private fun jsOps() {
 		Js.call("Math.round", listOf(n(-2.5))) to n(-2.0), Js.call("Math.round", listOf(n(2.5))) to n(3.0), Js.call("Math.round", listOf(n(0.49999999999999994))) to n(0.0),
 		Js.call("Math.round", listOf(n(4503599627370497.0))) to n(4503599627370497.0), Js.call("Math.max", listOf()) to n(Double.NEGATIVE_INFINITY), Js.call("Math.max", listOf(n(1.0), n(Double.NaN))) to n(Double.NaN),
 		Js.call("String", listOf()) to str(""), Js.call("Boolean", listOf(str("0"))) to JsValue.Bool(true), Js.call("Math.abs", listOf(str("-3"))) to n(3.0),
+		Js.call("encodeURIComponent", listOf(str("mcp:one é/€ \uD83D\uDE00?#%"))) to str("mcp%3Aone%20%C3%A9%2F%E2%82%AC%20%F0%9F%98%80%3F%23%25"),
+		Js.call("encodeURIComponent", listOf(str("-_.!~*'()AZaz09"))) to str("-_.!~*'()AZaz09"),
+		Js.call("encodeURIComponent", listOf(n(1.5))) to str("1.5"), Js.call("encodeURIComponent", listOf(JsValue.Null)) to str("null"),
+		Js.call("encodeURIComponent", listOf()) to str("undefined"),
 	)
 	for ((n2, pair) in cases.withIndex()) {
 		val (got, want) = pair
@@ -1015,6 +1019,8 @@ private fun jsOps() {
 	val posZero = Js.call("Math.max", listOf(n(-0.0), n(0.0))) as JsValue.Num
 	check("Math.max(-0, 0) is 0", 1 / posZero.value > 0) { "${posZero.value}" }
 	check("round keeps -0 for -0.4", 1 / Js.round(-0.4) < 0) { "${Js.round(-0.4)}" }
+	val lone = runCatching { Js.call("encodeURIComponent", listOf(str("a\uD800b"))) }.exceptionOrNull()
+	check("encodeURIComponent of a lone surrogate is a URIError", lone?.message?.startsWith("URIError") == true) { "$lone" }
 }
 
 private fun attributeRule() {
