@@ -226,6 +226,8 @@ sealed interface Aspect {
 /** [pointer]: an event a touch raises; [touch]: one of those a host reports, from which the runtime raises the rest. */
 enum class EventName(val wire: String, val pointer: Boolean = false, val touch: Boolean = false) {
 	Activate("activate"), Input("input"), Focus("focus"), Blur("blur"), Keydown("keydown"), Keyup("keyup"), Paste("paste"), Dismiss("dismiss"), Cancel("cancel"), Close("close"), Enter("enter"), Submit("submit"), Idle("idle"), Visible("visible"),
+	// An element instance came on screen (its attach behavior runs once for it); `detach` is that behavior's cleanup, run by the runtime when the instance leaves.
+	Attach("attach"), Detach("detach"),
 	PointerDown("pointerdown", true, true), PointerMove("pointermove", true, true), PointerUp("pointerup", true, true), PointerCancel("pointercancel", true, true),
 	PointerOver("pointerover", true), PointerOut("pointerout", true), PointerEnter("pointerenter", true), PointerLeave("pointerleave", true),
 	// A phone browser's compatibility mouse events, raised by the runtime after a tap's pointer events.

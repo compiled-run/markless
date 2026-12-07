@@ -1,0 +1,51 @@
+import { expect, test } from 'vitest';
+import { compileNativeComponent } from '../src/index.ts';
+
+// An element's attach behavior runs on phones as data: its own run when the element shows, its cleanup when it leaves.
+const page = (attach: string, extra = '') => `import { state } from '@markless/core';
+${extra}
+export function Panel() @{
+	let count = state(0);
+	<section>
+		<p onIdle={() => {}} attach={${attach}}>Panel</p>
+		<p>{count}</p>
+	</section>
+}
+`;
+
+const compile = (source: string) => compileNativeComponent({ filename: 'src/panel.tsrx', source });
+
+test('an inline behavior and the cleanup it returns become the element’s attach and detach handlers', async () => {
+	const { payload, diagnostics } = await compile(
+		page('(element) => { count += 1; return () => { count -= 1; }; }'),
+	);
+	expect(diagnostics).toEqual([]);
+	const bound = payload!.events.filter((event) => event.event === 'attach' || event.event === 'detach');
+	expect(bound.map((event) => [event.host, event.event])).toEqual([
+		['h1', 'attach'],
+		['h1', 'detach'],
+	]);
+	const ops = (id: string) => payload!.handlers.find((handler) => handler.id === id)?.ops;
+	expect(ops(bound[0]!.handler)).toEqual([
+		{ op: 'assign', cell: 'state:count', value: { binary: '+', left: { cell: 'state:count' }, right: { literal: 1 } } },
+	]);
+	expect(ops(bound[1]!.handler)).toEqual([
+		{ op: 'assign', cell: 'state:count', value: { binary: '-', left: { cell: 'state:count' }, right: { literal: 1 } } },
+	]);
+});
+
+test('a behavior with no cleanup binds attach alone', async () => {
+	const { payload, diagnostics } = await compile(page('() => { count += 1; }'));
+	expect(diagnostics).toEqual([]);
+	expect(payload!.events.filter((event) => event.event === 'attach' || event.event === 'detach').map((event) => event.event)).toEqual(['attach']);
+});
+
+test('a behavior named rather than written inline is refused by name', async () => {
+	const { payload, diagnostics } = await compile(
+		page('focusIt', 'function focusIt(element: HTMLElement) { element.focus(); }'),
+	);
+	expect(payload).toBeNull();
+	expect(diagnostics.map((diagnostic) => diagnostic.message)).toContainEqual(
+		expect.stringContaining('the attach behavior `focusIt` is not a function written inline'),
+	);
+});

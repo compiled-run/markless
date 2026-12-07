@@ -523,6 +523,7 @@ class MarklessHost(
 	private var drawn = false
 	private var idleQueued = false
 	private var raisingVisible = false
+	private var raisingAttach = false
 
 	/** `idle` waits for the first frame, then for the main thread's queue to go idle, as the web waits for an idle period after load. */
 	private fun startLoadEvents() {
@@ -546,6 +547,7 @@ class MarklessHost(
 
 	private fun scheduleLoadEvents() {
 		if (!drawn || released) return
+		raiseAttach()
 		if (!idleQueued && runtime.due(EventName.Idle).isNotEmpty()) {
 			idleQueued = true
 			android.os.Looper.myQueue().addIdleHandler {
@@ -555,6 +557,22 @@ class MarklessHost(
 			}
 		}
 		raiseVisible()
+	}
+
+	/** Runs `attach` for each element instance that came on screen since the last journal, as the web runs a behavior on an element it creates. */
+	private fun raiseAttach() {
+		if (raisingAttach) return
+		raisingAttach = true
+		try {
+			// An attach that shows more elements makes more due; the bound only stops a runtime that never marks one run.
+			repeat(64) {
+				val due = runtime.due(EventName.Attach)
+				if (due.isEmpty()) return
+				for (host in due) apply(runtime.dispatch(host, EventName.Attach))
+			}
+		} finally {
+			raisingAttach = false
+		}
 	}
 
 	/** An element's box in CSS pixels from the top left of the page's part of the screen, as `getBoundingClientRect()` gives it; null before it is laid out. */
@@ -1668,7 +1686,7 @@ class MarklessHost(
 			EventName.Keydown -> (view as? MarklessField)?.onKey = { key -> prevents(runtime.dispatch(inst.id, EventName.Keydown, key)) }
 			EventName.Keyup -> (view as? MarklessField ?: throw MarklessHostError("keyup event on \"${node.id}\", which is not a text field")).onKeyUp = { key -> apply(runtime.dispatch(inst.id, EventName.Keyup, key)) }
 			EventName.Paste -> (view as? MarklessField ?: throw MarklessHostError("paste event on \"${node.id}\", which is not a text field")).onPaste = { text -> prevents(runtime.dispatch(inst.id, EventName.Paste, text)) }
-			EventName.Cancel, EventName.Close, EventName.Submit, EventName.Idle, EventName.Visible, EventName.PointerDown, EventName.PointerMove, EventName.PointerUp, EventName.PointerCancel,
+			EventName.Cancel, EventName.Close, EventName.Submit, EventName.Idle, EventName.Visible, EventName.Attach, EventName.Detach, EventName.PointerDown, EventName.PointerMove, EventName.PointerUp, EventName.PointerCancel,
 			EventName.PointerOver, EventName.PointerOut, EventName.PointerEnter, EventName.PointerLeave, EventName.MouseOver, EventName.MouseOut,
 			EventName.MouseEnter, EventName.MouseLeave, EventName.MouseMove, EventName.MouseDown, EventName.MouseUp, EventName.Choose, EventName.ContextMenu,
 			// Dispatched by the run of Dragon's animator on a styled page, not wired to a view.

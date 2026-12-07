@@ -157,6 +157,16 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		actions: [{ event: 'activate', host: 'h4' }],
 	},
 	{
+		name: 'attach-panel',
+		fixture: 'test/fixtures/AttachPanel.tsrx',
+		actions: [
+			{ event: 'attach', host: 'h2' },
+			{ event: 'activate', host: 'h1' },
+			{ event: 'activate', host: 'h1' },
+			{ event: 'attach', host: 'h2' },
+		],
+	},
+	{
 		name: 'choices',
 		fixture: 'test/fixtures/Choices.tsrx',
 		actions: [

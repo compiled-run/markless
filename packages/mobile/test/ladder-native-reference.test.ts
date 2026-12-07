@@ -1680,6 +1680,12 @@ function walk(
 			foldNode < 0 ||
 			payload.nodes.findIndex((node) => node.id === instance.split('@')[0]) < foldNode;
 		for (;;) {
+			// A behavior runs once its element is on screen, before the host goes idle.
+			const attach = runtime.due('attach')[0];
+			if (attach !== undefined) {
+				apply(runtime.dispatch({ event: 'attach', host: attach }), index);
+				continue;
+			}
 			const idle = runtime.due('idle')[0];
 			const visible = runtime.due('visible').find(aboveFold);
 			const host = idle ?? visible;

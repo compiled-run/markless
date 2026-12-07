@@ -392,6 +392,8 @@ public final class NativeRuntime {
 	private let now: () -> Double
 	/// `idle` and `visible` handlers that ran, by `<event>\0<instance>`; an instance that leaves the screen is forgotten.
 	private var fired = Set<String>()
+	/// Each instance whose `attach` ran, with the scope its cleanup runs in once the instance leaves.
+	private var attached: [String: NativeScope] = [:]
 	private let screen: Int
 	private let asyncCells: [NativeCell]
 	/// What the async values' runs depend on as last told to the engine; nil before the first.
@@ -1683,7 +1685,7 @@ public final class NativeRuntime {
 				return try cancel.map { try self.run(self.handlers[$0.handler] ?? [], in: .empty) } ?? []
 			}
 		}
-		if action.event == .idle || action.event == .visible {
+		if action.event == .idle || action.event == .visible || action.event == .attach {
 			let key = "\(action.event.rawValue)\u{0}\(action.host)"
 			guard !fired.contains(key), try due(action.event).contains(action.host) else { return [] }
 			fired.insert(key)
@@ -1725,6 +1727,7 @@ public final class NativeRuntime {
 			throw RuntimeError(reason: "\(action.host) is not shown")
 		}
 		let scope = instance.scope
+		if action.event == .attach { attached[action.host] = scope }
 		// A press focuses the control it presses, as the browser does.
 		if action.event == .activate { focused = action.host }
 		eventValue = action.event == .input || action.event == .commit ? action.value ?? "" : nil
@@ -2420,6 +2423,15 @@ public final class NativeRuntime {
 		for overlay in enlisted { origins[overlay] = focusBefore ?? nativeDocumentBody }
 		let overlays = try released.map { NativeJournalEntry.overlay(node: $0, open: false, modal: try isModal($0)) }
 			+ enlisted.map { NativeJournalEntry.overlay(node: $0, open: true, modal: try isModal($0)) }
+		// An instance that left takes its attach behavior's cleanup with it, run in the event that removed it.
+		for (instance, scope) in attached where !(try isShownInstance(instance)) {
+			attached.removeValue(forKey: instance)
+			let template = instance.firstIndex(of: "@").map { String(instance[..<$0]) } ?? instance
+			guard let detach = payload.events.first(where: { $0.host == template && $0.event == .detach }) else { continue }
+			let taken = try run(handlers[detach.handler] ?? [], in: scope)
+			if case .navigate? = taken.first { return taken }
+			calls.append(contentsOf: taken)
+		}
 		try forgetHidden()
 		// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
 		let after = try reread(before, values.touched)
