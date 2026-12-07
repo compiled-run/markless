@@ -1,4 +1,5 @@
 import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '@markless/serializer';
+import { collectRowLocalReads } from './row-local-reads.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer';
 import {
 	asNodes,
@@ -183,6 +184,9 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 	const enclosing = enclosingKeyedRepeat(state);
 	const enclosingItemPath =
 		enclosing && !resolvedCollection ? enclosingRowItemPath(collectionSource, enclosing) : null;
+	// A nested collection the browser reads per enclosing row follows the body locals it names, as a row value does.
+	if (enclosing && !resolvedCollection && !enclosingItemPath && collectionNode)
+		collectRowLocalReads(collectionNode, state);
 	const rowHandlerCollection =
 		(enclosing ? nestedRowHandlers(node, enclosing) : null) ??
 		(resolvedCollection || enclosingItemPath
