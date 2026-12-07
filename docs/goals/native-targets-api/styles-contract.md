@@ -145,7 +145,8 @@ payload (`markless/style.json` in the proof shells).
   Dragon's layout is sent once, which the host reads without parsing; the route's `plan` keeps `version`, `file`, the
   byte range of the plan's entry list (`assignments`) and of each entry (`entries`, start and end), the inline boxes of
   each variant's layout tree (`inlineBoxes`, one variant per entry in `entryVariants`) and a factored page's groups'
-  `first` and `owned`.
+  `first` and `owned`. No shipped interaction carries Dragon's `matches` (what each state matches, and what Chrome forces
+  to reach it): no host reads it, and the harness's held check reads it from a copy the build keeps beside the app.
 
 ## 4. What the host does
 

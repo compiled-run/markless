@@ -6,20 +6,26 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { exec } from './exec.ts';
-import { ANDROID_SHELL_ACTIVITY, PROOF_APP_ID, shippedStyle, type ProofPlatform } from './proof-app.ts';
-import type { ProofRung } from './rung.ts';
+import { ANDROID_SHELL_ACTIVITY, PROOF_APP_ID, PROOF_STYLE_PATH, shippedStyle, type ProofPlatform } from './proof-app.ts';
+import type { ProofAssets, ProofRung } from './rung.ts';
 
-type Level = { readonly states: readonly unknown[]; readonly matches: readonly { readonly active: readonly string[]; readonly focus: string | null; readonly hover: readonly string[] }[] };
+type Matches = readonly (readonly { readonly active: readonly string[]; readonly focus: string | null; readonly hover: readonly string[] }[])[];
 type Dump = { readonly assignment: number; readonly shown?: number };
 
-/** The entry of the state of `level` in which only `node`'s chain is active: the states follow the assignments, level by level. */
-export function pressedEntry(shipped: ReturnType<typeof shippedStyle>, assignment: number, node: string): number {
-	const route = shipped?.routes?.[0] as { assignments: unknown[]; interaction?: { levels: Level[] } } | undefined;
-	const levels = route?.interaction?.levels;
+/**
+ * The entry of the state of `level` in which only `node`'s chain is active: the states follow the assignments, level by level.
+ * `matches`: by route file, what each level's states match, which the build keeps beside the app.
+ */
+export function pressedEntry(assets: ProofAssets, matches: ProofAssets, assignment: number, node: string): number {
+	const index = assets.get(PROOF_STYLE_PATH);
+	const target = index && Object.values((JSON.parse(new TextDecoder().decode(index)) as { readonly targets: Record<string, { readonly routes?: readonly { readonly file?: string }[] }> }).targets)[0];
+	const file = target?.routes?.[0]?.file;
+	const route = shippedStyle(assets)?.routes?.[0] as { assignments: unknown[] } | undefined;
+	const levels = file === undefined ? undefined : matches.get(file);
 	if (route === undefined || levels === undefined) throw new Error('the style export has no interaction states');
 	let entry = route.assignments.length;
-	for (const [i, level] of levels.entries()) {
-		for (const m of level.matches) {
+	for (const [i, level] of (JSON.parse(new TextDecoder().decode(levels)) as Matches).entries()) {
+		for (const m of level) {
 			if (i === assignment && m.active.includes(node) && m.focus === null && m.hover.length === 0) return entry;
 			entry++;
 		}
@@ -39,14 +45,14 @@ export async function heldCheck(input: {
 }): Promise<string[]> {
 	const held = input.rung.expected.held ?? [];
 	if (held.length === 0) return [];
-	const style = shippedStyle(input.rung.assets[input.platform]);
-	if (style === undefined) return ['a held check needs a styled page'];
+	const assets = input.rung.assets[input.platform];
+	if (shippedStyle(assets) === undefined) return ['a held check needs a styled page'];
 	mkdirSync(input.work, { recursive: true });
 	const failures: string[] = [];
 	for (const { text, node } of held) {
 		const read = await openWithDump(input);
 		const before = await settled(read);
-		const want = pressedEntry(style, before.assignment, node);
+		const want = pressedEntry(assets, input.rung.matches[input.platform], before.assignment, node);
 		const flow = join(input.work, 'hold.yaml');
 		writeFileSync(flow, holdFlow(text));
 		// The long press runs while the dump is read: Maestro holds about 3 s.

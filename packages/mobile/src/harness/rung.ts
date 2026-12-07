@@ -60,6 +60,8 @@ export type ProofRung = {
 	readonly app: AppConfig;
 	/** Each phone's own build: a `platform` check keeps a different arm on each. */
 	readonly assets: Readonly<Record<ProofPlatform, ProofAssets>>;
+	/** Beside each phone's build, never installed: by route file, its interaction levels' `matches`, which the held check reads. */
+	readonly matches: Readonly<Record<ProofPlatform, ProofAssets>>;
 	/** The Info.plist and AndroidManifest.xml entries the build derived from the device features the rung uses. */
 	readonly manifest: DeviceManifest;
 };
@@ -547,6 +549,7 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 	);
 	const component = join(dir, COMPONENT_FILE);
 	const assets: Record<ProofPlatform, Array<[string, Uint8Array]>> = { ios: [], android: [] };
+	const matches: Record<ProofPlatform, Array<[string, Uint8Array]>> = { ios: [], android: [] };
 	let manifest: DeviceManifest = { ios: [], android: [] };
 	const appConfig = readAppConfig(dir);
 	const served = `http://127.0.0.1:${APP_SERVER_PORT}`;
@@ -654,8 +657,9 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 					);
 				const style = await appStyle(dir, name, build.styleInputs);
 				for (const phone of PROOF_PLATFORMS) {
-					const { files, scans } = nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
-					assets[phone].push(...styleAssets([...files, ...(await dragonPlanScans(files, scans))], style.fonts, name, dir));
+					const shipped = nativeAppStyleFiles(style.style, phone, PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
+					assets[phone].push(...styleAssets([...shipped.files, ...(await dragonPlanScans(shipped.files, shipped.scans))], style.fonts, name, dir));
+					matches[phone].push(...shipped.matches);
 				}
 			}
 		}
@@ -676,6 +680,7 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 		expected,
 		app: appConfig,
 		assets: { ios: new Map(assets.ios), android: new Map(assets.android) },
+		matches: { ios: new Map(matches.ios), android: new Map(matches.android) },
 		manifest,
 	};
 }

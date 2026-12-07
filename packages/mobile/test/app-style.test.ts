@@ -6,6 +6,7 @@ import {
 	nativeAppStyleSize,
 	productByArithmetic,
 	readDragonStyleExport,
+	withoutMatches,
 	type DragonStyleExport,
 	type NativeAppStyle,
 } from '../src/app-style.ts';
@@ -332,16 +333,22 @@ test("a route's interaction states ship in their own file, each at its byte offs
 	const state = (r: number) => ({ ...ios.assignments[0]!, canvas: { r, g: 0, b: 0, alpha: 255 } });
 	const pressed: DragonStyleExport = {
 		...shelf,
-		targets: { ios: { ...ios, interaction: { levels: [{ tables: [], addresses: ['h0'], matches: [[], []], states: [state(1), state(200)] }] } } },
+		targets: { ios: { ...ios, interaction: { levels: [{ tables: [], addresses: ['h0'], matches: [{ active: [] }, { active: ['h0'] }], states: [state(1), state(200)] }] } } },
 	} as unknown as DragonStyleExport;
 	const style = nativeAppStyle([{ pattern: '/', exported: pressed }]);
-	const files = new Map(nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles').files);
+	const shipped = nativeAppStyleFiles(style, 'ios', 'app/style.json', 'app/styles');
+	const files = new Map(shipped.files);
 	expect([...files.keys()]).toEqual(['app/style.json', 'app/styles/0.json', 'app/styles/0.states.json']);
 	const route = JSON.parse(new TextDecoder().decode(files.get('app/styles/0.json')!)) as {
 		interaction: { levels: Array<{ states: unknown }>; states: { file: string; offsets: number[] } };
 	};
 	const inline = style.targets.ios!.routes[0]!.interaction!.levels[0]!.states;
 	expect(route.interaction.levels[0]!.states).toBe(2);
+	// What each state matches stays beside the app for the harness; no phone reads it.
+	expect(Object.keys(route.interaction.levels[0]!)).not.toContain('matches');
+	expect(shipped.matches.map(([file, bytes]) => [file, JSON.parse(new TextDecoder().decode(bytes))])).toEqual([
+		['app/styles/0.json', [[{ active: [] }, { active: ['h0'] }]]],
+	]);
 	expect(route.interaction.states.file).toBe('app/styles/0.states.json');
 	const bytes = files.get('app/styles/0.states.json')!;
 	const { offsets } = route.interaction.states;
@@ -368,6 +375,21 @@ test("a factored page's product is written as arithmetic, and one whose transiti
 	next[0]![0]![0] = next[0]![0]![0] === 0 ? 1 : 0;
 	const odd = { ...route, product: { ...route.product, next } } as typeof route;
 	expect(productByArithmetic(odd)).toBe(odd);
+});
+
+test("a factored page ships without what its states match, in its tables' pools and its product's", () => {
+	const fixture = JSON.parse(
+		readFileSync(new URL('../src/adapters/ios/Tests/MarklessCoreTests/Fixtures/state-groups.native-style.json', import.meta.url), 'utf8'),
+	) as { targets: { ios: NativeAppStyle['targets'][string]['routes'][number] } };
+	const keys = (value: unknown): string[] =>
+		Array.isArray(value)
+			? value.flatMap(keys)
+			: typeof value === 'object' && value !== null
+				? Object.entries(value).flatMap(([key, field]) => [key, ...keys(field)])
+				: [];
+	const route = productByArithmetic(fixture.targets.ios);
+	expect(keys(route)).toContain('matches');
+	expect(keys(withoutMatches(route))).not.toContain('matches');
 });
 
 test("a route names the entries holding a box with a padding-box clip, counting its states after its assignments", () => {
