@@ -881,14 +881,16 @@ public struct StyleExport: Sendable {
 			guard writes.indices.contains(index) else { throw node.fail("writes \(index) is not in the target's writes") }
 			return .object(entries.map { $0.0 == "writes" ? ("writes", writes[index]) : $0 })
 		}
-		// Each node of the target's pool decoded once; an assignment or state that names it by index shares it.
-		let pool: [StyleNode] = targetFields.has("nodes")
-			? try targetFields["nodes"].array().map { try decodeNode(try Reader(try withWrites($0), at: $0.path)) } : []
+		// Each node of the target's pool decoded the first time an entry names it, then shared by every route.
+		let poolNodes = targetFields.has("nodes") ? try targetFields["nodes"].array() : []
+		let pool = LazyList(count: poolNodes.count) { (k: Int) throws -> StyleNode in
+			try decodeNode(try Reader(try withWrites(poolNodes[k]), at: poolNodes[k].path))
+		}
 		let listed = { (node: Reader) throws -> StyleNode in
 			guard case .number = node.value else { return try decodeNode(try Reader(try withWrites(node), at: node.path)) }
 			let index = Int(try node.number())
 			guard pool.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
-			return pool[index]
+			return try pool.element(index)
 		}
 		let raw = { (fields: Fields, key: String) throws -> (String, JSONValue) in (key, try fields[key].value) }
 		let expanded = { (reader: Reader, f: Fields, viewport: (String, JSONValue)) throws -> StyleExport in
@@ -1062,7 +1064,7 @@ public struct StyleExport: Sendable {
 	private static func decodeTarget(
 		_ chosen: Reader, perState: Bool, fonts: [(id: String, file: String)], backend: String, pageScrollUndecided: String? = nil,
 		nodeOf: @escaping (Reader) throws -> StyleNode = decodeNode, stateBytes: Data? = nil, read: ((String) throws -> Data)? = nil,
-		pool: [StyleNode] = []
+		pool: LazyList<StyleNode> = []
 	) throws -> StyleExport {
 		let targetFields = try chosen.object(
 			required: perState ? ["backend", "viewport", "dpr", "states", "initial", "assignments", "next"] : ["backend", "viewport", "dpr", "nodes"],

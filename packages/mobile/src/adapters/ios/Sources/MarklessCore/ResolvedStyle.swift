@@ -220,13 +220,14 @@ public struct StyleLayout: Sendable {
 	}
 }
 
-/// A page's `StyleLayout.Clipping` by sheet ("" for the page), found by its first resolve and read by every later one.
+/// A target's shared nodes, each decoded when first named, and an entry's node list read without decoding the entry.
 struct NodePool: Sendable {
-	let nodes: [StyleNode]
+	let nodes: LazyList<StyleNode>
 	/// An entry's `nodes` as written: pool numbers, or a node written out in full.
 	let entryNodes: @Sendable (Int) throws -> JSONValue
 }
 
+/// A page's `StyleLayout.Clipping` by sheet ("" for the page), found by its first resolve and read by every later one.
 final class ClippingFound: @unchecked Sendable {
 	private let lock = NSLock()
 	private var found: [String: StyleLayout.Clipping] = [:]
@@ -456,18 +457,11 @@ extension StyleExport {
 	private func clippingGroups(
 		_ candidates: [Int], _ pool: NodePool, styles: (String) -> Bool
 	) throws -> [(clips: Set<String>, styled: Set<String>)]? {
-		// Pool nodes sharing an id are one box.
+		// Pool nodes sharing an id are one box; only the nodes the entries name are decoded.
 		var ids: [String] = []
+		var styledId: [Bool] = []
 		var idNumbers: [String: Int] = [:]
-		var idOf: [Int] = []
-		idOf.reserveCapacity(pool.nodes.count)
-		for node in pool.nodes {
-			if let known = idNumbers[node.id] { idOf.append(known); continue }
-			idNumbers[node.id] = ids.count
-			idOf.append(ids.count)
-			ids.append(node.id)
-		}
-		let styledId = ids.map(styles)
+		var idOf = Array(repeating: -1, count: pool.nodes.count)
 		var clipsAt: [Bool?] = Array(repeating: nil, count: pool.nodes.count)
 		var groupAt: [[Int]: Int] = [:]
 		var keys: [[Int]] = [], entries: [Int] = [], styledIn: [[Int]] = []
@@ -477,12 +471,21 @@ extension StyleExport {
 			numbers.removeAll(keepingCapacity: true)
 			for item in items {
 				guard case let .number(n) = item, let k = Int(exactly: n), pool.nodes.indices.contains(k) else { return nil }
+				if idOf[k] < 0 {
+					let id = try pool.nodes.element(k).id
+					if let known = idNumbers[id] { idOf[k] = known } else {
+						idNumbers[id] = ids.count
+						idOf[k] = ids.count
+						ids.append(id)
+						styledId.append(styles(id))
+					}
+				}
 				numbers.append(k)
 			}
 			var clips: [Int] = []
 			for k in numbers where styledId[idOf[k]] {
 				if clipsAt[k] == nil {
-					let node = pool.nodes[k]
+					let node = try pool.nodes.element(k)
 					clipsAt[k] = try node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } })
 						&& resolve(node, node.writes).childClip != nil
 				}
@@ -496,7 +499,7 @@ extension StyleExport {
 				groupAt[key] = g
 				keys.append(key)
 				entries.append(0)
-				styledIn.append(Array(repeating: 0, count: ids.count))
+				styledIn.append(Array(repeating: 0, count: pool.nodes.count))
 			}
 			entries[g] += 1
 			for k in numbers where styledId[idOf[k]] && styledIn[g][idOf[k]] < entries[g] { styledIn[g][idOf[k]] += 1 }
