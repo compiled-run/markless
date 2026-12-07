@@ -40,20 +40,34 @@ It exits 1 unless every rung passes on both platforms; there is no way to run on
 The iOS host also runs in a Mac window, built as a Mac Catalyst app from the same iOS payload and styles:
 
 ```sh
-MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac apps/notes
-MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac src/harness/fixture/mac-hover \
-  --shots /tmp/shots --sizes 402x778,1100x760,1800x1000 --hover 150,195
+MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac build apps/notes --out /tmp/mac
+MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac open apps/notes
+MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac open src/harness/fixture/mac-hover \
+  --shots /tmp/shots --sizes 402x778,1100x760,1800x1000 --hover 150,195 --click 150,195
 ```
+
+- `build` writes `<out>/<app folder name>.app`, signed ad hoc and runnable with `open`: the same compile as the phone proofs
+  (payload, style exports, images and fonts) in the Mac shell, with its own bundle id and the Info.plist entries the app's
+  device features need. `open` builds into a temporary folder and opens it.
 
 - The build asks Dragon for plans that reach a Mac (`--plan-reach mac`: 1x and 2x, windows from 320 to 2560 CSS px wide). The
   app style says so in its target's `planReach`, and the host keeps the window inside it.
 - On a Mac the host reads `@media` as a fine pointer that hovers (`StyleBands.pointer`). It sends a mouse or trackpad press
   to Dragon's interaction runtime as a mouse (`mouse-down`, `mouse-up`), and the pointer over the page as `move` and `exit`,
   so `:hover` styles show.
-- `--shots` has the app draw its own window at each size into the folder (and with `--hover`, with the page's pointer at
-  that window point), then quit. No screen recording or pointer permission is needed, so the pointer is the harness's, not
-  the system's.
-- An app whose `app.json` origin is the app server port gets its `api/` routes served while it runs, as on the phones.
+- `--shots` has the app draw its own window at each size into the folder, then quit; no screen recording is needed. With
+  `--hover` it moves the Mac's mouse to that window point first, and with `--click` it left-clicks there, each drawn again.
+  The events are made with AppKit inside the app (`shells/mac/Pointer.swift`) and handed to the mouse methods of the view
+  under the point, the one route that reaches UIKit without the window server (sent through the app or the window, they do
+  not). A right click and the scroll wheel do not reach UIKit that way either; they need the window server, which needs
+  Accessibility permission for the sender.
+- `open <app> -- -markless-sweep <out.jsonl> -markless-sweep-from 1100x760,1800x1000` measures live resizing: the window
+  grows one point per layout through 60 points and back, 3 times from each size (`-markless-sweep-px`, `-markless-sweep-runs`),
+  and each line holds the layout's split (choosing entries, Dragon's plan layout, the resolve, the views) and the time until
+  the run loop idles after it, Core Animation's commit included. The budget is 16 ms per resize event.
+- An app whose `app.json` origin is the app server port needs that server. `open` serves its `api/` routes while it runs,
+  on a port the system picks (the app is built with that origin), so a phone runner on the same Mac keeps its port. A built
+  app opened another way has no server.
 - No CI job runs the Mac build, and Maestro does not drive a Mac app, so there are no journeys on the Mac yet.
 
 ## How a flow is checked

@@ -41,6 +41,12 @@ public final class MarklessViewController: UIViewController {
 	private var mountTexts: [(node: String, text: String)] = []
 	/// How long the last layout at the screen's size took, in milliseconds (Dragon's layout of every assignment and the views' move).
 	private var layoutMilliseconds: Double?
+	/// One layout at the window's size, in milliseconds: choosing what to lay out, Dragon's plan layout, the resolve, and the views' move.
+	public struct LayoutTiming: Sendable {
+		public let width: Double, height: Double, entries: Int, prepare: Double, dragon: Double, resolve: Double, views: Double
+	}
+	/// Called after each layout at the window's size (a resize sweep measures with it).
+	public var onLayout: ((LayoutTiming) -> Void)?
 	private let fonts: [String: Data]
 	private let images: [String: NativeImageAsset]
 	private let store: NativeStore
@@ -65,6 +71,8 @@ public final class MarklessViewController: UIViewController {
 	private var scrollWatches: [ObjectIdentifier: NSKeyValueObservation] = [:]
 	/// This screen's in-flight script requests: the request id the script gave, to the token that cancels it.
 	private var requests: [Int: Int] = [:]
+	/// This screen's script sockets, by the id the script gave.
+	private var sockets: [Int: ScriptSocket] = [:]
 	/// In an app: opens the page a `navigate` entry names, pushed or in this screen's place.
 	var navigator: ((_ route: String, _ params: [NativeRouteParam], _ search: String, _ replace: Bool) throws -> Void)?
 
@@ -282,13 +290,15 @@ public final class MarklessViewController: UIViewController {
 		apply { try self.runtime.start() }
 	}
 
-	/// The screen is gone: the requests of its async values are cancelled and their responses never arrive.
+	/// The screen is gone: the requests of its async values are cancelled and their responses never arrive, and its sockets close.
 	private func leave() {
 		do {
 			try runCalls(try runtime.leave())
 		} catch {
 			hostFailed("\(error)")
 		}
+		for socket in sockets.values { socket.drop() }
+		sockets = [:]
 	}
 
 	public override func didMove(toParent parent: UIViewController?) {
@@ -302,6 +312,19 @@ public final class MarklessViewController: UIViewController {
 		for entry in journal {
 			if case let .release(object) = entry { device.release(object) }
 			if case let .abort(id) = entry, let token = requests.removeValue(forKey: id) { MarklessScripting.shared.cancel(token) }
+			if case let .socket(id, url, protocols) = entry {
+				let runtime = self.runtime
+				sockets[id] = ScriptSocket(id: id, url: url, protocols: protocols) { [weak self] events in
+					guard let self, self.runtime === runtime else { return }
+					if events.contains(where: { if case .close = $0 { true } else { false } }) { self.sockets[id] = nil }
+					WorkCounts.shared.saw(.data)
+					self.apply { try runtime.socket(events) }
+				}
+			}
+			if case let .socketSend(id, data) = entry { sockets[id]?.send(data) }
+			if case let .socketClose(id, code, reason) = entry {
+				if code == 1001 { sockets.removeValue(forKey: id)?.drop() } else { sockets[id]?.close(code: code, reason: reason) }
+			}
 			if case let .fetch(id, request) = entry {
 				let runtime = self.runtime
 				requests[id] = MarklessScripting.shared.fetch(request) { [weak self] response in
@@ -625,13 +648,16 @@ public final class MarklessViewController: UIViewController {
 			let relaid: StyleExport
 			// The layout holds the texts the page shows now, unless it kept the build's boxes.
 			var laidTexts = try runtime.texts()
+			let prepared = CFAbsoluteTimeGetCurrent()
 			do { relaid = try lay(texts) } catch where unshaped && !texts.isEmpty {
 				relaid = try lay([:])
 				laidTexts = mountTexts
 			}
+			let dragonDone = CFAbsoluteTimeGetCurrent()
 			let now = try relaid.resolve(
 				for: payload, initialTexts: laidTexts, value: runtime.value(of:), arm: runtime.styleArm(of:),
 				dark: traitCollection.userInterfaceStyle == .dark)
+			let resolved = CFAbsoluteTimeGetCurrent()
 			// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
 			laidEntries.formUnion(entries.union(relaid.laidAlike))
 			laidExport = relaid
@@ -643,7 +669,11 @@ public final class MarklessViewController: UIViewController {
 			try anchorScroll(followers, in: tree)
 			layout = now
 			applyBand()
-			layoutMilliseconds = (CFAbsoluteTimeGetCurrent() - started) * 1000
+			let done = CFAbsoluteTimeGetCurrent()
+			layoutMilliseconds = (done - started) * 1000
+			onLayout?(LayoutTiming(
+				width: Double(size.width), height: Double(size.height), entries: entries.count, prepare: (prepared - started) * 1000, dragon: (dragonDone - prepared) * 1000,
+				resolve: (resolved - dragonDone) * 1000, views: (done - resolved) * 1000))
 		} catch {
 			hostFailed("\(error)")
 		}
@@ -803,12 +833,6 @@ public final class MarklessViewController: UIViewController {
 		if let script = payload.script { MarklessScripting.shared.warm(script) }
 	}
 
-	/// A Mac pointer at `point` in the window (nil: it left), taken as UIKit's hover recognizer reports one; for a harness that
-	/// cannot move the system pointer.
-	public func pointerHovered(at point: CGPoint?) {
-		tree?.hovered(at: point.map { view.convert($0, from: nil) })
-	}
-
 	/// Runs the handler for an action and applies its journal, exactly as a tap does; answers whether it called `preventDefault()`.
 	@discardableResult public func perform(_ action: NativeAction) -> Bool {
 		tree?.dismissMessage()
@@ -878,7 +902,7 @@ extension NativeJournalEntry {
 	/// Every entry but the ones the page's device runs and the title, which the screen's navigation bar shows.
 	var isForViews: Bool {
 		switch self {
-		case .call, .release, .title, .fetch, .preventDefault, .abort, .slot: false
+		case .call, .release, .title, .fetch, .preventDefault, .abort, .slot, .socket, .socketSend, .socketClose: false
 		default: true
 		}
 	}

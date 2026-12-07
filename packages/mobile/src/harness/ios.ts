@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { exec } from './exec.ts';
 import { simulatorRuntime, type SimctlRuntime } from './simulator-runtime.ts';
 import { PROOF_APP_ID, PROOF_APP_NAME, PROOF_LINK_SCHEME } from './proof-app.ts';
@@ -119,7 +119,8 @@ export async function buildIosShell(
 	const sdkName = mac ? 'macosx' : 'iphonesimulator';
 	const sdk = (await exec('xcrun', ['--sdk', sdkName, '--show-sdk-path'])).stdout.trim();
 	const dragon = dragonModules(hostPackage);
-	const inputs = [...filesUnder(hostPackage, '.swift'), ...filesUnder(shellDir, '.swift')];
+	const pointerSources = mac ? filesUnder(join(shellDir, '..', 'mac'), '.swift') : [];
+	const inputs = [...filesUnder(hostPackage, '.swift'), ...filesUnder(shellDir, '.swift'), ...pointerSources];
 	const key = contentKey(hostPackage, inputs, [
 		sdk,
 		PROOF_APP_ID,
@@ -208,6 +209,16 @@ export async function buildIosShell(
 			mac ? join(contents, 'MacOS', PROOF_APP_NAME) : join(app, PROOF_APP_NAME),
 		]);
 		writeFileSync(join(contents, 'Info.plist'), mac ? macInfoPlist(deploymentTarget) : infoPlist(deploymentTarget));
+		if (mac) {
+			// The Mac's own mouse events, made with AppKit, which a Mac Catalyst binary cannot import: a macOS library it loads.
+			const pointer = join(contents, 'Frameworks', `${MAC_POINTER_LIBRARY}.dylib`);
+			mkdirSync(dirname(pointer), { recursive: true });
+			await exec('xcrun', [
+				'--sdk', 'macosx', 'swiftc', '-sdk', sdk, '-target', `arm64-apple-macos${macRelease(deploymentTarget)}`,
+				'-parse-as-library', ...IOS_SWIFT_OPTIMISATION, '-emit-library', '-module-name', MAC_POINTER_LIBRARY, '-o', pointer, ...pointerSources,
+			]);
+			await exec('codesign', ['--force', '--sign', '-', pointer]);
+		}
 	});
 	return join(root, `${PROOF_APP_NAME}.app`);
 }
@@ -255,6 +266,9 @@ const infoPlist = (minimumOs: string) => `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 /** Where an iOS shell app runs: the iOS simulator, or a Mac window as a Mac Catalyst app. */
+/** The macOS library in a Mac shell's `Contents/Frameworks` that sends the Mac's own mouse events (`shells/mac/Pointer.swift`). */
+export const MAC_POINTER_LIBRARY = 'MarklessPointer';
+
 export type IosShellDestination = 'simulator' | 'mac';
 
 /** The macOS release a Mac Catalyst build of iOS `minimumOs` needs (iOS 18 is macOS 15). */

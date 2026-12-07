@@ -144,6 +144,19 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		],
 	},
 	{
+		name: 'find-title',
+		fixture: 'test/fixtures/FindTitle.tsrx',
+		actions: [
+			{ event: 'activate', host: 'h3' },
+			{ event: 'activate', host: 'h4' },
+		],
+	},
+	{
+		name: 'uri-component',
+		fixture: 'test/fixtures/UriComponent.tsrx',
+		actions: [{ event: 'activate', host: 'h4' }],
+	},
+	{
 		name: 'attach-panel',
 		fixture: 'test/fixtures/AttachPanel.tsrx',
 		actions: [
@@ -1579,6 +1592,42 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 			{ event: 'timer', timer: 'script:1' },
 			{ event: 'activate', host: 'h6' },
 			{ event: 'timer', timer: 'script:2' },
+		],
+	},
+	{
+		// A socket opened, a sent message's echo, three messages in one report, a refused socket's error and close, and the
+		// open socket closed going away when the page leaves.
+		name: 'script-websocket',
+		fixture: 'proofs/j65-websocket/App.tsrx',
+		modules: true,
+		actions: [
+			{ event: 'activate', host: 'h9' },
+			{
+				event: 'socket',
+				events: [{ id: 1, type: 'open', protocol: 'chat.v2', extensions: '' }],
+			},
+			{ event: 'activate', host: 'h10' },
+			{
+				event: 'socket',
+				events: [{ id: 1, type: 'message', data: '{"type":"echo","text":"hello"}' }],
+			},
+			{ event: 'activate', host: 'h11' },
+			{
+				event: 'socket',
+				events: [1, 2, 3].map((seq) => ({
+					id: 1,
+					type: 'message' as const,
+					data: JSON.stringify({ type: 'push', seq }),
+				})),
+			},
+			{ event: 'activate', host: 'h13' },
+			{
+				event: 'socket',
+				events: [
+					{ id: 2, type: 'error' },
+					{ id: 2, type: 'close', code: 1006, reason: '', wasClean: false },
+				],
+			},
 		],
 	},
 	{

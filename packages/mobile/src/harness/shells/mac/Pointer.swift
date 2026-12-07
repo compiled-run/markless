@@ -1,0 +1,49 @@
+// Without the window server only one route reaches UIKit: the mouse methods of the view under the point.
+import AppKit
+
+private var eventNumber = 0
+
+private func window() -> NSWindow? { NSApp.windows.first { $0.isVisible } }
+
+private func mouse(_ type: NSEvent.EventType, _ window: NSWindow, _ x: Double, _ y: Double) -> NSEvent? {
+	eventNumber += 1
+	let at = NSPoint(x: x, y: (window.contentView?.frame.height ?? 0) - y)
+	return NSEvent.mouseEvent(
+		with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+		context: nil, eventNumber: eventNumber, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+}
+
+private var over: NSView?
+
+private func crossing(_ type: NSEvent.EventType, _ window: NSWindow, _ at: NSPoint) -> NSEvent? {
+	NSEvent.enterExitEvent(
+		with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+		context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)
+}
+
+/// Moves the pointer to x,y in the window's content, in points from its top left; outside the content, it leaves the window.
+@_cdecl("markless_pointer_move")
+public func marklessPointerMove(_ x: Double, _ y: Double) -> Bool {
+	guard let window = window(), let content = window.contentView, let moved = mouse(.mouseMoved, window, x, y) else { return false }
+	let at = NSPoint(x: x, y: content.frame.height - y)
+	let view = content.frame.contains(at) ? content.hitTest(at) : nil
+	if view !== over {
+		if let over, let exit = crossing(.mouseExited, window, at) { over.mouseExited(with: exit) }
+		if let view, let enter = crossing(.mouseEntered, window, at) { view.mouseEntered(with: enter) }
+		over = view
+	}
+	view?.mouseMoved(with: moved)
+	return true
+}
+
+/// Presses and releases the left button at x,y.
+@_cdecl("markless_pointer_click")
+public func marklessPointerClick(_ x: Double, _ y: Double) -> Bool {
+	guard let window = window(), let content = window.contentView,
+		let view = content.hitTest(NSPoint(x: x, y: content.frame.height - y)),
+		let down = mouse(.leftMouseDown, window, x, y), let up = mouse(.leftMouseUp, window, x, y)
+	else { return false }
+	view.mouseDown(with: down)
+	view.mouseUp(with: up)
+	return true
+}

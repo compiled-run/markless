@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: j63-encoded-paths
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Encoded paths
+- assertVisible: "Path: /thread/mcp%3Aone"
+- assertVisible: "Query: q=a%20b%26c"
+- assertVisible: Open thread
+- tapOn: Change
+- assertNotVisible: "Path: /thread/mcp%3Aone"
+- assertNotVisible: "Query: q=a%20b%26c"
+- assertVisible: "Path: /thread/%C3%A9%2F%E2%82%AC%20%3F%23"
+- assertVisible: "Query: q=100%25%20sure"
+- assertNotVisible: "Path: /thread/mcp%3Aone"
+- assertNotVisible: "Query: q=a%20b%26c"
