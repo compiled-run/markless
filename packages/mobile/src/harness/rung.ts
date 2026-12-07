@@ -439,9 +439,13 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
  * Mac's window sizes and display ratios. The files the shell carries, by path; the style inputs are written beside the app as
  * for a phone build.
  */
-export async function loadMacApp(dir: string): Promise<ProofAssets> {
+export async function loadMacApp(
+	dir: string,
+	origin?: string,
+): Promise<{ readonly assets: ProofAssets; readonly manifest: DeviceManifest }> {
 	const name = basename(dir);
-	const appConfig = readAppConfig(dir);
+	const config = readAppConfig(dir);
+	const appConfig = origin === undefined ? config : { ...config, origin };
 	const build = await compileRungApp(dir, {
 		target: 'ios',
 		...(appConfig.device ? { device: appConfig.device } : {}),
@@ -461,7 +465,7 @@ export async function loadMacApp(dir: string): Promise<ProofAssets> {
 		const { files, scans } = nativeAppStyleFiles(style.style, 'ios', PROOF_STYLE_PATH, PROOF_STYLE_ROUTES_FOLDER);
 		assets.push(...styleAssets([...files, ...(await dragonPlanScans(files, scans))], style.fonts, name, dir));
 	}
-	return new Map(assets);
+	return { assets: new Map(assets), manifest: build.manifest };
 }
 
 /** A styled page whose scroll range Dragon cannot decide is a build error naming the file and the element. */
