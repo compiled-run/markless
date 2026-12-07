@@ -295,9 +295,9 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 #if targetEnvironment(macCatalyst)
-/// `-markless-shots <dir> -markless-sizes <w>x<h>,... [-markless-hover <x>,<y>]`: a Mac build sizes its window to each size in
-/// turn and draws it into `<dir>/<w>x<h>.png`, and with the page's pointer at x,y into `<w>x<h>-hover.png`, then quits. The
-/// window draws itself, so no screen recording or pointer control is needed.
+/// `-markless-shots <dir> -markless-sizes <w>x<h>,... [-markless-hover <x>,<y>] [-markless-click <x>,<y>]`: a Mac build sizes its
+/// window to each size in turn and draws it into `<dir>/<w>x<h>.png`; with the Mac's mouse moved to x,y into `<w>x<h>-hover.png`,
+/// and after a left click at x,y into `<w>x<h>-click.png`; then quits. The window draws itself, so no screen recording is needed.
 @MainActor
 enum WindowShots {
 	static func start(_ window: UIWindow) {
@@ -306,7 +306,8 @@ enum WindowShots {
 		guard let dir = value("-markless-shots") else { return }
 		let numbers = { (text: Substring, by: Character) in text.split(separator: by).compactMap { Double($0) } }
 		let sizes = (value("-markless-sizes") ?? "").split(separator: ",").map { numbers($0, "x") }.filter { $0.count == 2 }
-		let hover = value("-markless-hover").map { numbers(Substring($0), ",") }.flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }
+		let point = { (name: String) in value(name).map { numbers(Substring($0), ",") }.flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }
+		let hover = point("-markless-hover"), click = point("-markless-click")
 		Task {
 			try? await Task.sleep(for: .seconds(2))
 			for size in sizes {
@@ -314,12 +315,16 @@ enum WindowShots {
 				try? await Task.sleep(for: .seconds(2))
 				let name = "\(dir)/\(Int(size[0]))x\(Int(size[1]))"
 				draw(window, to: name + ".png")
-				guard let hover, let page = (window.rootViewController as? UINavigationController)?.topViewController as? MarklessViewController
-				else { continue }
-				page.pointerHovered(at: hover)
-				try? await Task.sleep(for: .seconds(1))
-				draw(window, to: name + "-hover.png")
-				page.pointerHovered(at: nil)
+				for (at, shot, act) in [(hover, "hover", RealPointer.move(to:)), (click, "click", RealPointer.click(at:))] {
+					guard let at else { continue }
+					guard act(at) else {
+						NSLog("markless-shot: the pointer library did not load or found no window")
+						exit(4)
+					}
+					try? await Task.sleep(for: .seconds(1))
+					draw(window, to: "\(name)-\(shot).png")
+				}
+				_ = RealPointer.move(to: CGPoint(x: -20, y: -20))
 			}
 			exit(0)
 		}
@@ -331,6 +336,19 @@ enum WindowShots {
 		NSLog("markless-shot: %@ window %@ at %@x", path, NSCoder.string(for: window.bounds.size), "\(window.screen.scale)")
 	}
 }
+/// The Mac's own mouse events, from the AppKit library beside the shell (`shells/mac/Pointer.swift`).
+@MainActor
+enum RealPointer {
+	private typealias Act = @convention(c) (Double, Double) -> Bool
+	private static let library = dlopen(Bundle.main.bundlePath + "/Contents/Frameworks/MarklessPointer.dylib", RTLD_NOW)
+	private static func act(_ name: String, _ point: CGPoint) -> Bool {
+		guard let library, let symbol = dlsym(library, name) else { return false }
+		return unsafeBitCast(symbol, to: Act.self)(point.x, point.y)
+	}
+	static func move(to point: CGPoint) -> Bool { act("markless_pointer_move", point) }
+	static func click(at point: CGPoint) -> Bool { act("markless_pointer_click", point) }
+}
+
 /// `-markless-sweep <out.jsonl> -markless-sweep-from <w>x<h>,... [-markless-sweep-px <n>] [-markless-sweep-runs <n>]`: a Mac build
 /// steps its window one point wider per layout from each size, n points up then down, and writes one line per layout: the
 /// host's split, and the time until the run loop idles after it (the turn's Core Animation commit included), then quits.
