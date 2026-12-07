@@ -1,0 +1,23 @@
+appId: ${APP_ID}
+name: j58-classes
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Classes
+- assertVisible: "Error: none"
+- assertVisible: "Shape: none"
+- assertVisible: "Tally: none"
+- tapOn: Use classes
+- assertNotVisible: "Error: none"
+- assertNotVisible: "Shape: none"
+- assertNotVisible: "Tally: none"
+- assertVisible: "Error: true true NotFound page not found gone"
+- assertVisible: "Shape: square with 4 sides, square plane"
+- assertVisible: "Tally: 2 ready"
+- assertNotVisible: "Error: none"
+- assertNotVisible: "Shape: none"
+- assertNotVisible: "Tally: none"
