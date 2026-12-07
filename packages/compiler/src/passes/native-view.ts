@@ -81,6 +81,7 @@ import type {
 	CompilerDiagnostic,
 	SemanticComponentEdge,
 	SemanticElementRosterPosition,
+	SemanticBehavior,
 	SemanticEvent,
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
@@ -291,6 +292,10 @@ function defaultStyleOf(
 	return Object.keys(style).length > 0 ? style : undefined;
 }
 
+// An `attach` behavior lowers as a handler of these two names: its own run, and the cleanup it returns.
+const ATTACH_EVENT = 'markless:attach';
+const DETACH_EVENT = 'markless:detach';
+
 const SEMANTIC_EVENTS: Readonly<Record<string, NativeViewPayload['events'][number]['event']>> = {
 	click: 'activate',
 	input: 'input',
@@ -307,6 +312,8 @@ const SEMANTIC_EVENTS: Readonly<Record<string, NativeViewPayload['events'][numbe
 	// A checkbox's or radio button's change runs after its tick, joined into its press by `wireTicks`.
 	change: 'input',
 	[PROTOCOL_IDLE_EVENT_NAME]: 'idle',
+	[ATTACH_EVENT]: 'attach',
+	[DETACH_EVENT]: 'detach',
 	[PROTOCOL_VISIBLE_EVENT_NAME]: 'visible',
 	[DISMISS_EVENT]: 'dismiss',
 	close: 'close',
@@ -1307,6 +1314,10 @@ function moduleFactsOf(graph: SemanticGraphArtifact) {
 		),
 		edgesById: new Map(graph.componentEdges.map((edge) => [edge.id, edge])),
 		eventsByHost: index(graph.events, (event) => event.hostNodeId),
+		behaviorsByHost: index(
+			graph.behaviors.map((behavior, at) => ({ behavior, at })),
+			(entry) => entry.behavior.hostNodeId,
+		),
 		repeatsById: new Map(
 			[...graph.keyedRepeats, ...(graph.unplacedProjectedRepeats ?? [])].map((repeat) => [
 				repeat.id,
@@ -1686,7 +1697,6 @@ export function createNativeViewPayload(
 
 	const root = graph.markup.root;
 	if (!root) return done(refuse('the module has no root component'));
-	if (graph.behaviors.length > 0) refuse('attach behaviours');
 	const rootModule = moduleFactsOf(graph);
 	const rootChunk = rootModule.chunks.get(root.templateId);
 	if (!rootChunk) return done(refuse('the root template has no markup'));
@@ -5678,6 +5688,45 @@ export function createNativeViewPayload(
 		readonly after?: true;
 	}[] = [];
 	const loweredEvents = new Set<string>();
+	const loweredBehaviors = new Set<number>();
+	/** An element's `attach` behavior as the handlers a phone runs: its own run when the element shows, and the cleanup it returns when the element leaves. */
+	const attachEvents = (behavior: SemanticBehavior, id: string): SemanticEvent[] => {
+		const what = `the attach behavior \`${behavior.source}\``;
+		if (!behavior.functionSpan || !behavior.statements) {
+			refuse(`${what} is not a function written inline, which is the only attach a native build runs as data`);
+			return [];
+		}
+		if ((behavior.functionParameters?.length ?? 0) > 1) {
+			refuse(`${what} takes more than its element`, behavior.functionSpan);
+			return [];
+		}
+		const shared = {
+			hostNodeId: behavior.hostNodeId,
+			hasSyncPolicyCandidate: false,
+			handlerSpan: behavior.functionSpan,
+			...(behavior.catchResets ? { handlerCatchResets: behavior.catchResets } : {}),
+		};
+		return [
+			{
+				...shared,
+				id,
+				eventName: ATTACH_EVENT,
+				handlerParameters: behavior.functionParameters ?? [],
+				handlerStatements: behavior.statements,
+			},
+			...(behavior.cleanupStatements
+				? [
+						{
+							...shared,
+							id: `${id}/cleanup`,
+							eventName: DETACH_EVENT,
+							handlerParameters: [],
+							handlerStatements: behavior.cleanupStatements,
+						},
+					]
+				: []),
+		];
+	};
 	const lowerChunk = (
 		chunk: SemanticMarkupChunk,
 		baseParent: string | null,
@@ -6491,6 +6540,15 @@ export function createNativeViewPayload(
 					events.push({ host: id, event: semantic, handler: handler.id });
 					handlers.push(handler);
 					pendingHandlers.push({ handler, event, scope, host: id });
+				}
+				for (const { behavior, at } of scope.module.behaviorsByHost.get(item.id) ?? []) {
+					if (scope.module === rootModule) loweredBehaviors.add(at);
+					for (const lowered of attachEvents(behavior, `${scope.prefix}behavior:${at}`)) {
+						const handler = { id: `handler:${lowered.id}`, ops: [] as NativeOp[] };
+						events.push({ host: id, event: SEMANTIC_EVENTS[lowered.eventName]!, handler: handler.id });
+						handlers.push(handler);
+						pendingHandlers.push({ handler, event: lowered, scope, host: id });
+					}
 				}
 				// A caller's callback the part spreads here runs after the part's own handler, as the web merges the two.
 				for (const carried of spread ? (scope.forwarded ?? []) : []) {
@@ -7417,6 +7475,9 @@ export function createNativeViewPayload(
 		handler: string,
 		pressed?: NonNullable<Scope['pressed']>,
 	): NativeOp[] {
+		// A phone's script carries no behaviors, so one runs as data or is refused by name.
+		if (event.eventName === ATTACH_EVENT || event.eventName === DETACH_EVENT)
+			return dataHandlerOps(event, scope, handler, pressed);
 		if (scriptMode === 'never' || !event.handlerSpan || !scriptFacts(scope.module))
 			return dataHandlerOps(event, scope, handler, pressed);
 		// A submit or change handler stays data where it can, with the app helpers it calls running as JavaScript.
@@ -7899,7 +7960,9 @@ export function createNativeViewPayload(
 					? { animating: true as const }
 					: {};
 		const inner: Scope =
-			parameter === undefined
+			event.eventName === ATTACH_EVENT && parameter !== undefined && pressed
+				? bindName(running, parameter, elementValue(pressed.currentTarget))
+				: parameter === undefined
 				? { ...running, ...submitting, ...typing }
 				: carried
 					? { ...running, carried: { name: parameter, kind: carried } }
@@ -9357,6 +9420,9 @@ export function createNativeViewPayload(
 	for (const event of graph.events)
 		if (!loweredEvents.has(event.id))
 			refuse(`the ${event.eventName} handler on an element this build does not show`);
+	for (const [at, behavior] of graph.behaviors.entries())
+		if (!loweredBehaviors.has(at))
+			refuse(`the attach behavior \`${behavior.source}\` on an element this build does not show`);
 
 	const rowOfNode = new Map(nodes.map((node) => [node.id, node.row]));
 	// Parts an @if arm or a @for row shows join and leave while the app runs, which moves the places of the parts after them.

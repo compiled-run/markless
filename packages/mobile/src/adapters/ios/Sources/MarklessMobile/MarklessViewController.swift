@@ -66,6 +66,7 @@ public final class MarklessViewController: UIViewController {
 	/// The one-shot run-loop observer that raises `idle` when the main run loop next goes idle.
 	private var idleObserver: CFRunLoopObserver?
 	private var raisingVisible = false
+	private var raisingAttach = false
 	/// Scroll views around a due `visible` element: each scroll looks again.
 	private var scrollWatches: [ObjectIdentifier: NSKeyValueObservation] = [:]
 	/// This screen's in-flight script requests: the request id the script gave, to the token that cancels it.
@@ -425,6 +426,7 @@ public final class MarklessViewController: UIViewController {
 	/// After the first frame and after every journal: `idle` for the elements due one, `visible` for those on screen.
 	private func scheduleLoadEvents() {
 		guard appeared else { return }
+		raiseAttach()
 		if idleObserver == nil, !((try? runtime.due(.idle)) ?? []).isEmpty {
 			let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 0) { [weak self] _, _ in
 				MainActor.assumeIsolated { self?.raiseIdle() }
@@ -433,6 +435,19 @@ public final class MarklessViewController: UIViewController {
 			idleObserver = observer
 		}
 		raiseVisible()
+	}
+
+	/// Runs `attach` for each element instance that came on screen since the last journal, as the web runs a behavior on an element it creates.
+	private func raiseAttach() {
+		guard !raisingAttach else { return }
+		raisingAttach = true
+		defer { raisingAttach = false }
+		// An attach that shows more elements makes more due; the bound only stops a runtime that never marks one run.
+		for _ in 0..<64 {
+			let due = (try? runtime.due(.attach)) ?? []
+			if due.isEmpty { return }
+			for host in due { perform(NativeAction(event: .attach, host: host)) }
+		}
 	}
 
 	private func raiseIdle() {

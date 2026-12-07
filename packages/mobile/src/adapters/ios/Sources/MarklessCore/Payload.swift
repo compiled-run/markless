@@ -354,6 +354,10 @@ public enum NativeEventName: String, Sendable {
 	case idle
 	/// Some of the element is on the screen; once for each shown instance.
 	case visible
+	/// The element's instance is on the screen: its `attach` behavior runs once for it.
+	case attach
+	/// The cleanup that instance's `attach` returned, run by the runtime in the event that removed it; never an action.
+	case detach
 	/// A person chose an option (its instance id is the action's host) in its `<select>`'s list; never a payload event.
 	case choose
 	/// A touch going down, moving, lifting, or taken by the platform for a scroll: the runtime raises the browser's pointer

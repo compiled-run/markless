@@ -1973,6 +1973,10 @@ export type SemanticBehavior = {
 	/** Set when the behavior is a function written inline, whose graph reads and writes lower like a handler's. */
 	readonly functionSpan?: SourceSpan;
 	readonly functionParameters?: ReadonlyArray<string>;
+	/** The inline function's body as statements, for hosts that run behaviors as data (native builds only). */
+	readonly statements?: ReadonlyArray<SemanticHandlerStatement>;
+	/** The cleanup function the inline behavior returns last, as statements (native builds only). */
+	readonly cleanupStatements?: ReadonlyArray<SemanticHandlerStatement>;
 	/** `@catch (error, reset)` reset names the function calls, with the boundary each resets. */
 	readonly catchResets?: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
 	/** The graph reads the attach expression makes, as their source spellings. */
@@ -2576,7 +2580,7 @@ export type PayloadAsyncBoundary = {
 
 export type PayloadBehavior = Omit<
 	SemanticBehavior,
-	'constantInputs' | 'functionSpan' | 'functionParameters'
+	'constantInputs' | 'functionSpan' | 'functionParameters' | 'statements' | 'cleanupStatements'
 > & {
 	readonly inputValues?: ReadonlyArray<unknown>;
 	readonly inputGraphReads?: ReadonlyArray<{
