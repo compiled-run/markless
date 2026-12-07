@@ -2679,6 +2679,7 @@ function behaviorSourceParts(
 				carried?.source ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
 			inputSources: [],
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
+			...(span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
 			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
@@ -2804,6 +2805,33 @@ function expressionField(
 	return expression && state.nativeFacts
 		? { expression: nativeCollectors(state.nativeFacts).expression(expression as never) }
 		: {};
+}
+
+// The cleanup a behavior hands back is the function it returns last, or its whole body when that is a function.
+function behaviorStatementsField(
+	node: AnyNode | undefined,
+	state: WalkState,
+): Pick<SemanticBehavior, 'statements' | 'cleanupStatements'> {
+	const statements = handlerStatementsField(node, state).handlerStatements;
+	if (!statements) return {};
+	const body = node?.body as AnyNode | undefined;
+	const returned =
+		body?.type === 'BlockStatement'
+			? (asNodes(body.body).at(-1) as AnyNode | undefined)
+			: undefined;
+	const cleanup =
+		returned?.type === 'ReturnStatement'
+			? (returned.argument as AnyNode | undefined)
+			: body?.type !== 'BlockStatement'
+				? body
+				: undefined;
+	const cleanupStatements =
+		cleanup && isFunctionExpressionLike(cleanup)
+			? handlerStatementsField(cleanup, state).handlerStatements
+			: undefined;
+	if (!cleanupStatements) return { statements };
+	// The behavior's own statements stop before the return that hands the cleanup back.
+	return { statements: body?.type === 'BlockStatement' ? statements.slice(0, -1) : [], cleanupStatements };
 }
 
 function handlerStatementsField(
