@@ -12252,6 +12252,10 @@ export const errorEntries: readonly ErrorEntry[] = [
 			},
 			{
 				id: 'f1',
+				file: 'packages/web/src/fns/nested-row-collection.ts',
+			},
+			{
+				id: 'f2',
 				file: 'packages/web/src/resume-keyed-repeats.ts',
 			},
 		],
@@ -13037,6 +13041,26 @@ export const errorEntries: readonly ErrorEntry[] = [
 			{
 				id: 'f1',
 				file: 'packages/bundler/src/prop-flow.ts',
+			},
+		],
+		moreSources: 0,
+	},
+	{
+		code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',
+		title: 'A nested list read from an expression needs Vite’s app builder',
+		area: 'lists',
+		packageName: '@markless/bundler',
+		stage: 'build',
+		severity: 'error',
+		description: 'A Markless build tooling error from @markless/bundler.',
+		printed: [
+			"MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for's rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).",
+		],
+		structured: false,
+		sources: [
+			{
+				id: 'f0',
+				file: 'packages/bundler/src/vite/index.ts',
 			},
 		],
 		moreSources: 0,

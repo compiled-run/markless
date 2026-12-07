@@ -296,6 +296,7 @@ export function emitSourceModule(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly canonicalRenderData?: boolean;
@@ -707,13 +708,25 @@ function emitRowMintLoaderInstall(): string {
  * The same one line for per-enclosing-row wiring: only a page holding a `@for`
  * inside another `@for`'s rows names the module, so no other app emits its chunk.
  */
-function nestedRepeatsLoader(runtimeDemandMap: unknown, linked = false): string | null {
-	return linked || demandsKeyedRepeatModule(runtimeDemandMap, NESTED_REPEATS_RUNTIME_MODULE_ID)
-		? [
-				'globalThis.__marklessNestedRepeats ??= (...input) =>',
-				"\timport('@markless/web/fns/nested-repeats').then((nested) => nested.wireNestedRepeats(...input));",
-			].join('\n')
-		: null;
+function nestedRepeatsLoader(
+	runtimeDemandMap: unknown,
+	linked = false,
+	linkedCollections = false,
+): string | null {
+	if (!linked && !demandsKeyedRepeatModule(runtimeDemandMap, NESTED_REPEATS_RUNTIME_MODULE_ID))
+		return null;
+	return [
+		'globalThis.__marklessNestedRepeats ??= (...input) =>',
+		"\timport('@markless/web/fns/nested-repeats').then((nested) => nested.wireNestedRepeats(...input));",
+		// A nested list worked out from an expression per enclosing row loads its own module, so other nested lists do not.
+		...(linkedCollections ||
+		demandsKeyedRepeatModule(runtimeDemandMap, NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID)
+			? [
+					'globalThis.__marklessNestedRowCollections ??= (...input) =>',
+					"\timport('@markless/web/fns/nested-row-collection').then((rows) => rows.nestedRowCollections(...input));",
+				]
+			: []),
+	].join('\n');
 }
 
 /**
@@ -769,6 +782,7 @@ function componentRowLoader(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 }): string | undefined {
@@ -813,6 +827,7 @@ function clientRowMintLoader(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 }): string | null {
@@ -825,7 +840,11 @@ function clientRowMintLoader(input: {
 	// Nested repeats and row branches wire through the same client module, for the same reason.
 	const lines = [
 		mint,
-		nestedRepeatsLoader(input.runtimeDemandMap, input.linkedNestedRepeats),
+		nestedRepeatsLoader(
+			input.runtimeDemandMap,
+			input.linkedNestedRepeats,
+			input.linkedNestedRowCollections,
+		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
@@ -868,6 +887,7 @@ function demandsKeyedRepeatModule(runtimeDemandMap: unknown, moduleId: string): 
 
 const ROW_MINT_RUNTIME_MODULE_ID = 'web/fns/row-mint';
 const NESTED_REPEATS_RUNTIME_MODULE_ID = 'web/fns/nested-repeats';
+const NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID = 'web/fns/nested-row-collection';
 const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
 const ROW_SLOT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-slot-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
@@ -918,6 +938,7 @@ export function emitResumeModule(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	// The page's component tree derives from an element() roster, possibly through a child module whose computeds this payload never holds.
@@ -1052,7 +1073,11 @@ export function emitResumeModule(input: {
 			(input.linkedRowTemplates || demandsRowMint(input.runtimeDemandMap)
 				? emitRowMintLoaderInstall()
 				: null),
-		nestedRepeatsLoader(input.runtimeDemandMap, input.linkedNestedRepeats),
+		nestedRepeatsLoader(
+			input.runtimeDemandMap,
+			input.linkedNestedRepeats,
+			input.linkedNestedRowCollections,
+		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
 		scalarSpecializations.length > 0
 			? [

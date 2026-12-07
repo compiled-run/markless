@@ -965,6 +965,17 @@ function enclosingRowField(
 		repeatId: enclosing.repeatId,
 		parentHostPath: parentHostPath ?? inArm!.path,
 		...(repeat.enclosingItemPath ? { itemPath: repeat.enclosingItemPath } : {}),
+		...(repeat.enclosingRowCollection
+			? {
+					collection: {
+						componentName: repeat.enclosingRowCollection.componentName,
+						source: repeat.enclosingRowCollection.source,
+						...(repeat.enclosingRowCollection.reads.length > 0
+							? { reads: repeat.enclosingRowCollection.reads }
+							: {}),
+					},
+				}
+			: {}),
 		...(inArm ? { arm: { slot: inArm.slot, arm: inArm.arm } } : {}),
 	};
 }

@@ -265,3 +265,68 @@ test('an element() handle bound in a nested row fails the compile by naming the 
 		}),
 	);
 });
+
+const board = (inner: string) => `import { state } from '@markless/core';
+export function Board() @{
+	let lanes = state([{ key: 'todo', label: 'To do' }]);
+	let cards = state([{ id: 1, lane: 'todo', text: 'Write' }]);
+	<main>
+		<button onClick={() => (cards = [...cards, { id: 2, lane: 'todo', text: 'Read' }])}>add</button>
+		@for (const lane of lanes; key lane.key) {
+			<section>
+				<h3>{lane.label}</h3>
+				<ol>
+					@for (const card of ${inner}; key card.id) {
+						<li>{card.text}</li>
+					}
+				</ol>
+			</section>
+		}
+	</main>
+}
+`;
+
+test('a nested @for over an expression of the enclosing item and page state reads it per enclosing row', async () => {
+	const result = await compile(board('cards.filter((card) => card.lane === lane.key)'));
+	expect([...errors(result), ...result.publicRenderPlan.diagnostics]).toEqual([]);
+	const [outer, inner] = result.protocolView.keyedRepeats ?? [];
+	expect(outer?.rowTemplate).toBeDefined();
+	expect(inner?.rowTemplate).toBeDefined();
+	expect(inner?.enclosingRow).toEqual({
+		repeatId: outer?.id,
+		parentHostPath: [1],
+		collection: {
+			componentName: 'Board',
+			source: 'cards.filter((card) => card.lane === lane.key)',
+			reads: [{ graphNodeId: 'state:cards', path: [] }],
+		},
+	});
+	const modules =
+		result.runtimeDemandMap.payloadRecords?.find(
+			(record) => record.recordId === `keyed-repeat:${inner?.id}`,
+		)?.runtimeModuleIds ?? [];
+	expect(modules).toEqual(
+		expect.arrayContaining(['web/fns/nested-repeats', 'web/fns/nested-row-collection', 'web/fns/row-slot-mint']),
+	);
+	const outerModules =
+		result.runtimeDemandMap.payloadRecords?.find((record) => record.recordId === `keyed-repeat:${outer?.id}`)
+			?.runtimeModuleIds ?? [];
+	expect(outerModules).not.toContain('web/fns/nested-row-collection');
+});
+
+test('a nested @for over an expression with the same shape under other names reads it per enclosing row', async () => {
+	const source = board('cards.filter((card) => card.lane === lane.key)')
+		.replaceAll('lanes', 'shelves')
+		.replaceAll('lane', 'shelf')
+		.replaceAll('cards', 'books')
+		.replaceAll('card', 'book')
+		.replace('<ol>', '<ul class="books">')
+		.replace('</ol>', '</ul>');
+	const result = await compile(source);
+	expect([...errors(result), ...result.publicRenderPlan.diagnostics]).toEqual([]);
+	expect(result.protocolView.keyedRepeats?.[1]?.enclosingRow?.collection).toEqual({
+		componentName: 'Board',
+		source: 'books.filter((book) => book.shelf === shelf.key)',
+		reads: [{ graphNodeId: 'state:books', path: [] }],
+	});
+});

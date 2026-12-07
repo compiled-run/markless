@@ -13,7 +13,10 @@ import type {
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
 
-type WireInput = Parameters<typeof wireKeyedRepeats>[0];
+// `rowCollection` reads a nested list written as an expression, once its module and reader have loaded.
+type WireInput = Parameters<typeof wireKeyedRepeats>[0] & {
+	readonly rowCollection?: Awaited<ReturnType<RowCollections>>;
+};
 // `locals` answers the items of the rows enclosing an instance, for its row handlers;
 // `rowOuter` the enclosing row, by its authored repeat id, for its row slots.
 type NestedRecord = RowScopedRepeat & {
@@ -28,6 +31,9 @@ type RowOuter = {
 	readonly repeatOuter: RowOuter | undefined;
 };
 type Scoped = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
+type RowCollections = typeof import('./nested-row-collection.ts').nestedRowCollections;
+// False in a client build no module of which reads a nested list from an expression, so this module ships as it did before them.
+declare const __MARKLESS_ROW_COLLECTIONS__: boolean;
 
 /**
  * Keyed repeats written inside another repeat's rows. Every enclosing row wires its
@@ -42,6 +48,15 @@ export function wireNestedRepeats(
 ): void | Promise<void> {
 	const repeats = input.view.keyedRepeats ?? [],
 		nested = new Map<string, ResumeKeyedRepeatRecord[]>();
+	// A nested list worked out from an expression per enclosing row loads its reader before any row wires.
+	if (
+		(typeof __MARKLESS_ROW_COLLECTIONS__ === 'undefined' || __MARKLESS_ROW_COLLECTIONS__) &&
+		!input.rowCollection &&
+		[...(input.pageRepeats ?? []), ...repeats].some((repeat) => repeat.enclosingRow?.collection)
+	)
+		return (globalThis as unknown as { readonly __marklessNestedRowCollections: RowCollections })
+			.__marklessNestedRowCollections(input, rowComponentHost)
+			.then((rowCollection) => wireNestedRepeats({ ...input, rowCollection }, rowComponentHost));
 	// An arm wires its lists one at a time: the lists nested in their rows are found among the page's.
 	for (const repeat of new Map([...(input.pageRepeats ?? []), ...repeats].map((each) => [each.id, each])).values()) {
 		const at = repeat.enclosingRow;
@@ -95,7 +110,12 @@ export function wireNestedRepeats(
 				const wiring = wireKeyedRepeats(
 					{
 						...input,
-						graph: instanceGraph(input.graph, root, () => item() === undefined, ++serial),
+						graph:
+							(typeof __MARKLESS_ROW_COLLECTIONS__ === 'undefined' || __MARKLESS_ROW_COLLECTIONS__) &&
+							input.rowCollection &&
+							record.enclosingRow!.collection
+								? input.rowCollection(enclosing, record, item)
+								: instanceGraph(input.graph, root, () => item() === undefined, ++serial),
 						view: { ...input.view, keyedRepeats: [instance] },
 						elementsByHostId: new Map([[instance.parentHostNodeId, parent]]),
 						storeContainerSubscription: (release) => releases.push(release),

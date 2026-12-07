@@ -602,6 +602,21 @@ export type ProtocolViewPayload = {
 			readonly prefix?: string;
 			readonly parentHostPath: ProtocolElementAddress;
 			readonly itemPath?: ReadonlyArray<string>;
+			/**
+			 * The collection is an authored expression over the enclosing rows' names and
+			 * the page's graph (`cards.filter((card) => card.lane === lane.key)`), which the
+			 * component's render-data reader answers in each enclosing row's scope. The
+			 * collection fields then name the enclosing item, and `reads` the graph nodes
+			 * outside the rows the expression reads, omitted when none.
+			 */
+			readonly collection?: {
+				readonly componentName: string;
+				readonly source: string;
+				readonly reads?: ReadonlyArray<{
+					readonly graphNodeId: string;
+					readonly path: ReadonlyArray<string>;
+				}>;
+			};
 			/** The parent sits in an arm of the enclosing row's `@if`/`@switch`, as on a row event: `parentHostPath` is then arm-relative. */
 			readonly arm?: { readonly slot: number; readonly arm: number };
 		};
