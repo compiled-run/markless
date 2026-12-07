@@ -478,7 +478,7 @@ final class ViewTree {
 	private var columnConstraints: [ObjectIdentifier: [NSLayoutConstraint]] = [:]
 	private var tableViews: [ObjectIdentifier: UIView] = [:]
 	/// Views a container holds that the stacking layout does not place (a list marker, a rule's line).
-	private var decorations = Set<ObjectIdentifier>()
+	private(set) var decorations = Set<ObjectIdentifier>()
 	/// The open dialog's top layer and the place in the page its view returns to.
 	private var topLayer: (layer: TopLayerView, home: UIView, index: Int)?
 	/// The scroll view each scroll container hosts its children in.
@@ -2091,32 +2091,60 @@ final class ViewTree {
 		sheets.removeValue(forKey: id)?.close(animated: false)
 		if let branch = branches.removeValue(forKey: id) {
 			for inner in branch.built { remove(inner) }
-			anchors.remove(ObjectIdentifier(branch.anchor))
+			forget(branch.anchor)
 			branch.anchor.removeFromSuperview()
 		} else if let list = lists.removeValue(forKey: id) {
 			for inner in list.built.values.joined() { remove(inner) }
-			anchors.remove(ObjectIdentifier(list.anchor))
+			forget(list.anchor)
 			list.anchor.removeFromSuperview()
 		} else if let template = templates[id] {
 			let suffix = String(id.dropFirst(template.count))
 			for child in slots[template] ?? [] { remove(child + suffix) }
 		}
-		labels.removeValue(forKey: id)?.removeFromSuperview()
+		if let label = labels.removeValue(forKey: id) {
+			forget(label)
+			label.removeFromSuperview()
+		}
 		placed.removeValue(forKey: id)
 		scrollViews.removeValue(forKey: id)
 		shadows.removeValue(forKey: id)?.remove()
 		outlines.removeValue(forKey: id)?.removeFromSuperview()
-		paragraphs.removeValue(forKey: id)?.view.removeFromSuperview()
+		if let paragraph = paragraphs.removeValue(forKey: id) {
+			forget(paragraph.view)
+			paragraph.view.removeFromSuperview()
+		}
 		paragraphTexts.removeValue(forKey: id)
 		flowing.remove(id)
 		if let view = elements.removeValue(forKey: id) {
-			stackConstraints.removeValue(forKey: ObjectIdentifier(view))
+			forget(view)
 			view.removeFromSuperview()
 		}
 		contexts.removeValue(forKey: id)
 		restacked.removeValue(forKey: id)
 		templates.removeValue(forKey: id)
 		attributes.removeValue(forKey: id)
+	}
+
+	/// Drops a removed view and every view under it from the stacking layout's state, which knows views by address: a view
+	/// allocated later at the same address would otherwise be taken for a list marker, a leaf or an anchor.
+	private func forget(_ view: UIView) {
+		for child in view.subviews { forget(child) }
+		let key = ObjectIdentifier(view)
+		anchors.remove(key)
+		stackConstraints.removeValue(forKey: key)
+		leaves.remove(key)
+		fullWidth.remove(key)
+		indents.removeValue(forKey: key)
+		listMarkers.removeValue(forKey: key)
+		itemMarkers.removeValue(forKey: key)
+		centered.remove(key)
+		disclosures.removeValue(forKey: key)
+		tables.remove(key)
+		tableRows.remove(key)
+		tableCells.remove(key)
+		columnConstraints.removeValue(forKey: key)
+		tableViews.removeValue(forKey: key)
+		decorations.remove(key)
 	}
 
 	/// Static and bound attributes as platform state; `class` reaches views only through the style export.
