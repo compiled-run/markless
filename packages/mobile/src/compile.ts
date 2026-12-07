@@ -375,6 +375,7 @@ export async function compileNativeComponent(input: {
 			readSource: (file: string) =>
 				file === input.filename ? own.source : read.get(file)?.source,
 			...(input.scriptHandlers ? { scriptHandlers: input.scriptHandlers } : {}),
+			...(input.target ? { target: input.target } : {}),
 			...(input.origin !== undefined ? { origin: input.origin } : {}),
 			...(input.scriptEngine ? { scriptEngine: input.scriptEngine } : {}),
 			...(input.manifest

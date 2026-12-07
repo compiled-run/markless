@@ -1,6 +1,7 @@
 import { BindingFlags } from 'yuku';
 import { printJavaScript } from '../emit-codegen.ts';
 import { argumentsUseOf, testProvesGlobalPresent, type ArgumentsUse } from '../../js-ast.ts';
+import { classLoweringStop, lowerClass } from './class-lowering.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import type {
 	SemanticScriptDeviceCall,
@@ -133,14 +134,21 @@ const stateName = (name: string): AnyNode =>
 		optional: false,
 	}) as unknown as AnyNode;
 
+/** Whether a script's classes are lowered to functions (a build for Android, whose Hermes runs none) or kept as written (iOS). */
+export type ScriptClasses = 'lower' | 'keep';
+
 /** A copy of `node` with each node `replace` answers swapped for its answer. */
-function cloneWith(node: AnyNode, replace: (node: AnyNode) => AnyNode | undefined): AnyNode {
+function cloneWith(
+	node: AnyNode,
+	replace: (node: AnyNode) => AnyNode | undefined,
+	classes: ScriptClasses,
+): AnyNode {
 	const swapped = replace(node);
 	if (swapped) return swapped;
 	const branch = takenBranch(node);
 	if (branch)
 		return branch.taken
-			? cloneWith(branch.taken, replace)
+			? cloneWith(branch.taken, replace, classes)
 			: ({ type: 'EmptyStatement' } as AnyNode);
 	const env = clientEnvValue(node);
 	if (env !== undefined)
@@ -148,14 +156,18 @@ function cloneWith(node: AnyNode, replace: (node: AnyNode) => AnyNode | undefine
 	const copy: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(node)) {
 		if (Array.isArray(value))
-			copy[key] = value.map((item) => (isNode(item) ? cloneWith(item, replace) : item));
-		else copy[key] = isNode(value) ? cloneWith(value, replace) : value;
+			copy[key] = value.map((item) => (isNode(item) ? cloneWith(item, replace, classes) : item));
+		else copy[key] = isNode(value) ? cloneWith(value, replace, classes) : value;
 	}
 	// `{ count }` reads `count`; once `count` is spelled `__s.count`, the property says so.
 	if (copy.type === 'Property' && copy.shorthand === true && copy.value !== node.value)
 		copy.shorthand = false;
-	if ((copy.type === 'ClassDeclaration' || copy.type === 'ClassExpression') && classLowering(copy as AnyNode) === null)
-		return lowerClass(copy as AnyNode);
+	if (
+		classes === 'lower' &&
+		(copy.type === 'ClassDeclaration' || copy.type === 'ClassExpression') &&
+		classLoweringStop(copy as never) === null
+	)
+		return lowerClass(copy as never);
 	// Hermes runs async functions but not async arrows: one becomes an async function bound to the `this` around it.
 	if (copy.type === 'ArrowFunctionExpression' && copy.async === true) {
 		const body = copy.body as AnyNode;
@@ -187,123 +199,6 @@ function cloneWith(node: AnyNode, replace: (node: AnyNode) => AnyNode | undefine
 		} as unknown as AnyNode;
 	}
 	return copy as AnyNode;
-}
-
-/**
- * Hermes runs no class syntax. A class with no `extends`, private members or static blocks is lowered to a constructor
- * function: its fields first in the constructor, as the class runs them, its methods on the prototype, and its getters and
- * setters defined there as the class defines them. Null when it can be lowered; else what stops it.
- */
-function classLowering(node: AnyNode): string | null {
-	if (node.superClass) return 'a class that extends another';
-	for (const member of ((node.body as AnyNode).body as AnyNode[]) ?? []) {
-		if (member.type === 'StaticBlock') return 'a class with a `static` block';
-		if ((member.key as AnyNode | undefined)?.type === 'PrivateIdentifier') return 'a class with a private member';
-		if (member.type === 'MethodDefinition' && (member.kind === 'get' || member.kind === 'set') && member.computed === true)
-			return 'a class getter or setter with a computed name';
-		if (member.type !== 'MethodDefinition' && member.type !== 'PropertyDefinition')
-			return `a class member \`${String(member.type)}\``;
-	}
-	return null;
-}
-
-function lowerClass(node: AnyNode): AnyNode {
-	const name = (node.id as AnyNode | null)?.name as string | undefined;
-	const self = identifier(name ?? '__class');
-	const members = ((node.body as AnyNode).body as AnyNode[]) ?? [];
-	const keyed = (object: AnyNode, member: AnyNode): AnyNode => {
-		const key = member.key as AnyNode;
-		const named = member.computed !== true && key.type === 'Identifier';
-		return {
-			type: 'MemberExpression',
-			object,
-			property: named || member.computed === true ? key : { type: 'Literal', value: key.value },
-			computed: !named,
-			optional: false,
-		} as unknown as AnyNode;
-	};
-	const assign = (target: AnyNode, value: AnyNode): AnyNode =>
-		({
-			type: 'ExpressionStatement',
-			expression: { type: 'AssignmentExpression', operator: '=', left: target, right: value },
-		}) as unknown as AnyNode;
-	const undefinedValue = { type: 'UnaryExpression', operator: 'void', prefix: true, argument: { type: 'Literal', value: 0 } } as unknown as AnyNode;
-	const constructor = members.find((member) => member.type === 'MethodDefinition' && member.kind === 'constructor');
-	const fields = members
-		.filter((member) => member.type === 'PropertyDefinition' && !member.static)
-		.map((member) => assign(keyed({ type: 'ThisExpression' } as unknown as AnyNode, member), (member.value as AnyNode | null) ?? undefinedValue));
-	const ctor = (constructor?.value as AnyNode | undefined) ?? undefined;
-	const declaration = {
-		type: 'FunctionDeclaration',
-		id: self,
-		async: false,
-		generator: false,
-		params: ctor?.params ?? [],
-		body: { type: 'BlockStatement', body: [...fields, ...(((ctor?.body as AnyNode | undefined)?.body as AnyNode[]) ?? [])] },
-	} as unknown as AnyNode;
-	const prototype = { type: 'MemberExpression', object: self, property: identifier('prototype'), computed: false, optional: false } as unknown as AnyNode;
-	const accessors = new Map<string, { target: AnyNode; name: string; get?: AnyNode; set?: AnyNode }>();
-	const rest = members.flatMap((member): AnyNode[] => {
-		if (member === constructor) return [];
-		if (member.type === 'MethodDefinition' && (member.kind === 'get' || member.kind === 'set')) {
-			const key = member.key as AnyNode;
-			const keyName = String(key.type === 'Identifier' ? key.name : key.value);
-			const slot = `${member.static ? 'static' : 'prototype'}:${keyName}`;
-			const entry = accessors.get(slot) ?? { target: member.static ? self : prototype, name: keyName };
-			entry[member.kind as 'get' | 'set'] = member.value as AnyNode;
-			accessors.set(slot, entry);
-			return [];
-		}
-		if (member.type === 'MethodDefinition') return [assign(keyed(member.static ? self : prototype, member), member.value as AnyNode)];
-		return member.static ? [assign(keyed(self, member), (member.value as AnyNode | null) ?? undefinedValue)] : [];
-	});
-	const property = (name: string, value: AnyNode): AnyNode =>
-		({ type: 'Property', key: identifier(name), value, kind: 'init', computed: false, method: false, shorthand: false }) as unknown as AnyNode;
-	const literal = (value: string | boolean): AnyNode => ({ type: 'Literal', value }) as unknown as AnyNode;
-	// Class accessors are configurable and not enumerable.
-	const defined = [...accessors.values()].map(
-		({ target, name: keyName, get, set }): AnyNode =>
-			({
-				type: 'ExpressionStatement',
-				expression: {
-					type: 'CallExpression',
-					callee: member(identifier('Object'), 'defineProperty'),
-					arguments: [
-						target,
-						literal(keyName),
-						{
-							type: 'ObjectExpression',
-							properties: [
-								...(get ? [property('get', get)] : []),
-								...(set ? [property('set', set)] : []),
-								property('enumerable', literal(false)),
-								property('configurable', literal(true)),
-							],
-						},
-					],
-					optional: false,
-				},
-			}) as unknown as AnyNode,
-	);
-	const made = {
-		type: 'CallExpression',
-		callee: {
-			type: 'FunctionExpression',
-			id: null,
-			async: false,
-			generator: false,
-			params: [],
-			body: { type: 'BlockStatement', body: [declaration, ...rest, ...defined, { type: 'ReturnStatement', argument: self }] },
-		},
-		arguments: [],
-		optional: false,
-	} as unknown as AnyNode;
-	if (node.type === 'ClassExpression') return made;
-	return {
-		type: 'VariableDeclaration',
-		kind: 'var',
-		declarations: [{ type: 'VariableDeclarator', id: self, init: { type: 'ParenthesizedExpression', expression: made } }],
-	} as unknown as AnyNode;
 }
 
 /** The node of the module's own analysis at the same place as a node of another parse of the same source. */
@@ -612,6 +507,7 @@ function unsupportedIn(
 	node: AnyNode,
 	filename: string,
 	into: { construct: string; span: SourceSpan }[],
+	classes: ScriptClasses,
 ): void {
 	if (String(node.type).startsWith('JSX')) {
 		into.push({ construct: 'markup', span: spanOf(node as never, filename) });
@@ -619,7 +515,7 @@ function unsupportedIn(
 	}
 	const branch = takenBranch(node);
 	if (branch) {
-		if (branch.taken) unsupportedIn(branch.taken, filename, into);
+		if (branch.taken) unsupportedIn(branch.taken, filename, into, classes);
 		return;
 	}
 	if (clientEnvValue(node) !== undefined) return;
@@ -630,9 +526,13 @@ function unsupportedIn(
 	}
 	if (node.type === 'ImportExpression')
 		into.push({ construct: 'a dynamic `import()`', span: spanOf(node as never, filename) });
-	if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
-		const stops = classLowering(node);
-		if (stops) into.push({ construct: `${stops}, which Hermes cannot run`, span: spanOf(node as never, filename) });
+	if (classes === 'lower' && (node.type === 'ClassDeclaration' || node.type === 'ClassExpression')) {
+		const stops = classLoweringStop(node as never);
+		if (stops)
+			into.push({
+				construct: `${stops}, which the Android build cannot lower to the functions Hermes runs`,
+				span: spanOf(node as never, filename),
+			});
 	}
 	if (node.type === 'TSEnumDeclaration' || node.type === 'TSModuleDeclaration')
 		into.push({
@@ -641,8 +541,8 @@ function unsupportedIn(
 		});
 	for (const value of Object.values(node)) {
 		if (Array.isArray(value))
-			for (const item of value) if (isNode(item)) unsupportedIn(item, filename, into);
-		if (isNode(value)) unsupportedIn(value, filename, into);
+			for (const item of value) if (isNode(item)) unsupportedIn(item, filename, into, classes);
+		if (isNode(value)) unsupportedIn(value, filename, into, classes);
 	}
 }
 
@@ -658,6 +558,7 @@ export function scriptFunctionOf(
 	asValue = false,
 	/** A shared factory's method, whose parameters are its arguments rather than an event. */
 	method = false,
+	classes: ScriptClasses = 'lower',
 ): SemanticScriptFunction | undefined {
 	const root = semanticNodeOf(semantic, graphNode);
 	if (!root) return undefined;
@@ -812,9 +713,9 @@ export function scriptFunctionOf(
 		eventReads.push({ path, span: spanOf(at as never, filename) });
 	}
 	const print = (node: AnyNode): string => {
-		unsupportedIn(node, filename, unsupported);
+		unsupportedIn(node, filename, unsupported, classes);
 		return printJavaScript(
-			cloneWith(node, (candidate) => replaced.get(candidate)) as never,
+			cloneWith(node, (candidate) => replaced.get(candidate), classes) as never,
 			PRINT,
 		).code.trim();
 	};
@@ -856,7 +757,11 @@ export function scriptFunctionOf(
  * functions reach. Components and top-level framework state are left out (a script reaches state through `__s`);
  * imports become `__i[n]`; each export is a getter on `exports`, so a cycle sees live values as ES modules do.
  */
-export function scriptModuleOf(semantic: ModuleSemantics, filename: string): SemanticScriptModule {
+export function scriptModuleOf(
+	semantic: ModuleSemantics,
+	filename: string,
+	classes: ScriptClasses = 'lower',
+): SemanticScriptModule {
 	const imports = importSlots(semantic);
 	const rootScope = semantic.rootScope;
 	const droppedBindings = new Set<number>();
@@ -935,10 +840,10 @@ export function scriptModuleOf(semantic: ModuleSemantics, filename: string): Sem
 			else if (binding.scope.id === rootScope.id && !declares.includes(binding.name))
 				uses.add(binding.name);
 		}
-		unsupportedIn(node, filename, unsupported);
+		unsupportedIn(node, filename, unsupported, classes);
 		statements.push({
 			code: printJavaScript(
-				cloneWith(node, (candidate) => replaced.get(candidate)) as never,
+				cloneWith(node, (candidate) => replaced.get(candidate), classes) as never,
 				PRINT,
 			).code.trim(),
 			declares,
@@ -1091,7 +996,7 @@ function nodeOver(
  * A native build's script facts for one module, from the module's own analysis: what the native pass asks for, found
  * by the places the semantic graph records. The web build never loads this.
  */
-export function scriptFactsOf(source: string, filename: string) {
+export function scriptFactsOf(source: string, filename: string, classes: ScriptClasses = 'lower') {
 	const semantic = moduleSemantics(source, filename);
 	let module: SemanticScriptModule | undefined;
 	/** The first argument of the framework call (`computed(...)`, `state(...)`) bound to `name` in `component`. */
@@ -1122,18 +1027,18 @@ export function scriptFactsOf(source: string, filename: string) {
 		/** A handler written at `span`: an inline function, or the name of one. */
 		handler: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename);
+			return node && scriptFunctionOf(node, semantic, filename, false, false, classes);
 		},
 		/** A shared factory's method written at `span` (its property). */
 		method: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
 			const fn = node?.type === 'Property' ? (node.value as AnyNode | undefined) : undefined;
-			return fn && scriptFunctionOf(fn, semantic, filename, false, true);
+			return fn && scriptFunctionOf(fn, semantic, filename, false, true, classes);
 		},
 		/** A value the template reads, written at `span`. */
 		value: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename, true);
+			return node && scriptFunctionOf(node, semantic, filename, true, false, classes);
 		},
 		/** The list a `@for` iterates, found from where its row element is written. */
 		forList: (rowSpan: SourceSpan): SemanticScriptFunction | undefined => {
@@ -1141,13 +1046,13 @@ export function scriptFactsOf(source: string, filename: string) {
 			if (!at) return undefined;
 			for (const node of semantic.ancestors(at) as Iterable<AnyNode>)
 				if (node.type === 'JSXForExpression')
-					return scriptFunctionOf(node.right as AnyNode, semantic, filename, true);
+					return scriptFunctionOf(node.right as AnyNode, semantic, filename, true, false, classes);
 			return undefined;
 		},
 		/** The function a `computed(...)` is given, written at `span` (a shared factory's returned `path: computed(...)`). */
 		computedAt: (span: SourceSpan): SemanticScriptFunction | undefined => {
 			const node = nodeOver(semantic, span);
-			return node && scriptFunctionOf(node, semantic, filename);
+			return node && scriptFunctionOf(node, semantic, filename, false, false, classes);
 		},
 		/** The function of `computed(...)` bound to `name` in `component` (module level when there is none). */
 		computed: (
@@ -1155,7 +1060,7 @@ export function scriptFactsOf(source: string, filename: string) {
 			name: string,
 		): SemanticScriptFunction | undefined => {
 			const fn = frameworkArgument(component, name);
-			return fn && scriptFunctionOf(fn, semantic, filename);
+			return fn && scriptFunctionOf(fn, semantic, filename, false, false, classes);
 		},
 		/** The first value of `state(...)` bound to `name` in `component` (module level when there is none), as a value. */
 		stateSeed: (
@@ -1163,7 +1068,7 @@ export function scriptFactsOf(source: string, filename: string) {
 			name: string,
 		): SemanticScriptFunction | undefined => {
 			const seed = frameworkArgument(component, name);
-			return seed && scriptFunctionOf(seed, semantic, filename, true);
+			return seed && scriptFunctionOf(seed, semantic, filename, true, false, classes);
 		},
 		/**
 		 * A call to `name`, a function this module declares or imports from app code, with the arguments the caller passes as
@@ -1204,7 +1109,7 @@ export function scriptFactsOf(source: string, filename: string) {
 				unsupported: [],
 			};
 		},
-		module: (): SemanticScriptModule => (module ??= scriptModuleOf(semantic, filename)),
+		module: (): SemanticScriptModule => (module ??= scriptModuleOf(semantic, filename, classes)),
 	};
 }
 
