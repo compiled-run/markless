@@ -79,3 +79,31 @@ test('a page counts as idle only once the work its idle periods start has finish
 		await visit.close();
 	}
 }, 60_000);
+
+test('a script request whose headers can no longer be read, as when its page closed, leaves nothing unhandled', async () => {
+	const listeners = new Map<string, Array<(value: unknown) => void>>();
+	const page = {
+		on: (name: string, listener: (value: unknown) => void) =>
+			listeners.set(name, [...(listeners.get(name) ?? []), listener]),
+		mainFrame: () => 'main',
+	};
+	const context = { addInitScript: async () => {}, newPage: async () => page, close: async () => {} };
+	const visit = await openPage({ newContext: async () => context });
+	const unhandled: unknown[] = [];
+	const record = (reason: unknown) => unhandled.push(reason);
+	process.on('unhandledRejection', record);
+	try {
+		for (const listener of listeners.get('request') ?? [])
+			listener({
+				url: () => 'http://fixture.local/closing.js',
+				isNavigationRequest: () => false,
+				frame: () => 'main',
+				headerValue: () => Promise.reject(new Error('Target page, context or browser has been closed')),
+			});
+		await visit.close();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(unhandled).toEqual([]);
+	} finally {
+		process.off('unhandledRejection', record);
+	}
+});
