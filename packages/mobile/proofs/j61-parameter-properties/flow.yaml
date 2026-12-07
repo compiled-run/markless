@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: j61-parameter-properties
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Parameter properties
+- assertVisible: "Cat: none"
+- assertVisible: "Dog: none"
+- tapOn: Make animals
+- assertNotVisible: "Cat: none"
+- assertNotVisible: "Dog: none"
+- assertVisible: "Cat: mew mewmew undefined! sound\\+volume\\+legs\\+early"
+- assertVisible: "Dog: REX woof woof undefined tail
+    sound\\+volume\\+legs\\+early\\+name\\+tail"
+- assertNotVisible: "Cat: none"
+- assertNotVisible: "Dog: none"
