@@ -97,6 +97,7 @@ object DeviceConformance {
 				"blur" -> target.clearFocus()
 				"idle" -> host.apply(host.runtime.dispatch(action.field("host", "action").str("host"), dev.markless.mobile.core.EventName.Idle))
 				"visible" -> host.apply(host.runtime.dispatch(action.field("host", "action").str("host"), dev.markless.mobile.core.EventName.Visible))
+				"attach" -> host.apply(host.runtime.dispatch(action.field("host", "action").str("host"), dev.markless.mobile.core.EventName.Attach))
 				else -> throw MarklessHostError("steps[$n] has an action this check cannot perform: $event")
 			}
 			val actual = journal.joinToString(",", "[", "]") { it.toJson() }

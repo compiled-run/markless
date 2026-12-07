@@ -836,6 +836,12 @@ export type NativeEventName =
 	| 'submit'
 	| 'idle'
 	| 'visible'
+	/**
+	 * An element's `attach` behavior: it runs once each instance of the element is on screen, as the web runs one on an
+	 * element the browser creates; `detach` runs the cleanup that behavior returned, once that instance leaves the screen.
+	 */
+	| 'attach'
+	| 'detach'
 	/** A range input let go after its value moved: the web's `change` on it. */
 	| 'commit'
 	| 'contextmenu'

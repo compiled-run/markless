@@ -329,6 +329,8 @@ class Runtime(
 	}.apply { for (c in payload.cells) put(c.id, if (c.clock) JsValue.Num(opened) else (if (c.app) session.values[c.id] else null) ?: c.storageKey?.let(store::get) ?: c.initial) }
 	/** `idle` and `visible` handlers that ran, by `<event>\u0000<instance>`; an instance that leaves the screen is forgotten. */
 	private val fired = HashSet<String>()
+	/** Each instance whose `attach` ran, with the scope its cleanup runs in once the instance leaves. */
+	private val attached = LinkedHashMap<String, Scope>()
 	private val storageKeys = payload.cells.mapNotNull { c -> c.storageKey?.let { c.id to it } }.toMap()
 	private val handlers = payload.handlers.associateBy { it.id }
 
@@ -1417,7 +1419,8 @@ class Runtime(
 				cancel?.let { run(it.ops, Scope.EMPTY) } ?: emptyList()
 			}
 		}
-		if (event == EventName.Idle || event == EventName.Visible) {
+		if (event == EventName.Detach) throw MarklessRuntimeError("detach is run by the runtime, not dispatched")
+		if (event == EventName.Idle || event == EventName.Visible || event == EventName.Attach) {
 			val key = "${event.wire}\u0000$host"
 			if (key in fired || host !in due(event)) return emptyList()
 			fired.add(key)
@@ -1427,6 +1430,7 @@ class Runtime(
 		val handlerId = handlerFor(template, event) ?: throw MarklessRuntimeError("no ${event.wire} handler on \"$host\"")
 		val scope = (instances(node(template)).firstOrNull { it.id == host } ?: throw MarklessRuntimeError("\"$host\" is not shown")).scope
 		val handler = handlers[handlerId] ?: throw MarklessRuntimeError("unknown handler \"$handlerId\"")
+		if (event == EventName.Attach) attached[host] = scope
 		// A press focuses the control it presses, as the browser does.
 		if (event == EventName.Activate) focused = host
 		// A number field keeps what was typed, and its handlers read its value, which is empty while that is no number.
@@ -2080,6 +2084,15 @@ class Runtime(
 		val enlisted = shownNow.filter { it !in stackBefore }
 		stack = stackBefore.filter { it in shownNow } + enlisted
 		for (o in enlisted) origins[o] = focusBefore ?: NATIVE_DOCUMENT_BODY
+		// An instance that left takes its attach behavior's cleanup with it, run in the event that removed it.
+		for ((instance, scope) in attached.entries.toList()) {
+			if (shownInstance(instance)) continue
+			attached.remove(instance)
+			val cleanup = handlerFor(instance.substringBefore('@'), EventName.Detach)?.let { handlers[it] } ?: continue
+			val taken = run(cleanup.ops, scope)
+			if (taken.firstOrNull() is JournalEntry.Navigate) return taken
+			synced.addAll(taken)
+		}
 		forgetHidden()
 		// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
 		val after = reread(before, touched)

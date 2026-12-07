@@ -142,6 +142,12 @@ export type NativeAction =
 	 * instance (`due` lists the ones still to fire); a second one, or one for an instance not shown, changes nothing.
 	 */
 	| { readonly event: 'idle' | 'visible'; readonly host: string }
+	/**
+	 * The element's instance is on screen: its `attach` behavior runs once for it (`due('attach')` lists the ones still to
+	 * run), as the web runs a behavior on an element the browser creates. When that instance leaves the screen, the
+	 * cleanup the behavior returned (`detach`) runs in the event that removed it.
+	 */
+	| { readonly event: 'attach'; readonly host: string }
 	/** The host's answer to a `fetch` entry. */
 	| { readonly event: 'response'; readonly id: number; readonly response: NativeFetchResponse };
 
@@ -366,7 +372,7 @@ export type NativeRuntime = {
 	/** The calls a host starts at mount, one per task cell, each settling its cell. */
 	readonly tasks: () => ReadonlyArray<Extract<NativeJournalEntry, { op: 'call' }>>;
 	/** The shown instances with an `idle` (or `visible`) handler that has not run for them, in document order. */
-	readonly due: (event: 'idle' | 'visible') => ReadonlyArray<string>;
+	readonly due: (event: 'idle' | 'visible' | 'attach') => ReadonlyArray<string>;
 	/** Whether this screen asked its host for the script engine: 0 for a page whose handlers all ran as data, else 1. */
 	readonly engineStarts: () => number;
 	/** What the script wrote to `console`, in order, as `[level, text]`. */
@@ -2213,7 +2219,9 @@ export function createNativeRuntime(
 	};
 	/** `idle` and `visible` handlers that ran, by `<event>\0<instance>`; an instance that leaves the screen is forgotten. */
 	const fired = new Set<string>();
-	const due = (event: 'idle' | 'visible'): string[] =>
+	/** Each instance whose `attach` ran, with the scope its cleanup runs in once the instance leaves. */
+	const attached = new Map<string, NativeScope>();
+	const due = (event: 'idle' | 'visible' | 'attach'): string[] =>
 		payload.events.flatMap((bound) => {
 			if (bound.event !== event) return [];
 			const node = nodesById.get(bound.host);
@@ -2700,7 +2708,7 @@ export function createNativeRuntime(
 					return flush() ?? calls;
 				});
 			}
-			if (action.event === 'idle' || action.event === 'visible') {
+			if (action.event === 'idle' || action.event === 'visible' || action.event === 'attach') {
 				const key = `${action.event}\0${action.host}`;
 				if (fired.has(key) || !due(action.event).includes(action.host)) return [];
 				fired.add(key);
@@ -2729,6 +2737,7 @@ export function createNativeRuntime(
 				.find((shown) => shown.id === action.host);
 			if (!instance) throw new Error(`${action.host} is not shown`);
 			const scope = instance.scope;
+			if (action.event === 'attach') attached.set(action.host, scope);
 			const edit =
 				action.event === 'input' || action.event === 'commit' ? action.value : undefined;
 			const eventValue: string | NativeEventFields | undefined =
@@ -3342,6 +3351,17 @@ export function createNativeRuntime(
 					modal: isModal(node),
 				})),
 			];
+			// An instance that left takes its attach behavior's cleanup with it, run in the event that removed it.
+			for (const [instance, scope] of attached) {
+				if (shownInstance(instance)) continue;
+				attached.delete(instance);
+				const at = instance.indexOf('@');
+				const detach = handlerOf(at < 0 ? instance : instance.slice(0, at), 'detach');
+				if (!detach) continue;
+				const out = run(handlers.get(detach.handler) ?? [], undefined, scope);
+				if (out[0]?.op === 'navigate') return out;
+				calls.push(...out);
+			}
 			forgetHidden();
 			// Only the readers of the cells this event wrote, and the readers of no cell, can show something new.
 			const after = reread(before, touched);

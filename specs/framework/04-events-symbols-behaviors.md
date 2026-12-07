@@ -156,6 +156,13 @@ connected"; it is not component replay. A host the browser creates, either in a
 client-rendered mount or in a branch arm or keyed row the runtime inserts after
 a state change, runs its behaviors once the element is in the DOM.
 
+A phone build renders every element itself, so each instance of a host runs its
+behavior once it is on screen, with no trigger to wait for, and runs the
+cleanup the behavior returned in the event that removes that instance. A phone
+runs a behavior written inline as a function, lowered as data like an event
+handler; a named or factory behavior, or one that needs a script, is a build
+refusal naming it.
+
 A host with `attach` and none of those triggers on it or inside it fails the
 build with `MARKLESS_ATTACH_NO_START_TRIGGER`, since its behavior would never
 run if the server renders it. Hosts inside `@for` rows, and hosts holding a

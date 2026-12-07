@@ -468,6 +468,8 @@ function payloadBehavior(
 		constantInputs,
 		functionSpan: _functionSpan,
 		functionParameters: _functionParameters,
+		statements: _statements,
+		cleanupStatements: _cleanupStatements,
 		readSources: _readSources,
 		carriesBodyFunctions: _carriesBodyFunctions,
 		callsFactory: _callsFactory,
