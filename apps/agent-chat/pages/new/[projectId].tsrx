@@ -3,10 +3,10 @@ import NewThread from '../../components/NewThread.tsrx';
 import Sidebar from '../../components/Sidebar.tsrx';
 import { agentChat } from '../../lib/agent-chat.tsrx';
 
-export default function NewThreadPage({ params }: PageProps<{ projectId: string }>) @{
+export default function NewThreadPage({ params, url }: PageProps<{ projectId: string }>) @{
 	const chat = agentChat();
 
-	<div data-connection={chat.connection} attach={() => chat.connectShell()} onIdle={() => {}}>
+	<div data-connection={chat.connection} attach={() => chat.connectShell(url.origin)} onIdle={() => {}}>
 		<Sidebar home={false} />
 		<NewThread projectParam={params.projectId} home={false} />
 	</div>

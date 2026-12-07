@@ -176,8 +176,7 @@ function timelineFrom(
 	return entries;
 }
 
-function makeT3Client() {
-	const origin = window.location.origin;
+function makeT3Client(origin: string) {
 	const wsUrl = new URL(origin);
 	wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
 
@@ -342,14 +341,16 @@ function makeT3Client() {
 }
 
 type T3Client = ReturnType<typeof makeT3Client>;
-let client: T3Client | undefined;
-function t3(): T3Client {
-	client ??= makeT3Client();
+const clients = new Map<string, T3Client>();
+/** The client for the T3 server at `origin` (the page's own origin on the web, app.json "origin" on a phone). */
+function t3(origin: string): T3Client {
+	let client = clients.get(origin);
+	if (!client) clients.set(origin, (client = makeT3Client(origin)));
 	return client;
 }
 
-function environmentReady(onEnvironment: (environmentId: EnvironmentId) => void): () => void {
-	const { registry, catalog } = t3();
+function environmentReady(origin: string, onEnvironment: (environmentId: EnvironmentId) => void): () => void {
+	const { registry, catalog } = t3(origin);
 	let seen: EnvironmentId | undefined;
 	return registry.subscribe(
 		catalog.catalogValueAtom,
@@ -378,6 +379,19 @@ export function matchingThreads(threads: readonly ThreadRow[], query: string): T
 	return needle === '' ? [...threads] : threads.filter((thread) => thread.title.toLowerCase().includes(needle));
 }
 
+export interface ProjectGroup {
+	readonly project: ProjectRow;
+	readonly threads: readonly ThreadRow[];
+}
+
+/** Each project with its threads that match `query`, newest first, as T3 groups them under project headers. */
+export function threadsByProject(projects: readonly ProjectRow[], threads: readonly ThreadRow[], query: string): ProjectGroup[] {
+	const shown = matchingThreads(threads, query);
+	return projects
+		.map((project) => ({ project, threads: shown.filter((thread) => thread.projectId === project.id) }))
+		.filter((group) => group.threads.length > 0);
+}
+
 export function newThreadPath(projectId: string): string {
 	return `/new/${encodeURIComponent(projectId)}`;
 }
@@ -386,9 +400,9 @@ function messageOf(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-export async function exchangePairingToken(token: string): Promise<{ readonly authenticated: boolean; readonly error: string }> {
+export async function exchangePairingToken(origin: string, token: string): Promise<{ readonly authenticated: boolean; readonly error: string }> {
 	const exchange = Effect.gen(function* () {
-		const api = yield* makeEnvironmentHttpApiClient(`${window.location.origin}/`);
+		const api = yield* makeEnvironmentHttpApiClient(`${origin}/`);
 		return yield* api.auth.browserSession({ payload: { credential: token.trim() } });
 	}).pipe(
 		Effect.provide(
@@ -428,9 +442,9 @@ export interface ShellView {
 	readonly threads: ThreadRow[];
 }
 
-export function watchShell(onShell: (view: ShellView) => void): void {
-	const { registry, shell, catalog } = t3();
-	environmentReady((environmentId) => {
+export function watchShell(origin: string, onShell: (view: ShellView) => void): void {
+	const { registry, shell, catalog } = t3(origin);
+	environmentReady(origin, (environmentId) => {
 		registry.subscribe(
 			shell.stateValueAtom(environmentId),
 			(value) => {
@@ -479,8 +493,8 @@ export function toggleRun(runId: string): void {
 }
 
 // The thread snapshot leaves settled tool bodies out; T3's own item-detail rules say which to fetch with getTurnItem.
-export function watchThread(threadId: string, onThread: (view: ThreadView) => void): void {
-	const { registry, threadState, orchestration } = t3();
+export function watchThread(origin: string, threadId: string, onThread: (view: ThreadView) => void): void {
+	const { registry, threadState, orchestration } = t3(origin);
 	const details = new Map<string, OrchestrationV2TurnItem>();
 	const requested = new Set<string>();
 	const cache = createThreadFeedCache();
@@ -495,7 +509,7 @@ export function watchThread(threadId: string, onThread: (view: ThreadView) => vo
 	};
 	expandedRuns.clear();
 	reemit = emit;
-	environmentReady((environmentId) => {
+	environmentReady(origin, (environmentId) => {
 		registry.subscribe(
 			threadState.stateAtom(environmentId, ThreadId.make(threadId)),
 			(result) => {
@@ -524,9 +538,9 @@ export function watchThread(threadId: string, onThread: (view: ThreadView) => vo
 	});
 }
 
-export async function sendToThread(threadId: string, text: string): Promise<{ readonly error: string }> {
-	const { registry, commands } = t3();
-	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(resolve));
+export async function sendToThread(origin: string, threadId: string, text: string): Promise<{ readonly error: string }> {
+	const { registry, commands } = t3(origin);
+	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(origin, resolve));
 	const sent = await runAtomCommand(registry, commands.startTurn, {
 		environmentId,
 		input: {
@@ -540,12 +554,14 @@ export async function sendToThread(threadId: string, text: string): Promise<{ re
 }
 
 export async function startDevReplayThread(input: {
+	readonly origin: string;
 	readonly projectId: string;
 	readonly model: string;
 	readonly text: string;
 }): Promise<{ readonly threadId: string; readonly error: string }> {
-	const { registry, commands } = t3();
-	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(resolve));
+	const origin = input.origin;
+	const { registry, commands } = t3(origin);
+	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(origin, resolve));
 	const threadId = ThreadId.make(crypto.randomUUID());
 	const modelSelection = { instanceId: ProviderInstanceId.make(DEV_REPLAY_INSTANCE), model: input.model };
 	const created = await runAtomCommand(registry, commands.create, {

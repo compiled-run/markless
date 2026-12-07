@@ -1,9 +1,9 @@
 import { element } from '@markless/core';
-import { navigate } from '@markless/router';
+import { navigate, type PageProps } from '@markless/router';
 import { agentChat } from '../lib/agent-chat.tsrx';
 
 // T3's pairing card (PairingRouteSurface.tsx), with agent-chat's own name in place of T3's wordmark.
-export default function Pair() @{
+export default function Pair({ url }: PageProps) @{
 	const chat = agentChat();
 	const token = element<HTMLInputElement>();
 
@@ -16,7 +16,7 @@ export default function Pair() @{
 				class="mt-6"
 				onSubmit={async (event) => {
 					event.preventDefault();
-					await chat.pair(token?.value ?? '');
+					await chat.pair(url.origin, token?.value ?? '');
 					if (chat.pairing === 'paired') navigate('/');
 				}}
 			>

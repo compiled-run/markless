@@ -197,17 +197,17 @@ async function journeyRun(index: number, browser: Browser): Promise<Check[]> {
 			await theirs.waitForURL((url) => !url.pathname.startsWith('/pair'), { timeout: STEP_TIMEOUT }).catch(() => {});
 
 			const listed = await ours
-				.locator('[data-list="threads"] li')
+				.locator('[data-project] li[data-thread]')
 				.nth(1)
 				.waitFor({ timeout: STEP_TIMEOUT })
 				.then(
 					() => true,
 					() => false,
 				);
-			const projects = (await ours.locator('[data-project-label]').allInnerTexts()).join(' / ');
+			const projects = (await ours.locator('[data-project-label]').allTextContents()).join(' / ');
 			const threads = await ours.locator('[data-list="threads"]').innerText();
 			check(
-				'project and threads listed',
+				'project section lists its threads',
 				width,
 				listed && projects.includes(projectName) && threads.includes('Showcase') && threads.includes('Command output'),
 				`project labels "${projects}", threads "${threads.replaceAll('\n', ' / ')}"`,

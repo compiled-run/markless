@@ -1,6 +1,6 @@
 import { state } from '@markless/core';
 import { agentChat } from '../lib/agent-chat.tsrx';
-import { matchingThreads, newThreadPath, threadPath } from '../lib/t3-client.ts';
+import { newThreadPath, threadPath, threadsByProject } from '../lib/t3-client.ts';
 
 // Desktop: T3's sidebar (ui/sidebar.tsx, SidebarThreadRow.tsx). Below 768px on the home page: T3's phone home screen.
 export default function Sidebar({ home }: { readonly home: boolean }) @{
@@ -37,20 +37,26 @@ export default function Sidebar({ home }: { readonly home: boolean }) @{
 			</a>
 		</div>
 		<ul data-list="threads" class="flex min-h-0 flex-1 flex-col overflow-y-auto pb-24 md:gap-px md:px-(--sidebar-content-inset) md:pt-1 md:pb-2">
-			@for (const thread of matchingThreads(chat.threads, query); key thread.id) {
-				<li data-thread={thread.id} class="list-none md:py-0.5">
-					<a
-						href={threadPath(thread.id)}
-						aria-current={thread.id === chat.threadId ? 'page' : undefined}
-						class="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-5 py-2.5 active:bg-phone-row-hover md:grid-cols-[16px_minmax(0,1fr)_auto] md:gap-x-1.5 md:rounded-md md:px-(--sidebar-row-content-inset) md:py-(--sidebar-content-inset) md:hover:bg-sidebar-row-hover md:aria-[current=page]:bg-sidebar-row-active md:aria-[current=page]:ring-1 md:aria-[current=page]:ring-inset md:aria-[current=page]:ring-sidebar-border/70"
-					>
-						<span class="col-start-1 row-start-1 flex size-5 items-center justify-center rounded-[4px] bg-fuchsia-100 text-[8px] font-semibold text-fuchsia-700 md:size-4">{thread.projectBadge}</span>
-						<span class="col-start-2 row-start-1 line-clamp-2 text-base leading-[23px] font-medium text-phone-foreground md:col-span-3 md:col-start-1 md:row-start-2 md:mt-1 md:truncate md:text-sm md:leading-5 md:text-foreground">{thread.title}</span>
-						<span class="col-start-3 row-start-1 text-[13px] text-phone-tertiary tabular-nums md:text-xs md:text-secondary-label">{thread.ago}</span>
-						<span data-project-label class="col-span-2 col-start-2 row-start-2 truncate text-[13px] text-phone-tertiary md:col-span-1 md:row-start-1 md:text-xs md:text-secondary-label">{thread.projectTitle}<span class="md:hidden"> · {thread.environment}</span></span>
-						<span class="hidden truncate text-xs text-secondary-label md:col-span-3 md:col-start-1 md:row-start-3 md:block">{thread.environment}</span>
-					</a>
-					<div class="ml-5 h-px bg-phone-border md:hidden"></div>
+			@for (const group of threadsByProject(chat.projects, chat.threads, query); key group.project.id) {
+				<li data-project={group.project.id} class="list-none">
+					<p data-project-label class="px-5 pt-4 pb-1 text-[13px] font-semibold text-phone-tertiary uppercase md:px-(--sidebar-row-content-inset) md:pt-2 md:text-xs md:font-medium md:text-sidebar-muted-foreground md:normal-case">{group.project.title}</p>
+					<ul class="flex flex-col md:gap-px">
+						@for (const thread of group.threads; key thread.id) {
+							<li data-thread={thread.id} class="list-none md:py-0.5">
+								<a
+									href={threadPath(thread.id)}
+									aria-current={thread.id === chat.threadId ? 'page' : undefined}
+									class="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-5 py-2.5 active:bg-phone-row-hover md:grid-cols-[16px_minmax(0,1fr)_auto] md:gap-x-1.5 md:rounded-md md:px-(--sidebar-row-content-inset) md:py-(--sidebar-content-inset) md:hover:bg-sidebar-row-hover md:aria-[current=page]:bg-sidebar-row-active md:aria-[current=page]:ring-1 md:aria-[current=page]:ring-inset md:aria-[current=page]:ring-sidebar-border/70"
+								>
+									<span class="col-start-1 row-start-1 flex size-5 items-center justify-center rounded-[4px] bg-fuchsia-100 text-[8px] font-semibold text-fuchsia-700 md:size-4">{thread.projectBadge}</span>
+									<span class="col-start-2 row-start-1 line-clamp-2 text-base leading-[23px] font-medium text-phone-foreground md:col-span-2 md:truncate md:text-sm md:leading-5 md:text-foreground">{thread.title}</span>
+									<span class="col-start-3 row-start-1 text-[13px] text-phone-tertiary tabular-nums md:text-xs md:text-secondary-label">{thread.ago}</span>
+									<span class="col-span-2 col-start-2 row-start-2 truncate text-[13px] text-phone-tertiary md:text-xs md:text-secondary-label">{thread.environment}</span>
+								</a>
+								<div class="ml-5 h-px bg-phone-border md:hidden"></div>
+							</li>
+						}
+					</ul>
 				</li>
 			}
 		</ul>

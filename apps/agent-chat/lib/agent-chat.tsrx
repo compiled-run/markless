@@ -32,23 +32,26 @@ export const agentChat = shared(
 			send: 'idle' as SendPhase,
 			sendError: '',
 			sentThreadId: '',
+			// The T3 server's origin the shell connected to; later calls reach the same server.
+			server: '',
 		});
 
 		return {
 			...box,
 
-			async pair(token: string) {
+			async pair(origin: string, token: string) {
 				box.pairing = 'pairing';
 				box.pairingError = '';
-				const result = await exchangePairingToken(token);
+				const result = await exchangePairingToken(origin, token);
 				box.pairing = result.authenticated ? 'paired' : 'rejected';
 				box.pairingError = result.error;
 			},
 
-			connectShell() {
+			connectShell(origin: string) {
 				if (box.connection !== 'idle') return;
+				box.server = origin;
 				box.connection = 'connecting';
-				watchShell((view) => {
+				watchShell(origin, (view) => {
 					box.connection = view.status;
 					box.connectionError = view.error;
 					box.projects = view.projects;
@@ -60,7 +63,7 @@ export const agentChat = shared(
 				if (box.threadId === threadId) return;
 				box.threadId = threadId;
 				box.timeline = [];
-				watchThread(threadId, (view) => {
+				watchThread(box.server, threadId, (view) => {
 					box.threadTitle = view.title;
 					box.threadProjectId = view.projectId;
 					box.timeline = view.timeline;
@@ -74,7 +77,7 @@ export const agentChat = shared(
 			async sendFollowUp(threadId: string, text: string) {
 				box.send = 'sending';
 				box.sendError = '';
-				const result = await sendToThread(threadId, text);
+				const result = await sendToThread(box.server, threadId, text);
 				box.sendError = result.error;
 				box.send = result.error === '' ? 'sent' : 'failed';
 			},
@@ -82,7 +85,7 @@ export const agentChat = shared(
 			async startThread(projectId: string, model: string, text: string) {
 				box.send = 'sending';
 				box.sendError = '';
-				const result = await startDevReplayThread({ projectId, model, text });
+				const result = await startDevReplayThread({ origin: box.server, projectId, model, text });
 				box.sentThreadId = result.threadId;
 				box.sendError = result.error;
 				box.send = result.error === '' ? 'sent' : 'failed';

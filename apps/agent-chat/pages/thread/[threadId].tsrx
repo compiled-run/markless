@@ -5,10 +5,10 @@ import Timeline from '../../components/Timeline.tsrx';
 import { agentChat } from '../../lib/agent-chat.tsrx';
 import { projectTitle } from '../../lib/t3-client.ts';
 
-export default function Thread({ params }: PageProps<{ threadId: string }>) @{
+export default function Thread({ params, url }: PageProps<{ threadId: string }>) @{
 	const chat = agentChat();
 
-	<div data-connection={chat.connection} attach={() => { chat.connectShell(); chat.openThread(params.threadId); }} onIdle={() => {}}>
+	<div data-connection={chat.connection} attach={() => { chat.connectShell(url.origin); chat.openThread(params.threadId); }} onIdle={() => {}}>
 		<Sidebar home={false} />
 		<main class="flex min-h-svh flex-col bg-phone-screen md:bg-background md:pl-(--sidebar-width)">
 			<header class="sticky top-0 z-10 grid h-11 shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center bg-phone-header md:hidden">
