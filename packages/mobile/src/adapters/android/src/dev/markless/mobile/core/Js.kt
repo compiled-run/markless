@@ -153,6 +153,7 @@ object Js {
 					"filter" -> { val f = callback(); JsValue.Arr(items.toList().withIndex().filter { truthy(f(listOf(it.value, JsValue.Num(it.index.toDouble()), target))) }.mapTo(ArrayList()) { it.value }) }
 					"map" -> JsValue.Arr(each().mapTo(ArrayList()) { it.second })
 					"findIndex" -> { val f = callback(); JsValue.Num(items.toList().withIndex().firstOrNull { truthy(f(listOf(it.value, JsValue.Num(it.index.toDouble()), target))) }?.index?.toDouble() ?: -1.0) }
+					"find" -> { val f = callback(); items.toList().withIndex().firstOrNull { truthy(f(listOf(it.value, JsValue.Num(it.index.toDouble()), target))) }?.value ?: JsValue.Null }
 					"some" -> { val f = callback(); JsValue.Bool(items.toList().withIndex().any { truthy(f(listOf(it.value, JsValue.Num(it.index.toDouble()), target))) }) }
 					"every" -> { val f = callback(); JsValue.Bool(items.toList().withIndex().all { truthy(f(listOf(it.value, JsValue.Num(it.index.toDouble()), target))) }) }
 					"includes" -> { val x = value(0) ?: JsValue.Null; val from = relative(value(1), items.size, 0); JsValue.Bool((from until items.size).any { sameValueZero(items[it], x) }) }

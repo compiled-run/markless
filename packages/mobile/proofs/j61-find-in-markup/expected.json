@@ -1,0 +1,23 @@
+{
+	"rung": "J61",
+	"name": "Array find with a callback in markup, worked out on the phone without a script, as the web finds",
+	"steps": [
+		{
+			"visible": ["Breadcrumb", "Projects / Site"]
+		},
+		{
+			"do": {
+				"tap": "Open p3"
+			},
+			"visible": ["Projects / p3"],
+			"absent": ["Projects / Site"]
+		},
+		{
+			"do": {
+				"tap": "Add Blog"
+			},
+			"visible": ["Projects / Blog"],
+			"absent": ["Projects / p3"]
+		}
+	]
+}
