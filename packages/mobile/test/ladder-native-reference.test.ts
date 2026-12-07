@@ -32,7 +32,13 @@ import {
 	servedFileReader,
 	servedReader,
 } from '../src/harness/rung.ts';
-import { echoText, multipartText } from '../src/harness/echo-server.ts';
+import {
+	chosenProtocol,
+	echoText,
+	multipartText,
+	REFUSED_SOCKET_PATH,
+	socketReplies,
+} from '../src/harness/echo-server.ts';
 
 /** The reference host's chosen files: each reference names the text a request reads back. */
 const picked = new Map<string, string>();
@@ -120,7 +126,7 @@ const PRESSED_INPUT_TYPES = new Set(['checkbox', 'radio', 'range', 'hidden']);
 
 /**
  * The script services as a phone's host provides them, on a clock that moves only when a step waits: a timer fires once
- * its time comes, a request is answered at once with what the test's echo server would say.
+ * its time comes, a request or a socket is answered at once with what the test's echo server would say.
  */
 function scriptServices() {
 	let now = 0;
@@ -160,6 +166,52 @@ function scriptServices() {
 				},
 			};
 		}
+		if (entry.op === 'socket')
+			return {
+				event: 'socket',
+				events:
+					new URL(entry.url).pathname === REFUSED_SOCKET_PATH
+						? [
+								{ id: entry.id, type: 'error' },
+								{
+									id: entry.id,
+									type: 'close',
+									code: 1006,
+									reason: '',
+									wasClean: false,
+								},
+							]
+						: [
+								{
+									id: entry.id,
+									type: 'open',
+									protocol: chosenProtocol(entry.protocols),
+									extensions: '',
+								},
+							],
+			};
+		if (entry.op === 'socketSend')
+			return {
+				event: 'socket',
+				events: socketReplies(entry.data).map((data) => ({
+					id: entry.id,
+					type: 'message' as const,
+					data,
+				})),
+			};
+		if (entry.op === 'socketClose' && entry.code !== 1001)
+			return {
+				event: 'socket',
+				events: [
+					{
+						id: entry.id,
+						type: 'close',
+						code: entry.code ?? 1005,
+						reason: entry.reason ?? '',
+						wasClean: true,
+					},
+				],
+			};
 		return undefined;
 	};
 	/** The timers due by `ms` from now, earliest first; each is fired as its time comes. */
@@ -296,16 +348,27 @@ function mirror(
 	// A field with no value binding holds its `value` attribute until something is typed into it.
 	const valueAttribute = (host: string) => {
 		const node = nodeOf.get(host);
-		if (node?.kind !== 'element' || (node.element !== 'input' && node.element !== 'textarea')) return undefined;
+		if (node?.kind !== 'element' || (node.element !== 'input' && node.element !== 'textarea'))
+			return undefined;
 		return attributes.get(`${host}\0value`) ?? node.attributes?.['value'] ?? '';
 	};
 	// An empty field shows its placeholder.
 	const placeholders = () =>
 		payload.nodes.flatMap((node) => {
-			if (node.kind !== 'element' || (node.element !== 'input' && node.element !== 'textarea') || !shownNode(node.id) || hiddenWithin(node.id)) return [];
+			if (
+				node.kind !== 'element' ||
+				(node.element !== 'input' && node.element !== 'textarea') ||
+				!shownNode(node.id) ||
+				hiddenWithin(node.id)
+			)
+				return [];
 			const bound = attributes.get(`${node.id}\0placeholder`);
-			const placeholder = bound !== undefined ? bound : (node.attributes?.['placeholder'] ?? null);
-			return placeholder !== null && (properties.get(node.id) ?? valueAttribute(node.id)) === '' ? [placeholder] : [];
+			const placeholder =
+				bound !== undefined ? bound : (node.attributes?.['placeholder'] ?? null);
+			return placeholder !== null &&
+				(properties.get(node.id) ?? valueAttribute(node.id)) === ''
+				? [placeholder]
+				: [];
 		});
 	// The element a text names: a labelled element, or the element holding that text (a row instance keeps its key).
 	const elementReading = (text: LadderText) => {
@@ -409,16 +472,22 @@ function mirror(
 			for (const [field, value] of Object.entries(step.fields ?? {})) {
 				const reading = elementReading(field);
 				const host = reading && (attributes.get(`${reading}\0for`) ?? reading);
-				expect(host && (properties.get(host) ?? valueAttribute(host)), `step ${index}: the field "${field}"`).toBe(
-					value,
-				);
+				expect(
+					host && (properties.get(host) ?? valueAttribute(host)),
+					`step ${index}: the field "${field}"`,
+				).toBe(value);
 			}
 			// Without a style export a host flows text as the browser's default stylesheet does; with one, Dragon lays it out.
 			const open = new Map(
 				[...texts].filter(([id]) => !inClosedSheet(id) && !hiddenWithin(id)),
 			);
 			const read = styled ? [...open.values()] : nativeShownTexts(payload, open);
-			const shown = [...read, ...labels().map(([, label]) => label), ...chosenLabels(), ...placeholders()];
+			const shown = [
+				...read,
+				...labels().map(([, label]) => label),
+				...chosenLabels(),
+				...placeholders(),
+			];
 			expect(shown, `step ${index}`).toEqual(
 				expect.arrayContaining(step.visible.map(reading)),
 			);
@@ -614,7 +683,8 @@ function walkApp(
 			// A field takes the keyboard when typed into, and gives it up when anything else is tapped: its focus and blur run.
 			const handles = (node: string, event: 'focus' | 'blur' | 'activate' | 'keyup') =>
 				pageOf(appRuntime.screens().at(-1)!.route).events.some(
-					(candidate) => candidate.host === node.split('@')[0] && candidate.event === event,
+					(candidate) =>
+						candidate.host === node.split('@')[0] && candidate.event === event,
 				);
 			const focusing: NativeJournalEntry[] = [];
 			if (focusedOn !== top) focused = undefined;
@@ -628,7 +698,8 @@ function walkApp(
 			}
 			if ('type' in action && focused !== host) {
 				focused = host;
-				if (handles(host, 'focus')) focusing.push(...appRuntime.dispatch({ event: 'focus', host }));
+				if (handles(host, 'focus'))
+					focusing.push(...appRuntime.dispatch({ event: 'focus', host }));
 			}
 			const pressed = 'tap' in action ? top.pressed(host) : host;
 			// A tap outside the field on what is not a control only takes the field's focus away.
@@ -915,7 +986,11 @@ function walk(
 				if (child.kind === 'text') return texts.get(id) ?? '';
 				if (child.kind !== 'element' || hiddenWithin(id)) return '';
 				const ariaHidden = attributes.get(`${id}\0aria-hidden`);
-				if ((ariaHidden !== undefined ? ariaHidden : child.attributes?.['aria-hidden']) === 'true') return '';
+				if (
+					(ariaHidden !== undefined ? ariaHidden : child.attributes?.['aria-hidden']) ===
+					'true'
+				)
+					return '';
 				return labelOf(child, id)[0]?.[1] ?? contentName(child.id, suffix);
 			})
 			.join('');
@@ -926,7 +1001,9 @@ function walk(
 				? (new Map(runtime.rows()).get(node.row) ?? []).map((key) => `${node.id}@${key}`)
 				: [node.id];
 			return ids
-				.filter((id) => shownNode(id) && !hiddenWithin(id) && labelOf(node, id).length === 0)
+				.filter(
+					(id) => shownNode(id) && !hiddenWithin(id) && labelOf(node, id).length === 0,
+				)
 				.map((id) =>
 					[...contentName(node.id, instanceOf(id).suffix)]
 						.map((character) => (character.trim() === '' ? ' ' : character))

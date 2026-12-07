@@ -1054,7 +1054,7 @@ export function Page() @{
 		]);
 	});
 
-	it('lowers an animation event handler, which reads the event\'s animation name and elapsed time', async () => {
+	it("lowers an animation event handler, which reads the event's animation name and elapsed time", async () => {
 		const built = await nativeView(`import { state } from '@markless/core';
 export function Page() @{
 	let ended = state('');
@@ -3994,7 +3994,8 @@ export function Page() @{
 });
 
 it('lists the values a row field can take when an async value builds its rows from literals chosen by conditions', async () => {
-	const { payload, diagnostics } = await nativeView(`import { computed, state } from '@markless/core';
+	const { payload, diagnostics } =
+		await nativeView(`import { computed, state } from '@markless/core';
 type Row = { readonly id: string; readonly title: string; readonly tone: string };
 function taskRows(done: number): Row[] {
 	return ['Milk', 'Bread'].filter(Boolean).map((title, index) => {
@@ -4024,11 +4025,14 @@ export function Tasks() @{
 	expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 	const repeat = payload!.nodes.find((node) => node.kind === 'repeat');
 	expect(repeat).toMatchObject({ itemValues: { tone: ['done', ' '] } });
-	expect(repeat && 'itemValues' in repeat ? Object.keys(repeat.itemValues!) : []).toEqual(['tone']);
+	expect(repeat && 'itemValues' in repeat ? Object.keys(repeat.itemValues!) : []).toEqual([
+		'tone',
+	]);
 });
 
 it('lists a row field a computed builds from literals chosen by conditions', async () => {
-	const { payload, diagnostics } = await nativeView(`import { computed, state } from '@markless/core';
+	const { payload, diagnostics } =
+		await nativeView(`import { computed, state } from '@markless/core';
 function rowsOf(done: number) {
 	return ['Milk', 'Bread'].map((title, index) => ({ id: 't' + index, title, tone: index < done ? 'done' : 'open' }));
 }
@@ -4045,7 +4049,9 @@ export function Tasks() @{
 	</main>
 }`);
 	expect(diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
-	expect(payload!.nodes.find((node) => node.kind === 'repeat')).toMatchObject({ itemValues: { tone: ['done', 'open'] } });
+	expect(payload!.nodes.find((node) => node.kind === 'repeat')).toMatchObject({
+		itemValues: { tone: ['done', 'open'] },
+	});
 });
 
 it('lowers a @try with no @catch: its error shows nothing, and the rest of the page stays, as the web renders it', async () => {
@@ -4336,12 +4342,25 @@ export function Mark() @{
 }`;
 		const { payload, diagnostics } = await nativeView(source(''));
 		expect(diagnostics).toEqual([]);
-		const svg = payload!.nodes.find((node) => node.kind === 'element' && node.element === 'svg');
-		const path = payload!.nodes.find((node) => node.kind === 'element' && node.element === 'path');
+		const svg = payload!.nodes.find(
+			(node) => node.kind === 'element' && node.element === 'svg',
+		);
+		const path = payload!.nodes.find(
+			(node) => node.kind === 'element' && node.element === 'path',
+		);
 		expect(svg?.kind === 'element' ? svg.drawing?.shapes : undefined).toHaveLength(1);
-		expect(path).toMatchObject({ parent: svg!.id, shape: { path: [], fill: { r: 38, g: 70, b: 83, alpha: 255 } } });
-		expect(path?.kind === 'element' ? path.bindings.map((binding) => 'attribute' in binding && binding.attribute) : []).toEqual(['d']);
-		expect((await nativeView(source('<circle r="2" />'))).diagnostics.map((d) => d.message)).toContain(
+		expect(path).toMatchObject({
+			parent: svg!.id,
+			shape: { path: [], fill: { r: 38, g: 70, b: 83, alpha: 255 } },
+		});
+		expect(
+			path?.kind === 'element'
+				? path.bindings.map((binding) => 'attribute' in binding && binding.attribute)
+				: [],
+		).toEqual(['d']);
+		expect(
+			(await nativeView(source('<circle r="2" />'))).diagnostics.map((d) => d.message),
+		).toContain(
 			'a shape after a component or `{children}` inside an <svg>, which a native drawing would paint under them',
 		);
 	});
@@ -4356,7 +4375,11 @@ export function Mark() @{
 	</svg>
 }`);
 		expect(diagnostics).toEqual([]);
-		const shapes = (payload!.nodes.find((node) => 'drawing' in node && node.drawing) as { drawing: { shapes: { dash?: number[]; dashOffset?: number }[] } }).drawing.shapes;
+		const shapes = (
+			payload!.nodes.find((node) => 'drawing' in node && node.drawing) as {
+				drawing: { shapes: { dash?: number[]; dashOffset?: number }[] };
+			}
+		).drawing.shapes;
 		expect(shapes.map((shape) => [shape.dash, shape.dashOffset])).toEqual([
 			[[1, 2, 3, 1, 2, 3], 1],
 			[undefined, undefined],
@@ -4702,7 +4725,11 @@ export function Chart() @{
 	});
 
 	describe('svg gradients', () => {
-		const drawn = async (defs: string, shapes: string, svgAttributes = 'viewBox="0 0 10 10"') => {
+		const drawn = async (
+			defs: string,
+			shapes: string,
+			svgAttributes = 'viewBox="0 0 10 10"',
+		) => {
 			const { payload, diagnostics } = await nativeView(`export function Mark() @{
 	<svg ${svgAttributes}><defs>${defs}</defs>${shapes}</svg>
 }`);
@@ -4751,7 +4778,7 @@ export function Chart() @{
 			});
 		});
 
-		it("takes what a radial gradient leaves out from the gradient its href names, and strokes with one", async () => {
+		it('takes what a radial gradient leaves out from the gradient its href names, and strokes with one', async () => {
 			const { shapes, messages } = await drawn(
 				'<linearGradient id="base" gradientUnits="userSpaceOnUse"><stop stop-color="red" /><stop offset="1" stop-color="blue" /></linearGradient><radialGradient id="g" href="#base" cx="5" cy="5" r="4" fx="4" />',
 				'<circle cx="5" cy="5" r="3" fill="none" stroke="url(#g)" stroke-width="2" />',
@@ -4774,7 +4801,10 @@ export function Chart() @{
 			);
 			expect(messages).toEqual([]);
 			expect(shapes[0]!.stroke).toBeNull();
-			expect(shapes[1]!.stroke).toMatchObject({ linear: [0, 0, 1, 0], transform: [8, 0, 0, 8, 1, 1] });
+			expect(shapes[1]!.stroke).toMatchObject({
+				linear: [0, 0, 1, 0],
+				transform: [8, 0, 0, 8, 1, 1],
+			});
 		});
 
 		it('measures the bounding box of a curve by where it turns, not by its control points', async () => {
@@ -4782,8 +4812,11 @@ export function Chart() @{
 				'<linearGradient id="g"><stop stop-color="red" /><stop offset="1" stop-color="blue" /></linearGradient>',
 				'<path d="M0 5 C0 0 10 0 10 5 Z" fill="url(#g)" />',
 			);
-			const [width, , , height, x, y] = (shapes[0]!.fill as { transform: number[] }).transform;
-			expect([width, height, x, y].map((n) => Math.round(n * 1e6) / 1e6)).toEqual([10, 3.75, 0, 1.25]);
+			const [width, , , height, x, y] = (shapes[0]!.fill as { transform: number[] })
+				.transform;
+			expect([width, height, x, y].map((n) => Math.round(n * 1e6) / 1e6)).toEqual([
+				10, 3.75, 0, 1.25,
+			]);
 		});
 
 		it('takes fill-opacity into its stops, and adds stops between two that differ in colour and alpha', async () => {
@@ -4791,10 +4824,15 @@ export function Chart() @{
 				'<linearGradient id="g"><stop stop-color="red" /><stop offset="1" stop-color="blue" stop-opacity="0" /></linearGradient><linearGradient id="h"><stop stop-color="red" stop-opacity="0.5" /><stop offset="1" stop-color="blue" stop-opacity="0.5" /></linearGradient>',
 				'<rect width="10" height="10" fill="url(#g)" /><rect width="10" height="10" fill="url(#h)" fill-opacity="0.5" />',
 			);
-			const fade = shapes[0]!.fill as { stops: { offset: number; color: { r: number; b: number; alpha: number } }[] };
+			const fade = shapes[0]!.fill as {
+				stops: { offset: number; color: { r: number; b: number; alpha: number } }[];
+			};
 			expect(fade.stops).toHaveLength(17);
 			// Halfway the browser blends unpremultiplied: half red, half blue, half alpha.
-			expect(fade.stops[8]).toEqual({ offset: 0.5, color: { r: 128, g: 0, b: 128, alpha: 128 } });
+			expect(fade.stops[8]).toEqual({
+				offset: 0.5,
+				color: { r: 128, g: 0, b: 128, alpha: 128 },
+			});
 			expect((shapes[1]!.fill as { stops: unknown[] }).stops).toEqual([
 				{ offset: 0, color: { ...red, alpha: 64 } },
 				{ offset: 1, color: { ...blue, alpha: 64 } },
@@ -4811,30 +4849,56 @@ export function Chart() @{
 		});
 
 		it('refuses what it does not draw by the attribute that says it', async () => {
-			const refused = async (defs: string, shapes = '<rect width="10" height="10" fill="url(#g)" />', svg?: string) =>
-				(await drawn(defs, shapes, svg)).messages;
+			const refused = async (
+				defs: string,
+				shapes = '<rect width="10" height="10" fill="url(#g)" />',
+				svg?: string,
+			) => (await drawn(defs, shapes, svg)).messages;
 			const stops = '<stop stop-color="red" /><stop offset="1" stop-color="blue" />';
-			expect(await refused(`<linearGradient id="g" spreadMethod="reflect" x2="0.5">${stops}</linearGradient>`)).toEqual([
+			expect(
+				await refused(
+					`<linearGradient id="g" spreadMethod="reflect" x2="0.5">${stops}</linearGradient>`,
+				),
+			).toEqual([
 				'`spreadMethod="reflect"` on <linearGradient>: a gradient is drawn padded only natively yet',
 			]);
-			expect(await refused(`<radialGradient id="g" fx="0.95" fy="0.5" r="0.2">${stops}</radialGradient>`)).toEqual([
+			expect(
+				await refused(
+					`<radialGradient id="g" fx="0.95" fy="0.5" r="0.2">${stops}</radialGradient>`,
+				),
+			).toEqual([
 				'`fx`, `fy` and `fr` on <radialGradient> put its focal circle outside its circle, which the browser draws as a cone: not drawn natively yet',
 			]);
-			expect(await refused(`<linearGradient id="g" color-interpolation="linearRGB">${stops}</linearGradient>`)).toEqual([
+			expect(
+				await refused(
+					`<linearGradient id="g" color-interpolation="linearRGB">${stops}</linearGradient>`,
+				),
+			).toEqual([
 				'`color-interpolation="linearRGB"` on <linearGradient>: a gradient blends in sRGB only natively yet',
 			]);
 			expect(await refused('<pattern id="g" />')).toEqual([
 				'`fill="url(#g)"` on <rect> names a <pattern>, which a native drawing does not paint with yet',
 			]);
-			expect(await refused(`<linearGradient id="g" gradientUnits="userSpaceOnUse">${stops}</linearGradient>`, undefined, '')).toEqual([
+			expect(
+				await refused(
+					`<linearGradient id="g" gradientUnits="userSpaceOnUse">${stops}</linearGradient>`,
+					undefined,
+					'',
+				),
+			).toEqual([
 				'`x2`, 100% when it is not written, on <linearGradient> in user space: a percentage is drawn natively only for a shape the outer <svg> draws, which has a viewBox or a size',
 			]);
-			expect(await refused('<linearGradient id="g"><stop style="stop-color: red" /><stop offset="1" /></linearGradient>')).toEqual([
-				'`style` on <stop>, which a native drawing does not draw yet',
-			]);
-			expect(await refused(`<linearGradient id="g">${stops}</linearGradient>`, '<text fill="url(#g)">Hi</text>')).toEqual([
-				'`fill="url(#g)"` on <text>: text is filled with one colour natively yet',
-			]);
+			expect(
+				await refused(
+					'<linearGradient id="g"><stop style="stop-color: red" /><stop offset="1" /></linearGradient>',
+				),
+			).toEqual(['`style` on <stop>, which a native drawing does not draw yet']);
+			expect(
+				await refused(
+					`<linearGradient id="g">${stops}</linearGradient>`,
+					'<text fill="url(#g)">Hi</text>',
+				),
+			).toEqual(['`fill="url(#g)"` on <text>: text is filled with one colour natively yet']);
 		});
 	});
 
@@ -5026,6 +5090,29 @@ export function Page() @{
 		expect(timers.payload!.script!.source).not.toContain('g.URLSearchParams');
 	});
 
+	it('gives a script that makes a WebSocket the socket service and its code, and a script that does not neither', async () => {
+		const chat = await nativeView(`import { state } from '@markless/core';
+export function Page() @{
+	let last = state('');
+	<button onClick={() => {
+		const socket = new WebSocket('wss://chat.example/live');
+		socket.onmessage = (event) => (last = event.data);
+	}}>{last}</button>
+}`);
+		expect(chat.diagnostics).toEqual([]);
+		expect(chat.payload!.script!.services).toEqual(['socket']);
+		expect(chat.payload!.script!.source).toContain('g.WebSocket = WebSocket');
+		const fetching = await nativeView(`import { state } from '@markless/core';
+export function Page() @{
+	let last = state('');
+	<button onClick={async () => (last = await (await fetch('https://chat.example/last')).text())}>{last}</button>
+}`);
+		expect(fetching.diagnostics).toEqual([]);
+		expect(fetching.payload!.script!.services).toEqual(['fetch']);
+		expect(fetching.payload!.script!.source).not.toContain('g.WebSocket');
+		expect(fetching.payload!.script!.source).not.toContain('g.URLSearchParams');
+	});
+
 	it('runs history.replaceState and reads history.state in a handler, and still refuses pushState', async () => {
 		const kept = await nativeView(`import { state } from '@markless/core';
 export function Page() @{
@@ -5047,7 +5134,11 @@ export function Page() @{
 	<center><h1>Poll</h1><p>Once</p></center>
 }`);
 		expect(diagnostics).toEqual([]);
-		expect(payload!.nodes.flatMap((node) => (node.kind === 'element' ? [[node.element, node.defaultStyle]] : []))).toEqual([
+		expect(
+			payload!.nodes.flatMap((node) =>
+				node.kind === 'element' ? [[node.element, node.defaultStyle]] : [],
+			),
+		).toEqual([
 			['center', { center: true }],
 			['h1', { bold: true, size: 2 }],
 			['p', undefined],
@@ -5610,7 +5701,9 @@ export function Stepper() @{
 	});
 
 	it('still refuses the method without the typeof test, as its JavaScript would read a page global', async () => {
-		const { payload, diagnostics } = await nativeView(source.replace("if (typeof document === 'undefined') return undefined;\n", ''));
+		const { payload, diagnostics } = await nativeView(
+			source.replace("if (typeof document === 'undefined') return undefined;\n", ''),
+		);
 		expect(payload).toBeNull();
 		expect(diagnostics.some((diagnostic) => diagnostic.severity === 'error')).toBe(true);
 	});
