@@ -6,6 +6,7 @@ import {
 	type NativeViewOptions,
 } from '../src/native.ts';
 import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
+import { nativeScriptText } from '../src/passes/native-script.ts';
 
 const nativeView = async (source: string, options: NativeViewOptions = {}) =>
 	createNativeViewPayload(
@@ -4314,7 +4315,7 @@ export function Code() @{
 			{ attribute: 'd', value: { script: expect.any(String) } },
 		]);
 		expect(path.attributes?.d).toBeUndefined();
-		expect(payload!.script?.source).toContain('var __svgPath');
+		expect(nativeScriptText(payload!.script!)).toContain('var __svgPath');
 	});
 
 	it('refuses a paint that follows state on a shape drawn while the app runs, and a shape after one', async () => {
@@ -5077,7 +5078,7 @@ export function Page() @{
 }`);
 		expect(diagnostics).toEqual([]);
 		expect(payload!.script!.services).toEqual([]);
-		expect(payload!.script!.source).toContain('g.URLSearchParams = URLSearchParams');
+		expect(nativeScriptText(payload!.script!)).toContain('g.URLSearchParams = URLSearchParams');
 		const timers = await nativeView(`import { state } from '@markless/core';
 function later(fn: () => void): void {
 	for (const ms of [1]) setTimeout(fn, ms);
@@ -5087,7 +5088,7 @@ export function Page() @{
 	<button onClick={() => later(() => (count += 1))}>{count}</button>
 }`);
 		expect(timers.diagnostics).toEqual([]);
-		expect(timers.payload!.script!.source).not.toContain('g.URLSearchParams');
+		expect(nativeScriptText(timers.payload!.script!)).not.toContain('g.URLSearchParams');
 	});
 
 	it('gives a script that makes a WebSocket the socket service and its code, and a script that does not neither', async () => {
@@ -5101,7 +5102,7 @@ export function Page() @{
 }`);
 		expect(chat.diagnostics).toEqual([]);
 		expect(chat.payload!.script!.services).toEqual(['socket']);
-		expect(chat.payload!.script!.source).toContain('g.WebSocket = WebSocket');
+		expect(nativeScriptText(chat.payload!.script!)).toContain('g.WebSocket = WebSocket');
 		const fetching = await nativeView(`import { state } from '@markless/core';
 export function Page() @{
 	let last = state('');
@@ -5109,8 +5110,8 @@ export function Page() @{
 }`);
 		expect(fetching.diagnostics).toEqual([]);
 		expect(fetching.payload!.script!.services).toEqual(['fetch']);
-		expect(fetching.payload!.script!.source).not.toContain('g.WebSocket');
-		expect(fetching.payload!.script!.source).not.toContain('g.URLSearchParams');
+		expect(nativeScriptText(fetching.payload!.script!)).not.toContain('g.WebSocket');
+		expect(nativeScriptText(fetching.payload!.script!)).not.toContain('g.URLSearchParams');
 	});
 
 	it('runs history.replaceState and reads history.state in a handler, and still refuses pushState', async () => {
@@ -5120,7 +5121,7 @@ export function Page() @{
 	<button onClick={() => { history.replaceState({ n: 1 }, '', '/elsewhere'); shown = JSON.stringify(history.state); }}>{shown}</button>
 }`);
 		expect(kept.diagnostics).toEqual([]);
-		expect(kept.payload!.script!.source).toContain('g.history = {');
+		expect(nativeScriptText(kept.payload!.script!)).toContain('g.history = {');
 		const pushed = await nativeView(`export function Page() @{
 	<button onClick={() => history.pushState(null, '', '/next')}>Next</button>
 }`);

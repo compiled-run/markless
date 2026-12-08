@@ -5,12 +5,20 @@ public enum NativeScriptService: String, Sendable {
 	case timers, fetch, console, crypto, navigate, device, media, screen, socket
 }
 
+/// A part of the engine's text that pages share, named by the build: an engine evaluates it once, before any source that runs on it.
+public struct NativeScriptPart: Equatable, Sendable {
+	public let id: String
+	public let source: String
+}
+
 /// The JavaScript a payload's `script` ops and script computeds run, in the platform's engine, started on first use.
 public struct NativeScript: Equatable, Sendable {
 	/// Content hash of `source`: the engine keeps the script under `globalThis.__markless[id]`.
 	public let id: String
 	public let source: String
 	public let services: [NativeScriptService]
+	/// The shared parts `source` runs on, in order.
+	public var shared: [NativeScriptPart] = []
 }
 
 /// What one name of a script function means where it runs.
@@ -259,6 +267,10 @@ public final class NativeScriptHost {
 			engine = try makeEngine()
 			self.engine = engine
 			starts += 1
+		}
+		for part in script.shared where !loaded.contains(part.id) {
+			_ = try engine.evaluate(part.source)
+			loaded.insert(part.id)
 		}
 		_ = try engine.evaluate(script.source)
 		loaded.insert(script.id)

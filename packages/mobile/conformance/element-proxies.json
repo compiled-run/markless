@@ -353,9 +353,19 @@
 			"always": {}
 		},
 		"script": {
-			"id": "5777ff6e589fe07c",
-			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction focusChosen(options, fromEnd) {\n if (!options) return;\n let wanted;\n let end;\n for (const option of options) {\n  if (option.getAttribute('aria-disabled') === 'true') continue;\n  if (wanted === undefined && option.getAttribute('aria-selected') === 'true') wanted = option;\n  if (fromEnd) end = option; else if (end === undefined) end = option;\n }\n wanted ??= end;\n wanted?.focus();\n}\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => focusChosen(__s.options, false));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (() => focusChosen(__s.options, true));\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"5777ff6e589fe07c\");\n",
-			"services": []
+			"id": "ee2e9dfb08e0427f",
+			"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0,\"fn:1\":0}, undefined, null, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction focusChosen(options, fromEnd) {\n if (!options) return;\n let wanted;\n let end;\n for (const option of options) {\n  if (option.getAttribute('aria-disabled') === 'true') continue;\n  if (wanted === undefined && option.getAttribute('aria-selected') === 'true') wanted = option;\n  if (fromEnd) end = option; else if (end === undefined) end = option;\n }\n wanted ??= end;\n wanted?.focus();\n}\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => focusChosen(__s.options, false));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (() => focusChosen(__s.options, true));\n};\n};\n});\n})(globalThis, \"ee2e9dfb08e0427f\");\n",
+			"services": [],
+			"shared": [
+				{
+					"id": "aab079aa7f577f2a",
+					"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+				},
+				{
+					"id": "71b02a8b280dbbe3",
+					"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+				}
+			]
 		}
 	},
 	"initial": [
