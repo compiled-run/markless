@@ -1309,6 +1309,40 @@ private fun emptyRowText() {
 	check("a row's text with a string keeps its box", nodes["h1:text0@b"]?.frame != null && nodes["h1:text0@b"]?.text == "Milk") { "${nodes["h1:text0@b"]}" }
 }
 
+/**
+ * A list inside a list's row (Dragon's `in`): the rows line sends the inner list once per outer row, hung from that row's copy of
+ * its parent, empty rows included; its copies are `<id>@<outer>@<inner>`, hung from the outer row's copy of the parent.
+ */
+private fun innerListRows() {
+	fun hex(v: Double) = "\"${java.lang.Long.toHexString(v.toRawBits()).padStart(16, '0')}\""
+	val frame = "{\"x\":0,\"y\":0,\"width\":10,\"height\":10}"
+	fun node(id: String, parent: String?) = """{"id":"$id","parent":${parent?.let { "\"$it\"" } ?: "null"},"kind":"element","frame":$frame,"writes":[]}"""
+	val nodes = listOf(node("h0", null), node("h1", "h0"), node("h2", "h1"), node("h3", "h2")).joinToString(",")
+	val export = """{"schema":"dragon.native-style-export/1","targets":{"android":{"backend":"android-views","viewport":{"width":100,"height":100},"dpr":2,"states":[],"initial":0,"next":[[]],"assignments":[{"values":{},"nodes":[$nodes]}],"plan":{"version":"dragon.markless-plan/1"},"planRepeats":[{"id":"repeat:0","parent":"h0","template":["h1"]},{"id":"repeat:1","parent":"h2","template":["h3"],"in":"repeat:0"}]}}}"""
+	val style = StyleExport.decode(export.toByteArray())
+	check("an inner list names its outer list", style.planRepeats.map { it.within } == listOf(null, "repeat:0")) { "${style.planRepeats}" }
+	val zero = hex(0.0)
+	val box = "[$zero,$zero,${hex(10.0)},${hex(10.0)}]"
+	val laidBoxes = listOf("h0", "h1@a", "h2@a", "h3@a@x", "h3@a@y", "h1@b", "h2@b").joinToString(",") { "[\"$it\",$box,null,null,null,null]" }
+	val answer = """["ok",[$zero,$zero,$zero,$zero],[$laidBoxes]]"""
+	val rows = { _: Int ->
+		mapOf(
+			"repeat:0" to listOf(LaidOutRow("a", 0, emptyMap()), LaidOutRow("b", 0, emptyMap())),
+			"repeat:1@a" to listOf(LaidOutRow("x", 0, emptyMap()), LaidOutRow("y", 0, emptyMap())),
+			"repeat:1@b" to emptyList(),
+		)
+	}
+	var line: String? = null
+	val laid = runCatching { style.laidOut(100.0, 100.0, 2.0, { _, _ -> answer }, rows = rows, rowsLayout = { _, sent -> line = sent; answer }) }
+	check("a page with an inner list lays out", laid.isSuccess) { laid.exceptionOrNull().toString() }
+	val lists = line?.let { Json.parse(it) }?.let { (it as Json.Obj).fields["rows"] as? Json.Arr }?.items?.map { it as Json.Obj } ?: emptyList()
+	check("the inner list goes once per outer row, hung from that row's copy of its parent", lists.map { (it.fields["parent"] as? Json.Str)?.value } == listOf("h0", "h2@a", "h2@b")) { "$line" }
+	check("each copy of the inner list sends its own rows, none for an outer row without any", lists.map { l -> (l.fields["rows"] as Json.Arr).items.map { ((it as Json.Obj).fields["key"] as Json.Str).value } } == listOf(listOf("a", "b"), listOf("x", "y"), emptyList())) { "$line" }
+	val byId = laid.getOrNull()?.assignments?.get(0)?.byId ?: return
+	check("an inner row's copy hangs from the outer row's copy of its list's parent", byId["h3@a@x"]?.parent == "h2@a" && byId["h2@a"]?.parent == "h1@a" && byId["h1@b"]?.parent == "h0") { "${byId["h3@a@x"]} ${byId["h2@a"]}" }
+	check("an outer row without inner rows has no inner copies", byId["h3@b@x"] == null) { "${byId.keys}" }
+}
+
 /** A page shaped like the notes note page: Dragon keeps the whole plan, sent once, and a layout's line names only the assignment it lays out. */
 private fun planPerAssignment() {
 	val assignmentCount = 16
@@ -1825,6 +1859,7 @@ fun main(args: Array<String>) {
 	rowFlattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	planTexts()
 	emptyRowText()
+	innerListRows()
 	planPerAssignment()
 	val dirs = args.map(::File)
 	for (d in dirs) if (File(d, "scroll").isDirectory) scrollVectors(d)

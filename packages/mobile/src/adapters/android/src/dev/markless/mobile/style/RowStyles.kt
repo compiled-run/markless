@@ -96,9 +96,18 @@ fun StyleExport.shownRows(payload: Payload, inputs: RowInputs): (Int) -> Map<Str
 		RowState(index, nodeId, attribute, options, list)
 	}
 	val rowTexts = payload.nodes.filterIsInstance<Node.Text>().filter { it.row != null }
+	val repeats = payload.nodes.filterIsInstance<Node.Repeat>()
+	val outerOf = repeats.associate { it.id to it.row }
+	// Each shown copy of a list: the runtime's id for it (`<id>@<outer key>` inside an outer row) and the outer keys before its
+	// rows' keys, each followed by `@`, as the runtime suffixes a row's nodes.
+	fun copies(list: String): List<Pair<String, String>> {
+		val outer = outerOf[list] ?: return listOf(list to "")
+		return copies(outer).flatMap { (id, prefix) -> (lists[id] ?: emptyList()).map { key -> "$list@$prefix$key" to "$prefix$key@" } }
+	}
 	return { k ->
-		payload.nodes.filterIsInstance<Node.Repeat>().filter { it.row == null }.associate { list ->
-			list.id to (lists[list.id] ?: emptyList()).map { key ->
+		repeats.flatMap { list -> copies(list.id).map { copy -> list to copy } }.associate { (list, copy) ->
+			copy.first to (lists[copy.first] ?: emptyList()).map { rowKey ->
+				val key = "${copy.second}$rowKey"
 				var reached = k
 				for (row in rowStates.filter { it.list == list.id }) {
 					val value = attributes["${row.node}@$key\u0000${row.attribute}"]
@@ -107,7 +116,7 @@ fun StyleExport.shownRows(payload: Payload, inputs: RowInputs): (Int) -> Map<Str
 					reached = next(reached, row.state, JsValue.Str(option.toString()))
 				}
 				val ownSlots = payload.slots.filter { it.row == list.id }.mapNotNull { s -> slotValues["${s.id}@$key"]?.let { s.id to it } }.toMap()
-				LaidOutRow(key, reached, rowTexts.filter { it.row == list.id }.associate { it.id to (texts["${it.id}@$key"] ?: "") }, ownSlots)
+				LaidOutRow(rowKey, reached, rowTexts.filter { it.row == list.id }.associate { it.id to (texts["${it.id}@$key"] ?: "") }, ownSlots)
 			}
 		}
 	}

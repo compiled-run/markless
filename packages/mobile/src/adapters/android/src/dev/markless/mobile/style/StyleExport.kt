@@ -516,14 +516,17 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 			val rowParts = ArrayList<Int>()
 			val rowIndex = { a: Int, r: PlanRepeat -> if (plan.grouped) plan.rowEntry(k, assignmentOf(k), rowEntry(a), r.template, rowParts) else sent.getOrPut(rowEntry(a)) { sent.size } }
 			val lists = shown?.let { byList ->
-				Json.Arr(planRepeats.map { r ->
+				Json.Arr(planRepeats.flatMap { r ->
 					// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
 					val parentShown = r.parent == "body" || assignments[k].byId[names[r.parent] ?: r.parent]?.frame != null
-					obj("parent" to Json.Str(r.parent), "template" to Json.Arr(r.template.map { Json.Str(it) }), "rows" to Json.Arr((if (parentShown) byList[r.id] ?: emptyList() else emptyList()).map { row ->
-						val fields = mutableListOf<Pair<String, Json>>("key" to Json.Str(row.key), "assignment" to Json.Num(rowIndex(row.assignment, r).toDouble()), "texts" to Json.Arr(row.texts.entries.sortedBy { it.key }.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }))
-						if (slots.isNotEmpty()) fields.add("slots" to hex(slots.mapIndexed { i, s -> row.slots[s.id] ?: slotValues[i] }))
-						obj(*fields.toTypedArray())
-					}))
+					// An inner list goes once per row of its outer list, every such row included, even one that shows none of its rows.
+					planRepeats.copies(r, byList).map { copy ->
+						obj("parent" to Json.Str(copy.parent), "template" to Json.Arr(r.template.map { Json.Str(it) }), "rows" to Json.Arr((if (parentShown) byList[copy.rows] ?: emptyList() else emptyList()).map { row ->
+							val fields = mutableListOf<Pair<String, Json>>("key" to Json.Str(row.key), "assignment" to Json.Num(rowIndex(row.assignment, r).toDouble()), "texts" to Json.Arr(row.texts.entries.sortedBy { it.key }.map { (id, text) -> Json.Arr(listOf(Json.Str(dragonId[id] ?: id), Json.Str(text))) }))
+							if (slots.isNotEmpty()) fields.add("slots" to hex(slots.mapIndexed { i, s -> row.slots[s.id] ?: slotValues[i] }))
+							obj(*fields.toTypedArray())
+						}))
+					}
 				}).text()
 			}
 			val live = lists != null || changed.isNotEmpty()
@@ -668,15 +671,18 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					continue
 				}
 				withRows.add(node.copy(frame = null, borderWidths = null, borderOps = null, scrollRange = null, lines = null))
-				for (row in shown[place.first.id] ?: emptyList()) {
+				for (list in planRepeats.copies(place.first, shown)) for (row in shown[list.rows] ?: emptyList()) {
 					val own = assignments[rowEntry(row.assignment)].byId[node.id] ?: throw MarklessDecodeError("assignment ${row.assignment} has no node ${node.id} for row ${row.key}")
-					val copy = own.copy(id = "${node.id}@${row.key}", parent = if (place.second) node.parent else node.parent?.let { "$it@${row.key}" }, text = if (own.kind == "text") (row.texts[node.id] ?: own.text) else own.text)
+					val key = "${list.prefix}${row.key}"
+					// A top box of an inner list's row hangs from its list's parent box as copied in the outer row.
+					val top = if (list.prefix.isEmpty()) node.parent else node.parent?.let { "$it@${list.prefix.dropLast(1)}" }
+					val copy = own.copy(id = "${node.id}@$key", parent = if (place.second) top else node.parent?.let { "$it@$key" }, text = if (own.kind == "text") (row.texts[node.id] ?: own.text) else own.text)
 					// A row's text its item empties has no box, as on the web.
 					if (copy.kind == "text" && copy.text == "") {
 						withRows.add(copy.copy(frame = null, borderWidths = null, borderOps = null, scrollRange = null, lines = null))
 						continue
 					}
-					withRows.add(rowMoved[row.key]?.get(node.id)?.let { copy.copy(writes = slotWrites(copy, it)) } ?: copy)
+					withRows.add(rowMoved[key]?.get(node.id)?.let { copy.copy(writes = slotWrites(copy, it)) } ?: copy)
 				}
 			}
 			val padding = runtimeImagePadding(assignment.nodes, dpr)
@@ -740,7 +746,7 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				val aRows = ArrayList<Int>()
 				for (r in planRepeats) {
 					if (r.parent != "body" && assignments[a].byId[names[r.parent] ?: r.parent]?.frame == null) continue
-					for (row in shown[r.id] ?: emptyList()) {
+					for (row in planRepeats.copies(r, shown).flatMap { shown[it.rows] ?: emptyList() }) {
 						val at = runCatching { plan.rowAt(a, row.assignment, r.template) }.getOrNull() ?: return@run null
 						entries.add(plan.rowEntry(a, row.assignment, at, sent, aRows))
 						listed.add(row)
@@ -1186,10 +1192,10 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 
 		private fun planRepeats(t: Map<String, Json>, what: String): List<PlanRepeat> = t["planRepeats"]?.arr("$what.planRepeats")?.mapIndexed { i, r ->
 			val o = r.obj("$what.planRepeats[$i]")
-			o.only(setOf("id", "parent", "template"), "$what.planRepeats[$i]")
+			o.only(setOf("id", "parent", "template", "in"), "$what.planRepeats[$i]")
 			val template = o.field("template", "$what.planRepeats[$i]").arr("$what.planRepeats[$i].template").map { it.str("$what.planRepeats[$i].template[]") }
 			if (template.isEmpty()) throw MarklessDecodeError("$what.planRepeats[$i]: a row has at least one box")
-			PlanRepeat(o.field("id", "$what.planRepeats[$i]").str("id"), o.field("parent", "$what.planRepeats[$i]").str("parent"), template)
+			PlanRepeat(o.field("id", "$what.planRepeats[$i]").str("id"), o.field("parent", "$what.planRepeats[$i]").str("parent"), template, o["in"]?.str("$what.planRepeats[$i].in"))
 		} ?: emptyList()
 
 		private fun grouped(t: Map<String, Json>, target: String, dpr: Double, width: Double, height: Double, undecided: String?, nodeOf: (Json, String) -> StyledNode, read: ((String) -> ByteArray)? = null): StyleExport {
@@ -1764,8 +1770,29 @@ private class ProductNext(private val cells: IntArray, private val offsets: IntA
 	}
 }
 
-/** A list whose rows a phone lays out (Dragon's `planRepeats`): the box its rows hang from and one row's top boxes, by Dragon id. */
-data class PlanRepeat(val id: String, val parent: String, val template: List<String>)
+/**
+ * A list whose rows a phone lays out (Dragon's `planRepeats`): the box its rows hang from and one row's top boxes, by Dragon id,
+ * and the list whose row template holds it (`within`, Dragon's `in`): it has a copy, and its parent box a copy, in each such row.
+ */
+data class PlanRepeat(val id: String, val parent: String, val template: List<String>, val within: String? = null)
+
+/**
+ * One shown copy of a list: the box its rows hang from, the key its rows are listed by in [shownRows], and the keys of the outer
+ * rows it sits in, each followed by `@`, which prefix its rows' copies and row keys.
+ */
+data class ListCopy(val parent: String, val rows: String, val prefix: String)
+
+/** Each copy of [list] the page shows: one for a list outside any row, else one per shown row of its outer list's copies. */
+fun List<PlanRepeat>.copies(list: PlanRepeat, shown: Map<String, List<LaidOutRow>>): List<ListCopy> {
+	val outerId = list.within ?: return listOf(ListCopy(list.parent, list.id, ""))
+	val outer = firstOrNull { it.id == outerId } ?: return emptyList()
+	return copies(outer, shown).flatMap { copy ->
+		(shown[copy.rows] ?: emptyList()).map { row ->
+			val at = "${copy.prefix}${row.key}"
+			ListCopy("${list.parent}@$at", "${list.id}@$at", "$at@")
+		}
+	}
+}
 
 /** A row a page shows now: its key, the assignment its own states reach from the page's, and its texts by text node id. */
 data class LaidOutRow(val key: String, val assignment: Int, val texts: Map<String, String>, val slots: Map<String, Double> = emptyMap())
