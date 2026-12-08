@@ -178,6 +178,8 @@ export type NativeAppStyleRoute = InternedTarget & {
 	readonly compiler: string;
 	/** The page export's `slots`, when its styles read numbers that follow state. */
 	readonly slots?: ReadonlyArray<Json>;
+	/** Every face the page and its sheets name (`fonts` and `systemFonts` ids), which a phone opens for shaping when it opens the page. */
+	readonly faces?: ReadonlyArray<string>;
 	/**
 	 * Each system sheet's content, laid out as its own document at every resting height it takes (`snapPoint`), in the
 	 * content area measured for it (`viewport`); its writes share the target's lists with the page's.
@@ -362,11 +364,13 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 					`${pattern}: the ${name} export was laid out for another device than the other pages'`,
 				);
 			const nodes = [...new Set((sheets ?? []).map((sheet) => sheet.node))];
+			const faces = pageFaces(exported, sheets);
 			return {
 				pattern,
 				component: exported.component,
 				compiler: exported.compiler,
 				...(exported.slots ? { slots: exported.slots } : {}),
+				...(faces.length > 0 ? { faces } : {}),
 				...interned(target, `${pattern}: the ${name} export`),
 				...(nodes.length > 0
 					? {
@@ -745,6 +749,14 @@ function rebuilt(face: StyleSystemFont): string {
 	const inner = (face["ios"] as { readonly face?: { readonly kind?: unknown; readonly postScriptName?: unknown } } | undefined)?.face;
 	if (inner?.kind !== "cascade") return JSON.stringify(face);
 	return JSON.stringify({ ...face, ios: { face: { kind: "cascade", postScriptName: inner.postScriptName } } });
+}
+
+/** The id of every face one page's export and its sheets' exports name, once each, sorted. */
+function pageFaces(exported: DragonStyleExport, sheets: NativeAppStylePage['sheets']): string[] {
+	const ids = new Set<string>();
+	for (const e of [exported, ...(sheets ?? []).map((sheet) => sheet.exported)])
+		for (const face of [...e.fonts, ...(e.systemFonts ?? [])]) ids.add(face.id);
+	return [...ids].sort();
 }
 
 /** Every system face the pages' exports name, once each by id; two exports that rebuild one id differently are an error. */

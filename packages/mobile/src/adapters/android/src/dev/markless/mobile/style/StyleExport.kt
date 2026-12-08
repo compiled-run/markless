@@ -352,6 +352,8 @@ data class InteractionLevel(val tables: String, val addresses: List<String>, val
 data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportHeight: Double, val states: List<StyleState>, val initial: Int, val assignments: List<Assignment>, val next: List<List<List<Int>>>, val bands: Bands? = null, val pageScrollUndecided: String? = null, val sheets: Map<String, List<SheetHeight>> = emptyMap(), val systemFaces: Map<String, SystemFace> = emptyMap(),
 	/** Dragon's layout plan ([PLAN_VERSION]): with it the page lays out at the screen's own size. */
 	val plan: LayoutPlan? = null,
+	/** Every face the page names, by id, as the build lists it: the host opens them for shaping when the page opens. */
+	val pageFaces: List<String> = emptyList(),
 	/** Dragon's animator tables for the page's transitions and animations (JSON text), which the host runs with the plan. */
 	val anim: String? = null,
 	/** A factored page with [anim]: the whole plan and the product's combinations (JSON text), each assignment of the tables. */
@@ -1413,12 +1415,12 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				if (file != null) listedAt.only(setOf("pattern", "file"), "routes[$n]")
 				entries[pattern] = {
 					val o = if (file == null) listedAt else Json.parse(read(file)).obj(file)
-					o.only(setOf("pattern", "component", "compiler", "readiness", "states", "initial", "next", "bands", "assignments", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping"), "routes[$n]")
+					o.only(setOf("pattern", "component", "compiler", "readiness", "states", "initial", "next", "bands", "assignments", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping", "faces"), "routes[$n]")
 					if (o.field("pattern", "routes[$n]").str("pattern") != pattern) throw MarklessDecodeError("$file holds the styles of ${o.getValue("pattern").str("pattern")}, not $pattern")
 					o
 				}
 			}
-			fun decodeRoute(n: Int, pattern: String, o: Map<String, Json>): StyleExport {
+			fun decodeRouteStyle(n: Int, pattern: String, o: Map<String, Json>): StyleExport {
 				val listed = { v: Json, what: String -> if (v is Json.Num) pooled(v, what) else listedNode(v, what) }
 				val sheets = LinkedHashMap<String, List<SheetHeight>>()
 				for ((k, sv) in (o["sheets"]?.arr("routes[$n].sheets") ?: emptyList()).withIndex()) {
@@ -1449,6 +1451,8 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 				if (missing >= 0) throw MarklessDecodeError("routes[$n] ($pattern).assignments[$missing] has no canvas")
 				return planned.copy(slots = slots)
 			}
+			fun decodeRoute(n: Int, pattern: String, o: Map<String, Json>): StyleExport =
+				decodeRouteStyle(n, pattern, o).copy(pageFaces = o["faces"]?.arr("routes[$n].faces")?.mapIndexed { k, f -> f.str("routes[$n].faces[$k]") } ?: emptyList())
 			val order = entries.keys.toList()
 			return AppStyle(entries.keys, { pattern -> entries[pattern]?.let { decodeRoute(order.indexOf(pattern), pattern, it()) } }, decoding)
 		}
