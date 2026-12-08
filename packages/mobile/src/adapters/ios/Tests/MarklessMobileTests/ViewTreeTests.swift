@@ -284,6 +284,17 @@ private func tree(_ controller: MarklessViewController) throws -> ViewTree {
 	#expect(views.labels["h6:text0@pear"] === pear)
 }
 
+// The stacking layout knows views by address, and a view allocated later at a removed marker's address was never laid out.
+@MainActor @Test func aRemovedRowsMarkerIsForgottenByTheStackingLayout() throws {
+	let controller = try MarklessViewController(payload: vectorPayload("list"), store: MemoryStore())
+	let views = try tree(controller)
+	let apple = try #require(views.elements["h6@apple"])
+	let marker = try #require(apple.subviews.first { views.decorations.contains(ObjectIdentifier($0)) })
+	controller.perform(NativeAction(event: .activate, host: "h3"))
+	#expect(views.elements["h6@apple"] == nil)
+	#expect(!views.decorations.contains(ObjectIdentifier(marker)))
+}
+
 @MainActor @Test func aRowsArmIsBuiltFromItsRowAndRebuiltAlone() throws {
 	let controller = try MarklessViewController(payload: vectorPayload("script-async-rows"), store: MemoryStore())
 	let views = try tree(controller)
