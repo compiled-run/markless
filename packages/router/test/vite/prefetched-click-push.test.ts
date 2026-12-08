@@ -1,0 +1,174 @@
+import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'pathe';
+import { chromium, type Browser, type Page, type Route } from '@playwright/test';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
+import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { buildFixture } from '../support/fixture-build.ts';
+
+// A click on a link whose page was fetched ahead fetches no code, and its address changes at the click, so Back
+// pressed just after it stays on the site. Both pages keep a shared() value and a kept part, so leaving either needs
+// the swap's lazy modules.
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+let origin = '';
+let close: (() => Promise<void>) | undefined;
+let browser: Browser;
+
+beforeAll(async () => {
+	const root = await mkdtemp(join(tmpdir(), 'markless-nav-click-app-'));
+	await cp(resolve(import.meta.dirname, '../fixtures/nav-click-app'), root, { recursive: true });
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(
+		resolve(packagesRoot, 'router/node_modules/nitro'),
+		join(root, 'node_modules/nitro'),
+		'dir',
+	);
+	await buildFixture({ root, router: { prefetch: { intent: 'all' } } });
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	origin = server.origin;
+	browser = await launchBrowser(chromium);
+	close = async () => {
+		await browser?.close();
+		server.close();
+		await rm(root, { recursive: true, force: true });
+	};
+}, 240_000);
+
+afterAll(async () => {
+	await close?.();
+});
+
+type Session = {
+	readonly page: Page;
+	readonly errors: string[];
+	// Requests other than document loads made while holding, by path; each waits until release.
+	readonly held: string[];
+	readonly hold: () => void;
+	readonly release: () => Promise<void>;
+};
+
+// A fresh tab (history: about:blank, then /a) with a shared() value picked, so a runtime has bound it.
+async function openA(holdFragments = false): Promise<Session> {
+	const page = await browser.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(String(error)));
+	let holding = holdFragments;
+	const waiting: Route[] = [];
+	const held: string[] = [];
+	await page.route('**/*', async (route) => {
+		const path = new URL(route.request().url()).pathname;
+		const fragment = path.startsWith(`${FRAGMENT_PATH_PREFIX}/`);
+		if (
+			!holding ||
+			route.request().resourceType() === 'document' ||
+			(holdFragments && !fragment)
+		)
+			return route.continue();
+		held.push(path);
+		waiting.push(route);
+	});
+	await page.goto(`${origin}/a`);
+	await page.locator('[data-pick]').click();
+	await expect.poll(() => page.locator('[data-style]').textContent()).toBe('default');
+	return {
+		page,
+		errors,
+		held,
+		hold: () => (holding = true),
+		release: async () => {
+			holding = false;
+			await Promise.all(waiting.splice(0).map((route) => route.continue()));
+		},
+	};
+}
+
+// The page /b has arrived and every module preload the page started has landed.
+async function fetchedAhead(page: Page): Promise<void> {
+	await page.waitForFunction(
+		(fragment) =>
+			performance.getEntriesByName(new URL(fragment, location.href).href).length > 0 &&
+			[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].every(
+				(link) => performance.getEntriesByName(link.href).length > 0,
+			),
+		`${FRAGMENT_PATH_PREFIX}/b`,
+		{ timeout: 10_000 },
+	);
+}
+
+async function clickThenBack({ page, errors, held, hold, release }: Session): Promise<void> {
+	hold();
+	await page.locator('[data-to-b]').click();
+	await page.evaluate(() => new Promise((done) => setTimeout(done, 60)));
+	// What the click asked for; Back then fetches the page it returns to.
+	const heldAtClick = [...held];
+	await page.evaluate(() => void setTimeout(() => history.back()));
+	await page.waitForTimeout(300);
+	await release();
+	await page.waitForTimeout(300);
+	// /b, once shown, may guess its own links; the click itself fetched neither code nor /b again.
+	expect(heldAtClick.filter((path) => !path.startsWith(`${FRAGMENT_PATH_PREFIX}/`))).toEqual([]);
+	expect(heldAtClick).not.toContain(`${FRAGMENT_PATH_PREFIX}/b`);
+	expect(page.url()).toBe(`${origin}/a`);
+	expect(await page.locator('[data-page]').getAttribute('data-page')).toBe('a');
+	expect(errors).toEqual([]);
+	await page.close();
+}
+
+describe('a click on a link whose page was fetched ahead (chromium)', () => {
+	test('fetched at idle: the click fetches no code, and Back just after it stays on the site', async () => {
+		const session = await openA();
+		await fetchedAhead(session.page);
+		await clickThenBack(session);
+	});
+
+	test('fetched on hover: the click fetches no code, and Back just after it stays on the site', async () => {
+		const session = await openA();
+		await session.page.locator('[data-to-b]').hover();
+		await fetchedAhead(session.page);
+		await clickThenBack(session);
+	});
+
+	test('the address names the destination before the click returns, and Back returns to the page left', async () => {
+		const { page, errors } = await openA();
+		await fetchedAhead(page);
+		const during = await page.evaluate(() => {
+			document.querySelector<HTMLAnchorElement>('[data-to-b]')!.click();
+			return location.pathname;
+		});
+		expect(during).toBe('/b');
+		await page.waitForFunction(() => document.querySelector('[data-page="b"]'));
+		expect(await page.locator('[data-style]').textContent()).toBe('default');
+		await page.goBack();
+		await page.waitForFunction(() => document.querySelector('[data-page="a"]'));
+		expect(new URL(page.url()).pathname).toBe('/a');
+		await page.goForward();
+		await page.waitForFunction(() => document.querySelector('[data-page="b"]'));
+		expect(new URL(page.url()).pathname).toBe('/b');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('a page still on its way changes the address only when it swaps in, as Next.js does', async () => {
+		const session = await openA(true);
+		const { page, errors, held, release } = session;
+		await page.locator('[data-to-b]').click();
+		await expect.poll(() => held.includes(`${FRAGMENT_PATH_PREFIX}/b`)).toBe(true);
+		expect(new URL(page.url()).pathname).toBe('/a');
+		await release();
+		await page.waitForFunction(() => document.querySelector('[data-page="b"]'));
+		expect(new URL(page.url()).pathname).toBe('/b');
+		await page.goBack();
+		await page.waitForFunction(() => document.querySelector('[data-page="a"]'));
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+});
