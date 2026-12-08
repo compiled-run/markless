@@ -52,6 +52,40 @@ const type = (value: string) => {
 };
 const open = () => document.querySelector<HTMLElement>('[data-open]')?.click();
 
+type Peek = Graph & {
+	readonly read: (graphNodeId: string) => unknown;
+	readonly peekAsyncSnapshot?: (graphNodeId: string) => unknown;
+};
+
+// Failed once in 100 CI runs with the handler run and the rows never narrowed (run 48023653624); the message says where the write stopped.
+async function typeFirst(graph: () => Peek, query: string, expected: string[]) {
+	// The CSR graph exists only once the first event demands it; a value it cannot give is named by its error.
+	const read = (f: () => unknown) => {
+		try {
+			return f() ?? 'undefined';
+		} catch (error) {
+			return `unread: ${String(error)}`;
+		}
+	};
+	let listChanges = 0;
+	const watch = new MutationObserver((records) => void (listChanges += records.length));
+	watch.observe(document.querySelector('[data-list]')!, { childList: true, subtree: true, characterData: true });
+	type(query);
+	try {
+		await expect.poll(names, firstWake).toEqual(expected);
+	} catch (error) {
+		const where = {
+			input: document.querySelector<HTMLInputElement>('[data-query]')?.value,
+			start: read(() => graph().read('state:start')),
+			fruit: read(() => graph().peekAsyncSnapshot?.('computed:fruit') ?? 'no async snapshot in this build'),
+			listChangesSinceTheWrite: listChanges,
+		};
+		throw new Error(`the first write's rows never showed: ${JSON.stringify(where)}`, { cause: error });
+	} finally {
+		watch.disconnect();
+	}
+}
+
 async function resettle(expected: Record<string, string[]>, rounds: number) {
 	for (let round = 0; round < rounds; round++)
 		for (const query of Object.keys(expected)) {
@@ -114,8 +148,7 @@ test('SSR: a @try that rewires its row list at every settle keeps its rows and w
 
 test('CSR: rows written straight into a @try keep one wiring across re-settles', async () => {
 	const { runtime } = await render(Finder);
-	type('f');
-	await expect.poll(names, firstWake).toEqual(FRUIT.f);
+	await typeFirst(() => runtime.graph as never, 'f', FRUIT.f);
 	await staysBounded(FRUIT, collectionSubscriptions(runtime.graph as never));
 });
 
