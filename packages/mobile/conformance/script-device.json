@@ -229,10 +229,20 @@
 			"always": {}
 		},
 		"script": {
-			"id": "d962998aeac3725c",
-			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [null, load(1)];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.where = 'Locating';\n try {\n  const here = await globalThis[\"__marklessHost\"][\"devices\"][\"location\"].current();\n  __s.where = __i[1][\"place\"](here.latitude, here.longitude);\n  globalThis[\"__marklessHost\"][\"devices\"][\"haptics\"].tap();\n } catch (error) {\n  __s.where = `Refused: ${(error).name}`;\n }\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (async function() {\n const shot = await __s.cam.takePhoto();\n let sides = 0;\n for (const side of [shot.width, shot.height]) if (side > 0) sides++;\n __s.photo = sides === 2 ? 'Photo taken' : 'Empty photo';\n}.bind(this));\n};\n};\nmodules[1] = function (exports) {\n\"use strict\";\nvar __i = [];\n__export(exports, {\n\"place\": function () { return place; }\n});\nfunction place(latitude, longitude) {\n return `At ${latitude.toFixed(2)}, ${longitude.toFixed(3)}`;\n}\n};\n/*markless-engine:entries*/\n})(globalThis, \"d962998aeac3725c\");\n",
+			"id": "daf460ebd3f493af",
+			"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0,\"fn:1\":0}, undefined, null, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [null, load(1)];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.where = 'Locating';\n try {\n  const here = await globalThis[\"__marklessHost\"][\"devices\"][\"location\"].current();\n  __s.where = __i[1][\"place\"](here.latitude, here.longitude);\n  globalThis[\"__marklessHost\"][\"devices\"][\"haptics\"].tap();\n } catch (error) {\n  __s.where = `Refused: ${(error).name}`;\n }\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (async function() {\n const shot = await __s.cam.takePhoto();\n let sides = 0;\n for (const side of [shot.width, shot.height]) if (side > 0) sides++;\n __s.photo = sides === 2 ? 'Photo taken' : 'Empty photo';\n}.bind(this));\n};\n};\nmodules[1] = function (exports) {\n\"use strict\";\nvar __i = [];\n__export(exports, {\n\"place\": function () { return place; }\n});\nfunction place(latitude, longitude) {\n return `At ${latitude.toFixed(2)}, ${longitude.toFixed(3)}`;\n}\n};\n});\n})(globalThis, \"daf460ebd3f493af\");\n",
 			"services": [
 				"device"
+			],
+			"shared": [
+				{
+					"id": "aab079aa7f577f2a",
+					"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+				},
+				{
+					"id": "71b02a8b280dbbe3",
+					"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+				}
 			]
 		}
 	},

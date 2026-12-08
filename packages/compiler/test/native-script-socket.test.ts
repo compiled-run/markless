@@ -1,12 +1,12 @@
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { nativeScriptOf } from '../src/passes/native-script.ts';
+import { nativeScriptOf, nativeScriptText } from '../src/passes/native-script.ts';
 
 /** A phone engine with the socket service, and a handler's output buffer the test opens and reads, as an entry does. */
 function engine(origin?: string) {
 	const context = createContext({});
 	runInContext(
-		nativeScriptOf([], ['socket'], undefined, undefined, false, origin).source,
+		nativeScriptText(nativeScriptOf([], ['socket'], undefined, undefined, false, origin)),
 		context,
 	);
 	const host = runInContext('__marklessHost', context) as {

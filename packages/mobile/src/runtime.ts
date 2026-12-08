@@ -39,7 +39,7 @@ import {
 	type NativeScriptScreen,
 } from '@markless/serializer/native-view';
 import { marklessAttributeValue } from '@markless/web/dom-attribute';
-import type { NativeScriptEngine } from './script-engine.ts';
+import { loadNativeScript, type NativeScriptEngine } from './script-engine.ts';
 import {
 	DISMISS_EVENT,
 	OVERLAY_ATTRIBUTE,
@@ -708,7 +708,7 @@ export function evaluateWithScript(
 					throw new Error(`the script computed ${fn} in a payload with no script`);
 				if (!engine) {
 					engine = host.start();
-					engine.evaluate(script.source);
+					loadNativeScript(engine, script);
 				}
 				const frameOf = (named: NativeScriptBindings): Record<string, unknown> =>
 					Object.fromEntries(
@@ -925,7 +925,7 @@ export function createNativeRuntime(
 			engine = scriptHost.start();
 			engineStarts++;
 			// A shared engine may hold this script already, from another screen of the same page.
-			engine.evaluate(script.source);
+			loadNativeScript(engine, script);
 		}
 		const target = `globalThis.__markless[${JSON.stringify(script.id)}].${method}`;
 		return engine.evaluate(

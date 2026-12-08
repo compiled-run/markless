@@ -1422,14 +1422,20 @@ public struct NativeViewPayload: Equatable, Sendable {
 	}
 
 	private static func decodeScript(_ reader: Reader) throws -> NativeScript {
-		let fields = try reader.object(["id", "source", "services"])
+		let fields = try reader.object(required: ["id", "source", "services"], optional: ["shared"])
 		return NativeScript(
 			id: try fields["id"].string(), source: try fields["source"].string(),
 			services: try fields["services"].array().map { service in
 				let name = try service.string()
 				guard let known = NativeScriptService(rawValue: name) else { throw service.fail("unknown script service \"\(name)\"") }
 				return known
-			})
+			},
+			shared: fields.has("shared")
+				? try fields["shared"].array().map { part in
+					let p = try part.object(["id", "source"])
+					return NativeScriptPart(id: try p["id"].string(), source: try p["source"].string())
+				}
+				: [])
 	}
 
 	private static func decodeBindings(_ reader: Reader) throws -> [NativeScriptBinding] {
