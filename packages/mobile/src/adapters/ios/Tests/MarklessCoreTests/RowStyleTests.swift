@@ -125,3 +125,45 @@ private func notes() throws -> (StyleExport, NativeViewPayload) {
 	#expect(try line.field("rows").array()[0].field("rows").array().map { Int(try $0.field("assignment").number()) } == [5, 5])
 	#expect(relaid.assignments[0].nodes.first { $0.id == "h1:text0@b" }?.text == "Milk")
 }
+
+// A list inside a list's row (Dragon's `in`): the rows line sends the inner list once per outer row, hung from that row's copy
+// of its parent, empty rows included; its copies are `<id>@<outer>@<inner>`, hung from the outer row's copy of the parent.
+@Test func anInnerListIsLaidOutInEachOuterRow() throws {
+	let frame = #"{"x":0,"y":0,"width":10,"height":10}"#
+	let node = { (id: String, parent: String?) in
+		#"{"id":"\#(id)","parent":\#(parent.map { "\"\($0)\"" } ?? "null"),"kind":"element","native":"DragonBoxView","text":null,"frame":\#(frame),"borderWidths":null,"writes":[]}"#
+	}
+	let nodes = [node("h0", nil), node("h1", "h0"), node("h2", "h1"), node("h3", "h2")].joined(separator: ",")
+	let export = #"{"schema":"dragon.native-style-export/1","units":"device px; frames relative to the parent box","fonts":[],"targets":{"ios":{"backend":"uikit","viewport":{"width":100,"height":100},"dpr":2,"states":[],"initial":0,"next":[[]],"assignments":[{"values":{},"nodes":[\#(nodes)]}],"# +
+		#""plan":{"version":"dragon.markless-plan/1"},"planRepeats":[{"id":"repeat:0","parent":"h0","template":["h1"]},{"id":"repeat:1","parent":"h2","template":["h3"],"in":"repeat:0"}]}}}"#
+	let style = try StyleExport.decode(Data(export.utf8))
+	#expect(style.planRepeats.map(\.in) == [nil, "repeat:0"])
+	let hex = { (v: Double) -> String in
+		let digits = String(v.bitPattern, radix: 16)
+		return "\"" + String(repeating: "0", count: 16 - digits.count) + digits + "\""
+	}
+	let box = "[\(hex(0)),\(hex(0)),\(hex(10)),\(hex(10))]"
+	let laidBoxes = ["h0", "h1@a", "h2@a", "h3@a@x", "h3@a@y", "h1@b", "h2@b"].map { "[\"\($0)\",\(box),null,null,null,null]" }.joined(separator: ",")
+	let answer = "[\"ok\",[\(hex(0)),\(hex(0)),\(hex(0)),\(hex(0))],[\(laidBoxes)]]"
+	let rows: (Int) throws -> [String: [LaidOutRow]] = { _ in
+		[
+			"repeat:0": [LaidOutRow(key: "a", assignment: 0, texts: [:]), LaidOutRow(key: "b", assignment: 0, texts: [:])],
+			"repeat:1@a": [LaidOutRow(key: "x", assignment: 0, texts: [:]), LaidOutRow(key: "y", assignment: 0, texts: [:])],
+			"repeat:1@b": [],
+		]
+	}
+	var sent: [String] = []
+	let laid = try style.laidOut(width: 100, height: 100, scale: 2, layout: { _, _ in answer }, rows: rows, rowsLayout: { _, line in
+		sent.append(line)
+		return answer
+	})
+	let line = try #require(sent.first)
+	let lists = try #require((try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])?["rows"] as? [[String: Any]])
+	#expect(lists.map { $0["parent"] as? String } == ["h0", "h2@a", "h2@b"])
+	#expect(lists.map { ($0["rows"] as? [[String: Any]])?.map { $0["key"] as? String } } == [["a", "b"], ["x", "y"], []])
+	let parent = { (id: String) in laid.assignments[0].nodes.first { $0.id == id }?.parent }
+	#expect(parent("h3@a@x") == "h2@a")
+	#expect(parent("h2@a") == "h1@a")
+	#expect(parent("h1@b") == "h0")
+	#expect(laid.assignments[0].nodes.first { $0.id == "h3@b@x" } == nil)
+}
