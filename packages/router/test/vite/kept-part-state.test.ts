@@ -31,9 +31,8 @@ beforeAll(async () => {
 	const nodeEnv = process.env.NODE_ENV;
 	process.env.NODE_ENV = 'production';
 	try {
-		await buildFixture({
-			root,
-		});
+		// Idle guesses bring the swap modules with their pages (prefetched-click-push.test.ts); here only a press does.
+		await buildFixture({ root, router: { prefetch: { idle: 'none' } } });
 	} finally {
 		if (nodeEnv === undefined) delete process.env.NODE_ENV;
 		else process.env.NODE_ENV = nodeEnv;
