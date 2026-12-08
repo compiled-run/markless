@@ -252,7 +252,10 @@ export const branchDomain = (branch: Extract<PayloadNode, { kind: 'branch' }>): 
 
 const URL_ROOT = 'https://markless.invalid/';
 
-/** The font files the stylesheets' `@font-face` rules name by a relative url, resolved as the web resolves a stylesheet's url(). */
+/**
+ * The font files the stylesheets' `@font-face` rules name: a relative url resolved as the web resolves a stylesheet's
+ * url(), a root-relative one as the file the app serves there.
+ */
 export function stylesheetFonts(
 	stylesheets: ReadonlyArray<NativeStylesheet>,
 ): NonNullable<NativeStyleInput['fonts']> {
@@ -264,9 +267,12 @@ export function stylesheetFonts(
 		const absolute = sheet.file.startsWith('/');
 		const base = new URL(sheet.file.split('/').map(encodeURIComponent).join('/'), URL_ROOT);
 		for (const url of fontFaceSources(sheet.cssText)) {
-			if (URL.canParse(url) || url.startsWith('/')) continue;
-			const path = decodeURIComponent(new URL(url, base).pathname);
-			const file = absolute ? path : path.slice(1);
+			if (URL.canParse(url) || url.startsWith('//')) continue;
+			const path = url.startsWith('/')
+				? undefined
+				: decodeURIComponent(new URL(url, base).pathname);
+			const file = path === undefined ? sheet.served?.[url] : absolute ? path : path.slice(1);
+			if (file === undefined) continue;
 			const seen = fonts.get(url);
 			if (seen && seen.file !== file)
 				throw new Error(

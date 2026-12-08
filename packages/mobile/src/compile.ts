@@ -59,10 +59,18 @@ export type NativeBuild = {
 };
 
 /** A stylesheet's text as the web build ships it, unscoped: its rules reach every page that imports it. */
-export type NativeStylesheet = { readonly file: string; readonly cssText: string };
+export type NativeStylesheet = {
+	readonly file: string;
+	readonly cssText: string;
+	/** The file the app serves at each root-relative `@font-face` url of `cssText` (`/fonts/a.woff2`). */
+	readonly served?: { readonly [href: string]: string };
+};
 
 /** Reads a stylesheet a module imports for its effect (`./app.css`); the caller owns file access. */
-export type ReadStylesheet = (specifier: string, importer: string) => NativeStylesheet | undefined;
+export type ReadStylesheet = (
+	specifier: string,
+	importer: string,
+) => NativeStylesheet | undefined | Promise<NativeStylesheet | undefined>;
 /** A file the build reads as it is: one the app serves at a path, or one a module imports as an asset. */
 export type NativeFile = { readonly file: string; readonly bytes: Uint8Array };
 /** A file the app serves at `href` (`/static/y18.gif`, from its public folder), as the browser loads it. */
@@ -80,15 +88,17 @@ const stylesheetsOf = (
 	requests: ReadonlyArray<string>,
 	importer: string,
 	read: ReadStylesheet | undefined,
-): NativeStylesheet[] =>
-	requests.map((request) => {
-		const sheet = read?.(request, importer);
-		if (!sheet)
-			throw new Error(
-				`${importer} imports the stylesheet ${request}, which could not be read`,
-			);
-		return sheet;
-	});
+): Promise<NativeStylesheet[]> =>
+	Promise.all(
+		requests.map(async (request) => {
+			const sheet = await read?.(request, importer);
+			if (!sheet)
+				throw new Error(
+					`${importer} imports the stylesheet ${request}, which could not be read`,
+				);
+			return sheet;
+		}),
+	);
 
 type ReadModule = (
 	specifier: string,
@@ -206,7 +216,7 @@ export async function compileNativeComponent(input: {
 	};
 	let compiled = await compileTsrxModule(rootInput);
 	const importedStyles: NativeBuild['styles'][number][] = [];
-	const stylesheets = stylesheetsOf(
+	const stylesheets = await stylesheetsOf(
 		compiled.publicRenderPlan.stylesheetImports,
 		input.filename,
 		input.readStylesheet,
@@ -219,7 +229,7 @@ export async function compileNativeComponent(input: {
 		const plan = (await compileTsrxModule({ ...module, symbols: [] })).publicRenderPlan;
 		importedStyles.push(...plan.styleScopes);
 		stylesheets.push(
-			...stylesheetsOf(plan.stylesheetImports, module.filename, input.readStylesheet),
+			...(await stylesheetsOf(plan.stylesheetImports, module.filename, input.readStylesheet)),
 		);
 	}
 	const targetFacts = {
@@ -594,7 +604,7 @@ export async function compileNativeApp(input: {
 	const diagnostics: (CompilerDiagnostic & { readonly page: string })[] = [];
 	const features = new Set<NativeDeviceFeature>();
 	const documentSheets = input.document
-		? stylesheetsOf(
+		? await stylesheetsOf(
 				(
 					await compileTsrxModule({
 						filename: input.document.filename,

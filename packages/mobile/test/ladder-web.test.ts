@@ -67,7 +67,7 @@ afterAll(() => browser.close(), 60_000);
  */
 const owns = (folder: string, name: string) => existsSync(join(proofsDir, folder, name));
 const SHARED = (folder: string, rung: LadderRung): boolean =>
-	!['pages', 'document.tsrx', 'styles', 'lib', 'public'].some((name) => owns(folder, name)) &&
+	!['pages', 'document.tsrx', 'styles', 'lib', 'public', 'vite.config.ts'].some((name) => owns(folder, name)) &&
 	rung.route === undefined &&
 	rung.start === undefined &&
 	rung.web === undefined &&
@@ -113,6 +113,11 @@ async function serveRung(
 	if (existsSync(join(proofsDir, folder, 'document.tsrx')))
 		await copyFile(join(proofsDir, folder, 'document.tsrx'), join(root, 'document.tsrx'));
 	else await writeFile(join(root, 'document.tsrx'), documentSource);
+	// An app rung with its own Vite config builds with its plugins, as its phone build reads its stylesheets.
+	const configFile = existsSync(join(proofsDir, folder, 'vite.config.ts'))
+		? join(root, 'vite.config.ts')
+		: undefined;
+	if (configFile) await copyFile(join(proofsDir, folder, 'vite.config.ts'), configFile);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router', 'device'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -137,7 +142,7 @@ async function serveRung(
 	// Vitest's NODE_ENV=test leaves import.meta.env.DEV true in a build.
 	process.env.NODE_ENV = 'production';
 	try {
-		await buildFixture({ root, ui: true });
+		await buildFixture({ root, ui: true, ...(configFile && { configFile }) });
 	} finally {
 		if (nodeEnv === undefined) delete process.env.NODE_ENV;
 		else process.env.NODE_ENV = nodeEnv;
