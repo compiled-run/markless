@@ -1,4 +1,4 @@
-// Compiles each yardstick app's pages for the phones with compileNativeApp and writes, per screen, whether it builds and
+// Compiles each yardstick app's pages for the phones as a phone build does (compileRungApp) and writes, per screen, whether it builds and
 // each refusal the compiler reported: `node packages/mobile/apps/measure.ts [--out <file.json>] [--styles]`. With
 // `--styles`, each screen that builds also runs through Dragon (MARKLESS_DRAGON_DIR) with the app build's own requests
 // (layout plans included), since a styled screen reaches a phone only with a style export.
@@ -7,13 +7,11 @@ import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { CompilerDiagnostic } from '@markless/compiler';
 import { buildRouteManifestFromFileIds } from '@markless/router';
-import { compileNativeApp } from '../src/compile.ts';
 import {
 	appStyleExport,
 	appStyleRequests,
+	compileRungApp,
 	readAppConfig,
-	readRelativeStylesheet,
-	readWorkspaceModule,
 } from '../src/harness/rung.ts';
 
 export const APPS = ['notes', 'shop', 'checkin'] as const;
@@ -68,29 +66,10 @@ function lineOf(diagnostic: CompilerDiagnostic): number | null {
 export async function measureApp(app: string, styles = false): Promise<ScreenResult[]> {
 	const dir = join(appsDir, app);
 	const pages = pageFiles(dir);
-	const document = join(dir, 'document.tsrx');
 	const routes = buildRouteManifestFromFileIds(pages).routes;
-	let build: Awaited<ReturnType<typeof compileNativeApp>>;
+	let build: Awaited<ReturnType<typeof compileRungApp>>;
 	try {
-		build = await compileNativeApp({
-			pages: pages.map((page) => ({
-				page,
-				filename: relative(repoRoot, join(dir, page)),
-				source: readFileSync(join(dir, page), 'utf8'),
-			})),
-			...(existsSync(document)
-				? {
-						document: {
-							filename: relative(repoRoot, document),
-							source: readFileSync(document, 'utf8'),
-						},
-					}
-				: {}),
-			readModule: readWorkspaceModule,
-			readStylesheet: readRelativeStylesheet,
-			...readAppConfig(dir),
-			partial: true,
-		});
+		build = await compileRungApp(dir, { ...readAppConfig(dir), partial: true });
 	} catch (error) {
 		const thrown = {
 			code: 'THROWN',
