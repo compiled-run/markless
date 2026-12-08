@@ -85,6 +85,7 @@ async function install(page: Page): Promise<void> {
 		const config = {
 			entry: '',
 			entryImports: [],
+			swapModulesAttribute: 'data-swap-modules',
 			linkAttribute: 'data-link',
 			prefetchAttribute: 'data-prefetch',
 			replaceAttribute: 'data-replace',

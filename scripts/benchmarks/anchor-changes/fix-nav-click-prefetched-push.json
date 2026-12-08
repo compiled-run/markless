@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 243,
+			"reason": "a click on a link whose page has arrived writes its history entry itself, and intent fetches the swap modules leaving the page needs: the link bridge's run half, loaded at idle on pages that prefetch links, grows",
+			"date": "2026-12-08"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 243,
+			"reason": "a click on a link whose page has arrived writes its history entry itself, and intent fetches the swap modules leaving the page needs: the link bridge's run half, loaded at idle on pages that prefetch links, grows",
+			"date": "2026-12-08"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 243,
+			"reason": "a click on a link whose page has arrived writes its history entry itself, and intent fetches the swap modules leaving the page needs: the link bridge's run half, loaded at idle on pages that prefetch links, grows",
+			"date": "2026-12-08"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 241,
+			"reason": "a click on a link whose page has arrived writes its history entry itself, and intent fetches the swap modules leaving the page needs: the link bridge's run half, loaded at idle on pages that prefetch links, grows",
+			"date": "2026-12-08"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 241,
+			"reason": "a click on a link whose page has arrived writes its history entry itself, and intent fetches the swap modules leaving the page needs: the link bridge's run half, loaded at idle on pages that prefetch links, grows",
+			"date": "2026-12-08"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 241,
+			"reason": "a click on a link whose page has arrived writes its history entry itself, and intent fetches the swap modules leaving the page needs: the link bridge's run half, loaded at idle on pages that prefetch links, grows",
+			"date": "2026-12-08"
+		}
+	]
+}

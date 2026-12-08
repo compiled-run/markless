@@ -1406,6 +1406,7 @@ function fragmentConfig(
 	return {
 		entry: fragment.entry,
 		entryImports: fragment.entryImports,
+		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,
 		replaceAttribute: REPLACE_ATTRIBUTE,

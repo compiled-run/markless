@@ -5,7 +5,9 @@ import type {
 	FragmentNavigationConfig,
 	FragmentNavigationState,
 	FragmentPrefetch,
+	FragmentHistoryState,
 	FragmentRouteCode,
+	FragmentWritten,
 } from './entries/fragment-entry.ts';
 
 export type { FragmentNavigationConfig } from './entries/fragment-entry.ts';
@@ -470,17 +472,19 @@ export function runFragmentNavigation(
 			target && target.nodeType === 1 ? (target as Element) : target?.parentElement;
 		return element?.closest('a[href]');
 	};
-	// The destination's landing plan plus the swap module: what the page needs once it is in.
+	// The destination's landing plan and the swap module; intent adds the swap's lazy modules leaving this page needs, a guess never.
 	const preloadCode = (url: URL, low: boolean) => {
 		const present = new Set(
 			[...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
 				(link) => link.href,
 			),
 		);
+		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
 		for (const item of [
 			config.entry,
 			...config.entryImports,
 			...(state.routes[url.pathname] ?? []),
+			...(leaving ? (JSON.parse(leaving.textContent!) as string[]) : []),
 		]) {
 			const entry = typeof item === 'string' ? { href: item } : item;
 			const href = new URL(entry.href, d.baseURI).href;
@@ -1106,17 +1110,38 @@ export function runFragmentNavigation(
 		const url = eligible(anchor, true);
 		if (!url) return false;
 		stopRest();
-		// A link to the page already shown keeps it, scroll and state included, as client routers do.
-		if (pageKey(url) === pageKey(new URL(location.href))) {
+		const key = pageKey(url);
+		const addressed = pageKey(new URL(location.href));
+		if (key === addressed) {
+			// The address already names it while its page is on its way: that navigation goes on.
+			if (addressed !== state.shown && speculation.phase === PAUSED) return true;
+			// A link to the page already shown keeps it, scroll and state included, as client routers do.
 			state.stops = (state.stops ?? 0) + 1;
 			resume();
 			d.dispatchEvent(new CustomEvent(config.renderedEvent));
 			return true;
 		}
-		settle(pageKey(url));
+		settle(key);
 		const replace = anchor.hasAttribute(config.replaceAttribute);
 		const manual = anchor.getAttribute(config.scrollAttribute) === 'manual';
 		const stops = state.stops;
+		// A page already fetched changes the address at the click, as Next.js does; one still on its way, when it swaps in.
+		const ready = state.prefetches.get(key);
+		const history = w.history;
+		const before = [history.state as FragmentHistoryState, location.href] as const;
+		let written: FragmentWritten | undefined;
+		if (ready?.phase === ARRIVED && fresh(ready, askedAt)) {
+			written = {
+				id: Math.random().toString(36).slice(2),
+				from: before[0]?.__marklessFragment?.id,
+			};
+			history.scrollRestoration = 'manual';
+			history[replace ? 'replaceState' : 'pushState'](
+				{ __marklessFragment: { id: written.id, x: 0, y: 0 } },
+				'',
+				url.href,
+			);
+		}
 		const swap = (entry: FragmentEntryModule) =>
 			entry
 				.navigate(
@@ -1126,8 +1151,17 @@ export function runFragmentNavigation(
 					manual ? 'manual' : 'reset',
 					stops,
 					askedAt,
+					written,
 				)
-				.catch(failed);
+				.catch((error: unknown) => {
+					// A navigation that threw swapped nothing: the address names the page still shown again.
+					if (
+						written &&
+						(history.state as FragmentHistoryState)?.__marklessFragment?.id === written.id
+					)
+						history.replaceState(before[0], '', before[1]);
+					failed(error);
+				});
 		if (loaded) void swap(loaded);
 		else
 			load().then(swap, () => {
@@ -1137,7 +1171,9 @@ export function runFragmentNavigation(
 				w.addEventListener('pagehide', leave);
 				w.setTimeout(() => {
 					w.removeEventListener('pagehide', leave);
-					if (!left && stops === state.stops) location.assign(url.href);
+					if (left || stops !== state.stops) return;
+					if (written) location.replace(url.href);
+					else location.assign(url.href);
 				}, config.pendingDeadlineMs);
 			});
 		return true;

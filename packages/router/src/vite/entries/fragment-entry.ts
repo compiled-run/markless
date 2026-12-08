@@ -7,6 +7,8 @@ export type FragmentSwapModules = readonly [shared: readonly string[], kept: rea
 export interface FragmentNavigationConfig {
 	readonly entry: string;
 	readonly entryImports: readonly string[];
+	// Marks the list of swap modules a page that keeps state across a navigation needs to be left.
+	readonly swapModulesAttribute: string;
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
 	readonly replaceAttribute: string;
@@ -148,8 +150,15 @@ export type FragmentEntryModule = {
 		stops?: number,
 		// When the click asked for it: a page fetched ahead is judged fresh as of then, not once this code arrived.
 		askedAt?: number,
+		written?: FragmentWritten,
 	) => Promise<void>;
 };
+
+// The history entry a click wrote for a page already fetched, and the entry it left; the swap writes none.
+export type FragmentWritten = { readonly id: string; readonly from?: string };
+export type FragmentHistoryState = {
+	readonly __marklessFragment?: { readonly id?: string; readonly x: number; readonly y: number };
+} | null;
 
 type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
 type Session = {
@@ -1184,6 +1193,7 @@ export async function navigate(
 	scroll: FragmentScroll,
 	stops?: number,
 	askedAt?: number,
+	written?: FragmentWritten,
 ): Promise<void> {
 	const state = (d as FragmentHost).__marklessFragmentNav;
 	const w = d.defaultView;
@@ -1192,12 +1202,12 @@ export async function navigate(
 	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', ''];
 	const session = sessionFor(d);
 	const id = ++session.navigation;
-	// The address and history entry change only when the page swaps in, so Back before then goes back from the page still shown.
+	// Unless the click wrote it, the history entry changes only when the page swaps in, so Back before then goes back from the page still shown.
 	const stale = () => id !== session.navigation || (mode !== 'traverse' && stops !== state.stops);
 	if (stale()) return;
 	const fallback = (href: string) => {
 		if (mode === 'traverse') w.location.reload();
-		else if (mode === 'replace') w.location.replace(href);
+		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
 	const started = w.performance.now();
@@ -1341,14 +1351,16 @@ export async function navigate(
 			if (saved) restore = saved;
 			session.current = key;
 		} else {
-			const leaving =
-				(w.history.state as { __marklessFragment?: { id?: string } } | null)
-					?.__marklessFragment?.id ?? LANDING_ENTRY;
-			session.positions.set(session.current ?? leaving, { x: read.x, y: read.y });
+			const leaving = written
+				? written.from
+				: (w.history.state as FragmentHistoryState)?.__marklessFragment?.id;
+			session.positions.set(session.current ?? leaving ?? LANDING_ENTRY, { x: read.x, y: read.y });
 			w.history.scrollRestoration = 'manual';
-			const entry = { __marklessFragment: { id: (session.current = entryId()), x: 0, y: 0 } };
-			if (mode === 'push') w.history.pushState(entry, '', landed.href);
-			else w.history.replaceState(entry, '', landed.href);
+			const entry = { __marklessFragment: { id: (session.current = written?.id ?? entryId()), x: 0, y: 0 } };
+			// An entry the click wrote changes only to take the address the page landed at, as after a redirect.
+			if (mode === 'push' && !written) w.history.pushState(entry, '', landed.href);
+			else if (!written || landed.href !== w.location.href)
+				w.history.replaceState(entry, '', landed.href);
 		}
 		// The leaving page keeps its stream until now: closed early, its unanswered @try runs the recipe in the browser.
 		session.streaming?.abort();
