@@ -117,6 +117,7 @@ test('the ladder has one proof folder per rung, in rung order', () => {
 		'J67',
 		'J68',
 		'J69',
+		'J70',
 		'P1',
 		'R101',
 		'R102',
