@@ -1,4 +1,5 @@
-import type { NativeScript, NativeScriptService, NativeScriptStandard } from '@markless/serializer';
+import type { NativeScript, NativeScriptPart, NativeScriptService, NativeScriptStandard } from '@markless/serializer';
+import { analyzeModule, type AnalyzedModule } from '../js-ast.ts';
 import { DEVICE_CALLS } from '@markless/serializer/native-device';
 import {
 	NATIVE_SCRIPT_DOM_CLASSES,
@@ -1257,27 +1258,136 @@ export function nativeScriptOf(
 			'};',
 		].join('\n');
 	});
-	const body = [
-		'var modules = [];',
-		`var origin = ${JSON.stringify(origin ?? null)};`,
-		`var owners = ${JSON.stringify(owners)};`,
-		...(classes ? [`var classes = ${JSON.stringify(classes)};`] : []),
-		`var navigation = ${JSON.stringify(navigation ?? null)};`,
-		...definitions,
-		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
-		engine.entries,
-	].join('\n');
-	const id = contentId(body);
 	const sockets = services.includes('socket');
 	const standardSources = [
 		...(standards.has('url') || pageUrl || sockets ? [NATIVE_SCRIPT_URL] : []),
 		...(standards.has('encoding') ? [NATIVE_SCRIPT_ENCODING] : []),
 		...(standards.has('abort') ? [NATIVE_SCRIPT_ABORT] : []),
 		...(sockets ? [NATIVE_SCRIPT_SOCKET] : []),
+	];
+	const pageVars = {
+		origin: JSON.stringify(origin ?? null),
+		owners: JSON.stringify(owners),
+		classes: classes ? JSON.stringify(classes) : undefined,
+		navigation: JSON.stringify(navigation ?? null),
+	};
+	const names = factoryNames(pageUrl, svg);
+	if (readsKeptName(definitions, names)) return wholeScript(engine, standardSources, pageUrl, svg, pageVars, definitions, services);
+	const factory = factoryPart(engine, pageUrl, svg, names.passed);
+	const body = [
+		`g.__marklessPages[${JSON.stringify(factory.id)}](g, id, ${pageVars.origin}, ${pageVars.owners}, ${pageVars.classes ?? 'undefined'}, ${pageVars.navigation}, function (${names.passed.join(', ')}) {`,
+		...definitions,
+		'});',
+	].join('\n');
+	const id = contentId(body);
+	const shared = [
+		sharedPart(`(function (g) {\n${engine.services}\n})(globalThis);\n`),
+		...standardSources.map((code) => sharedPart(`(function (g) {\nvar host = g.__marklessHost;\n${code}\n})(globalThis);\n`)),
+		factory,
+	];
+	const source = `(function (g, id) {\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
+	return { id, source, services, shared };
+}
+
+const sharedPart = (source: string): NativeScriptPart => ({ id: contentId(source), source });
+
+/** All the text an engine runs for `script` in a fresh engine: its shared parts in order, then its own source. */
+export function nativeScriptText(script: NativeScript): string {
+	return [...(script.shared ?? []).map((part) => part.source), script.source].join('');
+}
+
+/** The page closure's own text after the services: its variables, the svg grammars and page url when it uses them, then the entries. */
+function closureText(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean): string {
+	return [
+		'var host = g.__marklessHost;',
+		'g.__markless = g.__markless || {};',
+		'var modules = [];',
 		...(pageUrl ? [PAGE_URL_SOURCE] : []),
-	]
-		.map((code) => `${code}\n`)
-		.join('');
-	const source = `(function (g, id) {\n${engine.services}\n${standardSources}g.__markless = g.__markless || {};\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
+		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
+		engine.entries,
+	].join('\n');
+}
+
+/**
+ * The entries as one function each page calls with its own part: it makes the page's closure, then hands `define` the
+ * closure's names the page's modules use, and the page defines its modules with them.
+ */
+function factoryPart(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean, passed: ReadonlyArray<string>): NativeScriptPart {
+	const factory = `function (g, id, origin, owners, classes, navigation, define) {\n${closureText(engine, pageUrl, svg)}\ndefine(${passed.join(', ')});\n}`;
+	const id = contentId(factory);
+	return { id, source: `(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[${JSON.stringify(id)}] = ${factory};\n` };
+}
+
+type FactoryNames = {
+	/** Declared once and never assigned again: a page's modules can be handed their values. */
+	readonly passed: ReadonlyArray<string>;
+	/** Assigned again after they are declared, or declared by the services: a page's module that reads one runs in one closure with them. */
+	readonly kept: ReadonlySet<string>;
+};
+
+const factoryNamesCache = new Map<string, FactoryNames>();
+
+/** The page closure's names from the analysis of the closure as the engine text builds it (always the real engine, so marked builds match). */
+function factoryNames(pageUrl: boolean, svg: boolean): FactoryNames {
+	const key = `${pageUrl}/${svg}`;
+	const cached = factoryNamesCache.get(key);
+	if (cached) return cached;
+	const closure = analyzeModule(
+		`(function (g, id, origin, owners, classes, navigation) {\n${closureText(NATIVE_SCRIPT_ENGINE, pageUrl, svg)}\n});`,
+		{ path: 'native-script-closure.js', sourceType: 'script' },
+	);
+	const services = analyzeModule(`(function (g) {\n${NATIVE_SCRIPT_ENGINE.services}\n});`, {
+		path: 'native-script-services.js',
+		sourceType: 'script',
+	});
+	const scopeOf = (file: AnalyzedModule) => {
+		const scope = file.scopes.find((s) => s.kind === 'function' && s.parent === file.rootScope);
+		if (!scope) throw new Error('the native script closure has no function scope');
+		return scope;
+	};
+	const passed: string[] = [];
+	const kept = new Set<string>(scopeOf(services).bindings.map((b) => b.name));
+	for (const binding of scopeOf(closure).bindings) {
+		if (binding.name === 'g' || binding.name === 'id') continue;
+		if (binding.references.some((r) => r.isWrite)) kept.add(binding.name);
+		else if (!kept.has(binding.name)) passed.push(binding.name);
+	}
+	const names = { passed, kept };
+	factoryNamesCache.set(key, names);
+	return names;
+}
+
+/** Whether a page's module definitions read a closure name they cannot be handed (assigned again, or the services'). */
+function readsKeptName(definitions: ReadonlyArray<string>, names: FactoryNames): boolean {
+	const file = analyzeModule(`(function (g, id) {\n${definitions.join('\n')}\n});`, {
+		path: 'native-script-page.js',
+		sourceType: 'script',
+	});
+	return file.references.some((reference) => reference.binding === null && names.kept.has(reference.name));
+}
+
+/** A page's script as one closure with the whole engine text, for a page whose modules read a name a shared factory cannot hand them. */
+function wholeScript(
+	engine: NativeScriptEngine,
+	standardSources: ReadonlyArray<string>,
+	pageUrl: boolean,
+	svg: boolean,
+	pageVars: { readonly origin: string; readonly owners: string; readonly classes: string | undefined; readonly navigation: string },
+	definitions: ReadonlyArray<string>,
+	services: ReadonlyArray<NativeScriptService>,
+): NativeScript {
+	const body = [
+		'var modules = [];',
+		`var origin = ${pageVars.origin};`,
+		`var owners = ${pageVars.owners};`,
+		...(pageVars.classes ? [`var classes = ${pageVars.classes};`] : []),
+		`var navigation = ${pageVars.navigation};`,
+		...definitions,
+		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
+		engine.entries,
+	].join('\n');
+	const id = contentId(body);
+	const standardsText = [...standardSources, ...(pageUrl ? [PAGE_URL_SOURCE] : [])].map((code) => `${code}\n`).join('');
+	const source = `(function (g, id) {\n${engine.services}\n${standardsText}g.__markless = g.__markless || {};\n${body}\n})(globalThis, ${JSON.stringify(id)});\n`;
 	return { id, source, services };
 }

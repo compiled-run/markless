@@ -205,11 +205,21 @@
 			"always": {}
 		},
 		"script": {
-			"id": "8a13a227ae970bc5",
-			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.status = 'loading';\n const response = await fetch('http://127.0.0.1:28761/j4/echo?word=native', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'hello' });\n const text = await response.text();\n __s.status = `${response.status} ${text}`;\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (() => {\n __s.ticking = 'yes';\n const id = setInterval(() => {\n  __s.ticks++;\n  if (__s.ticks >= 3) {\n   clearInterval(id);\n   __s.ticking = 'done';\n  }\n }, 1500);\n});\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"8a13a227ae970bc5\");\n",
+			"id": "ad50905237a30036",
+			"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0,\"fn:1\":0}, undefined, null, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.status = 'loading';\n const response = await fetch('http://127.0.0.1:28761/j4/echo?word=native', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'hello' });\n const text = await response.text();\n __s.status = `${response.status} ${text}`;\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (() => {\n __s.ticking = 'yes';\n const id = setInterval(() => {\n  __s.ticks++;\n  if (__s.ticks >= 3) {\n   clearInterval(id);\n   __s.ticking = 'done';\n  }\n }, 1500);\n});\n};\n};\n});\n})(globalThis, \"ad50905237a30036\");\n",
 			"services": [
 				"fetch",
 				"timers"
+			],
+			"shared": [
+				{
+					"id": "aab079aa7f577f2a",
+					"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+				},
+				{
+					"id": "71b02a8b280dbbe3",
+					"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+				}
 			]
 		}
 	},

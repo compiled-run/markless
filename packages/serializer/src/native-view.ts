@@ -262,12 +262,21 @@ export const NATIVE_SCRIPT_MEDIA_DEFAULTS: NativeScriptMedia = {
 	'prefers-color-scheme': NATIVE_SCRIPT_MEDIA_FEATURES['prefers-color-scheme'][0],
 };
 
+/** A part of the engine's text that every page using it shares, named by the build: a host evaluates it once per engine. */
+export type NativeScriptPart = {
+	/** Content hash of `source`. */
+	readonly id: string;
+	readonly source: string;
+};
+
 /** The JavaScript a payload's `script` ops and script computeds run, in the platform's engine, started on first use. */
 export type NativeScript = {
 	/** Content hash of `source`: the engine keeps each payload's script under it (`globalThis.__markless[id]`). */
 	readonly id: string;
 	readonly source: string;
 	readonly services: ReadonlyArray<NativeScriptService>;
+	/** The shared parts `source` runs on, in order: each is evaluated before `source`, once per engine whatever page needs it. */
+	readonly shared?: ReadonlyArray<NativeScriptPart>;
 };
 
 /** Every cell an expression reads. */
