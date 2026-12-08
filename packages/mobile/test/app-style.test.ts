@@ -223,6 +223,18 @@ test("the pages' system faces are listed once each by id, and one id rebuilt two
 	).toThrow('system face system:system-ui:700 is rebuilt two ways');
 });
 
+test("each route lists the faces its page and sheets name, once each, and a page naming none lists nothing", () => {
+	const ui = { id: 'system:system-ui:400', android: { file: 'Roboto-Regular.ttf', index: 0, axes: {}, sha256: 'a' } };
+	const sheet = { ...page('Sheet', 255), fonts: [{ id: 'sha256:bb', file: 'vendor/fonts/b.ttf' }] };
+	const style = nativeAppStyle([
+		{ pattern: '/', exported: { ...page('Home', 255), systemFonts: [ui] }, sheets: [{ node: 's1', snapPoint: 1, exported: sheet }] },
+		{ pattern: '/about', exported: { ...page('About', 255), fonts: [] } },
+	]);
+	const [home, about] = style.targets['ios']!.routes;
+	expect(home!.faces).toEqual(['sha256:aa', 'sha256:bb', 'system:system-ui:400']);
+	expect(about).not.toHaveProperty('faces');
+});
+
 test("a page's slots ride on its route, and a page without them has none", () => {
 	const slots = [{ id: 'slot:h0#0', initial: 25 }];
 	const style = nativeAppStyle([

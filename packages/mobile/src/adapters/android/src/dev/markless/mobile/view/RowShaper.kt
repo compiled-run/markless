@@ -16,72 +16,126 @@ import java.nio.ByteBuffer
  * default instance, as Dragon's build shapes it. A face that is neither is refused by name.
  */
 class RowShaper(private val faces: Map<String, SystemFace>, private val authored: (String) -> ByteArray? = { null }) {
-	private val hb: Class<*> = Class.forName("dev.dragon.text.DragonHB")
-	private fun method(name: String): Method = hb.methods.first { it.name == name }
-	private val faceCreate = method("faceCreate")
-	private val fontCreate = method("fontCreate")
-	private val shaperCreate = method("shaperCreate")
-	private val shapeCall = method("shape")
-	private val shaper: Long
-	private val hbFaces = HashMap<String, Long>()
-	private val fonts = HashMap<String, Long>()
+	private val shaper: Long = call(HarfBuzz.shaperCreate) as Long
 	/** Why the last call was refused, kept because the translated harness reports any error only as ["threw"]. */
 	var refused: String? = null
 		private set
 	/** Whether a call asked for a face the export gives no system font for, as a web font's. */
 	var unshapedFace = false
 
-	init {
-		System.loadLibrary("dragon_hb")
-		shaper = call(shaperCreate) as Long
-	}
-
-	private fun call(m: Method, vararg args: Any?): Any? = try {
-		m.invoke(null, *args)
-	} catch (e: InvocationTargetException) {
-		throw e.cause ?: e
-	}
-
 	private fun refuse(why: String): Nothing {
 		refused = why
 		throw IllegalStateException(why)
 	}
 
-	private fun fontAt(id: String, size: Double): Long = fonts.getOrPut("$id@$size") {
-		val face = faces[id] ?: return@getOrPut authorFontAt(id, size)
-		val bytes = File("/system/fonts", face.file).readBytes()
-		val handle = hbFaces.getOrPut("${face.file}#${face.index}") {
-			(call(faceCreate, bytes, face.index) as Long).also { if (it == 0L) refuse("HarfBuzz cannot read /system/fonts/${face.file}") }
+	private fun fontAt(id: String, size: Double): Long = synchronized(Opened) {
+		Opened.fonts.getOrPut("$id@$size") {
+			val face = when (val opened = openFace(id, faces, authored)) {
+				is Opening.Face -> opened
+				Opening.NoFile -> { unshapedFace = true; refuse("a row's text in $id, which this host does not shape on the phone yet") }
+				is Opening.Refused -> refuse(opened.why)
+			}
+			val system = faces[id] ?: return@getOrPut (call(HarfBuzz.fontCreate, face.handle, size.toFloat(), size.toFloat(), 400f, 100f, 0f, false, null, null) as Long)
+				.also { if (it == 0L) refuse("HarfBuzz cannot make $id at $size px") }
+			val instance = androidInstance(system.axes, face.axes)
+			val rest = instance.filterKeys { it != "wght" && it != "wdth" && it != "slnt" }
+			val tags = rest.keys.map { tag(it) }.toIntArray()
+			val values = rest.values.map { it.toFloat() }.toFloatArray()
+			(call(
+				HarfBuzz.fontCreate, face.handle, size.toFloat(), size.toFloat(), (instance["wght"] ?: 400.0).toFloat(), (instance["wdth"] ?: 100.0).toFloat(),
+				(-(instance["slnt"] ?: 0.0)).toFloat(), false, if (tags.isEmpty()) null else tags, if (values.isEmpty()) null else values,
+			) as Long).also { if (it == 0L) refuse("HarfBuzz cannot make $id at $size px") }
 		}
-		val instance = androidInstance(face.axes, fvarAxes(bytes, face.index))
-		val rest = instance.filterKeys { it != "wght" && it != "wdth" && it != "slnt" }
-		val tags = rest.keys.map { tag(it) }.toIntArray()
-		val values = rest.values.map { it.toFloat() }.toFloatArray()
-		(call(
-			fontCreate, handle, size.toFloat(), size.toFloat(), (instance["wght"] ?: 400.0).toFloat(), (instance["wdth"] ?: 100.0).toFloat(),
-			(-(instance["slnt"] ?: 0.0)).toFloat(), false, if (tags.isEmpty()) null else tags, if (values.isEmpty()) null else values,
-		) as Long).also { if (it == 0L) refuse("HarfBuzz cannot make $id at $size px") }
-	}
-
-	private fun authorFontAt(id: String, size: Double): Long {
-		val bytes = authored(id) ?: run { unshapedFace = true; refuse("a row's text in $id, which this host does not shape on the phone yet") }
-		if (fvarAxes(bytes, 0).isNotEmpty()) refuse("a row's text in the variable author face $id, whose instance this host does not pick yet")
-		val handle = hbFaces.getOrPut(id) {
-			(call(faceCreate, bytes, 0) as Long).also { if (it == 0L) refuse("HarfBuzz cannot read the author face $id") }
-		}
-		return (call(fontCreate, handle, size.toFloat(), size.toFloat(), 400f, 100f, 0f, false, null, null) as Long)
-			.also { if (it == 0L) refuse("HarfBuzz cannot make $id at $size px") }
 	}
 
 	/** Dragon's GlyphShaper call: glyph records (7 numbers per glyph) for text[start, end) in `face` at `size` device px. */
 	fun shape(face: String, size: Double, text: String, start: Int, end: Int, script: String, rtl: Boolean, language: String, features: List<Double>): List<Double> {
-		val glyphs = call(shapeCall, shaper, fontAt(face, size), text, start, end - start, tag(script), rtl, language, if (features.isEmpty()) null else features.map { it.toInt() }.toIntArray()) as IntArray?
+		val glyphs = call(HarfBuzz.shapeCall, shaper, fontAt(face, size), text, start, end - start, tag(script), rtl, language, if (features.isEmpty()) null else features.map { it.toInt() }.toIntArray()) as IntArray?
 			?: refuse("HarfBuzz ran out of memory shaping a row's text")
 		return glyphs.map { it.toDouble() }
 	}
 
+	/** Dragon's shim, loaded once for the process. */
+	private object HarfBuzz {
+		private val hb: Class<*> = Class.forName("dev.dragon.text.DragonHB").also { System.loadLibrary("dragon_hb") }
+		private fun method(name: String): Method = hb.methods.first { it.name == name }
+		val faceCreate = method("faceCreate")
+		val fontCreate = method("fontCreate")
+		val shaperCreate = method("shaperCreate")
+		val shapeCall = method("shape")
+		val fontDestroy = method("fontDestroy")
+		val shaperDestroy = method("shaperDestroy")
+	}
+
+	/** What opening a face for shaping gave: HarfBuzz's face and its variation axes, no file to open, or a refusal by name. */
+	private sealed interface Opening {
+		class Face(val handle: Long, val axes: List<DoubleArray>) : Opening
+		data object NoFile : Opening
+		class Refused(val why: String) : Opening
+	}
+
+	/** The faces and fonts opened for shaping, kept for the process and shared by every page's shaper; read and written under its lock. */
+	private object Opened {
+		/** By `/system/fonts` file and face index, or by an author face's id (its file's sha256). */
+		val faces = HashMap<String, Opening.Face>()
+		/** By face id and size. */
+		val fonts = HashMap<String, Long>()
+	}
+
 	companion object {
 		fun tag(s: String): Int = (s[0].code shl 24) or (s[1].code shl 16) or (s[2].code shl 8) or s[3].code
+
+		/** The key face [id] is kept by in [Opened]: its `/system/fonts` file and face index, or an author face's own id. */
+		private fun keyOf(id: String, faces: Map<String, SystemFace>): String = faces[id]?.let { "${it.file}#${it.index}" } ?: id
+
+		/** Face [id] opened once for the process: a system face from `/system/fonts`, else an author face from [authored]'s bytes. */
+		private fun openFace(id: String, faces: Map<String, SystemFace>, authored: (String) -> ByteArray?): Opening = synchronized(Opened) {
+			val system = faces[id]
+			val key = keyOf(id, faces)
+			Opened.faces[key]?.let { return it }
+			val bytes = if (system == null) authored(id) ?: return Opening.NoFile else File("/system/fonts", system.file).readBytes()
+			val axes = fvarAxes(bytes, system?.index ?: 0)
+			if (system == null && axes.isNotEmpty()) return Opening.Refused("a row's text in the variable author face $id, whose instance this host does not pick yet")
+			val handle = call(HarfBuzz.faceCreate, bytes, system?.index ?: 0) as Long
+			if (handle == 0L) return Opening.Refused(if (system == null) "HarfBuzz cannot read the author face $id" else "HarfBuzz cannot read /system/fonts/${system.file}")
+			Opening.Face(handle, axes).also { Opened.faces[key] = it }
+		}
+
+		/**
+		 * Opens the faces a page names ([ids], the build's list) off the main thread and shapes a few letters in each, so the page's
+		 * first row text does not pay HarfBuzz's first face, font and shape. A face that cannot be opened is left for the shaper to refuse.
+		 */
+		fun openAhead(ids: List<String>, faces: Map<String, SystemFace>, authored: (String) -> ByteArray?) {
+			if (ids.isEmpty()) return
+			opener.execute {
+				for (id in ids) try {
+					if (synchronized(Opened) { keyOf(id, faces) in Opened.faces }) continue
+					val face = openFace(id, faces, authored) as? Opening.Face ?: continue
+					val font = call(HarfBuzz.fontCreate, face.handle, 16f, 16f, 400f, 100f, 0f, false, null, null) as Long
+					if (font == 0L) continue
+					val shaper = call(HarfBuzz.shaperCreate) as Long
+					if (shaper != 0L) {
+						call(HarfBuzz.shapeCall, shaper, font, "Aa 09", 0, 5, tag("Latn"), false, "en", null)
+						call(HarfBuzz.shaperDestroy, shaper)
+					}
+					call(HarfBuzz.fontDestroy, font)
+				} catch (_: Exception) {
+				} catch (_: LinkageError) {
+					// A host built without Dragon's shim has no HarfBuzz to open faces with; its rows are never shaped.
+					return@execute
+				}
+			}
+		}
+
+		private val opener = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+			Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "markless-faces").apply { isDaemon = true }
+		}
+
+		private fun call(m: Method, vararg args: Any?): Any? = try {
+			m.invoke(null, *args)
+		} catch (e: InvocationTargetException) {
+			throw e.cause ?: e
+		}
 
 		private fun tagOf(n: Int): String = String(charArrayOf(((n ushr 24) and 255).toChar(), ((n ushr 16) and 255).toChar(), ((n ushr 8) and 255).toChar(), (n and 255).toChar()))
 
