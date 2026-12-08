@@ -45,6 +45,10 @@ pnpm --filter @markless/mobile phones affected [--base <rev>]             # whic
    fails that chunk's remaining rungs by name ("the simulator is stuck"), and the runner restarts the simulator.
    A simulator booted longer than a day (its `launchd_sim` age) is restarted before its next chunk too, and the runner
    logs it: after about three days up, each synthesized tap took twice as long or more and double taps failed.
+   Before each iOS chunk the runner also quits Xcode's DeviceHub if it runs, logs that, and restarts the simulator. While
+   DeviceHub runs it attaches the Mac's keyboard to every booted simulator as a hardware keyboard, so the on-screen
+   keyboard stays down after typing and a swipe that follows does not scroll. macOS reopens DeviceHub at login if it was
+   open before a restart.
 7. A rung whose flow never reached the phone (Maestro exited without recording one command, as with "Device emulator-5570
    was requested, but it is not connected") runs once more. If the phone also stops answering, the runner restarts it
    and runs every failed rung of that chunk once more. The result lists those rungs under "ran again because its phone was
