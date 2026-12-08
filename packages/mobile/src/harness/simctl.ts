@@ -23,7 +23,8 @@ export async function simctl(
 	}
 }
 
-/** The on-screen keyboard shows though DeviceHub attaches a hardware keyboard: off for its later connections, not minimised for one made. */
+/** Keeps the on-screen keyboard from minimising, and stops DeviceHub from attaching the Mac's keyboard to simulators it connects
+ * to later. A DeviceHub already running keeps the connection it holds, so the runner quits it (`quitDeviceHub`). */
 export async function showOnScreenKeyboard(udid: string): Promise<void> {
 	await exec('defaults', [
 		'write',
@@ -42,6 +43,54 @@ export async function showOnScreenKeyboard(udid: string): Promise<void> {
 		'-bool',
 		'false',
 	]);
+}
+
+/** Xcode's DeviceHub. While it runs it attaches the Mac's keyboard to every booted simulator as a hardware keyboard: iOS then
+ * keeps the on-screen keyboard down after typing and raises it only when the next swipe touches the screen, and that swipe
+ * does not scroll (notes, y2, y6 and s61 failed on mini-2 for days after macOS reopened DeviceHub at login, 2026-12-08). */
+export const DEVICE_HUB_BUNDLE = 'com.apple.dt.Devices';
+const DEVICE_HUB_EXECUTABLE = '/DeviceHub.app/Contents/MacOS/DeviceHub';
+
+/** The pids of Xcode's DeviceHub in `ps -ax -o pid=,comm=` (each process's executable path, which may hold spaces). */
+export function deviceHubPids(ps: string): number[] {
+	return ps.split('\n').flatMap((line) => {
+		const trimmed = line.trim();
+		const gap = trimmed.search(/\s/);
+		if (gap < 0) return [];
+		return trimmed.slice(gap).trim().endsWith(DEVICE_HUB_EXECUTABLE)
+			? [Number(trimmed.slice(0, gap))]
+			: [];
+	});
+}
+
+const running = (pid: number): boolean => {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+/** Quits each running DeviceHub and waits until those processes have exited; the pids it quit. It ignores SIGTERM, so it is
+ * asked to quit as an app, by its bundle id. */
+export async function quitDeviceHub(timeoutMs = 10_000): Promise<number[]> {
+	const ps = await exec('ps', ['-ax', '-o', 'pid=,comm='], { allowFailure: true });
+	const pids = ps.code === 0 ? deviceHubPids(ps.stdout) : [];
+	if (pids.length === 0) return [];
+	await exec('osascript', ['-e', `tell application id "${DEVICE_HUB_BUNDLE}" to quit`], {
+		allowFailure: true,
+		timeoutMs,
+	}).catch(() => undefined);
+	const deadline = Date.now() + timeoutMs;
+	while (pids.some(running) && Date.now() < deadline)
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	const left = pids.filter(running);
+	if (left.length > 0)
+		throw new Error(
+			`Xcode's DeviceHub (pid ${left.join(', ')}) did not quit in ${timeoutMs / 1000} s; quit it by hand`,
+		);
+	return pids;
 }
 
 /** Whether the simulator reads Booted and answers a read of its appearance in time: a stuck one reads Booted and never answers. */
