@@ -472,17 +472,19 @@ export function runFragmentNavigation(
 			target && target.nodeType === 1 ? (target as Element) : target?.parentElement;
 		return element?.closest('a[href]');
 	};
-	// The destination's landing plan plus the swap module: what the page needs once it is in.
+	// The destination's landing plan and the swap module; intent adds the swap's lazy modules leaving this page needs, a guess never.
 	const preloadCode = (url: URL, low: boolean) => {
 		const present = new Set(
 			[...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
 				(link) => link.href,
 			),
 		);
+		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
 		for (const item of [
 			config.entry,
 			...config.entryImports,
 			...(state.routes[url.pathname] ?? []),
+			...(leaving ? (JSON.parse(leaving.textContent!) as string[]) : []),
 		]) {
 			const entry = typeof item === 'string' ? { href: item } : item;
 			const href = new URL(entry.href, d.baseURI).href;

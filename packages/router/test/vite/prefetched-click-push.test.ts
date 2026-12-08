@@ -104,7 +104,23 @@ async function fetchedAhead(page: Page): Promise<void> {
 	);
 }
 
-async function clickThenBack({ page, errors, held, hold, release }: Session): Promise<void> {
+// The swap modules leaving /a needs, as the page lists them, and those the page has asked for so far.
+async function swapModules(page: Page): Promise<{ listed: string[]; requested: string[] }> {
+	return page.evaluate(() => {
+		const listed = JSON.parse(
+			document.querySelector('script[data-markless-swap-modules]')!.textContent!,
+		) as string[];
+		const requested = performance
+			.getEntriesByType('resource')
+			.map((entry) => new URL(entry.name).pathname);
+		return { listed, requested: listed.filter((path) => requested.includes(path)) };
+	});
+}
+
+async function clickThenBack(
+	{ page, errors, held, hold, release }: Session,
+	codeAtClick: readonly string[] = [],
+): Promise<void> {
 	hold();
 	await page.locator('[data-to-b]').click();
 	await page.evaluate(() => new Promise((done) => setTimeout(done, 60)));
@@ -114,8 +130,10 @@ async function clickThenBack({ page, errors, held, hold, release }: Session): Pr
 	await page.waitForTimeout(300);
 	await release();
 	await page.waitForTimeout(300);
-	// /b, once shown, may guess its own links; the click itself fetched neither code nor /b again.
-	expect(heldAtClick.filter((path) => !path.startsWith(`${FRAGMENT_PATH_PREFIX}/`))).toEqual([]);
+	// /b, once shown, may guess its own links; the click itself fetched no other code and not /b again.
+	expect(
+		heldAtClick.filter((path) => !path.startsWith(`${FRAGMENT_PATH_PREFIX}/`)).toSorted(),
+	).toEqual([...codeAtClick].toSorted());
 	expect(heldAtClick).not.toContain(`${FRAGMENT_PATH_PREFIX}/b`);
 	expect(page.url()).toBe(`${origin}/a`);
 	expect(await page.locator('[data-page]').getAttribute('data-page')).toBe('a');
@@ -132,15 +150,24 @@ describe('a click on a link whose page was fetched ahead (chromium)', () => {
 		await page.close();
 	});
 
-	test('fetched at idle: the click fetches no code, and Back just after it stays on the site', async () => {
+	test('fetched at idle: a page left alone downloads no swap module; Back just after the click stays on the site', async () => {
 		const session = await openA();
 		await fetchedAhead(session.page);
-		await clickThenBack(session);
+		const { listed, requested } = await swapModules(session.page);
+		expect(requested).toEqual([]);
+		// The click fetches only the swap modules, and the address it wrote lets Back return to /a meanwhile.
+		await clickThenBack(session, listed);
 	});
 
-	test('fetched on hover: the click fetches no code, and Back just after it stays on the site', async () => {
+	test('fetched on hover: the hover brings the swap modules, so the click fetches no code, and Back stays on the site', async () => {
 		const session = await openA();
 		await session.page.locator('[data-to-b]').hover();
+		await expect
+			.poll(async () => {
+				const { listed, requested } = await swapModules(session.page);
+				return requested.length === listed.length;
+			})
+			.toBe(true);
 		await fetchedAhead(session.page);
 		await clickThenBack(session);
 	});

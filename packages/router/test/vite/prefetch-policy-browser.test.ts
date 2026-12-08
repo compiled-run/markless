@@ -72,6 +72,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 	return {
 		entry: '/entry.js',
 		entryImports: [],
+		swapModulesAttribute: 'data-swap-modules',
 		linkAttribute: LINK,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,
 		replaceAttribute: 'data-replace',

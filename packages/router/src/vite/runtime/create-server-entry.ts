@@ -740,18 +740,17 @@ function routedPageArtifact(
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
 			// '#/' deep-link hash is actually present. No eager imports, no modes.
-			const leaving = fragment && swapModules ? swapModulesLeaving(output, swapModules) : [];
 			const linkBridge = navigationEntryPath
 				? renderLinkBridgeScript(
 						navigationEntryPath,
-						withSwapModules(await intentPreloads?.(output.html), leaving),
+						await intentPreloads?.(output.html),
 						documentLoads,
 						fragment,
 						output.html.includes('href="#/'),
 						linkBridgePaths,
 					)
 				: '';
-			const press = swapModules ? swapModulesAtPress(leaving, swapModules) : '';
+			const press = fragment && swapModules ? swapModulesAtPress(output, swapModules) : '';
 			const stateWithProps = withPagePropsCell(output.state, pageProps);
 			return routeScript || linkBridge || press || stateWithProps !== output.state
 				? {
@@ -766,39 +765,17 @@ function routedPageArtifact(
 
 type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
 
-// The swap's lazy modules a navigation away from this page imports: only a render that keeps state across a navigation needs any.
-function swapModulesLeaving(output: RenderOutput, swap: SwapModulesAtPress): string[] {
+// Only a page whose render keeps state across a navigation names the swap's lazy modules and the relay that fetches them at a press.
+function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): string {
 	const [shared, kept] = swap.modules;
-	return [
-		...new Set([
-			...(hasLiveSharedDefinitions(
-				output.state as Parameters<typeof hasLiveSharedDefinitions>[0],
-			)
-				? shared
-				: []),
-			...((output as { readonly keptState?: true }).keptState ? kept : []),
-		]),
-	];
-}
-
-// Every fetch of a destination ahead of its click brings what the click needs, so the click fetches no code.
-function withSwapModules(
-	destinations: Record<string, readonly FragmentPreload[]> | undefined,
-	leaving: readonly string[],
-): Record<string, readonly FragmentPreload[]> | undefined {
-	if (!destinations || leaving.length === 0) return destinations;
-	const joined: Record<string, readonly FragmentPreload[]> = Object.create(null);
-	for (const [pathname, preloads] of Object.entries(destinations)) {
-		const listed = new Set(preloads.map((item) => (typeof item === 'string' ? item : item.href)));
-		joined[pathname] = [...preloads, ...leaving.filter((href) => !listed.has(href))];
-	}
-	return joined;
-}
-
-// The relay fetches the same modules at a press on a link the page's route table does not list.
-function swapModulesAtPress(files: readonly string[], swap: SwapModulesAtPress): string {
-	if (files.length === 0) return '';
-	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson(files)}</script><script>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
+	const files = new Set([
+		...(hasLiveSharedDefinitions(output.state as Parameters<typeof hasLiveSharedDefinitions>[0])
+			? shared
+			: []),
+		...((output as { readonly keptState?: true }).keptState ? kept : []),
+	]);
+	if (files.size === 0) return '';
+	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson([...files])}</script><script>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
 }
 
 // Symbol modules and props+state computeds re-running on a resumed page read
@@ -1429,6 +1406,7 @@ function fragmentConfig(
 	return {
 		entry: fragment.entry,
 		entryImports: fragment.entryImports,
+		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,
 		replaceAttribute: REPLACE_ATTRIBUTE,
