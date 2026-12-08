@@ -124,6 +124,14 @@ async function clickThenBack({ page, errors, held, hold, release }: Session): Pr
 }
 
 describe('a click on a link whose page was fetched ahead (chromium)', () => {
+	test('leaving /a needs both of the swap lazy modules, shared-swap and kept-swap', async () => {
+		const page = await browser.newPage();
+		await page.goto(`${origin}/a`);
+		const record = await page.locator('script[data-markless-swap-modules]').textContent();
+		expect(JSON.parse(record!)).toHaveLength(2);
+		await page.close();
+	});
+
 	test('fetched at idle: the click fetches no code, and Back just after it stays on the site', async () => {
 		const session = await openA();
 		await fetchedAhead(session.page);
