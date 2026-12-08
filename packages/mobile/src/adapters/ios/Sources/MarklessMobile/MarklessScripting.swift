@@ -63,10 +63,13 @@ public final class MarklessScripting {
 		nextAnswer += 1
 		answers[token] = answer
 		let session = self.session
-		sending[token] = Task { @MainActor in
+		// Detached, so the request goes out now rather than when the main thread is next free, which on a screen's open is after its first frame.
+		sending[token] = Task.detached {
 			let response = await Self.send(request, session)
-			MarklessScripting.shared.sending[token] = nil
-			MarklessScripting.shared.answers.removeValue(forKey: token)?(response)
+			await MainActor.run {
+				MarklessScripting.shared.sending[token] = nil
+				MarklessScripting.shared.answers.removeValue(forKey: token)?(response)
+			}
 		}
 		return token
 	}
