@@ -136,6 +136,52 @@ const stateName = (name: string): AnyNode =>
 		optional: false,
 	}) as unknown as AnyNode;
 
+/** Where a module sits under `node_modules`: dependency code, which the app's author did not write and cannot change. */
+export function dependencyPath(filename: string): string | undefined {
+	const path = `/${filename}`;
+	const at = path.lastIndexOf('/node_modules/');
+	return at === -1 ? undefined : path.slice(at + '/node_modules/'.length);
+}
+
+/**
+ * What a script reads in place of a global the phone lacks, read in dependency code: a call that throws a ReferenceError
+ * naming the global and the line that reads it, so a phone that reaches the line says which and where.
+ */
+function lackingGlobal(name: string, site: string): AnyNode {
+	const message = `${name} is not available in a phone's script engine; ${site} reads it, dependency code the build kept with a warning`;
+	return {
+		type: 'CallExpression',
+		callee: {
+			type: 'FunctionExpression',
+			id: null,
+			params: [],
+			async: false,
+			generator: false,
+			body: {
+				type: 'BlockStatement',
+				body: [
+					{
+						type: 'ThrowStatement',
+						argument: {
+							type: 'NewExpression',
+							callee: identifier('ReferenceError'),
+							arguments: [{ type: 'Literal', value: message, raw: JSON.stringify(message) }],
+						},
+					},
+				],
+			},
+		},
+		arguments: [],
+		optional: false,
+	} as unknown as AnyNode;
+}
+
+/** A dependency module's reads of globals the phone lacks: which names it lacks, and the module's source for line numbers. */
+export type LackingGlobals = {
+	readonly lacks: (name: string) => boolean;
+	readonly source: string;
+};
+
 /** Whether a script's classes are lowered to functions (a build for Android, whose Hermes runs none) or kept as written (iOS). */
 export type ScriptClasses = 'lower' | 'keep';
 
@@ -768,8 +814,10 @@ export function scriptModuleOf(
 	semantic: ModuleSemantics,
 	filename: string,
 	classes: ScriptClasses = 'lower',
+	lacking?: LackingGlobals,
 ): SemanticScriptModule {
 	const imports = importSlots(semantic);
+	const dependency = lacking && dependencyPath(filename);
 	const rootScope = semantic.rootScope;
 	const droppedBindings = new Set<number>();
 	for (const binding of semantic.bindings) {
@@ -812,7 +860,18 @@ export function scriptModuleOf(
 					if (stop) unsupported.push({ construct: stop, span: spanOf(at as never, filename) });
 					continue;
 				}
-				const global = globalOf(semantic, reference, filename);
+				let global = globalOf(semantic, reference, filename);
+				// A bare read in dependency code of a global the phone lacks reads a stand-in that throws, naming the line.
+				if (
+					dependency &&
+					global.reach === 'read' &&
+					global.property === undefined &&
+					lacking!.lacks(global.name)
+				) {
+					const line = lacking!.source.slice(0, global.span.start).split('\n').length;
+					replaced.set(at, lackingGlobal(global.name, `${dependency}:${line}`));
+					global = { ...global, standIn: true };
+				}
 				globals.push(insideFunction(semantic, at, range) ? { ...global, deferred: true } : global);
 				continue;
 			}
@@ -1136,7 +1195,9 @@ export function scriptFactsOf(
 				unsupported: [],
 			};
 		},
-		module: (): SemanticScriptModule => (module ??= scriptModuleOf(semantic, filename, classes)),
+		/** `lacks`: the globals a phone's engine lacks, which dependency code reads through a stand-in that throws. */
+		module: (lacks?: (name: string) => boolean): SemanticScriptModule =>
+			(module ??= scriptModuleOf(semantic, filename, classes, lacks ? { lacks, source } : undefined)),
 	};
 }
 

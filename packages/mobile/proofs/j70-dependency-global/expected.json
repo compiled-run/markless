@@ -1,0 +1,16 @@
+{
+	"rung": "J70",
+	"name": "a dependency that reads a global the phone lacks only past its own feature test builds with a warning, and its text path runs as on the web",
+	"steps": [
+		{
+			"visible": ["Dependency global", "Sent: none"]
+		},
+		{
+			"do": {
+				"tap": "Send"
+			},
+			"visible": ["Sent: sent hello"],
+			"absent": ["Sent: none"]
+		}
+	]
+}

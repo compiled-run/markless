@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+# Rung J70's dependency fixture, which must sit under node_modules to be read as dependency code.
+!packages/mobile/proofs/node_modules/
 .pnpm-store/
 pnpm-store/
 

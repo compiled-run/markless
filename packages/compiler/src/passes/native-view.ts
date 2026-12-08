@@ -520,6 +520,7 @@ export const NATIVE_MOUSE_ONLY_CODE = 'MARKLESS_NATIVE_MOUSE_ONLY';
 const DROP_ONLY = new Set(['dragenter', 'dragover', 'dragleave', 'drop']);
 export const NATIVE_DROP_ONLY_CODE = 'MARKLESS_NATIVE_DROP_ONLY';
 export const NATIVE_ANDROID_ONLY_CODE = 'MARKLESS_NATIVE_ANDROID_ONLY';
+export const NATIVE_DEPENDENCY_GLOBAL_CODE = 'MARKLESS_NATIVE_DEPENDENCY_GLOBAL';
 
 type Item =
 	| {
@@ -1393,6 +1394,17 @@ const DATA_ONLY_EVENTS = new Set(['change']);
 const SELECT_EVENTS: ReadonlySet<string> = new Set(['input']);
 const RENDER_UNSTEADY = new Set(['Date', 'crypto', 'performance']);
 const GLOBAL_OBJECTS = new Set(NATIVE_SCRIPT_GLOBAL_OBJECTS);
+/**
+ * Whether a phone's script engine lacks this global outright: not the language's, not one the host provides, and not a
+ * page's (those keep their own refusal, which says what the phone does instead).
+ */
+const phoneLacks = (name: string): boolean =>
+	!LANGUAGE_GLOBALS.has(name) &&
+	!GLOBAL_OBJECTS.has(name) &&
+	!Object.hasOwn(NATIVE_SCRIPT_HOST_GLOBALS, name) &&
+	!Object.hasOwn(NATIVE_SCRIPT_PAGE_GLOBALS, name) &&
+	!Object.hasOwn(NATIVE_SCRIPT_PAGE_MEMBERS, name) &&
+	name !== 'FormData';
 
 const isScalar = (value: unknown): value is NativeScalar | null =>
 	value === null ||
@@ -2994,6 +3006,8 @@ export function createNativeViewPayload(
 			features.add(DEVICE_CALLS[call as NativeDeviceCall].feature);
 	}
 
+	/** Dependency reads already warned of: a statement is checked again each time a script that reaches it is built. */
+	const warnedReads = new Set<string>();
 	/** Whether every global a script reads is one a phone's engine has; refuses each other one by name, file and line. */
 	function checkGlobals(
 		globals: ReadonlyArray<SemanticScriptGlobal>,
@@ -3004,6 +3018,25 @@ export function createNativeViewPayload(
 		let ok = true;
 		for (const global of globals) {
 			if (global.reach === 'typeof') continue;
+			// Dependency code the app cannot change: the read throws, naming its line, only if a phone ever reaches it.
+			if (global.standIn) {
+				const read = `${global.span.filename}\0${global.span.start}`;
+				if (warnedReads.has(read)) continue;
+				warnedReads.add(read);
+				diagnostics.push({
+					code: NATIVE_DEPENDENCY_GLOBAL_CODE,
+					severity: 'warning',
+					phase: 'serialization',
+					title: "Dependency code reads a global a phone's script engine lacks",
+					message: `${what} reads \`${global.name}\`, which a phone's script engine does not provide; it is dependency code, so the build keeps it, and a phone that reaches this read throws a ReferenceError naming it`,
+					why: "Libraries often read a web global only behind a feature test or for an input the app never passes. A phone's engine has the language, timers, fetch and console but no other web globals; the same read in the app's own code is refused.",
+					primarySpan: global.span,
+					passId: 'native-view',
+					suggestions: [],
+					docsUrl: `https://markless.dev/errors/${NATIVE_DEPENDENCY_GLOBAL_CODE}`,
+				});
+				continue;
+			}
 			const name =
 				GLOBAL_OBJECTS.has(global.name) && global.property !== undefined
 					? global.property
@@ -3578,7 +3611,7 @@ export function createNativeViewPayload(
 		const included = new Map<ModuleFacts, Included>();
 		const order: Included[] = [];
 		const where = (module: ModuleFacts) => module.graph.filename;
-		const factsOf = (module: ModuleFacts) => scriptFacts(module)?.module();
+		const factsOf = (module: ModuleFacts) => scriptFacts(module)?.module(phoneLacks);
 		const enter = (module: ModuleFacts): Included | undefined => {
 			const known = included.get(module);
 			if (known) return known;

@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 356,
+	total: 357,
 	guided: 66,
 	groups: [
 		{
@@ -2498,6 +2498,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'debug details could not be saved markless_debug_details_dropped a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_NATIVE_DEPENDENCY_GLOBAL',
+					title: "Dependency code reads a global a phone's script engine lacks",
+					chip: 'error',
+					kind: 'compile error or warning',
+					guided: false,
+					words: "dependency code reads a global a phone's script engine lacks markless_native_dependency_global dependency code reads a global a phone's script engine lacks: a markless build error.",
 				},
 				{
 					code: 'MARKLESS_LINKED_RENDER_DATA_PAYLOAD_ACCESS',
