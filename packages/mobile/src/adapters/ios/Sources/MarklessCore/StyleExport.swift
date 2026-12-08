@@ -913,7 +913,7 @@ public struct StyleExport: Sendable {
 				page.append(try raw(f, "interaction"))
 			}
 			return try decodeTarget(
-				try Reader(.object(page), at: reader.path), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes, read: read,
+				try Reader(.object(page), at: reader.path, keptText: reader.keptText), perState: true, fonts: fonts, backend: backend, nodeOf: listed, stateBytes: stateBytes, read: read,
 				pool: pool)
 		}
 		// A system sheet's content is styled by its own exports, one per resting height, on a factored page as on any other.
@@ -964,7 +964,8 @@ public struct StyleExport: Sendable {
 			guard !entries.contains(where: { $0.pattern == pattern }) else { throw listedAt.fail("route \(pattern) is listed twice") }
 			if try listedAt.keys().contains("file") {
 				let file = try listedAt.object(["pattern", "file"])["file"].string()
-				entries.append((pattern, { try Reader(JSONValue.parse(try read(file)), at: file) }))
+				// An interaction level's tables go to Dragon's runtime as text, so the file's own text is kept rather than parsed and rewritten.
+				entries.append((pattern, { try Reader(JSONValue.parse(try read(file), keepingTextOf: "tables", inItemsOf: ["levels", "pool"]), at: file, keptText: true) }))
 			} else {
 				entries.append((pattern, { listedAt }))
 			}
@@ -1186,7 +1187,7 @@ public struct StyleExport: Sendable {
 					} else {
 						planEntries += entries
 					}
-					return StyleInteractionLevel(tables: try l["tables"].value.jsonText, addresses: addresses, rows: rows, entries: entries)
+					return StyleInteractionLevel(tables: try l["tables"].jsonText(), addresses: addresses, rows: rows, entries: entries)
 				}
 				if let offsets, laterStates.count != offsets.count - 1 { throw reader.fail("the states file holds states no level names") }
 				pageScrolls += Array(repeating: nil, count: laterStates.count)
@@ -1483,7 +1484,7 @@ public struct StyleExport: Sendable {
 			guard shown.allSatisfy({ $0.count == tables.count }) else { throw level.fail("a state names no state of a table") }
 			var rows: [String: String] = [:]
 			if l.has("rows") { let r = try l["rows"]; for key in try r.keys() { rows[key] = try r.field(key).string() } }
-			return (try l["tables"].value.jsonText, try l["addresses"].array().map { try $0.string() }, rows, shown)
+			return (try l["tables"].jsonText(), try l["addresses"].array().map { try $0.string() }, rows, shown)
 		}
 		let levelOf = try productInteraction?["levels"].array().map { k -> Int in
 			let p = Int(try k.number())
