@@ -148,8 +148,15 @@ export type FragmentEntryModule = {
 		stops?: number,
 		// When the click asked for it: a page fetched ahead is judged fresh as of then, not once this code arrived.
 		askedAt?: number,
+		written?: FragmentWritten,
 	) => Promise<void>;
 };
+
+// The history entry a click wrote for a page already fetched, and the entry it left; the swap writes none.
+export type FragmentWritten = { readonly id: string; readonly from?: string };
+export type FragmentHistoryState = {
+	readonly __marklessFragment?: { readonly id?: string; readonly x: number; readonly y: number };
+} | null;
 
 type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
 type Session = {
@@ -1184,6 +1191,7 @@ export async function navigate(
 	scroll: FragmentScroll,
 	stops?: number,
 	askedAt?: number,
+	written?: FragmentWritten,
 ): Promise<void> {
 	const state = (d as FragmentHost).__marklessFragmentNav;
 	const w = d.defaultView;
@@ -1192,12 +1200,12 @@ export async function navigate(
 	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', ''];
 	const session = sessionFor(d);
 	const id = ++session.navigation;
-	// The address and history entry change only when the page swaps in, so Back before then goes back from the page still shown.
+	// Unless the click wrote it, the history entry changes only when the page swaps in, so Back before then goes back from the page still shown.
 	const stale = () => id !== session.navigation || (mode !== 'traverse' && stops !== state.stops);
 	if (stale()) return;
 	const fallback = (href: string) => {
 		if (mode === 'traverse') w.location.reload();
-		else if (mode === 'replace') w.location.replace(href);
+		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
 	const started = w.performance.now();
@@ -1340,6 +1348,15 @@ export async function navigate(
 			const saved = session.positions.get(key);
 			if (saved) restore = saved;
 			session.current = key;
+		} else if (written) {
+			session.positions.set(session.current ?? written.from ?? LANDING_ENTRY, {
+				x: read.x,
+				y: read.y,
+			});
+			session.current = written.id;
+			// A redirect or the clicked link's #fragment: the entry the click wrote takes the address the page landed at.
+			if (landed.href !== w.location.href)
+				w.history.replaceState(w.history.state, '', landed.href);
 		} else {
 			const leaving =
 				(w.history.state as { __marklessFragment?: { id?: string } } | null)
