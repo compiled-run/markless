@@ -22,8 +22,16 @@ public enum JSONValue: Equatable, Sendable {
 		}
 	}
 
-	public static func parse(_ data: Data) throws -> JSONValue {
-		var parser = JSONParser(bytes: Array(data))
+	public static func parse(_ data: Data) throws -> JSONValue { try parse(data, keeping: nil) }
+
+	/// Parses `data`, except that an object or array under `key`, in an object that is an item of a list under one of `lists`,
+	/// becomes a `.string` holding its text as the file wrote it. That text is checked as JSON, but no values are built for it.
+	static func parse(_ data: Data, keepingTextOf key: String, inItemsOf lists: Set<String>) throws -> JSONValue {
+		try parse(data, keeping: (key, lists))
+	}
+
+	private static func parse(_ data: Data, keeping: (key: String, lists: Set<String>)?) throws -> JSONValue {
+		var parser = JSONParser(bytes: Array(data), keeping: keeping)
 		parser.skipWhitespace()
 		let value = try parser.value(depth: 0)
 		parser.skipWhitespace()
@@ -72,6 +80,7 @@ public struct JSONSyntaxError: Error, CustomStringConvertible {
 
 private struct JSONParser {
 	let bytes: [UInt8]
+	let keeping: (key: String, lists: Set<String>)?
 	var index = 0
 
 	func failure(_ reason: String) -> JSONSyntaxError { JSONSyntaxError(offset: index, reason: reason) }
@@ -92,12 +101,14 @@ private struct JSONParser {
 		}
 	}
 
-	mutating func value(depth: Int) throws -> JSONValue {
+	/// `key` names the field this value is, `itemOf` the field of the list this value is an item of.
+	mutating func value(depth: Int, key: String? = nil, itemOf: String? = nil) throws -> JSONValue {
 		guard depth < 512 else { throw failure("nesting too deep") }
 		guard index < bytes.count else { throw failure("unexpected end") }
 		switch bytes[index] {
 		case UInt8(ascii: "{"):
 			index += 1
+			let keptKey = keeping.flatMap { kept in itemOf.flatMap { kept.lists.contains($0) ? kept.key : nil } }
 			var fields: [(String, JSONValue)] = []
 			// Most objects have a few keys: a set is made only once one has more.
 			var seen: Set<String>?
@@ -116,7 +127,14 @@ private struct JSONParser {
 				skipWhitespace()
 				try expect(":")
 				skipWhitespace()
-				fields.append((key, try value(depth: depth + 1)))
+				if key == keptKey, index < bytes.count, bytes[index] == UInt8(ascii: "{") || bytes[index] == UInt8(ascii: "[") {
+					let start = index
+					try skip(depth: depth + 1)
+					guard let text = String(validating: bytes[start..<index], as: UTF8.self) else { throw JSONSyntaxError(offset: start, reason: "invalid UTF-8") }
+					fields.append((key, .string(text)))
+				} else {
+					fields.append((key, try value(depth: depth + 1, key: key)))
+				}
 				skipWhitespace()
 				guard index < bytes.count else { throw failure("unexpected end") }
 				if bytes[index] == UInt8(ascii: ",") { index += 1; continue }
@@ -130,7 +148,7 @@ private struct JSONParser {
 			if index < bytes.count, bytes[index] == UInt8(ascii: "]") { index += 1; return .array(items) }
 			while true {
 				skipWhitespace()
-				items.append(try value(depth: depth + 1))
+				items.append(try value(depth: depth + 1, itemOf: key))
 				skipWhitespace()
 				guard index < bytes.count else { throw failure("unexpected end") }
 				if bytes[index] == UInt8(ascii: ",") { index += 1; continue }
@@ -142,6 +160,70 @@ private struct JSONParser {
 		case UInt8(ascii: "f"): try expect("false"); return .bool(false)
 		case UInt8(ascii: "n"): try expect("null"); return .null
 		default: return .number(try number())
+		}
+	}
+
+	/// Checks one value as `value` does, without building it; an object's keys are not checked for duplicates.
+	mutating func skip(depth: Int) throws {
+		guard depth < 512 else { throw failure("nesting too deep") }
+		guard index < bytes.count else { throw failure("unexpected end") }
+		switch bytes[index] {
+		case UInt8(ascii: "{"), UInt8(ascii: "["):
+			let close = bytes[index] == UInt8(ascii: "{") ? UInt8(ascii: "}") : UInt8(ascii: "]")
+			index += 1
+			skipWhitespace()
+			if index < bytes.count, bytes[index] == close { index += 1; return }
+			while true {
+				skipWhitespace()
+				if close == UInt8(ascii: "}") {
+					guard index < bytes.count, bytes[index] == UInt8(ascii: "\"") else { throw failure("expected a key") }
+					try skipString()
+					skipWhitespace()
+					try expect(":")
+					skipWhitespace()
+				}
+				try skip(depth: depth + 1)
+				skipWhitespace()
+				guard index < bytes.count else { throw failure("unexpected end") }
+				if bytes[index] == UInt8(ascii: ",") { index += 1; continue }
+				if bytes[index] == close { index += 1; return }
+				throw failure(close == UInt8(ascii: "}") ? "expected , or }" : "expected , or ]")
+			}
+		case UInt8(ascii: "\""): try skipString()
+		case UInt8(ascii: "t"): try expect("true")
+		case UInt8(ascii: "f"): try expect("false")
+		case UInt8(ascii: "n"): try expect("null")
+		default: _ = try number()
+		}
+	}
+
+	/// Checks a string's escapes and control characters as `string` does; its UTF-8 is checked with the whole kept text.
+	mutating func skipString() throws {
+		index += 1
+		while true {
+			guard index < bytes.count else { throw failure("unterminated string") }
+			let byte = bytes[index]
+			if byte == UInt8(ascii: "\"") { index += 1; return }
+			if byte < 0x20 { throw failure("control character in string") }
+			index += 1
+			guard byte == UInt8(ascii: "\\") else { continue }
+			guard index < bytes.count else { throw failure("unterminated escape") }
+			let escape = bytes[index]
+			index += 1
+			switch escape {
+			case UInt8(ascii: "\""), UInt8(ascii: "\\"), UInt8(ascii: "/"), UInt8(ascii: "b"), UInt8(ascii: "f"), UInt8(ascii: "n"), UInt8(ascii: "r"), UInt8(ascii: "t"): break
+			case UInt8(ascii: "u"):
+				let code = try hex4()
+				if (0xD800...0xDBFF).contains(code) {
+					guard index + 1 < bytes.count, bytes[index] == UInt8(ascii: "\\"), bytes[index + 1] == UInt8(ascii: "u")
+					else { throw failure("lone surrogate") }
+					index += 2
+					guard (0xDC00...0xDFFF).contains(try hex4()) else { throw failure("lone surrogate") }
+				} else if (0xDC00...0xDFFF).contains(code) {
+					throw failure("lone surrogate")
+				}
+			default: throw failure("bad escape")
+			}
 		}
 	}
 

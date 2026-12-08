@@ -1723,19 +1723,29 @@ final class ReaderPlace: Sendable {
 /// The path is written out only when read (a failure), not for each of the values a large export holds.
 struct Reader {
 	let value: JSONValue
+	/// The value was parsed keeping some of its text as the file wrote it (`JSONValue.parse(_:keepingTextOf:inItemsOf:)`).
+	let keptText: Bool
 	private let parent: ReaderPlace?
 	private let step: ReaderPlace.Step
 
-	init(_ value: JSONValue, at path: String) throws {
+	init(_ value: JSONValue, at path: String, keptText: Bool = false) throws {
 		self.value = value
+		self.keptText = keptText
 		parent = nil
 		step = .root(path)
 	}
 
-	private init(_ value: JSONValue, parent: ReaderPlace, step: ReaderPlace.Step) {
+	private init(_ value: JSONValue, keptText: Bool, parent: ReaderPlace, step: ReaderPlace.Step) {
 		self.value = value
+		self.keptText = keptText
 		self.parent = parent
 		self.step = step
+	}
+
+	/// The value's JSON text: the file's own text where the parse kept it, else as JavaScript's `JSON.stringify` writes it.
+	func jsonText() -> String {
+		if keptText, case let .string(text) = value { return text }
+		return value.jsonText
 	}
 
 	var path: String { ReaderPlace.text(parent, step) }
@@ -1750,7 +1760,7 @@ struct Reader {
 	func field(_ key: String) throws -> Reader {
 		guard case let .object(fields) = value else { throw fail("expected an object") }
 		guard let found = fields.first(where: { $0.0 == key }) else { throw fail("missing \"\(key)\"") }
-		return Reader(found.1, parent: ReaderPlace(parent, step), step: .key(key))
+		return Reader(found.1, keptText: keptText, parent: ReaderPlace(parent, step), step: .key(key))
 	}
 
 	/// Reads an object whose keys are exactly `expected`: a missing or unknown key is an error.
@@ -1806,7 +1816,7 @@ struct Reader {
 	func array() throws -> [Reader] {
 		guard case let .array(items) = value else { throw fail("expected an array") }
 		let place = ReaderPlace(parent, step)
-		return items.enumerated().map { Reader($1, parent: place, step: .index($0)) }
+		return items.enumerated().map { Reader($1, keptText: keptText, parent: place, step: .index($0)) }
 	}
 }
 

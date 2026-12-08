@@ -80,6 +80,18 @@ private func split() throws -> (index: Data, files: [String: Data]) {
 	let plan = { (style: StyleExport) in try NSDictionary(dictionary: try object(Data(try #require(style.plan).utf8))) }
 	#expect(try plan(opened).isEqual(try plan(expected)))
 	#expect(try app.route("/missing") == nil)
+	// Each interaction level's tables are the route file's own text, the same JSON as the whole export's.
+	let tables = { (style: StyleExport) in try style.interaction.map { try JSONSerialization.jsonObject(with: Data($0.tables.utf8)) as! NSObject } }
+	var levels = 0
+	for (k, pattern) in app.patterns.enumerated() {
+		let route = try #require(try app.route(pattern))
+		let (a, b) = (try tables(route), try tables(try #require(whole[pattern])))
+		#expect(a == b, "\(pattern)")
+		let file = String(decoding: try #require(files["markless/styles/\(k).json"]), as: UTF8.self)
+		#expect(route.interaction.allSatisfy { file.contains($0.tables) }, "\(pattern)")
+		levels += a.count
+	}
+	#expect(levels > 0)
 }
 
 /// The fixture as the build ships a route whose interaction states sit in their own file, back to back at their offsets.
