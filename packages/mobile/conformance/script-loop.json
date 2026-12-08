@@ -211,9 +211,19 @@
 			"always": {}
 		},
 		"script": {
-			"id": "8d786a22937e8efa",
-			"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = null;\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction slug(title) {\n let out = '';\n let dash = false;\n for (const char of title.toLowerCase()) {\n  const kept = (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9');\n  if (kept) {\n   out += char;\n   dash = false;\n  } else if (!dash && out.length > 0) {\n   out += '-';\n   dash = true;\n  }\n }\n return dash ? out.slice(0, -1) : out;\n}\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => {\n __s.made = slug(__s.title);\n let count = 0;\n for (const part of __s.title.split(' ')) if (part.length > 0) count++;\n __s.words = count;\n});\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"8d786a22937e8efa\");\n",
-			"services": []
+			"id": "446fd679866cc125",
+			"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0}, undefined, null, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\nfunction slug(title) {\n let out = '';\n let dash = false;\n for (const char of title.toLowerCase()) {\n  const kept = (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9');\n  if (kept) {\n   out += char;\n   dash = false;\n  } else if (!dash && out.length > 0) {\n   out += '-';\n   dash = true;\n  }\n }\n return dash ? out.slice(0, -1) : out;\n}\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => {\n __s.made = slug(__s.title);\n let count = 0;\n for (const part of __s.title.split(' ')) if (part.length > 0) count++;\n __s.words = count;\n});\n};\n};\n});\n})(globalThis, \"446fd679866cc125\");\n",
+			"services": [],
+			"shared": [
+				{
+					"id": "aab079aa7f577f2a",
+					"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+				},
+				{
+					"id": "71b02a8b280dbbe3",
+					"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+				}
+			]
 		}
 	},
 	"initial": [

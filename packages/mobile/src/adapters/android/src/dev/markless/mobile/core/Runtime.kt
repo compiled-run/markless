@@ -230,6 +230,9 @@ data class ElementBox(val x: Double, val y: Double, val width: Double, val heigh
 
 /** `JSON.stringify` of a value: non-finite numbers are `null`. */
 /** What a touch adds to a script pointer handler's event, in the order the reference writes them. */
+/** The shared script parts each engine holds, by id. */
+private val sharedLoaded = java.util.WeakHashMap<ScriptEngine, MutableSet<String>>()
+
 private val TOUCH_FIELDS = listOf("button", "buttons", "clientX", "clientY", "pointerId", "pointerType", "isPrimary", "timeStamp", "shiftKey", "ctrlKey", "altKey", "metaKey", "isTrusted", "detail", "key")
 
 fun jsonValue(v: JsValue): String = when (v) {
@@ -624,6 +627,12 @@ class Runtime(
 		val host = scriptHost ?: throw MarklessRuntimeError("a script op with no script engine to run it")
 		val started = host.start()
 		engineStarts++
+		val held = synchronized(sharedLoaded) { sharedLoaded.getOrPut(started) { HashSet() } }
+		for (part in script.shared) {
+			if (part.id in held) continue
+			started.evaluate(part.source)
+			held.add(part.id)
+		}
 		// A shared engine may hold this script already, from another screen of the same page.
 		started.evaluate(script.source)
 		engine = started

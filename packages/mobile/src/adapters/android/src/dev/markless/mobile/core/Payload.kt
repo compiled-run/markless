@@ -112,8 +112,11 @@ sealed interface ScriptBinding {
 	data object Url : ScriptBinding
 }
 
-/** The JavaScript a payload's script ops and script computeds run, kept in the engine under [id]; [services] are the host services it uses. */
-data class ScriptSource(val id: String, val source: String, val services: List<String>)
+/** A part of the engine's text that pages share, named by the build: an engine evaluates it once, before any source that runs on it. */
+data class ScriptPart(val id: String, val source: String)
+
+/** The JavaScript a payload's script ops and script computeds run, kept in the engine under [id]; [services] are the host services it uses, [shared] the parts it runs on, in order. */
+data class ScriptSource(val id: String, val source: String, val services: List<String>, val shared: List<ScriptPart> = emptyList())
 
 sealed interface TextPart {
 	data class Literal(val text: String) : TextPart
@@ -648,10 +651,15 @@ data class Payload(
 				locale to EmailMismatch(t[0], t[1], t[2], t[3], t[4], t[5], t[6])
 			} ?: emptyMap()
 			val script = root["script"]?.obj("payload.script")?.let { o ->
-				o.only(setOf("id", "source", "services"), "payload.script")
+				o.only(setOf("id", "source", "services", "shared"), "payload.script")
 				val services = o.field("services", "payload.script").arr("payload.script.services").map { it.str("payload.script.services[]") }
 				for (s in services) if (s !in SERVICES) throw MarklessDecodeError("payload.script has unknown service \"$s\"")
-				ScriptSource(o.field("id", "payload.script").str("payload.script.id"), o.field("source", "payload.script").str("payload.script.source"), services)
+				val shared = o["shared"]?.arr("payload.script.shared")?.map { part ->
+					val p = part.obj("payload.script.shared[]")
+					p.only(setOf("id", "source"), "payload.script.shared[]")
+					ScriptPart(p.field("id", "payload.script.shared[]").str("payload.script.shared[].id"), p.field("source", "payload.script.shared[]").str("payload.script.shared[].source"))
+				} ?: emptyList()
+				ScriptSource(o.field("id", "payload.script").str("payload.script.id"), o.field("source", "payload.script").str("payload.script.source"), services, shared)
 			}
 			if (script == null) {
 				val runsScript = cells.any { it.async != null || it.seed?.let(::hasScript) == true } || handlers.any { h -> scriptOps(h.ops) } || nodes.any { n -> readsOf(n).any(::hasScript) } || title.orEmpty().any { it is TextPart.Value && hasScript(it.expr) } || slots.any { hasScript(it.value) } || styleCases.any { hasScript(it.value) }

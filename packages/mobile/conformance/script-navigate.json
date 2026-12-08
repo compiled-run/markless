@@ -197,10 +197,20 @@
 						"always": {}
 					},
 					"script": {
-						"id": "91b849a7553d467f",
-						"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0,\"fn:1\":0,\"fn:2\":0};\nvar navigation = {\"here\":\"/\",\"routes\":[\"/\",\"/orders/[id]\"]};\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.next++;\n await globalThis[\"__marklessHost\"][\"navigate\"](`/orders/${__s.next}`);\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (async function() {\n await globalThis[\"__marklessHost\"][\"navigate\"]('./');\n __s.note = 'Stayed on this page';\n}.bind(this));\n};\nfunctions[\"fn:2\"] = function (__s) {\nreturn (async function() {\n try {\n  await globalThis[\"__marklessHost\"][\"navigate\"]('/orders/../nowhere?from=desk');\n } catch (error) {\n  __s.note = (error).message;\n }\n}.bind(this));\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"91b849a7553d467f\");\n",
+						"id": "54a31dcef207cb3c",
+						"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0,\"fn:1\":0,\"fn:2\":0}, undefined, {\"here\":\"/\",\"routes\":[\"/\",\"/orders/[id]\"]}, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (async function() {\n __s.next++;\n await globalThis[\"__marklessHost\"][\"navigate\"](`/orders/${__s.next}`);\n}.bind(this));\n};\nfunctions[\"fn:1\"] = function (__s) {\nreturn (async function() {\n await globalThis[\"__marklessHost\"][\"navigate\"]('./');\n __s.note = 'Stayed on this page';\n}.bind(this));\n};\nfunctions[\"fn:2\"] = function (__s) {\nreturn (async function() {\n try {\n  await globalThis[\"__marklessHost\"][\"navigate\"]('/orders/../nowhere?from=desk');\n } catch (error) {\n  __s.note = (error).message;\n }\n}.bind(this));\n};\n};\n});\n})(globalThis, \"54a31dcef207cb3c\");\n",
 						"services": [
 							"navigate"
+						],
+						"shared": [
+							{
+								"id": "aab079aa7f577f2a",
+								"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+							},
+							{
+								"id": "71b02a8b280dbbe3",
+								"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+							}
 						]
 					}
 				}
@@ -312,10 +322,20 @@
 						}
 					],
 					"script": {
-						"id": "f6ecf313424a800d",
-						"source": "(function (g, id) {\n/*markless-engine:services*/\ng.__markless = g.__markless || {};\nvar modules = [];\nvar origin = null;\nvar owners = {\"fn:0\":0};\nvar navigation = {\"here\":\"/orders/[id]\",\"routes\":[\"/\",\"/orders/[id]\"]};\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => globalThis[\"__marklessHost\"][\"navigate\"](String(Number(__s.params.id) + 1), { replace: true }));\n};\n};\n/*markless-engine:entries*/\n})(globalThis, \"f6ecf313424a800d\");\n",
+						"id": "9a0721dcc844c602",
+						"source": "(function (g, id) {\ng.__marklessPages[\"71b02a8b280dbbe3\"](g, id, null, {\"fn:0\":0}, undefined, {\"here\":\"/orders/[id]\",\"routes\":[\"/\",\"/orders/[id]\"]}, function (owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain) {\nmodules[0] = function (exports) {\n\"use strict\";\nvar __i = [];\n\nfunctions[\"fn:0\"] = function (__s) {\nreturn (() => globalThis[\"__marklessHost\"][\"navigate\"](String(Number(__s.params.id) + 1), { replace: true }));\n};\n};\n});\n})(globalThis, \"9a0721dcc844c602\");\n",
 						"services": [
 							"navigate"
+						],
+						"shared": [
+							{
+								"id": "aab079aa7f577f2a",
+								"source": "(function (g) {\n/*markless-engine:services*/\n})(globalThis);\n"
+							},
+							{
+								"id": "71b02a8b280dbbe3",
+								"source": "(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[\"71b02a8b280dbbe3\"] = function (g, id, origin, owners, classes, navigation, define) {\nvar host = g.__marklessHost;\ng.__markless = g.__markless || {};\nvar modules = [];\n/*markless-engine:entries*/\ndefine(owners, classes, navigation, modules, cache, functions, runs, load, __export, __exportStar, fn, slotValue, cellProperty, frameOf, pathOf, BODY, proxies, elementOf, elementsOf, split, NON_FINITE, join, stable, begin, fail, formEntries, eventOf, errorOf, keyOf, PENDING, __settled, startRun, cleanups, json, plain);\n};\n"
+							}
 						]
 					}
 				}
