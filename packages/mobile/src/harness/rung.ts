@@ -11,9 +11,10 @@ import {
 } from 'node:fs';
 import { createRequire, findPackageJSON } from 'node:module';
 import { availableParallelism } from 'node:os';
-import type { NativeScriptEngine } from '@markless/compiler/native';
+import { fontFaceSources, type NativeScriptEngine } from '@markless/compiler/native';
 import { pathToFileURL } from 'node:url';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { createServer, loadConfigFromFile, type ViteDevServer } from 'vite';
 import { APP_SERVER_PORT, readsTestLabels, type LadderRung } from '../../proofs/ladder.ts';
 import {
 	appStyleFonts,
@@ -29,6 +30,8 @@ import {
 	compileNativeComponent,
 	type NativeAppBuild,
 	type NativeBuild,
+	type NativeStylesheet,
+	type ReadStylesheet,
 } from '../compile.ts';
 import type { DeviceAppConfig, DeviceManifest } from '../permissions.ts';
 import { pageScrollDiagnostics } from '../page-scroll.ts';
@@ -113,15 +116,82 @@ export function readRelativeStylesheet(specifier: string, importer: string) {
 		: undefined;
 }
 
+/** The file under `folder` at a root-relative href (`/fonts/a.woff2`), when there is one. */
+function fileAt(folder: string, href: string): string | undefined {
+	if (!href.startsWith('/') || href.startsWith('//')) return undefined;
+	const path = decodeURIComponent(new URL(href, 'https://markless.invalid').pathname);
+	const file = resolve(folder, `.${path}`);
+	return file.startsWith(`${folder}/`) && existsSync(file) && statSync(file).isFile()
+		? file
+		: undefined;
+}
+
 /** A file an app serves at a path (`/static/y18.gif`): the file in its public folder, as Vite serves it. */
 export function servedFileReader(appRoot: string) {
 	const publicDir = resolve(appRoot, 'public');
 	return (href: string) => {
-		if (!href.startsWith('/') || href.startsWith('//')) return undefined;
-		const file = resolve(publicDir, `.${href.split(/[?#]/)[0]}`);
-		return file.startsWith(`${publicDir}/`) && existsSync(file) && statSync(file).isFile()
-			? { file: relative(repoRoot, file), bytes: new Uint8Array(readFileSync(file)) }
-			: undefined;
+		const file = fileAt(publicDir, href);
+		return file === undefined
+			? undefined
+			: { file: relative(repoRoot, file), bytes: new Uint8Array(readFileSync(file)) };
+	};
+}
+
+/**
+ * The file an app serves at each root-relative `@font-face` url of a stylesheet: from its public folder, else from its
+ * root, as Vite resolves a stylesheet's root-relative url.
+ */
+function withServedFonts(appRoot: string, sheet: NativeStylesheet): NativeStylesheet {
+	const served: Record<string, string> = {};
+	for (const url of fontFaceSources(sheet.cssText)) {
+		const file = fileAt(resolve(appRoot, 'public'), url) ?? fileAt(resolve(appRoot), url);
+		if (file) served[url] = relative(repoRoot, file);
+	}
+	return Object.keys(served).length > 0 ? { ...sheet, served } : sheet;
+}
+
+/**
+ * Reads the stylesheets an app imports as its web build ships them: with a Vite config, after its plugins (Tailwind's,
+ * say) have run, from a dev server `close` stops; without one, as written.
+ */
+export function appStylesheetReader(appRoot: string): {
+	readonly read: ReadStylesheet;
+	readonly close: () => Promise<void>;
+} {
+	let server: Promise<ViteDevServer | undefined> | undefined;
+	const started = () =>
+		(server ??= loadConfigFromFile(
+			{ command: 'serve', mode: 'development' },
+			undefined,
+			appRoot,
+			'silent',
+		).then((config) =>
+			config
+				? createServer({
+						root: appRoot,
+						configFile: config.path,
+						logLevel: 'silent',
+						appType: 'custom',
+						server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+					})
+				: undefined,
+		));
+	return {
+		read: async (specifier, importer) => {
+			const sheet = readRelativeStylesheet(specifier, importer);
+			const vite = sheet && (await started());
+			if (!sheet || !vite) return sheet && withServedFonts(appRoot, sheet);
+			const file = resolve(repoRoot, sheet.file);
+			const url = file.startsWith(`${resolve(appRoot)}/`)
+				? `/${relative(appRoot, file).split(sep).join('/')}`
+				: `/@fs${file}`;
+			const shipped = await vite.environments.client.transformRequest(`${url}?direct`);
+			if (!shipped) throw new Error(`${sheet.file}: the app's Vite build gave no CSS for it`);
+			return withServedFonts(appRoot, { file: sheet.file, cssText: shipped.code });
+		},
+		close: async () => {
+			await (await server)?.close();
+		},
 	};
 }
 
@@ -188,7 +258,7 @@ function imageAssets(images: ReadonlyArray<NativeImage>): Array<[string, Uint8Ar
 const APP_DOCUMENT = 'document.tsrx';
 
 /** Compiles a navigation rung's app: every page under `pages/`, with repo-relative filenames as for one-screen rungs. */
-export function compileRungApp(
+export async function compileRungApp(
 	dir: string,
 	options: {
 		readonly target?: ProofPlatform;
@@ -201,28 +271,33 @@ export function compileRungApp(
 	} = {},
 ) {
 	const document = join(dir, APP_DOCUMENT);
-	return compileNativeApp({
-		...options,
-		pages: pageFiles(dir).map((page) => ({
-			page,
-			filename: relative(repoRoot, join(dir, page)),
-			source: readFileSync(join(dir, page), 'utf8'),
-		})),
-		...(existsSync(document)
-			? {
-					document: {
-						filename: relative(repoRoot, document),
-						source: readFileSync(document, 'utf8'),
-					},
-				}
-			: {}),
-		readModule: readWorkspaceModule,
-		readStylesheet: readRelativeStylesheet,
-		readServedStylesheet: servedReader(dir),
-		readServedFile: servedFileReader(dir),
-		listServedFiles: servedFiles(dir),
-		readAsset: assetReader,
-	});
+	const stylesheets = appStylesheetReader(dir);
+	try {
+		return await compileNativeApp({
+			...options,
+			pages: pageFiles(dir).map((page) => ({
+				page,
+				filename: relative(repoRoot, join(dir, page)),
+				source: readFileSync(join(dir, page), 'utf8'),
+			})),
+			...(existsSync(document)
+				? {
+						document: {
+							filename: relative(repoRoot, document),
+							source: readFileSync(document, 'utf8'),
+						},
+					}
+				: {}),
+			readModule: readWorkspaceModule,
+			readStylesheet: stylesheets.read,
+			readServedStylesheet: servedReader(dir),
+			readServedFile: servedFileReader(dir),
+			listServedFiles: servedFiles(dir),
+			readAsset: assetReader,
+		});
+	} finally {
+		await stylesheets.close();
+	}
 }
 
 /**
