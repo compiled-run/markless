@@ -685,11 +685,8 @@ public final class MarklessViewController: UIViewController {
 	private func followNatural(_ id: String, _ size: [Double]?) {
 		if naturals[id] == size { return }
 		naturals[id] = size
-		// Later on the main queue: a load may finish while a layout or a journal is being applied.
-		DispatchQueue.main.async { [weak self] in
-			guard let self, self.isViewLoaded else { return }
-			self.layOutAtScreenSize()
-		}
+		// UIKit's next layout pass lays the page out once for every image that landed before it, never mid-layout or mid-journal.
+		viewIfLoaded?.setNeedsLayout()
 	}
 
 	/// Each shown img whose height follows its image, with its top and height in the page's content before the layout, in points.
