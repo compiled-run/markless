@@ -10,7 +10,7 @@ import { startEchoServer } from '../harness/echo-server.ts';
 import { PROOF_REPORT_VERSION, proofVerdict, type ProofReport } from '../harness/report.ts';
 import { pruneProofCache } from '../harness/cache-prune.ts';
 import { androidTools, type AndroidTools } from '../harness/tools.ts';
-import { simulatorStale, simulatorUptime } from '../harness/simctl.ts';
+import { quitDeviceHub, simulatorStale, simulatorUptime } from '../harness/simctl.ts';
 import {
 	bootPhone,
 	heavyCommand,
@@ -587,6 +587,18 @@ async function takeNext(phone: Phone): Promise<void> {
 	phone.checkedAt = Date.now();
 	// Between chunks, a simulator booted longer than a day restarts first: one up for days slows every tap.
 	if (phone.spec.platform === 'ios') {
+		const quit = await quitDeviceHub().catch((error: Error) => {
+			log(error.message);
+			return [];
+		});
+		if (quit.length > 0) {
+			log(
+				`quit Xcode's DeviceHub (pid ${quit.join(', ')}), which attaches a hardware keyboard to booted simulators; restarting ${phoneId(phone.spec)} without it`,
+			);
+			move(phone, { type: 'lost', reason: "Xcode's DeviceHub was running" });
+			await boot(phone, true);
+			return;
+		}
 		const up = await simulatorUptime(phone.state.device);
 		if (simulatorStale(up)) {
 			log(
