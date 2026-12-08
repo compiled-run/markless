@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+name: s75-styled-nested-rows
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Projects
+- assertVisible: Home
+- assertVisible: Fix the gate
+- assertVisible: Paint the long hallway wall before the guests arrive on Saturday
+- assertVisible: Garden
+- assertVisible: Plant tomatoes
+- assertVisible: End of projects
+- assertNotVisible: Water the beds
+- assertNotVisible: Kitchen
+- assertNotVisible: Buy flour
+- assertVisible: Projects
+- tapOn: Add task
+- assertVisible: Water the beds
+- assertVisible: Plant tomatoes
+- assertVisible: Water the beds
+- assertVisible: End of projects
+- assertNotVisible: Kitchen
+- tapOn: Add project
+- assertVisible: Kitchen
+- assertVisible: Water the beds
+- assertVisible: Kitchen
+- assertVisible: Buy flour
+- assertVisible: End of projects

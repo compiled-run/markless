@@ -1282,10 +1282,11 @@ public struct StyleExport: Sendable {
 	private static func planRepeats(_ t: Fields) throws -> [PlanRepeat] {
 		guard t.has("planRepeats") else { return [] }
 		return try t["planRepeats"].array().map { r in
-			let f = try r.object(required: ["id", "parent", "template"], optional: [])
+			let f = try r.object(required: ["id", "parent", "template"], optional: ["in"])
 			let template = try f["template"].array().map { try $0.string() }
 			guard !template.isEmpty else { throw r.fail("a row has at least one box") }
-			return PlanRepeat(id: try f["id"].string(), parent: try f["parent"].string(), template: template)
+			return PlanRepeat(
+				id: try f["id"].string(), parent: try f["parent"].string(), template: template, in: f.has("in") ? try f["in"].string() : nil)
 		}
 	}
 
@@ -1682,19 +1683,22 @@ public struct StyleExport: Sendable {
 			// `number` names each row's plan entry: on a factored page it is its place among the plan entries sent, in both.
 			let lists = { (number: (Int) -> Int) throws -> [JSONValue]? in
 				try shown.map { shown in
-					try self.planRepeats.map { r -> JSONValue in
+					try self.planRepeats.flatMap { r -> [JSONValue] in
 						// A list an arm hides at this assignment has no box to hold rows: its rows are not laid out there.
 						let parentId = names[r.parent] ?? r.parent
 						let parentShown = r.parent == "body" || self.assignments[k].nodes.first(where: { $0.id == parentId })?.frame != nil
-						return .object([
-							("parent", .string(r.parent)), ("template", .array(r.template.map { .string($0) })),
-							("rows", .array(try (parentShown ? shown[r.id] ?? [] : []).map { row in
-								.object([
-									("key", .string(row.key)), ("assignment", .number(Double(number(try rowIndex(row.assignment, r))))),
-									("texts", .array(row.texts.sorted { $0.key < $1.key }.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) })),
-								] + (slotted ? [("slots", hex(zip(self.slots, values).map { row.slots[$0.id] ?? $1 }))] : []))
-							})),
-						])
+						// An inner list goes once per row of its outer list, every such row included, even one that shows none of its rows.
+						return try self.copies(of: r, shown).map { copy in
+							.object([
+								("parent", .string(copy.parent)), ("template", .array(r.template.map { .string($0) })),
+								("rows", .array(try (parentShown ? shown[copy.rows] ?? [] : []).map { row in
+									.object([
+										("key", .string(row.key)), ("assignment", .number(Double(number(try rowIndex(row.assignment, r))))),
+										("texts", .array(row.texts.sorted { $0.key < $1.key }.map { .array([.string(dragonId[$0.key] ?? $0.key), .string($0.value)]) })),
+									] + (slotted ? [("slots", hex(zip(self.slots, values).map { row.slots[$0.id] ?? $1 }))] : []))
+								})),
+							])
+						}
 					}
 				}
 			}
@@ -1874,21 +1878,26 @@ public struct StyleExport: Sendable {
 					continue
 				}
 				withRows.append(node.hidden())
-				for row in shown[list.id] ?? [] {
-					guard let own = rowNode(rowEntry(row.assignment), node.id) else {
-						throw PayloadError(path: "plan layout", reason: "assignment \(row.assignment) has no node \(node.id) for row \(row.key)")
+				for copy in copies(of: list, shown) {
+					for row in shown[copy.rows] ?? [] {
+						guard let own = rowNode(rowEntry(row.assignment), node.id) else {
+							throw PayloadError(path: "plan layout", reason: "assignment \(row.assignment) has no node \(node.id) for row \(row.key)")
+						}
+						let key = "\(copy.prefix)\(row.key)"
+						// A top box of an inner list's row hangs from its list's parent box as copied in the outer row.
+						let outerKey = copy.prefix.isEmpty ? nil : String(copy.prefix.dropLast())
+						let laid = StyleNode(
+							id: "\(node.id)@\(key)", parent: top ? node.parent.map { p in outerKey.map { "\(p)@\($0)" } ?? p } : node.parent.map { "\($0)@\(key)" },
+							isText: own.isText, isAnonymous: own.isAnonymous, text: own.isText ? (row.texts[node.id] ?? own.text) : own.text,
+							frame: own.frame, borderWidths: own.borderWidths, writes: own.writes, borderOps: own.borderOps, scrollRange: own.scrollRange,
+							lines: own.lines)
+						// A row's text its item empties has no box, as on the web.
+						if laid.isText, laid.text == "" {
+							withRows.append(laid.hidden())
+							continue
+						}
+						withRows.append(try (rowWrites[key]?[node.id] ?? []).reduce(laid) { try StyleExport.patched($0, kind: $1.kind, path: $1.path, value: $1.value) })
 					}
-					let copy = StyleNode(
-						id: "\(node.id)@\(row.key)", parent: top ? node.parent : node.parent.map { "\($0)@\(row.key)" },
-						isText: own.isText, isAnonymous: own.isAnonymous, text: own.isText ? (row.texts[node.id] ?? own.text) : own.text,
-						frame: own.frame, borderWidths: own.borderWidths, writes: own.writes, borderOps: own.borderOps, scrollRange: own.scrollRange,
-						lines: own.lines)
-					// A row's text its item empties has no box, as on the web.
-					if copy.isText, copy.text == "" {
-						withRows.append(copy.hidden())
-						continue
-					}
-					withRows.append(try (rowWrites[row.key]?[node.id] ?? []).reduce(copy) { try StyleExport.patched($0, kind: $1.kind, path: $1.path, value: $1.value) })
 				}
 			}
 			if let missing = slotWrites.keys.first(where: { id in !assignment.nodes.contains { $0.id == id } }) {
@@ -1995,7 +2004,7 @@ public struct StyleExport: Sendable {
 				for r in planRepeats {
 					let parentId = names[r.parent] ?? r.parent
 					guard r.parent == "body" || assignments[a].nodes.first(where: { $0.id == parentId })?.frame != nil else { continue }
-					for row in shown[r.id] ?? [] {
+					for row in copies(of: r, shown).flatMap({ shown[$0.rows] ?? [] }) {
 						guard let at = try? groupedPlan.rowAt(combination: a, row: row.assignment, template: r.template) else { return nil }
 						listed.append((row, at))
 						entries.append(groupedPlan.rowEntry(entry: a, row: row.assignment, at: at, sent: sent, rows: &aRows))
@@ -2442,6 +2451,30 @@ public struct PlanRepeat: Sendable, Equatable {
 	public let id: String
 	public let parent: String
 	public let template: [String]
+	/// The list whose row template holds this one: it has a copy, and its parent box a copy, in each row of that list.
+	public var `in`: String? = nil
+}
+
+/// One shown copy of a list: the box its rows hang from, the key its rows are listed by in `shownRows`, and the keys of the
+/// outer rows it sits in, each followed by `@`, which prefix its rows' copies and row keys.
+struct ListCopy {
+	let parent: String
+	let rows: String
+	let prefix: String
+}
+
+extension StyleExport {
+	/// Each copy of `list` the page shows: one for a list outside any row, else one per shown row of its outer list's copies.
+	func copies(of list: PlanRepeat, _ shown: [String: [LaidOutRow]], parent: (PlanRepeat) -> String = { $0.parent }) -> [ListCopy] {
+		guard let outerId = list.in else { return [ListCopy(parent: parent(list), rows: list.id, prefix: "")] }
+		guard let outer = planRepeats.first(where: { $0.id == outerId }) else { return [] }
+		return copies(of: outer, shown, parent: parent).flatMap { copy in
+			(shown[copy.rows] ?? []).map { row in
+				let at = "\(copy.prefix)\(row.key)"
+				return ListCopy(parent: "\(parent(list))@\(at)", rows: "\(list.id)@\(at)", prefix: "\(at)@")
+			}
+		}
+	}
 }
 
 /// A row a page shows now: its key, the assignment its own states reach from the page's, and its texts by text node id.

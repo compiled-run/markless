@@ -417,6 +417,7 @@ test('the styles ladder has one app folder per rung, in rung order', () => {
 		'S72',
 		'S73',
 		'S74',
+		'S75',
 		'S76',
 	]);
 	for (const folder of styleRungFolders())

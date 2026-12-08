@@ -574,7 +574,7 @@ export function nativeStyleInput(
 		arm && documentBranches.has(arm.branch) ? { arm } : {};
 	// A branch an outer arm hides keeps a value no box reads, since each arm inside it also needs that outer arm: its first.
 	const repeats = nodes.flatMap((node) =>
-		node.kind === 'repeat' && !node.row && !optionRows.has(node.id)
+		node.kind === 'repeat' && !optionRows.has(node.id)
 			? [
 					{
 						id: node.id,
