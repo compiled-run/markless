@@ -10,6 +10,7 @@ import { startEchoServer } from '../harness/echo-server.ts';
 import { PROOF_REPORT_VERSION, proofVerdict, type ProofReport } from '../harness/report.ts';
 import { pruneProofCache } from '../harness/cache-prune.ts';
 import { androidTools, type AndroidTools } from '../harness/tools.ts';
+import { simulatorStale, simulatorUptime } from '../harness/simctl.ts';
 import {
 	bootPhone,
 	heavyCommand,
@@ -584,6 +585,18 @@ async function takeNext(phone: Phone): Promise<void> {
 		return;
 	}
 	phone.checkedAt = Date.now();
+	// Between chunks, a simulator booted longer than a day restarts first: one up for days slows every tap.
+	if (phone.spec.platform === 'ios') {
+		const up = await simulatorUptime(phone.state.device);
+		if (simulatorStale(up)) {
+			log(
+				`${phoneId(phone.spec)} has been booted ${(up! / 3600).toFixed(1)} h, longer than a day; restarting it between chunks`,
+			);
+			move(phone, { type: 'lost', reason: 'booted longer than a day' });
+			await boot(phone, true);
+			return;
+		}
+	}
 	if (standsBy(phone.spec, phones)) return;
 	// Read again after the check: another phone of this platform may have taken the chunk meanwhile.
 	const next = nextChunk(phone.spec.platform);
