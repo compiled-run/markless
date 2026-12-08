@@ -419,13 +419,18 @@ export type NativeAppStylePlanScan = { readonly plan: string; readonly scan: str
  * One phone's app style as the files it ships (`files`): the index (`index`), with the target's write lists and nodes and each
  * route naming its file, and each route's styles in its own file under `folder`, so a phone reads only the page it opens.
  * `scans`: each plan file and the scan file its route names, which Dragon writes from the plan file's text.
+ * `matches`: never shipped. By route file, each interaction level's `matches` (what each state matches) for the harness.
  */
 export function nativeAppStyleFiles(
 	style: NativeAppStyle,
 	platform: string,
 	index: string,
 	folder: string,
-): { readonly files: Array<[string, Uint8Array]>; readonly scans: NativeAppStylePlanScan[] } {
+): {
+	readonly files: Array<[string, Uint8Array]>;
+	readonly scans: NativeAppStylePlanScan[];
+	readonly matches: Array<[string, Uint8Array]>;
+} {
 	const target = style.targets[platform] ?? fail(`the app style has no ${platform} target`);
 	const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 	const files = target.routes.map(
@@ -443,14 +448,50 @@ export function nativeAppStyleFiles(
 				const planned = planApart(split?.route ?? route, planFiles, platform);
 				if (planned) scans.push(planFiles);
 				return [
-					[file, encode(planned?.route ?? split?.route ?? route)],
+					[file, encode(withoutMatches(planned?.route ?? split?.route ?? route))],
 					...(split ? [[statesFile, split.states] as [string, Uint8Array]] : []),
 					...(planned ? [[planFiles.plan, planned.plan] as [string, Uint8Array]] : []),
 				];
 			}),
 		],
 		scans,
+		matches: files.flatMap(([file, listed]): Array<[string, Uint8Array]> =>
+			listed.groups === undefined && listed.interaction !== undefined
+				? [[file, encode(listed.interaction.levels.map((level) => level['matches'] ?? []))]]
+				: [],
+		),
 	};
+}
+
+/** An interaction's levels, a factored table's pool and a product's pool without `matches`: only Dragon and the harness read it. */
+function interactionWithoutMatches(interaction: Json): Json {
+	if (typeof interaction !== 'object' || interaction === null || Array.isArray(interaction)) return interaction;
+	const { matches: _, ...rest } = interaction as { readonly [field: string]: Json };
+	const levelWithout = (level: Json): Json => {
+		if (typeof level !== 'object' || level === null || Array.isArray(level)) return level;
+		const { matches: __, ...kept } = level as { readonly [field: string]: Json };
+		return kept;
+	};
+	return {
+		...rest,
+		...(Array.isArray(rest['levels']) ? { levels: rest['levels'].map(levelWithout) } : {}),
+		...(Array.isArray(rest['pool']) ? { pool: rest['pool'].map(levelWithout) } : {}),
+	};
+}
+
+/** A route as a phone ships it: no interaction carries `matches`, which no host reads. */
+export function withoutMatches(route: NativeAppStyleRoute): NativeAppStyleRoute {
+	const product = (route as { readonly product?: Json }).product;
+	return {
+		...route,
+		...(route.interaction === undefined ? {} : { interaction: interactionWithoutMatches(route.interaction) }),
+		...(route.groups === undefined
+			? {}
+			: { groups: route.groups.map((group) => (group.interaction === undefined ? group : { ...group, interaction: interactionWithoutMatches(group.interaction) })) }),
+		...(typeof product === 'object' && product !== null && 'interaction' in product
+			? { product: { ...product, interaction: interactionWithoutMatches((product as { readonly interaction: Json }).interaction) } }
+			: {}),
+	} as NativeAppStyleRoute;
 }
 
 type Product = {
