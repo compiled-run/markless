@@ -141,6 +141,11 @@ export type SemanticScriptGlobal = {
 	readonly deferred?: true;
 	/** `new X(…)` with at least one argument, `X` this use (read directly or off the global object). */
 	readonly constructedWithArguments?: true;
+	/**
+	 * A bare read, in dependency code (under `node_modules`), of a global a phone's engine lacks: the script reads a stand-in
+	 * that throws a ReferenceError naming the global and this line, and the build warns instead of refusing.
+	 */
+	readonly standIn?: true;
 };
 
 /** A handler's or computed's own JavaScript, as a phone's script engine runs it. Native builds only. */
