@@ -7,6 +7,8 @@ export type FragmentSwapModules = readonly [shared: readonly string[], kept: rea
 export interface FragmentNavigationConfig {
 	readonly entry: string;
 	readonly entryImports: readonly string[];
+	// Marks the list of swap modules a page that keeps state across a navigation needs to be left.
+	readonly swapModulesAttribute: string;
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
 	readonly replaceAttribute: string;
@@ -1348,24 +1350,17 @@ export async function navigate(
 			const saved = session.positions.get(key);
 			if (saved) restore = saved;
 			session.current = key;
-		} else if (written) {
-			session.positions.set(session.current ?? written.from ?? LANDING_ENTRY, {
-				x: read.x,
-				y: read.y,
-			});
-			session.current = written.id;
-			// A redirect or the clicked link's #fragment: the entry the click wrote takes the address the page landed at.
-			if (landed.href !== w.location.href)
-				w.history.replaceState(w.history.state, '', landed.href);
 		} else {
-			const leaving =
-				(w.history.state as { __marklessFragment?: { id?: string } } | null)
-					?.__marklessFragment?.id ?? LANDING_ENTRY;
-			session.positions.set(session.current ?? leaving, { x: read.x, y: read.y });
+			const leaving = written
+				? written.from
+				: (w.history.state as FragmentHistoryState)?.__marklessFragment?.id;
+			session.positions.set(session.current ?? leaving ?? LANDING_ENTRY, { x: read.x, y: read.y });
 			w.history.scrollRestoration = 'manual';
-			const entry = { __marklessFragment: { id: (session.current = entryId()), x: 0, y: 0 } };
-			if (mode === 'push') w.history.pushState(entry, '', landed.href);
-			else w.history.replaceState(entry, '', landed.href);
+			const entry = { __marklessFragment: { id: (session.current = written?.id ?? entryId()), x: 0, y: 0 } };
+			// An entry the click wrote changes only to take the address the page landed at, as after a redirect.
+			if (mode === 'push' && !written) w.history.pushState(entry, '', landed.href);
+			else if (!written || landed.href !== w.location.href)
+				w.history.replaceState(entry, '', landed.href);
 		}
 		// The leaving page keeps its stream until now: closed early, its unanswered @try runs the recipe in the browser.
 		session.streaming?.abort();
