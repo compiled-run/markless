@@ -374,7 +374,7 @@ Changes to `.github/workflows/*.yml` go through a PR, never straight to `main`. 
 
 - `node scripts/ci/check-workflow.mjs .github/workflows/ci.yml` (runs in `typecheck`).
 - `pnpm ci:local --list` still exits 0 (a new job needs a local policy entry).
-- Every `uses:` action version exists. The screen-reader workflow has never been green because `guidepup/setup-action@v3` does not exist; a PR run of that workflow would have shown it on day one.
+- Every `uses:` action version exists. From 2026-08-21 to 2026-09-25 the screen-reader workflow pinned `guidepup/setup-action@v3`, which does not exist, and no run of it could pass; a PR run of that workflow would have shown it on day one.
 - A job that runs tests which launch browsers installs them. The current red `unit` job is this mistake.
 - External clones used by CI (`js-framework-benchmark`) are pinned to a commit, so upstream changes cannot turn CI red overnight.
 
@@ -431,6 +431,8 @@ A job for a self-hosted label waits up to 24 hours for a runner, so a dead mini 
 ### Screen readers
 
 `screen-reader.yml` has three lanes. Pull requests that can change what is heard run only the virtual reader (`virtual`, Linux, every family split across three jobs; it was one job per family until 2026-10-28, 44 jobs a pull request that spent 33 s of each 55 s on install and type-check). NVDA (Windows) and VoiceOver (macOS) read `main` every night and on dispatch, and the release cut reports the newest nightly run it contains without waiting on it (section 8, step 1). On 2026-10-26 the two real readers ran 2,644 jobs on pull requests in one day, about 37,000 Windows and macOS runner-minutes, over 40% of everything the org ran, and every other workflow's jobs queued behind them. To hear a branch with the real readers before it merges, run `gh workflow run screen-reader.yml --ref <branch>`.
+
+Until 2026-11-18 the `nvda` lane read nothing: the gallery failed to build on Windows (`Failed to load url /D:/a/...`, fixed by #803), so every `nvda` job skipped its read and passed on the drivability smoke. A green `nvda` job whose read step is `skipped` is that fallback, not a read.
 
 ### The VoiceOver lane (parked)
 
