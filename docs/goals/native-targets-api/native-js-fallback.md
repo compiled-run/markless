@@ -174,6 +174,10 @@ which stay data by design here.
 - A script's `fetch` sends and reads text bodies only; a relative URL is refused when it runs (a phone has no page origin).
 - `arguments` inside an async arrow reads the arrow's own after it is lowered for Hermes (async arrows become async
   functions bound to `this`).
-- Every global in the statements a handler reaches is checked, `typeof x` excepted; a library that touches the window
-  behind a feature check other than `typeof` is refused.
+- Every global in the statements a handler reaches is checked. A read the code checks first (`typeof`, `'X' in
+  globalThis`, a `try` with a `catch` in the same function) is allowed and reads as absent, as in a browser that lacks it.
+  In the app's own code, an unchecked read of a global the phone's engine lacks is refused. In dependency code (under
+  `node_modules`), which the app cannot change, the same read is kept with a `MARKLESS_NATIVE_DEPENDENCY_GLOBAL` warning
+  naming its line, and it throws a ReferenceError naming the global and that line if a phone ever reaches it (rung J70).
+  A page global (`document`, `location`, ...) read in dependency code is still refused.
 - Side-effect-only imports (`import './x'`) are not loaded into the script.

@@ -130,6 +130,9 @@ async function serveRung(
 		join(root, 'node_modules/scule'),
 		'dir',
 	);
+	// The rungs' own dependency fixtures (J70's), which sit under proofs/node_modules so a build reads them as dependency code.
+	for (const pkg of await readdir(join(proofsDir, 'node_modules')))
+		await symlink(join(proofsDir, 'node_modules', pkg), join(root, 'node_modules', pkg), 'dir');
 	const nodeEnv = process.env.NODE_ENV;
 	// Vitest's NODE_ENV=test leaves import.meta.env.DEV true in a build.
 	process.env.NODE_ENV = 'production';
