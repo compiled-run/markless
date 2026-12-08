@@ -114,28 +114,43 @@ extension StyleExport {
 			if case .text = node.kind { return node.row != nil }
 			return false
 		}
+		let repeatNodes = payload.nodes.filter { node in
+			if case .repeat = node.kind { return true }
+			return false
+		}
+		let outerOf = Dictionary(repeatNodes.map { ($0.id, $0.row) }, uniquingKeysWith: { a, _ in a })
+		// Each shown copy of a list: the runtime's id for it (`<id>@<outer key>` inside an outer row) and the outer keys before
+		// its rows' keys, each followed by `@`, as the runtime suffixes a row's nodes.
+		func copies(_ list: String) -> [(id: String, prefix: String)] {
+			guard let outer = outerOf[list] ?? nil else { return [(list, "")] }
+			return copies(outer).flatMap { copy in
+				(lists[copy.id] ?? []).map { key in ("\(list)@\(copy.prefix)\(key)", "\(copy.prefix)\(key)@") }
+			}
+		}
 		return { k in
 			var out: [String: [LaidOutRow]] = [:]
-			for node in payload.nodes {
-				guard case .repeat = node.kind, node.row == nil else { continue }
-				out[node.id] = try (lists[node.id] ?? []).map { key in
-					var reached = k
-					for row in rowStates where row.list == node.id {
-						let value = attributes["\(row.node)@\(key)\u{0}\(row.attribute)"] ?? nil
-						guard let option = row.options.firstIndex(where: { $0 == value }) else {
-							throw PayloadError(path: "rows", reason: "\(row.node)@\(key) has \(row.attribute) \(value ?? "absent"), which its style lists no state for")
+			for node in repeatNodes {
+				for copy in copies(node.id) {
+					out[copy.id] = try (lists[copy.id] ?? []).map { rowKey in
+						let key = "\(copy.prefix)\(rowKey)"
+						var reached = k
+						for row in rowStates where row.list == node.id {
+							let value = attributes["\(row.node)@\(key)\u{0}\(row.attribute)"] ?? nil
+							guard let option = row.options.firstIndex(where: { $0 == value }) else {
+								throw PayloadError(path: "rows", reason: "\(row.node)@\(key) has \(row.attribute) \(value ?? "absent"), which its style lists no state for")
+							}
+							guard let column = self.states[row.state].domain.firstIndex(where: { $0.strictlyEquals(.string(String(option))) }) else {
+								throw PayloadError(path: "rows", reason: "the style state \(self.states[row.state].key) has no value \(option)")
+							}
+							reached = self.next[reached][row.state][column]
+							guard reached >= 0 else { throw PayloadError(path: "rows", reason: "\(row.node)@\(key)'s style is unreachable") }
 						}
-						guard let column = self.states[row.state].domain.firstIndex(where: { $0.strictlyEquals(.string(String(option))) }) else {
-							throw PayloadError(path: "rows", reason: "the style state \(self.states[row.state].key) has no value \(option)")
-						}
-						reached = self.next[reached][row.state][column]
-						guard reached >= 0 else { throw PayloadError(path: "rows", reason: "\(row.node)@\(key)'s style is unreachable") }
+						var own: [String: String] = [:]
+						for text in rowTexts where text.row == node.id { own[text.id] = texts["\(text.id)@\(key)"] ?? "" }
+						var ownSlots: [String: Double] = [:]
+						for slot in payload.slots where slot.row == node.id { ownSlots[slot.id] = slotValues["\(slot.id)@\(key)"] }
+						return LaidOutRow(key: rowKey, assignment: reached, texts: own, slots: ownSlots)
 					}
-					var own: [String: String] = [:]
-					for text in rowTexts where text.row == node.id { own[text.id] = texts["\(text.id)@\(key)"] ?? "" }
-					var ownSlots: [String: Double] = [:]
-					for slot in payload.slots where slot.row == node.id { ownSlots[slot.id] = slotValues["\(slot.id)@\(key)"] }
-					return LaidOutRow(key: key, assignment: reached, texts: own, slots: ownSlots)
 				}
 			}
 			return out
