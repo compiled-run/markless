@@ -1,8 +1,16 @@
-import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadProjectGraph, type ProjectGraph } from '../../analyzer/test-support/project-graph.ts';
 import { allRungFolders } from '../proofs/ladder.ts';
 import { affectedRungs } from '../src/runner/affected.ts';
@@ -33,6 +41,8 @@ import {
 	type Chunk,
 } from '../src/runner/store.ts';
 import {
+	deviceHubPids,
+	quitDeviceHub,
 	showOnScreenKeyboard,
 	simctl,
 	SimulatorStuck,
@@ -236,6 +246,81 @@ describe('the keyboard on a simulator', () => {
 			'defaults write com.apple.dt.Devices alwaysSimulateHardwareKeyboard -bool false',
 			'xcrun simctl spawn U defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false',
 		]);
+	});
+});
+
+describe("Xcode's DeviceHub on the runner's Mac", () => {
+	// `ps -ax -o pid=,comm=` on mini-2 (2026-12-08), where DeviceHub had run since the Mac booted, plus one Xcode in a folder with a space.
+	const listed = [
+		'  517 /Applications/Xcode-27.2.0.app/Contents/Applications/DeviceHub.app/Contents/MacOS/DeviceHub',
+		'  636 /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/XPCServices/com.apple.CoreSimulator.CoreSimulatorService.xpc/Contents/MacOS/com.apple.CoreSimulator.CoreSimulatorService',
+		'91085 launchd_sim',
+		' 4242 /Applications/Xcode 27.app/Contents/Applications/DeviceHub.app/Contents/MacOS/DeviceHub',
+	].join('\n');
+
+	it('is found by its executable', () => {
+		expect(deviceHubPids(listed)).toEqual([517, 4242]);
+		expect(deviceHubPids('91085 launchd_sim\n')).toEqual([]);
+	});
+
+	// Stand-in ps and osascript: ps lists the process HUB as DeviceHub; osascript records its call and, with QUITS set, ends HUB as quitting the app does.
+	const bin = mkdtempSync(join(tmpdir(), 'markless-devicehub-'));
+	const calls = join(bin, 'calls');
+	writeFileSync(
+		join(bin, 'ps'),
+		`#!/bin/sh
+if [ -n "$HUB" ]; then echo "$HUB /Applications/Xcode.app/Contents/Applications/DeviceHub.app/Contents/MacOS/DeviceHub"; fi
+echo "1 /sbin/launchd"
+`,
+	);
+	writeFileSync(
+		join(bin, 'osascript'),
+		`#!/bin/sh
+echo "osascript $*" >> "${calls}"
+if [ -n "$QUITS" ]; then kill "$HUB"; fi
+`,
+	);
+	for (const tool of ['ps', 'osascript']) chmodSync(join(bin, tool), 0o755);
+	const path = process.env.PATH;
+	const hubs: Array<ReturnType<typeof spawn>> = [];
+	const hub = () => {
+		const child = spawn('sleep', ['30']);
+		hubs.push(child);
+		process.env.HUB = String(child.pid);
+		return child.pid!;
+	};
+	const called = () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []);
+	beforeAll(() => {
+		process.env.PATH = `${bin}:${path}`;
+	});
+	afterEach(() => {
+		rmSync(calls, { force: true });
+		delete process.env.HUB;
+		delete process.env.QUITS;
+	});
+	afterAll(() => {
+		process.env.PATH = path;
+		for (const child of hubs) child.kill();
+		rmSync(bin, { recursive: true, force: true });
+	});
+
+	it('is quit as an app by its bundle id, and the runner waits until that process has exited', async () => {
+		const pid = hub();
+		process.env.QUITS = '1';
+		expect(await quitDeviceHub(5000)).toEqual([pid]);
+		expect(called()).toEqual(['osascript -e tell application id "com.apple.dt.Devices" to quit']);
+	});
+
+	it('is left alone when it does not run', async () => {
+		expect(await quitDeviceHub(5000)).toEqual([]);
+		expect(called()).toEqual([]);
+	});
+
+	it('names the process that did not quit in time', async () => {
+		const pid = hub();
+		await expect(quitDeviceHub(300)).rejects.toThrow(
+			`Xcode's DeviceHub (pid ${pid}) did not quit in 0.3 s; quit it by hand`,
+		);
 	});
 });
 
