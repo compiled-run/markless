@@ -224,6 +224,14 @@ class MarklessHost(
 	private var laidExport: StyleExport? = null
 	private var layingOut = false
 	private val fonts: FontSource = if (style?.systemFaces.isNullOrEmpty()) bundledFonts else SystemFonts(style!!.systemFaces, bundledFonts)
+
+	init {
+		// Once the page's first frame is up and the main thread idles, so opening them never competes with the page's own open.
+		if (planned?.plan != null && planned.pageFaces.isNotEmpty() && planLayout != null) android.os.Looper.myQueue().addIdleHandler {
+			RowShaper.openAhead(planned.pageFaces, planned.systemFaces, fonts::bytes)
+			false
+		}
+	}
 	val runtime = Runtime(payload, store, params, preferredLanguages, now, AppScriptEngine, search = search).apply {
 		onScriptLog = { level, text -> Log.i(AppScriptEngine.TAG, "$level: $text") }
 		onScriptEntry = AppScriptEngine::entryRan

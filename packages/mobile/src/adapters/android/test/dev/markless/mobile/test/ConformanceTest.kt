@@ -527,6 +527,7 @@ private fun statesApart(fixtures: File) {
 			route["interaction"] = Json.Obj(linkedMapOf("levels" to Json.Arr(levels), "states" to Json.Obj(linkedMapOf("file" to Json.Str("styles/$k.states.json"), "offsets" to Json.Arr(offsets.map { Json.Num(it.toDouble()) })))))
 		}
 		route["clipping"] = Json.Arr(emptyList())
+		route["faces"] = Json.Arr(listOf(Json.Str("sha256:$k"), Json.Str("system:system-ui:400")))
 		files["styles/$k.json"] = Json.Obj(route).text().toByteArray()
 		Json.Obj(linkedMapOf("pattern" to route.getValue("pattern"), "file" to Json.Str("styles/$k.json")))
 	}
@@ -535,11 +536,13 @@ private fun statesApart(fixtures: File) {
 	val app = runCatching { StyleExport.openApp(index) { files.getValue(it) } }
 	check("opens an app style whose states sit in their own file", app.isSuccess) { app.exceptionOrNull().toString() }
 	val whole = StyleExport.decodeApp(bytes)
-	for (pattern in app.getOrNull()?.patterns ?: emptySet()) {
+	for ((k, pattern) in (app.getOrNull()?.patterns ?: emptySet()).withIndex()) {
 		val opened = runCatching { app.getOrNull()!!.route(pattern)!! }
 		check("$pattern: decodes with its states apart", opened.isSuccess) { opened.exceptionOrNull().toString() }
 		val got = opened.getOrNull() ?: continue
 		val want = whole.getValue(pattern)
+		check("$pattern: keeps the faces its route lists, in order", got.pageFaces == listOf("sha256:$k", "system:system-ui:400")) { "${got.pageFaces}" }
+		check("$pattern: an inline route without faces lists none", want.pageFaces.isEmpty()) { "${want.pageFaces}" }
 		check("$pattern: the same entries, read last to first, as the inline route's", got.assignments.size == want.assignments.size && got.assignments.indices.reversed().all { got.assignments[it] == want.assignments[it] }) { "${got.assignments.size} of ${want.assignments.size}" }
 		check("$pattern: the same interaction levels", got.interaction == want.interaction) { "" }
 	}
