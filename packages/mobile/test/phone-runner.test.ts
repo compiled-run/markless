@@ -37,6 +37,9 @@ import {
 	simctl,
 	SimulatorStuck,
 	simulatorAnswers,
+	elapsedSeconds,
+	simulatorBootedSeconds,
+	simulatorStale,
 } from '../src/harness/simctl.ts';
 
 const queued: Chunk = {
@@ -168,6 +171,46 @@ echo light
 		expect(await simulatorAnswers('U', 300)).toBe(false);
 		delete process.env.STUCK;
 		expect(await simulatorAnswers('U', 300)).toBe(true);
+	});
+});
+
+describe('how long a simulator has been booted', () => {
+	// `ps -ax -o etime=,command=` on mini-1 (2026-12-07): both runner simulators up three and a half days, u32 failing on both.
+	const devices = '/Users/me/Library/Developer/CoreSimulator/Devices';
+	const ps = [
+		`03-12:06:47 launchd_sim ${devices}/696E4C0D-04ED-41D1-B3C2-3E22A9F59EAA/data/var/run/launchd_bootstrap.plist`,
+		`   41:05 launchd_sim ${devices}/F6FF5128-9365-4D9F-A728-3E99FED81928/data/var/run/launchd_bootstrap.plist`,
+		`02:10:00 /usr/bin/log stream --predicate ${devices}/B089C476-8531-4AF7-B13E-8979F67BCFED/data`,
+	].join('\n');
+
+	it('reads ps elapsed times', () => {
+		expect(elapsedSeconds('00:07')).toBe(7);
+		expect(elapsedSeconds('41:05')).toBe(41 * 60 + 5);
+		expect(elapsedSeconds('02:10:00')).toBe(2 * 3600 + 10 * 60);
+		expect(elapsedSeconds('03-12:06:47')).toBe(3 * 86400 + 12 * 3600 + 6 * 60 + 47);
+	});
+
+	it("is its own launchd_sim's age, and nothing when it is not booted", () => {
+		expect(simulatorBootedSeconds(ps, '696E4C0D-04ED-41D1-B3C2-3E22A9F59EAA')).toBe(
+			3 * 86400 + 12 * 3600 + 6 * 60 + 47,
+		);
+		expect(simulatorBootedSeconds(ps, 'F6FF5128-9365-4D9F-A728-3E99FED81928')).toBe(
+			41 * 60 + 5,
+		);
+		// Another process naming the device folder is not its boot.
+		expect(simulatorBootedSeconds(ps, 'B089C476-8531-4AF7-B13E-8979F67BCFED')).toBeUndefined();
+	});
+
+	it('restarts it between chunks once it has been up longer than a day', () => {
+		expect(
+			simulatorStale(simulatorBootedSeconds(ps, '696E4C0D-04ED-41D1-B3C2-3E22A9F59EAA')),
+		).toBe(true);
+		expect(
+			simulatorStale(simulatorBootedSeconds(ps, 'F6FF5128-9365-4D9F-A728-3E99FED81928')),
+		).toBe(false);
+		expect(simulatorStale(24 * 3600)).toBe(false);
+		expect(simulatorStale(24 * 3600 + 1)).toBe(true);
+		expect(simulatorStale(undefined)).toBe(false);
 	});
 });
 
@@ -637,6 +680,8 @@ describe('a rung named on the command line or by a failed job', () => {
 	});
 
 	it('names both folders it looked in when it is neither', () => {
-		expect(() => rungDir('no-such-rung')).toThrow(/no-such-rung is not a rung folder.*proofs.*apps/);
+		expect(() => rungDir('no-such-rung')).toThrow(
+			/no-such-rung is not a rung folder.*proofs.*apps/,
+		);
 	});
 });

@@ -43,6 +43,8 @@ pnpm --filter @markless/mobile phones affected [--base <rev>]             # whic
    an adb `device` with `sys.boot_completed` 1). A phone that does not answer is restarted first, so a job never starts
    on a dead phone. Idle phones are checked every 30 s as well. A simctl call in a chunk that does not answer in 60 s
    fails that chunk's remaining rungs by name ("the simulator is stuck"), and the runner restarts the simulator.
+   A simulator booted longer than a day (its `launchd_sim` age) is restarted before its next chunk too, and the runner
+   logs it: after about three days up, each synthesized tap took twice as long or more and double taps failed.
 7. A rung whose flow never reached the phone (Maestro exited without recording one command, as with "Device emulator-5570
    was requested, but it is not connected") runs once more. If the phone also stops answering, the runner restarts it
    and runs every failed rung of that chunk once more. The result lists those rungs under "ran again because its phone was
