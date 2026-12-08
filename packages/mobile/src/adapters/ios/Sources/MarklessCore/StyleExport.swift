@@ -933,7 +933,7 @@ public struct StyleExport: Sendable {
 		let decodeRoute = { (route: Reader, pattern: String) throws -> StyleExport in
 			let f = try route.object(
 				required: ["pattern", "component", "compiler", "readiness", "states", "initial", "next", "assignments"],
-				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping"])
+				optional: ["bands", "sheets", "plan", "planNames", "planRepeats", "planSameLayout", "slots", "anim", "interaction", "groups", "product", "clipping", "faces"])
 			guard try f["pattern"].string() == pattern else { throw route.fail("holds the styles of \(try f["pattern"].string()), not \(pattern)") }
 			_ = (try f["component"].string(), try f["compiler"].string())
 			if f.has("groups") {
