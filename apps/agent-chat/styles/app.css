@@ -3,17 +3,41 @@
 @source '../components';
 
 @font-face {
-	font-family: 'Inter Variable';
+	font-family: 'Inter';
 	font-style: normal;
 	font-display: swap;
-	font-weight: 100 900;
-	src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+	font-weight: 400;
+	src: url('/fonts/inter-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Inter';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 500;
+	src: url('/fonts/inter-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Inter';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 600;
+	src: url('/fonts/inter-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Inter';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 800;
+	src: url('/fonts/inter-latin-800-normal.woff2') format('woff2');
 }
 
 /* Theme tokens from T3 Code's apps/web/src/index.css at bc3d0932 (MIT), light theme. */
 @theme {
 	--color-zinc-25: oklch(99.2% 0 0);
-	--font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+	--font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
 	--font-mono: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 	--text-2xs: 0.6875rem;
 	--shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
