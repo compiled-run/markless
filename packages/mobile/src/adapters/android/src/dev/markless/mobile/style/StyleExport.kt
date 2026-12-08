@@ -1066,7 +1066,6 @@ data class StyleExport(val dpr: Double, val viewportWidth: Double, val viewportH
 					o.only(setOf("tables", "addresses", "states", "matches", "rows", "planAssignments"), at)
 					val states = if (offsets == null) o.field("states", at).arr("$at.states") else emptyList()
 					val count = if (offsets == null) states.size else o.field("states", at).num("$at.states").toInt()
-					if (o.field("matches", at).arr("$at.matches").size != count) throw MarklessDecodeError("$at: each state needs its matches")
 					val entries = if (offsets == null) states.map { st -> assignments.size.also { assignments.add(decode(it, st)) } } else (0 until count).map {
 						if (later.size + 1 >= offsets.size) throw MarklessDecodeError("$at: more states than the states file holds")
 						later.add(offsets[later.size] until offsets[later.size + 1])
