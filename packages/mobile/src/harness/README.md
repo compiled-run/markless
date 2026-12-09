@@ -68,7 +68,16 @@ MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac o
 - An app whose `app.json` origin is the app server port needs that server. `open` serves its `api/` routes while it runs,
   on a port the system picks (the app is built with that origin), so a phone runner on the same Mac keeps its port. A built
   app opened another way has no server.
-- No CI job runs the Mac build, and Maestro does not drive a Mac app, so there are no journeys on the Mac yet.
+- `journey <rung or app folder> [--steps <file>] [--size <w>x<h>]` plays a rung's `expected.json` (or `--steps`, a file holding
+  `{ "steps": [...] }`) in the Mac app, since Maestro does not drive one: the shell (`MacJourney` in `shells/ios/MacJourney.swift`)
+  sizes its window (402x778 by default, the web column's phone), does each step's action and polls its looks for up to 30 s,
+  reading the accessibility elements on screen as a UI test does. A tap is a left click with the Mac's own mouse events; typing
+  clicks the field and types into it as the keyboard does, a character at a time. It plays `tap`, `type`, `submit`, `erase` and
+  `wait`, and checks `visible` (with iOS's `visibleOn`), `absent`, `offScreen`, `hidden`, `disabled`, `order`, `placed`,
+  `fields`, `title`, `invalid` and the test labels; any other action or look is refused by name before the build. A rung with
+  `server: "echo"` has the echo server meanwhile. It prints each step and exits 1 on the first that fails. Opening an app needs a
+  logged-in screen.
+- No CI job runs the Mac build.
 
 ## How a flow is checked
 

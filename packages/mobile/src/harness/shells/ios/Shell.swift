@@ -230,6 +230,7 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 		#if targetEnvironment(macCatalyst)
 		WindowShots.start(window)
 		ResizeSweep.start(window)
+		MacJourney.start(window)
 		#endif
 		// The labels cover the app's own controls, so only a build whose flow reads them shows them (`markless/test-labels`).
 		guard FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: "markless/test-labels").path) else { return }
