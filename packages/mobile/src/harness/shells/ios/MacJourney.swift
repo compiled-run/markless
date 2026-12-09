@@ -38,6 +38,7 @@ enum MacJourney {
 						failures = misses(step.checks, in: window)
 					}
 				}
+				if !failures.isEmpty { failures.append(sight(of: window)) }
 				reports.append(Report(step: index, passed: failures.isEmpty, failures: failures))
 				write()
 				if !failures.isEmpty { break }
@@ -157,6 +158,22 @@ enum MacJourney {
 		}
 	}
 
+	/// What the walk read when a step failed: the window, its scene's state and the elements' texts and frames, so a failure tells
+	/// a page that never laid out from text that is somewhere else.
+	private static func sight(of window: UIWindow) -> String {
+		let state = switch window.windowScene?.activationState {
+		case .foregroundActive: "foreground active"
+		case .foregroundInactive: "foreground inactive"
+		case .background: "background"
+		case .unattached, nil: "unattached"
+		@unknown default: "unknown"
+		}
+		let shown = elements(of: window)
+		let read = shown.prefix(12).map { "\($0.texts.map(JSON.quote).joined(separator: "/")) at \(NSCoder.string(for: $0.frame))" }
+		return "seen: window \(NSCoder.string(for: window.bounds.size)), scene \(state), \(shown.count) elements"
+			+ (read.isEmpty ? "" : ": \(read.joined(separator: ", "))")
+	}
+
 	private static func fieldValue(_ view: UIView) -> String? {
 		(view as? UITextField)?.text ?? (view as? UITextView)?.text
 	}
@@ -199,7 +216,7 @@ enum MacJourney {
 		let enabled: Bool
 		let identifier: String?
 
-		init(view: UIView?, object: NSObject, frame: CGRect) {
+		@MainActor init(view: UIView?, object: NSObject, frame: CGRect) {
 			self.view = view
 			let field = view as? UITextField
 			texts = [object.accessibilityLabel, object.accessibilityValue, field?.placeholder].compactMap { $0 }.filter { !$0.isEmpty }
