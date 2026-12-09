@@ -3,6 +3,7 @@ package dev.markless.mobile.view
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import dev.markless.mobile.core.CookieJar
 import dev.markless.mobile.core.SocketEvent
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -27,6 +28,7 @@ internal class ScriptSocket(
 	private val id: Int,
 	private val url: String,
 	private val protocols: List<String>,
+	private val cookies: CookieJar,
 	private val report: (List<SocketEvent>) -> Unit,
 ) {
 	private val main = Handler(Looper.getMainLooper())
@@ -112,18 +114,25 @@ internal class ScriptSocket(
 			.append("GET $target HTTP/1.1\r\nHost: $host\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n")
 			.append("Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\n")
 		if (protocols.isNotEmpty()) request.append("Sec-WebSocket-Protocol: ${protocols.joinToString(", ")}\r\n")
+		// The app's cookies go in the handshake, and the ones its answer sets are kept, as a browser's do.
+		cookies.header(uri)?.let { request.append("Cookie: $it\r\n") }
 		request.append("\r\n")
 		opened.getOutputStream().apply { write(request.toString().toByteArray(Charsets.UTF_8)); flush() }
 		val input = BufferedInputStream(opened.getInputStream())
 		val status = line(input)
 		if (status.split(' ').getOrNull(1) != "101") throw IllegalStateException("the server answered $status")
 		val headers = HashMap<String, String>()
+		val setCookies = ArrayList<String>()
 		while (true) {
 			val header = line(input)
 			if (header.isEmpty()) break
 			val colon = header.indexOf(':')
-			if (colon > 0) headers[header.substring(0, colon).trim().lowercase()] = header.substring(colon + 1).trim()
+			if (colon <= 0) continue
+			val name = header.substring(0, colon).trim().lowercase()
+			val value = header.substring(colon + 1).trim()
+			if (name == "set-cookie") setCookies.add(value) else headers[name] = value
 		}
+		cookies.keep(uri, mapOf("Set-Cookie" to setCookies))
 		val expected = Base64.encodeToString(MessageDigest.getInstance("SHA-1").digest((key + GUID).toByteArray(Charsets.US_ASCII)), Base64.NO_WRAP)
 		if (headers["sec-websocket-accept"] != expected) throw IllegalStateException("the server's Sec-WebSocket-Accept is wrong")
 		if (headers["upgrade"]?.lowercase() != "websocket") throw IllegalStateException("the server did not upgrade to websocket")

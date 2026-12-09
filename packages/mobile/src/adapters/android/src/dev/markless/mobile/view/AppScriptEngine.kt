@@ -131,7 +131,7 @@ internal class ScriptServices(private val context: android.content.Context) {
 
 	/** Opens the script's socket [id]; [reported] gets what it reports, in order, until it closes or the screen goes. */
 	fun openSocket(id: Int, url: String, protocols: List<String>, reported: (List<SocketEvent>) -> Unit) {
-		sockets[id] = ScriptSocket(id, url, protocols) { events ->
+		sockets[id] = ScriptSocket(id, url, protocols, ScriptCookies.jar(context)) { events ->
 			if (events.any { it is SocketEvent.Close }) sockets.remove(id)
 			if (!stopped) reported(events)
 		}
@@ -178,41 +178,75 @@ internal class ScriptServices(private val context: android.content.Context) {
 		return out.toByteArray()
 	}
 
-	private fun send(request: FetchRequest, call: Request): JsValue = try {
-		val connection = URL(request.url).openConnection() as HttpURLConnection
-		call.connection = connection
-		if (call.cancelled) connection.disconnect()
+	private fun send(request: FetchRequest, call: Request): JsValue {
 		try {
-			connection.requestMethod = request.method
-			for ((name, value) in request.headers) connection.addRequestProperty(name, value)
-			when (val body = request.body) {
-				is FetchBody.Text -> {
-					connection.doOutput = true
-					connection.outputStream.use { it.write(body.text.toByteArray(Charsets.UTF_8)) }
+			val jar = ScriptCookies.jar(context)
+			var address = URL(request.url)
+			var method = request.method
+			var body = request.body
+			var hops = 0
+			// Each hop of a redirect sends and keeps cookies as the first does, as a browser follows one.
+			while (true) {
+				val connection = address.openConnection() as HttpURLConnection
+				call.connection = connection
+				if (call.cancelled) connection.disconnect()
+				try {
+					connection.instanceFollowRedirects = false
+					connection.requestMethod = method
+					for ((name, value) in request.headers) {
+						if (body == null && request.body != null && name.equals("content-type", ignoreCase = true)) continue
+						connection.addRequestProperty(name, value)
+					}
+					if (request.cookies) jar.header(address.toURI())?.let { connection.setRequestProperty("Cookie", it) }
+					when (val sent = body) {
+						is FetchBody.Text -> {
+							connection.doOutput = true
+							connection.outputStream.use { it.write(sent.text.toByteArray(Charsets.UTF_8)) }
+						}
+						is FetchBody.Form -> {
+							val boundary = "MarklessBoundary" + UUID.randomUUID().toString().replace("-", "")
+							if (request.headers.none { it.first.equals("content-type", ignoreCase = true) })
+								connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+							val bytes = multipart(sent.parts, boundary)
+							connection.doOutput = true
+							connection.outputStream.use { it.write(bytes) }
+						}
+						null -> {}
+					}
+					val status = connection.responseCode
+					if (request.cookies) jar.keep(address.toURI(), connection.headerFields)
+					val location = connection.getHeaderField("Location")
+					if (status in REDIRECTS && location != null) {
+						if (hops == MAX_REDIRECTS) return JsValue.Obj(linkedMapOf("error" to JsValue.Str("too many redirects from ${request.url}")))
+						hops++
+						address = URL(address, location)
+						// A 303, or a 301 or 302 after a POST, follows with a GET and no body, as fetch does.
+						if (status == 303 || ((status == 301 || status == 302) && method == "POST")) {
+							method = "GET"
+							body = null
+						}
+						continue
+					}
+					val text = (if (status >= 400) connection.errorStream else connection.inputStream)?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
+					val headers = connection.headerFields.entries.filter { it.key != null }.flatMap { (name, values) -> values.map { JsValue.Arr(mutableListOf(JsValue.Str(name.lowercase(Locale.ROOT)), JsValue.Str(it))) } }
+					return JsValue.Obj(linkedMapOf(
+						"status" to JsValue.Num(status.toDouble()),
+						"statusText" to JsValue.Str(connection.responseMessage ?: ""),
+						"headers" to JsValue.Arr(headers.toMutableList()),
+						"body" to JsValue.Str(text),
+					))
+				} finally {
+					connection.disconnect()
 				}
-				is FetchBody.Form -> {
-					val boundary = "MarklessBoundary" + UUID.randomUUID().toString().replace("-", "")
-					if (request.headers.none { it.first.equals("content-type", ignoreCase = true) })
-						connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-					val bytes = multipart(body.parts, boundary)
-					connection.doOutput = true
-					connection.outputStream.use { it.write(bytes) }
-				}
-				null -> {}
 			}
-			val status = connection.responseCode
-			val body = (if (status >= 400) connection.errorStream else connection.inputStream)?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
-			val headers = connection.headerFields.entries.filter { it.key != null }.flatMap { (name, values) -> values.map { JsValue.Arr(mutableListOf(JsValue.Str(name.lowercase(Locale.ROOT)), JsValue.Str(it))) } }
-			JsValue.Obj(linkedMapOf(
-				"status" to JsValue.Num(status.toDouble()),
-				"statusText" to JsValue.Str(connection.responseMessage ?: ""),
-				"headers" to JsValue.Arr(headers.toMutableList()),
-				"body" to JsValue.Str(body),
-			))
-		} finally {
-			connection.disconnect()
+		} catch (e: Exception) {
+			return JsValue.Obj(linkedMapOf("error" to JsValue.Str(e.message ?: e.toString())))
 		}
-	} catch (e: Exception) {
-		JsValue.Obj(linkedMapOf("error" to JsValue.Str(e.message ?: e.toString())))
+	}
+
+	private companion object {
+		/** The statuses fetch follows a Location of, and how many hops it follows before it fails, as a browser's does. */
+		val REDIRECTS = setOf(301, 302, 303, 307, 308)
+		const val MAX_REDIRECTS = 20
 	}
 }

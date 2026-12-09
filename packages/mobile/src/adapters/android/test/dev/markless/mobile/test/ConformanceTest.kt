@@ -9,6 +9,7 @@ import dev.markless.mobile.core.Js
 import dev.markless.mobile.core.MemoryStore
 import dev.markless.mobile.core.PickedFile
 import dev.markless.mobile.core.JsValue
+import dev.markless.mobile.core.CookieJar
 import dev.markless.mobile.core.Json
 import dev.markless.mobile.core.JsString
 import dev.markless.mobile.core.MarklessDecodeError
@@ -1295,6 +1296,31 @@ private fun planTexts() {
 	check("a page text at its laid-out string keeps the recorded layout", replayed != null && "texts" !in replayed!!) { "$replayed" }
 }
 
+/**
+ * The app's cookie jar as a browser keeps one: a response's cookies go back to its origin and a WebSocket address on the same
+ * host, each `Set-Cookie` line is kept, `Max-Age=0` deletes, and a cookie with an expiry outlives the jar where a session one does not.
+ */
+private fun cookieJar() {
+	val file = java.io.File.createTempFile("markless-cookies", null).also { it.delete() }
+	try {
+		val jar = CookieJar(file)
+		val site = java.net.URI("http://127.0.0.1:28761/j71/login")
+		check("a jar starts empty", jar.header(site) == null) { "${jar.header(site)}" }
+		jar.keep(site, mapOf("set-cookie" to listOf("session=j71; Path=/; HttpOnly", "theme=dark; Path=/; Max-Age=3600")))
+		val sent = jar.header(java.net.URI("http://127.0.0.1:28761/j71/me"))?.split("; ")?.sorted()
+		check("both Set-Cookie lines are kept and sent back", sent == listOf("session=j71", "theme=dark")) { "$sent" }
+		val socket = jar.header(java.net.URI("ws://127.0.0.1:28761/j71"))?.split("; ")?.sorted()
+		check("a WebSocket address on the same host gets the cookies", socket == listOf("session=j71", "theme=dark")) { "$socket" }
+		check("another host gets none", jar.header(java.net.URI("http://localhost:28761/j71/me")) == null) { "${jar.header(java.net.URI("http://localhost:28761/j71/me"))}" }
+		val later = CookieJar(file).header(java.net.URI("http://127.0.0.1:28761/j71/me"))
+		check("a cookie with an expiry outlives the jar, a session cookie does not", later == "theme=dark") { "$later" }
+		jar.keep(site, mapOf("Set-Cookie" to listOf("session=; Path=/; Max-Age=0")))
+		check("Max-Age=0 deletes the cookie", jar.header(java.net.URI("http://127.0.0.1:28761/j71/me")) == "theme=dark") { "${jar.header(java.net.URI("http://127.0.0.1:28761/j71/me"))}" }
+	} finally {
+		file.delete()
+	}
+}
+
 /** A row's text its item empties has no box, as on the web: Dragon's layout gives it none, and the row's other boxes keep theirs. */
 private fun emptyRowText() {
 	fun hex(v: Double) = "\"${java.lang.Long.toHexString(v.toRawBits()).padStart(16, '0')}\""
@@ -1862,6 +1888,7 @@ fun main(args: Array<String>) {
 	rowFlattenedInline(File(System.getProperty("markless.fixtures") ?: error("set -Dmarkless.fixtures")))
 	planTexts()
 	emptyRowText()
+	cookieJar()
 	innerListRows()
 	planPerAssignment()
 	val dirs = args.map(::File)

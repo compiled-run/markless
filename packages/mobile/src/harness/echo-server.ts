@@ -52,6 +52,24 @@ export function multipartText(
 export const echoText = (request: EchoRequest): string =>
 	`${request.method} ${request.url} ${request.contentType ?? '-'} ${request.body}`;
 
+/** Where the echo server keeps a cookie session (rung J71): it signs in and out by `Set-Cookie`, and says which cookie came. */
+export const COOKIE_PATHS = '/j71/';
+
+/**
+ * The echo server's answer to a request under `COOKIE_PATHS`, given the `Cookie` it carried: `login` sets the session
+ * cookie, `logout` deletes it (`Max-Age=0`), and `me` names the cookie that came, or `none`. Undefined for another path.
+ */
+export function cookieAnswer(
+	path: string,
+	cookie: string | undefined,
+): { readonly setCookie?: string; readonly body: string } | undefined {
+	if (!path.startsWith(COOKIE_PATHS)) return undefined;
+	const name = path.slice(COOKIE_PATHS.length);
+	if (name === 'login') return { setCookie: 'session=j71; Path=/; HttpOnly', body: 'signed in' };
+	if (name === 'logout') return { setCookie: 'session=; Path=/; Max-Age=0', body: 'signed out' };
+	return { body: `cookie: ${cookie || 'none'}` };
+}
+
 /** The path whose WebSocket handshake the echo server turns away (403), so the page's socket fails. */
 export const REFUSED_SOCKET_PATH = '/j65-refused';
 
@@ -59,10 +77,11 @@ export const REFUSED_SOCKET_PATH = '/j65-refused';
 export const chosenProtocol = (offered: ReadonlyArray<string>): string => offered.at(-1) ?? '';
 
 /**
- * What the echo server's socket answers a text message with: `{ type: 'echo', text }` back as it came, and for
- * `{ type: 'push', count }` that many `{ type: 'push', seq }` messages at once, numbered from 1; anything else, nothing.
+ * What the echo server's socket answers a text message with: `{ type: 'echo', text }` back as it came, for
+ * `{ type: 'push', count }` that many `{ type: 'push', seq }` messages at once, numbered from 1, and for `{ type: 'cookie' }`
+ * the `Cookie` its handshake carried (`none` without one); anything else, nothing.
  */
-export function socketReplies(data: string): string[] {
+export function socketReplies(data: string, cookie?: string): string[] {
 	let message: { type?: unknown; text?: unknown; count?: unknown };
 	try {
 		message = JSON.parse(data) as typeof message;
@@ -70,6 +89,7 @@ export function socketReplies(data: string): string[] {
 		return [];
 	}
 	if (message.type === 'echo') return [JSON.stringify({ type: 'echo', text: message.text })];
+	if (message.type === 'cookie') return [JSON.stringify({ type: 'cookie', cookie: cookie || 'none' })];
 	if (message.type === 'push' && typeof message.count === 'number')
 		return Array.from({ length: message.count }, (_, index) =>
 			JSON.stringify({ type: 'push', seq: index + 1 }),
@@ -98,7 +118,7 @@ const bigLength = (length: number) => {
 };
 
 /** Accepts a WebSocket on `socket`, answering each text message with `socketReplies` and a close with the same close. */
-function acceptSocket(socket: Duplex, key: string, offered: ReadonlyArray<string>): void {
+function acceptSocket(socket: Duplex, key: string, offered: ReadonlyArray<string>, cookie?: string): void {
 	const accept = createHash('sha1')
 		.update(key + SOCKET_GUID)
 		.digest('base64');
@@ -154,7 +174,7 @@ function acceptSocket(socket: Duplex, key: string, offered: ReadonlyArray<string
 			if (closed) continue;
 			socket.write(
 				Buffer.concat(
-					socketReplies(text).map((reply) =>
+					socketReplies(text, cookie).map((reply) =>
 						socketFrame(0x1, Buffer.from(reply, 'utf8')),
 					),
 				),
@@ -186,6 +206,19 @@ export async function startEchoServer(port = ECHO_SERVER_PORT): Promise<{
 				body,
 			};
 			requests.push(seen);
+			const session = cookieAnswer(new URL(seen.url, 'http://localhost').pathname, request.headers.cookie);
+			if (session) {
+				// A page's credentialed request reads the answer only when it names the page's origin and allows credentials.
+				response.writeHead(200, {
+					'content-type': 'text/plain; charset=utf-8',
+					'access-control-allow-origin': request.headers.origin ?? '*',
+					'access-control-allow-credentials': 'true',
+					vary: 'Origin',
+					...(session.setCookie ? { 'set-cookie': session.setCookie } : {}),
+				});
+				response.end(request.method === 'OPTIONS' ? '' : session.body);
+				return;
+			}
 			response.writeHead(200, {
 				'content-type': 'text/plain; charset=utf-8',
 				'access-control-allow-origin': '*',
@@ -209,7 +242,7 @@ export async function startEchoServer(port = ECHO_SERVER_PORT): Promise<{
 			.split(',')
 			.map((protocol) => protocol.trim())
 			.filter((protocol) => protocol !== '');
-		acceptSocket(socket, key, offered);
+		acceptSocket(socket, key, offered, request.headers.cookie);
 	});
 	await new Promise<void>((resolve, reject) => {
 		server.once('error', (error: NodeJS.ErrnoException) =>

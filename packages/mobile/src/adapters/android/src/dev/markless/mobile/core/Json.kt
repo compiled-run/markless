@@ -196,6 +196,7 @@ fun Json.obj(what: String): Map<String, Json> = (this as? Json.Obj)?.fields ?: t
 fun Json.arr(what: String): List<Json> = (this as? Json.Arr)?.items ?: throw MarklessDecodeError("$what must be an array")
 fun Json.str(what: String): String = (this as? Json.Str)?.value ?: throw MarklessDecodeError("$what must be a string")
 fun Json.num(what: String): Double = (this as? Json.Num)?.value ?: throw MarklessDecodeError("$what must be a number")
+fun Json.bool(what: String): Boolean = (this as? Json.Bool)?.value ?: throw MarklessDecodeError("$what must be true or false")
 
 fun Map<String, Json>.field(name: String, what: String): Json = this[name] ?: throw MarklessDecodeError("$what is missing \"$name\"")
 

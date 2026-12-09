@@ -1,0 +1,48 @@
+appId: ${APP_ID}
+name: j71-cookies
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+- launchApp
+- assertVisible: Cookies
+- assertVisible: "Session: none"
+- assertVisible: "Fetch: not asked"
+- assertVisible: "Without cookies: not asked"
+- assertVisible: "Socket: not asked"
+- tapOn: Who am I
+- assertNotVisible: "Fetch: not asked"
+- assertVisible: "Fetch: cookie: none"
+- assertVisible: "Session: none"
+- assertNotVisible: "Fetch: not asked"
+- tapOn: Sign in
+- assertNotVisible: "Session: none"
+- assertVisible: "Session: signed in"
+- assertVisible: "Fetch: cookie: none"
+- assertNotVisible: "Session: none"
+- tapOn: Who am I
+- assertNotVisible: "Fetch: cookie: none"
+- assertVisible: "Fetch: cookie: session=j71"
+- assertVisible: "Without cookies: not asked"
+- assertNotVisible: "Fetch: cookie: none"
+- tapOn: Ask without cookies
+- assertNotVisible: "Without cookies: not asked"
+- assertVisible: "Without cookies: cookie: none"
+- assertVisible: "Socket: not asked"
+- assertNotVisible: "Without cookies: not asked"
+- tapOn: Ask the socket
+- assertNotVisible: "Socket: not asked"
+- assertVisible: "Socket: session=j71"
+- assertVisible: "Session: signed in"
+- assertNotVisible: "Socket: not asked"
+- tapOn: Sign out
+- assertNotVisible: "Session: signed in"
+- assertVisible: "Session: signed out"
+- assertVisible: "Fetch: cookie: session=j71"
+- assertNotVisible: "Session: signed in"
+- tapOn: Who am I
+- assertNotVisible: "Fetch: cookie: session=j71"
+- assertVisible: "Fetch: cookie: none"
+- assertNotVisible: "Fetch: cookie: session=j71"
