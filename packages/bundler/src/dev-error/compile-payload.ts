@@ -12,7 +12,7 @@ import {
 	type MarklessDevFrameLine,
 } from './index.ts';
 
-type SourceEdit = NonNullable<
+export type SourceEdit = NonNullable<
 	NonNullable<CompilerDiagnostic['fix']>['choices']
 >[number]['edits'][number];
 
@@ -28,6 +28,8 @@ export function createDetailedCompileErrorPayload(input: {
 	readonly details: string;
 	readonly root?: string;
 	readonly readSource: (filename: string) => string | undefined;
+	/** Dev server only: records a change it may later write and returns the id the browser sends back. */
+	readonly issueFix?: (filename: string, source: string, edits: ReadonlyArray<SourceEdit>) => string;
 }): MarklessDevErrorPayload {
 	const payload = createCompileErrorPayload(input);
 	const sources = new Map<string, string | undefined>([[input.filename, input.source]]);
@@ -67,7 +69,14 @@ export function createDetailedCompileErrorPayload(input: {
 				return source === undefined ||
 					!choice.edits.every((edit) => edit.filename === first!.filename)
 					? []
-					: [fixChoice(source, choice.label, choice.edits, shown(first!.filename))];
+					: [
+							{
+								...fixChoice(source, choice.label, choice.edits, shown(first!.filename)),
+								...(input.issueFix
+									? { applyId: input.issueFix(first!.filename, source, choice.edits) }
+									: {}),
+							},
+						];
 			});
 			return {
 				...described,

@@ -19,7 +19,9 @@ export default function Subtitle({ marks }) @{
 }
 `;
 
-async function payload() {
+async function payload(
+	issueFix?: Parameters<typeof createDetailedCompileErrorPayload>[0]['issueFix'],
+) {
 	const child = await compileTsrxModule({
 		filename: `${root}/components/term.tsrx`,
 		source: term,
@@ -45,6 +47,7 @@ async function payload() {
 		details: 'blocked',
 		root,
 		readSource: (filename) => files[filename],
+		...(issueFix ? { issueFix } : {}),
 	});
 }
 
@@ -85,4 +88,19 @@ test('the suggested change is the real code before and after', async () => {
 		'    </span>',
 	]);
 	expect(choice?.after[0]?.colours).toContainEqual([5, 9, 'tag']);
+});
+
+test('the browser gets an apply id only from the dev server, and never the edits themselves', async () => {
+	const [plain] = (await payload()).diagnostics;
+	expect(plain?.fix?.choices?.[0]?.applyId).toBeUndefined();
+	const issued: Array<{ filename: string; edits: number }> = [];
+	const [served] = (
+		await payload((filename, _source, edits) => {
+			issued.push({ filename, edits: edits.length });
+			return 'issued-1';
+		})
+	).diagnostics;
+	expect(served?.fix?.choices?.[0]?.applyId).toBe('issued-1');
+	expect(issued).toEqual([{ filename: `${root}/components/term.tsrx`, edits: 4 }]);
+	expect(JSON.stringify(served)).not.toContain('"edits"');
 });

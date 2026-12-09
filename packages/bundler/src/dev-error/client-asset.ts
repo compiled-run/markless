@@ -6,6 +6,7 @@ import {
 	MARKLESS_DEV_RELOADS_ATTRIBUTE,
 	MARKLESS_DEV_RELOADS_EVENT,
 } from './index.ts';
+import { MARKLESS_DEV_FIX_APPLY_EVENT, MARKLESS_DEV_FIX_RESULT_EVENT } from './issued-fixes.ts';
 import {
 	OVERLAY_RENDERER_SOURCE,
 	OVERLAY_STYLES,
@@ -24,6 +25,8 @@ const CLEAR_EVENT = ${JSON.stringify(MARKLESS_DEV_ERROR_CLEAR_EVENT)};
 const RELOADS_EVENT = ${JSON.stringify(MARKLESS_DEV_RELOADS_EVENT)};
 const RELOADS_ATTRIBUTE = ${JSON.stringify(MARKLESS_DEV_RELOADS_ATTRIBUTE)};
 const PAGE_EDIT_EVENT = ${JSON.stringify(MARKLESS_DEV_PAGE_EDIT_EVENT)};
+const FIX_APPLY_EVENT = ${JSON.stringify(MARKLESS_DEV_FIX_APPLY_EVENT)};
+const FIX_RESULT_EVENT = ${JSON.stringify(MARKLESS_DEV_FIX_RESULT_EVENT)};
 const ELEMENT = 'markless-dev-error-overlay';
 const SUPPRESSION = 'data-markless-vite-overlay-suppression';
 const OPEN_IN_EDITOR = ${JSON.stringify(`${base}/__open-in-editor`)};
@@ -32,6 +35,15 @@ const renderMarklessDevError = ${OVERLAY_RENDERER_SOURCE};
 let currentPayload;
 let observer;
 let returnFocus;
+const applying = new Map();
+hot.on(FIX_RESULT_EVENT, (result) => { applying.get(result.id)?.(result); applying.delete(result.id); });
+function onApply(id) {
+  return new Promise((resolve, reject) => {
+    applying.set(id, resolve);
+    setTimeout(() => { if (applying.delete(id)) reject(new Error('timeout')); }, 10000);
+    hot.send(FIX_APPLY_EVENT, { id });
+  });
+}
 
 const styles = ${JSON.stringify(`:host{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:clamp(.75rem,3vw,2.5rem);background:#0008;color-scheme:light dark}${OVERLAY_STYLES}`)};
 
@@ -49,7 +61,7 @@ class MarklessDevErrorOverlay extends HTMLElement {
   }
   show(payload) {
     const panel = this.shadowRoot.querySelector('article');
-    renderMarklessDevError(panel, payload, { openInEditor: OPEN_IN_EDITOR, variant });
+    renderMarklessDevError(panel, payload, { openInEditor: OPEN_IN_EDITOR, variant, onApply });
     panel.setAttribute('role', 'dialog');
     const recovery = document.createElement('p'); recovery.className = 'quiet';
     recovery.textContent = 'Fixing the error clears this overlay. Press Escape or click outside to hide it for now.';
