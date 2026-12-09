@@ -396,7 +396,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			: site.testReadsRowItem || site.armIndexSource !== undefined
 				? null
 				: resolveBranchTestRead(
-						site.testSource,
+						site.testPathSource ?? site.testSource,
 						input,
 						graphBindingMap(input.semanticGraph, undefined, site.componentName),
 						semanticAliasMap(input.semanticGraph, undefined, site.componentName),

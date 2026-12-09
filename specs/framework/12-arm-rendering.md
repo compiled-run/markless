@@ -63,6 +63,11 @@ prerender evaluator, and row templates evaluate wherever they would otherwise
 evaluate the authored test text. Both shapes stay in tier 3: the flip rebuilds
 the chosen arm from compiled markup and never escalates for the chain itself.
 
+A test that is a bare read through optional links (`@if (me?.imageKey)`,
+`@switch (me?.role)`) is the graph read of the same path (`me.imageKey`): a read
+through a missing value is already undefined, so the arm is picked, and the
+`@try` waits on that value, exactly as for the read written without `?.`.
+
 ## D2. Escalation is never silent
 
 If tier 3 cannot handle a flip (e.g. the @if contains a component), the
