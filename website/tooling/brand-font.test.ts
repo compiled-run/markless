@@ -1,11 +1,17 @@
-import { expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { afterAll, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BRAND_FONT_FILES, BRAND_FONT_MODULE, brandFont, brandFontMode, brandFontPreloadsModule } from './brand-font.ts';
 
+const made: string[] = [];
+afterAll(() => {
+	for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
 const folder = (files: readonly string[]) => {
-	const dir = mkdtempSync(join(tmpdir(), 'brand-font-'));
+	const dir = mkdtempSync(join(tmpdir(), 'brand-font-test-'));
+	made.push(dir);
 	for (const file of files) writeFileSync(join(dir, file), '');
 	return dir;
 };
@@ -43,4 +49,28 @@ it('points the stylesheet import at the faces the folder holds', () => {
 			brandFontPreloadsModule(stylesheet === 'brand-font.css' ? 'brand' : 'fallback', dir),
 		);
 	}
+});
+
+it('reads the folder from the environment instead of the default, and the remote copy only with both of its variables', async () => {
+	const { brandFontSources } = await import('../scripts/brand-font.ts');
+	expect(brandFontSources({ MARKLESS_PRIVATE_FONTS: '/fonts' })).toEqual([{ kind: 'folder', dir: '/fonts' }]);
+	expect(brandFontSources({ MARKLESS_PRIVATE_ASSETS_REPO: 'a/b' })).toHaveLength(1);
+	expect(brandFontSources({ MARKLESS_PRIVATE_ASSETS_REPO: 'a/b', MARKLESS_PRIVATE_ASSETS_TOKEN: 't' })[1]).toEqual({
+		kind: 'remote',
+		repo: 'a/b',
+		token: 't',
+	});
+});
+
+it('copies from the first folder that has every file, and otherwise leaves the build in fallback mode', async () => {
+	const { setUpBrandFont } = await import('../scripts/brand-font.ts');
+	const into = folder([]);
+	expect((await setUpBrandFont(into, [{ kind: 'folder', dir: folder(BRAND_FONT_FILES.slice(1)) }])).mode).toBe('fallback');
+	expect(brandFontMode(into)).toBe('fallback');
+	const copied = await setUpBrandFont(into, [
+		{ kind: 'folder', dir: folder([]) },
+		{ kind: 'folder', dir: folder(BRAND_FONT_FILES) },
+	]);
+	expect(copied).toEqual({ mode: 'brand', into, from: 'folder' });
+	expect(brandFontMode(into)).toBe('brand');
 });
