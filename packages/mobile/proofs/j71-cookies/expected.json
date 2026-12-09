@@ -1,0 +1,65 @@
+{
+	"rung": "J71",
+	"name": "One cookie jar for fetch and WebSocket, as the web keeps one: a cookie a response sets goes back with a credentialed fetch and a socket's handshake, not with credentials: 'omit', and Max-Age=0 deletes it",
+	"server": "echo",
+	"steps": [
+		{
+			"visible": [
+				"Cookies",
+				"Session: none",
+				"Fetch: not asked",
+				"Without cookies: not asked",
+				"Socket: not asked"
+			]
+		},
+		{
+			"do": {
+				"tap": "Who am I"
+			},
+			"visible": ["Fetch: cookie: none", "Session: none"],
+			"absent": ["Fetch: not asked"]
+		},
+		{
+			"do": {
+				"tap": "Sign in"
+			},
+			"visible": ["Session: signed in", "Fetch: cookie: none"],
+			"absent": ["Session: none"]
+		},
+		{
+			"do": {
+				"tap": "Who am I"
+			},
+			"visible": ["Fetch: cookie: session=j71", "Without cookies: not asked"],
+			"absent": ["Fetch: cookie: none"]
+		},
+		{
+			"do": {
+				"tap": "Ask without cookies"
+			},
+			"visible": ["Without cookies: cookie: none", "Socket: not asked"],
+			"absent": ["Without cookies: not asked"]
+		},
+		{
+			"do": {
+				"tap": "Ask the socket"
+			},
+			"visible": ["Socket: session=j71", "Session: signed in"],
+			"absent": ["Socket: not asked"]
+		},
+		{
+			"do": {
+				"tap": "Sign out"
+			},
+			"visible": ["Session: signed out", "Fetch: cookie: session=j71"],
+			"absent": ["Session: signed in"]
+		},
+		{
+			"do": {
+				"tap": "Who am I"
+			},
+			"visible": ["Fetch: cookie: none"],
+			"absent": ["Fetch: cookie: session=j71"]
+		}
+	]
+}

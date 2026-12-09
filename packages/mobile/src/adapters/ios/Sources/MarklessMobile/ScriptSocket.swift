@@ -13,6 +13,7 @@ final class ScriptSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Send
 	private var dropped = false
 	private var task: URLSessionWebSocketTask?
 	private var session: URLSession?
+	private var address: URL?
 	private let report: @MainActor ([NativeSocketEvent]) -> Void
 
 	@MainActor
@@ -26,8 +27,15 @@ final class ScriptSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Send
 		}
 		let queue = OperationQueue()
 		queue.maxConcurrentOperationCount = 1
-		let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: queue)
-		let task = session.webSocketTask(with: address, protocols: protocols)
+		// The jar's cookies go in the handshake, and the ones its answer sets are kept (`didOpenWithProtocol`), as a browser does.
+		let configuration = URLSessionConfiguration.ephemeral
+		configuration.httpShouldSetCookies = false
+		let session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
+		var handshake = URLRequest(url: address)
+		if let cookie = ScriptCookies.header(for: address) { handshake.setValue(cookie, forHTTPHeaderField: "Cookie") }
+		if !protocols.isEmpty { handshake.setValue(protocols.joined(separator: ", "), forHTTPHeaderField: "Sec-WebSocket-Protocol") }
+		self.address = address
+		let task = session.webSocketTask(with: handshake)
 		self.session = session
 		self.task = task
 		task.resume()
@@ -92,7 +100,9 @@ final class ScriptSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Send
 	}
 
 	func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol chosen: String?) {
-		let extensions = (webSocketTask.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Sec-WebSocket-Extensions") ?? ""
+		let answer = webSocketTask.response as? HTTPURLResponse
+		if let answer, let address { ScriptCookies.keep(answer, for: address) }
+		let extensions = answer?.value(forHTTPHeaderField: "Sec-WebSocket-Extensions") ?? ""
 		push([.open(id: id, protocol: chosen ?? "", extensions: extensions)])
 		receive()
 	}

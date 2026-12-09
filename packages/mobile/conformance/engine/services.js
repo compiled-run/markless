@@ -225,6 +225,15 @@ if (!host) {
 		this.json = function () { return Promise.resolve().then(function () { return JSON.parse(body); }); };
 		this.arrayBuffer = function () { return Promise.resolve().then(function () { return utf8Bytes(body).buffer; }); };
 	};
+	// A URL's origin as the web compares it: scheme and host lowercased, a scheme's default port dropped.
+	var originOf = function (url) {
+		var found = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/([^\/?#]*)/.exec(url);
+		if (!found) return null;
+		var scheme = found[1].toLowerCase();
+		var authority = found[2].slice(found[2].lastIndexOf('@') + 1).toLowerCase();
+		if ((scheme === 'http' && /:80$/.test(authority)) || (scheme === 'https' && /:443$/.test(authority))) authority = authority.slice(0, authority.lastIndexOf(':'));
+		return scheme + '://' + authority;
+	};
 	g.fetch = function (input, init) {
 		return new Promise(function (resolve, reject) {
 			var url = typeof input === 'string' ? input : input && (input.href || input.url);
@@ -265,7 +274,10 @@ if (!host) {
 			}
 			var id = host.nextRequest++;
 			host.requests[id] = { resolve: resolve, reject: reject, url: url };
-			output().requests.push({ id: id, request: { url: url, method: String(options.method || 'GET').toUpperCase(), headers: headers, body: body } });
+			// The cookie jar takes part as the web's credentials mode says: always, never, or for the app's own origin only.
+			var credentials = options.credentials === 'include' || options.credentials === 'omit' ? options.credentials : 'same-origin';
+			var cookies = credentials === 'include' || (credentials === 'same-origin' && !!host.origin && originOf(url) === originOf(host.origin));
+			output().requests.push({ id: id, request: { url: url, method: String(options.method || 'GET').toUpperCase(), headers: headers, body: body, cookies: cookies } });
 			if (signal && typeof signal.addEventListener === 'function')
 				signal.addEventListener('abort', function () {
 					if (!host.requests[id]) return;

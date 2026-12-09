@@ -934,10 +934,10 @@ public final class NativeRuntime {
 		}
 		let requests = try result["requests"].array().map { request -> NativeJournalEntry in
 			let fields = try request.object(["id", "request"])
-			let asked = try fields["request"].object(["url", "method", "headers", "body"])
+			let asked = try fields["request"].object(["url", "method", "headers", "body", "cookies"])
 			return .fetch(id: try wholeNumber(fields["id"]), request: NativeFetchRequest(
 				url: try asked["url"].string(), method: try asked["method"].string(), headers: try decodeHeaders(asked["headers"]),
-				body: try NativeFetchBody.decode(asked["body"].value)))
+				body: try NativeFetchBody.decode(asked["body"].value), cookies: try asked["cookies"].bool()))
 		}
 		let sockets = try (result.has("sockets") ? result["sockets"].array() : []).map { op -> NativeJournalEntry in
 			let fields = try op.object(required: ["op", "id"], optional: ["url", "protocols", "data", "code", "reason"])

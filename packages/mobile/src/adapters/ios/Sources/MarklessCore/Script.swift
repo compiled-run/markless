@@ -79,12 +79,22 @@ public struct NativeFetchRequest: Equatable, Sendable {
 	public let method: String
 	public let headers: [NativeHeader]
 	public let body: NativeFetchBody?
+	/// Whether the app's cookie jar sends its cookies with the request and keeps those the response sets (fetch's `credentials`).
+	public let cookies: Bool
+
+	public init(url: String, method: String, headers: [NativeHeader], body: NativeFetchBody?, cookies: Bool) {
+		self.url = url
+		self.method = method
+		self.headers = headers
+		self.body = body
+		self.cookies = cookies
+	}
 
 	var json: JSONValue {
 		.object([
 			("url", .string(url)), ("method", .string(method)),
 			("headers", .array(headers.map { .array([.string($0.name), .string($0.value)]) })),
-			("body", body?.json ?? .null),
+			("body", body?.json ?? .null), ("cookies", .bool(cookies)),
 		])
 	}
 }

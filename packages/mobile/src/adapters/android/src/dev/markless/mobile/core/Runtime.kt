@@ -184,8 +184,8 @@ sealed interface SocketEvent {
 }
 
 /** A request as the script made it: an absolute [url], and a text [body] or none. */
-data class FetchRequest(val url: String, val method: String, val headers: List<Pair<String, String>>, val body: FetchBody?) {
-	fun toJson() = "{\"url\":${jsonString(url)},\"method\":${jsonString(method)},\"headers\":${headers.joinToString(",", "[", "]") { "[${jsonString(it.first)},${jsonString(it.second)}]" }},\"body\":${body?.toJson() ?: "null"}}"
+data class FetchRequest(val url: String, val method: String, val headers: List<Pair<String, String>>, val body: FetchBody?, val cookies: Boolean) {
+	fun toJson() = "{\"url\":${jsonString(url)},\"method\":${jsonString(method)},\"headers\":${headers.joinToString(",", "[", "]") { "[${jsonString(it.first)},${jsonString(it.second)}]" }},\"body\":${body?.toJson() ?: "null"},\"cookies\":$cookies}"
 }
 
 /** A request's body: text, or a FormData's entries, which the host sends as multipart/form-data with a boundary of its own. */
@@ -846,6 +846,7 @@ class Runtime(
 					q.field("method", "request").str("request.method"),
 					q.field("headers", "request").arr("request.headers").map { h -> h.arr("request.headers[]").let { it[0].str("a header name") to it[1].str("a header value") } },
 					FetchBody.decode(q.field("body", "request")),
+					q.field("cookies", "request").bool("request.cookies"),
 				)
 				JournalEntry.Fetch(id(o.field("id", "leave().requests[]")), request)
 			} +

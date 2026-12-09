@@ -273,7 +273,8 @@
 								"text/plain"
 							]
 						],
-						"body": "hello"
+						"body": "hello",
+						"cookies": false
 					}
 				}
 			]
@@ -325,7 +326,8 @@
 								"text/plain"
 							]
 						],
-						"body": "hello"
+						"body": "hello",
+						"cookies": false
 					}
 				}
 			]

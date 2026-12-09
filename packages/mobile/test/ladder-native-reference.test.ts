@@ -34,6 +34,7 @@ import {
 } from '../src/harness/rung.ts';
 import {
 	chosenProtocol,
+	cookieAnswer,
 	echoText,
 	multipartText,
 	REFUSED_SOCKET_PATH,
@@ -132,11 +133,36 @@ function scriptServices() {
 	let now = 0;
 	const timers = new Map<string, number>();
 	const host = nodeScriptHost('00'.repeat(32));
+	// The app's cookie jar, as a phone's host keeps one for the echo server's one host: fetch and sockets share it.
+	const jar = new Map<string, string>();
+	const cookieHeader = () =>
+		jar.size === 0 ? undefined : [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+	const keepCookie = (line: string) => {
+		const [pair = '', ...attributes] = line.split(';');
+		const name = pair.slice(0, pair.indexOf('=')).trim();
+		if (attributes.some((attribute) => attribute.trim().toLowerCase() === 'max-age=0')) jar.delete(name);
+		else jar.set(name, pair.slice(pair.indexOf('=') + 1).trim());
+	};
+	const socketCookies = new Map<number, string | undefined>();
 	const answer = (entry: NativeJournalEntry): NativeAction | undefined => {
 		if (entry.op === 'timer') timers.set(entry.timer, now + entry.ms);
 		else if (entry.op === 'clearTimer') timers.delete(entry.timer);
 		else if (entry.op === 'fetch') {
 			const url = new URL(entry.request.url);
+			const session = cookieAnswer(url.pathname, entry.request.cookies ? cookieHeader() : undefined);
+			if (session) {
+				if (entry.request.cookies && session.setCookie) keepCookie(session.setCookie);
+				return {
+					event: 'response',
+					id: entry.id,
+					response: {
+						status: 200,
+						statusText: 'OK',
+						headers: [['content-type', 'text/plain; charset=utf-8']],
+						body: session.body,
+					},
+				};
+			}
 			const body = entry.request.body;
 			const contentType =
 				entry.request.headers.find(
@@ -166,6 +192,7 @@ function scriptServices() {
 				},
 			};
 		}
+		if (entry.op === 'socket') socketCookies.set(entry.id, cookieHeader());
 		if (entry.op === 'socket')
 			return {
 				event: 'socket',
@@ -193,7 +220,7 @@ function scriptServices() {
 		if (entry.op === 'socketSend')
 			return {
 				event: 'socket',
-				events: socketReplies(entry.data).map((data) => ({
+				events: socketReplies(entry.data, socketCookies.get(entry.id)).map((data) => ({
 					id: entry.id,
 					type: 'message' as const,
 					data,

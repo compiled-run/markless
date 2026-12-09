@@ -722,7 +722,8 @@
 						"url": "http://127.0.0.1:28761/j11/word?word=apple",
 						"method": "GET",
 						"headers": [],
-						"body": null
+						"body": null,
+						"cookies": false
 					}
 				}
 			]

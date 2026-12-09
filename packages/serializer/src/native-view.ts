@@ -1835,6 +1835,8 @@ export type NativeFetchRequest = {
 	readonly headers: ReadonlyArray<readonly [string, string]>;
 	/** Text, or a FormData's entries, which the host sends as multipart/form-data with a boundary of its own. */
 	readonly body: string | { readonly form: ReadonlyArray<NativeFormPart> } | null;
+	/** Whether the app's cookie jar sends its cookies with the request and keeps the cookies the response sets (fetch's `credentials`). */
+	readonly cookies: boolean;
 };
 
 /** A FormData entry: its text, or a file by its text or by the host's reference to a file a picker chose. */
