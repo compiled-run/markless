@@ -3420,6 +3420,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly joinedRepeatKeys?: true;
 	/** A nested `@for` of this module reads its list from an expression over its enclosing rows, so the app's browser runtime must work such lists out; absent otherwise. */
 	readonly nestedRowCollections?: true;
+	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
+	readonly rowBehaviors?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

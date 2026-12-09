@@ -51,6 +51,10 @@ import type {
 // Only the CSR activation seam is graph-less, and it never reaches dispatch:
 // every context built here carries `input.graph`. Dispatch declares that shape
 // for itself rather than re-checking a graph it is holding.
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+type RowBehaviorsStart = {
+	readonly __marklessStartRowBehaviorsAround?: (element: ResumeDomElement) => Promise<unknown> | undefined;
+};
 type DispatchSymbolContext = Omit<ResumeSymbolContext, 'graph'> & {
 	readonly graph: RuntimeGraph;
 };
@@ -75,17 +79,6 @@ export type ResumeRowEventRecords = WeakMap<ResumeDomElement, Map<string, Resume
 export type DisposedRepeatRow = ResumeDomElement & {
 	__marklessRowParent?: ResumeDomElement;
 };
-type RowBehaviorRoot = { readonly __marklessStartRowBehaviors?: (target: ResumeDomElement) => Promise<void> };
-// Every row around the element, nested rows' enclosing rows included, starts the behaviors whose host holds it.
-// Undefined, so a dispatch waits no extra turn, when no row around it has attach.
-function startRowBehaviorsAround(element: ResumeDomElement): Promise<unknown> | undefined {
-	let starting: Array<Promise<void>> | undefined;
-	for (let at: ResumeDomElement | null | undefined = element; at; at = at.parentElement) {
-		const start = (at as RowBehaviorRoot).__marklessStartRowBehaviors;
-		if (start) (starting ??= []).push(start(element));
-	}
-	return starting && Promise.all(starting);
-}
 export type ResumeEventWiring = ReturnType<typeof createEventWiring>;
 type ExecutionLogGlobal = typeof globalThis & {
 	__mxLog?: Set<string>;
@@ -718,8 +711,10 @@ export function createEventWiring(input: {
 					const activation = input.activateBehaviorsFromTrigger(hostNodeId);
 					if (activation) await activation;
 				}
-				const rowStart = startRowBehaviorsAround(element);
-				if (rowStart) await rowStart;
+				if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
+					const starting = (globalThis as RowBehaviorsStart).__marklessStartRowBehaviorsAround?.(element);
+					if (starting) await starting;
+				}
 				await settleWriteObservers();
 				// Which rendered row this record belongs to. A bound symbol's id names
 				// only the component edge, so without this the handler for row B would
@@ -764,9 +759,10 @@ export function createEventWiring(input: {
 			async () => {
 				await settleWriteObservers();
 				repeats.validateOneRepeat(input.graph, repeat);
-				// A served row's attach starts before the first handler on its host or inside it, as a plain element's does.
-				const rowStart = startRowBehaviorsAround(element);
-				if (rowStart) await rowStart;
+				if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
+					const starting = (globalThis as RowBehaviorsStart).__marklessStartRowBehaviorsAround?.(element);
+					if (starting) await starting;
+				}
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
 					locals: {

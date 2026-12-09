@@ -10,6 +10,8 @@ import {
 	protocolBoundSymbolBase,
 } from '../../../serializer/src/protocol-constants.ts';
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
+
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 import type {
 	ComposedArmRecordQualifier,
 	ResumeAsyncBoundaryRecord,
@@ -1191,6 +1193,22 @@ function composedBoundaryArmRecords(
 			})),
 		}),
 	});
+	if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+		set = {
+			...set,
+			keyedRepeats: set.keyedRepeats?.map((repeat) =>
+				repeat.rowBehaviors
+					? {
+							...repeat,
+							rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
+								...behavior,
+								...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
+								symbolId: symbol(behavior.symbolId),
+							})),
+						}
+					: repeat,
+			),
+		};
 	return {
 		locators: set.locators.map(prefixHost),
 		events: set.events.map((event) => ({
@@ -1230,13 +1248,6 @@ function composedBoundaryArmRecords(
 				...event,
 				symbolIds: event.symbolIds.map((symbolId) => symbol(symbolId)),
 			})),
-			...(repeat.rowBehaviors && {
-				rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
-					...behavior,
-					...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
-					symbolId: symbol(behavior.symbolId),
-				})),
-			}),
 		})),
 		...(set.branches
 			? {

@@ -5,6 +5,7 @@ import { rowBehaviorInputs, type RowBehaviorRecord } from '../row-behavior-input
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 
 // The direct-DOM renderer runs in the browser against real DOM. Chunk
 // coordinates address elements, so the walk below hands back elements.
@@ -68,7 +69,13 @@ type DirectRepeat = {
 		readonly handleId: string;
 		readonly name: string;
 	}>;
-	readonly rowBehaviors?: ReadonlyArray<RowBehaviorRecord>;
+	readonly rowBehaviors?: ReadonlyArray<{
+		readonly hostPath: ReadonlyArray<number>;
+		readonly symbolId: string;
+		readonly inputPaths: ReadonlyArray<ReadonlyArray<string> | null>;
+		readonly inputValues?: ReadonlyArray<unknown>;
+		readonly inputGraphReads?: RowBehaviorRecord['inputGraphReads'];
+	}>;
 };
 type DirectRenderData = {
 	readonly rootChunkId: string;
@@ -620,7 +627,10 @@ async function attachDirectRepeatBehaviors(
 				);
 				return record.handleTargets[handleIndex];
 			},
-			behaviorInputs: rowBehaviorInputs(behavior, record.item, (id, path) => graph.read(id, path)),
+			behaviorInputs:
+				typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__
+					? rowBehaviorInputs(behavior, record.item, (id, path) => graph.read(id, path))
+					: behavior.inputPaths.map((path) => readMarklessPublicPath(record.item, path!)),
 		});
 		if (typeof cleanup === 'function') {
 			if (record.removed) (cleanup as () => void)();

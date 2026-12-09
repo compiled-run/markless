@@ -40,6 +40,8 @@ import {
 } from './instance-scope.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
+
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 import { ASYNC_BOUNDARY_ARM, serializeGraphValue, valueAlongPaths } from '@markless/serializer';
 import type {
 	ProtocolBranchArmSeed,
@@ -84,7 +86,7 @@ type SsrKeyedRepeatRecord = SsrRecord & {
 	readonly collectionPath: ReadonlyArray<string>;
 	readonly rowTemplate?: ComposeRowTemplate;
 	readonly rowEvents: ReadonlyArray<SsrRowEventRecord>;
-	readonly rowBehaviors?: ReadonlyArray<SsrRecord & { readonly symbolId: string; readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead> }>;
+	rowBehaviors?: ReadonlyArray<SsrRecord & { readonly symbolId: string; readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead> }>;
 	readonly enclosingRow?: { readonly repeatId: string; readonly prefix?: string };
 };
 type SsrAnchoredRecord = SsrRecord & {
@@ -1030,13 +1032,13 @@ function marklessSsrUnbindLocalView(
 				...event,
 				symbolIds: event.symbolIds.map(marklessSsrUnbindLocalSymbolId),
 			})),
-			...(repeat.rowBehaviors && {
-				rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
-					...behavior,
-					symbolId: marklessSsrUnbindLocalSymbolId(behavior.symbolId),
-				})),
-			}),
 		}));
+	if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+		for (const repeat of keyedRepeats as SsrKeyedRepeatRecord[])
+			repeat.rowBehaviors &&= repeat.rowBehaviors.map((behavior) => ({
+				...behavior,
+				symbolId: marklessSsrUnbindLocalSymbolId(behavior.symbolId),
+			}));
 	// A branch arm's records address a child component this module rebuilds from
 	// compiled markup, so a bound id here is the capture route THIS module minted
 	// for its own edge; unbinding it would drop the caller's captured values.
@@ -1737,18 +1739,19 @@ export function marklessSsrAppendChildView(context: {
 			...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
 			...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
 			rowEvents,
-			...(repeat.rowBehaviors && {
-				rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
-					...behavior,
-					...(behavior.inputGraphReads && {
-						inputGraphReads: behavior.inputGraphReads.map((read) =>
-							marklessSsrRemapBehaviorRead(read, context.child.graphProps, childInstancePath),
-						),
-					}),
-					symbolId: marklessBoundSymbolId(context.child, behavior.symbolId),
-				})),
-			}),
 		});
+		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
+			const pushed = context.keyedRepeats.at(-1) as SsrKeyedRepeatRecord;
+			pushed.rowBehaviors &&= pushed.rowBehaviors.map((behavior) => ({
+				...behavior,
+				...(behavior.inputGraphReads && {
+					inputGraphReads: behavior.inputGraphReads.map((read) =>
+						marklessSsrRemapBehaviorRead(read, context.child.graphProps, childInstancePath),
+					),
+				}),
+				symbolId: marklessBoundSymbolId(context.child, behavior.symbolId),
+			}));
+		}
 	}
 	for (const behavior of childView.behaviors)
 		context.behaviors.push({
