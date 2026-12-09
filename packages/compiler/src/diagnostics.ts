@@ -8,6 +8,29 @@ export type DiagnosticSuggestion = {
 	readonly message: string;
 };
 
+/** One exact replacement of `start`..`end` in `filename`. */
+export type SourceEdit = {
+	readonly filename: string;
+	readonly start: number;
+	readonly end: number;
+	readonly text: string;
+};
+
+/** Internal: where the author acts on a diagnostic and, when the compiler can write it, the change itself. */
+export type DiagnosticFix = {
+	/** Where to make the change; differs from `primarySpan` when the error is noticed elsewhere. */
+	readonly span: SourceSpan;
+	/** What `primarySpan` points at, said from the fix's side, such as "used here". */
+	readonly primaryLabel?: string;
+	/** Alternative edits the author picks between; one entry when the compiler knows the answer. */
+	readonly choices?: ReadonlyArray<{
+		readonly label: string;
+		readonly edits: ReadonlyArray<SourceEdit>;
+	}>;
+	/** Why no edits are offered, when `choices` is absent. */
+	readonly noEditReason?: string;
+};
+
 export type CompilerDiagnostic = {
 	readonly code: string;
 	readonly severity: 'error' | 'warning' | 'info';
@@ -34,6 +57,8 @@ export type CompilerDiagnostic = {
 	readonly elementLocator?: string;
 	readonly suggestions: ReadonlyArray<DiagnosticSuggestion>;
 	readonly docsUrl: string;
+	/** Internal: read by the development error overlay; not a stable surface. */
+	readonly fix?: DiagnosticFix;
 	readonly suppressed?: true;
 	readonly suppressionReason?: string;
 	/** True only while every caller passes these props values that never change; a build checks each caller. */

@@ -9,7 +9,7 @@ import type {
 	ProtocolSharedScope,
 	RenderedPayloadScripts,
 } from '@markless/serializer';
-import type { CompilerDiagnostic, SourceSpan } from './diagnostics.ts';
+import type { CompilerDiagnostic, DiagnosticFix, SourceSpan } from './diagnostics.ts';
 
 export type { CompilerDiagnostic, DiagnosticSuggestion, SourceSpan } from './diagnostics.ts';
 
@@ -764,9 +764,9 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly staticRowProps?: ReadonlyArray<string>;
 			/**
 			 * Present when a keyed repeat sits at this component's top level, so its
-			 * rows need the container as their parent.
+			 * rows need the container as their parent: where that `@for` is and how to wrap it.
 			 */
-			readonly containerRepeat?: true;
+			readonly containerRepeat?: DiagnosticFix;
 			/** Present when the template's top level is not exactly one element: a fragment, text, or an @try with no element around it. */
 			readonly rangeRoot?: true;
 			/**

@@ -1,5 +1,10 @@
 import { joinURL } from 'ufo';
 import type { CompilerDiagnostic, SourceSpan } from '@markless/compiler';
+import {
+	OVERLAY_RENDERER_SOURCE,
+	OVERLAY_STYLES,
+	overlayVariantSource,
+} from './overlay-renderer.ts';
 
 export const MARKLESS_DEV_ERROR_EVENT = 'markless:dev-error';
 export const MARKLESS_DEV_ERROR_CLEAR_EVENT = 'markless:dev-error-clear';
@@ -13,8 +18,39 @@ export const MARKLESS_DEV_PAGE_EDIT_EVENT = 'markless:dev-page-edit';
 const PLUGIN_CODE_KIND = 'markless-dev-error';
 const PLUGIN_CODE_VERSION = 1;
 
+/** One shown source line: tabs already expanded, colours as `[from, to, kind]` columns. */
+export interface MarklessDevFrameLine {
+	readonly number: number;
+	readonly text: string;
+	readonly colours?: ReadonlyArray<readonly [number, number, string]>;
+	/** The columns the diagnostic points at on the first line it covers. */
+	readonly mark?: readonly [number, number];
+	/** A later line the same span covers. */
+	readonly inSpan?: true;
+}
+
+export interface MarklessDevFrame {
+	readonly label: string;
+	/** Absolute, for the open-in-editor link. */
+	readonly filename: string;
+	/** Relative to the project, for reading. */
+	readonly path: string;
+	readonly line: number;
+	readonly column: number;
+	readonly lines: ReadonlyArray<MarklessDevFrameLine>;
+}
+
+export interface MarklessDevFixChoice {
+	readonly label: string;
+	readonly path: string;
+	readonly before: ReadonlyArray<MarklessDevFrameLine>;
+	readonly after: ReadonlyArray<MarklessDevFrameLine>;
+}
+
 export interface MarklessDevDiagnostic {
 	readonly code: string;
+	/** One line naming the problem. */
+	readonly title?: string;
 	readonly message: string;
 	readonly filename?: string;
 	readonly line?: number;
@@ -22,7 +58,14 @@ export interface MarklessDevDiagnostic {
 	readonly why?: string;
 	readonly suggestion?: string;
 	readonly docsUrl?: string;
+	/** Plain-text frame for terminals. */
 	readonly frame?: string;
+	/** Where to change the code first, then where the problem was noticed. */
+	readonly frames?: ReadonlyArray<MarklessDevFrame>;
+	readonly fix?: {
+		readonly choices?: ReadonlyArray<MarklessDevFixChoice>;
+		readonly noEditReason?: string;
+	};
 }
 
 export interface MarklessDevErrorPayload {
@@ -125,6 +168,28 @@ export function serializeMarklessDevError(payload: MarklessDevErrorPayload): str
 }
 
 export function formatMarklessSourceFrame(source: string, span: SourceSpan): string {
+	// A terminal shows a tab at its own width, so the caret line counts columns with tabs made spaces.
+	return formatFrameText(expandTabs(source), {
+		...span,
+		start: expandedOffset(source, span.start),
+		end: expandedOffset(source, span.end),
+	});
+}
+
+export const FRAME_TAB_WIDTH = 2;
+
+export function expandTabs(text: string): string {
+	return text.replaceAll('\t', ' '.repeat(FRAME_TAB_WIDTH));
+}
+
+function expandedOffset(source: string, offset: number): number {
+	let tabs = 0;
+	for (let index = source.indexOf('\t'); index !== -1 && index < offset; index = source.indexOf('\t', index + 1))
+		tabs += 1;
+	return offset + tabs * (FRAME_TAB_WIDTH - 1);
+}
+
+function formatFrameText(source: string, span: SourceSpan): string {
 	const lines = source.split('\n');
 	const start = sourcePosition(source, span.start);
 	const end = sourcePosition(source, Math.max(span.start, span.end));
@@ -172,15 +237,22 @@ export function renderMarklessDevErrorDocument(
 	});
 	const technical = [payload.details, payload.stack].filter(Boolean).join('\n\n');
 	const serialized = JSON.stringify(payload).replaceAll('<', '\\u003c');
+	const openInEditor = joinURL(options.base ?? '/', '/__open-in-editor');
 	return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(primary.code)} — Markless development error</title><style>${documentStyles}</style></head>
-<body><main class="panel"><header><span class="badge">${escapeHtml(primary.code)}</span><h1>${escapeHtml(primary.message)}</h1></header>
+<title>${escapeHtml(primary.code)} — Markless development error</title><style>${documentStyles}${OVERLAY_STYLES}</style></head>
+<body><main class="panel" aria-labelledby="markless-dev-error-title"><header><h1 id="markless-dev-error-title">${escapeHtml(primary.title ?? primary.message)}</h1><span class="badge">${escapeHtml(primary.code)}</span></header>
+<p class="message">${escapeHtml(primary.message)}</p>
 ${renderDiagnosticBody(primary, options.base ?? '/')}
 ${diagnostics.join('\n')}
-<details><summary>Technical details</summary><pre>${escapeHtml(technical)}</pre></details>
+<details class="more"><summary>Technical details</summary><pre class="plain">${escapeHtml(technical)}</pre></details>
 <p class="recovery">Fix the error and reload to continue.</p></main>
-<script>window.__MARKLESS_DEV_ERROR__ = ${serialized};</script></body></html>`;
+<script>window.__MARKLESS_DEV_ERROR__ = ${serialized};</script>
+<script type="module">${overlayVariantSource}
+const panel = document.querySelector('main.panel');
+const recovery = panel.querySelector('.recovery');
+(${OVERLAY_RENDERER_SOURCE})(panel, window.__MARKLESS_DEV_ERROR__, { openInEditor: ${JSON.stringify(openInEditor).replaceAll('<', '\\u003c')}, variant });
+panel.append(recovery);</script></body></html>`;
 }
 
 export function renderMarklessDevErrorPlainText(payload: MarklessDevErrorPayload): string {
@@ -193,6 +265,7 @@ function compilerDiagnostic(source: string, diagnostic: CompilerDiagnostic): Mar
 		: undefined;
 	return {
 		code: diagnostic.code,
+		...(diagnostic.title ? { title: diagnostic.title } : {}),
 		message: diagnostic.message,
 		...(diagnostic.primarySpan ? { filename: diagnostic.primarySpan.filename } : {}),
 		...(position ? { line: position.line, column: position.column } : {}),
@@ -207,7 +280,7 @@ function compilerDiagnostic(source: string, diagnostic: CompilerDiagnostic): Mar
 	};
 }
 
-function sourcePosition(source: string, offset: number) {
+export function sourcePosition(source: string, offset: number) {
 	const before = source.slice(0, Math.max(0, Math.min(offset, source.length)));
 	const lastLineBreak = before.lastIndexOf('\n');
 	return {

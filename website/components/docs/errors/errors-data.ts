@@ -5225,7 +5225,7 @@ export const errorEntries: readonly ErrorEntry[] = [
 			},
 			{
 				id: 'f1',
-				file: 'packages/bundler/src/dev-error/client-asset.ts',
+				file: 'packages/bundler/src/dev-error/overlay-renderer.ts',
 			},
 		],
 		moreSources: 0,

@@ -237,6 +237,8 @@ export type WalkState = {
 	deferredComputedWrites: DeferredComputedWrite[];
 	pendingElementHandleIdrefs: PendingElementHandleIdref[];
 	repeatCollectionSpans: Map<string, SourceSpan>;
+	// Each keyed repeat's `@for` node, by repeat id.
+	repeatNodes: Map<string, AnyNode>;
 	authoredAriaBusy: AuthoredAriaBusy[];
 	// aria-disabled written on a control that submits its form.
 	authoredSubmitAriaDisabled: AuthoredAriaBusy[];
@@ -416,6 +418,7 @@ export function createWalkState(input: {
 		deferredComputedWrites: [],
 		pendingElementHandleIdrefs: [],
 		repeatCollectionSpans: new Map(),
+		repeatNodes: new Map(),
 		authoredAriaBusy: [],
 		authoredSubmitAriaDisabled: [],
 		postForms: [],

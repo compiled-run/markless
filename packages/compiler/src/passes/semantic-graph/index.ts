@@ -320,13 +320,19 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
 	});
+	const containerRepeats = containerRepeatComponents({
+		graph,
+		repeatNodes: state.repeatNodes,
+		source: input.source,
+		filename: input.filename,
+	});
 	childContainerRepeatDiagnostics({
 		graph,
+		local: containerRepeats,
 		...(input.importedModuleInterfaces
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
 	});
-	const containerRepeats = containerRepeatComponents(graph);
 	// Shared definitions publish here rather than with the rest of the interface:
 	// a definition's returned properties and the factory nodes they name are
 	// collected after that point, and a consumer adopts exactly those.
@@ -446,7 +452,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							? { importerRootedWidgets: importerRootedRoots.get(component.name)! }
 							: {}),
 						...(containerRepeats.has(component.name)
-							? { containerRepeat: true as const }
+							? { containerRepeat: containerRepeats.get(component.name)! }
 							: {}),
 						...(chunkRootIsOneElement(constructReachInput, root.id) ? {} : { rangeRoot: true as const }),
 						...(propSpends.get(component.name)?.length

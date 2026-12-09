@@ -3,6 +3,8 @@ export type * from './diagnostics.ts';
 export type * from './type-service.ts';
 
 export { collectTsrxModuleDiagnostics } from './collect-diagnostics.ts';
+/** @internal For the development error overlay; not public API. */
+export { sourceHighlights } from './source-highlight.ts';
 export { propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
 export { propDecidedArm, type KnownPropValue } from './artifact-helpers/prop-test.ts';
 export { DEBUGGING_PLAYBOOK_HINT } from './debugging-playbook.ts';
