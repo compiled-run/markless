@@ -4,7 +4,7 @@
 // trigger, as a plain element does; a row that leaves cleans up once; a change to a row's arguments runs it again.
 import type { RuntimeGraph } from '@markless/runtime';
 import { marklessElementAt } from '../resume-anchor-census.ts';
-import { findRepeatItemByKey } from '../resume-keyed-repeats-lazy.ts';
+import { findRepeatItemByKey, rowLocals } from '../resume-keyed-repeats-lazy.ts';
 import { rowBehaviorInputs } from '../row-behavior-inputs.ts';
 import type { ElementHandleRegistry, ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord, ResumeRuntimeInput } from '../resume-types.ts';
 
@@ -108,6 +108,11 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 				element: run.host,
 				getElementHandle: host.getElementHandle,
 				behaviorInputs: run.inputs,
+				// An inline attach reads the row's names through these, as a row's handler does.
+				locals: {
+					...(repeat as { readonly locals?: () => object }).locals?.(),
+					...rowLocals(wire.graph, repeat, row.key),
+				},
 			});
 			if (typeof cleanup !== 'function') return;
 			if (run.gone) (cleanup as () => void)();

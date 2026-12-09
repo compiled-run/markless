@@ -23,6 +23,10 @@ export const withAdded = (rows: readonly Row[]): Row[] => [...rows, { id: 'c', t
 export const withoutFirst = (rows: readonly Row[]): Row[] => rows.filter((row) => row.id !== 'a');
 export const bumped = (rows: readonly Row[]): Row[] => rows.map((row) => (row.id === 'b' ? { ...row, n: row.n + 1 } : row));
 
+export function seen(what: unknown, host: Element) {
+	log.push(`attach seen ${String(what)} ${host.tagName}`);
+}
+
 export function mark(host: Element) {
 	const text = host.textContent?.trim() ?? '';
 	log.push(`attach mark ${text}`);

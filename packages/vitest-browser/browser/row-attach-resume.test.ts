@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { resetRowAttachLog, rowAttachLog } from './fixtures/row-attach-log.ts';
 import { App as InlineArrow } from './fixtures/row-attach-arrow.tsrx';
+import { App as ArrowItem } from './fixtures/row-attach-arrow-item.tsrx';
+import { App as PropRows } from './fixtures/row-attach-prop.tsrx';
 import { App as ConstantArg } from './fixtures/row-attach-constant.tsrx';
 import { App as ItemInput } from './fixtures/row-attach-item-input.tsrx';
 import { App as NamedFunction } from './fixtures/row-attach-named.tsrx';
@@ -66,5 +68,21 @@ for (const [mode, draw] of [['client-rendered', () => render(ItemInput)], ['serv
 		await expect.poll(() => sorted(rowAttachLog())).toEqual(['attach 1 A', 'attach 1 B']);
 		press(container, 'bump');
 		await expect.poll(() => rowAttachLog().slice(2)).toEqual(['cleanup 1 B', 'attach 2 B']);
+	});
+}
+
+for (const [mode, draw] of [['client-rendered', () => render(ArrowItem)], ['server-rendered', () => renderSSR(ArrowItem)]] as const) {
+	test(`${mode}: an inline arrow that reads the row's item runs with that row's item, for an added row too`, async () => {
+		const container = (await draw()).container as HTMLElement;
+		await expect.poll(() => sorted(rowAttachLog())).toEqual(['attach seen a LI', 'attach seen b LI']);
+		press(container, 'add');
+		await expect.poll(() => sorted(rowAttachLog())).toEqual(['attach seen a LI', 'attach seen b LI', 'attach seen c LI']);
+	});
+}
+
+for (const [mode, draw] of [['client-rendered', () => render(PropRows)], ['server-rendered', () => renderSSR(PropRows)]] as const) {
+	test(`${mode}: a child's prop passed to its rows' attach arrives as the parent passed it`, async () => {
+		await draw();
+		await expect.poll(() => sorted(rowAttachLog())).toEqual(['attach T A', 'attach T B']);
 	});
 }
