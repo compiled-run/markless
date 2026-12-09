@@ -36,6 +36,14 @@ it('keeps the frame its own preloads and drops the site-wide list the bundler in
 		expect(kept).toContain(`url('${font}')`);
 });
 
+it('names Shantell Sans as the brand face in a frame built without the brand files', () => {
+	const html = codeFrameHtml('/build/frame.js', { 'ShantellSans-latin-variable.woff2': '/assets/shantell-1.woff2' });
+	expect(html).not.toContain('JoyElia');
+	expect(html).toContain(
+		"@font-face{font-family:'Joy Elia';font-weight:400 700;font-display:swap;src:url('/assets/shantell-1.woff2') format('woff2')}",
+	);
+});
+
 type Hook = { handler: (this: unknown, id: string) => string | null };
 
 function loadManifest(consumer: 'server' | 'client', command: 'serve' | 'build', root = '/nowhere'): CodePrefetchManifest {

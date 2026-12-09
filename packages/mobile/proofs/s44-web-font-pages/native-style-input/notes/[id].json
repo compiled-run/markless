@@ -107,16 +107,16 @@
 			}
 		}
 	],
-	"css": "@font-face {\n\tfont-family: 'Que Grotesque';\n\tfont-weight: 400;\n\tsrc: url('./fonts/QueGrotesque-Regular.woff2') format('woff2');\n}\n\n@font-face {\n\tfont-family: 'Que Grotesque';\n\tfont-weight: 600;\n\tsrc: url('./fonts/QueGrotesque-SemiBold.woff2') format('woff2');\n}\n\n* {\n\tbox-sizing: border-box;\n}\n\nbody {\n\tmargin: 0;\n\tfont-family: 'Que Grotesque', system-ui, sans-serif;\n\tfont-size: 16px;\n\tline-height: 1.45;\n\tcolor: #1f1d1a;\n\tbackground: #fbf8f1;\n}\n\n.page.mk-neqjqk {\n\t\t\t\tmin-height: 100vh;\n\t\t\t\twidth: 100%;\n\t\t\t\tmax-width: 880px;\n\t\t\t\tmargin: 0 auto;\n\t\t\t\tpadding: 20px;\n\t\t\t}\n\t\t\t.note.mk-neqjqk {\n\t\t\t\tpadding: 24px;\n\t\t\t\tborder: 1px solid #e4ddcf;\n\t\t\t\tborder-radius: 14px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t}\n\t\t\th1.mk-neqjqk {\n\t\t\t\tmargin: 0 0 16px;\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 600;\n\t\t\t\tletter-spacing: -0.01em;\n\t\t\t}",
+	"css": "@font-face {\n\tfont-family: 'Lato';\n\tfont-weight: 400;\n\tsrc: url('./fonts/Lato-Regular.woff2') format('woff2');\n}\n\n@font-face {\n\tfont-family: 'Lato';\n\tfont-weight: 600;\n\tsrc: url('./fonts/Lato-Bold.woff2') format('woff2');\n}\n\n* {\n\tbox-sizing: border-box;\n}\n\nbody {\n\tmargin: 0;\n\tfont-family: 'Lato', system-ui, sans-serif;\n\tfont-size: 16px;\n\tline-height: 1.45;\n\tcolor: #1f1d1a;\n\tbackground: #fbf8f1;\n}\n\n.page.mk-neqjqk {\n\t\t\t\tmin-height: 100vh;\n\t\t\t\twidth: 100%;\n\t\t\t\tmax-width: 880px;\n\t\t\t\tmargin: 0 auto;\n\t\t\t\tpadding: 20px;\n\t\t\t}\n\t\t\t.note.mk-neqjqk {\n\t\t\t\tpadding: 24px;\n\t\t\t\tborder: 1px solid #e4ddcf;\n\t\t\t\tborder-radius: 14px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t}\n\t\t\th1.mk-neqjqk {\n\t\t\t\tmargin: 0 0 16px;\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 600;\n\t\t\t\tletter-spacing: -0.01em;\n\t\t\t}",
 	"states": [],
 	"fonts": [
 		{
-			"url": "./fonts/QueGrotesque-Regular.woff2",
-			"file": "../../styles/fonts/QueGrotesque-Regular.woff2"
+			"url": "./fonts/Lato-Regular.woff2",
+			"file": "../../styles/fonts/Lato-Regular.woff2"
 		},
 		{
-			"url": "./fonts/QueGrotesque-SemiBold.woff2",
-			"file": "../../styles/fonts/QueGrotesque-SemiBold.woff2"
+			"url": "./fonts/Lato-Bold.woff2",
+			"file": "../../styles/fonts/Lato-Bold.woff2"
 		}
 	],
 	"branches": [

@@ -1,3 +1,5 @@
+@import '#brand-font.css';
+
 :root {
 	/* colors */
 	--ink: oklch(28% 0.015 90);
@@ -178,27 +180,6 @@
 	--spring-slide-ms: 426ms;
 	--spring-hover: linear(0, 0.008 0.8%, 0.03 1.7%, 0.065 2.5%, 0.111 3.3%, 0.165 4.2%, 0.227 5%, 0.294 5.8%, 0.657 10%, 0.794 11.7%, 0.856 12.5%, 0.915 13.3%, 0.968 14.2%, 1.016 15%, 1.059 15.8%, 1.097 16.7%, 1.129 17.5%, 1.155 18.3%, 1.177 19.2%, 1.193 20%, 1.205 20.8%, 1.212 21.7%, 1.215 23.3%, 1.211 24.2%, 1.195 25.8%, 1.158 28.3%, 1.064 33.3%, 1.011 36.7%, 0.991 38.3%, 0.975 40%, 0.964 41.7%, 0.957 43.3%, 0.954 45.8%, 0.957 48.3%, 0.997 59.2%, 1.009 65.8%, 1.009 70.8%, 0.998 86.7%, 1);
 	--spring-hover-ms: 748ms;
-}
-
-/* Joy Elia — self-hosted under a TypeBerka Font Studio Basic License. */
-@font-face {
-	font-family: 'Joy Elia';
-	font-style: normal;
-	font-weight: 400;
-	font-display: swap;
-	src:
-		url('./fonts/JoyElia-Regular.woff2') format('woff2'),
-		url('./fonts/JoyElia-Regular.woff') format('woff');
-}
-
-@font-face {
-	font-family: 'Joy Elia';
-	font-style: normal;
-	font-weight: 700;
-	font-display: swap;
-	src:
-		url('./fonts/JoyElia-Bold.woff2') format('woff2'),
-		url('./fonts/JoyElia-Bold.woff') format('woff');
 }
 
 /* Shantell Sans — self-hosted, SIL Open Font License. The body face: a marker
