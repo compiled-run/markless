@@ -243,6 +243,8 @@ enum class EventName(val wire: String, val pointer: Boolean = false, val touch: 
 	AnimationStart("animationstart"), AnimationIteration("animationiteration"), AnimationEnd("animationend"), AnimationCancel("animationcancel"),
 	/** A long press, as Chrome on Android raises `contextmenu`: carries a [TouchPoint] for its place, and reaches each element it is inside. */
 	ContextMenu("contextmenu"),
+	/** A scroll box's content moved, by a drag or `scrollIntoView()`: sent at most once a frame, after the move. */
+	Scroll("scroll"),
 }
 
 sealed interface Op {

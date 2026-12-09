@@ -1717,6 +1717,13 @@ class MarklessHost(
 					else -> { enterPressedAt = now; apply(runtime.dispatch(inst.id, EventName.Enter)); true }
 				}
 			}
+			// The box's scroll views are built just before; an element that does not scroll never raises scroll, as on the web.
+			// One a frame, after the move, however many moves the frame held (both axes' views post the same runnable).
+			EventName.Scroll -> scrollers[inst.id]?.first?.let { chain ->
+				val raise = Runnable { apply(runtime.dispatch(inst.id, EventName.Scroll)) }
+				val poster = chain.first()
+				for (scroller in chain) scroller.setOnScrollChangeListener { _, _, _, _, _ -> poster.removeCallbacks(raise); poster.postOnAnimation(raise) }
+			}
 			EventName.Commit -> (view as? RangeBar ?: throw MarklessHostError("commit event on \"${node.id}\", which is not a range")).onCommit = { value -> apply(runtime.dispatch(inst.id, EventName.Commit, value)) }
 			// A select's input handler runs when a choice lands, from the runtime's choose.
 			EventName.Input -> if (node.element == "select") Unit else if (view is FileInputView) Unit else if (view is RangeBar) view.onInput = { value -> apply(runtime.dispatch(inst.id, EventName.Input, value)) } else (view as? EditText ?: throw MarklessHostError("input event on \"${node.id}\", which is not an input")).addTextChangedListener(object : TextWatcher {

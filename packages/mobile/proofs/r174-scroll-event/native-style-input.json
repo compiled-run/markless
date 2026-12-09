@@ -1,0 +1,132 @@
+{
+	"version": "markless.native-style-input/0",
+	"component": "App",
+	"nodes": [
+		{
+			"kind": "element",
+			"id": "h0",
+			"element": "main",
+			"parent": null,
+			"attributes": {
+				"class": "page mk-1nqse2m"
+			}
+		},
+		{
+			"kind": "element",
+			"id": "h1",
+			"element": "p",
+			"parent": "h0",
+			"attributes": {
+				"class": "scrolled mk-1nqse2m"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h1:text0",
+			"parent": "h1",
+			"text": "Scrolled no",
+			"textByState": [
+				{
+					"when": {
+						"state:scrolled": "no"
+					},
+					"value": "Scrolled no"
+				},
+				{
+					"when": {
+						"state:scrolled": "yes"
+					},
+					"value": "Scrolled yes"
+				}
+			]
+		},
+		{
+			"kind": "element",
+			"id": "h2",
+			"element": "button",
+			"parent": "h0",
+			"attributes": {
+				"class": "go mk-1nqse2m"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h2:text0",
+			"parent": "h2",
+			"text": "Scroll to end"
+		},
+		{
+			"kind": "element",
+			"id": "h3",
+			"element": "button",
+			"parent": "h0",
+			"attributes": {
+				"class": "go mk-1nqse2m"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h3:text0",
+			"parent": "h3",
+			"text": "Reset"
+		},
+		{
+			"kind": "element",
+			"id": "h4",
+			"element": "div",
+			"parent": "h0",
+			"attributes": {
+				"class": "box mk-1nqse2m"
+			}
+		},
+		{
+			"kind": "element",
+			"id": "h5",
+			"element": "p",
+			"parent": "h4",
+			"attributes": {
+				"class": "row mk-1nqse2m"
+			},
+			"row": "repeat:0"
+		},
+		{
+			"kind": "text",
+			"id": "h5:text0",
+			"parent": "h5",
+			"text": "Row 1",
+			"row": "repeat:0"
+		},
+		{
+			"kind": "element",
+			"id": "h6",
+			"element": "p",
+			"parent": "h4",
+			"attributes": {
+				"class": "row mk-1nqse2m"
+			}
+		},
+		{
+			"kind": "text",
+			"id": "h6:text0",
+			"parent": "h6",
+			"text": "Last row"
+		}
+	],
+	"css": ".page.mk-1nqse2m {\n\t\t\t\tpadding: 16px;\n\t\t\t}\n\t\t\t.scrolled.mk-1nqse2m {\n\t\t\t\tmargin: 0 0 8px;\n\t\t\t\theight: 28px;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.go.mk-1nqse2m {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-bottom: 12px;\n\t\t\t\tpadding: 8px 16px;\n\t\t\t\tborder: 2px solid #1d1b16;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t}\n\t\t\t.box.mk-1nqse2m {\n\t\t\t\theight: 360px;\n\t\t\t\toverflow-y: auto;\n\t\t\t\tborder: 2px solid #1d1b16;\n\t\t\t}\n\t\t\t.row.mk-1nqse2m {\n\t\t\t\tmargin: 0;\n\t\t\t\tpadding: 0 12px;\n\t\t\t\theight: 44px;\n\t\t\t\tfont-size: 18px;\n\t\t\t}",
+	"states": [
+		{
+			"cell": "state:scrolled",
+			"domain": [
+				"no",
+				"yes"
+			],
+			"initial": "no"
+		}
+	],
+	"repeats": [
+		{
+			"id": "repeat:0",
+			"parent": "h4"
+		}
+	]
+}

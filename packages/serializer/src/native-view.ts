@@ -951,6 +951,8 @@ export type NativeEventName =
 	/** A range input let go after its value moved: the web's `change` on it. */
 	| 'commit'
 	| 'contextmenu'
+	/** A scroll box's content moved, at most once a frame, as the browser raises `scroll` on the element that scrolled. */
+	| 'scroll'
 	| NativeAnimationEventName
 	| NativePointerEventName
 	| NativeMouseEventName;
