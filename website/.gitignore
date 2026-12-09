@@ -20,3 +20,6 @@ components/docs/code/generated/
 
 # Written by tooling/docs-data.ts on every dev and build start; names hash the page path and offset.
 components/docs/generated-data/
+
+# The brand face: scripts/brand-font.ts copies it here from a folder outside the repository.
+styles/fonts/JoyElia-*

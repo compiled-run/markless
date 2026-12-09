@@ -30,6 +30,7 @@
 	},
 	"include": [
 		"markless-router-env.d.ts",
+		"brand-font-env.d.ts",
 		"document.tsrx",
 		"pages",
 		"components",

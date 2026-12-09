@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
 import type { CodePrefetchManifest } from '../components/docs/code/prefetch.ts';
 import { codePrefetchManifest, type PrefetchBundle } from './code-prefetch.ts';
+import { BRAND_FONT_PRELOADS, brandFontMode, type BrandFontMode } from './brand-font.ts';
 
 const RUNTIME_SOURCES_SCRIPT = fileURLToPath(new URL('./code-runtime-sources.ts', import.meta.url));
 
@@ -54,8 +55,20 @@ export const CODE_PREFETCH_MODULE = 'virtual:code-prefetch';
 export const CODE_PREFETCH_FILE = '_code-prefetch.json';
 const EMPTY_MANIFEST: CodePrefetchManifest = { session: [], live: [], cache: [], blocks: {} };
 const FONT_DIR = fileURLToPath(new URL('../styles/fonts/', import.meta.url));
-const FRAME_FONTS = ['ShantellSans-latin-variable.woff2', 'JoyElia-Regular.woff2', 'JoyElia-Bold.woff2'] as const;
-type FrameFonts = Readonly<Record<(typeof FRAME_FONTS)[number], string>>;
+const BODY_FONT = 'ShantellSans-latin-variable.woff2';
+/** Each font file the frame loads, by file name, at the URL it is served from. */
+type FrameFonts = Readonly<Record<string, string>>;
+
+function frameFontFiles(mode: BrandFontMode): readonly string[] {
+	return mode === 'brand' ? [BODY_FONT, ...BRAND_FONT_PRELOADS] : [BODY_FONT];
+}
+
+function frameBrandFaces(fonts: FrameFonts): string {
+	const [regular, bold] = BRAND_FONT_PRELOADS.map((file) => fonts[file]);
+	if (!regular || !bold)
+		return `@font-face{font-family:'Joy Elia';font-weight:400 700;font-display:swap;src:url('${fonts[BODY_FONT]}') format('woff2')}`;
+	return `@font-face{font-family:'Joy Elia';font-weight:400;font-display:swap;src:url('${regular}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:700;font-display:swap;src:url('${bold}') format('woff2')}`;
+}
 const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	'node:fs': `${CODE_DIR}source-fs.ts`,
 	'node:fs/promises': `${CODE_DIR}source-fs.ts`,
@@ -99,7 +112,7 @@ export function codeFrameHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Code result</title>
-<style>@font-face{font-family:'Shantell Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('${fonts['ShantellSans-latin-variable.woff2']}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:400;font-display:swap;src:url('${fonts['JoyElia-Regular.woff2']}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:700;font-display:swap;src:url('${fonts['JoyElia-Bold.woff2']}') format('woff2')}html{background:transparent;color-scheme:light}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<style>@font-face{font-family:'Shantell Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('${fonts[BODY_FONT]}') format('woff2')}${frameBrandFaces(fonts)}html{background:transparent;color-scheme:light}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
 ${preloads.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n')}
 <script type="module" src="${script}"></script>
 </head>
@@ -108,8 +121,8 @@ ${preloads.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n')
 `;
 }
 
-function frameFonts(url: (font: (typeof FRAME_FONTS)[number]) => string): FrameFonts {
-	return Object.fromEntries(FRAME_FONTS.map((font) => [font, url(font)])) as FrameFonts;
+function frameFonts(files: readonly string[], url: (font: string) => string): FrameFonts {
+	return Object.fromEntries(files.map((font) => [font, url(font)]));
 }
 
 /** The in-browser compiler never passes native collectors, so their call sites in the analyzer fold away from its build. */
@@ -206,7 +219,8 @@ export function codeClient(): Plugin[] {
 	let base = '/';
 	let command = 'serve';
 	let frameRef = '';
-	const fontRefs = new Map<(typeof FRAME_FONTS)[number], string>();
+	const fontFiles = frameFontFiles(brandFontMode(FONT_DIR));
+	const fontRefs = new Map<string, string>();
 	let runtimeSources: Promise<Record<string, string[]>> | undefined;
 	const entryRefs = new Map<string, string>();
 	let clientOutDir = '';
@@ -242,7 +256,7 @@ export function codeClient(): Plugin[] {
 					res.end(
 						codeFrameHtml(
 							`${base}@fs${FRAME_ENTRY}`,
-							frameFonts((font) => `${base}@fs${FONT_DIR}${font}`),
+							frameFonts(fontFiles, (font) => `${base}@fs${FONT_DIR}${font}`),
 						),
 					);
 				});
@@ -259,7 +273,7 @@ export function codeClient(): Plugin[] {
 				const parser = tsrxParserAsset(assetsDir);
 				parserFile = parser.fileName;
 				this.emitFile({ type: 'asset', fileName: parser.fileName, source: parser.source });
-				for (const font of FRAME_FONTS)
+				for (const font of fontFiles)
 					fontRefs.set(
 						font,
 						this.emitFile({ type: 'asset', name: font, source: readFileSync(`${FONT_DIR}${font}`) }),
@@ -312,7 +326,7 @@ export function codeClient(): Plugin[] {
 					fileName: CODE_FRAME_FILE,
 					source: codeFrameHtml(
 						`${base}${script}`,
-						frameFonts((font) => `${base}${this.getFileName(fontRefs.get(font)!)}`),
+						frameFonts(fontFiles, (font) => `${base}${this.getFileName(fontRefs.get(font)!)}`),
 						imports.map((file) => `${base}${file}`),
 					),
 				});

@@ -31,7 +31,7 @@ styled, and a styled screen reaches a phone only with Dragon's style export. Dra
 
 - Four have styles inside an `@if` arm or a `@for` row (an empty state, a list): "styles inside @if arms and @for rows are
   not supported yet".
-- Two stop on the apps' web font: `@font-face { src: url(./fonts/QueGrotesque-Regular.woff2) }` "does not resolve to an
+- Two stop on the apps' web font: `@font-face { src: url(./fonts/<face>.woff2) }` "does not resolve to an
   asset of the source snapshot". The Markless style input has no field for the files a stylesheet names, and Dragon's
   reader of it starts with no assets.
 

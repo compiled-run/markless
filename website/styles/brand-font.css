@@ -1,0 +1,19 @@
+@font-face {
+	font-family: 'Joy Elia';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src:
+		url('./fonts/JoyElia-Regular.woff2') format('woff2'),
+		url('./fonts/JoyElia-Regular.woff') format('woff');
+}
+
+@font-face {
+	font-family: 'Joy Elia';
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src:
+		url('./fonts/JoyElia-Bold.woff2') format('woff2'),
+		url('./fonts/JoyElia-Bold.woff') format('woff');
+}
