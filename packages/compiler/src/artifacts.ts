@@ -3195,6 +3195,11 @@ export type ArmEscalationCandidate = {
 	readonly rootsWidgets?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
+	/**
+	 * Set when the branch's owner holds other escalating branches: for each of
+	 * them, the arms whose flips in one flush share one render of the owner.
+	 */
+	readonly sharedArms?: Readonly<Record<string, ReadonlyArray<number>>>;
 };
 
 /**

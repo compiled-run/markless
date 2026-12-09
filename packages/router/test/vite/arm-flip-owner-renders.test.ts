@@ -85,6 +85,27 @@ test('closing arms that hold a component that has to run renders the owner no ti
 	});
 });
 
+test('three arms that open in one press share one render of their owner', async () => {
+	await visit('/stateful', async (page) => {
+		await page.locator('[data-counter="left"]').click();
+		await expect.poll(() => counters(page)).toEqual(['left-1', 'middle-0', 'right-0']);
+		await page.locator('[data-flip]').click();
+		await expect.poll(() => page.locator('section').count()).toBe(0);
+		const renders = await rendersFor(
+			page,
+			() => page.locator('[data-flip]').click(),
+			async () => (await counters(page)).length === 3,
+		);
+		expect(renders).toBe(1);
+		expect(await counters(page)).toEqual(['left-0', 'middle-0', 'right-0']);
+		for (const label of ['left', 'middle', 'right']) {
+			await page.locator(`[data-counter="${label}"]`).click();
+			await page.locator(`[data-counter="${label}"]`).click();
+		}
+		await expect.poll(() => counters(page)).toEqual(['left-2', 'middle-2', 'right-2']);
+	});
+});
+
 test('an arm of markup and a component given a build-time constant flips both ways with no render', async () => {
 	await visit('/known', async (page) => {
 		const arm = page.locator('[data-arm]');

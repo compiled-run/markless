@@ -267,6 +267,7 @@ function linkedBranchEscalationSymbols(
 							branchSiteId: candidate.branchSiteId,
 							rootsWidgets: candidate.rootsWidgets === true,
 							emptyArms: candidate.emptyArms ?? [],
+							sharedArms: candidate.sharedArms,
 							exportName,
 							renderDataId: input.renderDataId,
 							resolverId: input.resolverId,
@@ -320,13 +321,16 @@ function linkedRenderDataBranchSymbolSource(input: {
 	readonly branchSiteId: string;
 	readonly rootsWidgets: boolean;
 	readonly emptyArms: ReadonlyArray<number>;
+	readonly sharedArms: Readonly<Record<string, ReadonlyArray<number>>> | undefined;
 	readonly exportName: string;
 	readonly renderDataId: string;
 	readonly resolverId: string;
 	readonly routes: ReadonlyArray<ComponentEdgeSymbolRoute>;
 }): string {
+	const site = JSON.stringify(input.branchSiteId);
+	const shared = input.sharedArms;
 	return [
-		...linkedRenderDataSymbolPreamble(input, 'renderPrerenderBranch'),
+		...linkedRenderDataSymbolPreamble(input, shared ? 'renderSharedPrerenderBranch' : 'renderPrerenderBranch'),
 		...(input.rootsWidgets
 			? ["import { marklessGraphWidgetRegistry, marklessInstancePath, marklessNoteWidgetRoot } from '@markless/web/fns/instance-scope';"]
 			: []),
@@ -336,7 +340,9 @@ function linkedRenderDataBranchSymbolSource(input: {
 					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,
 				]
 			: []),
-		`\tconst rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
+		shared
+			? `\tconst rendered = await renderSharedPrerenderBranch(marklessPrerenderData, ${site}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element, ${JSON.stringify(shared)}, context.arm);`
+			: `\tconst rendered = await renderPrerenderBranch(marklessPrerenderData, ${site}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
 		// nothing must not be mistaken for a module that found no parts.
@@ -345,21 +351,28 @@ function linkedRenderDataBranchSymbolSource(input: {
 	].join('\n');
 }
 
+// Each its own module, so a page loads only the escalation code its flips use.
+const escalationEntryModules = {
+	renderPrerenderBoundary: 'prerender-resume',
+	renderPrerenderBranch: 'prerender-resume',
+	renderSharedPrerenderBranch: 'prerender-branch-shared',
+} as const;
+
 // The render-data surface, the local resolver, and the prefix routing that
-// reaches an imported module's symbols: identical for either escalation entry.
+// reaches an imported module's symbols: identical for every escalation entry.
 function linkedRenderDataSymbolPreamble(
 	input: {
 		readonly renderDataId: string;
 		readonly resolverId: string;
 		readonly routes: ReadonlyArray<ComponentEdgeSymbolRoute>;
 	},
-	entry: 'renderPrerenderBoundary' | 'renderPrerenderBranch',
+	entry: keyof typeof escalationEntryModules,
 ): ReadonlyArray<string> {
 	return [
 		`import { marklessPrerenderData } from ${JSON.stringify(input.renderDataId)};`,
 		// Dynamic: the resolver loads this module, so a static edge back would defeat its lazy import.
 		`const marklessLoadLocalSymbol = (symbolId) => import(${JSON.stringify(input.resolverId)}).then((resolver) => resolver.loadSymbol(symbolId));`,
-		`import { ${entry} } from '@markless/web/fns/prerender-resume';`,
+		`import { ${entry} } from '@markless/web/fns/${escalationEntryModules[entry]}';`,
 		'function marklessLoadLinkedSymbol(symbolId) {',
 		...input.routes.flatMap((route) => [
 			`\tif (symbolId.startsWith(${JSON.stringify(route.prefix)})) {`,

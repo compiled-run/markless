@@ -435,6 +435,13 @@ function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string):
 	return depth;
 }
 
+/** What the flips of one flush pass share: the arms their render brings in, and that render once made. */
+export type PrerenderBranchShare = {
+	readonly freshBranch: (branchSiteId: string, arm: number) => boolean;
+	readonly cellIds: Set<string>;
+	render?: Promise<SsrRenderOutput>;
+};
+
 /**
  * Re-render the page and hand back one branch's markup with arm-relative
  * records. The graph the flip already wrote decides the arm, so the render
@@ -449,6 +456,7 @@ export async function renderPrerenderBranch(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBranchId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	share?: PrerenderBranchShare,
 ): Promise<{
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
@@ -460,7 +468,7 @@ export async function renderPrerenderBranch(
 }> {
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
-	const freshCellIds = new Set<string>();
+	const freshCellIds = share?.cellIds ?? new Set<string>();
 	const drawnAt = isPrerenderDataSurface(page) ? pagePrefix(pageBranchId, branchSiteId) : '';
 	// A whole-page render spells every id from the page root, as the boundary render reads it.
 	const siteId = isPrerenderDataSurface(page) ? branchSiteId : (pageBranchId ?? branchSiteId);
@@ -471,14 +479,22 @@ export async function renderPrerenderBranch(
 		const ownerName = branchOwnerName(page, branchSiteId);
 		owner = branchOwnerPlacement(page, ownerName, graph);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
-		output = await evaluatePrerenderDataSurface(
+		// A shared render is made once, by the pass's first flip; the others take it.
+		output = await (((share ?? {}) as { render?: Promise<SsrRenderOutput> }).render ??= evaluatePrerenderDataSurface(
 			page,
 			propsOrLoadSymbol,
 			graph,
 			true,
 			servedPageProps(graph, page, ownerName),
-			{ branchSiteId, cellIds: freshCellIds, drawnAt, ...(owner && { owner }), shownAsyncArm },
-		);
+			{
+				branchSiteId,
+				freshBranch: share?.freshBranch ?? ((site: string) => site === branchSiteId),
+				cellIds: freshCellIds,
+				drawnAt,
+				...(owner && { owner }),
+				shownAsyncArm,
+			},
+		));
 	} else {
 		output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
 	}
@@ -670,6 +686,7 @@ async function evaluatePrerenderDataSurface(
 	fresh?: {
 		readonly rootName?: string | undefined;
 		readonly branchSiteId?: string;
+		readonly freshBranch?: PrerenderBranchShare['freshBranch'];
 		readonly owner?: BranchOwnerPlacement;
 		readonly cellIds: Set<string>;
 		readonly settling?: string;
@@ -708,7 +725,7 @@ async function evaluatePrerenderDataSurface(
 		requireHtml,
 		sharedSeeds,
 		...(fresh?.branchSiteId
-			? { freshBranchSiteId: fresh.branchSiteId, placingBranchSiteId: fresh.branchSiteId }
+			? { freshBranch: fresh.freshBranch, placingBranchSiteId: fresh.branchSiteId }
 			: {}),
 		...(fresh ? { freshCellIds: fresh.cellIds, mountedInstances: mountedNow } : {}),
 		...(fresh?.settling && { settling: fresh.settling }),
@@ -1010,9 +1027,9 @@ export function evaluatePrerenderDataComponent(input: {
 	readonly freshCellIds?: Set<string>;
 	readonly mountedInstances?: Set<string>;
 	readonly settling?: string;
-	// The branch site whose arm this render brings in, forwarded to the renderer
-	// so it can mark that arm's subtree.
-	readonly freshBranchSiteId?: string;
+	// Which branch arms this render brings in, forwarded to the renderer so it
+	// can mark those arms' subtrees.
+	readonly freshBranch?: PrerenderBranchShare['freshBranch'];
 	// Set through the whole render when it brings in an escalated arm, whose commit feeds the props of what it places.
 	readonly placingBranchSiteId?: string;
 	// Set on a render rooted at a flip's owner its own file places.
@@ -1384,8 +1401,8 @@ export function evaluatePrerenderDataComponent(input: {
 						idPrefix: input.idPrefix,
 						projectionSegment: definition.rowHosts?.segment,
 						rowSegment: marklessRowPath,
-						...(input.freshBranchSiteId
-							? { freshBranchSiteId: input.freshBranchSiteId }
+						...(input.freshBranch
+							? { freshBranch: input.freshBranch }
 							: {}),
 						sharedSeeds: input.sharedSeeds,
 						read: (residue, context) => {

@@ -115,6 +115,51 @@ test('an escalating branch whose every arm holds content answers each arm from a
 	expect(source).not.toContain('.includes(context.arm)');
 });
 
+const branchSymbolSource = (compiled: Awaited<ReturnType<typeof compilePage>>) =>
+	linkedRenderDataBoundarySymbols({
+		...linkInput(compiled),
+		branchExportName: (index: number) => `branchUpdate${String(index)}`,
+	} as never).find((symbol) => symbol.manifest.kind === 'branch-update')!.module.source;
+
+test('a lone escalating branch renders through the plain branch entry, with no shared-render code', async () => {
+	const compiled = await compilePage(OWN_STATE_CHILD);
+	expect(compiled.symbolModules.armEscalationCandidates?.[0]?.sharedArms).toBeUndefined();
+	const source = branchSymbolSource(compiled);
+	expect(source).toContain("import { renderPrerenderBranch } from '@markless/web/fns/prerender-resume';");
+	expect(source).not.toContain('renderSharedPrerenderBranch');
+});
+
+test('escalating branches of one owner share a render, except an arm that writes its own state as it opens', async () => {
+	const compiled = await compilePage(`
+import { state } from '@markless/core';
+
+function Panel({ label }) @{
+	let hits = state(0);
+	<em class="panel" onClick={() => hits = hits + 1}>{label}{hits}</em>
+}
+
+export function App() @{
+	let armed = state(false);
+
+	<main>
+		<button type="button" onClick={() => armed = !armed}>Arm</button>
+		@if (armed) { <Panel label="ready" /> }
+		@if (armed) {
+			let note = state('fresh');
+			<Panel label={note} />
+		} @else { <Panel label="idle" /> }
+	</main>
+}
+`);
+	const [plain, seeded] = compiled.symbolModules.armEscalationCandidates ?? [];
+	const shared = { [plain!.branchSiteId]: [0], [seeded!.branchSiteId]: [1] };
+	expect(plain?.sharedArms).toEqual(shared);
+	expect(seeded?.sharedArms).toEqual(shared);
+	const source = branchSymbolSource(compiled);
+	expect(source).toContain("import { renderSharedPrerenderBranch } from '@markless/web/fns/prerender-branch-shared';");
+	expect(source).toContain(`context.element, ${JSON.stringify(shared)}, context.arm);`);
+});
+
 // The flip replaces the whole range from a fresh render, so the compiler's
 // per-arm plan must not also register: the served arm already carries it.
 test('an escalating branch is marked in the view and carries no per-arm plan', async () => {
