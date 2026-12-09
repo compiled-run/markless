@@ -184,6 +184,15 @@ export async function renderToString(
 	component: SsrRenderable,
 	options: RenderToStringOptions = {},
 ): Promise<string> {
+	const parts = await renderToStringParts(component, options);
+	return parts.head + ssrContainerHtml(parts);
+}
+
+/** renderToString's page as the parts a host joins into a document of its own. */
+export async function renderToStringParts(
+	component: SsrRenderable,
+	options: RenderToStringOptions = {},
+): Promise<SsrContainerParts> {
 	// Start every value the page reaches before waiting on any, so separate blocks load side by side.
 	const runs = new Map<string, { readonly promise?: Promise<unknown> }>();
 	const storage = storageRenderContext(options.cookie);
@@ -191,14 +200,14 @@ export async function renderToString(
 		...storage,
 		streaming: { runs, prestart: true },
 	});
-	if (runs.size === 0) return assembleSsrContainer(component, discovered, options);
+	if (runs.size === 0) return assembleSsrContainerParts(component, discovered, options);
 	await Promise.all([...runs.values()].map((run) => run.promise));
 	// A whole-page render has no first flush, so a value the discovery pass did not reach is waited for in place.
 	const output = await renderSsrOutput(component, options.props, {
 		...storage,
 		streaming: { runs, deadline: new Promise<never>(() => {}) },
 	});
-	return assembleSsrContainer(component, output, options);
+	return assembleSsrContainerParts(component, output, options);
 }
 
 /** The render-context half of `cookie`: compiled storage() cells read their value through it. */
@@ -231,6 +240,32 @@ export async function assembleSsrContainer(
 	output: SsrRenderOutput,
 	options: RenderToStringOptions,
 ): Promise<string> {
+	const parts = await assembleSsrContainerParts(component, output, options);
+	return parts.head + ssrContainerHtml(parts);
+}
+
+/** An assembled page: what precedes its container, and the container's markup and scripts in served order. */
+export type SsrContainerParts = {
+	readonly head: string;
+	readonly containerId?: string;
+	readonly html: string;
+	/** The state, view and sync-policy scripts: data the page's runtime reads, run by nothing. */
+	readonly data: ReadonlyArray<string>;
+	/** The inline resumer, which runs as it is parsed and so follows the page. */
+	readonly run: ReadonlyArray<string>;
+	readonly locators: ProtocolViewPayload['locators'];
+};
+
+/** The container element holding a page's parts, as the page serves it. */
+export function ssrContainerHtml(parts: SsrContainerParts): string {
+	return renderContainer(parts.containerId, [parts.html, ...parts.data, ...parts.run], parts.locators);
+}
+
+async function assembleSsrContainerParts(
+	component: SsrRenderable,
+	output: SsrRenderOutput,
+	options: RenderToStringOptions,
+): Promise<SsrContainerParts> {
 	const hasPayload = !!output.state || !!output.view;
 	const { state, view } = await prepareSsrResumeRecords(output);
 	const browserTriggers = hasBrowserTriggers(view, state);
@@ -412,28 +447,28 @@ export async function assembleSsrContainer(
 	const pageHtml = resumerScript ? (painted?.html ?? markedHtml) : output.html;
 	const storageSeedScript = renderStorageSeedScript(storageSeeds, options.nonce);
 
-	return [
-		resumerScript && selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource
-			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)))}</script>`
-			: '',
-		storageSeedScript,
-		painted?.head,
-		renderHeadInjections(artifactHeadInjections(component), options.nonce),
-		renderModulePreloadLinks(modulePreloads, options.nonce),
-		renderContainer(
-			options.containerId,
-			[
-				pageHtml,
-				servedPayloadScripts?.stateScript,
-				servedPayloadScripts?.viewScript,
-				renderSyncPolicyTableScript(policyTable.policies),
-				resumerScript,
-			],
-			resumerScript ? servedView.locators : [],
-		),
-	]
-		.filter(Boolean)
-		.join('');
+	const present = (scripts: ReadonlyArray<string | undefined>) =>
+		scripts.filter((script): script is string => !!script);
+	return {
+		head: present([
+			resumerScript && selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource
+				? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)))}</script>`
+				: '',
+			storageSeedScript,
+			painted?.head,
+			renderHeadInjections(artifactHeadInjections(component), options.nonce),
+			renderModulePreloadLinks(modulePreloads, options.nonce),
+		]).join(''),
+		...(options.containerId !== undefined ? { containerId: options.containerId } : {}),
+		html: pageHtml,
+		data: present([
+			servedPayloadScripts?.stateScript,
+			servedPayloadScripts?.viewScript,
+			renderSyncPolicyTableScript(policyTable.policies),
+		]),
+		run: present([resumerScript]),
+		locators: resumerScript ? servedView.locators : [],
+	};
 }
 
 // Internal prerender assembly deliberately omits state/view scripts. The
