@@ -1,15 +1,15 @@
 @font-face {
-	font-family: 'Que Grotesque';
+	font-family: 'Lato';
 	font-weight: 400;
 	font-display: swap;
-	src: url('./fonts/QueGrotesque-Regular.woff2') format('woff2');
+	src: url('./fonts/Lato-Regular.woff2') format('woff2');
 }
 
 @font-face {
-	font-family: 'Que Grotesque';
+	font-family: 'Lato';
 	font-weight: 600;
 	font-display: swap;
-	src: url('./fonts/QueGrotesque-SemiBold.woff2') format('woff2');
+	src: url('./fonts/Lato-Bold.woff2') format('woff2');
 }
 
 :root {
@@ -59,7 +59,7 @@ body {
 	margin: 0;
 	background: var(--paper);
 	color: var(--ink);
-	font-family: 'Que Grotesque', system-ui, sans-serif;
+	font-family: 'Lato', system-ui, sans-serif;
 	font-size: 16px;
 	line-height: 1.45;
 }

@@ -15,6 +15,7 @@ import { codeBlocks } from './tooling/code-blocks.ts';
 import { codeClient } from './tooling/code-client.ts';
 import { seoFiles } from './tooling/seo-files.ts';
 import { docsSearch } from './tooling/docs-search.ts';
+import { brandFont } from './tooling/brand-font.ts';
 import { siteBase } from './site-base.ts';
 import { flatNav } from './nav.ts';
 import tooling from './vitest.tooling.config.ts';
@@ -79,6 +80,7 @@ export default {
 		},
 	},
 	plugins: [
+		brandFont(),
 		errors(),
 		ui(),
 		pageProps(),

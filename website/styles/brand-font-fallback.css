@@ -1,0 +1,8 @@
+/* Without the brand face's files, every stack that names it draws in Shantell Sans, the file the page already preloads. */
+@font-face {
+	font-family: 'Joy Elia';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('./fonts/ShantellSans-latin-variable.woff2') format('woff2');
+}
