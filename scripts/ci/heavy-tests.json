@@ -162,6 +162,7 @@
 		"packages/router/test/vite/landing-resume-size.test.ts",
 		"packages/router/test/vite/late-writes.test.ts",
 		"packages/router/test/vite/link-bridge-static.test.ts",
+		"packages/router/test/vite/link-focus-wake.test.ts",
 		"packages/router/test/vite/lookup-table-imports.test.ts",
 		"packages/router/test/vite/many-interactions.test.ts",
 		"packages/router/test/vite/mdx-arm-list.test.ts",
