@@ -22,3 +22,5 @@ node website/scripts/brand-font.ts
 ```
 
 It copies them and prints which face the next build uses. Git ignores them here.
+
+On a build machine, set `MARKLESS_PRIVATE_ASSETS_REPO` and `MARKLESS_PRIVATE_ASSETS_TOKEN` to fetch the files.
