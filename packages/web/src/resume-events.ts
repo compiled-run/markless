@@ -77,9 +77,14 @@ export type DisposedRepeatRow = ResumeDomElement & {
 };
 type RowBehaviorRoot = { readonly __marklessStartRowBehaviors?: (target: ResumeDomElement) => Promise<void> };
 // Every row around the element, nested rows' enclosing rows included, starts the behaviors whose host holds it.
-async function startRowBehaviorsAround(element: ResumeDomElement): Promise<void> {
-	for (let at: ResumeDomElement | null | undefined = element; at; at = at.parentElement)
-		await (at as RowBehaviorRoot).__marklessStartRowBehaviors?.(element);
+// Undefined, so a dispatch waits no extra turn, when no row around it has attach.
+function startRowBehaviorsAround(element: ResumeDomElement): Promise<unknown> | undefined {
+	let starting: Array<Promise<void>> | undefined;
+	for (let at: ResumeDomElement | null | undefined = element; at; at = at.parentElement) {
+		const start = (at as RowBehaviorRoot).__marklessStartRowBehaviors;
+		if (start) (starting ??= []).push(start(element));
+	}
+	return starting && Promise.all(starting);
 }
 export type ResumeEventWiring = ReturnType<typeof createEventWiring>;
 type ExecutionLogGlobal = typeof globalThis & {
@@ -713,7 +718,8 @@ export function createEventWiring(input: {
 					const activation = input.activateBehaviorsFromTrigger(hostNodeId);
 					if (activation) await activation;
 				}
-				await startRowBehaviorsAround(element);
+				const rowStart = startRowBehaviorsAround(element);
+				if (rowStart) await rowStart;
 				await settleWriteObservers();
 				// Which rendered row this record belongs to. A bound symbol's id names
 				// only the component edge, so without this the handler for row B would
@@ -759,7 +765,8 @@ export function createEventWiring(input: {
 				await settleWriteObservers();
 				repeats.validateOneRepeat(input.graph, repeat);
 				// A served row's attach starts before the first handler on its host or inside it, as a plain element's does.
-				await startRowBehaviorsAround(element);
+				const rowStart = startRowBehaviorsAround(element);
+				if (rowStart) await rowStart;
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
 					locals: {
