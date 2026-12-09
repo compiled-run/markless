@@ -23,8 +23,8 @@ export function collectAttachStartDiagnostic(
 			getIdentifierName(attribute.name as AnyNode | undefined) === 'attach',
 	);
 	const value = unwrapExpressionContainer(attach?.value as AnyNode | undefined);
-	// A row the browser mints starts its attach on insert, so rows are left alone.
-	if (!value || state.currentKeyedRepeatScopeIds.length > 0 || mayStartAttach(node)) return;
+	// A row the server drew starts its attach only on a trigger, as any element does; one the browser builds starts on insert.
+	if (!value || mayStartAttach(node)) return;
 	state.graph.diagnostics.push(attachNoStartTriggerDiagnostic(tagName, value, state));
 }
 

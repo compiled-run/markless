@@ -327,7 +327,7 @@ function dropRow(row: ResumeDomElement, repeat: ResumeKeyedRepeatRecord): void {
 function armEventHost(
 	row: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
-	rowEvent: ResumeKeyedRepeatRecord['rowEvents'][number],
+	rowEvent: Pick<ResumeKeyedRepeatRecord['rowEvents'][number], 'hostPath' | 'arm'>,
 	values: ReadonlyArray<unknown> | undefined,
 ): ResumeDomElement | undefined {
 	const template = repeat.rowTemplate!,

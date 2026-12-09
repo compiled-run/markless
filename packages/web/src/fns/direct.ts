@@ -1,6 +1,7 @@
 import { marklessRunAtCurrentTarget } from '../event-current-target.ts';
 import type { SsrDataResidue, SsrDataSlot } from '../ssr-data/renderer.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
+import { rowBehaviorInputs, type RowBehaviorRecord } from '../row-behavior-inputs.ts';
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
@@ -67,11 +68,7 @@ type DirectRepeat = {
 		readonly handleId: string;
 		readonly name: string;
 	}>;
-	readonly rowBehaviors?: ReadonlyArray<{
-		readonly hostPath: ReadonlyArray<number>;
-		readonly symbolId: string;
-		readonly inputPaths: ReadonlyArray<ReadonlyArray<string>>;
-	}>;
+	readonly rowBehaviors?: ReadonlyArray<RowBehaviorRecord>;
 };
 type DirectRenderData = {
 	readonly rootChunkId: string;
@@ -623,9 +620,7 @@ async function attachDirectRepeatBehaviors(
 				);
 				return record.handleTargets[handleIndex];
 			},
-			behaviorInputs: behavior.inputPaths.map((path) =>
-				readMarklessPublicPath(record.item, path),
-			),
+			behaviorInputs: rowBehaviorInputs(behavior, record.item, (id, path) => graph.read(id, path)),
 		});
 		if (typeof cleanup === 'function') {
 			if (record.removed) (cleanup as () => void)();

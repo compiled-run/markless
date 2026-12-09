@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 357,
-	guided: 66,
+	total: 358,
+	guided: 67,
 	groups: [
 		{
 			area: 'state',
@@ -834,6 +834,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'a list needs a key markless_repeat_key_required an @for loop has no key.',
+				},
+				{
+					code: 'MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED',
+					title: 'An attach argument reads its row in a way the browser cannot pass',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'an attach argument reads its row in a way the browser cannot pass markless_row_behavior_input_unsupported an `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
 				},
 				{
 					code: 'MARKLESS_REPEAT_KEY_DUPLICATE',

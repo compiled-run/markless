@@ -569,7 +569,7 @@ function servedAsRendered(
 	graph: NonNullable<ProtocolViewPayloadInput['semanticGraph']>,
 	record: KeyedRepeatRecord,
 ): boolean {
-	if (record.rowEvents.length > 0 || record.rowElementHandles || 'rowComponent' in record)
+	if (record.rowEvents.length > 0 || record.rowElementHandles || record.rowBehaviors || 'rowComponent' in record)
 		return false;
 	const template = 'rowTemplate' in record ? record.rowTemplate : undefined;
 	if (template?.branchSlots?.length || template?.componentName) return false;
@@ -718,6 +718,37 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 				.map((event) => rowEvent(event, rowHostPaths.get(event.hostNodeId)!)),
 			...armEvents,
 		];
+		// Row behaviors address their host as row events do: row-root relative, or arm-relative in a row's @if.
+		const armHosts = branchSlots.flatMap((branch, slot) =>
+			(renderDataOf(input).branches.find((candidate) => candidate.branchSiteId === branch.branchId)?.armChunkIds ?? []).map(
+				(chunkId, arm) => ({ slot, arm, hosts: branchArmHostPaths(input, chunkId) }),
+			),
+		);
+		const rowBehaviors = withBehaviorSymbols(input, repeat.rowBehaviors ?? []).flatMap((behavior) => {
+			const rowPath = rowHostPaths.get(behavior.hostNodeId);
+			const inArm = rowPath ? undefined : armHosts.find((each) => each.hosts.has(behavior.hostNodeId));
+			const hostPath = rowPath ?? inArm?.hosts.get(behavior.hostNodeId)?.path;
+			if (!hostPath || !behavior.symbolId) return [];
+			return [
+				{
+					hostPath,
+					...(inArm ? { arm: { slot: inArm.slot, arm: inArm.arm } } : {}),
+					symbolId: behavior.symbolId,
+					...(behavior.usesGraph ? { usesGraph: true as const } : {}),
+					inputPaths: behavior.inputPaths,
+					...(behavior.inputValues ? { inputValues: behavior.inputValues } : {}),
+					...(behavior.inputGraphReads
+						? {
+								inputGraphReads: behavior.inputGraphReads.map((read) => ({
+									inputIndex: read.inputIndex,
+									graphNodeId: read.graphNodeId,
+									path: read.path,
+								})),
+							}
+						: {}),
+				},
+			];
+		});
 		return [
 			{
 				id: repeat.id,
@@ -754,6 +785,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					? { indexName }
 					: {}),
 				rowEvents,
+				...(rowBehaviors.length > 0 ? { rowBehaviors } : {}),
 				...rowSuffixField(input, repeat.id, render, enclosingRow, rowEvents),
 			},
 		];

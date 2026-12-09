@@ -122,6 +122,7 @@ export function areaOf(code: string, stage: 'compile' | 'build' | 'runtime', gui
 export const TITLES: Readonly<Record<string, string>> = {
 	// Codes with a written guide.
 	MARKLESS_ATTACH_NO_START_TRIGGER: 'Nothing starts this attach function',
+	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: 'An attach argument reads its row in a way the browser cannot pass',
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: 'onDocument or onWindow names an event that never gets there',
 	MARKLESS_GLOBAL_EVENT_IN_ROW: 'A document or window listener sits inside a list row',
 	MARKLESS_GLOBAL_EVENT_PASSIVE_PREVENT: 'A scroll, wheel or touch listener calls preventDefault',

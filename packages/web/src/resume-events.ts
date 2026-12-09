@@ -75,6 +75,12 @@ export type ResumeRowEventRecords = WeakMap<ResumeDomElement, Map<string, Resume
 export type DisposedRepeatRow = ResumeDomElement & {
 	__marklessRowParent?: ResumeDomElement;
 };
+type RowBehaviorRoot = { readonly __marklessStartRowBehaviors?: (target: ResumeDomElement) => Promise<void> };
+// Every row around the element, nested rows' enclosing rows included, starts the behaviors whose host holds it.
+async function startRowBehaviorsAround(element: ResumeDomElement): Promise<void> {
+	for (let at: ResumeDomElement | null | undefined = element; at; at = at.parentElement)
+		await (at as RowBehaviorRoot).__marklessStartRowBehaviors?.(element);
+}
 export type ResumeEventWiring = ReturnType<typeof createEventWiring>;
 type ExecutionLogGlobal = typeof globalThis & {
 	__mxLog?: Set<string>;
@@ -707,6 +713,7 @@ export function createEventWiring(input: {
 					const activation = input.activateBehaviorsFromTrigger(hostNodeId);
 					if (activation) await activation;
 				}
+				await startRowBehaviorsAround(element);
 				await settleWriteObservers();
 				// Which rendered row this record belongs to. A bound symbol's id names
 				// only the component edge, so without this the handler for row B would
@@ -751,6 +758,8 @@ export function createEventWiring(input: {
 			async () => {
 				await settleWriteObservers();
 				repeats.validateOneRepeat(input.graph, repeat);
+				// A served row's attach starts before the first handler on its host or inside it, as a plain element's does.
+				await startRowBehaviorsAround(element);
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
 					locals: {

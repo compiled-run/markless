@@ -2703,6 +2703,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROUTER_UNKNOWN_HASH_ROUTE.ts'),
 	},
+	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
+		description:
+			'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: true,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED.ts'),
+	},
 	MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED: {
 		description:
 			'This <branchLabel> in a @for row never changes in the browser: a Markless build error.',

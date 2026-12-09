@@ -435,6 +435,8 @@ export type ResumeRuntimeInput = {
 	readonly state?: ProtocolStatePayload;
 	readonly view: ResumeViewRecord;
 	readonly liveHostNodes?: ReadonlyMap<string, ResumeDomElement>;
+	/** The browser drew this page's rows (a client-rendered mount), so their attach behaviors start without a trigger. */
+	readonly rowsBuilt?: true;
 	readonly loadSymbol: (symbolId: string) => ResumeSymbol | Promise<ResumeSymbol>;
 	readonly renderBranchHtml?: (
 		html: string,

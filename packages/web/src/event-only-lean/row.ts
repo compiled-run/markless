@@ -40,6 +40,8 @@ export async function resumeScalarRowEventFromPayloadDocument(
 	if (!action?.plan) return resumeFullEventOnly(input);
 	const state = readPayloadScript(input.document, 'markless/state') as ProtocolStatePayload;
 	const view = readPayloadScript(input.document, 'markless/view') as ProtocolViewPayload;
+	// A row's attach starts before its handlers, and only the full runtime runs row behaviors.
+	if (view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)) return resumeFullEventOnly(input);
 	const plan = scalarRowLeanResumePlan({
 		state,
 		view,

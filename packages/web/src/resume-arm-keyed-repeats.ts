@@ -48,6 +48,8 @@ export async function wireArmKeyedRepeats(
 				renderData: runtime.renderData,
 				pageRepeats: runtime.view.keyedRepeats,
 				painted,
+				// As an arm's other behaviors do, its rows' start once the runtime has the arm.
+				behaviors: { loadSymbol: runtime.loadSymbol, getElementHandle: host.elementHandles.get, rowsBuilt: true },
 			},
 			rowComponentHost,
 		);

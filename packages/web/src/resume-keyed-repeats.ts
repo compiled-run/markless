@@ -58,6 +58,8 @@ export type RowScopedRepeat = ResumeKeyedRepeatRecord & { readonly rowPath?: str
 let armRows: typeof import('./resume-repeat-branch-arm.ts') | undefined;
 // Loaded only on a page with a list whose rows are not one element each.
 let rowRanges: typeof import('./fns/served-row-ranges.ts') | undefined;
+let rowBehaviorWiring: typeof import('./resume-row-behaviors.ts') | undefined;
+type RowBehaviorsHost = import('./resume-row-behaviors.ts').RowBehaviorsHost;
 const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 	row.nodeType === 1 ? [row] : rowRanges!.rowRangeNodes(row);
 
@@ -173,6 +175,7 @@ export function wireKeyedRepeats(
 		readonly pageRepeats?: ReadonlyArray<ResumeKeyedRepeatRecord>;
 		readonly painted?: PaintSnapshot;
 		readonly built?: true;
+		readonly behaviors?: RowBehaviorsHost;
 	},
 	rowComponentHost?: RowComponentHost,
 	onRow?: ResumeRepeatRowHook,
@@ -201,6 +204,11 @@ export function wireKeyedRepeats(
 			rowRanges = module;
 			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
 		});
+	if (!rowBehaviorWiring && input.behaviors && input.view.keyedRepeats?.some((repeat) => repeat.rowBehaviors))
+		return import('./resume-row-behaviors.ts').then((module) => {
+			rowBehaviorWiring = module;
+			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
+		});
 	for (const repeat of input.view.keyedRepeats ?? []) validateOneRepeat(input.graph, repeat);
 	const armsWired: Array<Promise<unknown>> = [];
 	for (const repeat of input.view.keyedRepeats ?? []) {
@@ -214,8 +222,19 @@ export function wireKeyedRepeats(
 				ready: !repeat.rowTemplate?.componentName && !repeat.rowTemplate?.branchSlots,
 			};
 		painted.collections?.delete(repeat.id);
+		const rowBehaviors =
+			repeat.rowBehaviors &&
+			input.behaviors &&
+			rowBehaviorWiring?.wireRowBehaviors(input, repeat, input.behaviors, (rowRoot, at, rowKey) =>
+				cell?.mint?.armEventHost?.(rowRoot, repeat, at, slots.values.get(rowKey)),
+			);
+		// Rows adopted while the repeat is first wired, and their arms, are the server's.
+		let wiring = true,
+			servedArms = false;
 		const registerRowEvents = (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true): void => {
 			rowRoot.__marklessRowLocals = () => rowLocals(input.graph, repeat, rowKey);
+			if (rowBehaviors && rowRoot.nodeType === 1)
+				rowBehaviors.row(rowRoot as ResumeDomElement, rowKey, !!built || (!wiring && !arms), !!arms, servedArms);
 			// A ranged row holds no @if and no nested list: its events address the nodes between its comments.
 			if (rowRoot.nodeType !== 1) {
 				for (const rowEvent of repeat.rowEvents) {
@@ -255,6 +274,7 @@ export function wireKeyedRepeats(
 					slots.values.set(rowKey, servedSlotValues(repeat, item, rowIndex, input.graph, slots, moved));
 				registerRowEvents(rowRoot, rowKey);
 			}
+			rowBehaviors?.sync(rowRootsByKey);
 		};
 		const follow = repeat.branchArm
 			? armRows!.followBranchArm(parent, repeat, input, arm, adopt, () =>
@@ -272,6 +292,7 @@ export function wireKeyedRepeats(
 				items,
 			);
 		}
+		wiring = false;
 		// A DOM property, as __marklessRowLocals: the handle registry's closure stays lean.
 		const onScreen = () => (follow && !follow.showing(rowRootsByKey) ? [] : [...rowRootsByKey.values()]);
 		const shown = (parent.__marklessRepeatRows ??= new Map()).set(repeat.id, onScreen);
@@ -292,6 +313,7 @@ export function wireKeyedRepeats(
 				slots,
 				follow?.end(),
 			);
+			rowBehaviors?.sync(rowRootsByKey);
 		};
 		const readyMint = (): Promise<RowMint> | undefined =>
 			loadRowMint(input.renderData, input.graph, rowComponentHost)?.then(async (mint) => {
@@ -306,8 +328,11 @@ export function wireKeyedRepeats(
 					for (const [rowKey, [item, index]] of served)
 						slots.values.set(rowKey, servedSlotValues(repeat, item, index, input.graph, slots, moved));
 					slots.ready = true;
-					if (slots.branches)
+					if (slots.branches) {
+						servedArms = true;
 						for (const [rowKey, rowRoot] of rowRootsByKey) registerRowEvents(rowRoot, rowKey, true);
+						servedArms = false;
+					}
 				}
 				slots.settled = true;
 				return mint;

@@ -127,6 +127,16 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'/>',
 		],
 	},
+	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
+		summary: 'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
+		what: 'Each row runs its `attach` with arguments read from that row, when it starts and again whenever they change. The browser can pass the row item or a field path in it (`row`, `row.id`, `row.owner.name`), a constant, or state. It cannot pass the row index, a row of an enclosing `@for`, or an expression computed from the row, so that argument would arrive as `undefined`.',
+		how: 'Pass the row item or the field you need, and compute the rest inside the `attach` function.',
+		example: [
+			'@for (const row of rows; key row.id) {',
+			'\t<li attach={highlight(row.tags)} onIdle={() => {}}>{row.name}</li>',
+			'}',
+		],
+	},
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: {
 		summary: 'An `onDocument…` or `onWindow…` prop names an event that never reaches the document or the window.',
 		what: '`onDocument…` listens on the document and `onWindow…` on the window. Some events fire on one element and do not bubble up, such as `focus`, `mouseenter` or a video\'s `play`, so a listener on the document never hears them. Others exist only on the window, such as `resize`, or the name is not an event at all.',

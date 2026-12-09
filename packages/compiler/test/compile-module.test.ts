@@ -6409,7 +6409,7 @@ export function App() @{
 		<button onClick={() => rows = []}>Clear</button>
 		<button onClick={() => rows = [{ id: 'a', label: 'Alpha fresh' }, { id: 'b', label: 'Beta fresh' }, { id: 'c', label: 'Gamma fresh' }, { id: 'd', label: 'Delta fresh' }]}>Remount</button>
 		<table><tbody>@for (const item of rows; key item.id) {
-			<tr el={row} attach={installRow(item.id)}><td>{item.label}</td></tr>
+			<tr el={row} onClick={() => {}} attach={installRow(item.id)}><td>{item.label}</td></tr>
 		}</tbody></table>
 	</main>
 }`,
@@ -6420,11 +6420,14 @@ export function App() @{
 	expect(result.renderData.repeats).toEqual([expect.objectContaining({ repeatId: 'repeat:0' })]);
 	expect(result.publicRenderModule.rootExportName).toBe('App');
 	expect(result.publicRenderModule.moduleSource).toContain(
-		'"rowBehaviors":[{"hostPath":[],"symbolId":"symbol:5"',
+		'"rowBehaviors":[{"hostPath":[],"symbolId":"symbol:6","inputPaths":[["id"]]}]',
 	);
 	expect(result.publicRenderModule.moduleSource).toContain('createMarklessDirectChunkRenderer');
 	expect(result.protocolView.behaviors).toEqual([]);
-	expect(result.protocolView.keyedRepeats?.[0]).not.toHaveProperty('rowBehaviors');
+	// The resume renderer runs them from the same record: a served row starts them on its trigger.
+	expect(result.protocolView.keyedRepeats?.[0]?.rowBehaviors).toEqual([
+		{ hostPath: [], symbolId: 'symbol:6', inputPaths: [['id']] },
+	]);
 
 	const hostsByKey = new Map<string, PublicRenderTestElement>();
 	const cleanupCounts = new Map<string, number>();

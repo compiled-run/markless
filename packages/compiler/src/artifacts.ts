@@ -1360,6 +1360,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED'
 		| 'MARKLESS_DETACHED_CONTENT_DYNAMIC'
 		| 'MARKLESS_ATTACH_NO_START_TRIGGER'
+		| 'MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED'
 		| 'MARKLESS_GLOBAL_EVENT_UNKNOWN'
 		| 'MARKLESS_GLOBAL_EVENT_IN_ROW'
 		| 'MARKLESS_GLOBAL_EVENT_PASSIVE_PREVENT'
@@ -1975,6 +1976,11 @@ export type SemanticBehavior = {
 		readonly value: unknown;
 	}>;
 	readonly keyedRepeatScopeIds?: ReadonlyArray<string>;
+	/** Inputs that read the innermost enclosing row's item, as the analyzer resolved them: the field path in the item. */
+	readonly rowItemInputs?: ReadonlyArray<{
+		readonly inputIndex: number;
+		readonly path: ReadonlyArray<string>;
+	}>;
 	/** Set when the behavior is a function written inline, whose graph reads and writes lower like a handler's. */
 	readonly functionSpan?: SourceSpan;
 	readonly functionParameters?: ReadonlyArray<string>;
@@ -2624,7 +2630,12 @@ export type PayloadKeyedRepeat = {
 		readonly name: string;
 		readonly plural?: boolean;
 	}>;
-	readonly rowBehaviors?: ReadonlyArray<PayloadBehavior>;
+	readonly rowBehaviors?: ReadonlyArray<PayloadRowBehavior>;
+};
+
+/** A behavior on an element in this repeat's rows (not a nested repeat's): `inputPaths[i]` is argument i's path in the row item, null for a constant or a graph read. */
+export type PayloadRowBehavior = PayloadBehavior & {
+	readonly inputPaths: ReadonlyArray<ReadonlyArray<string> | null>;
 };
 
 export type PayloadArenaArtifact = {
@@ -3647,7 +3658,9 @@ export type PublicRenderPlanKeyedRepeat = {
 	readonly rowBehaviors?: ReadonlyArray<{
 		readonly hostPath: ReadonlyArray<number>;
 		readonly symbolId: string;
-		readonly inputPaths: ReadonlyArray<ReadonlyArray<string>>;
+		readonly inputPaths: ReadonlyArray<ReadonlyArray<string> | null>;
+		readonly inputValues?: ReadonlyArray<unknown>;
+		readonly inputGraphReads?: PayloadBehavior['inputGraphReads'];
 	}>;
 };
 

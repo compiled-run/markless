@@ -162,7 +162,10 @@ const resumeOnDemandEntries = [
 // 2026-11-21: a list nested in a row the runtime just built adopts no rows from that row (#977, an added outer row showed
 // none of its inner rows): 37,983 -> 38,105 raw, a `built` flag passed from the row mint to the nested list in
 // resume-keyed-repeats.ts and fns/nested-repeats.ts.
-const sourceByteLimit = 38105;
+// 2026-12-09: attach on a keyed row runs on the resume renderer (markless#974): 38,105 -> 39,282 raw, measured, the hook in
+// resume-keyed-repeats.ts that loads resume-row-behaviors.ts only for a page whose rows carry attach, and tells it which
+// rows the server drew.
+const sourceByteLimit = 39282;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',

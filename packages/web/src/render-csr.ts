@@ -136,6 +136,7 @@ export async function renderCsrRuntime(input: {
 					state,
 					view: runtimeView,
 					liveHostNodes: output.liveHostNodes,
+					rowsBuilt: true,
 					loadSymbol,
 					createVisibilityObserver: options.createVisibilityObserver,
 					createRemovalObserver: options.createRemovalObserver,
@@ -231,6 +232,8 @@ export async function renderCsrRuntime(input: {
 		);
 	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
 		await (await demandRuntime()).activateBehaviors(hostNodeId);
+	// The rows this mount drew start their attach now, as its other elements' do; only the runtime wires rows.
+	if (view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)) await demandRuntime();
 	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
 	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, demandRuntime);
 	if (hasLiveSharedDefinitions(state))

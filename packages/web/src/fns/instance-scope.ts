@@ -1230,6 +1230,13 @@ function composedBoundaryArmRecords(
 				...event,
 				symbolIds: event.symbolIds.map((symbolId) => symbol(symbolId)),
 			})),
+			...(repeat.rowBehaviors && {
+				rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
+					...behavior,
+					...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
+					symbolId: symbol(behavior.symbolId),
+				})),
+			}),
 		})),
 		...(set.branches
 			? {
