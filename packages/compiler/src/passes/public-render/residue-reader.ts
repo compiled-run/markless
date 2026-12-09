@@ -8,6 +8,10 @@ import { expressionSource } from '../../ast/source.ts';
 import { sharedInstanceVisibleFrom } from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import {
+	createSymbolSourceSemanticsReader,
+	type SymbolSourceSemantics,
+} from '../capture-semantics.ts';
+import {
 	componentEdgesFor,
 	componentPropNames,
 	emitValueImport,
@@ -445,18 +449,28 @@ function sharedInstanceReads(
 ): ReadonlyArray<SharedInstanceRebuild> {
 	const rebuilds: SharedInstanceRebuild[] = [];
 	const declared = new Set<string>();
+	// Text the analyzer cannot read as one expression keeps the older text test.
+	let semantics: SymbolSourceSemantics | undefined;
 	for (const instance of semanticGraph.sharedInstances ?? []) {
 		if (declared.has(instance.localName) || bound.has(instance.localName)) continue;
 		// Only the locals this component's body actually declares: a sibling
 		// component's same-named instance would rebuild the wrong widget's members
 		// under that name, and the emitted scope would read them.
 		if (!sharedInstanceVisibleFrom(instance, componentName)) continue;
-		if (!references(text, instance.localName)) continue;
+		semantics ??= createSymbolSourceSemanticsReader().read(text);
+		if (
+			semantics.analysisFailed
+				? !references(text, instance.localName)
+				: !semantics.freeNames.has(instance.localName)
+		)
+			continue;
 
 		const definition = semanticGraph.sharedDefinitions.find(
 			(candidate) => candidate.id === instance.definitionId,
 		);
-		const reads = instanceMemberReads(text, instance.localName);
+		const reads = semantics.analysisFailed
+			? instanceMemberReads(text, instance.localName)
+			: semantics.staticMemberKeys(instance.localName);
 		const members = (definition?.returnProperties ?? []).flatMap((property) =>
 			property.kind === 'graph' && (reads === null || reads.has(property.name))
 				? [{ name: property.name, graphNodeId: property.graphNodeId, path: property.path }]
