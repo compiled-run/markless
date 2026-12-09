@@ -136,6 +136,11 @@ export type NativeAction =
 	| { readonly event: 'cancel'; readonly host: string }
 	/** The keyboard's return key in a single-line text field. */
 	| { readonly event: 'enter'; readonly host: string }
+	/**
+	 * The scroll box `host` moved its content, by a drag or a `scrollIntoView()`: hosts send it at most once a frame, after
+	 * the move, as the browser raises `scroll`; a handler reads where things are through `getBoundingClientRect()`.
+	 */
+	| { readonly event: 'scroll'; readonly host: string }
 	/** A `timer` journal entry's time has come: its `after` op's ops run, or the script's timer (`script:<n>`) fires. */
 	| { readonly event: 'timer'; readonly timer: string }
 	/**

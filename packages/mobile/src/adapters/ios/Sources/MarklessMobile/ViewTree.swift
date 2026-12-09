@@ -2072,6 +2072,9 @@ final class ViewTree {
 				area.onPaste = { text in ask(NativeAction(event: .paste, host: id, value: text)) }
 			case let (.enter, field as UITextField):
 				field.addAction(UIAction { _ in onAction(NativeAction(event: .enter, host: id)) }, for: .editingDidEndOnExit)
+			case (.scroll, _):
+				// The box's scroll view is built just before; an element that does not scroll never raises scroll, as on the web.
+				scrollViews[id]?.onScroll = { onAction(NativeAction(event: .scroll, host: id)) }
 			case (.input, _ as SelectButton):
 				// A select's change runs in the runtime when a choice is made (a `choose` action).
 				continue
@@ -3464,6 +3467,19 @@ func roundedPath(_ r: CGRect, _ corners: [PaddingBox.Corner]) -> CGPath {
 @MainActor
 final class ContainerScrollView: UIScrollView {
 	private(set) var inset: (top: Double, left: Double, bottom: Double, right: Double) = (0, 0, 0, 0)
+	/// Runs once after the content moved, however many times it moved since: as the browser raises one `scroll` a frame.
+	var onScroll: (() -> Void)?
+
+	override var contentOffset: CGPoint {
+		didSet {
+			guard onScroll != nil, contentOffset != oldValue else { return }
+			// After the move, out of the layout or the drag that made it, in the tracking run-loop mode too.
+			NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(raiseScroll), object: nil)
+			perform(#selector(raiseScroll), with: nil, afterDelay: 0, inModes: [.common])
+		}
+	}
+
+	@objc private func raiseScroll() { onScroll?() }
 
 	func configure(_ scroll: ResolvedScroll, in box: CGSize, cornerRadius: Double) {
 		inset = scroll.inset

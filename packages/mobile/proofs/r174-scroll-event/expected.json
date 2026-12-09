@@ -1,0 +1,22 @@
+{
+	"rung": 174,
+	"name": "onScroll on a box that scrolls runs when its content moves, from the app's own scrollIntoView and from a person's drag, and not from a press that moves nothing, as on the web",
+	"steps": [
+		{ "visible": ["Scrolled no", "Scroll to end", "Reset", "Row 1"], "offScreen": ["Last row"] },
+		{
+			"do": { "tap": "Scroll to end" },
+			"visible": ["Scrolled yes", "Last row"],
+			"absent": ["Scrolled no"]
+		},
+		{
+			"do": { "tap": "Reset" },
+			"visible": ["Scrolled no", "Last row"],
+			"absent": ["Scrolled yes"]
+		},
+		{
+			"do": { "swipe": { "from": [50, 30], "to": [50, 65] } },
+			"visible": ["Scrolled yes"],
+			"absent": ["Scrolled no"]
+		}
+	]
+}

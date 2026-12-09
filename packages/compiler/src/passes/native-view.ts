@@ -318,6 +318,8 @@ const SEMANTIC_EVENTS: Readonly<Record<string, NativeViewPayload['events'][numbe
 	[PROTOCOL_VISIBLE_EVENT_NAME]: 'visible',
 	[DISMISS_EVENT]: 'dismiss',
 	close: 'close',
+	// A scroll box's content moved, by a drag or the app's own scrollIntoView(); an element that does not scroll never raises it.
+	scroll: 'scroll',
 	pointerdown: 'pointerdown',
 	pointermove: 'pointermove',
 	pointerup: 'pointerup',

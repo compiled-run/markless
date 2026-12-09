@@ -340,6 +340,8 @@ public enum NativeEventName: String, Sendable {
 	case close
 	/// The keyboard's return key in a single-line text field.
 	case enter
+	/// A scroll box's content moved, by a drag or `scrollIntoView()`: sent at most once a frame, after the move.
+	case scroll
 	/// A form's, run only by a `submit` op.
 	case submit
 	/// A range input let go after its value moved: the web's `change` on it.

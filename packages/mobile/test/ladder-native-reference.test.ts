@@ -822,6 +822,13 @@ function walk(
 					continuation,
 					error: { name: 'NotAllowedError', message: 'Location was refused' },
 				});
+	const scrollBoxes = payload.events.filter((event) => event.event === 'scroll').map((event) => event.host);
+	const boxesAround = (id: string): string[] => {
+		const around: string[] = [];
+		for (let at = parentOf(id); at !== undefined; at = parentOf(at))
+			if (scrollBoxes.includes(instanceOf(at).node)) around.push(at);
+		return around;
+	};
 	const services = scriptServices();
 	// With no layout engine here, each element is one full-width row below the last, as unstyled blocks fall.
 	const rows = payload.nodes.filter((node) => node.kind === 'element').map((node) => node.id);
@@ -1359,7 +1366,9 @@ function walk(
 			playing = action.tap === 'Play';
 		} else if (action && 'swipe' in action && action.swipe === 'up') openSheet(index);
 		else if (action && 'swipe' in action) {
-			// Scrolling changes what is on screen, not what the page holds; the devices and the web judge the screen.
+			// Scrolling changes what is on screen, not what the page holds; the devices and the web judge the screen. A box
+			// with a scroll handler hears its drag: with no layout here, a swipe drags every one.
+			for (const box of scrollBoxes) apply(runtime.dispatch({ event: 'scroll', host: box }), index);
 		} else if (action && 'scrollTo' in action) {
 			openSheet(index);
 			if (!shownTexts().some(([, text]) => text === action.scrollTo))
@@ -1667,6 +1676,11 @@ function walk(
 					if (handles(entry.node, 'focus'))
 						apply(runtime.dispatch({ event: 'focus', host: entry.node }), index);
 				}
+			// scrollIntoView() moves each box around its element, as the hosts do: a box with a scroll handler hears it.
+			for (const entry of dispatched)
+				if (entry.op === 'command' && entry.command === 'scrollIntoView')
+					for (const box of boxesAround(entry.node))
+						apply(runtime.dispatch({ event: 'scroll', host: box }), index);
 			// A picker a handler opens answers with the rung's files, as the hosts' launch argument does.
 			for (const entry of dispatched)
 				if (entry.op === 'command' && entry.command === 'showPicker' && pick)
