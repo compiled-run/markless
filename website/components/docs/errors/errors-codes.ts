@@ -2715,6 +2715,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED.ts'),
 	},
+	MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED: {
 		description:
 			'This <branchLabel> in a @for row never changes in the browser: a Markless build error.',
