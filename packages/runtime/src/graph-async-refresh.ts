@@ -19,7 +19,7 @@ import {
 	type RunCause,
 	type RuntimeAsyncComputedNode,
 } from './graph-async-load.ts';
-import { lastGood } from './graph-kept.ts';
+import { keysEqual, lastGood } from './graph-kept.ts';
 
 // The publish that ends a save's mark: a failure says so, and a page left behind ends it without a word.
 function saysOutcome(snapshot: RuntimeGraphAsyncSnapshot, outcome: SavesOutcome): RuntimeGraphAsyncSnapshot {
@@ -50,6 +50,10 @@ function asyncCarriesValue(previous: object, next: object, kept: boolean): boole
 	const now = next as { readonly status?: unknown; readonly value?: unknown };
 	return (now.status === 'pending' || kept) && Object.is((previous as { readonly value?: unknown }).value, now.value);
 }
+
+// An object in a key is written in place, so only a key of plain values compares across a write.
+const plainKey = (key: unknown): boolean =>
+	(Array.isArray(key) ? key : [key]).every((part) => part === null || typeof part !== 'object');
 
 /** The refresh half of an async plane: loaded with its first run, failure, handler rejection or entry mark. */
 export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
@@ -293,6 +297,17 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		}
 
 		const nextKey = node.key(readGraph);
+		// A write that leaves a served value's key as it was served moves nothing it was fetched with.
+		if (
+			cause === 'write' &&
+			node.phase === NODE_SETTLED &&
+			node.snapshot.status === 'fulfilled' &&
+			node.snapshot.key == null &&
+			node.servedKey &&
+			plainKey(node.servedKey.key) &&
+			keysEqual(nextKey, node.servedKey.key)
+		)
+			return;
 		// A run a write ended while its arm was undecided starts again on the same key.
 		if (
 			node.phase >= NODE_RUNNING &&

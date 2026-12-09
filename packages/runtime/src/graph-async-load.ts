@@ -292,6 +292,16 @@ export function createAsyncPlane(
 		}
 	};
 	for (const each of asyncComputed ?? []) add(createNode(each));
+	// A served value's key, from the inputs the page was served with, before any derive writes them again.
+	const servedRead: RuntimeGraphRead = (graphNodeId, path = []) => {
+		const node = nodes.get(graphNodeId);
+		return node ? peek(node, path) : readPath(internals.cells.get(graphNodeId), path);
+	};
+	for (const node of nodes.values())
+		if (node.snapshot.status === 'fulfilled' && node.snapshot.key == null)
+			try {
+				node.servedKey = { key: node.key(servedRead) };
+			} catch {}
 	// Runs that writes asked of loads an arm owns, held until the pass has flipped the arm.
 	let armHeld: Map<RuntimeAsyncComputedNode, boolean | undefined> | undefined;
 	// A first run asked for before the pass decides its arm would key on what may be closing it.
