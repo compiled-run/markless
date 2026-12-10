@@ -71,5 +71,10 @@ private func bits(_ value: Double) -> String {
 @Test func aRuntimeImageWriteWithAnotherOutlineWidthIsRefused() throws {
 	let text = String(decoding: try fixture("s30-runtime-image.native-app-style"), as: UTF8.self)
 		.replacingOccurrences(of: "\"alpha\":255},\"width\":1}", with: "\"alpha\":255},\"width\":2}")
-	#expect(throws: PayloadError.self) { try StyleExport.decodeApp(Data(text.utf8)) }
+	// An entry's nodes are decoded when it is first read, so the refusal comes then.
+	#expect(throws: PayloadError.self) {
+		for style in try StyleExport.decodeApp(Data(text.utf8)).values {
+			for entry in 0..<style.assignments.count { _ = try style.assignments.element(entry) }
+		}
+	}
 }

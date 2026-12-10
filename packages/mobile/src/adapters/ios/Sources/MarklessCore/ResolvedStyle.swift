@@ -418,7 +418,7 @@ extension StyleExport {
 			interaction: interaction,
 			clipping: try clippingFound.value(root ?? "") {
 				groupedPlan != nil
-					? .nodes(Set(groupNodes.compactMap { node in
+					? .nodes(Set(groupClippers.compactMap { node in
 						node.writes.contains(where: { if case .paddingBoxClip = $0 { return true } else { return false } })
 							&& (try? resolve(node, node.writes))?.childClip != nil ? node.id : nil
 					}))

@@ -178,7 +178,7 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	#expect(place.content == Frame(x: 30, y: 40, width: 60, height: 20))
 }
 
-@Test func aFactoredStateLaidOutFromAPlanEntryThePlanHasNotIsRefusedByName() throws {
+@Test func aFactoredStateLaidOutFromAPlanEntryThePlanHasNotIsRefusedByNameWhenRead() throws {
 	var root = try JSONSerialization.jsonObject(with: try fixture("state-groups.native-style")) as! [String: Any]
 	var targets = root["targets"] as! [String: Any]
 	var ios = targets["ios"] as! [String: Any]
@@ -195,7 +195,12 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	ios["groups"] = groups
 	targets["ios"] = ios
 	root["targets"] = targets
-	let error = #expect(throws: PayloadError.self) { try StyleExport.decode(try JSONSerialization.data(withJSONObject: root)) }
+	// The build refuses such a file where it writes it; a phone refuses the entry it reads, not the whole page at open.
+	let style = try StyleExport.decode(try JSONSerialization.data(withJSONObject: root))
+	#expect(throws: Never.self) { _ = try style.assignments.element(0) }
+	let error = #expect(throws: PayloadError.self) {
+		for entry in 0..<style.assignments.count { _ = try style.assignments.element(entry) }
+	}
 	#expect(error?.reason == "table 1's entry 3 is laid out from a plan entry the plan does not have")
 }
 

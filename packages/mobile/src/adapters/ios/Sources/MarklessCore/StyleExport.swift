@@ -723,10 +723,10 @@ public struct StyleExport: Sendable {
 	public var interaction: LazyList<StyleInteractionLevel> = []
 	/// Only for a factored page: its plan, which lays an entry out from each table's.
 	public var groupedPlan: GroupedPlan? { didSet { sent = SentPlanCell() } }
-	/// Only for a factored page: every node its tables hold, of which its entries are composed.
-	public var groupNodes: [StyleNode] = []
-	/// Only for a factored page: an entry's state values, read without composing its nodes.
-	var groupedValues: (@Sendable (Int) -> [String: NativeValue])?
+	/// Only for a factored page: every node its tables hold whose writes clip its children (a padding-box clip).
+	public var groupClippers: [StyleNode] = []
+	/// An entry's state values, read without decoding or composing its nodes; nil reads the entry.
+	var entryValues: (@Sendable (Int) -> [String: NativeValue])?
 	/// Only for a factored page: the combination an entry belongs to, by arithmetic.
 	var groupedAssignment: (@Sendable (Int) -> Int)?
 	/// The entries that say which boxes clip their children past their borders: the export's own, also for a layout of it at the
@@ -739,9 +739,9 @@ public struct StyleExport: Sendable {
 	/// Which boxes clip past their borders, found once per page (by sheet, "" for the page) and shared with its layouts.
 	let clippingFound = ClippingFound()
 
-	/// An entry's state values; a factored page's come from its combination, so its nodes are not composed for them.
+	/// An entry's state values, without its nodes: a factored page's come from its combination.
 	public func values(of entry: Int) -> [String: NativeValue] {
-		groupedValues?(entry) ?? assignments[entry].values
+		entryValues?(entry) ?? assignments[entry].values
 	}
 
 	/// The assignment an entry belongs to: itself, or for an interaction state the assignment whose level holds it.
@@ -819,7 +819,8 @@ public struct StyleExport: Sendable {
 			let viewport = try t["viewport"].object(["width", "height"])
 			var style = try grouped(
 				t, fonts: try decodeFonts(fields["fonts"]), viewport: (try viewport["width"].number(), try viewport["height"].number()),
-				dpr: try t["dpr"].number(), notReady: try readiness(t), pageScrollUndecided: pageScrollUndecided, nodeOf: decodeNode)
+				dpr: try t["dpr"].number(), notReady: try readiness(t), pageScrollUndecided: pageScrollUndecided, nodeOf: decodeNode,
+				clips: { node in try node.field("writes").array().contains { try $0.field("kind").string() == "padding-box-clip" } })
 			if fields.has("systemFonts") { style.systemFaces = try decodeSystemFonts(fields["systemFonts"], target: target) }
 			return style
 		}
@@ -892,6 +893,25 @@ public struct StyleExport: Sendable {
 			guard pool.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
 			return try pool.element(index)
 		}
+		// Whether a node clips its children (a padding-box clip write), read from its writes list without decoding the node.
+		let clippingWrites = writes.map { list -> Bool in
+			guard case let .array(items) = list else { return false }
+			return items.contains { item in
+				guard case let .object(fields) = item, case let .string(kind)? = fields.first(where: { $0.0 == "kind" })?.1 else { return false }
+				return kind == "padding-box-clip"
+			}
+		}
+		let clips = { (node: Reader) throws -> Bool in
+			var raw = node
+			if case .number = node.value {
+				let index = Int(try node.number())
+				guard poolNodes.indices.contains(index) else { throw node.fail("node \(index) is not in the target's nodes") }
+				raw = poolNodes[index]
+			}
+			let index = Int(try raw.field("writes").number())
+			guard clippingWrites.indices.contains(index) else { throw raw.fail("writes \(index) is not in the target's writes") }
+			return clippingWrites[index]
+		}
 		let raw = { (fields: Fields, key: String) throws -> (String, JSONValue) in (key, try fields[key].value) }
 		let expanded = { (reader: Reader, f: Fields, viewport: (String, JSONValue)) throws -> StyleExport in
 			let canvassed = { (assignment: Reader) throws in _ = try assignment.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"]) }
@@ -942,7 +962,7 @@ public struct StyleExport: Sendable {
 				let viewport = try targetFields["viewport"].object(["width", "height"])
 				var style = try grouped(
 					f, fonts: fonts, viewport: (try viewport["width"].number(), try viewport["height"].number()), dpr: try targetFields["dpr"].number(),
-					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed, read: read)
+					notReady: try readiness(f), pageScrollUndecided: nil, nodeOf: listed, clips: clips, read: read)
 				style.systemFaces = systemFaces
 				if f.has("sheets") { style.sheets = try sheetStyles(f["sheets"]) }
 				return style
@@ -1089,7 +1109,8 @@ public struct StyleExport: Sendable {
 		}
 		var states: [StyleState] = []
 		var initial = 0
-		var assignments: [(values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?)]
+		// Each entry's values and paint now; its nodes, most of what the file holds, when the entry is first read.
+		var assignments: [(values: [String: NativeValue], nodes: () throws -> [StyleNode], canvas: RGBA?, body: RGBA?)]
 		var next: [[[Int]]] = [[]]
 		var pageScrolls: [ScrollOffsetRange?] = []
 		var interaction: [StyleInteractionLevel] = []
@@ -1103,7 +1124,7 @@ public struct StyleExport: Sendable {
 				let f = try state.object(["key", "domain"])
 				return StyleState(key: try f["key"].string(), domain: try f["domain"].array().map { NativeValue(json: $0.value) })
 			}
-			let decodeAssignment = { (assignment: Reader) throws -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) in
+			let decodeAssignment = { (assignment: Reader) throws -> (values: [String: NativeValue], nodes: () throws -> [StyleNode], canvas: RGBA?, body: RGBA?) in
 				let f = try assignment.object(required: ["values", "nodes"], optional: ["canvas", "bodyBackground", "pageScroll", "colorScheme"])
 				if f.has("colorScheme") {
 					let scheme = try f["colorScheme"].string()
@@ -1120,11 +1141,13 @@ public struct StyleExport: Sendable {
 				let bodyReader: Reader? = f.has("bodyBackground") ? try f["bodyBackground"] : nil
 				let body = try bodyReader.flatMap { $0.isNull ? nil : try decodeColor($0) }
 				if let body, body.alpha != 255 { throw PayloadError(path: assignment.path + ".bodyBackground", reason: "body's background is not opaque") }
-				return (values, try StyleExport.placingRuntimeImages(try checkedNodes(try f["nodes"]), exported: true), canvas, body)
+				let nodes = try f["nodes"]
+				return (values, { try StyleExport.placingRuntimeImages(try checkedNodes(nodes), exported: true) }, canvas, body)
 			}
 			laterState = { state in
 				_ = try state.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground"])
-				return try decodeAssignment(state)
+				let a = try decodeAssignment(state)
+				return (a.values, try a.nodes(), a.canvas, a.body)
 			}
 			assignments = try targetFields["assignments"].array().map { assignment in
 				entryNodes.append(try assignment.field("nodes").value)
@@ -1193,13 +1216,17 @@ public struct StyleExport: Sendable {
 				pageScrolls += Array(repeating: nil, count: laterStates.count)
 			}
 		} else {
-			assignments = [([:], try StyleExport.placingRuntimeImages(try checkedNodes(try targetFields["nodes"]), exported: true), nil, nil)]
+			let nodes = try StyleExport.placingRuntimeImages(try checkedNodes(try targetFields["nodes"]), exported: true)
+			assignments = [([:], { nodes }, nil, nil)]
 			pageScrolls = [nil]
 		}
 		let bands = try decodeBands(targetFields, states: states, at: chosen.path)
 		let decoded = assignments
-		let entryList = laterStates.isEmpty ? LazyList(decoded) : LazyList(count: decoded.count + laterStates.count) { k in
-			guard k >= decoded.count else { return decoded[k] }
+		let entryList = LazyList(count: decoded.count + laterStates.count) { k -> (values: [String: NativeValue], nodes: [StyleNode], canvas: RGBA?, body: RGBA?) in
+			guard k >= decoded.count else {
+				let a = decoded[k]
+				return (a.values, try a.nodes(), a.canvas, a.body)
+			}
 			let state = try Reader(JSONValue.parse(stateBytes!.subdata(in: laterStates[k - decoded.count])), at: "interaction state \(k - decoded.count)")
 			guard !(try state.keys().contains("pageScroll")) else { throw state.fail("a state in the states file has a page scroll range") }
 			return try laterState(state)
@@ -1209,6 +1236,8 @@ public struct StyleExport: Sendable {
 			dpr: try targetFields["dpr"].number(), states: states, initial: initial, assignments: entryList, next: NextTable(next), notReady: notReady,
 			bands: bands, pageScrolls: EntryValues(pageScrolls, fill: nil), pageScrollUndecided: pageScrollUndecided)
 		style.interaction = LazyList(interaction)
+		let inlineValues = decoded.map(\.values)
+		style.entryValues = { k in k < inlineValues.count ? inlineValues[k] : entryList[k].values }
 		if perState, !pool.isEmpty {
 			let inMemory = entryNodes, later = laterStates
 			style.nodePool = NodePool(nodes: pool) { k in
@@ -1238,12 +1267,17 @@ public struct StyleExport: Sendable {
 			style.planEntries = planEntries
 			let inline = try file?.inline ?? inlineBoxes(ofPlan: plan)
 			style.inlineBoxes = LazyList(inline.isEmpty ? [] : planEntries.map { inline[$0] })
-		} else if let node = assignments.lazy.flatMap(\.nodes).first(where: \.drawsSelectArrow) {
-			throw PayloadError(
-				path: chosen.path, reason: "\(node.id) draws a drop-down arrow, whose geometry only Dragon's plan layout gives, and the export has no plan")
-		} else if let node = assignments.lazy.flatMap(\.nodes).first(where: \.drawsCheckbox) {
-			throw PayloadError(
-				path: chosen.path, reason: "\(node.id) draws a themed checkbox, whose marks only Dragon's plan layout gives, and the export has no plan")
+		} else {
+			// Without a plan every entry is checked now: these are the shapes only Dragon's plan layout lays out.
+			let nodes = try decoded.flatMap { try $0.nodes() }
+			if let node = nodes.first(where: \.drawsSelectArrow) {
+				throw PayloadError(
+					path: chosen.path, reason: "\(node.id) draws a drop-down arrow, whose geometry only Dragon's plan layout gives, and the export has no plan")
+			}
+			if let node = nodes.first(where: \.drawsCheckbox) {
+				throw PayloadError(
+					path: chosen.path, reason: "\(node.id) draws a themed checkbox, whose marks only Dragon's plan layout gives, and the export has no plan")
+			}
 		}
 		if targetFields.has("planNames") {
 			let perEntry = try targetFields["planNames"]
@@ -1361,7 +1395,8 @@ public struct StyleExport: Sendable {
 	/// from the table that owns each node (`composedNodes`) when it is first read; it lays out from the page's plan entry with each group's.
 	private static func grouped(
 		_ t: Fields, fonts: [(id: String, file: String)], viewport: (width: Double, height: Double), dpr: Double, notReady: String?,
-		pageScrollUndecided: String?, nodeOf: (Reader) throws -> StyleNode, read: ((String) throws -> Data)? = nil
+		pageScrollUndecided: String?, nodeOf: @escaping (Reader) throws -> StyleNode, clips: (Reader) throws -> Bool,
+		read: ((String) throws -> Data)? = nil
 	) throws -> StyleExport {
 		let at = t.reader.path
 		let plan = try t["plan"]
@@ -1373,22 +1408,35 @@ public struct StyleExport: Sendable {
 		let groupReaders = try t["groups"].array()
 		let tables = [t] + (try groupReaders.map { try $0.object(
 			required: ["groupStates", "owned", "assignments"], optional: ["states", "initial", "next", "interaction", "planNames"]) })
-		// Each table's entries: an assignment (a group's holds only the nodes it owns) and its children's order.
-		let entries = try tables.map { table in
-			try table["assignments"].array().map { entry -> (assignment: StyleAssignment, order: [String: [String]]) in
-				let f = try entry.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground", "pageScroll", "colorScheme", "order"])
-				let valuesReader = try f["values"]
+		// Each table's entries: an assignment (a group's holds only the nodes it owns) and its children's order. A combination reads
+		// every table's values, so those are read now; the rest of an entry when it is first shown (a page shows one entry per table).
+		let entryReaders = try tables.map { try $0["assignments"].array() }
+		let entryValues = try entryReaders.map { readers in
+			try readers.map { entry -> [String: NativeValue] in
+				let valuesReader = try entry.field("values")
 				var values: [String: NativeValue] = [:]
 				for key in try valuesReader.keys() { values[key] = NativeValue(json: try valuesReader.field(key).value) }
-				guard let canvas = try decodeOpaque(f, "canvas") else { throw entry.fail("has no canvas") }
-				return ((values, try f["nodes"].array().map(nodeOf), canvas, try decodeOpaque(f, "bodyBackground")), try decodeOrder(f, "order"))
+				return values
 			}
 		}
-		// Each table's interaction: per entry its states (indices into the table's pool), their plan entries, and the pool.
-		let interactions = try tables.map { table -> (levels: [[Int]], plans: [[Int]], pool: [SlimState])? in
+		let entries = entryReaders.enumerated().map { k, readers in
+			LazyList(count: readers.count) { e -> (assignment: StyleAssignment, order: [String: [String]]) in
+				let entry = readers[e]
+				let f = try entry.object(required: ["values", "nodes", "canvas"], optional: ["bodyBackground", "pageScroll", "colorScheme", "order"])
+				guard let canvas = try decodeOpaque(f, "canvas") else { throw entry.fail("has no canvas") }
+				return ((entryValues[k][e], try f["nodes"].array().map(nodeOf), canvas, try decodeOpaque(f, "bodyBackground")), try decodeOrder(f, "order"))
+			}
+		}
+		// Each table's interaction: per entry its states (indices into the table's pool), their plan entries, and the pool, each state
+		// decoded when a touch first shows it.
+		var stateNodeReaders: [Reader] = []
+		let interactions = try tables.map { table -> (levels: [[Int]], plans: [[Int]], pool: LazyList<SlimState>)? in
 			guard table.has("interaction") else { return nil }
 			let i = try table["interaction"].object(required: ["levels", "states"], optional: ["matches"])
-			let pool = try i["states"].array().map { state -> SlimState in
+			let stateReaders = try i["states"].array()
+			for state in stateReaders { stateNodeReaders += try state.field("nodes").array() }
+			let pool = LazyList(count: stateReaders.count) { k -> SlimState in
+				let state = stateReaders[k]
 				let s = try state.object(required: ["nodes"], optional: ["removed", "order", "canvas", "bodyBackground", "values", "pageScroll", "colorScheme"])
 				return SlimState(
 					nodes: try s["nodes"].array().map(nodeOf), removed: s.has("removed") ? Set(try s["removed"].array().map { try $0.string() }) : [],
@@ -1520,11 +1568,11 @@ public struct StyleExport: Sendable {
 		let noInteraction = { (k: Int) in PayloadError(path: at, reason: "table \(k) has no interaction states") }
 		// What table k shows at entry e and state s (-1: the entry), and its plan entry for that.
 		let shownOf = { (k: Int, e: Int, s: Int) throws -> TableShown in
-			let (a, order) = entries[k][e]
+			let (a, order) = try entries[k].element(e)
 			let base = TableShown(nodes: a.nodes, order: order, canvas: a.canvas, body: a.body)
 			if s < 0 { return base }
 			guard let ti = interactions[k], ti.levels.indices.contains(e), ti.levels[e].indices.contains(s) else { throw noInteraction(k) }
-			return shownState(base, ti.pool[ti.levels[e][s]])
+			return shownState(base, try ti.pool.element(ti.levels[e][s]))
 		}
 		let planOf: @Sendable (Int, Int, Int) -> Int = { k, e, s in
 			if s < 0 { return firsts[k] + e }
@@ -1538,26 +1586,11 @@ public struct StyleExport: Sendable {
 			let st = states ?? Array(repeating: -1, count: tableCount)
 			return tuple.indices.map { planOf($0, tuple[$0], st[$0]) }
 		}
-		// Every entry's part of every table checked once per table, table entry and interaction level, not per entry.
-		let levelSlots = pool.count + 1
-		let tableStart = entries.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count * levelSlots) }
-		var checked = [Bool](repeating: false, count: tableStart[tableStart.count - 1])
-		for (a, tuple) in tuples.enumerated() {
-			let p = levelOf?[a] ?? -1
-			for k in tuple.indices {
-				let slot = tableStart[k] + tuple[k] * levelSlots + p + 1
-				guard !checked[slot] else { continue }
-				checked[slot] = true
-				for s in [-1] + (p < 0 ? [] : pool[p].shown.map { $0[k] }) where !planEntries.indices.contains(planOf(k, tuple[k], s)) {
-					throw PayloadError(path: at + ".plan", reason: "table \(k)'s entry \(tuple[k]) is laid out from a plan entry the plan does not have")
-				}
-			}
-		}
 		// A combination's values, made when asked and not kept: bandTwins reads every combination's.
 		let valuesOf: @Sendable (Int) -> [String: NativeValue] = { a in
-			var values = entries[0][tuples[a][0]].assignment.values
+			var values = entryValues[0][tuples[a][0]]
 			for (g, keys) in groupStates.enumerated() {
-				let own = entries[g + 1][tuples[a][g + 1]].assignment.values
+				let own = entryValues[g + 1][tuples[a][g + 1]]
 				for key in keys { if let v = own[key] { values[key] = v } }
 			}
 			return values
@@ -1565,6 +1598,10 @@ public struct StyleExport: Sendable {
 		let assignments = LazyList(count: entryCount) { (entry: Int) throws -> StyleAssignment in
 			let (a, st) = entryOf(entry)
 			let tuple = tuples[a]
+			// The build checked every combination's plan entries where it wrote the file; the host checks the one it reads.
+			for (k, p) in parts(entry).enumerated() where !planEntries.indices.contains(p) {
+				throw PayloadError(path: at + ".plan", reason: "table \(k)'s entry \(tuple[k]) is laid out from a plan entry the plan does not have")
+			}
 			let shown = try tuple.indices.map { k in try shownOf(k, tuple[k], st?[k] ?? -1) }
 			// Placed as an ungrouped target's nodes are: each runtime image at its write's content box.
 			let nodes = try StyleExport.placingRuntimeImages(try composedNodes(shown) { owner[$0] ?? 0 }, exported: true)
@@ -1595,8 +1632,9 @@ public struct StyleExport: Sendable {
 		style.planSameLayout = try decodeSameLayout(t, planEntries: planEntries.count)
 		style.planNames = planNames
 		style.inlineBoxes = inline
-		style.groupNodes = entries.flatMap { $0.flatMap(\.assignment.nodes) } + interactions.flatMap { $0?.pool.flatMap(\.nodes) ?? [] }
-		style.groupedValues = { entry in valuesOf(entryOf(entry).combination) }
+		let nodeReaders = try entryReaders.flatMap { try $0.flatMap { try $0.field("nodes").array() } } + stateNodeReaders
+		style.groupClippers = try nodeReaders.filter(clips).map(nodeOf)
+		style.entryValues = { entry in valuesOf(entryOf(entry).combination) }
 		style.groupedAssignment = { entry in entryOf(entry).combination }
 		// The animator's tables run over the combinations, each laid out from its tables' entries in the whole plan.
 		if t.has("anim") {
