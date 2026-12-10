@@ -127,6 +127,15 @@ export { createTriggerGroups } from './passes/trigger-groups.ts';
 export { buildSemanticGraph } from './passes/semantic-graph/index.ts';
 export { evaluateModuleConstants } from './passes/semantic-graph/constant-values.ts';
 export { analyzeModuleFunctionWrites } from './passes/semantic-graph/parameter-writes.ts';
+export { analyzeModuleCallReach } from './passes/semantic-graph/call-reach-module.ts';
+export { linkCallReach } from './passes/semantic-graph/call-reach-link.ts';
+export type {
+	CallReachGraph,
+	CallReachHostRead,
+	CallReachResult,
+	HostReadKind,
+	ModuleCallReach,
+} from './passes/semantic-graph/call-reach-types.ts';
 export { lowerStateAccess } from './passes/state-lowering.ts';
 export { emitSymbolModules } from './passes/symbol-modules.ts';
 export {
