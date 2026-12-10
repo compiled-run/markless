@@ -195,11 +195,6 @@ type ClientBuildWatch =
 	| { readonly phase: 'running'; readonly silence: ReturnType<typeof setTimeout> }
 	| { readonly phase: 'settled' };
 
-const stalledError = (explanation: string) =>
-	new Error(
-		`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. ${explanation} It was stopped; its output so far is printed above.`,
-	);
-
 /**
  * The child's exit, `null` when it succeeded. A child that reports no CPU spent, no worker job and no I/O pending for
  * `stalledReports` reports in a row waits on something that will never settle, and a child that sends no report at all
@@ -216,6 +211,7 @@ export function waitForClientBuildProcess(
 		let idleReports = 0;
 		let lastWork = '';
 		const silentMs = stalledReports * intervalMs;
+		const silentSeconds = Math.round(silentMs / 1000);
 		const killChild = () => {
 			child.kill('SIGKILL');
 		};
@@ -225,17 +221,6 @@ export function waitForClientBuildProcess(
 			// Delivered again as if this listener had never been added, so the process ends the way it would have.
 			process.kill(process.pid, signal);
 		};
-		const silenceTimer = () =>
-			setTimeout(() => {
-				killChild();
-				settle(() =>
-					reject(
-						stalledError(
-							`For ${Math.round(silentMs / 1000)} s it sent no progress report, so its event loop is blocked, for example by a synchronous loop that never ends.`,
-						),
-					),
-				);
-			}, silentMs);
 		let watch: ClientBuildWatch = { phase: 'running', silence: silenceTimer() };
 		// The exit that follows a kill finds the watch already settled.
 		function settle(outcome: () => void) {
@@ -271,12 +256,24 @@ export function waitForClientBuildProcess(
 			const idleSeconds = Math.round((idleReports * message.intervalMs) / 1000);
 			settle(() =>
 				reject(
-					stalledError(
-						`For ${idleSeconds} s it used no CPU, had no compile or chunk job on a build worker and waited on no request, socket or process${lastWork ? ` (${lastWork})` : ''}, so the build is waiting on something that will never settle.`,
+					new Error(
+						`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${idleSeconds} s it used no CPU, had no compile or chunk job on a build worker and waited on no request, socket or process${lastWork ? ` (${lastWork})` : ''}, so the build is waiting on something that will never settle. It was stopped; its output so far is printed above.`,
 					),
 				),
 			);
 		});
+		function silenceTimer() {
+			return setTimeout(() => {
+				killChild();
+				settle(() =>
+					reject(
+						new Error(
+							`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${silentSeconds} s it sent no progress report, so its event loop is blocked, for example by a synchronous loop that never ends. It was stopped; its output so far is printed above.`,
+						),
+					),
+				);
+			}, silentMs);
+		}
 		child.once('error', (error) => settle(() => reject(error)));
 		child.once('exit', (code, signal) =>
 			settle(() =>
