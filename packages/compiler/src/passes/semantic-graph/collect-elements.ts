@@ -1654,6 +1654,7 @@ function collectAttribute(
 
 	if (attributeName === 'attach') {
 		if (expressionValue) {
+			if (state.currentComponentName) state.attachComponentNames.add(state.currentComponentName);
 			const readsBefore = state.graph.stateReads.length;
 			collectExpressionReads(expressionValue, state);
 			const behaviors = behaviorExpressions(expressionValue).map((behavior) => ({

@@ -1,5 +1,7 @@
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
 import type { RuntimeGraph } from '@markless/runtime';
+import type { ProtocolViewPayload } from '@markless/serializer/protocol';
+import type { CsrRenderOutput } from './render.ts';
 import type {
 	ElementHandleRegistry,
 	ResumeBehaviorCleanup,
@@ -268,6 +270,32 @@ export function createBehaviorRuntime(input: {
 		runHostCleanups,
 		disconnect,
 	};
+}
+
+// A behavior on a host the browser drew, whose inputs never change: it runs once, and its cleanup when the mount goes.
+export async function activateAuthoredBehaviors(
+	output: CsrRenderOutput,
+	view: ProtocolViewPayload,
+	loadSymbol: ResumeRuntimeInput['loadSymbol'],
+): Promise<Array<() => void>> {
+	const cleanup: Array<() => void> = [];
+	for (const behavior of view.behaviors) {
+		if (!behavior.symbolId || behavior.usesGraph) continue;
+		const element =
+			output.liveHostNodes?.get(behavior.hostNodeId) ??
+			(view.locators.length === 1 && view.locators[0]?.hostNodeId === behavior.hostNodeId
+				? output.root
+				: undefined);
+		if (!element) throw new Error(`MARKLESS_CSR_BEHAVIOR_HOST_MISSING: ${behavior.hostNodeId}`);
+		const symbol = await loadSymbol(behavior.symbolId);
+		const result = await symbol({
+			element,
+			getElementHandle: () => undefined,
+			behaviorInputs: behavior.inputValues ?? [],
+		});
+		if (typeof result === 'function') cleanup.push(result);
+	}
+	return cleanup;
 }
 
 export function behaviorInputs(

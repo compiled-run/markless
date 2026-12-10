@@ -691,6 +691,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly idleRecords?: true;
 	/** A component of this module renders an `overlay` mark, itself or through a component it renders. */
 	readonly overlayRecords?: true;
+	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
+	readonly behaviorRecords?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	readonly render: {
@@ -731,6 +733,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly idleRecords?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
+			/** This component or one it renders has an `attach` or `onVisible`. */
+			readonly behaviorRecords?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */

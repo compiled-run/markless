@@ -19,6 +19,10 @@ type SharedInstancesHost = {
 	readonly __marklessSharedInstances?: () => Promise<typeof import('./fns/shared-start.ts')>;
 };
 // Installed by a compiled module whose tree reaches a storage() cell.
+// Installed by a compiled module whose analysis found attach or onVisible; no module every app loads names it.
+type BehaviorsHost = {
+	readonly __marklessBehaviors?: () => Promise<typeof import('./fns/behaviors.ts')>;
+};
 type StoragePlaneHost = {
 	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
 };
@@ -235,7 +239,7 @@ export function createResumeRuntime(
 	}
 	async function buildBehaviorRuntime(): Promise<BehaviorRuntime> {
 		const eventState = await getEvents();
-		const { createBehaviorRuntime } = await import('./resume-behaviors.ts');
+		const { createBehaviorRuntime } = await (globalThis as BehaviorsHost).__marklessBehaviors!();
 		behaviorRuntime = createBehaviorRuntime({
 			root: input.root,
 			graph: input.graph,

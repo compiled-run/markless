@@ -291,6 +291,8 @@ export function emitSourceModule(input: {
 		readonly ssrFunctionName: string;
 	}>;
 	readonly renderDataId?: string;
+	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
+	readonly rendersBehaviors?: boolean;
 	// An imported component fills rows through its render-data reader.
 	readonly linkedRowSlotReaders?: boolean;
 	readonly linkedRowComponents?: boolean;
@@ -729,6 +731,20 @@ function nestedRepeatsLoader(
 	].join('\n');
 }
 
+const BEHAVIORS_RUNTIME_MODULE_ID = 'web/resume-behaviors';
+
+/** The same one line for attach and onVisible: only a module whose analysis found one, itself or in a component it renders, names the behavior runtime. */
+function behaviorsLoader(runtimeDemandMap: unknown, rendersBehaviors: boolean | undefined): string | null {
+	if (rendersBehaviors !== true && !demandsCapability(runtimeDemandMap, BEHAVIORS_RUNTIME_MODULE_ID))
+		return null;
+	return "globalThis.__marklessBehaviors ??= () => import('@markless/web/fns/behaviors');";
+}
+
+function demandsCapability(runtimeDemandMap: unknown, moduleId: string): boolean {
+	const demand = runtimeDemandMap as { readonly capabilityModuleIds?: ReadonlyArray<string> } | undefined;
+	return demand?.capabilityModuleIds?.includes(moduleId) === true;
+}
+
 /** The same one line for row attach: only a page whose analysis found attach in a `@for` row names the module. */
 function rowBehaviorsLoader(runtimeDemandMap: unknown): string | null {
 	return (runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors
@@ -837,6 +853,7 @@ function clientRowMintLoader(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
+	readonly rendersBehaviors?: boolean;
 }): string | null {
 	const mint = demandsRowComponentMint(input.runtimeDemandMap)
 		? emitRowComponentMintLoaderInstall()
@@ -854,6 +871,7 @@ function clientRowMintLoader(input: {
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
 		rowBehaviorsLoader(input.runtimeDemandMap),
+		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
 }
@@ -924,6 +942,8 @@ export function emitResumeModule(input: {
 	readonly hasIdleEvents?: boolean;
 	/** This module or a component it renders carries an `overlay` mark (the analyzer's `overlayRecords`). */
 	readonly rendersOverlay?: boolean;
+	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
+	readonly rendersBehaviors?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly closurePlanRoutes?: ReadonlyArray<SourceLazySymbolRoute>;
@@ -1088,6 +1108,7 @@ export function emitResumeModule(input: {
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
 		rowBehaviorsLoader(input.runtimeDemandMap),
+		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
 		scalarSpecializations.length > 0
 			? [
 					"import { marklessDecodeScalarCell, marklessReadScalarCell, marklessScalarSpecializedError } from '@markless/web/fns/scalar-specialized';",

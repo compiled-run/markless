@@ -1,4 +1,4 @@
-import { PROTOCOL_IDLE_EVENT_NAME } from '@markless/serializer';
+import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 
@@ -41,6 +41,25 @@ export function componentsWithIdleRecords(
 		),
 		importedModuleInterfaces,
 		(component) => component.idleRecords === true,
+	);
+}
+
+/** Components that own an `attach` or `onVisible` themselves (the behavior runtime runs both), or render a component that does. */
+export function componentsWithBehaviors(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	attachComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		[
+			...attachComponents,
+			...graph.events.flatMap((event) =>
+				event.componentName && event.eventName === PROTOCOL_VISIBLE_EVENT_NAME ? [event.componentName] : [],
+			),
+		],
+		importedModuleInterfaces,
+		(component) => component.behaviorRecords === true,
 	);
 }
 

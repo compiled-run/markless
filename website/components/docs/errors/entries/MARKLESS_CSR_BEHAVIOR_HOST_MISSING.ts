@@ -14,7 +14,7 @@ export const entry: ErrorEntry = {
 	sources: [
 		{
 			id: 'f0',
-			file: 'packages/web/src/render-csr.ts',
+			file: 'packages/web/src/resume-behaviors.ts',
 		},
 	],
 	moreSources: 0,

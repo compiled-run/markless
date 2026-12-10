@@ -9,6 +9,9 @@ import { decodePayloadScripts } from '../../serializer/src/protocol-client-stora
 import { resumePrerenderTriggerGroup } from '../src/fns/prerender-trigger-resume.ts';
 import type { ResumeDomElement, ResumeDomEvent, ResumeSymbol } from '../src/resume-types.ts';
 
+// A compiled page installs this loader when its analysis found attach or onVisible.
+(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
+
 function fixture(tagName = 'BUTTON') {
 	const target: ResumeDomElement = { nodeType: 1, tagName, childNodes: [] };
 	const listeners = new Set<unknown>();

@@ -176,6 +176,13 @@ may carry a handler the host cannot see) keep the start that handler gives
 them. Pages with no `attach` get no visibility start and no observer from this
 rule.
 
+The behavior runtime itself (starting, updating and cleaning up behaviors, and
+the `onVisible` observer) is reached only through a loader a compiled module
+installs when its analysis found `attach` or `onVisible`
+(`globalThis.__marklessBehaviors`). No module every page loads names it, so a
+page with neither downloads none of it, and a change to it moves no byte of such
+a page.
+
 "On screen" is the browser's intersection with the viewport. A host below the
 fold starts when it is scrolled into view. A host hidden by state
 (`hidden={!open}`, a style that reads state, a closed `<dialog>`) starts the
