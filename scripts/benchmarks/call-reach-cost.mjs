@@ -1,8 +1,5 @@
-// What call reach costs on a real build: builds an app once and, when its client graph is complete, asks the reach
-// of every export of every app module (the most any consumer could ask), timing the per-module facts and the links.
-// Nothing in a normal build asks for call reach; this measures the price a consumer would pay.
-//   node scripts/benchmarks/call-reach-cost.mjs --build-scale <pages> --dir <empty dir>
-//   node scripts/benchmarks/call-reach-cost.mjs --root <app dir>          (uses the app's own vite.config.ts)
+// Builds an app and asks the call reach of every export of every app module, the most any consumer could ask.
+// usage: --build-scale <pages> --dir <empty dir>, or --root <app dir> (uses its vite.config.ts)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';

@@ -8,11 +8,11 @@ import {
 import type { LinkResolveContext } from '../link-driver.ts';
 import { TSRX_SOURCE_FILE, pathname } from '../virtual-ids.ts';
 
+type ResolveResult = Awaited<ReturnType<LinkResolveContext['resolve']>>;
+
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
-const analyzed = new Map<string, { readonly source: string; readonly reach: ModuleCallReach }>();
-// One build resolves each import once, however many calls ask.
-const resolutions = new WeakMap<LinkResolveContext, Map<string, Promise<string | null>>>();
-// A file a module imports that is not script (a stylesheet, an image, a text file): importing it runs no code.
+
+// Importing a file that is not script (a stylesheet, an image) runs no code.
 const FILE_MODULE: ModuleCallReach = {
 	units: [
 		{
@@ -33,16 +33,25 @@ const FILE_MODULE: ModuleCallReach = {
 	members: [],
 };
 
-/** One module's call-reach facts, read once per source text. */
-export function moduleCallReachOf(filename: string): ModuleCallReach | undefined {
-	if (!existsSync(filename) || !statSync(filename).isFile()) return undefined;
-	if (!TSRX_SOURCE_FILE.test(filename) && !SCRIPT_FILE.test(filename)) return FILE_MODULE;
-	const source = readFileSync(filename, 'utf8');
-	const cached = analyzed.get(filename);
-	if (cached?.source === source) return cached.reach;
-	const reach = analyzeModuleCallReach({ filename, source });
-	analyzed.set(filename, { source, reach });
-	return reach;
+const factsBySource = new Map<
+	string,
+	{ readonly source: string; readonly facts: ModuleCallReach }
+>();
+const fileByImportByBuild = new WeakMap<
+	LinkResolveContext,
+	Map<string, Map<string, Promise<string | null>>>
+>();
+
+/** One module's call-reach facts, read once per source text; undefined when the file does not exist. */
+export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
+	if (!existsSync(file) || !statSync(file).isFile()) return undefined;
+	if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return FILE_MODULE;
+	const source = readFileSync(file, 'utf8');
+	const cached = factsBySource.get(file);
+	if (cached?.source === source) return cached.facts;
+	const facts = analyzeModuleCallReach({ filename: file, source });
+	factsBySource.set(file, { source, facts });
+	return facts;
 }
 
 /**
@@ -54,54 +63,80 @@ export async function callReachOf(
 	moduleId: string,
 	exportName: string,
 ): Promise<CallReachResult> {
-	const facts = new Map<string, ModuleCallReach | undefined>();
-	const resolved = new Map<string, string | null>();
-	let shared = resolutions.get(context);
-	if (!shared) resolutions.set(context, (shared = new Map()));
-	const known = shared;
-	const queue = [pathname(moduleId)];
-	while (queue.length > 0) {
-		const batch = queue.splice(0).filter((id) => !facts.has(id));
-		for (const id of batch) facts.set(id, moduleCallReachOf(id));
-		await Promise.all(
-			batch.flatMap((id) =>
-				(facts.get(id)?.imports ?? []).map(async (record) => {
-					const key = `${id}\0${record.specifier}`;
-					if (resolved.has(key)) return;
-					resolved.set(key, null);
-					let pending = known.get(key);
-					if (!pending) {
-						pending = context
-							.resolve(record.specifier, id, { skipSelf: true })
-							.then((result) => {
-								const target =
-									typeof result === 'string'
-										? result
-										: result && !result.external
-											? result.id
-											: null;
-								// A virtual module or a file read through a query (`?raw`, `?url`) is not this file's code: not followed.
-								return target &&
-									!target.startsWith('\0') &&
-									pathname(target) === target
-									? target
-									: null;
-							});
-						known.set(key, pending);
-					}
-					const file = await pending;
-					resolved.set(key, file);
-					if (file && !facts.has(file)) queue.push(file);
-				}),
-			),
-		);
-	}
+	const entry = pathname(moduleId);
+	const { factsByModule, fileByImport } = await collectFacts(context, entry);
 	return linkCallReach(
 		{
-			moduleReach: (id) => facts.get(id),
-			resolve: (specifier, importer) => resolved.get(`${importer}\0${specifier}`) ?? null,
+			moduleReach: (module) => factsByModule.get(module),
+			resolve: (specifier, importer) => fileByImport.get(importer)?.get(specifier) ?? null,
 		},
-		pathname(moduleId),
+		entry,
 		exportName,
 	);
+}
+
+async function collectFacts(context: LinkResolveContext, entry: string) {
+	const factsByModule = new Map<string, ModuleCallReach | undefined>();
+	const fileByImport = new Map<string, Map<string, string | null>>();
+	let wave = [entry];
+	while (wave.length > 0) {
+		const next: string[] = [];
+		const resolutions: Promise<void>[] = [];
+		for (const module of wave) {
+			if (factsByModule.has(module)) continue;
+			const facts = moduleCallReachOf(module);
+			factsByModule.set(module, facts);
+			const files = new Map<string, string | null>();
+			fileByImport.set(module, files);
+			for (const { specifier } of facts?.imports ?? []) {
+				resolutions.push(
+					(async () => {
+						const file = await resolveImport(context, module, specifier);
+						files.set(specifier, file);
+						if (file && !factsByModule.has(file)) next.push(file);
+					})(),
+				);
+			}
+		}
+		await Promise.all(resolutions);
+		wave = next;
+	}
+	return { factsByModule, fileByImport };
+}
+
+function resolveImport(
+	context: LinkResolveContext,
+	importer: string,
+	specifier: string,
+): Promise<string | null> {
+	let byImporter = fileByImportByBuild.get(context);
+	if (!byImporter) fileByImportByBuild.set(context, (byImporter = new Map()));
+	let bySpecifier = byImporter.get(importer);
+	if (!bySpecifier) byImporter.set(importer, (bySpecifier = new Map()));
+	let file = bySpecifier.get(specifier);
+	if (!file) {
+		file = resolveFile(context, importer, specifier);
+		bySpecifier.set(specifier, file);
+	}
+	return file;
+}
+
+async function resolveFile(
+	context: LinkResolveContext,
+	importer: string,
+	specifier: string,
+): Promise<string | null> {
+	return resolvedFile(await context.resolve(specifier, importer, { skipSelf: true }));
+}
+
+/** The module file a resolve result points at; null for an external, a virtual module, or a file read through a query. */
+function resolvedFile(result: ResolveResult): string | null {
+	if (!result) return null;
+	if (typeof result === 'string') return isPlainFile(result) ? result : null;
+	if (result.external) return null;
+	return isPlainFile(result.id) ? result.id : null;
+}
+
+function isPlainFile(id: string): boolean {
+	return !id.startsWith('\0') && pathname(id) === id;
 }
