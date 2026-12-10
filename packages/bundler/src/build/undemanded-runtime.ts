@@ -1,4 +1,8 @@
-import { RUNTIME_CAPABILITY_MODULE_IDS, type RuntimeDemandMapRecordKind } from '@markless/compiler';
+import {
+	isReExportOnlyModule,
+	RUNTIME_CAPABILITY_MODULE_IDS,
+	type RuntimeDemandMapRecordKind,
+} from '@markless/compiler';
 import { PROTOCOL_EVENT_ACTION_KIND } from '@markless/serializer';
 import type { RuntimeDemandMapManifest } from '../types.ts';
 import { runtimeModuleIdFromOrigin } from './bundle-graph.ts';
@@ -66,14 +70,8 @@ export function undemandedRuntimeModules(input: {
 	return undemanded;
 }
 
-const RE_EXPORT_ONLY =
-	/^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*(?:export\s*\*\s*from\s*(["'])[^"']+\1\s*;?(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*)+$/;
-
-export function isReExportOnlySource(code: string | null | undefined): boolean {
-	return !!code && RE_EXPORT_ONLY.test(code);
-}
-
 export function isReExportDoor(info: {
+	readonly id: string;
 	readonly code: string | null;
 	readonly importedIds: readonly string[];
 	readonly dynamicallyImportedIds: readonly string[];
@@ -81,7 +79,8 @@ export function isReExportDoor(info: {
 	return (
 		info.importedIds.length > 0 &&
 		info.dynamicallyImportedIds.length === 0 &&
-		isReExportOnlySource(info.code)
+		!!info.code &&
+		isReExportOnlyModule(info.code, info.id)
 	);
 }
 

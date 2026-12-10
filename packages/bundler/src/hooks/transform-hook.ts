@@ -1,6 +1,10 @@
 // Runs the transform hook as named steps: plans the request, produces the
 // first-pass transform, then drives the link and emit steps in order.
-import { compileTsrxModuleLinkArtifact, overlayBarrelInterfaces } from '@markless/compiler';
+import {
+	compileTsrxModuleLinkArtifact,
+	isReExportOnlyModule,
+	overlayBarrelInterfaces,
+} from '@markless/compiler';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
@@ -21,7 +25,6 @@ import {
 	publishModuleLinkArtifact,
 	resolveImportedModuleInterfaces,
 } from '../link-driver.ts';
-import { isReExportOnlySource } from '../build/undemanded-runtime.ts';
 import { yieldToEventLoop } from '../event-loop.ts';
 import { MARKLESS_VIRTUAL_PREFIX, throwIfLinkPending, transformTsrxModule } from '../transform.ts';
 import type {
@@ -183,7 +186,7 @@ function transformNonTsrxModule(
 		currentEnvironment === 'client' &&
 		normalizeExecutionLogMode(internalOptions.executionLog) !== 'never' &&
 		isMarklessRuntimeModule(id) &&
-		!isReExportOnlySource(code)
+		!isReExportOnlyModule(code, id)
 	) {
 		executionLogEstimatedSizes.set(executionLogRuntimeModuleId(id), code.length);
 		executionLogEmittedIds.set(executionLogRuntimeModuleId(id), pathname(id));

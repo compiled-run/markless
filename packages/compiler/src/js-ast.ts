@@ -270,6 +270,19 @@ function languageOptions(lang: NonNullable<MarklessParseOptions['lang']>): { rea
 	return lang === 'tsrx' || lang === 'tsx' ? {} : { path: `module.${lang}` };
 }
 
+/** Whether every statement of a module is an `export * from` re-export, so it runs no code of its own; one that does not parse is not. */
+export function isReExportOnlyModule(source: string, filename = 'module.js'): boolean {
+	const { program, diagnostics } = parse(source, languageOptions(languageOf(filename)));
+	if (program.body.length === 0 || diagnostics.some((diagnostic) => diagnostic.severity === 'error'))
+		return false;
+	return program.body.every(
+		(statement) =>
+			statement.type === 'ExportAllDeclaration' &&
+			statement.exported === null &&
+			statement.exportKind !== 'type',
+	);
+}
+
 // Redeclarations come from the parser's scope pass and leave a usable tree, so they are usage errors, not fatal ones.
 const REDECLARATION = /^(?:Cannot redeclare block-scoped variable|Duplicate identifier) '/;
 
