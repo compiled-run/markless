@@ -2,13 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../../packages/compiler/src/index.ts';
-import { errorEntries } from '../components/docs/errors/errors-data.ts';
 import { errorIndex } from '../components/docs/errors/errors-index.ts';
 import { guides } from '../components/docs/errors/guides.ts';
 import { AREA_ORDER, TITLES } from '../components/docs/errors/titles.ts';
 import {
 	buildErrorData,
 	orphanGuides,
+	readErrorData,
 	readSourceFiles,
 	scanCodes,
 	segments,
@@ -199,7 +199,8 @@ describe('the committed error data', () => {
 		expect(orphanGuides(scanCodes(readSourceFiles()))).toEqual([]);
 	});
 
-	it('gives every code a plain title and an area, and names no code that is not raised', () => {
+	it('gives every code a plain title and an area, and names no code that is not raised', async () => {
+		const errorEntries = (await readErrorData())!.entries;
 		expect(errorEntries.filter((entry) => entry.title.trim() === '').map((entry) => entry.code)).toEqual([]);
 		expect(errorEntries.filter((entry) => !AREA_ORDER.includes(entry.area)).map((entry) => entry.code)).toEqual([]);
 		const known = new Set(errorEntries.map((entry) => entry.code));
