@@ -1,4 +1,5 @@
 // One error code's page: its plain title, the message as the terminal prints it, why it happens, the fix as a before and after, and related pages.
+import { computed } from '@markless/core';
 import { Link } from '@markless/core/router';
 import Sidebar from '../sidebar.tsrx';
 import SiteNavbar from '../navbar/site-navbar.tsrx';
@@ -6,9 +7,9 @@ import Sprite from '../../sprite.tsrx';
 import CodeLines from './code-lines.tsrx';
 import Segments from './segments.tsrx';
 import { errorIndex } from './errors-index.ts';
-import { findError } from './lookup.ts';
+import { findError, loadError } from './lookup.ts';
 import { AREAS } from './titles.ts';
-import { SOURCE_REPO_URL, type ErrorEntry } from './types.ts';
+import { SOURCE_REPO_URL, type ErrorEntry, type ErrorGuide } from './types.ts';
 
 const SEVERITY: Readonly<Record<ErrorEntry['severity'], string>> = {
 	error: 'error',
@@ -22,6 +23,8 @@ const STAGE: Readonly<Record<ErrorEntry['stage'], string>> = {
 	runtime: 'while a page runs',
 };
 
+const NO_GUIDE: ErrorGuide = { summary: '', what: [], how: [], example: [], before: [] };
+
 /** Up to three other codes in the same area that have a written fix. */
 function relatedTo(entry: ErrorEntry) {
 	const group = errorIndex.groups.find((g) => g.area === entry.area);
@@ -29,142 +32,149 @@ function relatedTo(entry: ErrorEntry) {
 }
 
 export default function ErrorPage({ code }: { readonly code: string }) @{
-	const entry = findError(code);
-	const missing = entry ? '' : code;
-	const area = entry ? AREAS[entry.area] : AREAS.build;
-	const printed = entry ? entry.printed.join('\n') : '';
-	const varies = entry ? entry.printed.some((line) => /<\w+>/.test(line)) : false;
-	const guide = entry?.guide;
-	const internal = entry?.area === 'internal';
-	const suggestion = entry?.suggestion ?? '';
-	const related = entry ? relatedTo(entry) : [];
-	const sources = entry ? entry.sources : [];
-	const more = entry ? entry.moreSources : 0;
-	const learn = area.learn;
+	const loaded = computed(async () => {
+		const wanted = code;
+		return { entry: await loadError(wanted) };
+	});
+	const known = findError(code);
+	const entry = computed(() => loaded.entry);
+	const area = computed(() => AREAS[entry.area]);
+	const printed = computed(() => entry.printed.join('\n'));
+	const varies = computed(() => entry.printed.some((line) => /<\w+>/.test(line)));
+	const guide = computed(() => entry.guide ?? NO_GUIDE);
+	const suggestion = computed(() => entry.suggestion ?? '');
+	const related = computed(() => relatedTo(entry));
+	const sources = computed(() => entry.sources);
+	const more = computed(() => entry.moreSources);
+	const learn = computed(() => area.learn);
 
 	<div class="error-page">
 		<SiteNavbar pathname="/errors" />
 		<Sidebar pathname="/errors" />
-		@if (entry) {
-			<>
-				<p class="crumb">
-					<Link href="/errors">Error codes</Link>
-					<span aria-hidden="true">/</span>
-					<a href={'/errors#' + entry.area}>{area.label}</a>
-				</p>
-				<h1>{entry.title}</h1>
-				<p class="meta">
-					<code class="code">{entry.code}</code>
-					<span class={'chip ' + entry.severity}>{SEVERITY[entry.severity]}</span>
-					<span class="when">Markless raises it {STAGE[entry.stage]}.</span>
-				</p>
-
-				<h2 id="message">The message</h2>
-				@if (printed) {
-					<>
-						<pre class="printed">
-							<code>{printed}</code>
-						</pre>
-						@if (varies) {
-							<p class="note">Words in angle brackets change from case to case.</p>
-						}
-					</>
-				} @else {
-					<p>This error prints its code and nothing else.</p>
-				}
-
-				<h2 id="why">Why</h2>
-				@if (guide) {
-					<p>
-						<Segments parts={guide.what} />
+		@if (known) {
+			@try {
+				<>
+					<p class="crumb">
+						<Link href="/errors">Error codes</Link>
+						<span aria-hidden="true">/</span>
+						<a href={'/errors#' + entry.area}>{area.label}</a>
 					</p>
-				} @else if (internal) {
-					<p>Markless checks its own work as it builds and runs your app. This check failed, which means a bug in Markless, not in your code.</p>
-				} @else if (entry.why) {
-					<p>{entry.why}</p>
-				} @else {
-					<p>{entry.description}</p>
-				}
+					<h1>{entry.title}</h1>
+					<p class="meta">
+						<code class="code">{entry.code}</code>
+						<span class={'chip ' + entry.severity}>{SEVERITY[entry.severity]}</span>
+						<span class="when">Markless raises it {STAGE[entry.stage]}.</span>
+					</p>
 
-				<h2 id="fix">Fix</h2>
-				@if (guide) {
-					<>
+					<h2 id="message">The message</h2>
+					@if (printed) {
+						<>
+							<pre class="printed">
+								<code>{printed}</code>
+							</pre>
+							@if (varies) {
+								<p class="note">Words in angle brackets change from case to case.</p>
+							}
+						</>
+					} @else {
+						<p>This error prints its code and nothing else.</p>
+					}
+
+					<h2 id="why">Why</h2>
+					@if (known.guide) {
 						<p>
-							<Segments parts={guide.how} />
+							<Segments parts={guide.what} />
 						</p>
-						@if (guide.before.length) {
-							<div class="pair">
-								<div class="side">
-									<p class="label broken">Before</p>
-									<CodeLines lines={guide.before} />
-								</div>
-								<div class="side">
-									<p class="label fixed">After</p>
-									<CodeLines lines={guide.example} />
-								</div>
-							</div>
-						} @else if (guide.example.length) {
-							<CodeLines lines={guide.example} />
-						}
-					</>
-				} @else if (internal) {
-					<p>
-						<a href="https://github.com/compiled-run/markless/issues">Open an issue</a>
-						<span> with the message above and the steps that cause it.</span>
-					</p>
-				} @else if (suggestion) {
-					<p>{suggestion}</p>
-				} @else {
-					<p>
-						<span>Read the message above: it names the value or file involved. If it does not help, </span>
-						<a href="https://github.com/compiled-run/markless/issues">open an issue</a>
-						<span> with the steps that cause it.</span>
-					</p>
-				}
-				@if (entry.allow) {
-					<>
-						<p>If you accept the warning on purpose, put this comment on the line above it:</p>
-						<CodeLines lines={entry.allow} />
-					</>
-				}
+					} @else if (known.internal) {
+						<p>Markless checks its own work as it builds and runs your app. This check failed, which means a bug in Markless, not in your code.</p>
+					} @else if (known.why) {
+						<p>{entry.why}</p>
+					} @else {
+						<p>{entry.description}</p>
+					}
 
-				<h2 id="related">Related</h2>
-				<ul class="related">
-					@if (learn) {
-						<li>
-							<a href={learn.href}>{learn.title}</a>
-						</li>
+					<h2 id="fix">Fix</h2>
+					@if (known.guide) {
+						<>
+							<p>
+								<Segments parts={guide.how} />
+							</p>
+							@if (known.before) {
+								<div class="pair">
+									<div class="side">
+										<p class="label broken">Before</p>
+										<CodeLines lines={guide.before} />
+									</div>
+									<div class="side">
+										<p class="label fixed">After</p>
+										<CodeLines lines={guide.example} />
+									</div>
+								</div>
+							} @else if (known.example) {
+								<CodeLines lines={guide.example} />
+							}
+						</>
+					} @else if (known.internal) {
+						<p>
+							<a href="https://github.com/compiled-run/markless/issues">Open an issue</a>
+							<span> with the message above and the steps that cause it.</span>
+						</p>
+					} @else if (known.suggestion) {
+						<p>{suggestion}</p>
+					} @else {
+						<p>
+							<span>Read the message above: it names the value or file involved. If it does not help, </span>
+							<a href="https://github.com/compiled-run/markless/issues">open an issue</a>
+							<span> with the steps that cause it.</span>
+						</p>
 					}
-					@for (const item of related; key item.code) {
-						<li>
-							<a href={'/errors/' + item.code}>{item.title}</a>
-						</li>
+					@if (known.allow) {
+						<>
+							<p>If you accept the warning on purpose, put this comment on the line above it:</p>
+							<CodeLines lines={entry.allow ?? []} />
+						</>
 					}
-					<li>
-						<Link href="/tooling/diagnostics">How to read a Markless error</Link>
-					</li>
-				</ul>
-				<details class="sources">
-					<summary>Where Markless raises it</summary>
-					<ul>
-						@for (const source of sources; key source.id) {
+
+					<h2 id="related">Related</h2>
+					<ul class="related">
+						@if (learn) {
 							<li>
-								<a href={SOURCE_REPO_URL + '/' + source.file}>{source.file}</a>
+								<a href={learn.href}>{learn.title}</a>
 							</li>
 						}
+						@for (const item of related; key item.code) {
+							<li>
+								<a href={'/errors/' + item.code}>{item.title}</a>
+							</li>
+						}
+						<li>
+							<Link href="/tooling/diagnostics">How to read a Markless error</Link>
+						</li>
 					</ul>
-					@if (more) {
-						<p class="note">And {more} more files.</p>
-					}
-				</details>
-			</>
+					<details class="sources">
+						<summary>Where Markless raises it</summary>
+						<ul>
+							@for (const source of sources; key source.id) {
+								<li>
+									<a href={SOURCE_REPO_URL + '/' + source.file}>{source.file}</a>
+								</li>
+							}
+						</ul>
+						@if (more) {
+							<p class="note">And {more} more files.</p>
+						}
+					</details>
+				</>
+			} @pending {
+				<p class="note">Loading {code}...</p>
+			}
 		} @else {
 			<div class="missing">
 				<Sprite name="thought-bubble" size="3rem" />
 				<h1>No error with that code</h1>
 				<p>
 					<span>Markless has no error called </span>
-					<code>{missing}</code>
+					<code>{code}</code>
 					<span>. Check the spelling against the message you saw, or look it up in the list.</span>
 				</p>
 			</div>
