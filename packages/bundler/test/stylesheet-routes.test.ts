@@ -39,6 +39,7 @@ test('each stylesheet is attributed to the routes that reach one of its style mo
 		importedIds: graph[id]!.imports,
 		dynamicallyImportedIds: graph[id]!.dynamic ?? [],
 		isEntry: graph[id]!.entry === true,
+		exports: [],
 		code: 'x',
 	});
 	await (packing!.buildEnd as Hook).call({

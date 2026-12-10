@@ -270,6 +270,33 @@ function languageOptions(lang: NonNullable<MarklessParseOptions['lang']>): { rea
 	return lang === 'tsrx' || lang === 'tsx' ? {} : { path: `module.${lang}` };
 }
 
+const RE_EXPORT_ONLY_CACHE_LIMIT = 512;
+// Keyed by source like the parse cache, so the transform and the bundle's end read one module's answer from one parse.
+const reExportOnlyCache = new Map<string, Map<string, boolean>>();
+
+/** Whether every statement of a module is an `export * from` re-export, so it runs no code of its own; one that does not parse is not. */
+export function isReExportOnlyModule(source: string, filename = 'module.js'): boolean {
+	const lang = languageOf(filename);
+	const byLanguage = reExportOnlyCache.get(source) ?? new Map<string, boolean>();
+	const cached = byLanguage.get(lang);
+	if (cached !== undefined) return cached;
+	const { program, diagnostics } = parse(source, languageOptions(lang));
+	const answer =
+		program.body.length > 0 &&
+		!diagnostics.some((diagnostic) => diagnostic.severity === 'error') &&
+		program.body.every(
+			(statement) =>
+				statement.type === 'ExportAllDeclaration' &&
+				statement.exported === null &&
+				statement.exportKind !== 'type',
+		);
+	byLanguage.set(lang, answer);
+	reExportOnlyCache.set(source, byLanguage);
+	if (reExportOnlyCache.size > RE_EXPORT_ONLY_CACHE_LIMIT)
+		reExportOnlyCache.delete(reExportOnlyCache.keys().next().value!);
+	return answer;
+}
+
 // Redeclarations come from the parser's scope pass and leave a usable tree, so they are usage errors, not fatal ones.
 const REDECLARATION = /^(?:Cannot redeclare block-scoped variable|Duplicate identifier) '/;
 

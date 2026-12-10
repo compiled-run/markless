@@ -17,6 +17,12 @@ if (process.argv[2] === 'io') {
 	setTimeout(() => process.exit(0), 1_000).unref();
 	await new Promise(() => socket.resume());
 }
+if (process.argv[2] === 'blocked') {
+	// Like a regular expression that backtracks for hours: a few reports, then a loop that never yields.
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	let spins = 0;
+	while (spins >= 0) spins += 1;
+}
 // Like a file watcher a plugin left open: it holds the process, and the awaited build never settles.
 setInterval(() => {}, 2 ** 30);
 await new Promise(() => {});

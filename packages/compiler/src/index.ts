@@ -18,6 +18,7 @@ export {
 } from './compile-cache.ts';
 export { compileTsrxForTypeService, compile_to_volar_mappings } from './type-service.ts';
 export {
+	isReExportOnlyModule,
 	parseJavaScriptModule,
 	resetParseCache,
 	testProvesGlobalPresent,

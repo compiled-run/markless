@@ -188,20 +188,55 @@ export function reportClientBuildProgress(intervalMs = PROGRESS_INTERVAL_MS): vo
 	}, intervalMs).unref();
 }
 
+// A parent that ends while its child builds takes the child with it, since a child whose event loop is blocked never sees the signal.
+const PARENT_ENDING_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+type ClientBuildWatch =
+	| { readonly phase: 'running'; readonly silence: ReturnType<typeof setTimeout> }
+	| { readonly phase: 'settled' };
+
 /**
  * The child's exit, `null` when it succeeded. A child that reports no CPU spent, no worker job and no I/O pending for
- * `stalledReports` reports in a row waits on something that will never settle, so it is stopped and the build fails.
+ * `stalledReports` reports in a row waits on something that will never settle, and a child that sends no report at all
+ * for as long has a blocked event loop; either way it is killed and the build fails. If this process exits or is
+ * signalled first, the child is killed with it.
  */
 export function waitForClientBuildProcess(
 	child: ChildProcess,
 	stalledReports = STALLED_REPORTS,
+	intervalMs = PROGRESS_INTERVAL_MS,
 ): Promise<string | null> {
 	return new Promise((resolve, reject) => {
 		let previousCpu: number | undefined;
 		let idleReports = 0;
 		let lastWork = '';
+		const silentMs = stalledReports * intervalMs;
+		const silentSeconds = Math.round(silentMs / 1000);
+		const killChild = () => {
+			child.kill('SIGKILL');
+		};
+		const onParentSignal = (signal: NodeJS.Signals) => {
+			settle(() => {});
+			killChild();
+			// Delivered again as if this listener had never been added, so the process ends the way it would have.
+			process.kill(process.pid, signal);
+		};
+		let watch: ClientBuildWatch = { phase: 'running', silence: silenceTimer() };
+		// The exit that follows a kill finds the watch already settled.
+		function settle(outcome: () => void) {
+			if (watch.phase === 'settled') return;
+			clearTimeout(watch.silence);
+			watch = { phase: 'settled' };
+			process.off('exit', killChild);
+			for (const signal of PARENT_ENDING_SIGNALS) process.off(signal, onParentSignal);
+			outcome();
+		}
+		process.on('exit', killChild);
+		for (const signal of PARENT_ENDING_SIGNALS) process.on(signal, onParentSignal);
 		child.on('message', (message: ClientBuildProgress) => {
-			if (message?.kind !== 'progress') return;
+			if (message?.kind !== 'progress' || watch.phase === 'settled') return;
+			clearTimeout(watch.silence);
+			watch = { phase: 'running', silence: silenceTimer() };
 			const used =
 				previousCpu === undefined
 					? Number.POSITIVE_INFINITY
@@ -217,17 +252,33 @@ export function waitForClientBuildProcess(
 				return;
 			}
 			if (++idleReports < stalledReports) return;
-			child.kill('SIGKILL');
+			killChild();
 			const idleSeconds = Math.round((idleReports * message.intervalMs) / 1000);
-			reject(
-				new Error(
-					`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${idleSeconds} s it used no CPU, had no compile or chunk job on a build worker and waited on no request, socket or process${lastWork ? ` (${lastWork})` : ''}, so the build is waiting on something that will never settle. It was stopped; its output so far is printed above.`,
+			settle(() =>
+				reject(
+					new Error(
+						`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${idleSeconds} s it used no CPU, had no compile or chunk job on a build worker and waited on no request, socket or process${lastWork ? ` (${lastWork})` : ''}, so the build is waiting on something that will never settle. It was stopped; its output so far is printed above.`,
+					),
 				),
 			);
 		});
-		child.once('error', reject);
+		function silenceTimer() {
+			return setTimeout(() => {
+				killChild();
+				settle(() =>
+					reject(
+						new Error(
+							`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${silentSeconds} s it sent no progress report, so its event loop is blocked, for example by a synchronous loop that never ends. It was stopped; its output so far is printed above.`,
+						),
+					),
+				);
+			}, silentMs);
+		}
+		child.once('error', (error) => settle(() => reject(error)));
 		child.once('exit', (code, signal) =>
-			resolve(code === 0 ? null : signal ? `signal ${signal}` : `exit code ${code}`),
+			settle(() =>
+				resolve(code === 0 ? null : signal ? `signal ${signal}` : `exit code ${code}`),
+			),
 		);
 	});
 }
