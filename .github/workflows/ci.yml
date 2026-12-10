@@ -60,6 +60,10 @@ jobs:
             - name: Check that heavy unit tests are declared
               run: node scripts/ci/test-placement.mjs
 
+            # "No library-specific code in the framework" in .ruler/AGENTS.md, checked on package manifests and the yuku project graph.
+            - name: Check that production packages know no library
+              run: node scripts/ci/library-neutral.mjs
+
     # Fast static gate in front of the 30-minute `test` job, so type red kills
     # the run in seconds instead of half an hour. tsc is the gate of record;
     # `vp check --no-fmt` adds the lint stage (fmt is excluded: the tree has
