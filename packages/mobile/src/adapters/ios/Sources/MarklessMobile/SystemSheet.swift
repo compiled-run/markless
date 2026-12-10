@@ -155,8 +155,8 @@ private final class SheetController: UIViewController {
 			scroll.topAnchor.constraint(equalTo: screen.topAnchor),
 			scroll.leadingAnchor.constraint(equalTo: screen.leadingAnchor),
 			scroll.trailingAnchor.constraint(equalTo: screen.trailingAnchor),
-			scroll.bottomAnchor.constraint(equalTo: screen.keyboardLayoutGuide.topAnchor),
 		])
+		KeyboardGuide.pin(scroll, in: screen, overSafeArea: false)
 		if area() != nil {
 			// Styled content is the web document Dragon laid out, whose canvas is white in either colour scheme.
 			screen.backgroundColor = .white
