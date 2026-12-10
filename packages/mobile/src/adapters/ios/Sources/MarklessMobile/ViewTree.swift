@@ -681,13 +681,12 @@ final class ViewTree {
 	func mount(in screen: UIView) {
 		page.translatesAutoresizingMaskIntoConstraints = false
 		screen.addSubview(page)
-		screen.keyboardLayoutGuide.usesBottomSafeArea = false
 		NSLayoutConstraint.activate([
 			page.topAnchor.constraint(equalTo: screen.topAnchor),
 			page.leadingAnchor.constraint(equalTo: screen.leadingAnchor),
 			page.trailingAnchor.constraint(equalTo: screen.trailingAnchor),
-			page.bottomAnchor.constraint(equalTo: screen.keyboardLayoutGuide.topAnchor),
 		])
+		KeyboardGuide.pin(page, in: screen, overSafeArea: true)
 		let watcher = TouchWatcher { [weak self] in self?.dismissMessage() }
 		screen.addGestureRecognizer(watcher)
 		touches = watcher
@@ -3542,6 +3541,11 @@ final class TextField: UITextField, KeyedInput, UITextFieldDelegate {
 	@available(*, unavailable)
 	required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+	override func becomeFirstResponder() -> Bool {
+		KeyboardGuide.load()
+		return super.becomeFirstResponder()
+	}
+
 	override func insertText(_ text: String) {
 		if text == "\n" { return super.insertText(text) }
 		press(keyName(text)) { super.insertText(text) }
@@ -3644,6 +3648,11 @@ final class TextArea: UITextView, UITextViewDelegate, KeyedInput {
 
 	@available(*, unavailable)
 	required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+	override func becomeFirstResponder() -> Bool {
+		KeyboardGuide.load()
+		return super.becomeFirstResponder()
+	}
 
 	override func insertText(_ text: String) {
 		press(keyName(text)) { super.insertText(text) }
