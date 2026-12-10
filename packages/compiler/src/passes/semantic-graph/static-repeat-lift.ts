@@ -82,8 +82,9 @@ export function liftRowHandlerCollection(
 		firstRowHandlerName(forNode.body as AnyNode | undefined) ??
 		rowChildHandlerName(forNode, itemName, state);
 	if (!handlerName) {
-		// A row-bound element() handle walks the repeat's rows, so the rows need a graph collection too.
-		if (!bindsRowElementHandle(forNode.body as AnyNode | undefined))
+		// A row-bound element() handle walks the repeat's rows, and a row's attach starts per row, so both need a graph collection too.
+		const body = forNode.body as AnyNode | undefined;
+		if (!rowHostBinds(body, 'el') && !rowHostBinds(body, 'attach'))
 			return { kind: 'no-row-handlers' };
 		const lifted = liftStaticCollection(forNode, collectionNode, itemName, state);
 		return lifted.kind === 'lifted' ? lifted : { kind: 'no-row-handlers' };
@@ -171,7 +172,7 @@ function firstRowHandlerName(node: AnyNode | undefined): string | null {
 	return null;
 }
 
-function bindsRowElementHandle(node: AnyNode | undefined): boolean {
+function rowHostBinds(node: AnyNode | undefined, attributeName: 'el' | 'attach'): boolean {
 	if (!node) return false;
 	if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') return false;
 	if (node.type === 'Element' || node.type === 'JSXElement') {
@@ -181,14 +182,14 @@ function bindsRowElementHandle(node: AnyNode | undefined): boolean {
 			isHostTagName(tagName) &&
 			getElementAttributes(node).some(
 				(attribute) =>
-					getIdentifierName(attribute.name as AnyNode | undefined) === 'el' &&
+					getIdentifierName(attribute.name as AnyNode | undefined) === attributeName &&
 					unwrapExpressionContainer(attribute.value as AnyNode | undefined),
 			)
 		)
 			return true;
-		return asNodes(node.children).some(bindsRowElementHandle);
+		return asNodes(node.children).some((child) => rowHostBinds(child, attributeName));
 	}
-	return childNodes(node).some(bindsRowElementHandle);
+	return childNodes(node).some((child) => rowHostBinds(child, attributeName));
 }
 
 function writesName(node: AnyNode | undefined, name: string): boolean {

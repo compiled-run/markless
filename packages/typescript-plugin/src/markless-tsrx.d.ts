@@ -293,6 +293,7 @@ declare namespace __MarklessTypeService {
 		 * The behavior gets the element and may return nothing, a cleanup function, or
 		 * `{ update, cleanup }`. With `update`, a change to `points` calls `update(points)`
 		 * and keeps the library; otherwise a change cleans up and runs the behavior again.
+		 * It starts once the element is on screen, or earlier with `onIdle` or an event on the element.
 		 */
 		attach?: OneOrMany<NativeElementBehavior<E>>;
 		children?: Child;

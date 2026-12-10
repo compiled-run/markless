@@ -716,14 +716,6 @@ export const errorIndex: ErrorIndex = {
 					words: "eval() reads the component’s names markless_direct_eval_unsupported eval() inside a component runs code that reads the component's names.",
 				},
 				{
-					code: 'MARKLESS_ATTACH_NO_START_TRIGGER',
-					title: 'Nothing starts this attach function',
-					chip: 'error',
-					kind: 'compile error',
-					guided: true,
-					words: 'nothing starts this attach function markless_attach_no_start_trigger nothing on a server-rendered page starts this attach function.',
-				},
-				{
 					code: 'MARKLESS_EVENT_HANDLER_NOT_A_FUNCTION',
 					title: 'onClick gets a value, not a function',
 					chip: 'error',
@@ -738,6 +730,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'ondocument or onwindow names an event that never gets there markless_global_event_unknown an `ondocument…` or `onwindow…` prop names an event that never reaches the document or the window.',
+				},
+				{
+					code: 'MARKLESS_ATTACH_HOST_HIDDEN',
+					title: 'This attach waits for an element that is never on screen',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'this attach waits for an element that is never on screen markless_attach_host_hidden this `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
 				},
 				{
 					code: 'MARKLESS_CALLBACK_SLOT_SOURCE_UNSUPPORTED',

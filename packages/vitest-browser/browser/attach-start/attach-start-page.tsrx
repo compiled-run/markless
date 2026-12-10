@@ -27,6 +27,16 @@ export default function AttachStartPage() @{
 		<div data-idle attach={mark} onIdle={() => {}}>
 			idle
 		</div>
+		<div data-default attach={mark}>default</div>
+		<div data-later attach={mark} hidden={!shown}>
+			later
+		</div>
+		<div data-zero attach={mark} style={{ width: 0, height: 0, overflow: 'hidden' }} />
+		<ul>
+			@for (const row of ['a', 'b']; key row) {
+				<li data-default-row attach={mark}>{row}</li>
+			}
+		</ul>
 		<button type="button" data-show onClick={() => (shown = !shown)}>
 			show
 		</button>
@@ -40,5 +50,8 @@ export default function AttachStartPage() @{
 				</div>
 			</>;
 		}
+		<div data-below style={{ marginTop: '300vh' }} attach={mark}>
+			below
+		</div>
 	</main>;
 }

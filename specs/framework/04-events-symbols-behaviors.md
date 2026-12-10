@@ -151,8 +151,8 @@ triggers activates it:
 - `onVisible` on the same host fires;
 - `onIdle` on the same host fires.
 
-`onVisible` and `onIdle` on the same element are the opt-in for "start when
-connected"; it is not component replay. A host the browser creates, either in a
+`onVisible` and `onIdle` on the same element choose when it starts; it is not
+component replay. A host the browser creates, either in a
 client-rendered mount or in a branch arm or keyed row the runtime inserts after
 a state change, runs its behaviors once the element is in the DOM.
 
@@ -166,10 +166,30 @@ called once when the element leaves. A named or factory behavior is a build
 refusal naming it, and so is a behavior inside a `@for` row that needs the
 script.
 
-A host with `attach` and none of those triggers on it or inside it fails the
-build with `MARKLESS_ATTACH_NO_START_TRIGGER`, since its behavior would never
-run if the server renders it. Hosts holding a component, a spread, or projected
-children (which may carry a handler the host cannot see) are not refused.
+A host with `attach` and none of those triggers on it or inside it starts its
+behavior when the element is on screen, exactly as an empty `onVisible` on it
+would: the build records a visibility start for that host and no handler code.
+`onVisible`, `onIdle` and an event on or inside the host keep their meaning and
+are how an author chooses a different start, earlier (`onIdle`) or on
+interaction. Hosts holding a component, a spread, or projected children (which
+may carry a handler the host cannot see) keep the start that handler gives
+them. Pages with no `attach` get no visibility start and no observer from this
+rule.
+
+"On screen" is the browser's intersection with the viewport. A host below the
+fold starts when it is scrolled into view. A host hidden by state
+(`hidden={!open}`, a style that reads state, a closed `<dialog>`) starts the
+first time it is shown. A zero-size host inside the viewport counts as on
+screen (Chromium reports it intersecting). A host the build can see is drawn
+hidden by a literal that nothing in the page changes (a `hidden` attribute with
+no bound value, or a `style` object with `display: 'none'`, on the host or an
+enclosing element in the same component) would never start, so it fails the
+build with `MARKLESS_ATTACH_HOST_HIDDEN`, naming the fix: `onIdle` on the host,
+or `attach` on an element that is shown. A literal `display: none` from a
+stylesheet or a `style` string is not seen by the build; such a host starts
+whenever it first shows, and never if it never does. Validated by
+`packages/compiler/test/semantic-diagnostics.test.ts` and
+`packages/vitest-browser/browser/attach-start/attach-start.test.ts`.
 
 A host inside a keyed `@for` row follows the same rule on every web renderer.
 Each row runs its own behaviors, with arguments read from its current item, its

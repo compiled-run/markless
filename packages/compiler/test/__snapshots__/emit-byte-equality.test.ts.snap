@@ -384,7 +384,13 @@ function createUnknownSymbolError(id) {
         "tagName": "section"
       }
     ],
-    "events": [],
+    "events": [
+      {
+        "hostNodeId": "h0",
+        "eventName": "visible",
+        "symbolIds": []
+      }
+    ],
     "domUpdates": [
       {
         "hostNodeId": "h0",
@@ -432,7 +438,7 @@ function createUnknownSymbolError(id) {
     "asyncBoundaries": []
   },
   "stateScript": "<script type=\\"markless/state\\">{\\"version\\":1,\\"cells\\":[{\\"graphNodeId\\":\\"state:label\\",\\"name\\":\\"label\\",\\"valueKind\\":\\"scalar\\",\\"value\\":{\\"version\\":1,\\"root\\":\\"ready\\",\\"records\\":[]}}],\\"computed\\":[],\\"sharedDefinitions\\":[]}</script>",
-  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[{\\"hostNodeId\\":\\"h0\\",\\"strategy\\":\\"dom-order\\",\\"index\\":0,\\"tagName\\":\\"section\\"}],\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[],\\"target\\":{\\"kind\\":\\"text\\"},\\"symbolId\\":\\"symbol:0\\"}],\\"behaviors\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"install(label)\\",\\"functionSource\\":\\"install\\",\\"inputSources\\":[\\"label\\"],\\"inputValues\\":[\\"ready\\"],\\"inputGraphReads\\":[{\\"inputIndex\\":0,\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[]}],\\"symbolId\\":\\"symbol:1\\",\\"usesGraph\\":true}],\\"elementHandles\\":[{\\"hostNodeId\\":\\"h0\\",\\"handleId\\":\\"element:box\\",\\"name\\":\\"box\\"}],\\"keyedRepeats\\":[],\\"branches\\":[],\\"asyncBoundaries\\":[]}</script>"
+  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[{\\"hostNodeId\\":\\"h0\\",\\"strategy\\":\\"dom-order\\",\\"index\\":0,\\"tagName\\":\\"section\\"}],\\"events\\":[{\\"hostNodeId\\":\\"h0\\",\\"eventName\\":\\"visible\\",\\"symbolIds\\":[]}],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[],\\"target\\":{\\"kind\\":\\"text\\"},\\"symbolId\\":\\"symbol:0\\"}],\\"behaviors\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"install(label)\\",\\"functionSource\\":\\"install\\",\\"inputSources\\":[\\"label\\"],\\"inputValues\\":[\\"ready\\"],\\"inputGraphReads\\":[{\\"inputIndex\\":0,\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[]}],\\"symbolId\\":\\"symbol:1\\",\\"usesGraph\\":true}],\\"elementHandles\\":[{\\"hostNodeId\\":\\"h0\\",\\"handleId\\":\\"element:box\\",\\"name\\":\\"box\\"}],\\"keyedRepeats\\":[],\\"branches\\":[],\\"asyncBoundaries\\":[]}</script>"
 }",
     "protocolState": "{
   "version": 1,
@@ -461,7 +467,13 @@ function createUnknownSymbolError(id) {
       "tagName": "section"
     }
   ],
-  "events": [],
+  "events": [
+    {
+      "hostNodeId": "h0",
+      "eventName": "visible",
+      "symbolIds": []
+    }
+  ],
   "domUpdates": [
     {
       "hostNodeId": "h0",
@@ -514,7 +526,7 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
-    "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/BehaviorElement.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<section><!--markless-slot:0-->","</section>"],"hosts":[{"hostNodeId":"h0","tagName":"section","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:label","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"section","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:label","value":{"kind":"constant","value":"ready"}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};",
+    "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/BehaviorElement.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<section><!--markless-slot:0-->","</section>"],"hosts":[{"hostNodeId":"h0","tagName":"section","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:label","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"section","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:label","value":{"kind":"constant","value":"ready"}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h0","eventName":"visible","symbolIds":[]}]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
 import { marklessCloneState, marklessStateValue } from '@markless/web/fns/state';

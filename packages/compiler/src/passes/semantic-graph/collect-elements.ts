@@ -48,7 +48,7 @@ import {
 	semanticAliasMap,
 	templateReadPath,
 } from '../../artifact-helpers/graph-paths.ts';
-import { collectAttachStartDiagnostic, isProjectedChildren } from './attach-start.ts';
+import { collectAttachDefaultStart, isProjectedChildren } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
 import { namedHandler } from './named-handler.ts';
 import {
@@ -235,7 +235,7 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 
 	if (isHostElement) {
 		joinHostText(node, state);
-		collectAttachStartDiagnostic(node, tagName ?? '*', state);
+		if (hostNodeId) collectAttachDefaultStart(node, hostNodeId, tagName ?? '*', state);
 	}
 	const previousTextTarget = state.currentTextTarget;
 	const previousProjectionScope = state.currentProjectionScope;
