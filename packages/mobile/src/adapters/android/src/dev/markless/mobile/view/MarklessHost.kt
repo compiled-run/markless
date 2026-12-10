@@ -291,7 +291,8 @@ class MarklessHost(
 	private val pageBox: MarklessBox?
 	private val baseTextSize = TextView(context).textSize
 	private val expanded = HashMap<View, Boolean?>()
-	private val sheets = LinkedHashMap<String, SystemSheet>()
+	/** Each sheet's Material dialog, made once the page has drawn and the main thread is idle, or when first opened if sooner. */
+	private val sheets = LinkedHashMap<String, Lazy<SystemSheet>>()
 	/** The sheets shown at the last journal: one whose arm leaves closes, one whose arm comes while open opens. */
 	private var shownSheets: Set<String> = emptySet()
 	/** Each view's current attributes, for the relations and roles the accessibility delegate reports. */
@@ -506,7 +507,9 @@ class MarklessHost(
 				content.setBackgroundColor(android.graphics.Color.WHITE)
 			}
 			val extent = sheetLayouts[sheet.id]?.let { s -> { snapPoint: Double -> s.layouts.getOrNull(s.snapPoints.indexOf(snapPoint))?.contentBottom()?.roundToInt() } }
-			sheets[sheet.id] = SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }, closedByPlatform = { closedByPlatform(sheet.id) }, extent = extent, isCovered = { cover != Cover.Shown })
+			sheets[sheet.id] = lazy(LazyThreadSafetyMode.NONE) {
+				SystemSheet(context, sheet, content, onRest = { snapPoint, width, height -> rested(sheet.id, snapPoint, width, height) }, closedByPlatform = { closedByPlatform(sheet.id) }, extent = extent, isCovered = { cover != Cover.Shown })
+			}
 		}
 		for (cell in payload.cells) cell.device?.let { runtime.device(cell.id, needDevice().read(it, cell.obj)) }
 		buildShown()
@@ -524,7 +527,29 @@ class MarklessHost(
 			override fun onViewDetachedFromWindow(view: View) = stopLoadEvents()
 		})
 		if (runtime.overlays().isNotEmpty()) root.post { overlays.mount() }
+		makeSheetsWhenIdle()
 	}
+
+	/** Makes the sheets' dialogs after the page's first frame, one per idle pass: a first Material sheet costs 12 to 28 ms. */
+	private fun makeSheetsWhenIdle() {
+		if (sheets.isEmpty()) return
+		root.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+			var seen = false
+			override fun onDraw() {
+				if (seen) return
+				seen = true
+				// A draw listener cannot remove itself while the draw runs.
+				root.post { root.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(this) }
+				android.os.Looper.myQueue().addIdleHandler {
+					if (!released) sheets.values.firstOrNull { !it.isInitialized() }?.value
+					!released && sheets.values.any { !it.isInitialized() }
+				}
+			}
+		})
+	}
+
+	/** The sheets whose dialog is made; one not made yet is closed. */
+	private fun madeSheets(): List<SystemSheet> = sheets.values.filter { it.isInitialized() }.map { it.value }
 
 	private val onLayout = android.view.ViewTreeObserver.OnGlobalLayoutListener { raiseVisible() }
 	private val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { raiseVisible() }
@@ -661,7 +686,7 @@ class MarklessHost(
 		val activity = context as? Activity
 		topLayer?.let { (_, _, back) -> activity?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(back) }
 		overlays.covered()
-		for (sheet in sheets.values) sheet.covered()
+		for (sheet in madeSheets()) sheet.covered()
 	}
 
 	/** This page shows again: call once its views are back in the window, after the activity's own back callback is registered. */
@@ -671,7 +696,7 @@ class MarklessHost(
 		val activity = context as? Activity
 		topLayer?.let { (_, _, back) -> activity?.onBackInvokedDispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back) }
 		overlays.uncovered()
-		for (sheet in sheets.values) sheet.uncovered()
+		for (sheet in madeSheets()) sheet.uncovered()
 		field?.requestFocus()
 		coverMoved(Cover.Shown)
 	}
@@ -781,7 +806,7 @@ class MarklessHost(
 	}
 
 	/** Whether the sheet's dialog is on screen. */
-	fun sheetShowing(id: String): Boolean = (sheets[id] ?: throw MarklessHostError("no sheet \"$id\"")).showing
+	fun sheetShowing(id: String): Boolean = (sheets[id] ?: throw MarklessHostError("no sheet \"$id\"")).let { it.isInitialized() && it.value.showing }
 
 	/** The platform closed the sheet (swipe, back, a tap on the dimmed page): runs its `dismiss` handler. */
 	fun closedByPlatform(id: String) {
@@ -1044,7 +1069,7 @@ class MarklessHost(
 					return
 				}
 				is JournalEntry.Title -> (onTitle ?: throw MarklessHostError("title \"${entry.value}\" with no title bar")).invoke(entry.value)
-				is JournalEntry.Sheet -> (sheets[entry.node] ?: throw MarklessHostError("journal names \"${entry.node}\", which is not a sheet")).let { if (entry.open) it.open() else it.close() }
+				is JournalEntry.Sheet -> (sheets[entry.node] ?: throw MarklessHostError("journal names \"${entry.node}\", which is not a sheet")).let { if (entry.open) it.value.open() else if (it.isInitialized()) it.value.close() }
 				is JournalEntry.Call -> runCall(entry)
 				is JournalEntry.Release -> needDevice().release(entry.node)
 				is JournalEntry.ClearTimer -> pendingTimers.remove(entry.node)?.let(timers::removeCallbacks)
@@ -1304,8 +1329,8 @@ class MarklessHost(
 
 	private fun syncSheets() {
 		val now = runtime.sheets().toMap()
-		for (id in shownSheets - now.keys) sheets.getValue(id).close()
-		for ((id, open) in now) if (open && id !in shownSheets) root.post { if (!released && id in shownSheets) sheets.getValue(id).open() }
+		for (id in shownSheets - now.keys) sheets.getValue(id).value.close()
+		for ((id, open) in now) if (open && id !in shownSheets) root.post { if (!released && id in shownSheets) sheets.getValue(id).value.open() }
 		shownSheets = now.keys
 	}
 
