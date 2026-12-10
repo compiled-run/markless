@@ -13,6 +13,12 @@ Before adding a boolean, nullable field, timer or promise that tracks a lifecycl
 The yuku analyzer analyzes the whole project once: modules, imports and exports, scopes, bindings, references and the semantic graph. That analysis is the single source of truth. Every later stage (compiler, bundler, router, migrator, editor tooling) consumes those facts and never re-derives them by scanning text, matching regexes or re-parsing its own output. Emit correct output from the facts rather than editing output afterwards. If a stage needs a fact the analysis lacks, add it to the analyzer once so every stage gets it.
 Agents: before writing any check, scan, probe or rewrite over code or build output, name the analyzer or build fact that answers it and use that. A regex, string search or ad hoc parse over code is an architecture violation, not a shortcut; if the fact is missing, add it to the analyzer or return blocked.
 
+## No library-specific code in the framework
+
+Markless supports JavaScript libraries by handing them an element, a moment and build facts; it never knows a library. No production package imports, names, detects or special-cases a third-party library (three.js, Babylon, Chart.js, MapLibre, GSAP, anime.js, Motion and the like): no check on a package name, and none on a library's classes, methods, file layout or object shapes, in code, diagnostics or specs.
+State every mechanism as a build fact any code can satisfy ("this setup's inputs are known at build time", "its result is plain data", "this handler reaches these files"). Before it lands, show it working on two unrelated libraries and on an ordinary app that uses neither.
+Work that depends on a file format, such as a texture or mesh encoder, lives in a separate package behind a hook keyed by file type, never by the library that loads the file. Library names belong only in tests, benchmarks, fixtures and docs examples. If a feature cannot be built without knowing the library, return blocked.
+
 ## CI discipline
 
 CI exists to catch real defects. Never make a check pass by weakening it: no skipping, deleting, loosening assertions, adding retries, or raising a budget without a measured, stated reason. When a check fails, classify it before touching it (environment or config drift, a regression you introduced, a failure that was already there, or nondeterminism) and fix the root cause; a flaky test gets its nondeterminism fixed (random ports, awaited readiness, no wall-clock races), or is quarantined in `docs/ci-process.md` with an owner and an expiry date.

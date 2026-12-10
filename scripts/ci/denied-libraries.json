@@ -1,0 +1,28 @@
+{
+	"$comment": "Libraries a production package must never depend on, import or name (scripts/ci/library-neutral.mjs). To extend, add the npm package name, or a name ending in * for a scope or family (\"@scope/*\", \"d3-*\"); build tooling the framework runs on, such as vite, rolldown or yuku, does not belong here.",
+	"libraries": [
+		"three",
+		"@react-three/*",
+		"@threlte/*",
+		"babylonjs",
+		"@babylonjs/*",
+		"pixi.js",
+		"chart.js",
+		"d3",
+		"d3-*",
+		"echarts",
+		"maplibre-gl",
+		"mapbox-gl",
+		"leaflet",
+		"gsap",
+		"animejs",
+		"motion",
+		"framer-motion",
+		"lottie-web",
+		"react",
+		"react-dom",
+		"vue",
+		"svelte",
+		"solid-js"
+	]
+}
