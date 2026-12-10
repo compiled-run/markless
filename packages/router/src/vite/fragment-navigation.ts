@@ -165,12 +165,12 @@ export function startFragmentNavigation(
 			target.nodeType === 1 ? (target as Element) : target.parentElement
 		)?.closest<HTMLAnchorElement>('a[href]');
 	};
-	// A same-origin link this tab would follow itself: no download, no other window, not marked external.
+	// A same-origin link this tab would follow itself: no download, no other window, not marked external, no '#/' route.
 	const followed = (anchor: HTMLAnchorElement) => {
 		if (anchor.hasAttribute('download') || anchor.relList.contains('external')) return;
 		if (anchor.target && anchor.target !== '_self') return;
 		const url = new URL(anchor.href, d.baseURI);
-		return url.origin === w.location.origin ? url : undefined;
+		return url.origin === w.location.origin && !url.hash.startsWith('#/') ? url : undefined;
 	};
 	const here = (url: URL) =>
 		url.pathname + url.search === w.location.pathname + w.location.search;
@@ -261,6 +261,8 @@ export function startFragmentNavigation(
 			if (!anchor) return;
 			// A router link is taken ahead of page handlers; a plain anchor after them, once its click reaches the document.
 			if (event.type !== 'click') {
+				const url = followed(anchor);
+				if (!url || here(url)) return;
 				if (event.type !== 'pointerover')
 					press(
 						anchor,
@@ -294,7 +296,7 @@ export function startFragmentNavigation(
 		if (mouse.metaKey || mouse.altKey || mouse.ctrlKey || mouse.shiftKey) return;
 		const anchor = anchorOf(event)!;
 		const url = followed(anchor);
-		if (!url || url.hash.startsWith('#/') || (url.href.includes('#') && here(url))) return;
+		if (!url || (url.href.includes('#') && here(url))) return;
 		event.preventDefault();
 		// A click on the page shown keeps it; once a navigation was woken, the run half also cancels that one.
 		if (here(url) && !(phase & STARTING)) return;
