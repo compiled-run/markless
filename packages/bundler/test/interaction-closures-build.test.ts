@@ -78,6 +78,7 @@ test('planned first-use files list the facade chunk an import() fetches in front
 			importedIds: graph[id]!.imports,
 			dynamicallyImportedIds: graph[id]!.dynamic,
 			isEntry: id === `${page}?markless-route`,
+			exports: [],
 			code: 'x',
 		}),
 	});
@@ -145,6 +146,7 @@ test('each module a route can run is listed with a hash of its own code', async 
 			importedIds: graph[id]!,
 			dynamicallyImportedIds: [],
 			isEntry: id === `${page}?markless-route`,
+			exports: ['id'],
 			code: code[id] ?? `export const id = ${JSON.stringify(id)};`,
 		});
 		(packing!.buildEnd as Hook).call({

@@ -70,15 +70,20 @@ export function undemandedRuntimeModules(input: {
 	return undemanded;
 }
 
+// Rolldown names a module's exports, `*` for each `export * from`, but not whether it runs code of its own, so only a module
+// that exports nothing else is parsed for that.
 export function isReExportDoor(info: {
 	readonly id: string;
 	readonly code: string | null;
+	readonly exports: readonly string[];
 	readonly importedIds: readonly string[];
 	readonly dynamicallyImportedIds: readonly string[];
 }): boolean {
 	return (
 		info.importedIds.length > 0 &&
 		info.dynamicallyImportedIds.length === 0 &&
+		info.exports.length > 0 &&
+		info.exports.every((name) => name === '*') &&
 		!!info.code &&
 		isReExportOnlyModule(info.code, info.id)
 	);

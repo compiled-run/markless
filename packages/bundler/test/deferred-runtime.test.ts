@@ -102,8 +102,14 @@ test('a door in front of demanded runtime is never deferred', () => {
 });
 
 test('only a module whose source is export-star statements alone is a re-export door', () => {
-	const door = (code: string, dynamic: string[] = [], id = web('policy-door')) =>
-		isReExportDoor({ id, code, importedIds: [web('policy')], dynamicallyImportedIds: dynamic });
+	const door = (code: string, dynamic: string[] = [], id = web('policy-door'), exports = ['*']) =>
+		isReExportDoor({
+			id,
+			code,
+			exports,
+			importedIds: [web('policy')],
+			dynamicallyImportedIds: dynamic,
+		});
 	expect(door("// door\nexport * from './policy.ts';\n")).toBe(true);
 	expect(door("/* door */\nexport * from './policy.ts';\n// end\n")).toBe(true);
 	expect(door('export * from "./a.ts"; export * from "./b.ts"')).toBe(true);
@@ -115,6 +121,8 @@ test('only a module whose source is export-star statements alone is a re-export 
 	expect(door("export * from './policy.ts';", [web('other')])).toBe(false);
 	expect(door("export * from './policy.js';", [], '/app/node_modules/lib/door.js')).toBe(true);
 	expect(door('export * from', [], '/app/node_modules/lib/broken.js')).toBe(false);
+	expect(door("export * from './policy.ts';", [], web('policy-door'), ['run', '*'])).toBe(false);
+	expect(door("export * from './policy.ts';", [], web('policy-door'), [])).toBe(false);
 	expect(door('')).toBe(false);
 });
 
@@ -122,10 +130,16 @@ test('a module opening with a long run of slashes is answered at once, door or n
 	const slashes = `// ${'/'.repeat(400)}\n`;
 	const id = '/app/node_modules/lib/licence-header.js';
 	const door = (code: string) =>
-		isReExportDoor({ id, code, importedIds: [web('policy')], dynamicallyImportedIds: [] });
+		isReExportDoor({
+			id,
+			code,
+			exports: ['*'],
+			importedIds: [web('policy')],
+			dynamicallyImportedIds: [],
+		});
 	const started = performance.now();
 	expect(
-		door(`${slashes}import { twice } from './dep.js';\nexport const four = twice(2);\n`),
+		door(`${slashes}import './dep.js';\nexport * from './dep.js';\nconsole.log('four');\n`),
 	).toBe(false);
 	expect(door(`${slashes}export * from './dep.js';\n`)).toBe(true);
 	expect(performance.now() - started).toBeLessThan(1_000);
