@@ -200,6 +200,41 @@ through a server fetch, third-party call, or opaque function remains
 serializable. Those dynamic cases are checked by the serializer and reported
 with state-path diagnostics.
 
+### Call reach
+
+Call reach is an analyzer fact: for one exported function or class, every
+function a call to it can run, across the module graph and into dependency
+packages, and what that code reads of the place it runs in. Each module is read
+once from its own source (`analyzeModuleCallReach`); a caller links the modules
+its import graph evaluates (`linkCallReach`), resolving imports through the
+build's resolver. Nothing reads it unless a later stage asks, so a build whose
+stages never ask pays nothing.
+
+The linked answer reports:
+
+- every module the call's import graph evaluates, because importing a module
+  runs its top level;
+- host reads, each with its kind (`page`, `gpu`, `clock`, `random`, `network`,
+  `worker`, `locale`, `memory`, `code`, `console`), its global and property
+  (`Math.random`, `location.search`), whether it runs at import, the global a
+  `typeof` or `in globalThis` test requires before it runs, and the chain of
+  functions that reached it. A global ECMAScript defines that computes from its
+  arguments alone is not a host read; `Math` functions whose last bits each
+  engine chooses are counted apart;
+- writes to values that outlive the call: a module variable assigned, a
+  property of one written, a method called on one;
+- what could not be followed.
+
+A method or accessor runs only on an object that exists, so one is reached by
+its property name once its class was constructed or the code that made its
+object ran. A computed property name reaches every method and accessor whose
+owner exists. Code from text (`eval`, `Function`), `with`, `Proxy`, `Reflect`,
+property descriptors that run code, a prototype change, a dynamic import of a
+computed specifier, CommonJS exports, a module that does not parse, an import
+that does not resolve and a missing export are reported as unfollowable: an
+answer that holds one is incomplete, and a consumer must treat it so rather than
+guess. The fact names no library; any code can meet or miss each test.
+
 ### Extraction is the compilation model
 
 Qwik requires `$` because it operates on arbitrary TS where extraction must be
