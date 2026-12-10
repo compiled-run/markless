@@ -236,13 +236,14 @@ function encodeSlot(
 		const existingId = seen.get(value);
 		if (existingId !== undefined) return { $ref: existingId };
 
+		const buffer = encodeArrayBufferViewBuffer(value, path, seen, records, diagnostics);
 		const id = records.length;
 		seen.set(value, id);
 		records.push({
 			id,
 			type: 'typed-array',
 			arrayType,
-			buffer: encodeArrayBufferViewBuffer(value, path, seen, records, diagnostics),
+			buffer,
 			byteOffset: typedArrayByteOffset(value),
 			length: typedArrayLength(value),
 		});
@@ -252,12 +253,13 @@ function encodeSlot(
 		const existingId = seen.get(value);
 		if (existingId !== undefined) return { $ref: existingId };
 
+		const buffer = encodeArrayBufferViewBuffer(value, path, seen, records, diagnostics);
 		const id = records.length;
 		seen.set(value, id);
 		records.push({
 			id,
 			type: 'data-view',
-			buffer: encodeArrayBufferViewBuffer(value, path, seen, records, diagnostics),
+			buffer,
 			byteOffset: value.byteOffset,
 			byteLength: value.byteLength,
 		});
