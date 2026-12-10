@@ -20,6 +20,7 @@ import type {
 	SemanticComponent,
 	SemanticComponentEdge,
 	SemanticComponentPropBinding,
+	SemanticBehavior,
 	SemanticEvent,
 	SemanticGraphBinding,
 	SemanticKeyedRepeat,
@@ -230,6 +231,7 @@ export function createRuntimeDemandMap(
 		readonly sharedCallbackBindings?: ReadonlyArray<SemanticSharedCallbackBinding>;
 		readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
 		readonly events?: ReadonlyArray<SemanticEvent>;
+		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
 	},
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
@@ -337,6 +339,9 @@ export function createRuntimeDemandMap(
 			(moduleId) => NESTED_ROW_COLLECTION.includes(moduleId),
 		)
 			? { nestedRowCollections: true as const }
+			: {}),
+		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
+			? { rowBehaviors: true as const }
 			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,

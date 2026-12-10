@@ -729,6 +729,13 @@ function nestedRepeatsLoader(
 	].join('\n');
 }
 
+/** The same one line for row attach: only a page whose analysis found attach in a `@for` row names the module. */
+function rowBehaviorsLoader(runtimeDemandMap: unknown): string | null {
+	return (runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors
+		? "globalThis.__marklessRowBehaviors ??= () => import('@markless/web/fns/row-behaviors');"
+		: null;
+}
+
 /**
  * True when the compiler folded the mint into a keyed-repeat record - which it
  * does exactly for a record carrying `rowTemplate` or `emptyArm`, the two fields
@@ -846,6 +853,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedRowCollections,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
+		rowBehaviorsLoader(input.runtimeDemandMap),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
 }
@@ -1079,6 +1087,7 @@ export function emitResumeModule(input: {
 			input.linkedNestedRowCollections,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
+		rowBehaviorsLoader(input.runtimeDemandMap),
 		scalarSpecializations.length > 0
 			? [
 					"import { marklessDecodeScalarCell, marklessReadScalarCell, marklessScalarSpecializedError } from '@markless/web/fns/scalar-specialized';",

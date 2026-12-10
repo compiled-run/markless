@@ -1638,11 +1638,14 @@ export function App({ children }: { children?: unknown }) @{
 		@for (const row of ['r']; key row) {
 			<em attach={mark}>{row}</em>
 		}
+		@for (const row of ['s']; key row) {
+			<s attach={mark} onIdle={() => {}}>{row}</s>
+		}
 	</main>
 }
 `;
 
-test('attach with nothing on or inside its element to start it fails the build naming the element', async () => {
+test('attach with nothing on or inside its element to start it fails the build naming the element, in a @for row too', async () => {
 	const graph = await buildSemanticGraph({
 		filename: 'src/AttachStart.tsrx',
 		source: attachStartSource,
@@ -1655,6 +1658,7 @@ test('attach with nothing on or inside its element to start it fails the build n
 	expect(warnings.map((warning) => warning.message)).toEqual([
 		'attach={mark} on <p> has no event handler on or inside the element, and no onVisible or onIdle on it. On a server-rendered page attach starts only when one of those runs, so mark never runs there.',
 		'attach={(node) => node.focus()} on <section> has no event handler on or inside the element, and no onVisible or onIdle on it. On a server-rendered page attach starts only when one of those runs, so (node) => node.focus() never runs there.',
+		'attach={mark} on <em> has no event handler on or inside the element, and no onVisible or onIdle on it. On a server-rendered page attach starts only when one of those runs, so mark never runs there.',
 	]);
 	expect(warnings[0]).toEqual(
 		expect.objectContaining({
@@ -1672,7 +1676,39 @@ test('attach with nothing on or inside its element to start it fails the build n
 		graph.diagnostics
 			.filter((diagnostic) => diagnostic.severity === 'error')
 			.map((diagnostic) => diagnostic.code),
-	).toEqual(['MARKLESS_ATTACH_NO_START_TRIGGER', 'MARKLESS_ATTACH_NO_START_TRIGGER']);
+	).toEqual(['MARKLESS_ATTACH_NO_START_TRIGGER', 'MARKLESS_ATTACH_NO_START_TRIGGER', 'MARKLESS_ATTACH_NO_START_TRIGGER']);
+});
+
+test('a row attach argument is the row item, a field path in it, a constant or state; another row read is refused by name', async () => {
+	const graph = await buildSemanticGraph({
+		filename: 'src/RowArgs.tsrx',
+		source: `
+import { state } from '@markless/core';
+import { paint } from './paint.ts';
+
+export function App() @{
+	let groups = state([{ id: 'g', items: [{ id: 'a', owner: { name: 'n' }, tags: ['t'] }] }]);
+	let tone = state('red');
+	<main>
+		@for (const group of groups; key group.id) {
+			<ul onIdle={() => {}}>
+				@for (const item of group.items; index i; key item.id) {
+					<li onIdle={() => {}} attach={[paint(item), paint(item.owner.name, 'x', tone), paint(i), paint(group.id), paint(item.tags[0])]}>{item.id}</li>
+				}
+			</ul>
+		}
+		@for (const { id, owner } of groups[0].items; key id) {
+			<p onIdle={() => {}} attach={paint(owner.name)}>{id}</p>
+		}
+	</main>
+}
+`,
+	});
+	const refused = graph.diagnostics.filter((diagnostic) => diagnostic.code === 'MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED');
+	expect(refused.map((diagnostic) => diagnostic.message.split(' is an argument')[0])).toEqual(['i', 'group.id', 'item.tags[0]']);
+	expect(
+		graph.behaviors.map((behavior) => behavior.rowItemInputs ?? []),
+	).toEqual([[{ inputIndex: 0, path: [] }], [{ inputIndex: 0, path: ['owner', 'name'] }], [], [], [], [{ inputIndex: 0, path: ['owner', 'name'] }]]);
 });
 
 test('buildSemanticGraph reports graph destructuring defaults as unsupported aliases', async () => {

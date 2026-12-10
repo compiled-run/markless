@@ -23,7 +23,7 @@ export function App() @{
 		<table>
 			<tbody>
 				@for (const entry of entries; key entry.id) {
-					<tr el={row} attach={installRowBehavior(entry.id)}>
+					<tr el={row} onClick={() => {}} attach={installRowBehavior(entry.id)}>
 						<td>{entry.label}</td>
 					</tr>
 				}

@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 357,
-	guided: 66,
+	total: 359,
+	guided: 67,
 	groups: [
 		{
 			area: 'state',
@@ -836,6 +836,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a list needs a key markless_repeat_key_required an @for loop has no key.',
 				},
 				{
+					code: 'MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED',
+					title: 'An attach argument reads its row in a way the browser cannot pass',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'an attach argument reads its row in a way the browser cannot pass markless_row_behavior_input_unsupported an `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
+				},
+				{
 					code: 'MARKLESS_REPEAT_KEY_DUPLICATE',
 					title: 'Two rows of a list have the same key',
 					chip: 'error',
@@ -874,6 +882,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'a nested list read from an expression needs vite’s app builder markless_row_collections_rebuild_unavailable a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE',
+					title: 'attach on a list row needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'attach on a list row needs vite’s app builder markless_row_behaviors_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_KEYED_REPEAT_ROW_NOT_ONE_ELEMENT',

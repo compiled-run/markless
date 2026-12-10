@@ -821,6 +821,26 @@ export type ProtocolViewPayload = {
 			readonly name: string;
 			readonly plural?: boolean;
 		}>;
+		/**
+		 * `attach` behaviors on elements of this repeat's rows, in authored order per host.
+		 * `hostPath` is row-root relative, or arm-relative with `arm`, as on `rowEvents`.
+		 * `inputPaths[i]` is argument i's path in the row item; null for a constant
+		 * (`inputValues[i]`) or a graph read (`inputGraphReads`). Pay-per-use: absent
+		 * on a repeat whose rows carry no behavior.
+		 */
+		readonly rowBehaviors?: ReadonlyArray<{
+			readonly hostPath: ProtocolElementAddress;
+			readonly arm?: { readonly slot: number; readonly arm: number };
+			readonly symbolId: string;
+			readonly usesGraph?: true;
+			readonly inputPaths: ReadonlyArray<ReadonlyArray<string> | null>;
+			readonly inputValues?: ReadonlyArray<unknown>;
+			readonly inputGraphReads?: ReadonlyArray<{
+				readonly inputIndex: number;
+				readonly graphNodeId: string;
+				readonly path: ReadonlyArray<string>;
+			}>;
+		}>;
 		readonly rowEvents: ReadonlyArray<ProtocolSubmitEventFacts & {
 			readonly hostPath: ProtocolElementAddress;
 			readonly eventName: string;

@@ -2275,6 +2275,30 @@ export function attachHostElementRequiredDiagnostic(
 	};
 }
 
+export function rowBehaviorInputUnsupportedDiagnostic(
+	argument: AnyNode,
+	state: Pick<WalkState, 'filename' | 'source'>,
+): SemanticGraphDiagnostic {
+	const source = expressionSource(argument, state.source);
+	return {
+		code: 'MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'An attach argument reads its row in a way the browser cannot pass',
+		message: `${source} is an argument of attach on an element in a @for row. A row's attach gets the row item or a field path in it (row, row.id, row.owner.name), a constant, or state, but ${source} reads the row another way, so the browser would pass undefined.`,
+		why: 'Each row runs its attach with arguments read from that row when it starts and again whenever they change. The browser can read a field path of the row item, but not the row index, a row of an enclosing @for, or an expression computed from the row.',
+		primarySpan: sourceSpan(argument, state.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{
+				message: `Pass the row item or a field of it, and compute ${source} inside the attach function from that.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED',
+	};
+}
+
 export function attachNoStartTriggerDiagnostic(
 	tagName: string,
 	value: AnyNode,

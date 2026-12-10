@@ -2506,6 +2506,12 @@ function rowLocalNamesBySymbol(
 					if (semanticRepeat?.indexName) addLocal(symbolId, semanticRepeat.indexName);
 				}
 			}
+			// A row's attach runs with the row's locals too, so an inline one reads the row's names as a handler does.
+			for (const symbol of symbolResolver?.symbols ?? []) {
+				if (symbol.kind !== 'behavior' || !rowHostIds.has(symbol.hostNodeId)) continue;
+				addLocal(symbol.id, repeat.itemName, semanticRepeat?.itemAliases);
+				if (semanticRepeat?.indexName) addLocal(symbol.id, semanticRepeat.indexName);
+			}
 		}
 	}
 	// A callback a row passes its child closes over the row's item and index, which the child's dispatch supplies.

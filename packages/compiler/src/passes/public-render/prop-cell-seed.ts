@@ -290,6 +290,11 @@ function rowTemplatePropKeys(
 	for (const behavior of input.protocolView.behaviors)
 		if (componentHostIds.has(behavior.hostNodeId))
 			for (const read of behavior.inputGraphReads ?? []) addKey(read);
+	// A row's attach reads its props when the row starts, as a plain element's does.
+	for (const repeat of input.protocolView.keyedRepeats ?? [])
+		if (componentHostIds.has(repeat.parentHostNodeId))
+			for (const behavior of repeat.rowBehaviors ?? [])
+				for (const read of behavior.inputGraphReads ?? []) addKey(read);
 	// A handler or attach body reads its props off the graph when it runs, long after the render.
 	for (const symbol of symbolReads ? input.symbolResolver.symbols : []) {
 		if (symbol.kind === 'event-handler' && componentHostIds.has(symbol.hostNodeId))

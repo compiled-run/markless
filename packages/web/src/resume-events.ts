@@ -51,6 +51,10 @@ import type {
 // Only the CSR activation seam is graph-less, and it never reaches dispatch:
 // every context built here carries `input.graph`. Dispatch declares that shape
 // for itself rather than re-checking a graph it is holding.
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+type RowBehaviorsStart = {
+	readonly __marklessStartRowBehaviorsAround?: (element: ResumeDomElement) => Promise<unknown> | undefined;
+};
 type DispatchSymbolContext = Omit<ResumeSymbolContext, 'graph'> & {
 	readonly graph: RuntimeGraph;
 };
@@ -707,6 +711,10 @@ export function createEventWiring(input: {
 					const activation = input.activateBehaviorsFromTrigger(hostNodeId);
 					if (activation) await activation;
 				}
+				if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
+					const starting = (globalThis as RowBehaviorsStart).__marklessStartRowBehaviorsAround?.(element);
+					if (starting) await starting;
+				}
 				await settleWriteObservers();
 				// Which rendered row this record belongs to. A bound symbol's id names
 				// only the component edge, so without this the handler for row B would
@@ -751,6 +759,10 @@ export function createEventWiring(input: {
 			async () => {
 				await settleWriteObservers();
 				repeats.validateOneRepeat(input.graph, repeat);
+				if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
+					const starting = (globalThis as RowBehaviorsStart).__marklessStartRowBehaviorsAround?.(element);
+					if (starting) await starting;
+				}
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
 					locals: {

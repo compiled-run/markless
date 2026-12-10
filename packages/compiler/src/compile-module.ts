@@ -179,6 +179,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 				components: artifacts.semanticGraph.components,
 				sharedCallbackBindings: artifacts.semanticGraph.sharedCallbackBindings,
 				keyedRepeats: artifacts.semanticGraph.keyedRepeats,
+				behaviors: artifacts.semanticGraph.behaviors,
 			},
 			artifacts.runtimeDemandMaps,
 		),
@@ -566,6 +567,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 							.sharedCallbackBindings,
 						keyedRepeats: (inputs.semanticGraph as SemanticGraphArtifact).keyedRepeats,
 						events: (inputs.semanticGraph as SemanticGraphArtifact).events,
+						behaviors: (inputs.semanticGraph as SemanticGraphArtifact).behaviors,
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),

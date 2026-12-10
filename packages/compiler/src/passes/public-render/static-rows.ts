@@ -48,6 +48,7 @@ export function staticRowRepeats(
 			'branchArm' in record ||
 			record.rowEvents.length > 0 ||
 			record.rowElementHandles?.length ||
+			record.rowBehaviors?.length ||
 			records.some((other) => other.enclosingRow?.repeatId === record.id)
 		)
 			return [];

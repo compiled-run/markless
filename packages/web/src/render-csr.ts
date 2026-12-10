@@ -28,6 +28,9 @@ import type {
 	ResumeDomElement,
 } from './resume-types.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
+import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
+
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 import { reportRuntimeErrorToHost } from './runtime-error-reporting.ts';
 import {
 	marklessControlEditsRead,
@@ -103,6 +106,11 @@ export async function renderCsrRuntime(input: {
 		dispatchTail = started;
 		return next;
 	};
+	if (
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		(output.root as unknown as RowBehaviorsRoot).__marklessRowsBuilt = true;
 	const cleanup = await activateAuthoredBehaviors(
 		output,
 		view,
@@ -231,6 +239,11 @@ export async function renderCsrRuntime(input: {
 		);
 	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
 		await (await demandRuntime()).activateBehaviors(hostNodeId);
+	if (
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		await demandRuntime();
 	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
 	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, demandRuntime);
 	if (hasLiveSharedDefinitions(state))

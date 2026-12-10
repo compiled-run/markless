@@ -1150,7 +1150,9 @@ function behaviorGraphAccess(
 		resets: boundaryResets(reset.boundaryId),
 	}));
 	const changed = source !== authored.functionSource;
-	if (!changed && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
+	// An inline attach in a @for row may read the row's names, which only this emission lowers to the runtime's locals.
+	const inRow = (authored.keyedRepeatScopeIds?.length ?? 0) > 0;
+	if (!changed && !inRow && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
 	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
 	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
 	return {

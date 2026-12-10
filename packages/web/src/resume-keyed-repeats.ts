@@ -10,6 +10,7 @@ import type {
 	ResumeRowRoot,
 	ResumeRuntimeInput,
 	ResumeViewRecord,
+	RowBehaviorsLoader,
 } from './resume-types.ts';
 import type { DisposedRepeatRow, ResumeEventWiring } from './resume-events.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
@@ -58,6 +59,8 @@ export type RowScopedRepeat = ResumeKeyedRepeatRecord & { readonly rowPath?: str
 let armRows: typeof import('./resume-repeat-branch-arm.ts') | undefined;
 // Loaded only on a page with a list whose rows are not one element each.
 let rowRanges: typeof import('./fns/served-row-ranges.ts') | undefined;
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+let rowBehaviors: typeof import('./fns/row-behaviors.ts') | undefined;
 const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 	row.nodeType === 1 ? [row] : rowRanges!.rowRangeNodes(row);
 
@@ -201,6 +204,16 @@ export function wireKeyedRepeats(
 			rowRanges = module;
 			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
 		});
+	if (
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		!rowBehaviors &&
+		(globalThis as RowBehaviorsLoader).__marklessRowBehaviors &&
+		input.view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		return (globalThis as RowBehaviorsLoader).__marklessRowBehaviors!().then((module) => {
+			rowBehaviors = module;
+			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
+		});
 	for (const repeat of input.view.keyedRepeats ?? []) validateOneRepeat(input.graph, repeat);
 	const armsWired: Array<Promise<unknown>> = [];
 	for (const repeat of input.view.keyedRepeats ?? []) {
@@ -216,6 +229,10 @@ export function wireKeyedRepeats(
 		painted.collections?.delete(repeat.id);
 		const registerRowEvents = (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true): void => {
 			rowRoot.__marklessRowLocals = () => rowLocals(input.graph, repeat, rowKey);
+			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+				rowBehaviors?.row(input, repeat, rowRoot, rowKey, arms, built, (at) =>
+					cell?.mint?.armEventHost?.(rowRoot as ResumeDomElement, repeat, at, slots.values.get(rowKey)),
+				);
 			// A ranged row holds no @if and no nested list: its events address the nodes between its comments.
 			if (rowRoot.nodeType !== 1) {
 				for (const rowEvent of repeat.rowEvents) {
@@ -255,6 +272,8 @@ export function wireKeyedRepeats(
 					slots.values.set(rowKey, servedSlotValues(repeat, item, rowIndex, input.graph, slots, moved));
 				registerRowEvents(rowRoot, rowKey);
 			}
+			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+				rowBehaviors?.sync(input, repeat, rowRootsByKey);
 		};
 		const follow = repeat.branchArm
 			? armRows!.followBranchArm(parent, repeat, input, arm, adopt, () =>
@@ -272,6 +291,7 @@ export function wireKeyedRepeats(
 				items,
 			);
 		}
+		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) rowBehaviors?.sealed(input, repeat);
 		// A DOM property, as __marklessRowLocals: the handle registry's closure stays lean.
 		const onScreen = () => (follow && !follow.showing(rowRootsByKey) ? [] : [...rowRootsByKey.values()]);
 		const shown = (parent.__marklessRepeatRows ??= new Map()).set(repeat.id, onScreen);
@@ -292,6 +312,8 @@ export function wireKeyedRepeats(
 				slots,
 				follow?.end(),
 			);
+			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+				rowBehaviors?.sync(input, repeat, rowRootsByKey);
 		};
 		const readyMint = (): Promise<RowMint> | undefined =>
 			loadRowMint(input.renderData, input.graph, rowComponentHost)?.then(async (mint) => {

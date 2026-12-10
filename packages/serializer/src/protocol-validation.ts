@@ -595,6 +595,7 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 		assertRowEvents(repeat.rowEvents, `${context}.rowEvents`);
 		assertOptionalStringField(repeat, 'indexName', context);
 		assertOptionalRowElementHandles(repeat, `${context}.rowElementHandles`);
+		assertOptionalRowBehaviors(repeat, `${context}.rowBehaviors`);
 		assertOptionalEmptyArm(repeat, `${context}.emptyArm`);
 		assertOptionalRowTemplate(repeat, `${context}.rowTemplate`);
 		assertOptionalPropRoutes(repeat, `${context}.propRoutes`);
@@ -813,6 +814,41 @@ function assertOptionalRowElementHandles(record: Record<string, unknown>, contex
 		assertStringField(handle, 'handleId', handleContext);
 		assertStringField(handle, 'name', handleContext);
 		assertOptionalBooleanField(handle, 'plural', handleContext);
+	}
+}
+
+function assertOptionalRowBehaviors(record: Record<string, unknown>, context: string): void {
+	const behaviors = record.rowBehaviors;
+	if (behaviors === undefined) return;
+	if (!Array.isArray(behaviors))
+		throw invalidPayloadShapeError(contextPayloadType(context), `Invalid ${context}: expected array.`);
+	for (const [index, behavior] of behaviors.entries()) {
+		const behaviorContext = `${context}[${index}]`;
+		assertRecordShape(behavior, behaviorContext);
+		assertElementAddressField(behavior, 'hostPath', behaviorContext);
+		if (behavior.arm !== undefined) {
+			assertRecordShape(behavior.arm, `${behaviorContext}.arm`);
+			assertNonNegativeIntegerField(behavior.arm, 'slot', `${behaviorContext}.arm`);
+			assertNonNegativeIntegerField(behavior.arm, 'arm', `${behaviorContext}.arm`);
+		}
+		assertStringField(behavior, 'symbolId', behaviorContext);
+		assertOptionalTrueField(behavior, 'usesGraph', behaviorContext);
+		if (
+			!Array.isArray(behavior.inputPaths) ||
+			!behavior.inputPaths.every(
+				(path: unknown) => path === null || (Array.isArray(path) && path.every((key) => typeof key === 'string')),
+			)
+		)
+			throw invalidPayloadShapeError(
+				contextPayloadType(behaviorContext),
+				`Invalid ${behaviorContext}: expected inputPaths, an array of string arrays or null.`,
+			);
+		if (behavior.inputValues !== undefined && !Array.isArray(behavior.inputValues))
+			throw invalidPayloadShapeError(
+				contextPayloadType(behaviorContext),
+				`Invalid ${behaviorContext}: expected inputValues array when present.`,
+			);
+		assertOptionalBehaviorInputGraphReads(behavior, behaviorContext);
 	}
 }
 

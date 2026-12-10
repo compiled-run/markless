@@ -320,7 +320,7 @@ export function App() @{
 	const rows = state([{ id: 'a', label: 'Alpha' }]);
 	const row = element<HTMLTableRowElement[]>();
 	<table><tbody>@for (const item of rows; key item.id) {
-		<tr el={row} attach={installRow(item.id)}><td>{item.label}</td></tr>
+		<tr el={row} onIdle={() => {}} attach={installRow(item.id)}><td>{item.label}</td></tr>
 	}</tbody></table>
 }`,
 	});
@@ -340,6 +340,7 @@ export function App() @{
 					source: 'installRow(item.id)',
 					functionSource: 'installRow',
 					inputSources: ['item.id'],
+					inputPaths: [['id']],
 				}),
 			],
 		}),

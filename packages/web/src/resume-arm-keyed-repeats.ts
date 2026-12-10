@@ -6,6 +6,9 @@ import type {
 } from './resume-types.ts';
 import type { ResumeEventWiring } from './resume-events.ts';
 import type { PaintSnapshot } from './resume-keyed-repeats.ts';
+import type { BuiltRowRepeats } from './fns/row-behaviors.ts';
+
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 
 // An arm's rows adopt the served ones only once the computed they read from holds the served value.
 export async function wireArmKeyedRepeats(
@@ -33,6 +36,8 @@ export async function wireArmKeyedRepeats(
 		elementHandles: host.elementHandles,
 		arm: new Set((armComputed ?? []).map((record) => record.graphNodeId)),
 	});
+	if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+		for (const record of records) ((globalThis as BuiltRowRepeats).__marklessBuiltRowRepeats ??= new WeakSet()).add(record);
 	for (const record of records)
 		await wireKeyedRepeats(
 			{

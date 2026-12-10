@@ -121,10 +121,14 @@ describe('TSRX Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys and works out nested lists read from an expression.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression and runs row attach.
 		const serverDefine = {
 			transform: {
-				define: { __MARKLESS_JOINED_KEYS__: 'true', __MARKLESS_ROW_COLLECTIONS__: 'true' },
+				define: {
+					__MARKLESS_JOINED_KEYS__: 'true',
+					__MARKLESS_ROW_COLLECTIONS__: 'true',
+					__MARKLESS_ROW_BEHAVIORS__: 'true',
+				},
 			},
 		};
 		expect(callOptions(marklessServer(), {})).toEqual({
@@ -134,7 +138,11 @@ describe('TSRX Rolldown plugin structure', () => {
 		expect(callOptions(marklessLib(), {})).toEqual({});
 		expect(callOptions(marklessClient(), {})).toMatchObject({
 			transform: {
-				define: { __MARKLESS_JOINED_KEYS__: 'false', __MARKLESS_ROW_COLLECTIONS__: 'false' },
+				define: {
+					__MARKLESS_JOINED_KEYS__: 'false',
+					__MARKLESS_ROW_COLLECTIONS__: 'false',
+					__MARKLESS_ROW_BEHAVIORS__: 'false',
+				},
 			},
 		});
 		const warn = vi.fn();

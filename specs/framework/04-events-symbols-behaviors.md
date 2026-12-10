@@ -168,9 +168,18 @@ script.
 
 A host with `attach` and none of those triggers on it or inside it fails the
 build with `MARKLESS_ATTACH_NO_START_TRIGGER`, since its behavior would never
-run if the server renders it. Hosts inside `@for` rows, and hosts holding a
-component, a spread, or projected children (which may carry a handler the host
-cannot see), are not refused.
+run if the server renders it. Hosts holding a component, a spread, or projected
+children (which may carry a handler the host cannot see) are not refused.
+
+A host inside a keyed `@for` row follows the same rule on every web renderer.
+Each row runs its own behaviors, with arguments read from its current item, its
+constants and the graph. A row the browser draws, whether in a client-rendered
+mount or inserted after a write, runs them once it is in the DOM. A row the
+server drew starts each behavior on its host's own trigger. A row that leaves
+runs its cleanups once, in reverse order. A write that changes a row's
+arguments cleans that row's behavior up and runs it again. Validated by
+`packages/vitest-browser/browser/row-attach-resume.test.ts` (client-rendered,
+and server-rendered then resumed).
 
 `attach` is compiler-special on host elements. In `attach={chart(config)}`, the
 factory call is not normal eager initial-render execution. The compiler treats

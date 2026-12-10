@@ -120,7 +120,9 @@ import {
 	templateExpressionUnsupportedDiagnostic,
 	handlerReadsRenderLocalDiagnostic,
 	stateClassMethodUnboundDiagnostic,
+	rowBehaviorInputUnsupportedDiagnostic,
 } from './diagnostics.ts';
+import { rowItemRead } from './row-item-read.ts';
 import type { ChildrenAlwaysFacts } from './children-always.ts';
 import { stateClassValueAt } from './state-class-instance.ts';
 import { acceptsIdrefList, isCssAnchorAttribute, isIdrefAttribute } from './idref-attributes.ts';
@@ -2693,6 +2695,7 @@ function behaviorSourceParts(
 		: null;
 
 	const inputs = asNodes(node.arguments);
+	const rowItemInputs = behaviorRowItemInputs(inputs, state);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
 		const constant = constantPropValue(argument, state).value;
 		return constant.ok && constant.value !== undefined
@@ -2705,9 +2708,29 @@ function behaviorSourceParts(
 			carriedFactory?.source ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
+		...(rowItemInputs.length > 0 ? { rowItemInputs } : {}),
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
 		callsFactory: true,
 	};
+}
+
+// An argument in a @for row is the innermost row's item or a field path in it, or reads no row at all; any other row read is refused.
+function behaviorRowItemInputs(
+	inputs: ReadonlyArray<AnyNode>,
+	state: WalkState,
+): Array<{ readonly inputIndex: number; readonly path: ReadonlyArray<string> }> {
+	const innermost = state.currentKeyedRepeatScopeIds.at(-1);
+	if (innermost === undefined) return [];
+	return inputs.flatMap((argument, inputIndex) => {
+		const read = rowItemRead(argument, state);
+		if (read && !read.index && read.repeatId === innermost) return [{ inputIndex, path: read.path }];
+		let readsRow = read !== null;
+		walkNode(argument, (child) => {
+			if (!readsRow && child.type === 'Identifier' && rowItemRead(child, state)) readsRow = true;
+		});
+		if (readsRow) state.graph.diagnostics.push(rowBehaviorInputUnsupportedDiagnostic(argument, state));
+		return [];
+	});
 }
 
 // A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.

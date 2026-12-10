@@ -3,6 +3,7 @@ import type {
 	PayloadArenaInput,
 	PayloadArmRecordSet,
 	PayloadBehavior,
+	PayloadRowBehavior,
 	SemanticBehavior,
 	PayloadKeyedRepeat,
 	SemanticComponentPropBinding,
@@ -12,6 +13,7 @@ import type {
 	SemanticTemplateRead,
 } from '../artifacts.ts';
 import { enclosingRowCollection } from './row-mint.ts';
+import { behaviorsOfRows, rowInputPaths } from './row-behavior-inputs.ts';
 import {
 	graphBindingMap,
 	templateReadPath,
@@ -186,8 +188,8 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 				},
 			];
 		});
-		const rowBehaviors = behaviors.filter((behavior) =>
-			behavior.keyedRepeatScopeIds?.includes(repeat.repeatId),
+		const rowBehaviors = behaviorsOfRows(input.semanticGraph.behaviors, repeat.repeatId).map((behavior) =>
+			rowPayloadBehavior(behavior, bindings, aliases),
 		);
 
 		return [
@@ -492,6 +494,33 @@ function payloadBehavior(
 	};
 }
 
+// An argument naming the row item, a path in it or a destructured name of it reads the row; the rest are as on any element.
+function rowPayloadBehavior(
+	behavior: PayloadArenaInput['semanticGraph']['behaviors'][number],
+	bindings: ReadonlyMap<string, SemanticGraphBinding>,
+	aliases: ReturnType<typeof semanticAliasMap>,
+): PayloadRowBehavior {
+	const inputPaths = rowInputPaths(behavior);
+	const itemSlots = new Set(inputPaths.flatMap((path, index) => (path ? [index] : [])));
+	const record = payloadBehavior(behavior, bindings, aliases);
+	const { inputValues: _inputValues, inputGraphReads: _inputGraphReads, rowItemInputs: _rowItemInputs, ...rest } = record;
+	const inputGraphReads = record.inputGraphReads?.filter((read) => !itemSlots.has(read.inputIndex));
+	const inputValues = behaviorInputValues(
+		behavior.inputSources,
+		bindings,
+		aliases,
+		behavior.constantInputs,
+		inputGraphReads,
+		itemSlots,
+	);
+	return {
+		...rest,
+		inputPaths,
+		...(inputValues ? { inputValues } : {}),
+		...(inputGraphReads && inputGraphReads.length > 0 ? { inputGraphReads } : {}),
+	};
+}
+
 function behaviorInputGraphReads(
 	inputSources: ReadonlyArray<string>,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
@@ -531,10 +560,15 @@ function behaviorInputValues(
 	aliases: ReturnType<typeof semanticAliasMap>,
 	constantInputs: SemanticBehavior['constantInputs'],
 	graphReads: PayloadBehavior['inputGraphReads'],
+	itemSlots?: ReadonlySet<number>,
 ): ReadonlyArray<unknown> | undefined {
 	const values: unknown[] = [];
 	let known = false;
 	for (const [inputIndex, inputSource] of inputSources.entries()) {
+		if (itemSlots?.has(inputIndex)) {
+			values.push(null);
+			continue;
+		}
 		const constant = constantInputs?.find((input) => input.inputIndex === inputIndex);
 		const inputValue =
 			(constant ? { value: constant.value } : undefined) ??

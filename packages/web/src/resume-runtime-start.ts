@@ -6,6 +6,9 @@ import { withRangeJournalCode } from './dom-journal-load.ts';
 import type { AsyncBoundarySettleTracker, AsyncBoundaryWiring } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
 import type { OverlayHiddenBoundRoot } from './overlay-handoff.ts';
+import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
+
+declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 import type {
 	ResumeAsyncBoundaryRecord,
 	ResumeDomElement,
@@ -174,6 +177,11 @@ export async function startResumeRuntime(input: {
 			elementHandles: prepared.elementHandles,
 		});
 		await runtimeInput.loadRepeatModules?.(runtimeInput.view.keyedRepeats!);
+		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
+			(runtimeInput.root as RowBehaviorsRoot).__marklessRowBehaviorsHost = {
+				loadSymbol: runtimeInput.loadSymbol,
+				getElementHandle: prepared.elementHandles.get,
+			};
 		await keyedRepeats.wireKeyedRepeats(
 			{
 				graph: runtimeInput.graph,

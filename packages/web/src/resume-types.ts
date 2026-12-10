@@ -181,6 +181,10 @@ export type ResumeRepeatRowHook = (
 	built?: true,
 ) => void;
 /** The app's own module installs this only when a repeat nests inside another's rows. */
+/** Installed by the app's own module only on a page whose analysis found attach in a `@for` row. */
+export type RowBehaviorsLoader = {
+	readonly __marklessRowBehaviors?: () => Promise<typeof import('./fns/row-behaviors.ts')>;
+};
 export type ResumeNestedRepeatsHost = {
 	readonly __marklessNestedRepeats?: (
 		...input: Parameters<typeof import('./fns/nested-repeats.ts').wireNestedRepeats>
