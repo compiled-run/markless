@@ -348,6 +348,16 @@ enum RealPointer {
 	}
 	static func move(to point: CGPoint) -> Bool { act("markless_pointer_move", point) }
 	static func click(at point: CGPoint) -> Bool { act("markless_pointer_click", point) }
+
+	/// Presses the left button at `point`, holds it as a person's click does, then releases it.
+	static func press(at point: CGPoint) async -> Bool {
+		typealias Press = @convention(c) (Double, Double, Bool) -> Bool
+		guard let library, let symbol = dlsym(library, "markless_pointer_press") else { return false }
+		let press = unsafeBitCast(symbol, to: Press.self)
+		guard press(point.x, point.y, true) else { return false }
+		try? await Task.sleep(for: .milliseconds(80))
+		return press(point.x, point.y, false)
+	}
 }
 
 /// `-markless-sweep <out.jsonl> -markless-sweep-from <w>x<h>,... [-markless-sweep-px <n>] [-markless-sweep-runs <n>]`: a Mac build

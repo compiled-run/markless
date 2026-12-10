@@ -72,10 +72,10 @@ enum MacJourney {
 	private static func perform(_ action: Action, in window: UIWindow, until deadline: Date) async -> [String] {
 		if let text = action.tap {
 			guard let target = await found(text, in: window, until: deadline) else { return ["\(text.described) is not on screen to tap"] }
-			return click(target)
+			return await click(target)
 		}
 		if let typed = action.type {
-			guard let field = await focused(typed.field, in: window, until: deadline) else { return notFocused(typed.field) }
+			guard let field = await focused(typed.field, in: window, until: deadline) else { return notFocused(typed.field, in: window) }
 			moveCaretToEnd(field)
 			if !typed.append { while field.hasText { field.deleteBackward() } }
 			for character in typed.text {
@@ -85,12 +85,12 @@ enum MacJourney {
 			return []
 		}
 		if let name = action.submit {
-			guard let field = await focused(name, in: window, until: deadline) else { return notFocused(name) }
+			guard let field = await focused(name, in: window, until: deadline) else { return notFocused(name, in: window) }
 			field.insertText("\n")
 			return []
 		}
 		if let name = action.erase {
-			guard let field = await focused(name, in: window, until: deadline) else { return notFocused(name) }
+			guard let field = await focused(name, in: window, until: deadline) else { return notFocused(name, in: window) }
 			moveCaretToEnd(field)
 			field.deleteBackward()
 			return []
@@ -98,10 +98,14 @@ enum MacJourney {
 		return ["the step's action is not one the Mac journey plays"]
 	}
 
-	private static func notFocused(_ name: String) -> [String] { ["the text field \(JSON.quote(name)) did not take focus from a click"] }
+	private static func notFocused(_ name: String, in window: UIWindow) -> [String] {
+		let holder = elements(of: window).first { $0.view?.isFirstResponder == true }
+		let focus = holder.map { "\($0.texts.map(JSON.quote).joined(separator: "/")) has it" } ?? "no field has it"
+		return ["the text field \(JSON.quote(name)) did not take focus from a click; \(focus)"]
+	}
 
-	private static func click(_ element: Shown) -> [String] {
-		RealPointer.click(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
+	private static func click(_ element: Shown) async -> [String] {
+		await RealPointer.press(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
 			? []
 			: ["the pointer library did not load or found no window"]
 	}
@@ -110,7 +114,7 @@ enum MacJourney {
 	private static func focused(_ name: String, in window: UIWindow, until deadline: Date) async -> (UIView & UIKeyInput)? {
 		let text = Text.whole(name)
 		guard let target = await found(text, in: window, until: deadline, where: { $0.view is UIKeyInput }) else { return nil }
-		guard click(target).isEmpty, let field = target.view as? UIView & UIKeyInput else { return nil }
+		guard await click(target).isEmpty, let field = target.view as? UIView & UIKeyInput else { return nil }
 		while !field.isFirstResponder && Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
 		return field.isFirstResponder ? field : nil
 	}
