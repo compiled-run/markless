@@ -28,8 +28,7 @@ export function collectAttachDefaultStart(
 	);
 	const value = unwrapExpressionContainer(attach?.value as AnyNode | undefined);
 	if (!value || mayStartAttach(node)) return;
-	const hiddenBy =
-		hidden ?? (hiddenAncestor(hostNodeId, state) ? 'an element around it is drawn hidden' : null);
+	const hiddenBy = hidden ?? hiddenAncestorReason(hostNodeId, state);
 	if (hiddenBy) {
 		state.graph.diagnostics.push(attachHostHiddenDiagnostic(tagName, value, hiddenBy, state));
 		return;
@@ -45,10 +44,10 @@ export function collectAttachDefaultStart(
 	});
 }
 
-function hiddenAncestor(hostNodeId: string, state: WalkState): boolean {
+function hiddenAncestorReason(hostNodeId: string, state: WalkState): string | null {
 	for (let at = state.hostParents.get(hostNodeId); at; at = state.hostParents.get(at))
-		if (state.hiddenHostIds.has(at)) return true;
-	return false;
+		if (state.hiddenHostIds.has(at)) return 'an element around it is drawn hidden';
+	return null;
 }
 
 // Only a literal the page can never change counts; a bound `hidden` or style may show the element later.

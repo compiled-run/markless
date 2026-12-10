@@ -3091,14 +3091,11 @@ export function buildBehaviorEmission(input: BehaviorEmissionInput): EmissionPri
 							: projection.functionExpression,
 					),
 					returnStatementNode(
-						callNode(identifierNode(BEHAVIOR_RESULT_NAME), [
-							callNode(identifierNode('behavior'), [memberChainNode('context.element')]),
-						]),
+						callNode(identifierNode('behavior'), [memberChainNode('context.element')]),
 					),
 				],
 			),
 		),
-		behaviorResultDeclaration(),
 	];
 
 	return {
@@ -3112,54 +3109,6 @@ export function buildBehaviorEmission(input: BehaviorEmissionInput): EmissionPri
 /** The printed behavior module, with its source map (invariant 3). */
 export function emitBehaviorModuleNodes(input: BehaviorEmissionInput): EmittedModule {
 	return printEmittedModule(buildBehaviorEmission(input));
-}
-
-const BEHAVIOR_RESULT_NAME = 'marklessBehaviorResult';
-
-// A returned `{ update, cleanup }` becomes a cleanup function carrying `update`, so a runtime that keeps only cleanups is unchanged.
-function behaviorResultDeclaration(): EmissionNode {
-	const result = () => identifierNode('result');
-	const member = (property: string) => memberNode(result(), property);
-	return functionDeclarationNode(
-		BEHAVIOR_RESULT_NAME,
-		['result'],
-		[
-			returnStatementNode(
-				conditionalNode(
-					binaryNode(
-						'===',
-						unaryNode('typeof', optionalMemberNode(result(), 'then')),
-						literalNode('function'),
-					),
-					callNode(member('then'), [identifierNode(BEHAVIOR_RESULT_NAME)]),
-					conditionalNode(
-						logicalNode(
-							'&&',
-							result(),
-							binaryNode('===', unaryNode('typeof', result()), literalNode('object')),
-						),
-						callNode(memberChainNode('Object.assign'), [
-							arrowFunctionNode(
-								[],
-								logicalNode('&&', member('cleanup'), callNode(member('cleanup'), [])),
-							),
-							objectNode([
-								propertyNode(
-									'update',
-									logicalNode(
-										'&&',
-										member('update'),
-										callNode(memberNode(member('update'), 'bind'), [result()]),
-									),
-								),
-							]),
-						]),
-						result(),
-					),
-				),
-			),
-		],
-	);
 }
 
 /**

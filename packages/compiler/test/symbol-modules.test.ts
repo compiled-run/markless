@@ -99,10 +99,7 @@ export const behaviorInputSources = [];
 export function symbol_autofocus(context) {
   const inputs = [];
   const behavior = (element) => element.focus();
-  return marklessBehaviorResult(behavior(context.element));
-}
-function marklessBehaviorResult(result) {
-  return typeof result?.then === "function" ? result.then(marklessBehaviorResult) : result && typeof result === "object" ? Object.assign(() => result.cleanup && result.cleanup(), { update: result.update && result.update.bind(result) }) : result;
+  return behavior(context.element);
 }`);
 });
 
@@ -475,10 +472,7 @@ export const behaviorInputSources = ["config"];
 export function symbol_chart(context) {
   const inputs = context.behaviorInputs ?? new Array(1).fill(undefined);
   const behavior = chart(...inputs);
-  return marklessBehaviorResult(behavior(context.element));
-}
-function marklessBehaviorResult(result) {
-  return typeof result?.then === "function" ? result.then(marklessBehaviorResult) : result && typeof result === "object" ? Object.assign(() => result.cleanup && result.cleanup(), { update: result.update && result.update.bind(result) }) : result;
+  return behavior(context.element);
 }`);
 	expect(artifact.modules[0]).toMatchObject({
 		symbolId: 'symbol:chart',
@@ -489,7 +483,7 @@ function marklessBehaviorResult(result) {
 	expect(artifact.modules[0].source).toContain('export const authoredSource = "chart(config)";');
 	expect(artifact.modules[0].source).toContain('export const behaviorInputSources = ["config"];');
 	expect(artifact.modules[0].source).toContain('const behavior = chart(...inputs);');
-	expect(artifact.modules[0].source).toContain('return marklessBehaviorResult(behavior(context.element));');
+	expect(artifact.modules[0].source).toContain('return behavior(context.element);');
 });
 
 test('emitSymbolModules emits inline behavior function modules without imports', () => {
@@ -526,10 +520,7 @@ export const behaviorInputSources = [];
 export function symbol_autofocus(context) {
   const inputs = [];
   const behavior = (element) => element.focus();
-  return marklessBehaviorResult(behavior(context.element));
-}
-function marklessBehaviorResult(result) {
-  return typeof result?.then === "function" ? result.then(marklessBehaviorResult) : result && typeof result === "object" ? Object.assign(() => result.cleanup && result.cleanup(), { update: result.update && result.update.bind(result) }) : result;
+  return behavior(context.element);
 }`);
 	expect(artifact.modules[0]).toMatchObject({
 		symbolId: 'symbol:autofocus',
@@ -544,7 +535,7 @@ function marklessBehaviorResult(result) {
 		'export const behaviorFunctionSource = "(element) => element.focus()";',
 	);
 	expect(artifact.modules[0].source).toContain('const behavior = (element) => element.focus();');
-	expect(artifact.modules[0].source).toContain('return marklessBehaviorResult(behavior(context.element));');
+	expect(artifact.modules[0].source).toContain('return behavior(context.element);');
 });
 
 test('emitSymbolModules groups inline behavior factory sources before deferred inputs', () => {
@@ -583,7 +574,7 @@ test('emitSymbolModules groups inline behavior factory sources before deferred i
 	expect(artifact.modules[0].source).toContain(
 		'const behavior = ((options) => (element) => element.setAttribute("data-mode", options.mode))(...inputs);',
 	);
-	expect(artifact.modules[0].source).toContain('return marklessBehaviorResult(behavior(context.element));');
+	expect(artifact.modules[0].source).toContain('return behavior(context.element);');
 });
 
 test('emitSymbolModules does not emit bare local behavior identifiers without imports', () => {

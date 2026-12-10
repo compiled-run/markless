@@ -16,8 +16,8 @@ type RowRoot = ResumeDomElement & {
 type Run = {
 	readonly host: ResumeDomElement;
 	inputs?: unknown[];
-	cleanup?: () => void;
-	update?: (...inputs: unknown[]) => unknown;
+	/** What the behavior returned: a cleanup function becomes `{ cleanup }`. */
+	returned?: { readonly update?: (...inputs: unknown[]) => unknown; readonly cleanup?: () => unknown };
 	started?: Promise<void>;
 	gone?: true;
 };
@@ -110,7 +110,7 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 			run.inputs = inputsOf(behavior, row);
 			const symbol = await host.loadSymbol(behavior.symbolId);
 			if (run.gone) return;
-			const cleanup = await symbol({
+			const result = await symbol({
 				graph: wire.graph,
 				element: run.host,
 				getElementHandle: host.getElementHandle,
@@ -121,28 +121,27 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 					...rowLocals(wire.graph, repeat, row.key),
 				},
 			});
-			if (typeof cleanup !== 'function') return;
-			if (run.gone) (cleanup as () => void)();
-			else {
-				run.cleanup = cleanup as () => void;
-				run.update = (cleanup as Pick<Run, 'update'>).update;
-			}
+			const returned = rowBehaviorRun(result);
+			if (run.gone) returned?.cleanup?.();
+			else run.returned = returned;
 		})());
 	}
-	// Once per write, after the pass that write started has updated the page and before the browser paints it.
-	const dueUpdates = new Map<Run, Row>();
+	const rowOfRunDueForUpdate = new Map<Run, Row>();
 	function queueUpdate(run: Run, row: Row): void {
-		if (dueUpdates.size === 0) void (wire.graph.pendingFlush?.() ?? Promise.resolve()).then(runDueUpdates);
-		dueUpdates.set(run, row);
+		const firstInThisPass = rowOfRunDueForUpdate.size === 0;
+		rowOfRunDueForUpdate.set(run, row);
+		if (firstInThisPass) void updateAfterPageUpdate();
 	}
-	function runDueUpdates(): void {
-		const due = [...dueUpdates];
-		dueUpdates.clear();
+	// Once per write, after the pass that write started has updated the page and before the browser paints it.
+	async function updateAfterPageUpdate(): Promise<void> {
+		await wire.graph.pendingFlush?.();
+		const due = [...rowOfRunDueForUpdate];
+		rowOfRunDueForUpdate.clear();
 		for (const [run, row] of due) {
 			const index = row.runs.indexOf(run);
 			if (run.gone || index < 0) continue;
 			run.inputs = inputsOf(behaviors[index]!, row);
-			run.update?.(...run.inputs);
+			run.returned?.update?.(...run.inputs);
 		}
 	}
 
@@ -181,7 +180,7 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 		if (!run || run.gone) return;
 		run.gone = true;
 		if (whenVisible.delete(run.host)) visibility?.unobserve(run.host as unknown as Element);
-		run.cleanup?.();
+		run.returned?.cleanup?.();
 	}
 	function drop(rowRoot: RowRoot, entry: Row): void {
 		for (const run of [...entry.runs].reverse()) stop(run);
@@ -242,7 +241,7 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 				if (!run?.started || run.gone || !run.inputs) continue;
 				const next = inputsOf(behaviors[index]!, entry);
 				if (next.every((value, at) => Object.is(value, run.inputs![at]))) continue;
-				if (run.update) {
+				if (run.returned?.update) {
 					run.inputs = next;
 					queueUpdate(run, entry);
 					continue;
@@ -274,4 +273,11 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 		sync,
 		seal: () => void (isSealed = true),
 	};
+}
+
+// What a row's behavior returned, as one shape: a cleanup function becomes `{ cleanup }`.
+function rowBehaviorRun(result: unknown): Run['returned'] {
+	if (typeof result === 'function') return { cleanup: result as () => unknown };
+	if (result && typeof result === 'object') return result as Run['returned'];
+	return undefined;
 }

@@ -21,7 +21,11 @@ import type {
 
 type CleanupKind = 'visibility' | 'behavior';
 type HostCleanup = { readonly kind: CleanupKind; readonly cleanup: ResumeBehaviorCleanup };
-type BehaviorUpdate = (...inputs: unknown[]) => unknown;
+/** What a behavior returned, as one shape: a cleanup function becomes `{ cleanup }`, nothing stays undefined. */
+export type BehaviorRun = {
+	readonly update?: (...inputs: unknown[]) => unknown;
+	readonly cleanup?: () => unknown;
+};
 type VisibilityObserverConstructor = new (
 	callback: (entries: ReadonlyArray<ResumeVisibilityEntry>) => void,
 ) => ResumeVisibilityObserver;
@@ -51,8 +55,8 @@ export function createBehaviorRuntime(input: {
 	const hostCleanups = new Map<string, HostCleanup[]>(),
 		behaviorRecordsByHostId = groupBehaviorRecords(input.view.behaviors),
 		activeBehaviorHosts = new Set<string>(),
-		updates = new Map<ResumeBehaviorRecord, BehaviorUpdate>(),
-		dueUpdates = new Set<ResumeBehaviorRecord>();
+		runsWithUpdate = new Map<ResumeBehaviorRecord, BehaviorRun>(),
+		recordsDueForUpdate = new Set<ResumeBehaviorRecord>();
 	let visibilityObserver: ResumeVisibilityObserver | undefined,
 		removalObserver: ResumeRemovalObserver | undefined;
 	const visibleElementsByHostId = new Map<string, ResumeDomElement>();
@@ -71,23 +75,26 @@ export function createBehaviorRuntime(input: {
 					path: read.path,
 					async run() {
 						if (!activeBehaviorHosts.has(record.hostNodeId)) return;
-						if (updates.has(record)) queueUpdate(record);
+						if (runsWithUpdate.has(record)) queueUpdate(record);
 						else await activateBehaviors(record.hostNodeId, { flush: false });
 					},
 				}),
 			);
 	}
-	// Once per write, after the pass that write started has updated the page and before the browser paints it.
 	function queueUpdate(record: ResumeBehaviorRecord): void {
-		if (dueUpdates.size === 0) void (input.graph.pendingFlush?.() ?? Promise.resolve()).then(runDueUpdates);
-		dueUpdates.add(record);
+		const firstInThisPass = recordsDueForUpdate.size === 0;
+		recordsDueForUpdate.add(record);
+		if (firstInThisPass) void updateAfterPageUpdate();
 	}
-	function runDueUpdates(): void {
-		const due = [...dueUpdates];
-		dueUpdates.clear();
-		for (const record of due)
-			if (activeBehaviorHosts.has(record.hostNodeId))
-				updates.get(record)?.(...behaviorInputs(record, input.graph));
+	// Once per write, after the pass that write started has updated the page and before the browser paints it.
+	async function updateAfterPageUpdate(): Promise<void> {
+		await input.graph.pendingFlush?.();
+		const due = [...recordsDueForUpdate];
+		recordsDueForUpdate.clear();
+		for (const record of due) {
+			if (!activeBehaviorHosts.has(record.hostNodeId)) continue;
+			runsWithUpdate.get(record)?.update?.(...behaviorInputs(record, input.graph));
+		}
 	}
 	function behaviorHostIdsForAncestors(element: ResumeDomElement | undefined): string[] {
 		const hostIdByElement = new Map<ResumeDomElement, string>();
@@ -121,7 +128,7 @@ export function createBehaviorRuntime(input: {
 		if (records.length === 0) return;
 		activeBehaviorHosts.add(hostNodeId);
 		runHostCleanups(hostNodeId, 'behavior');
-		for (const record of records) updates.delete(record);
+		for (const record of records) runsWithUpdate.delete(record);
 		try {
 			for (const record of records) {
 				if (!record.symbolId) continue;
@@ -132,10 +139,9 @@ export function createBehaviorRuntime(input: {
 					getElementHandle: input.elementHandles.get,
 					behaviorInputs: behaviorInputs(record, input.graph),
 				});
-				if (typeof result !== 'function') continue;
-				storeHostCleanup(hostNodeId, 'behavior', result);
-				const update = (result as { readonly update?: BehaviorUpdate }).update;
-				if (update) updates.set(record, update);
+				const run = behaviorRun(result);
+				if (run?.cleanup) storeHostCleanup(hostNodeId, 'behavior', () => void run.cleanup!());
+				if (run?.update) runsWithUpdate.set(record, run);
 			}
 		} finally {
 			if (options.flush !== false) await input.flushRuntimeGraph();
@@ -165,7 +171,7 @@ export function createBehaviorRuntime(input: {
 			visibleElementsByHostId.delete(hostNodeId);
 		}
 		activeBehaviorHosts.delete(hostNodeId);
-		for (const record of behaviorRecordsByHostId.get(hostNodeId) ?? []) updates.delete(record);
+		for (const record of behaviorRecordsByHostId.get(hostNodeId) ?? []) runsWithUpdate.delete(record);
 		runHostCleanups(hostNodeId);
 	}
 	function installRemovalObserver(): void {
@@ -272,6 +278,12 @@ export function createBehaviorRuntime(input: {
 	};
 }
 
+export function behaviorRun(result: unknown): BehaviorRun | undefined {
+	if (typeof result === 'function') return { cleanup: result as () => unknown };
+	if (result && typeof result === 'object') return result as BehaviorRun;
+	return undefined;
+}
+
 // A behavior on a host the browser drew, whose inputs never change: it runs once, and its cleanup when the mount goes.
 export async function activateAuthoredBehaviors(
 	output: CsrRenderOutput,
@@ -288,12 +300,14 @@ export async function activateAuthoredBehaviors(
 				: undefined);
 		if (!element) throw new Error(`MARKLESS_CSR_BEHAVIOR_HOST_MISSING: ${behavior.hostNodeId}`);
 		const symbol = await loadSymbol(behavior.symbolId);
-		const result = await symbol({
-			element,
-			getElementHandle: () => undefined,
-			behaviorInputs: behavior.inputValues ?? [],
-		});
-		if (typeof result === 'function') cleanup.push(result);
+		const run = behaviorRun(
+			await symbol({
+				element,
+				getElementHandle: () => undefined,
+				behaviorInputs: behavior.inputValues ?? [],
+			}),
+		);
+		if (run?.cleanup) cleanup.push(() => void run.cleanup!());
 	}
 	return cleanup;
 }
