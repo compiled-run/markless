@@ -12,6 +12,7 @@ enum MacJourney {
 		let value = { (name: String) in arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
 		guard let stepsFile = value("-markless-journey"), let reportFile = value("-markless-journey-report") else { return }
 		let size = (value("-markless-journey-size") ?? "").split(separator: "x").compactMap { Double($0) }
+		let systemMinimum = window.windowScene?.sizeRestrictions?.minimumSize
 		Task {
 			var reports: [Report] = []
 			let write = {
@@ -26,7 +27,7 @@ enum MacJourney {
 				write()
 				exit(0)
 			}
-			if size.count == 2 { await resize(window, width: size[0], height: size[1]) }
+			if size.count == 2 { await resize(window, width: size[0], height: size[1], systemMinimum: systemMinimum) }
 			for (index, step) in steps.enumerated() {
 				let deadline = Date().addingTimeInterval(step.timeout / 1000)
 				var failures: [String] = []
@@ -48,8 +49,12 @@ enum MacJourney {
 	}
 
 	/// Sizes the window's content to `width` x `height` points: the frame asked for holds the title bar too, so the content's shortfall
-	/// is asked for again.
-	private static func resize(_ window: UIWindow, width: Double, height: Double) async {
+	/// is asked for again. An app whose styles set no reach keeps Mac Catalyst's own minimum window (500 wide), so the journey lowers it
+	/// to the size asked for; a reach the app's styles set stays.
+	private static func resize(_ window: UIWindow, width: Double, height: Double, systemMinimum: CGSize?) async {
+		if let restrictions = window.windowScene?.sizeRestrictions, restrictions.minimumSize == systemMinimum {
+			restrictions.minimumSize = CGSize(width: min(width, restrictions.minimumSize.width), height: min(height, restrictions.minimumSize.height))
+		}
 		var frame = CGRect(x: 40, y: 40, width: width, height: height)
 		for _ in 0..<2 {
 			window.windowScene?.requestGeometryUpdate(.Mac(systemFrame: frame))
@@ -189,7 +194,7 @@ enum MacJourney {
 		func visit(_ view: UIView, clip: CGRect) {
 			if view.isHidden || view.alpha < 0.01 || view.accessibilityElementsHidden { return }
 			let frame = view.convert(view.bounds, to: window)
-			if view.isAccessibilityElement {
+			if isElement(view) {
 				shown.append(Shown(view: view, object: view, frame: frame.intersection(clip)))
 				return
 			}
@@ -209,6 +214,20 @@ enum MacJourney {
 		return shown
 	}
 
+	/// UIKit's own defaults (a label with text, a text field and a text view are elements) load only once an accessibility client
+	/// such as a UI test connects; without one the walk applies them, as such a client would see them.
+	private static let defaultsLoaded: Bool = {
+		let label = UILabel()
+		label.text = "x"
+		return label.isAccessibilityElement
+	}()
+
+	private static func isElement(_ view: UIView) -> Bool {
+		if view.isAccessibilityElement || defaultsLoaded { return view.isAccessibilityElement }
+		if let label = view as? UILabel { return !(label.text ?? "").isEmpty }
+		return view is UITextField || view is UITextView
+	}
+
 	private struct Shown {
 		let view: UIView?
 		let texts: [String]
@@ -219,7 +238,9 @@ enum MacJourney {
 		@MainActor init(view: UIView?, object: NSObject, frame: CGRect) {
 			self.view = view
 			let field = view as? UITextField
-			texts = [object.accessibilityLabel, object.accessibilityValue, field?.placeholder].compactMap { $0 }.filter { !$0.isEmpty }
+			let label = object.accessibilityLabel ?? (view as? UILabel)?.text
+			let value = object.accessibilityValue ?? view.flatMap(MacJourney.fieldValue)
+			texts = [label, value, field?.placeholder].compactMap { $0 }.filter { !$0.isEmpty }
 			self.frame = frame
 			enabled = !object.accessibilityTraits.contains(.notEnabled) && (view as? UIControl)?.isEnabled != false
 			identifier = (object as? UIAccessibilityIdentification)?.accessibilityIdentifier
