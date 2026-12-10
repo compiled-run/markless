@@ -2057,10 +2057,11 @@ function withBehaviorSymbols<Behavior extends { readonly hostNodeId: string }>(
 	return behaviors.map((behavior) => {
 		const rank = taken.get(behavior.hostNodeId) ?? 0;
 		taken.set(behavior.hostNodeId, rank + 1);
-		return {
-			...behavior,
-			...behaviorSymbolFields(input, symbolsByHost.get(behavior.hostNodeId)?.[rank]),
-		};
+		const fields = behaviorSymbolFields(input, symbolsByHost.get(behavior.hostNodeId)?.[rank]);
+		// An input that reads state is followed through the graph, on every renderer.
+		const followsState =
+			((behavior as { readonly inputGraphReads?: ReadonlyArray<unknown> }).inputGraphReads?.length ?? 0) > 0;
+		return { ...behavior, ...fields, ...(followsState ? { usesGraph: true as const } : {}) };
 	});
 }
 

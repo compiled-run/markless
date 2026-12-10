@@ -19,6 +19,7 @@ import type {
 
 type CleanupKind = 'visibility' | 'behavior';
 type HostCleanup = { readonly kind: CleanupKind; readonly cleanup: ResumeBehaviorCleanup };
+type BehaviorUpdate = (...inputs: unknown[]) => unknown;
 type VisibilityObserverConstructor = new (
 	callback: (entries: ReadonlyArray<ResumeVisibilityEntry>) => void,
 ) => ResumeVisibilityObserver;
@@ -47,7 +48,9 @@ export function createBehaviorRuntime(input: {
 }) {
 	const hostCleanups = new Map<string, HostCleanup[]>(),
 		behaviorRecordsByHostId = groupBehaviorRecords(input.view.behaviors),
-		activeBehaviorHosts = new Set<string>();
+		activeBehaviorHosts = new Set<string>(),
+		updates = new Map<ResumeBehaviorRecord, BehaviorUpdate>(),
+		dueUpdates = new Set<ResumeBehaviorRecord>();
 	let visibilityObserver: ResumeVisibilityObserver | undefined,
 		removalObserver: ResumeRemovalObserver | undefined;
 	const visibleElementsByHostId = new Map<string, ResumeDomElement>();
@@ -65,11 +68,24 @@ export function createBehaviorRuntime(input: {
 					graphNodeId: read.graphNodeId,
 					path: read.path,
 					async run() {
-						if (activeBehaviorHosts.has(record.hostNodeId))
-							await activateBehaviors(record.hostNodeId, { flush: false });
+						if (!activeBehaviorHosts.has(record.hostNodeId)) return;
+						if (updates.has(record)) queueUpdate(record);
+						else await activateBehaviors(record.hostNodeId, { flush: false });
 					},
 				}),
 			);
+	}
+	// Once per write, after the pass that write started has updated the page and before the browser paints it.
+	function queueUpdate(record: ResumeBehaviorRecord): void {
+		if (dueUpdates.size === 0) void (input.graph.pendingFlush?.() ?? Promise.resolve()).then(runDueUpdates);
+		dueUpdates.add(record);
+	}
+	function runDueUpdates(): void {
+		const due = [...dueUpdates];
+		dueUpdates.clear();
+		for (const record of due)
+			if (activeBehaviorHosts.has(record.hostNodeId))
+				updates.get(record)?.(...behaviorInputs(record, input.graph));
 	}
 	function behaviorHostIdsForAncestors(element: ResumeDomElement | undefined): string[] {
 		const hostIdByElement = new Map<ResumeDomElement, string>();
@@ -103,6 +119,7 @@ export function createBehaviorRuntime(input: {
 		if (records.length === 0) return;
 		activeBehaviorHosts.add(hostNodeId);
 		runHostCleanups(hostNodeId, 'behavior');
+		for (const record of records) updates.delete(record);
 		try {
 			for (const record of records) {
 				if (!record.symbolId) continue;
@@ -113,7 +130,10 @@ export function createBehaviorRuntime(input: {
 					getElementHandle: input.elementHandles.get,
 					behaviorInputs: behaviorInputs(record, input.graph),
 				});
-				if (typeof result === 'function') storeHostCleanup(hostNodeId, 'behavior', result);
+				if (typeof result !== 'function') continue;
+				storeHostCleanup(hostNodeId, 'behavior', result);
+				const update = (result as { readonly update?: BehaviorUpdate }).update;
+				if (update) updates.set(record, update);
 			}
 		} finally {
 			if (options.flush !== false) await input.flushRuntimeGraph();
@@ -143,6 +163,7 @@ export function createBehaviorRuntime(input: {
 			visibleElementsByHostId.delete(hostNodeId);
 		}
 		activeBehaviorHosts.delete(hostNodeId);
+		for (const record of behaviorRecordsByHostId.get(hostNodeId) ?? []) updates.delete(record);
 		runHostCleanups(hostNodeId);
 	}
 	function installRemovalObserver(): void {

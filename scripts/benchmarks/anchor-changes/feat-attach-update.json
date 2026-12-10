@@ -1,0 +1,72 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-behaviors"
+			],
+			"delta": 774,
+			"reason": "attach in-place update: a behavior returning { update } is updated once per change after the page updates instead of rebuilt (queue + update branch), +714 B rendered in web/resume-behaviors, which only behavior pages run",
+			"date": "2026-12-10"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "attach in-place update: a behavior returning { update } is updated once per change after the page updates instead of rebuilt (queue + update branch), +714 B rendered in web/resume-behaviors, which only behavior pages run",
+			"date": "2026-12-10"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-behaviors"
+			],
+			"delta": 774,
+			"reason": "attach in-place update: a behavior returning { update } is updated once per change after the page updates instead of rebuilt (queue + update branch), +714 B rendered in web/resume-behaviors, which only behavior pages run",
+			"date": "2026-12-10"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -2,
+			"reason": "attach in-place update: a behavior returning { update } is updated once per change after the page updates instead of rebuilt (queue + update branch), +714 B rendered in web/resume-behaviors, which only behavior pages run",
+			"date": "2026-12-10"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -3,
+			"reason": "attach in-place update: a behavior returning { update } is updated once per change after the page updates instead of rebuilt (queue + update branch), +714 B rendered in web/resume-behaviors, which only behavior pages run",
+			"date": "2026-12-10"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-behaviors"
+			],
+			"delta": 774,
+			"reason": "attach in-place update: a behavior returning { update } is updated once per change after the page updates instead of rebuilt; only pages with attach run this module",
+			"date": "2026-12-10"
+		}
+	]
+}

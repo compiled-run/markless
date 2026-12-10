@@ -13,7 +13,14 @@ type RowRoot = ResumeDomElement & {
 	__marklessStartRowBehaviors?: (target: ResumeDomElement) => Promise<void>;
 	__marklessStopRowBehaviors?: () => void;
 };
-type Run = { readonly host: ResumeDomElement; inputs?: unknown[]; cleanup?: () => void; started?: Promise<void>; gone?: true };
+type Run = {
+	readonly host: ResumeDomElement;
+	inputs?: unknown[];
+	cleanup?: () => void;
+	update?: (...inputs: unknown[]) => unknown;
+	started?: Promise<void>;
+	gone?: true;
+};
 type Row = { key: unknown; armsSeen?: true; readonly runs: Array<Run | undefined> };
 type Wire = {
 	readonly graph: RuntimeGraph;
@@ -116,8 +123,27 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 			});
 			if (typeof cleanup !== 'function') return;
 			if (run.gone) (cleanup as () => void)();
-			else run.cleanup = cleanup as () => void;
+			else {
+				run.cleanup = cleanup as () => void;
+				run.update = (cleanup as Pick<Run, 'update'>).update;
+			}
 		})());
+	}
+	// Once per write, after the pass that write started has updated the page and before the browser paints it.
+	const dueUpdates = new Map<Run, Row>();
+	function queueUpdate(run: Run, row: Row): void {
+		if (dueUpdates.size === 0) void (wire.graph.pendingFlush?.() ?? Promise.resolve()).then(runDueUpdates);
+		dueUpdates.set(run, row);
+	}
+	function runDueUpdates(): void {
+		const due = [...dueUpdates];
+		dueUpdates.clear();
+		for (const [run, row] of due) {
+			const index = row.runs.indexOf(run);
+			if (run.gone || index < 0) continue;
+			run.inputs = inputsOf(behaviors[index]!, row);
+			run.update?.(...run.inputs);
+		}
 	}
 
 	// A served row whose host has onIdle or onVisible starts when that fires, whichever path dispatches the event itself.
@@ -216,6 +242,11 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 				if (!run?.started || run.gone || !run.inputs) continue;
 				const next = inputsOf(behaviors[index]!, entry);
 				if (next.every((value, at) => Object.is(value, run.inputs![at]))) continue;
+				if (run.update) {
+					run.inputs = next;
+					queueUpdate(run, entry);
+					continue;
+				}
 				stop(run);
 				entry.runs[index] = { host: run.host };
 				void start(entry, index);

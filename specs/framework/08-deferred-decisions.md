@@ -7,10 +7,15 @@ Known out-of-scope or later decisions. This file is not an implementation target
 Deliberately out of scope for the first implementation plan, to be designed when
 their prerequisites exist:
 
-- Keeping imperative third-party state in sync after `onVisible` init (the
-  `chart.update` problem), plus a possible `onHidden` variant. The idle trigger
-  is no longer deferred: it is `onIdle`, specified in
-  [04-events-symbols-behaviors.md](./04-events-symbols-behaviors.md).
+- A possible `onHidden` variant of `onVisible`. Keeping imperative third-party
+  state in sync (the `chart.update` problem) is no longer deferred: a behavior
+  returns `{ update, cleanup }`, specified in "Element behaviors" in
+  [04-events-symbols-behaviors.md](./04-events-symbols-behaviors.md). The idle
+  trigger is no longer deferred either: it is `onIdle`, specified there too.
+- Refusing a state write inside a behavior's `update`. The rule is specified in
+  "Element behaviors"; the build diagnostic and development guard are shared
+  with the element update moments (`onBeforeUpdate`/`onAfterUpdate`) and land
+  with them.
 - Async caching policy beyond "current dependency key". Router prefetch policy
   is no longer deferred: see "Fetching ahead of a click" in
   [../router/routing.md](../router/routing.md).

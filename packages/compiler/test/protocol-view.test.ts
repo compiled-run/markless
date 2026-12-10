@@ -230,6 +230,7 @@ test('createProtocolViewPayload links payload arena records to lazy symbol IDs',
 				},
 			],
 			symbolId: 'symbol:4',
+			usesGraph: true,
 		},
 		{
 			hostNodeId: 'h4',

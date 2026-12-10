@@ -416,7 +416,8 @@ function createUnknownSymbolError(id) {
             "path": []
           }
         ],
-        "symbolId": "symbol:1"
+        "symbolId": "symbol:1",
+        "usesGraph": true
       }
     ],
     "elementHandles": [
@@ -431,7 +432,7 @@ function createUnknownSymbolError(id) {
     "asyncBoundaries": []
   },
   "stateScript": "<script type=\\"markless/state\\">{\\"version\\":1,\\"cells\\":[{\\"graphNodeId\\":\\"state:label\\",\\"name\\":\\"label\\",\\"valueKind\\":\\"scalar\\",\\"value\\":{\\"version\\":1,\\"root\\":\\"ready\\",\\"records\\":[]}}],\\"computed\\":[],\\"sharedDefinitions\\":[]}</script>",
-  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[{\\"hostNodeId\\":\\"h0\\",\\"strategy\\":\\"dom-order\\",\\"index\\":0,\\"tagName\\":\\"section\\"}],\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[],\\"target\\":{\\"kind\\":\\"text\\"},\\"symbolId\\":\\"symbol:0\\"}],\\"behaviors\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"install(label)\\",\\"functionSource\\":\\"install\\",\\"inputSources\\":[\\"label\\"],\\"inputValues\\":[\\"ready\\"],\\"inputGraphReads\\":[{\\"inputIndex\\":0,\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[]}],\\"symbolId\\":\\"symbol:1\\"}],\\"elementHandles\\":[{\\"hostNodeId\\":\\"h0\\",\\"handleId\\":\\"element:box\\",\\"name\\":\\"box\\"}],\\"keyedRepeats\\":[],\\"branches\\":[],\\"asyncBoundaries\\":[]}</script>"
+  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[{\\"hostNodeId\\":\\"h0\\",\\"strategy\\":\\"dom-order\\",\\"index\\":0,\\"tagName\\":\\"section\\"}],\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[],\\"target\\":{\\"kind\\":\\"text\\"},\\"symbolId\\":\\"symbol:0\\"}],\\"behaviors\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"install(label)\\",\\"functionSource\\":\\"install\\",\\"inputSources\\":[\\"label\\"],\\"inputValues\\":[\\"ready\\"],\\"inputGraphReads\\":[{\\"inputIndex\\":0,\\"source\\":\\"label\\",\\"graphNodeId\\":\\"state:label\\",\\"path\\":[]}],\\"symbolId\\":\\"symbol:1\\",\\"usesGraph\\":true}],\\"elementHandles\\":[{\\"hostNodeId\\":\\"h0\\",\\"handleId\\":\\"element:box\\",\\"name\\":\\"box\\"}],\\"keyedRepeats\\":[],\\"branches\\":[],\\"asyncBoundaries\\":[]}</script>"
 }",
     "protocolState": "{
   "version": 1,
@@ -492,7 +493,8 @@ function createUnknownSymbolError(id) {
           "path": []
         }
       ],
-      "symbolId": "symbol:1"
+      "symbolId": "symbol:1",
+      "usesGraph": true
     }
   ],
   "elementHandles": [
