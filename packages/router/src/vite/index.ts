@@ -39,6 +39,8 @@ import {
 	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
 	resolverVirtualModuleSourceFile,
+	routeFilePreloads,
+	trackedFilesFromBundle,
 	warmEvaluatedImports,
 	symbolVirtualModuleSourceFile,
 } from '@markless/bundler/preload';
@@ -1466,7 +1468,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1490,6 +1492,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  routeModulePreloads,`,
 		`  routeSsrModulePreloads,`,
 		`  routeIdleModulePreloads,`,
+		`  routeFilePreloads,`,
 		`  routeResumeModules,`,
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
@@ -1559,6 +1562,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? importMapScript(state.importMap) : '')};`,
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
+				`export const routeFilePreloads = routePreloadData.files ?? {};`,
 			];
 	return [
 		`const routePreloadsJson = globalThis.__marklessRouterRoutePreloadsJson ?? ${JSON.stringify(ROUTE_PRELOADS_PLACEHOLDER)};`,
@@ -1980,7 +1984,14 @@ function routeModulePreloadsFromBundle(input: {
 			stylesheetOrder.get(routeFile),
 		);
 	}
-	return { navigation, ssr, styles, ...(Object.keys(idle).length ? { idle } : {}) };
+	const files = routeFilePreloads(trackedFilesFromBundle(input.bundle), input.base);
+	return {
+		navigation,
+		ssr,
+		styles,
+		...(Object.keys(idle).length ? { idle } : {}),
+		...(Object.keys(files).length ? { files } : {}),
+	};
 }
 
 // CSS rides chunks no static import edge reaches — dynamically demanded

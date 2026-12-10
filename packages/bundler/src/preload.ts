@@ -44,3 +44,8 @@ export {
 	MARKLESS_NAVIGATION_PACK_PREFIX,
 	startupPackOfLazy,
 } from './build/route-pack-groups.ts';
+export {
+	routeFilePreloads,
+	trackedFilesFromBundle,
+	type TrackedFilePreload,
+} from './build/tracked-files.ts';

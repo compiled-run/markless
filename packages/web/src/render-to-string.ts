@@ -150,8 +150,11 @@ export type RenderToStringOptions = {
 	// Static preloads, or a callback resolved against the rendered page html
 	// (streaming hosts compute Link-target preloads from the shell output).
 	readonly modulePreloads?:
-		| ReadonlyArray<ModulePreloadInput>
-		| ((html: string, resumes: boolean) => ReadonlyArray<ModulePreloadInput> | undefined);
+		| ReadonlyArray<ModulePreloadInput | FilePreloadInput>
+		| ((
+				html: string,
+				resumes: boolean,
+		  ) => ReadonlyArray<ModulePreloadInput | FilePreloadInput> | undefined);
 	readonly inlineRuntimeRegistry?: Set<string>;
 	readonly executionLog?: MarklessExecutionLogMode;
 	// Page props forwarded to the compiled renderSsr (router hosts).
@@ -172,6 +175,16 @@ export type ModulePreloadInput =
 			readonly fetchPriority?: 'high' | 'low' | 'auto';
 			readonly crossOrigin?: 'anonymous' | 'use-credentials';
 	  };
+
+/** A file (not a module) the page's first-render code needs: written as `rel="preload"`. */
+export type FilePreloadInput = {
+	readonly href: string;
+	readonly as: 'image' | 'font' | 'fetch';
+	/** The file's media type, so a browser that cannot decode it skips the fetch. */
+	readonly type?: string;
+	readonly crossOrigin?: 'anonymous';
+	readonly fetchPriority?: 'high' | 'low' | 'auto';
+};
 
 export type RenderHeadInjection = {
 	readonly tag: string;
@@ -821,7 +834,7 @@ function renderHeadInjection(injection: RenderHeadInjection, nonce: string | und
 }
 
 function renderModulePreloadLinks(
-	preloads: ReadonlyArray<ModulePreloadInput> | undefined,
+	preloads: ReadonlyArray<ModulePreloadInput | FilePreloadInput> | undefined,
 	nonce: string | undefined,
 ): string {
 	if (!preloads?.length) return '';
@@ -833,10 +846,13 @@ function renderModulePreloadLinks(
 		if (!entry.href || seen.has(entry.href)) continue;
 		seen.add(entry.href);
 
+		const file = 'as' in entry ? (entry as FilePreloadInput) : undefined;
+		const crossOrigin = file ? file.crossOrigin : (entry.crossOrigin ?? 'anonymous');
 		const attributes = [
-			'rel="modulepreload"',
+			file ? `rel="preload" as="${file.as}"` : 'rel="modulepreload"',
 			`href="${escapeAttribute(entry.href)}"`,
-			`crossorigin="${escapeAttribute(entry.crossOrigin ?? 'anonymous')}"`,
+			file?.type ? `type="${escapeAttribute(file.type)}"` : '',
+			crossOrigin ? `crossorigin="${escapeAttribute(crossOrigin)}"` : '',
 			entry.fetchPriority ? `fetchpriority="${entry.fetchPriority}"` : '',
 			nonce ? `nonce="${escapeAttribute(nonce)}"` : '',
 		].filter(Boolean);

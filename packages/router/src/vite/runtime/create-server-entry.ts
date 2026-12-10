@@ -20,6 +20,7 @@ import {
 import {
 	renderToString,
 	splitEarlyEventCapture,
+	type FilePreloadInput,
 	type ModulePreloadInput,
 	type RenderHeadInjection,
 	type SsrRenderArtifact,
@@ -120,6 +121,8 @@ export interface ServerEntryOptions {
 	readonly routeResumeModules?: Readonly<Record<string, readonly string[]>>;
 	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
+	// Files a landing's first-render code needs, linked after its code.
+	readonly routeFilePreloads?: Readonly<Record<string, readonly FilePreloadInput[]>>;
 	readonly routeStylesheets?: Record<string, readonly string[]>;
 	// The document shell's scoped CSS, linked on every route ahead of the route's own.
 	readonly documentStylesheets?: readonly string[];
@@ -510,6 +513,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				landingModulePreloads(
 					resumes ? options.routeSsrModulePreloads?.[file] : undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
+					resumes ? options.routeFilePreloads?.[file] : undefined,
 				),
 		};
 
@@ -808,12 +812,14 @@ function withPagePropsCell(state: unknown, props: PageComponentProps): unknown {
 function landingModulePreloads(
 	routePreloads: readonly ModulePreloadInput[] | undefined,
 	linkBridgePath?: string,
-): readonly ModulePreloadInput[] | undefined {
+	files?: readonly FilePreloadInput[],
+): readonly (ModulePreloadInput | FilePreloadInput)[] | undefined {
 	const preloads: ModulePreloadInput[] = [];
 	addModulePreloads(preloads, new Set(), routePreloads);
 	// Low: Chromium sends a high-priority script ahead of first paint, and Lighthouse counts every one finished before it as render-blocking.
-	const landing = preloads.map(lowFetchPriority);
+	const landing: (ModulePreloadInput | FilePreloadInput)[] = preloads.map(lowFetchPriority);
 	if (linkBridgePath) landing.push({ href: linkBridgePath, fetchPriority: 'low' });
+	if (files) landing.push(...files);
 	return landing.length > 0 ? landing : undefined;
 }
 
