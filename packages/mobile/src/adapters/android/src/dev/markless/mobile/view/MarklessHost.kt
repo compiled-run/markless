@@ -107,14 +107,23 @@ fun interface FontSource {
 	fun bytes(id: String): ByteArray? = null
 }
 
+/** The faces loaded for drawing, kept for the process and shared by every page's host; read and written under its lock. */
+private object LoadedFonts {
+	/** By asset path. */
+	val assetTypefaces = HashMap<String, Typeface>()
+	val assetFonts = HashMap<String, android.graphics.fonts.Font>()
+	val systemFonts = HashMap<dev.markless.mobile.style.SystemFace, android.graphics.fonts.Font>()
+	val systemTypefaces = HashMap<dev.markless.mobile.style.SystemFace, Typeface>()
+}
+
 /** Faces bundled as APK assets at `markless-fonts/<hex>.ttf`, the hex of the font file's SHA-256, or `<name>.ttf` for a named face. */
 class AssetFonts(private val context: Context) : FontSource {
-	private val cache = HashMap<String, Typeface>()
-	override fun typeface(id: String): Typeface = cache.getOrPut(id) {
-		Typeface.createFromAsset(context.assets, path(id))
+	override fun typeface(id: String): Typeface = path(id).let { path ->
+		synchronized(LoadedFonts) { LoadedFonts.assetTypefaces.getOrPut(path) { Typeface.createFromAsset(context.assets, path) } }
 	}
-	private val faces = HashMap<String, android.graphics.fonts.Font>()
-	override fun font(id: String): android.graphics.fonts.Font = faces.getOrPut(id) { android.graphics.fonts.Font.Builder(context.assets, path(id)).build() }
+	override fun font(id: String): android.graphics.fonts.Font = path(id).let { path ->
+		synchronized(LoadedFonts) { LoadedFonts.assetFonts.getOrPut(path) { android.graphics.fonts.Font.Builder(context.assets, path).build() } }
+	}
 	override fun bytes(id: String): ByteArray? = if (!id.startsWith("sha256:")) null else try {
 		context.assets.open(path(id)).use { it.readBytes() }
 	} catch (e: java.io.IOException) {
@@ -134,18 +143,17 @@ class AssetFonts(private val context: Context) : FontSource {
  * own font; any other id goes to [bundled].
  */
 class SystemFonts(private val faces: Map<String, dev.markless.mobile.style.SystemFace>, private val bundled: FontSource) : FontSource {
-	private val fonts = HashMap<String, android.graphics.fonts.Font>()
-	private val typefaces = HashMap<String, Typeface>()
-
 	override fun font(id: String): android.graphics.fonts.Font {
 		val face = faces[id] ?: return bundled.font(id)
-		return fonts.getOrPut(id) {
-			val file = java.io.File("/system/fonts", face.file)
-			try {
-				android.graphics.fonts.Font.Builder(file).setTtcIndex(face.index)
-					.setFontVariationSettings(face.axes.entries.joinToString(", ") { "'${it.key}' ${it.value}" }).build()
-			} catch (e: java.io.IOException) {
-				throw MarklessHostError("system face $id: ${file.path} could not be read (${e.message})")
+		return synchronized(LoadedFonts) {
+			LoadedFonts.systemFonts.getOrPut(face) {
+				val file = java.io.File("/system/fonts", face.file)
+				try {
+					android.graphics.fonts.Font.Builder(file).setTtcIndex(face.index)
+						.setFontVariationSettings(face.axes.entries.joinToString(", ") { "'${it.key}' ${it.value}" }).build()
+				} catch (e: java.io.IOException) {
+					throw MarklessHostError("system face $id: ${file.path} could not be read (${e.message})")
+				}
 			}
 		}
 	}
@@ -153,8 +161,10 @@ class SystemFonts(private val faces: Map<String, dev.markless.mobile.style.Syste
 	override fun bytes(id: String): ByteArray? = if (id in faces) null else bundled.bytes(id)
 
 	override fun typeface(id: String): Typeface {
-		if (id !in faces) return bundled.typeface(id)
-		return typefaces.getOrPut(id) { Typeface.CustomFallbackBuilder(android.graphics.fonts.FontFamily.Builder(font(id)).build()).build() }
+		val face = faces[id] ?: return bundled.typeface(id)
+		return synchronized(LoadedFonts) {
+			LoadedFonts.systemTypefaces.getOrPut(face) { Typeface.CustomFallbackBuilder(android.graphics.fonts.FontFamily.Builder(font(id)).build()).build() }
+		}
 	}
 }
 
