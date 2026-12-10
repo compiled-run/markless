@@ -18,6 +18,10 @@ import {
 } from '../../serializer/src/payload-script-texts.ts';
 import {
 	encodeProtocolPayloadLists,
+	servedStateBuffers,
+	type BufferFileWriter,
+	type PayloadListEncoder,
+	type ServedBuffers,
 	renderPayloadScripts,
 	serializeGraphValue,
 	setDataField,
@@ -163,6 +167,8 @@ export type RenderToStringOptions = {
 	readonly armEmission?: string;
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
+	/** Writes a large buffer the page serves as a file of its own; without it every buffer stays in the page. */
+	readonly bufferFile?: BufferFileWriter;
 };
 
 export type ModulePreloadInput =
@@ -233,6 +239,14 @@ export async function assembleSsrContainer(
 ): Promise<string> {
 	const hasPayload = !!output.state || !!output.view;
 	const { state, view } = await prepareSsrResumeRecords(output);
+	const buffers: ServedBuffers = {
+		readBeforeWake: hasGraphSyncPolicies(view),
+		...(options.bufferFile ? { file: options.bufferFile } : {}),
+	};
+	const encodeServed: PayloadListEncoder = (type, payload) =>
+		encodeProtocolPayloadLists(type, withServedBuffers(type, payload, buffers));
+	const encodeServedWithPlainCells: PayloadListEncoder = (type, payload) =>
+		encodeWithPlainCells(type, withServedBuffers(type, payload, buffers));
 	const browserTriggers = hasBrowserTriggers(view, state);
 	const selfWake = hasUnsettledAsyncBoundaryRunner(view, state);
 	const resumeModuleUrl = options.resumeModuleUrl ?? artifactResumeModuleUrl(component);
@@ -270,7 +284,7 @@ export async function assembleSsrContainer(
 					payloadRecords === requestRecords
 						? { state, view: servedView }
 						: payloadRecords,
-					encodeProtocolPayloadLists,
+					encodeServed,
 				)
 			: undefined;
 	const selectedResumeModuleUrl = wakeChannelEnabled ? prerenderWakeModuleUrl : resumeModuleUrl;
@@ -362,7 +376,7 @@ export async function assembleSsrContainer(
 					wiring: storagePaintWiring(state, view),
 					scripts:
 						payloadRecords === requestRecords
-							? payloadScriptTexts({ state, view: servedView }, encodeWithPlainCells)
+							? payloadScriptTexts({ state, view: servedView }, encodeServedWithPlainCells)
 							: [],
 					nonce: options.nonce,
 					page: options.storagePaint.page,
@@ -386,12 +400,12 @@ export async function assembleSsrContainer(
 						);
 						const scripts = renderPayloadScripts(
 							{ state: records.state, view: served },
-							encodeWithPlainCells,
+							encodeServedWithPlainCells,
 						);
 						return {
 							view: records.view,
 							anchors: rendered.structure?.anchors ?? [],
-							scripts: payloadScriptTexts({ state: records.state, view: served }, encodeWithPlainCells),
+							scripts: payloadScriptTexts({ state: records.state, view: served }, encodeServedWithPlainCells),
 							paths:
 								servedLocatorPaths(
 									[html, scripts.stateScript, scripts.viewScript, '<script></script>'].join(''),
@@ -406,7 +420,7 @@ export async function assembleSsrContainer(
 	// The head script writes each saved value into the state it serves, so that list stays a plain array there.
 	const servedPayloadScripts =
 		painted?.head && payloadScripts && payloadRecords === requestRecords
-			? renderPayloadScripts({ state, view: servedView }, encodeWithPlainCells)
+			? renderPayloadScripts({ state, view: servedView }, encodeServedWithPlainCells)
 			: payloadScripts;
 	const resumerScript = resumerFor(!painted?.covered || (painted.head ? 'unpainted' : false));
 	const pageHtml = resumerScript ? (painted?.html ?? markedHtml) : output.html;
@@ -1267,6 +1281,15 @@ export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: st
 }
 
 // The served encoding with the state's cells left a plain list, which a prerendered page's head script edits.
+function withServedBuffers<T extends object>(
+	type: 'markless/state' | 'markless/view',
+	payload: T,
+	buffers: ServedBuffers,
+): T {
+	if (type !== 'markless/state') return payload;
+	return servedStateBuffers(payload, buffers);
+}
+
 function encodeWithPlainCells<T extends object>(type: 'markless/state' | 'markless/view', payload: T): T {
 	const encoded = encodeProtocolPayloadLists(type, payload);
 	const cells = (payload as { readonly cells?: unknown }).cells;

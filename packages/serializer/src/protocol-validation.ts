@@ -9,6 +9,11 @@ import {
 	type ProtocolViewPayload,
 } from './protocol.ts';
 import { decodeProtocolPayloadLists } from './protocol-record-templates.ts';
+import {
+	arrayBufferRecordByteLength,
+	GRAPH_VALUE_BINARY_PROTOCOL_VERSION,
+	type ArrayBufferRecord,
+} from './value-binary.ts';
 
 export type EncodedPayloadScripts = {
 	readonly stateScript: string;
@@ -1189,10 +1194,10 @@ function assertOptionalAsyncComputedSnapshot(
 
 function assertSerializedGraphPayload(value: unknown, context: string): void {
 	assertRecordShape(value, context);
-	if (value.version !== 1) {
+	if (value.version !== 1 && value.version !== GRAPH_VALUE_BINARY_PROTOCOL_VERSION) {
 		throw invalidPayloadShapeError(
 			contextPayloadType(context),
-			`Invalid ${context}: expected version 1.`,
+			`Invalid ${context}: expected version 1 or ${String(GRAPH_VALUE_BINARY_PROTOCOL_VERSION)}.`,
 		);
 	}
 	if (!('root' in value)) {
@@ -1212,7 +1217,7 @@ function assertSerializedGraphPayload(value: unknown, context: string): void {
 	const recordsById = new Map<number, Record<string, unknown>>();
 	for (const [index, record] of value.records.entries()) {
 		const recordContext = `${context}.records[${index}]`;
-		assertSerializedRecord(record, recordContext);
+		assertSerializedRecord(record, recordContext, value.version);
 		const recordId = (record as { readonly id: number }).id;
 		if (recordIds.has(recordId)) {
 			throw invalidPayloadShapeError(
@@ -1234,7 +1239,7 @@ function assertSerializedGraphPayload(value: unknown, context: string): void {
 	}
 }
 
-function assertSerializedRecord(value: unknown, context: string): void {
+function assertSerializedRecord(value: unknown, context: string, version: unknown): void {
 	assertRecordShape(value, context);
 	assertNonNegativeIntegerField(value, 'id', context);
 	assertStringField(value, 'type', context);
@@ -1268,7 +1273,8 @@ function assertSerializedRecord(value: unknown, context: string): void {
 		return;
 	}
 	if (value.type === 'array-buffer') {
-		assertByteArrayField(value, 'bytes', context);
+		if (version === 1) assertByteArrayField(value, 'bytes', context);
+		else assertBinaryBufferRecord(value, context);
 		return;
 	}
 	if (value.type === 'typed-array') {
@@ -1398,8 +1404,7 @@ function assertArrayBufferViewRecordRange(
 	if (record.type !== 'typed-array' && record.type !== 'data-view') return;
 
 	const bufferRecord = referencedArrayBufferRecord(record.buffer, context, recordsById);
-	const bytes = bufferRecord.bytes;
-	if (!Array.isArray(bytes)) return;
+	const bufferByteLength = arrayBufferRecordByteLength(bufferRecord as ArrayBufferRecord);
 
 	const byteOffset = record.byteOffset as number;
 	if (record.type === 'typed-array') {
@@ -1411,7 +1416,7 @@ function assertArrayBufferViewRecordRange(
 			);
 		}
 		const byteLength = (record.length as number) * elementByteLength;
-		if (byteOffset + byteLength > bytes.length) {
+		if (byteOffset + byteLength > bufferByteLength) {
 			throw invalidPayloadShapeError(
 				contextPayloadType(context),
 				`Invalid ${context}: typed-array byte range exceeds referenced array-buffer.`,
@@ -1421,7 +1426,7 @@ function assertArrayBufferViewRecordRange(
 	}
 
 	const byteLength = record.byteLength as number;
-	if (byteOffset + byteLength > bytes.length) {
+	if (byteOffset + byteLength > bufferByteLength) {
 		throw invalidPayloadShapeError(
 			contextPayloadType(context),
 			`Invalid ${context}: data-view byte range exceeds referenced array-buffer.`,
@@ -1507,6 +1512,28 @@ function assertSerializedSlotArray(value: unknown, context: string): void {
 	for (const [index, slot] of value.entries()) {
 		assertSerializedSlot(slot, `${context}[${index}]`);
 	}
+}
+
+const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const INTEGRITY_HASH = /^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
+
+function assertBinaryBufferRecord(record: Record<string, unknown>, context: string): void {
+	if (typeof record.inline === 'string') {
+		if (!BASE64_TEXT.test(record.inline))
+			throw invalidPayloadShapeError(
+				contextPayloadType(context),
+				`Invalid ${context}: expected base64 text.`,
+			);
+		return;
+	}
+	assertStringField(record, 'file', context);
+	assertNonNegativeIntegerField(record, 'byteLength', context);
+	assertStringField(record, 'integrity', context);
+	if (!INTEGRITY_HASH.test(record.integrity as string))
+		throw invalidPayloadShapeError(
+			contextPayloadType(context),
+			`Invalid ${context}: expected integrity sha256-, sha384- or sha512- hash.`,
+		);
 }
 
 function assertByteArrayField(record: Record<string, unknown>, key: string, context: string): void {

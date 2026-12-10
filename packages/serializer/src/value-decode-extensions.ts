@@ -1,6 +1,8 @@
 import type { ValueDecodeExtensions } from './value-decode-client.ts';
 import type { SerializedRecord, SerializedSlot } from './value.ts';
 
+type LegacyBuffer = Extract<SerializedRecord, { readonly bytes: ReadonlyArray<number> }>;
+
 type TypedArrayConstructor = new (
 	buffer: ArrayBuffer,
 	byteOffset: number,
@@ -11,7 +13,8 @@ export const valueDecodeExtensions: ValueDecodeExtensions = {
 	recordShell(record, shells) {
 		if (record.type === 'regexp') return new RegExp(record.source, record.flags);
 		if (record.type === 'url') return new URL(record.value);
-		if (record.type === 'array-buffer') return new Uint8Array(record.bytes).buffer;
+		if (record.type === 'array-buffer')
+			return new Uint8Array((record as LegacyBuffer).bytes).buffer;
 		if (record.type === 'typed-array') return createTypedArray(record, shells);
 		if (record.type === 'data-view') return createDataView(record, shells);
 	},

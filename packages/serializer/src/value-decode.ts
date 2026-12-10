@@ -1,9 +1,14 @@
 import type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
 import { setDataField } from './value-own-field.ts';
+import { base64ToBytes, GRAPH_VALUE_BINARY_PROTOCOL_VERSION } from './value-binary.ts';
 
 export type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
 
 export function deserializeGraphValue(payload: SerializedGraphPayload): unknown {
+	if (payload.version > GRAPH_VALUE_BINARY_PROTOCOL_VERSION)
+		throw new Error(
+			`MARKLESS_VALUE_PROTOCOL_VERSION_UNSUPPORTED: version ${String(payload.version)}; this reader reads up to ${String(GRAPH_VALUE_BINARY_PROTOCOL_VERSION)}.`,
+		);
 	const shells = new Map<number, unknown>();
 
 	for (const record of payload.records) {
@@ -15,8 +20,7 @@ export function deserializeGraphValue(payload: SerializedGraphPayload): unknown 
 		if (record.type === 'regexp')
 			shells.set(record.id, new RegExp(record.source, record.flags));
 		if (record.type === 'url') shells.set(record.id, new URL(record.value));
-		if (record.type === 'array-buffer')
-			shells.set(record.id, new Uint8Array(record.bytes).buffer);
+		if (record.type === 'array-buffer') shells.set(record.id, arrayBufferOf(record));
 	}
 
 	for (const record of payload.records) {
@@ -80,6 +84,14 @@ function decodeSlot(slot: SerializedSlot, shells: ReadonlyMap<number, unknown>):
 	if (slot.$type === 'url') return new URL(slot.value);
 
 	return undefined;
+}
+
+function arrayBufferOf(record: Extract<SerializedRecord, { readonly type: 'array-buffer' }>) {
+	if ('bytes' in record) return new Uint8Array(record.bytes).buffer;
+	if ('inline' in record) return base64ToBytes(record.inline).buffer;
+	throw new Error(
+		`MARKLESS_VALUE_BUFFER_FILE_UNREAD: ${record.file} is read when the page needs it; decode this value with the browser decoder.`,
+	);
 }
 
 type TypedArrayConstructor = new (

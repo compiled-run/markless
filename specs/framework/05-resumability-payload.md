@@ -12,7 +12,8 @@ node that uses them.
 The serializer checks reachable graph values in this order:
 
 1. **Built-ins** — primitives, plain objects, arrays, `Date`, `RegExp`, `Map`,
-   `Set`, `URL`, `BigInt`, typed arrays, and `ArrayBuffer`. Object identity and
+   `Set`, `URL`, `BigInt`, typed arrays, `ArrayBuffer` and `DataView` (see
+   "Binary values"). Object identity and
    cycles are preserved across the whole serialized graph.
 2. **Framework graph values** — `state()` references, `shared()` roots, async
    snapshots, code references, event references, element handles, and behavior
@@ -221,6 +222,41 @@ typed tables or arenas, small numeric/string tags, root IDs, backrefs/forward
 refs, and DOM-order skip runs for static nodes are all expected tools. The
 view/wiring arena encodes metadata for the existing DOM; it is not a public
 VNode format and does not imply a client VDOM or component re-render path.
+
+### Binary values
+
+An `ArrayBuffer`, every typed array kind and a `DataView` serialize as an
+`array-buffer` record plus one record per view. Views over one buffer point at
+one buffer record and resume as views over one buffer, with their byte offsets
+and lengths. The record holds the buffer's bytes in memory order; a typed array
+reads them in the platform's byte order, which is little-endian on every engine
+Markless targets, and a `DataView` reads whichever order its caller asks for.
+
+- A value envelope holding a buffer is version 2
+  (`GRAPH_VALUE_BINARY_PROTOCOL_VERSION`); every other envelope stays version 1,
+  so a page with no buffer serves the bytes it served before. Version 1 spelled
+  bytes as a JSON number array (`bytes`); every reader still reads it.
+- Version 2 spells the bytes as base64 text (`inline`), about 1.33 bytes per
+  byte where numbers cost about 3.5, or as a file of their own (`file`,
+  `byteLength`, `integrity`).
+- A buffer of at least `BUFFER_FILE_MIN_BYTES` (64 KiB) travels as a file when
+  the host that serves the page passes a writer (`renderToString`'s
+  `bufferFile`). The writer names the file by its content, so a buffer several
+  values or pages hold is stored once; without a writer the buffer stays inline.
+- A file buffer is fetched when the value is decoded, which is when the page
+  wakes and builds its graph, in the same step that loads the value decoder; no
+  handler runs before the bytes arrived, so reads stay synchronous. The fetch
+  carries the record's Subresource Integrity hash, the decoded view looks at the
+  fetched `ArrayBuffer` in place, and a file whose length differs is refused.
+- A page whose inline boot reads state before it wakes (a sync policy that
+  reads a graph value) is served its buffers in the version 1 form, the only one
+  that boot reads.
+- The binary reader is its own module, loaded only for a version 2 envelope.
+  An older reader refuses a version 2 envelope with `MARKLESS_PAYLOAD_INVALID`
+  instead of decoding it wrong; a reader refuses a version it does not know with
+  `MARKLESS_VALUE_PROTOCOL_VERSION_UNSUPPORTED`.
+- The phone payloads (`markless.native-view/0`) carry plain JSON values and do
+  not use this record.
 
 ### Event host attribute
 

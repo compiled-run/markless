@@ -373,6 +373,10 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_SYMBOL_UNPUBLISHED: 'Code was loaded before it was ready',
 	MARKLESS_TEXT_UPDATE_RECORD_MISSING: 'A text update has no record',
 	MARKLESS_TYPE_STRIP_FAILED: 'TypeScript syntax could not be removed',
+	MARKLESS_VALUE_BUFFER_FILE_FETCH: 'A stored buffer file could not be fetched',
+	MARKLESS_VALUE_BUFFER_FILE_LENGTH: 'A stored buffer file has the wrong size',
+	MARKLESS_VALUE_BUFFER_FILE_UNREAD: 'A buffer file was read outside the browser',
+	MARKLESS_VALUE_PROTOCOL_VERSION_UNSUPPORTED: 'A stored value is from a newer Markless',
 	MARKLESS_WIDGET_INSTANCE_UNRESOLVED: 'A read came from a part no widget owns',
 	MARKLESS_WRITE_THROUGH_NOT_A_LIST: 'A write through a loop variable found no list',
 };

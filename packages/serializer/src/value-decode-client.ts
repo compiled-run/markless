@@ -14,9 +14,13 @@ export type ValueDecodeExtensions = {
 export async function deserializeGraphValueForClient(
 	payload: SerializedGraphPayload,
 ): Promise<unknown> {
-	const extensions = payloadNeedsExtendedDecoders(payload)
+	let extensions = payloadNeedsExtendedDecoders(payload)
 		? (await import('./value-decode-extensions.ts')).valueDecodeExtensions
 		: undefined;
+	if (payload.version !== 1) {
+		const { withBuffers } = await import('./value-decode-binary.ts');
+		extensions = await withBuffers(payload, extensions);
+	}
 	return deserializeGraphValueWithExtensions(payload, extensions);
 }
 

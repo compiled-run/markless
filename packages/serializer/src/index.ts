@@ -21,6 +21,7 @@ export * from './resume-record-delta.ts';
 export * from './storage-cookie.ts';
 export * from './storage-slot.ts';
 export * from './value.ts';
+export * from './value-buffer-files.ts';
 export { valueAlongPaths } from './value-paths.ts';
 export { setDataField } from './value-own-field.ts';
 export type * from './native-view.ts';

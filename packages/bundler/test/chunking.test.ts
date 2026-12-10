@@ -38,6 +38,7 @@ const runtimeGroupNames = [
 	'markless-dom-journal',
 	'markless-protocol-decode',
 	'markless-value-decode',
+	'markless-value-binary',
 	'markless-payload-leaves',
 	'markless-dev-log',
 	'markless-resume-core',

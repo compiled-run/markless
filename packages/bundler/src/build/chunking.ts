@@ -117,6 +117,10 @@ const WEB_RUNTIME_CAPABILITY_GROUPS = [
 		),
 	},
 	{
+		name: 'markless-value-binary',
+		test: fileBasenamePattern('value-decode-binary', 'value-binary'),
+	},
+	{
 		name: 'markless-payload-leaves',
 		test: fileBasenamePattern('payload', 'payload-document'),
 	},

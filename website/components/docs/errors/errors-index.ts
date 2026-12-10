@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 359,
+	total: 363,
 	guided: 67,
 	groups: [
 		{
@@ -1724,6 +1724,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a browser-drawn part has no component to start from markless_prerender_owner_unplaced a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_VALUE_BUFFER_FILE_UNREAD',
+					title: 'A buffer file was read outside the browser',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a buffer file was read outside the browser markless_value_buffer_file_unread a markless runtime error from @markless/serializer.',
+				},
+				{
 					code: 'MARKLESS_RENDER_DATA_READER_SPECIFIER_UNRESOLVABLE',
 					title: 'A build data path is not absolute',
 					chip: 'error',
@@ -2210,6 +2218,30 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a simple update needed the full runtime markless_scalar_lean_escalate a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_VALUE_BUFFER_FILE_FETCH',
+					title: 'A stored buffer file could not be fetched',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a stored buffer file could not be fetched markless_value_buffer_file_fetch a markless runtime error from @markless/serializer.',
+				},
+				{
+					code: 'MARKLESS_VALUE_BUFFER_FILE_LENGTH',
+					title: 'A stored buffer file has the wrong size',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a stored buffer file has the wrong size markless_value_buffer_file_length a markless runtime error from @markless/serializer.',
+				},
+				{
+					code: 'MARKLESS_VALUE_PROTOCOL_VERSION_UNSUPPORTED',
+					title: 'A stored value is from a newer Markless',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a stored value is from a newer markless markless_value_protocol_version_unsupported a markless runtime error from @markless/serializer.',
 				},
 				{
 					code: 'MARKLESS_STREAM_ARM_TEMPLATE_MISSING',

@@ -1,3 +1,8 @@
+import {
+	bytesToBase64,
+	GRAPH_VALUE_BINARY_PROTOCOL_VERSION,
+	type GraphValueProtocolVersion,
+} from './value-binary.ts';
 import { GRAPH_VALUE_PROTOCOL_VERSION } from './value-constants.ts';
 
 export type SerializedPrimitive =
@@ -59,6 +64,7 @@ export type SerializedRecord =
 	| {
 			readonly id: number;
 			readonly type: 'array-buffer';
+			/** Version 1 only: one number per byte. Readers still accept it. */
 			readonly bytes: ReadonlyArray<number>;
 	  }
 	| {
@@ -75,6 +81,21 @@ export type SerializedRecord =
 			readonly buffer: SerializedSlot;
 			readonly byteOffset: number;
 			readonly byteLength: number;
+	  }
+	| {
+			readonly id: number;
+			readonly type: 'array-buffer';
+			/** The bytes as base64 text. */
+			readonly inline: string;
+	  }
+	| {
+			readonly id: number;
+			readonly type: 'array-buffer';
+			/** Where the bytes travel as a file of their own, named by their content. */
+			readonly file: string;
+			readonly byteLength: number;
+			/** The file's Subresource Integrity hash, `sha256-<base64>`. */
+			readonly integrity: string;
 	  };
 
 export const TYPED_ARRAY_NAMES = [
@@ -108,7 +129,7 @@ export const SERIALIZABLE_BUILT_IN_CONSTRUCTORS: ReadonlyArray<string> = [
 ];
 
 export type SerializedGraphPayload = {
-	readonly version: typeof GRAPH_VALUE_PROTOCOL_VERSION;
+	readonly version: GraphValueProtocolVersion;
 	readonly root: SerializedSlot;
 	readonly records: ReadonlyArray<SerializedRecord>;
 };
@@ -139,6 +160,10 @@ export type SerializationResult =
 	  };
 
 export { deserializeGraphValue } from './value-decode.ts';
+export {
+	GRAPH_VALUE_BINARY_PROTOCOL_VERSION,
+	type GraphValueProtocolVersion,
+} from './value-binary.ts';
 
 export function serializeGraphValue(value: unknown): SerializationResult {
 	const diagnostics: SerializationDiagnostic[] = [];
@@ -156,7 +181,9 @@ export function serializeGraphValue(value: unknown): SerializationResult {
 	return {
 		ok: true,
 		payload: {
-			version: GRAPH_VALUE_PROTOCOL_VERSION,
+			version: records.some((record) => record.type === 'array-buffer')
+				? GRAPH_VALUE_BINARY_PROTOCOL_VERSION
+				: GRAPH_VALUE_PROTOCOL_VERSION,
 			root,
 			records,
 		},
@@ -223,11 +250,7 @@ function encodeSlot(
 
 		const id = records.length;
 		seen.set(value, id);
-		records.push({
-			id,
-			type: 'array-buffer',
-			bytes: [...new Uint8Array(value)],
-		});
+		records.push({ id, type: 'array-buffer', inline: bytesToBase64(new Uint8Array(value)) });
 		return { $ref: id };
 	}
 

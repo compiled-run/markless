@@ -1,8 +1,8 @@
 import type { SerializedRecord, SerializedSlot } from './value.ts';
 
-type Envelope = { readonly root: SerializedSlot; records: ReadonlyArray<SerializedRecord> };
+export type Envelope = { readonly root: SerializedSlot; records: ReadonlyArray<SerializedRecord> };
 
-type SharedRecordsState = {
+export type SharedRecordsState = {
 	readonly cells?: ReadonlyArray<{ readonly value?: unknown }>;
 	readonly computed?: ReadonlyArray<{
 		readonly value?: unknown;
@@ -25,7 +25,7 @@ type Snapshot = Readonly<Record<'key' | 'value' | 'error', unknown>>;
 const SNAPSHOT_ENVELOPES = ['key', 'value', 'error'] as const;
 
 // Every value envelope a state payload carries: cell values, served computed values and async snapshots.
-function envelopesOf(state: SharedRecordsState): Envelope[] {
+export function envelopesOf(state: SharedRecordsState): Envelope[] {
 	const found: Envelope[] = [];
 	const take = (value: unknown) => {
 		if (isEnvelope(value) && value.records.length > 0) found.push(value);
@@ -38,7 +38,7 @@ function envelopesOf(state: SharedRecordsState): Envelope[] {
 	return found;
 }
 
-function withEnvelopes<T extends object>(state: T, next: ReadonlyMap<Envelope, Envelope>): T {
+export function withEnvelopes<T extends object>(state: T, next: ReadonlyMap<Envelope, Envelope>): T {
 	const swap = <R extends object>(holder: R, key: string): R => {
 		const value = (holder as Record<string, unknown>)[key] as Envelope;
 		return next.has(value) ? { ...holder, [key]: next.get(value) } : holder;

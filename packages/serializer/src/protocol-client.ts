@@ -6,6 +6,10 @@ import {
 	STORAGE_PROTOCOL_VERSION,
 } from './protocol-constants.ts';
 import { decodeProtocolPayloadLists } from './protocol-record-templates.ts';
+import {
+	GRAPH_VALUE_BINARY_PROTOCOL_VERSION,
+	GRAPH_VALUE_PROTOCOL_VERSION,
+} from './value-constants.ts';
 // Type-only on purpose: taking a runtime value from protocol.ts here drags it
 // back into the browser payload closure the event-only-resume wall measures.
 import type {
@@ -189,7 +193,11 @@ function str(record: Record<string, unknown>, key: string, context: string): voi
 }
 function serialized(value: unknown, context: string): void {
 	const record = obj(value, context);
-	if (record.version !== 1) invalid(context, 'expected version 1.');
+	if (
+		record.version !== GRAPH_VALUE_PROTOCOL_VERSION &&
+		record.version !== GRAPH_VALUE_BINARY_PROTOCOL_VERSION
+	)
+		invalid(context, 'expected version 1 or 2.');
 	if (!('root' in record)) invalid(context, 'expected root.');
 	if (!Array.isArray(record.records)) invalid(context, 'expected records array.');
 }
