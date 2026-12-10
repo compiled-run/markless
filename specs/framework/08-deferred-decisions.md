@@ -199,6 +199,50 @@ Recommendation: accept Option A now (one diagnostic slice, TDD-able), record
 Option B as the target semantics to be designed under the existing "server
 functions / RPC" deferred decision, and revisit C only if B proves unwanted.
 
+## Large Binary Values in State (Parked)
+
+Status: PARKED 2026-12-10. Build-time setup results do not need it: an awaited
+result is fetched from a side file by the code that needs it, and a result
+needed synchronously goes inline when small and is declined when large. Reopen
+when a real app holds large typed arrays in state. The measured draft is
+compiled-run/markless#1512 (closed; branch `feat/value-format-binary-record`).
+
+The draft stored a buffer as base64 (about 2.7x smaller than one JSON number
+per byte, 10 to 25x faster to decode) and a buffer of 64 KiB or more as its own
+content-named file. It failed one rule: a page that serves no buffer must
+download exactly what it did before. Resume preloads everything a first
+interaction can reach, so a reader reachable from the value decoder is
+downloaded at load by every page that serves values (perf guard G16: +456 B
+gzip on the bench pages). Reaching the reader only from responses that hold a
+buffer, with no core change, meets three gaps:
+
+1. A per-response boot script cannot run work between an event and the graph
+   resume builds; storage's wake script runs beside resume, not before it.
+2. Served event records do not say which state a handler reads; only the
+   compiler's facts do.
+3. Nothing outside resume can write a value into the graph once it is built,
+   so a buffer that arrives after the first interaction has no way in.
+
+When to fetch a file buffer, the options weighed:
+
+- **A. At wake.** Simple; the first interaction waits for every file, even one
+  its handler never reads.
+- **B. At idle after load.** Usually ready by the first interaction; costs
+  bandwidth for visitors who never interact.
+- **C. Pending values.** Any work that reads one waits for it; updates after a
+  write stop being synchronous.
+- **D. Handlers only.** The build refuses a file-sized buffer that a computed,
+  a page update or a sync policy reads; only handlers and `attach` behaviours
+  read one, and only a handler that reads one waits.
+
+Chosen for when it is built: D. The owner's principle sets the timing: fetching
+ahead follows the best experience on every device. A file buffer travels with
+the handlers that read it, fetched when their code is fetched (intent, or
+viewport for visible controls), and at idle when the page stays under the
+router's guess budget on a connection that is not slow or saving data
+(`../router/routing.md`, "Fetching ahead of a click"). The build report lists
+each file buffer, its size, its readers and when it is fetched.
+
 ## Build Order (high level)
 
 1. Reactive runtime core (graph + object state + async node status/versioning) —
