@@ -78,6 +78,10 @@ export type InteractionClosureModule = {
 	readonly owner?: string;
 	readonly reachedFrom?: string;
 	readonly reExportsOnly?: boolean;
+	// A compiled event handler's own module: every import() in it is one the author wrote in the handler.
+	readonly handler?: boolean;
+	// Author code or compiler output derived from it, not the framework or a package.
+	readonly app?: boolean;
 };
 
 /** Per component file of a route: the child files it imports only for arms no caller on the route renders. */
@@ -188,6 +192,11 @@ export function computeInteractionClosures(input: {
 	let cut: (from: string, to: string) => boolean = () => false;
 	// Every route's walks ask both of the same few thousand ids, and each answer normalizes a path.
 	const authoredLazy = memoById(isAuthoredLazyImport);
+	// A file the author wrote, loaded as itself rather than as a module the compiler derived from it.
+	const authoredFile = (id: string) => {
+		const module = input.modules.get(id);
+		return module?.app === true && module.source === id;
+	};
 	const runtimeIdOf = memoById((id: string) => runtimeModuleIdFromOrigin(id.split('?')[0]!));
 	const sources = [...input.demand];
 	const demand = mergeDemand(sources, input.landingArmsServed === true);
@@ -272,7 +281,11 @@ export function computeInteractionClosures(input: {
 			for (const target of module.dynamicDependencies ?? []) {
 				if (cut(id, target)) continue;
 				if (routeOf.has(target) && routeOf.get(target) !== (inside ?? route)) continue;
-				if (!routeOf.has(target) && authoredLazy(target)) continue;
+				if (
+					!routeOf.has(target) &&
+					(authoredLazy(target) || (module.handler && authoredFile(target)))
+				)
+					continue;
 				if (isClientRenderDataEntry(target)) continue;
 				if (!bound) {
 					pending.push([target, inside]);

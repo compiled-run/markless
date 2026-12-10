@@ -119,6 +119,7 @@
 		"packages/router/test/vite/arm-flip-owner-renders.test.ts",
 		"packages/router/test/vite/async-child-ssr.test.ts",
 		"packages/router/test/vite/async-graph.test.ts",
+		"packages/router/test/vite/authored-component-import.test.ts",
 		"packages/router/test/vite/back-revalidate.test.ts",
 		"packages/router/test/vite/child-async-catch.test.ts",
 		"packages/router/test/vite/child-component-styles.test.ts",
