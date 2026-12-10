@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
+	checkFactoredPlanEntries,
 	nativeAppStyle,
 	nativeAppStyleFiles,
 	nativeAppStyleSize,
@@ -477,4 +478,28 @@ test("a route's plan file holds each distinct layout variant once, its entries n
 	expect(route.plan.inlineBoxes).toEqual([['h1'], []]);
 	expect(route.plan.entryVariants).toEqual([0, 1, 0, 0]);
 	expect(written.assignments.map((entry) => written.variants[entry.variant])).toEqual(plan.assignments.map((entry) => plan.variants[entry.variant]));
+});
+
+test('the build refuses a factored page whose combinations show an entry laid out from a plan entry its plan has not', () => {
+	// Two page entries (plan entries 0 and 1) and a group of one entry (plan entry 2) with one interaction state.
+	const route = (statePlanEntry: number) =>
+		({
+			pattern: '/factored',
+			assignments: [{}, {}],
+			groups: [{ assignments: [{}], interaction: { levels: [{ states: [0], planAssignments: [statePlanEntry] }] } }],
+			plan: { version: 'test', assignments: [{}, {}, {}], groups: [{ first: 2, owned: [], nodes: [] }] },
+			product: {
+				states: [],
+				initial: 0,
+				assignments: [
+					[0, 0],
+					[1, 0],
+				],
+				next: [],
+				rootPaint: 0,
+				interaction: { levels: [-1, 0], pool: [{ states: [[-1, 0]] }] },
+			},
+		}) as unknown as Parameters<typeof checkFactoredPlanEntries>[0];
+	expect(() => checkFactoredPlanEntries(route(2))).not.toThrow();
+	expect(() => checkFactoredPlanEntries(route(3))).toThrow("/factored: table 1's entry 0 is laid out from plan entry 3, which the plan does not have");
 });

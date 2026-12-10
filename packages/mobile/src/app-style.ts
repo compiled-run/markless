@@ -447,6 +447,7 @@ export function nativeAppStyleFiles(
 		files: [
 			[index, encode({ ...style, targets: { [platform]: { ...target, routes } } })],
 			...files.flatMap(([file, listed, statesFile, planFiles]): Array<[string, Uint8Array]> => {
+				checkFactoredPlanEntries(listed);
 				const route = productByArithmetic(withClippingEntries(listed, target));
 				const split = routeStatesApart(route, statesFile);
 				const planned = planApart(split?.route ?? route, planFiles, platform);
@@ -507,6 +508,42 @@ type Product = {
 	readonly interaction?: { readonly levels: ReadonlyArray<number>; readonly [field: string]: Json };
 	readonly [field: string]: Json;
 };
+
+/**
+ * Fails unless every entry a factored page's combinations show is laid out from a plan entry its plan has: each table's entry,
+ * and each interaction state of it that the combination's level shows. Made where the file is written, so a phone checks only
+ * the combination it reads.
+ */
+export function checkFactoredPlanEntries(route: NativeAppStyleRoute): void {
+	type Level = { readonly states?: ReadonlyArray<number>; readonly planAssignments?: ReadonlyArray<number> };
+	type Table = { readonly assignments: ReadonlyArray<Json>; readonly interaction?: { readonly levels: ReadonlyArray<Level> } };
+	const page = route as unknown as Table & {
+		readonly groups?: ReadonlyArray<Table>;
+		readonly plan?: DragonPlan;
+		readonly product?: Product & { readonly interaction?: { readonly levels: ReadonlyArray<number>; readonly pool: ReadonlyArray<{ readonly states: ReadonlyArray<ReadonlyArray<number>> }> } };
+	};
+	const { groups, plan, product } = page;
+	if (groups === undefined || plan === undefined || product === undefined) return;
+	const count = (plan.assignments ?? fail(`${route.pattern}: a factored page's plan has no entries`)).length;
+	const tables = [page, ...groups];
+	const firsts = [0, ...(plan.groups ?? []).map((group) => group.first)];
+	const planOf = (k: number, e: number, s: number): number =>
+		s < 0 ? firsts[k]! + e : (tables[k]!.interaction?.levels[e]?.planAssignments?.[s] ?? -1);
+	const checked = new Set<string>();
+	product.assignments.forEach((tuple, a) => {
+		const p = product.interaction?.levels[a] ?? -1;
+		tuple.forEach((e, k) => {
+			const slot = `${k} ${e} ${p}`;
+			if (checked.has(slot)) return;
+			checked.add(slot);
+			const shown = p < 0 ? [] : (product.interaction?.pool[p]?.states ?? fail(`${route.pattern}: combination ${a} names interaction level ${p}, which the product has not`)).map((states) => states[k]!);
+			for (const s of [-1, ...shown]) {
+				const entry = planOf(k, e, s);
+				if (!(entry >= 0 && entry < count)) fail(`${route.pattern}: table ${k}'s entry ${e} is laid out from plan entry ${entry}, which the plan does not have`);
+			}
+		});
+	});
+}
 
 /**
  * A factored page's product written as arithmetic, when it is: its combinations are every combination of its states' values,
