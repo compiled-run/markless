@@ -54,6 +54,10 @@ public func marklessPointerPress(_ x: Double, _ y: Double, _ down: Bool) -> Bool
 	return true
 }
 
+/// The longest gap, in seconds, between two clicks that the Mac counts as one double-click.
+@_cdecl("markless_double_click_interval")
+public func marklessDoubleClickInterval() -> Double { NSEvent.doubleClickInterval }
+
 /// Presses and releases the left button at x,y.
 @_cdecl("markless_pointer_click")
 public func marklessPointerClick(_ x: Double, _ y: Double) -> Bool {

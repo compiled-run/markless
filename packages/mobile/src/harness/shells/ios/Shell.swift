@@ -349,13 +349,21 @@ enum RealPointer {
 	static func move(to point: CGPoint) -> Bool { act("markless_pointer_move", point) }
 	static func click(at point: CGPoint) -> Bool { act("markless_pointer_click", point) }
 
-	/// Presses the left button at `point`, holds it as a person's click does, then releases it.
+	private static var released: ContinuousClock.Instant?
+
+	/// Presses the left button at `point`, holds it as a person's click does, then releases it. A press waits out the Mac's
+	/// double-click interval from the last release, since UIKit counts a quicker one as a second click, and a second click on a
+	/// field that holds text and has no focus selects in it instead of focusing it.
 	static func press(at point: CGPoint) async -> Bool {
 		typealias Press = @convention(c) (Double, Double, Bool) -> Bool
-		guard let library, let symbol = dlsym(library, "markless_pointer_press") else { return false }
+		typealias Interval = @convention(c) () -> Double
+		guard let library, let symbol = dlsym(library, "markless_pointer_press"), let interval = dlsym(library, "markless_double_click_interval")
+		else { return false }
 		let press = unsafeBitCast(symbol, to: Press.self)
+		if let released { try? await Task.sleep(until: released + .seconds(unsafeBitCast(interval, to: Interval.self)()), clock: .continuous) }
 		guard press(point.x, point.y, true) else { return false }
 		try? await Task.sleep(for: .milliseconds(80))
+		defer { released = .now }
 		return press(point.x, point.y, false)
 	}
 }

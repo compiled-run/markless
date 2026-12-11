@@ -99,15 +99,56 @@ enum MacJourney {
 	}
 
 	private static func notFocused(_ name: String, in window: UIWindow) -> [String] {
-		let holder = elements(of: window).first { $0.view?.isFirstResponder == true }
+		let shown = elements(of: window)
+		let holder = shown.first { $0.view?.isFirstResponder == true }
 		let focus = holder.map { "\($0.texts.map(JSON.quote).joined(separator: "/")) has it" } ?? "no field has it"
-		return ["the text field \(JSON.quote(name)) did not take focus from a click; \(focus)"]
+		let touches = lastClick.touches.map { touch in
+			"\(NSCoder.string(for: touch.point)) on \(touch.view.map { described($0, among: shown) } ?? "no view")"
+		}
+		let reached = touches.isEmpty ? "UIKit saw no touch" : "UIKit saw it at \(touches.joined(separator: ", then "))"
+		return ["the text field \(JSON.quote(name)) did not take focus from a click at \(NSCoder.string(for: lastClick.at)); \(reached); \(focus)"]
 	}
 
+	/// A view's class, and the element it is or sits inside.
+	private static func described(_ view: UIView, among shown: [Shown]) -> String {
+		var inside: UIView? = view
+		while let candidate = inside, !shown.contains(where: { $0.view === candidate }) { inside = candidate.superview }
+		let element = inside.flatMap { candidate in shown.first { $0.view === candidate } }
+		return "\(type(of: view))" + (element.map { " in \($0.texts.map(JSON.quote).joined(separator: "/"))" } ?? "")
+	}
+
+	private static var lastClick = (at: CGPoint.zero, touches: [ClickWitness.Touch]())
+
 	private static func click(_ element: Shown) async -> [String] {
-		await RealPointer.press(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
-			? []
-			: ["the pointer library did not load or found no window"]
+		let at = CGPoint(x: element.frame.midX, y: element.frame.midY)
+		let witness = ClickWitness(on: element.view?.window)
+		defer { lastClick = (at, witness.stop()) }
+		return await RealPointer.press(at: at) ? [] : ["the pointer library did not load or found no window"]
+	}
+
+	/// Records where UIKit delivers each touch that begins in a window, and its view, without taking part in handling it.
+	private final class ClickWitness: NSObject, UIGestureRecognizerDelegate {
+		struct Touch { let point: CGPoint; let view: UIView? }
+		private var touches: [Touch] = []
+		private let recognizer = UIGestureRecognizer()
+
+		init(on window: UIWindow?) {
+			super.init()
+			recognizer.delegate = self
+			recognizer.cancelsTouchesInView = false
+			recognizer.delaysTouchesEnded = false
+			window?.addGestureRecognizer(recognizer)
+		}
+
+		func stop() -> [Touch] {
+			recognizer.view?.removeGestureRecognizer(recognizer)
+			return touches
+		}
+
+		func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+			touches.append(Touch(point: touch.location(in: recognizer.view), view: touch.view))
+			return false
+		}
 	}
 
 	/// The text field with this accessible name, clicked as a person does, once it has taken focus.
