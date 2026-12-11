@@ -17,6 +17,7 @@ import {
 } from './link-driver.ts';
 import { hasExecutionLogModuleHook, requalifyExecutionLogModuleHook } from './execution-log.ts';
 import { ModuleMetadataRegistry } from './module-metadata-registry.ts';
+import { RunningSourceCompiles } from './source-compiles.ts';
 import { symbolExecutionLogId } from './module-id.ts';
 import type {
 	MarklessEnvironment,
@@ -105,6 +106,7 @@ export function createPluginState() {
 	const regeneratingVirtualModules = new Map<string, Promise<void>>();
 	// An edit clears the child's capture metadata, and Vite can answer its re-request from cache.
 	const recoveringChildMetadata = new Set<string>();
+	const runningCompiles = new RunningSourceCompiles();
 	const delegateModules = createDelegateModuleCache();
 	// Not cleared by reset: the client and server builds compile one source twice and it warns once.
 	const compilerWarnings = createCompilerWarningLog();
@@ -135,6 +137,7 @@ export function createPluginState() {
 		executionLogEmittedIds,
 		regeneratingVirtualModules,
 		recoveringChildMetadata,
+		runningCompiles,
 		// Clears exactly what buildStart cleared inline; prerenderWakeCapabilities and the
 		// two in-flight re-entry guards were never part of that reset and stay untouched.
 		reset() {

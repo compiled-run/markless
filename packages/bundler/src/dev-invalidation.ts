@@ -13,6 +13,40 @@ import { transformTsrxModuleWithPrerenderWakeClosure } from './transform.ts';
 import type { MarklessEnvironment, TransformTsrxModuleResult } from './types.ts';
 import { isRenderDataSourceRequest, pathname, resolveVirtualId } from './virtual-ids.ts';
 
+// A compile still running on the replaced text would publish its claims beside the edit's, so the edit waits it out.
+export function invalidateSourceGeneratedModules(
+	ctx: MarklessHookContext,
+	parent: string,
+	currentEnvironment?: MarklessEnvironment,
+	nextSource?: string,
+) {
+	if (ctx.state.runningCompiles.has(pathname(parent))) {
+		return invalidateAfterRunningCompiles(ctx, parent, currentEnvironment, nextSource);
+	}
+	return invalidateGeneratedModulesNow(ctx, parent, currentEnvironment, nextSource);
+}
+
+async function invalidateAfterRunningCompiles(
+	ctx: MarklessHookContext,
+	parent: string,
+	currentEnvironment?: MarklessEnvironment,
+	nextSource?: string,
+) {
+	await ctx.state.runningCompiles.settled(pathname(parent));
+	return await invalidateGeneratedModulesNow(ctx, parent, currentEnvironment, nextSource);
+}
+
+function invalidateGeneratedModulesNow(
+	ctx: MarklessHookContext,
+	parent: string,
+	currentEnvironment?: MarklessEnvironment,
+	nextSource?: string,
+) {
+	if (nextSource === undefined)
+		return invalidateAllGeneratedModules(ctx, parent, currentEnvironment);
+	return invalidateEditedGeneratedModules(ctx, parent, currentEnvironment, nextSource);
+}
+
 export function invalidateAllGeneratedModules(
 	ctx: MarklessHookContext,
 	parent: string,
