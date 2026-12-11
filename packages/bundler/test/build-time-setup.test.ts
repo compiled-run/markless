@@ -126,6 +126,62 @@ export default function Grid() @{ const cells = grid(4); const seen = counted();
 	]);
 });
 
+// Each module calls a same-module function from a component, so the whole module has loaded before the call runs.
+function localCallIn(top: string, call: string) {
+	const { calls, refused } = setupCalls(
+		`${top}\nexport default function Page() @{ const shown = ${call}; <p>{shown}</p> }`,
+		'page.tsrx',
+	);
+	return [
+		...calls.map((found) => ('local' in found ? found.local.module : found.exportName)),
+		...refused.filter((found) => found.callee === call.slice(0, call.indexOf('('))).map((found) => found.reason),
+	];
+}
+
+test('a same-module function whose constants other code of its module changes before the call stays in the browser', () => {
+	expect([
+		localCallIn(`const table: number[] = [];\ntable.push(1, 2, 3);\nfunction total() { return table.length; }`, 'total()'),
+		localCallIn(`import { register } from './registry.ts';\nconst registry = new Map();\nregister(registry);\nfunction size() { return registry.size; }`, 'size()'),
+		localCallIn(`const config = { scale: 1 };\nconfig.scale = 4;\nfunction scaled() { return config.scale * 2; }`, 'scaled()'),
+		localCallIn(`class Shape {}\nShape.prototype.sides = 3;\nfunction sides() { return new Shape().sides; }`, 'sides()'),
+		localCallIn(`const items = [3, 1, 2];\nitems.sort();\nfunction first() { return items[0]; }`, 'first()'),
+		localCallIn(`const items = [3, 1, 2];\nconst sorted = items;\nexport function sortAll() { sorted.sort(); }\nfunction first() { return items[0]; }`, 'first()'),
+		localCallIn(`function total() { return 3; }\ntotal = () => 4;`, 'total()'),
+	]).toEqual([
+		['total uses `table`, which code the run leaves out changes before the call runs: it calls a method on it at 28'],
+		['size uses `registry`, which code the run leaves out changes before the call runs: it hands it to other code at 79'],
+		['scaled uses `config`, which code the run leaves out changes before the call runs: it writes through it at 29'],
+		['sides uses `Shape`, which code the run leaves out changes before the call runs: it writes through it at 15'],
+		['first uses `items`, which code the run leaves out changes before the call runs: it calls a method on it at 25'],
+		['first uses `items`, which code the run leaves out changes before the call runs: it hands it to other code at 40'],
+		['total uses `total`, which code the run leaves out changes before the call runs: it assigns it at 31'],
+	]);
+});
+
+test('a same-module function that reads imports or globals stays in the browser when its module runs code first that the run leaves out', () => {
+	expect([
+		localCallIn(`import './patch-math.ts';\nimport { factors } from './math.ts';\nfunction biggest() { return Math.max(...factors); }`, 'biggest()'),
+		localCallIn(`import { nextId } from './ids.ts';\nconst first = nextId();\nconst second = nextId();\nfunction label() { return second; }`, 'label()'),
+		localCallIn(`import { config, configure } from './config.ts';\nawait configure({ scale: 4 });\nfunction scaled() { return config.scale * 2; }`, 'scaled()'),
+		localCallIn(`globalThis.FACTOR = 3;\nfunction scaled() { return globalThis.FACTOR * 2; }`, 'scaled()'),
+	]).toEqual([
+		['biggest reads imports or globals, which code the run leaves out can change before the call runs: the module imports ./patch-math.ts for its effects'],
+		['label reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 49'],
+		['scaled reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 49'],
+		['scaled reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 0'],
+	]);
+});
+
+test('reads elsewhere in the module, and changes made after a top-level call, leave a same-module call a candidate', () => {
+	expect([
+		localCallIn(`const table = [1, 2, 3];\nconst count = new Intl.NumberFormat('en');\nfunction total() { return table.length; }\nexport function Count() @{ const size = table.length; <p>{size}{table[0]}{count.format(1)}</p> }`, 'total()'),
+		setupCalls(`const table: number[] = [];\nfunction total() { return table.length; }\nexport const shown = total();\ntable.push(1, 2, 3);\n`, 'page.ts').calls.map((found) => ('local' in found ? found.local.module : '')),
+	]).toEqual([
+		['const table = [1, 2, 3];\nfunction total() { return table.length; }\nexport { total as __marklessBuildCall };'],
+		['const table: number[] = [];\nfunction total() { return table.length; }\nexport { total as __marklessBuildCall };'],
+	]);
+});
+
 test('an async call over an app file is run, checked and stored as a file', async () => {
 	const decision = await decideSetupCall(context, importer, call('visitsByHour', 'min'), options);
 	expect(decision.chosen).toBe('file');

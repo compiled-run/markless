@@ -29,6 +29,15 @@ decided on its own: a large setup split into smaller calls gets each part stored
 - A same-module function goes to the runs the way handler code goes to its own module: the function and the imports
   and top-level constants (`const`, functions, classes) it names, transitively, and nothing else of its module. One
   that names a top-level `let` or `var` is refused: another statement can change it before the call runs.
+- A `const` holds a value other code can still change, and the run leaves that code out, so the call is also refused
+  when code that does not go with the function can run before the call and:
+  - assigns, writes through, calls a method on, or hands to other code (an argument, an alias that does) the function
+    or a constant or import it names; or
+  - when the function reads an import or a global: is a side-effect import, or is top-level code that calls an import
+    or a module function, waits, or writes an import or a global.
+
+  Code inside a function can run before the call. Top-level code runs in order, so top-level code after a top-level
+  call does not count. Importers of an exported constant are trusted not to change it, as for every imported call.
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 

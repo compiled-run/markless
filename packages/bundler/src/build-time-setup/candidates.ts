@@ -6,7 +6,7 @@ import {
 	type AnalyzedModule,
 } from '@markless/compiler';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
-import { localFunctionModule } from './local-function.ts';
+import { insideFunction, localFunctionModule } from './local-function.ts';
 
 type Ast = { readonly type: string; readonly start: number; readonly end: number } & Record<
 	string,
@@ -93,7 +93,11 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): SetupCall | s
 	if ((scan.calleesByText.get(scan.source.slice(node.start, node.end))?.size ?? 0) > 1)
 		return 'the same call text names another function elsewhere in this module';
 	if ('exportName' in callee) return { start: node.start, end: node.end, ...callee, args };
-	const moved = localFunctionModule(scan.module, scan.source, callee.local);
+	const moved = localFunctionModule(scan.module, scan.source, callee.local, {
+		start: node.start,
+		end: node.end,
+		atLoad: !insideFunction(scan.module, node),
+	});
 	if ('refusal' in moved) return moved.refusal;
 	return {
 		start: node.start,
@@ -105,7 +109,7 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): SetupCall | s
 
 type Callee =
 	| { readonly specifier: string; readonly exportName: string }
-	| { readonly local: { readonly name: string; readonly offset: number } };
+	| { readonly local: { readonly name: string; readonly offset: number; readonly binding: Binding } };
 
 function setupCallee(module: AnalyzedModule, call: Ast): Callee | null {
 	const callee = call.callee as Ast;
@@ -119,7 +123,7 @@ function setupCallee(module: AnalyzedModule, call: Ast): Callee | null {
 		return { specifier: record.specifier, exportName: record.name ?? 'default' };
 	}
 	const offset = topLevelFunctionOffset(module, binding);
-	return offset === null ? null : { local: { name: binding.name, offset } };
+	return offset === null ? null : { local: { name: binding.name, offset, binding } };
 }
 
 // A function declared at the top level, or a top-level `const` holding one; a component is not setup.
