@@ -51,13 +51,20 @@ A run that throws, exceeds its limits, or is refused by the process's permission
 
 
 The trusted build process, which already runs Vite, bundles the code the call reaches into one self-contained
-JavaScript file, resolving each import as the app's build does and filling in `import.meta.env` as the build does. The build runs the call from that file twice in a child process
-with no page and no GPU, each within 60 s and 4096 MB (`SETUP_RUN_LIMITS`). The child reads files but can write only
-its result, and cannot start processes or workers or load native add-ons. One module's calls share one bundle and
-one pair of processes. A call whose reach writes module state imports a fresh instance of the bundle, so no call sees
-module state another left; the others share one instance. A build runs at most four such processes at once. When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again
-in a process of its own, so a failing call declines only itself. `fetch` answers only with the app's own public files and logs each one read. The second run
-seeds `Math.random` differently and moves the clock by 2.5 hours. The call is declined unless:
+JavaScript file, resolving each import as the app's build does and filling in `import.meta.env` as the build does. The
+build runs the call from that file in a child process with no page and no GPU, within 60 s and 4096 MB
+(`SETUP_RUN_LIMITS`). The child reads files but can write only its results' folder, and cannot start processes or
+workers or load native add-ons. `fetch` answers only with the app's own public files and logs each one read.
+
+- One module's calls share one bundle and one process per run. A call whose reach writes module state imports a fresh
+  instance of the bundle, so no call sees module state another left; the others share one instance.
+- When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again in a
+  process of its own, so a failing call declines only itself.
+- A build runs at most four such processes at once.
+- A second run seeds `Math.random` differently and moves the clock by 2.5 hours. It is made only for a call whose first
+  run the cost model would store (see Cost): a call the first run already declines needs no check.
+
+The call is declined unless:
 
 - both runs finish within the limits;
 - the result is plain data by the value rule (`05-resumability-payload.md`, tiers 1 and 2). Live library objects are

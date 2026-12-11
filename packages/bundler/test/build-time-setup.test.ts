@@ -33,7 +33,11 @@ export async function visitsByHour(unit: string) {
 	return { unit, hours };
 }
 export const labels = (count: number) => Array.from({ length: count }, (_, index) => 'h' + index);
-export const stamped = () => ({ at: Date.now() });
+export const stamped = () => {
+	let spin = 0;
+	for (let index = 0; index < 3e7; index++) spin += index % 3;
+	return { at: Date.now(), spin };
+};
 export const later = (ms: number) => new Promise((done) => setTimeout(() => done({ ms }), ms));
 export const width = () => document.body.clientWidth;
 export function logged() { LOG.push('x'); return 1; }
@@ -208,10 +212,10 @@ test('a call to a same-module function is bundled into one file and checked like
 	expect(decision.chosen).toBe('file');
 }, 60_000);
 
-test("one module's calls run in one pair of processes, and a call that writes module state gets its own copy", async () => {
+test("one module's calls share one bundle, a call too cheap to store gets no second run, and a call that writes module state gets its own copy", async () => {
 	writeFileSync(
 		join(app, 'counter.ts'),
-		`let total = 0;\nexport function add(step: number) {\n\tfor (let index = 0; index < 1e6; index++) total += step / 1e6;\n\treturn { total: Math.round(total) };\n}\n`,
+		`let total = 0;\nexport function add(step: number) {\n\ttotal += step;\n\treturn { total };\n}\n`,
 	);
 	const file = join(app, 'counted.ts');
 	const { calls } = setupCalls(
@@ -226,15 +230,10 @@ test("one module's calls run in one pair of processes, and a call that writes mo
 		...options,
 		workDir: join(app, 'work-batch'),
 	});
-	expect(decided.map((decision) => decision.reasons.slice(1, 3).map((reason) => reason.text))).toEqual([
-		[
-			'finished in the build host, and its result is plain data',
-			'a second run, clock moved and randomness reseeded, gave byte-identical output',
-		],
-		[
-			'finished in the build host, and its result is plain data',
-			'a second run, clock moved and randomness reseeded, gave byte-identical output',
-		],
+	// Too cheap to store, so the first run settles both and no second run is made.
+	expect(decided.map((decision) => decision.reasons.map((reason) => reason.text.split(':')[0]))).toEqual([
+		[expect.stringMatching(/^reaches/), 'finished in the build host, and its result is plain data', 'declined'],
+		[expect.stringMatching(/^reaches/), 'finished in the build host, and its result is plain data', 'declined'],
 	]);
 	expect(
 		readdirSync(join(app, 'work-batch')).filter((name) => name.endsWith('.run.mjs')),

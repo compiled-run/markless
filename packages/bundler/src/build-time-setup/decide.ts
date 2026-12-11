@@ -47,7 +47,11 @@ export async function decideSetupCalls(
 		),
 	);
 	const runnable = plans.filter(isPlanned);
-	const runs = await safely(labels[0]!, () => callRuns(context, importer, runnable, options));
+	const runs = await safely(labels[0]!, () =>
+		callRuns(context, importer, runnable, options, (plan, first) =>
+			worthSecondRun(plan, first, options),
+		),
+	);
 	return plans.map((plan, index): SetupDecision => {
 		if (isDecision(plan)) return plan;
 		if (!isPlanned(plan)) return { call: labels[index]!, chosen: false, reasons: [...plan] };
@@ -101,18 +105,29 @@ function decidedSafely(plan: PlannedCall, runs: CallRuns, options: SetupDecideOp
 	}
 }
 
-// The runs' checks, then the key and the cost model.
-function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDecideOptions): SetupDecision {
-	const declined = (
-		reasons: SetupReason[],
-		extra: Partial<SetupDecision> = {},
-	): SetupDecision => ({ call: plan.label, chosen: false, reasons, ...extra });
-	const resultFiles = runResultFiles(options.workDir, plan.codeKey);
-	const checked = checkRuns(runs, resultFiles);
-	if (checked.refusal) return declined([...plan.reasons, checked.refusal]);
-	const first = runs[0] as Extract<SetupRunOutput, { ok: true }>;
-	const reasons = [...plan.reasons, ...checked.passed];
-	const stored = readFileSync(resultFiles[0]);
+type Run = Extract<SetupRunOutput, { ok: true }>;
+
+/** What storing a call's first-run result would cost the visitor, or why it can't be stored at all. */
+type Priced = {
+	readonly stored: Uint8Array;
+	readonly key: string;
+	readonly inputs: NonNullable<SetupDecision['inputs']>;
+	readonly carried: 'file' | 'inline';
+	readonly refusal?: SetupReason;
+	readonly cost?: SetupCostDecision;
+};
+
+/** The first run's refusal: it failed, or it fetched something that is not one of the app's files. */
+function firstRunRefusal(first: SetupRunOutput): SetupReason | null {
+	if (!first.ok) return { basis: 'checked', text: `the run failed: ${first.reason}` };
+	const missing = first.reads.find((read) => read.file === null);
+	if (missing)
+		return { basis: 'checked', text: `fetches ${missing.path}, which is not one of the app's files` };
+	return null;
+}
+
+function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Priced {
+	const stored = readFileSync(runResultFiles(options.workDir, plan.codeKey)[0]);
 	const files = first.reads.map((read) => read.file!);
 	const key = sha256(
 		JSON.stringify([plan.codeKey, files.map((path) => sha256(readFileSync(path)))]),
@@ -123,33 +138,68 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 	};
 	const carried = first.isPromise ? 'file' : 'inline';
 	if (carried === 'inline' && stored.length > INLINE_SETUP_MAX_BYTES)
-		return declined(
-			[
-				...reasons,
-				{
-					basis: 'checked',
-					text: `a sync call's result of ${stored.length} bytes is over the ${INLINE_SETUP_MAX_BYTES}-byte inline limit`,
-				},
-			],
-			{ key, inputs },
-		);
+		return {
+			stored,
+			key,
+			inputs,
+			carried,
+			refusal: {
+				basis: 'checked',
+				text: `a sync call's result of ${stored.length} bytes is over the ${INLINE_SETUP_MAX_BYTES}-byte inline limit`,
+			},
+		};
 	const cost = storingSetupPays({
 		resultGzipBytes: gzipSync(stored).length,
-		inputGzipBytes: files.reduce(
-			(total, path) => total + gzipSync(readFileSync(path)).length,
-			0,
-		),
+		inputGzipBytes: files.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
 		inputFiles: files.length,
 		computeMs: first.computeMs,
 		decodeMs: first.decodeMs,
 		carried,
 	});
-	reasons.push({ basis: 'checked', text: costText(cost, stored.length) });
-	if (!cost.store) return declined(reasons, { key, cost, inputs });
+	return { stored, key, inputs, carried, cost };
+}
+
+/** A second run only checks a result the first run says is worth storing. */
+export function worthSecondRun(plan: PlannedCall, first: SetupRunOutput, options: SetupDecideOptions): boolean {
+	if (firstRunRefusal(first)) return false;
+	const price = priced(plan, first as Run, options);
+	return !price.refusal && price.cost!.store;
+}
+
+// The first run's checks and the cost model, then the second run's check.
+function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDecideOptions): SetupDecision {
+	const declined = (
+		reasons: readonly SetupReason[],
+		extra: Partial<SetupDecision> = {},
+	): SetupDecision => ({ call: plan.label, chosen: false, reasons: [...plan.reasons, ...reasons], ...extra });
+	const [first, second] = runs as [SetupRunOutput, SetupRunOutput | undefined];
+	const refusal = firstRunRefusal(first);
+	if (refusal) return declined([refusal]);
+	const price = priced(plan, first as Run, options);
+	const finished: SetupReason = {
+		basis: 'checked',
+		text: 'finished in the build host, and its result is plain data',
+	};
+	const { key, inputs, cost, stored } = price;
+	if (price.refusal) return declined([finished, price.refusal], { key, inputs });
+	const costReason: SetupReason = { basis: 'checked', text: costText(cost!, stored.length) };
+	if (!cost!.store || !second) return declined([finished, costReason], { key, cost, inputs });
+	if (!second.ok)
+		return declined([finished, { basis: 'checked', text: `the second run failed: ${second.reason}` }]);
+	if ((first as Run).sha !== second.sha)
+		return declined([finished, { basis: 'checked', text: differenceText(plan, options) }]);
 	return {
 		call: plan.label,
-		chosen: carried,
-		reasons,
+		chosen: price.carried,
+		reasons: [
+			...plan.reasons,
+			finished,
+			{
+				basis: 'checked',
+				text: 'a second run, clock moved and randomness reseeded, gave byte-identical output',
+			},
+			costReason,
+		],
 		key,
 		cost,
 		stored,
@@ -158,47 +208,9 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 	};
 }
 
-function checkRuns(
-	runs: readonly SetupRunOutput[],
-	resultFiles: [string, string],
-): { refusal?: SetupReason; passed: SetupReason[] } {
-	const [first, second] = runs as [SetupRunOutput, SetupRunOutput];
-	if (!first.ok)
-		return {
-			refusal: { basis: 'checked', text: `the run failed: ${first.reason}` },
-			passed: [],
-		};
-	if (!second.ok)
-		return {
-			refusal: { basis: 'checked', text: `the second run failed: ${second.reason}` },
-			passed: [],
-		};
-	const missing = first.reads.filter((read) => read.file === null);
-	if (missing.length > 0)
-		return {
-			refusal: {
-				basis: 'checked',
-				text: `fetches ${missing[0]!.path}, which is not one of the app's files`,
-			},
-			passed: [],
-		};
-	if (first.sha !== second.sha)
-		return {
-			refusal: {
-				basis: 'checked',
-				text: describeDifference(readFileSync(resultFiles[0]), readFileSync(resultFiles[1])),
-			},
-			passed: [],
-		};
-	return {
-		passed: [
-			{ basis: 'checked', text: 'finished in the build host, and its result is plain data' },
-			{
-				basis: 'checked',
-				text: 'a second run, clock moved and randomness reseeded, gave byte-identical output',
-			},
-		],
-	};
+function differenceText(plan: PlannedCall, options: SetupDecideOptions): string {
+	const [a, b] = runResultFiles(options.workDir, plan.codeKey);
+	return describeDifference(readFileSync(a), readFileSync(b));
 }
 
 // Bytes and the outcome only: measured times vary between builds, and the report is a build output.

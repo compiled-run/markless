@@ -12,8 +12,11 @@ export type CallRunsOptions = {
 	readonly env?: Readonly<Record<string, unknown>>;
 };
 
-/** Both runs of a call, and whether an earlier build made them. */
+/** A call's runs, one or both, and whether an earlier build made them. */
 export type CallRuns = { readonly runs: readonly SetupRunOutput[]; readonly reused: boolean };
+
+/** Whether a call's first run earns it a second: a call the first run already declines needs no check. */
+export type WorthSecondRun = (plan: PlannedCall, first: SetupRunOutput) => boolean;
 
 /** The two runs' results of a call, as files in the work folder. */
 export const runResultFiles = (workDir: string, codeKey: string): [string, string] => [
@@ -23,13 +26,14 @@ export const runResultFiles = (workDir: string, codeKey: string): [string, strin
 
 /**
  * The runs of each planned call, by its key: an earlier build's when nothing they depend on changed, otherwise new
- * ones. One module's new calls share a bundle and a pair of processes; each call still gets fresh module state.
+ * ones. One module's new calls share a bundle and a process per run.
  */
 export async function callRuns(
 	context: LinkResolveContext,
 	importer: string,
 	planned: readonly PlannedCall[],
 	options: CallRunsOptions,
+	worthSecondRun: WorthSecondRun,
 ): Promise<Map<string, CallRuns>> {
 	mkdirSync(options.workDir, { recursive: true });
 	const byKey = new Map<string, CallRuns>();
@@ -40,11 +44,10 @@ export async function callRuns(
 		else fresh.set(plan.codeKey, plan);
 	}
 	if (fresh.size === 0) return byKey;
-	const runs = await runTogether(context, importer, [...fresh.values()], options);
-	for (const [index, plan] of [...fresh.values()].entries()) {
-		const both = [runs[0][index]!, runs[1][index]!];
-		rememberRuns(options.workDir, plan.codeKey, both);
-		byKey.set(plan.codeKey, { runs: both, reused: false });
+	const runs = await runInTwoSteps(context, importer, [...fresh.values()], options, worthSecondRun);
+	for (const [codeKey, outputs] of runs) {
+		rememberRuns(options.workDir, codeKey, outputs);
+		byKey.set(codeKey, { runs: outputs, reused: false });
 	}
 	return byKey;
 }
@@ -52,12 +55,13 @@ export async function callRuns(
 const CALL_EXPORT = '__marklessCall';
 
 // The second run moves the clock by 2.5 hours and seeds randomness differently: a result that depends on either changes.
-async function runTogether(
+async function runInTwoSteps(
 	context: LinkResolveContext,
 	importer: string,
 	plans: readonly PlannedCall[],
 	options: CallRunsOptions,
-): Promise<[SetupRunOutput[], SetupRunOutput[]]> {
+	worthSecondRun: WorthSecondRun,
+): Promise<Map<string, SetupRunOutput[]>> {
 	const batch = sha256(plans.map((plan) => plan.codeKey).join('\n')).slice(0, 16);
 	const file = join(options.workDir, `${batch}.run.mjs`);
 	try {
@@ -72,38 +76,52 @@ async function runTogether(
 			reason: `its code could not be bundled for the run: ${String(error)}`,
 			reads: [],
 		};
-		const all = plans.map(() => failed);
-		return [all, all];
+		return new Map(plans.map((plan) => [plan.codeKey, [failed]]));
 	}
-	const calls = plans.map((plan, index) => ({
-		exportName: `${CALL_EXPORT}${index}`,
-		args: plan.call.args,
-		resultFile: `${plan.codeKey}.bin`,
-		writesModuleState: plan.reach.moduleWrites.length > 0,
-	}));
-	const run = async (seed: number, clockOffsetMs: number, side: 'a' | 'b') => {
-		const outDir = join(options.workDir, `${batch}.${side}`);
-		mkdirSync(outDir, { recursive: true });
-		try {
-			const outputs = await runSetupCalls({
-				file,
-				calls,
-				publicDir: options.publicDir,
-				seed,
-				clockOffsetMs,
-				outDir,
-			});
-			for (const [index, output] of outputs.entries()) {
-				if (!output.ok) continue;
-				const codeKey = plans[index]!.codeKey;
-				renameSync(join(outDir, `${codeKey}.bin`), join(options.workDir, `${codeKey}.${side}.bin`));
-			}
-			return outputs;
-		} finally {
-			rmSync(outDir, { recursive: true, force: true });
+	const run = { file, batch, options };
+	const indexed = plans.map((plan, index) => ({ plan, index }));
+	const first = await runSide(run, indexed, 1, 0, 'a');
+	const second = indexed.filter(({ plan }, at) => worthSecondRun(plan, first[at]!));
+	const secondOutputs = second.length > 0 ? await runSide(run, second, 2, 9_000_000, 'b') : [];
+	const outputs = new Map(plans.map((plan, at) => [plan.codeKey, [first[at]!]]));
+	second.forEach(({ plan }, at) => outputs.get(plan.codeKey)!.push(secondOutputs[at]!));
+	return outputs;
+}
+
+type RunFile = { readonly file: string; readonly batch: string; readonly options: CallRunsOptions };
+
+async function runSide(
+	{ file, batch, options }: RunFile,
+	calls: readonly { readonly plan: PlannedCall; readonly index: number }[],
+	seed: number,
+	clockOffsetMs: number,
+	side: 'a' | 'b',
+): Promise<SetupRunOutput[]> {
+	const outDir = join(options.workDir, `${batch}.${side}`);
+	mkdirSync(outDir, { recursive: true });
+	try {
+		const outputs = await runSetupCalls({
+			file,
+			calls: calls.map(({ plan, index }) => ({
+				exportName: `${CALL_EXPORT}${index}`,
+				args: plan.call.args,
+				resultFile: `${plan.codeKey}.bin`,
+				writesModuleState: plan.reach.moduleWrites.length > 0,
+			})),
+			publicDir: options.publicDir,
+			seed,
+			clockOffsetMs,
+			outDir,
+		});
+		for (const [at, output] of outputs.entries()) {
+			if (!output.ok) continue;
+			const codeKey = calls[at]!.plan.codeKey;
+			renameSync(join(outDir, `${codeKey}.bin`), join(options.workDir, `${codeKey}.${side}.bin`));
 		}
-	};
-	return Promise.all([run(1, 0, 'a'), run(2, 9_000_000, 'b')]);
+		return outputs;
+	} finally {
+		rmSync(outDir, { recursive: true, force: true });
+	}
 }
 
 // One module the runs import: each call's function, under a name of its own.
@@ -125,10 +143,10 @@ function runEntry(
 	};
 }
 
-type RunRecord = { readonly runs: SetupRunOutput[]; readonly fileHashes: [string, string][] };
+type RunRecord = { readonly runs: readonly SetupRunOutput[]; readonly fileHashes: [string, string][] };
 
 // The key: every module the call's import graph evaluates (in `codeKey`), then the bytes of every file the run read.
-function cachedRuns(workDir: string, codeKey: string): SetupRunOutput[] | null {
+function cachedRuns(workDir: string, codeKey: string): readonly SetupRunOutput[] | null {
 	const recordFile = join(workDir, `${codeKey}.json`);
 	if (!existsSync(recordFile)) return null;
 	const record = JSON.parse(readFileSync(recordFile, 'utf8')) as RunRecord;
@@ -138,7 +156,7 @@ function cachedRuns(workDir: string, codeKey: string): SetupRunOutput[] | null {
 	return record.runs;
 }
 
-function rememberRuns(workDir: string, codeKey: string, runs: SetupRunOutput[]) {
+function rememberRuns(workDir: string, codeKey: string, runs: readonly SetupRunOutput[]) {
 	const [first] = runs;
 	if (!first?.ok) return;
 	const fileHashes = first.reads.flatMap((read): [string, string][] =>
