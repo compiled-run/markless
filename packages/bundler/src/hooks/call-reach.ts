@@ -57,15 +57,16 @@ export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
 
 /**
  * The call reach of one export, read through the build's own resolver, dependency packages included. Runs only when
- * a caller asks: no module is read for it otherwise.
+ * a caller asks: no module is read for it otherwise. A module named in `virtualSources` is read from there, not disk.
  */
 export async function callReachOf(
 	context: LinkResolveContext,
 	moduleId: string,
 	exportName: string,
+	virtualSources: ReadonlyMap<string, string> = new Map(),
 ): Promise<CallReachResult> {
 	const entry = pathname(moduleId);
-	const { factsByModule, fileByImport } = await collectFacts(context, entry);
+	const { factsByModule, fileByImport } = await collectFacts(context, entry, virtualSources);
 	return linkCallReach(
 		{
 			moduleReach: (module) => factsByModule.get(module),
@@ -76,7 +77,11 @@ export async function callReachOf(
 	);
 }
 
-async function collectFacts(context: LinkResolveContext, entry: string) {
+async function collectFacts(
+	context: LinkResolveContext,
+	entry: string,
+	virtualSources: ReadonlyMap<string, string>,
+) {
 	const factsByModule = new Map<string, ModuleCallReach | undefined>();
 	const fileByImport = new Map<string, Map<string, string | null>>();
 	let wave = [entry];
@@ -85,7 +90,11 @@ async function collectFacts(context: LinkResolveContext, entry: string) {
 		const resolutions: Promise<void>[] = [];
 		for (const module of wave) {
 			if (factsByModule.has(module)) continue;
-			const facts = moduleCallReachOf(module);
+			const virtual = virtualSources.get(module);
+			const facts =
+				virtual === undefined
+					? moduleCallReachOf(module)
+					: analyzeModuleCallReach({ filename: module, source: virtual });
 			factsByModule.set(module, facts);
 			const files = new Map<string, string | null>();
 			fileByImport.set(module, files);

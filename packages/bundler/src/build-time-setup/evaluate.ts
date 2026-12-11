@@ -1,18 +1,29 @@
 import { spawn } from 'node:child_process';
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Each run's limits: a call that runs longer or needs more memory is declined. */
 export const SETUP_RUN_LIMITS = { milliseconds: 60_000, megabytes: 4096 } as const;
 
-export type SetupRunInput = {
-	readonly file: string;
+type Limits = { readonly milliseconds: number; readonly megabytes: number };
+
+/** One call a run makes, and the name of the file in the run's folder its result goes to. */
+export type SetupRunCall = {
 	readonly exportName: string;
 	readonly args: readonly unknown[];
+	readonly resultFile: string;
+};
+
+export type SetupRunInput = {
+	readonly file: string;
+	readonly calls: readonly SetupRunCall[];
 	readonly publicDir: string;
 	readonly seed: number;
 	readonly clockOffsetMs: number;
-	readonly outFile: string;
-	readonly limits?: { readonly milliseconds: number; readonly megabytes: number };
+	/** The one folder the process may write to: each call's result goes there. */
+	readonly outDir: string;
+	readonly limits?: Limits;
 };
 
 export type SetupFileRead = {
@@ -41,21 +52,69 @@ const CHILD = fileURLToPath(
 	),
 );
 
-/** Runs one call in a child process with no page and no GPU, where fetch answers only with the app's own files. */
-export async function runSetupCall(input: SetupRunInput): Promise<SetupRunOutput> {
+/**
+ * Runs each call in one child process with no page and no GPU, where fetch answers only with the app's own files.
+ * Each call gets a fresh instance of the file's modules. When the process itself fails (a crash, a timeout, running
+ * out of memory), each call runs again in a process of its own, so a failing call declines only itself.
+ */
+export async function runSetupCalls(input: SetupRunInput): Promise<SetupRunOutput[]> {
 	const limits = input.limits ?? SETUP_RUN_LIMITS;
+	const together = await runInChild(input, limits);
+	if (together) return together;
+	if (input.calls.length === 1) return [stoppedRun(limits)];
+	const alone: SetupRunOutput[] = [];
+	for (const call of input.calls) {
+		const [output] = (await runInChild({ ...input, calls: [call] }, limits)) ?? [stoppedRun(limits)];
+		alone.push(output!);
+	}
+	return alone;
+}
+
+/** One call in a process of its own, its result written to `outFile`. */
+export async function runSetupCall(
+	input: Omit<SetupRunInput, 'calls' | 'outDir'> & {
+		readonly exportName: string;
+		readonly args: readonly unknown[];
+		readonly outFile: string;
+	},
+): Promise<SetupRunOutput> {
+	const outDir = `${input.outFile}.run`;
+	mkdirSync(outDir, { recursive: true });
+	try {
+		const [output] = await runSetupCalls({
+			...input,
+			calls: [{ exportName: input.exportName, args: input.args, resultFile: 'result.bin' }],
+			outDir,
+		});
+		if (output!.ok) renameSync(join(outDir, 'result.bin'), input.outFile);
+		return output!;
+	} finally {
+		rmSync(outDir, { recursive: true, force: true });
+	}
+}
+
+function stoppedRun(limits: Limits): SetupRunOutput {
+	return {
+		ok: false,
+		reason: `the run stopped within ${limits.milliseconds} ms and ${limits.megabytes} MB`,
+		reads: [],
+	};
+}
+
+// Null when the process did not finish with a report of every call.
+async function runInChild(input: SetupRunInput, limits: Limits): Promise<SetupRunOutput[] | null> {
 	const child = spawn(
 		process.execPath,
 		[
 			'--experimental-transform-types',
 			'--no-warnings',
-			// No writes but the result, no child processes, workers or native addons (Node 22.13+; Node 20 spells it --experimental-permission).
+			// No writes but the results, no child processes, workers or native addons (Node 22.13+; Node 20 spells it --experimental-permission).
 			'--permission',
 			'--allow-fs-read=*',
-			`--allow-fs-write=${input.outFile}`,
+			`--allow-fs-write=${input.outDir}`,
 			`--max-old-space-size=${limits.megabytes}`,
 			CHILD,
-			JSON.stringify(input),
+			JSON.stringify({ ...input, limits }),
 		],
 		{ stdio: ['ignore', 'pipe', 'pipe'] },
 	);
@@ -64,15 +123,11 @@ export async function runSetupCall(input: SetupRunInput): Promise<SetupRunOutput
 	const timer = setTimeout(() => child.kill('SIGKILL'), limits.milliseconds);
 	const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
 	clearTimeout(timer);
-	if (code !== 0)
-		return {
-			ok: false,
-			reason: `the run stopped (exit ${code}) within ${limits.milliseconds} ms and ${limits.megabytes} MB`,
-			reads: [],
-		};
+	if (code !== 0) return null;
 	try {
-		return JSON.parse(stdout) as SetupRunOutput;
+		const outputs = JSON.parse(stdout) as SetupRunOutput[];
+		return outputs.length === input.calls.length ? outputs : null;
 	} catch {
-		return { ok: false, reason: 'the run printed no result', reads: [] };
+		return null;
 	}
 }

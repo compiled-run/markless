@@ -235,6 +235,18 @@ that does not resolve and a missing export are reported as unfollowable: an
 answer that holds one is incomplete, and a consumer must treat it so rather than
 guess. The fact names no library; any code can meet or miss each test.
 
+### Stored build results
+
+A browser compile can carry the calls the build ran ahead of time
+(`16-setup-at-build-time.md`): each by the offset it starts at, with the module
+whose default export reads its stored result. The semantic graph records each
+call with its text and a reader name, and adds the reader as a default import.
+Every emitter that writes a component's code into a module (a handler and its
+write values, an `attach` behavior, a computed derive, the browser's reader of
+the component body) writes a call of the reader where the authored call was,
+and imports the reader only into a module the call lands in. A compile with no
+such calls emits exactly what it did before.
+
 ### Extraction is the compilation model
 
 Qwik requires `$` because it operates on arbitrary TS where extraction must be

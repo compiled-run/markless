@@ -60,7 +60,7 @@ export function compileCacheKey(input: CompileTsrxModuleInput): string | null {
 			input.importedModuleConstants,
 		)}${sortedRecordJson(input.importedFunctionWrites)}${sortedRecordJson(
 			input.artifactChildMaterializations,
-		)}`;
+		)}${input.buildResults ? sortedRecordJson(input.buildResults) : ''}`;
 	} catch {
 		return null;
 	}

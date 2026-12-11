@@ -1,7 +1,7 @@
 # Setup at Build Time
 
-Some code an app runs in the browser could have run during the build: a call to an imported function whose
-arguments are all written in the source, which reads nothing of the page and fetches only the app's own files. When the
+Some code an app runs in the browser could have run during the build: a call to a function whose arguments are all
+written in the source, which reads nothing of the page and fetches only the app's own files. When the
 build can show that, it runs the call itself, keeps the result, and the browser receives that result at the moment the
 call would have run, with the same value and types, instead of running the code. The author writes nothing, and there
 is no setting: when the build cannot show a call is safe, or anything goes wrong while it checks, the call stays in the
@@ -13,9 +13,22 @@ build time showed it, for this build's inputs). A checked reason is never report
 
 ### Candidates (proven)
 
-A candidate is a call, in an app script module (under the app root, not a dependency), to an imported function, whose
-arguments are all build-time constants. Each candidate is decided on its own: a large setup split into smaller calls
-gets each part stored or declined by its own cost.
+A candidate is a call, in an app module (under the app root, not a dependency), to an imported function or to a
+function declared at the top level of the same module, whose arguments are all build-time constants: literals, and
+top-level `const` values of the same module that hold plain data no statement writes through. Each candidate is
+decided on its own: a large setup split into smaller calls gets each part stored or declined by its own cost.
+
+- The framework's own calls (`state`, `computed`, ...) are compiled, never candidates.
+- In a `.tsrx` module a call is a candidate where the compiler places what component code becomes: a component's body,
+  its handlers, its `attach` behaviors and its `computed` derives. A call outside every component is refused: the
+  browser runs the module code it copies as written.
+- A call whose argument is state or a prop is refused, and the reason names the argument and which it is; any other
+  argument the build does not know is named too.
+- Emitted code finds a call by its text, so a call whose text names a different function elsewhere in the module is
+  refused.
+- A same-module function goes to the runs the way handler code goes to its own module: the function and the imports
+  and top-level constants (`const`, functions, classes) it names, transitively, and nothing else of its module. One
+  that names a top-level `let` or `var` is refused: another statement can change it before the call runs.
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
@@ -25,6 +38,8 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 - no read that runs only where a page global exists (`typeof document !== 'undefined' ? ... : ...`): the page could
   compute something different from the build;
 - no write to a value its module exports. A write to a module value that is not exported is allowed.
+- no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
+  already refuses a component module's helpers called from a component, and its values imported into a script.)
 
 Clock and randomness reads, and fetches, are left to the runs.
 
@@ -33,8 +48,13 @@ Clock and randomness reads, and fetches, are left to the runs.
 A run that throws, exceeds its limits, or is refused by the process's permissions declines its call; nothing that goes wrong while deciding fails the build.
 
 
-The build runs the call twice in a child process with no page and no GPU, each within 60 s and 4096 MB
-(`SETUP_RUN_LIMITS`). `fetch` answers only with the app's own public files and logs each one read. The second run
+The trusted build process, which already runs Vite, bundles the code the call reaches into one self-contained
+JavaScript file, resolving each import as the app's build does and filling in `import.meta.env` as the build does. The build runs the call from that file twice in a child process
+with no page and no GPU, each within 60 s and 4096 MB (`SETUP_RUN_LIMITS`). The child reads files but can write only
+its result, and cannot start processes or workers or load native add-ons. One module's calls share one bundle and
+one pair of processes, and each call imports a fresh instance of the bundle, so no call sees module state another
+left. When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again
+in a process of its own, so a failing call declines only itself. `fetch` answers only with the app's own public files and logs each one read. The second run
 seeds `Math.random` differently and moves the clock by 2.5 hours. The call is declined unless:
 
 - both runs finish within the limits;
@@ -65,8 +85,21 @@ hand-written list of sources.
 
 ### On the page
 
-The chosen call is replaced by a read of its stored result, and only modules with a chosen call import the small
-reader. An app with no chosen call builds byte for byte as it would without this feature.
+The chosen call is replaced by a read of its stored result in every browser module the call's code lands in, and only
+those modules import the reader of that result. An app with no chosen call builds byte for byte as it would without
+this feature.
+
+- A sync call's result travels inside its reader; each read decodes a fresh copy, as each call returned a fresh value.
+- An async call's result is a file its reader imports, so the file is fetched with the code that imports it
+  (`15-static-assets.md`): with the page's startup code for a call in it, with a handler's code, at intent or idle,
+  for a call in that handler. A read checks the bytes against their hash.
+- In a `.tsrx` page the compiler writes the read into each module the call lands in: a handler's or behavior's own
+  module, a computed's derive, and the browser's reader of the component body, which renders an arm in the browser.
+- The server render runs a component body's call as written, in Node, the engine the build ran it in twice. The page's
+  first HTML and what the browser reads later are the same value: the build checked that the result depends on no
+  clock and no randomness, and its answer is the definition (see Engines).
+- The dev server stores nothing and runs every call as written, so an edit is never answered with a result from before
+  it. Storing would put two confined runs and a bundle in front of every edit.
 
 ### Report
 
@@ -81,7 +114,9 @@ record the largest difference against the build.
 
 ### Not covered yet
 
-- Calls inside `.tsrx` modules, and calls to functions declared in the same module.
+- Calls at the top level of a `.tsrx` module, outside every component.
+- Arguments read from another module's constants.
+- `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
 - The browser comparison command and its CI lane.
 - Results travel in a side file of their own until the value format carries binary buffers; then they use it.
 - A non-exported module value handed out of its module and changed there is not tracked.

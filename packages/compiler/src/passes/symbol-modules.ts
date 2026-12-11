@@ -28,6 +28,7 @@ import type {
 	SemanticMarkupSlot,
 	SemanticGraphDependency,
 	SemanticModuleImport,
+	BuildResultCall,
 	SymbolModulesArtifact,
 	SymbolModulesDiagnostic,
 	SymbolModulesInput,
@@ -73,6 +74,11 @@ import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
+import {
+	buildResultImports,
+	buildResultReadNode,
+	replaceBuildResultCalls,
+} from './semantic-graph/build-results.ts';
 import {
 	arrayNode,
 	arrowFunctionNode,
@@ -2590,6 +2596,7 @@ function emitSymbolModule(
 					omitAuthoredSource,
 					moduleDeclarations,
 					moduleImports,
+					semanticGraph?.buildResultCalls,
 				),
 			},
 		];
@@ -3016,6 +3023,8 @@ export type BehaviorEmissionInput = {
 	 * emits exactly the imports it did before.
 	 */
 	readonly moduleImports?: readonly SemanticModuleImport[];
+	/** The calls the build ran ahead of time; omitted means none. */
+	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
 /**
@@ -3158,6 +3167,7 @@ function behaviorProjection(
 	functionSource: string,
 	filename: string,
 	declarations: readonly string[] = [],
+	buildResultCalls?: ReadonlyArray<BuildResultCall>,
 ): BehaviorProjection {
 	const projection = declarationCarryProjection(
 		declarations,
@@ -3171,6 +3181,7 @@ function behaviorProjection(
 		);
 	}
 
+	replaceBuildResultCalls(projection.expression, projection.source, buildResultCalls);
 	return {
 		source: projection.source,
 		declarationStatements: projection.declarationStatements,
@@ -3194,7 +3205,12 @@ function behaviorModuleScopeCarry(input: BehaviorEmissionInput): {
 	readonly declarationStatements: ReadonlyArray<EmissionNode>;
 	readonly declarationReferences: ReadonlySet<string>;
 } {
-	const projection = behaviorProjection(input.symbol.functionSource, input.sourceFileName);
+	const projection = behaviorProjection(
+		input.symbol.functionSource,
+		input.sourceFileName,
+		[],
+		input.buildResultCalls,
+	);
 	const empty = {
 		projection,
 		declarationStatements: [] as ReadonlyArray<EmissionNode>,
@@ -3219,7 +3235,12 @@ function behaviorModuleScopeCarry(input: BehaviorEmissionInput): {
 
 	let carried: BehaviorProjection;
 	try {
-		carried = behaviorProjection(input.symbol.functionSource, input.sourceFileName, selected);
+		carried = behaviorProjection(
+			input.symbol.functionSource,
+			input.sourceFileName,
+			selected,
+			input.buildResultCalls,
+		);
 	} catch {
 		// A text that will not reparse into the same shape leaves the module exactly
 		// as it was before this carry existed, rather than emitting a half-bound one.
@@ -4002,13 +4023,14 @@ function syncComputedDeriveModuleScopeCarry(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'sync-computed-derive' }>,
 	captureSlots: ReadonlyArray<CaptureSlot>,
 	moduleDeclarations: readonly string[],
+	buildResultCalls?: ReadonlyArray<BuildResultCall>,
 ): {
 	readonly wrappedSource: string;
 	readonly statements: ReadonlyArray<EmissionNode>;
 	readonly declarationStatements: ReadonlyArray<EmissionNode>;
 } {
 	const bare = `${DERIVE_SOURCE_PREFIX}${symbol.source}${DERIVE_SOURCE_SUFFIX}`;
-	const firstPass = syncComputedDeriveStatements(symbol, captureSlots, bare);
+	const firstPass = syncComputedDeriveStatements(symbol, captureSlots, bare, buildResultCalls);
 	const empty = {
 		wrappedSource: bare,
 		statements: firstPass.statements,
@@ -4030,7 +4052,12 @@ function syncComputedDeriveModuleScopeCarry(
 	const selected = moduleDeclarations.filter((declaration) => reached.has(declaration));
 
 	const carriedSource = `${selected.join('\n')}\n${bare}`;
-	const carried = syncComputedDeriveStatements(symbol, captureSlots, carriedSource);
+	const carried = syncComputedDeriveStatements(
+		symbol,
+		captureSlots,
+		carriedSource,
+		buildResultCalls,
+	);
 	// A text that will not reparse into the same shape leaves the module exactly
 	// as it was before this carry existed, rather than emitting a half-bound one.
 	if (carried.declarationStatements.length !== selected.length) return empty;
@@ -4046,13 +4073,19 @@ function syncComputedDeriveEmission(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'sync-computed-derive' }>,
 	captureSlots: ReadonlyArray<CaptureSlot>,
 	moduleDeclarations: readonly string[],
+	buildResultCalls?: ReadonlyArray<BuildResultCall>,
 ): {
 	readonly input: EmissionPrintInput;
 	readonly statements: ReadonlyArray<EmissionNode>;
 	readonly declarationStatements: ReadonlyArray<EmissionNode>;
 } {
 	const exportName = symbolExportName(symbol.id);
-	const carried = syncComputedDeriveModuleScopeCarry(symbol, captureSlots, moduleDeclarations);
+	const carried = syncComputedDeriveModuleScopeCarry(
+		symbol,
+		captureSlots,
+		moduleDeclarations,
+		buildResultCalls,
+	);
 	const { wrappedSource, statements, declarationStatements } = carried;
 
 	const input: EmissionPrintInput = {
@@ -4098,8 +4131,14 @@ function emitSyncComputedDeriveModule(
 	omitAuthoredSource: boolean,
 	moduleDeclarations: readonly string[],
 	moduleImports: readonly SemanticModuleImport[],
+	buildResultCalls: ReadonlyArray<BuildResultCall> = [],
 ): string {
-	const emission = syncComputedDeriveEmission(symbol, captureSlots, moduleDeclarations);
+	const emission = syncComputedDeriveEmission(
+		symbol,
+		captureSlots,
+		moduleDeclarations,
+		buildResultCalls,
+	);
 	const printed = printEmittedModule(emission.input);
 	// A carried declaration's own free names decide imports too: a module-scope
 	// class extending an imported base needs that import in this module.
@@ -4112,6 +4151,7 @@ function emitSyncComputedDeriveModule(
 			...(symbol.moduleImports ?? []),
 			// A carried declaration can name an import the derive body never did.
 			...(emission.declarationStatements.length === 0 ? [] : moduleImports),
+			...buildResultImports(buildResultCalls),
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
 
@@ -4199,6 +4239,7 @@ function syncComputedDeriveStatements(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'sync-computed-derive' }>,
 	captureSlots: ReadonlyArray<CaptureSlot>,
 	wrappedSource: string,
+	buildResultCalls?: ReadonlyArray<BuildResultCall>,
 ): {
 	readonly statements: EmissionNode[];
 	readonly declarationStatements: ReadonlyArray<EmissionNode>;
@@ -4220,6 +4261,8 @@ function syncComputedDeriveStatements(
 		symbol.rosterPosition,
 		symbol.rosterCount,
 	);
+	for (const statement of statements)
+		replaceBuildResultCalls(statement, wrappedSource, buildResultCalls);
 
 	const declarationStatements = (parsed?.declarations ??
 		[]) as unknown as ReadonlyArray<EmissionNode>;
@@ -5769,6 +5812,8 @@ export type ValueExpressionEmissionInput = {
 	readonly captureSlots?: ReadonlyArray<CaptureSlot>;
 	/** The authored file the value came from; names the map at the print site. */
 	readonly sourceFileName: string;
+	/** The calls the build ran ahead of time; omitted means none. */
+	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
 export type ValueExpressionEmission = {
@@ -6277,6 +6322,9 @@ function rewriteGraphReadsAndLocals(
 
 	const text = valueNodeText(node, source);
 
+	const stored = buildResultReadNode(node, text, input.buildResultCalls);
+	if (stored) return stored;
+
 	const handle = text
 		? elementHandleValueLowering(node, text, input.elementHandleReads ?? [], input.localNames)
 		: null;
@@ -6436,6 +6484,8 @@ export type EventHandlerEmissionInput = {
 	readonly parametersFrom?: 'element';
 	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through; omitted means none. */
 	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** The calls in this handler the build ran ahead of time; omitted means none. */
+	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
 /** The body of the `/* scalar leaf marker: ... *\/` comment, delimiters excluded. */
@@ -6519,7 +6569,11 @@ export function buildEventHandlerEmission(
 	const entryMarks = symbol.entryMarks;
 	const catchRunner = symbol.catchRunnerGraphNodeId;
 	const scalarLeaf =
-		input.captureSlots.length === 0 && !shownReads && !entryMarks && !catchRunner
+		input.captureSlots.length === 0 &&
+		!shownReads &&
+		!entryMarks &&
+		!catchRunner &&
+		!input.buildResultCalls?.length
 			? eventHandlerScalarLeafStatements(input, projection)
 			: null;
 	if (scalarLeaf) {
@@ -6572,6 +6626,7 @@ export function buildEventHandlerEmission(
 			...(symbol.moduleImports ?? []),
 			// A carried declaration can name an import the handler body never did.
 			...(declarationStatements.length === 0 ? [] : (input.moduleImports ?? [])),
+			...buildResultImports(input.buildResultCalls ?? []),
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
 
@@ -7201,6 +7256,7 @@ type EventHandlerRewrite = {
 	readonly claimedHandleCalls: Set<EventElementHandleCall>;
 	readonly boundHandleNames: ReadonlySet<string>;
 	readonly repeatingTimerGlobals: ReadonlySet<string>;
+	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
 function eventHandlerRewrite(
@@ -7236,6 +7292,7 @@ function eventHandlerRewrite(
 			moduleImports: symbol.moduleImports ?? [],
 			localNames: input.localNames,
 			sourceFileName: input.sourceFileName,
+			buildResultCalls: input.buildResultCalls,
 		},
 		elementHandleCalls:
 			symbol.kind === 'event-handler' ? (symbol.elementHandleCalls ?? []) : [],
@@ -7245,6 +7302,7 @@ function eventHandlerRewrite(
 		claimedHandleCalls: new Set(),
 		boundHandleNames: new Set(),
 		repeatingTimerGlobals: input.repeatingTimerGlobals ?? new Set(),
+		buildResultCalls: input.buildResultCalls,
 	};
 }
 
@@ -7376,6 +7434,9 @@ function rewriteEventHandlerNode(
 	}
 
 	const text = valueNodeText(node, rewrite.source);
+
+	const stored = buildResultReadNode(node, text, rewrite.buildResultCalls);
+	if (stored) return stored;
 
 	const invocation = captureInvocationNode(node, rewrite);
 	if (invocation) return carryEventHandlerComments(node, invocation);
@@ -9267,6 +9328,7 @@ export function buildSymbolModuleEmission(
 				moduleImports: input.moduleImports,
 				parametersFrom: 'element',
 				...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+				buildResultCalls: callsWithin(symbol.graphAccess.sourceSpan, input.semanticGraph),
 			});
 		if (!canEmitBehaviorModule(symbol)) return null;
 
@@ -9276,6 +9338,7 @@ export function buildSymbolModuleEmission(
 			sourceFileName: input.sourceFileName,
 			moduleDeclarations: input.moduleDeclarations,
 			moduleImports: input.moduleImports,
+			buildResultCalls: input.semanticGraph?.buildResultCalls,
 		});
 	}
 
@@ -9305,10 +9368,21 @@ export function buildSymbolModuleEmission(
 			moduleDeclarations: input.moduleDeclarations,
 			moduleImports: input.moduleImports,
 			...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+			buildResultCalls: callsWithin(symbol.sourceSpan, input.semanticGraph),
 		});
 	}
 
 	return null;
+}
+
+// A symbol with no recorded span is matched against every call the build ran.
+function callsWithin(
+	span: SourceSpan | undefined,
+	semanticGraph: SymbolModuleEmissionInput['semanticGraph'],
+): ReadonlyArray<BuildResultCall> {
+	const calls = semanticGraph?.buildResultCalls ?? [];
+	if (!span) return calls;
+	return calls.filter((call) => call.start >= span.start && call.end <= span.end);
 }
 
 /** The printed module for one planned symbol, with its source map (invariant 3). */

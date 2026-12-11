@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { expect, test } from 'vitest';
-import { setupCalls } from '../src/build-time-setup/candidates.ts';
-import { decideSetupCall, decideSetupCallSafely } from '../src/build-time-setup/decide.ts';
-import { runSetupCall } from '../src/build-time-setup/evaluate.ts';
+import { setupCalls, type SetupCall } from '../src/build-time-setup/candidates.ts';
+import { decideSetupCall, decideSetupCalls } from '../src/build-time-setup/decide.ts';
+import { runSetupCall, runSetupCalls } from '../src/build-time-setup/evaluate.ts';
+import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
 
 // The build runs a call ahead of time only when the analysis finds nothing of the page in its reach and two runs,
@@ -44,20 +45,79 @@ const context = {
 const options = { publicDir, workDir: join(app, 'work'), display: (path: string) => path };
 const importer = join(app, 'page.ts');
 
+function calleeOf(found: SetupCall) {
+	return 'local' in found ? found.local.name : found.exportName;
+}
+
 function call(exportName: string, ...args: unknown[]) {
 	return { start: 0, end: 1, specifier: './tally.ts', exportName, args };
 }
 
-test('calls to imported functions with arguments the build knows are candidates; others are refused with why', () => {
+test('calls to imported and same-module functions with arguments the build knows are candidates; others are refused with why', () => {
 	const { calls, refused } = setupCalls(
 		`import { visitsByHour, labels } from './tally.ts';\nconst local = () => 1;\nconst n = Math.random();\nvisitsByHour('min'); labels(n); local();`,
 		'page.ts',
 	);
-	expect(calls.map((found) => [found.exportName, found.args])).toEqual([
+	expect(calls.map((found) => [calleeOf(found), found.args])).toEqual([
 		['visitsByHour', ['min']],
+		['local', []],
 	]);
 	expect(refused.map((found) => `${found.callee}: ${found.reason}`)).toEqual([
-		'labels: an argument is not known at build time',
+		'labels: argument `n` is not known at build time',
+	]);
+});
+
+test('in a .tsrx module, calls in a component body, a handler, attach and a computed are candidates; state and props are refused by name', () => {
+	const { calls, refused } = setupCalls(
+		`import { computed, state } from '@markless/core';
+import { tally } from './tally.ts';
+const WIDTH = 4;
+export default function Board({ size }: { size: number }) @{
+	let count = state(1);
+	const rows = tally(WIDTH);
+	const total = computed(() => tally(2) + count);
+	<main>
+		<p>{rows}{total}</p>
+		<button onClick={() => { count = tally(3) + tally(count) + tally(size); }}>Go</button>
+		<div attach={(element: HTMLElement) => { element.textContent = String(tally(5)); }} />
+	</main>
+}`,
+		'board.tsrx',
+	);
+	expect(calls.map((found) => [calleeOf(found), found.args])).toEqual([
+		['tally', [4]],
+		['tally', [2]],
+		['tally', [3]],
+		['tally', [5]],
+	]);
+	expect(refused.map((found) => `${found.callee}: ${found.reason}`)).toEqual([
+		'tally: argument `count` is state, which only the page knows',
+		'tally: argument `size` is a prop, which only the page knows',
+	]);
+});
+
+test('a same-module function runs with only the imports and constants it names; one that uses a module variable stays in the browser', () => {
+	const { calls, refused } = setupCalls(
+		`import { scale, unused } from './math.ts';
+const STEP = 3;
+let hits = 0;
+const width = window.innerWidth;
+function grid(size: number) { return Array.from({ length: size }, (_, index) => scale(index * STEP)); }
+function counted() { hits++; return hits; }
+export default function Grid() @{ const cells = grid(4); const seen = counted(); <p>{cells.length}{seen}{width}{unused}</p> }`,
+		'grid.tsrx',
+	);
+	expect(calls.map((found) => ('local' in found ? found.local.module : ''))).toEqual([
+		[
+			'import { scale } from "./math.ts";',
+			'const STEP = 3;',
+			'function grid(size: number) { return Array.from({ length: size }, (_, index) => scale(index * STEP)); }',
+			'export { grid as __marklessBuildCall };',
+		].join('\n'),
+	]);
+	expect(refused.map((found) => `${found.callee}: ${found.reason}`)).toEqual([
+		'scale: it sits outside a component, in code the browser copies as written',
+		'counted: counted uses `hits`, a module variable that can change before the call runs; only imports and constants go with it',
 	]);
 });
 
@@ -90,10 +150,129 @@ test('reading the page, or writing a value other modules can read, is declined b
 	expect(exported.reasons[0]!.text).toMatch(/^writes LOG, which its module exports/);
 });
 
+test('a call that reaches a .tsrx module is declined by the analysis: the run executes plain modules only', async () => {
+	writeFileSync(join(app, 'rows.tsrx'), `export const SEED = 5;\nexport function Row() @{ <span>{SEED}</span> }\n`);
+	writeFileSync(
+		join(app, 'seeded.ts'),
+		`import { SEED } from './rows.tsrx';\nexport function seeded(size: number) { return { size: size * SEED }; }\n`,
+	);
+	const rows = {
+		resolve: async (specifier: string) =>
+			({ './seeded.ts': join(app, 'seeded.ts'), './rows.tsrx': join(app, 'rows.tsrx') })[specifier] ??
+			null,
+	} as unknown as LinkResolveContext;
+	const decision = await decideSetupCall(
+		rows,
+		importer,
+		{ start: 0, end: 1, specifier: './seeded.ts', exportName: 'seeded', args: [2] },
+		options,
+	);
+	expect(decision.reasons).toEqual([
+		{
+			basis: 'proven',
+			text: `reaches ${join(app, 'rows.tsrx')}, a .tsrx module, which the run does not compile`,
+		},
+	]);
+});
+
 test('a cheap sync call is run but not worth storing', async () => {
 	const decision = await decideSetupCall(context, importer, call('labels', 3), options);
 	expect(decision.chosen).toBe(false);
 	expect(decision.reasons.at(-1)!.text).toMatch(/^declined: a \d+-byte result/);
+}, 60_000);
+
+test('a call to a same-module function is bundled into one file and checked like an imported one', async () => {
+	const file = join(app, 'summary.ts');
+	const summary = setupCalls(
+		`import { visitsByHour } from './tally.ts';\nconst UNIT = 'min';\nasync function summary() {\n\tconst visits = await visitsByHour(UNIT);\n\treturn { unit: visits.unit, total: visits.hours.reduce((sum, hour) => sum + hour, 0) };\n}\nexport const shown = summary();\n`,
+		file,
+	).calls.find((found) => 'local' in found);
+	const decision = await decideSetupCall(context, file, summary!, options);
+	expect(decision.call).toBe(`summary() in ${file}@${summary!.start}`);
+	expect(decision.inputs?.modules).toEqual([
+		`${file}.summary.markless-build-call.ts`,
+		join(app, 'tally.ts'),
+	]);
+	expect(decision.reasons.map((reason) => reason.basis)).toEqual([
+		'proven',
+		'checked',
+		'checked',
+		'checked',
+	]);
+	expect(decision.chosen).toBe('file');
+}, 60_000);
+
+test("one module's calls run in one pair of processes, each call with its own module state", async () => {
+	writeFileSync(
+		join(app, 'counter.ts'),
+		`let total = 0;\nexport function add(step: number) {\n\tfor (let index = 0; index < 1e6; index++) total += step / 1e6;\n\treturn { total: Math.round(total) };\n}\n`,
+	);
+	const file = join(app, 'counted.ts');
+	const { calls } = setupCalls(
+		`import { add } from './counter.ts';\nexport const one = add(1);\nexport const two = add(2);\n`,
+		file,
+	);
+	const counter = {
+		resolve: async (specifier: string) =>
+			specifier === './counter.ts' ? join(app, 'counter.ts') : null,
+	} as unknown as LinkResolveContext;
+	const decided = await decideSetupCalls(counter, file, calls, {
+		...options,
+		workDir: join(app, 'work-batch'),
+	});
+	expect(decided.map((decision) => decision.reasons.slice(1, 3).map((reason) => reason.text))).toEqual([
+		[
+			'finished in the build host, and its result is plain data',
+			'a second run, clock moved and randomness reseeded, gave byte-identical output',
+		],
+		[
+			'finished in the build host, and its result is plain data',
+			'a second run, clock moved and randomness reseeded, gave byte-identical output',
+		],
+	]);
+	expect(
+		readdirSync(join(app, 'work-batch')).filter((name) => name.endsWith('.run.mjs')),
+	).toHaveLength(1);
+	const outDir = join(app, 'work', 'counted');
+	mkdirSync(outDir, { recursive: true });
+	await runSetupCalls({
+		file: join(app, 'counter.ts'),
+		calls: [
+			{ exportName: 'add', args: [1], resultFile: 'one.bin' },
+			{ exportName: 'add', args: [2], resultFile: 'two.bin' },
+		],
+		publicDir,
+		seed: 1,
+		clockOffsetMs: 0,
+		outDir,
+	});
+	const total = (name: string) =>
+		(unpackStoredValue(new Uint8Array(readFileSync(join(outDir, name))).buffer) as { total: number })
+			.total;
+	expect([total('one.bin'), total('two.bin')]).toEqual([1, 2]);
+}, 60_000);
+
+test('when a shared process fails, each call runs again alone, so only the failing one is declined', async () => {
+	writeFileSync(
+		join(app, 'mixed.ts'),
+		`export function forever() { for (;;) {} }\nexport function quick(size: number) { return { size }; }\n`,
+	);
+	const outDir = join(app, 'work', 'mixed');
+	mkdirSync(outDir, { recursive: true });
+	const outputs = await runSetupCalls({
+		file: join(app, 'mixed.ts'),
+		calls: [
+			{ exportName: 'forever', args: [], resultFile: 'forever.bin' },
+			{ exportName: 'quick', args: [3], resultFile: 'quick.bin' },
+		],
+		publicDir,
+		seed: 1,
+		clockOffsetMs: 0,
+		outDir,
+		limits: { milliseconds: 1_000, megabytes: 64 },
+	});
+	expect(outputs.map((output) => output.ok)).toEqual([false, true]);
+	expect(existsSync(join(outDir, 'quick.bin'))).toBe(true);
 }, 60_000);
 
 test('a second build with no module and no read file changed reuses the runs; a changed file runs again', async () => {
@@ -178,7 +357,7 @@ test('a call that throws, never ends or runs out of memory is declined, and so i
 			throw new Error('resolver down');
 		},
 	} as unknown as LinkResolveContext;
-	const decision = await decideSetupCallSafely(
+	const decision = await decideSetupCall(
 		broken,
 		importer,
 		call('visitsByHour', 'min'),

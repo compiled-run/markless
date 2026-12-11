@@ -1475,6 +1475,7 @@ type CompiledTransformInput = Pick<
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
+	| 'buildResults'
 	| 'dev'
 >;
 
@@ -1490,6 +1491,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
+		...(input.buildResults ? { buildResults: input.buildResults } : {}),
 		buildId: input.buildId,
 		resolverId: `${MARKLESS_VIRTUAL_PREFIX}resolver:${encodeURIComponent(input.filename)}`,
 		symbols: input.symbols ?? [],

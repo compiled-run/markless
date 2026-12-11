@@ -85,7 +85,7 @@ import {
 } from './environment.ts';
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
-import { buildTimeSetup } from '../build-time-setup/plugin.ts';
+import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
@@ -128,6 +128,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
 	joinedKeysRebuild?: boolean;
+	buildResults?: BuildResultsFor;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
@@ -230,6 +231,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const packOwnership = packingPlugins?.[0]?.api;
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
+	const setupAtBuildTime = buildTimeSetup();
 	const prepareClientBuild = async () => {
 		if (!(prerender || stagePrerenderWake) || !prerenderEntry) return;
 		const source = resolve(resolvedRoot, prerenderEntry);
@@ -296,6 +298,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		config(config, env) {
 			command = env.command;
 			const devEnabled = env.command === 'serve';
+			// The dev server runs every call as written: an edit is served at once, never a result from before it.
+			rolldownOptions.buildResults = devEnabled ? undefined : setupAtBuildTime.api.buildResultsFor;
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;
@@ -600,7 +604,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		...fileModulesPlugins(),
 		browserNodeGuard(),
 		constantSlicesPlugin(),
-		buildTimeSetup(),
+		setupAtBuildTime,
 		{
 			name: 'markless:shared-render-data-reach',
 			// Ahead of Vite's own resolver, which would otherwise keep the route root in the id.

@@ -49,6 +49,7 @@ export function planTransformHookRequest(
 	code: string,
 	id: string,
 	currentEnvironment: MarklessEnvironment,
+	buildResults?: TransformTsrxModuleInput['buildResults'],
 ): TransformRequest {
 	const { internalOptions } = ctx;
 	const {
@@ -195,6 +196,7 @@ export function planTransformHookRequest(
 		serverRenderedPages: internalOptions.routeModules !== undefined,
 		// A route artifact emits its first pass unlinked, so its refusals have to stand.
 		linkPending: !clientRouteArtifact,
+		...(buildResults ? { buildResults } : {}),
 	};
 	return {
 		ctx,
