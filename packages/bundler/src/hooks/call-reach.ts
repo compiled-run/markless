@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { isAbsolute } from 'pathe';
 import {
 	analyzeModuleCallReach,
 	linkCallReach,
@@ -137,6 +138,7 @@ function resolvedFile(result: ResolveResult): string | null {
 	return isPlainFile(result.id) ? result.id : null;
 }
 
+// An absolute path with no query: a virtual module, a browser stand-in for a Node built-in or a query read is not code to follow.
 function isPlainFile(id: string): boolean {
-	return !id.startsWith('\0') && pathname(id) === id;
+	return isAbsolute(id) && pathname(id) === id;
 }

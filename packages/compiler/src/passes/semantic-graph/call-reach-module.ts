@@ -67,6 +67,8 @@ type UnitDraft = {
 type ImportRecord = ModuleCallReach['imports'][number];
 
 const TOP_LEVEL = 0;
+// A computed read off one of these can reach any global.
+const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'global']);
 
 class ModuleReader {
 	readonly #module: AnalyzedModule;
@@ -374,6 +376,10 @@ class ModuleReader {
 	#read(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
 		const facts = this.#units[unit]!;
 		switch (node.type) {
+			case 'MetaProperty':
+				if ((node.meta as Ast).name === 'import')
+					facts.unfollowable.push({ reason: 'import-meta', offset: node.start });
+				return;
 			case 'WithStatement':
 				facts.unfollowable.push({ reason: 'with', offset: node.start });
 				return;
@@ -437,8 +443,15 @@ class ModuleReader {
 		if (
 			object.type === 'Identifier' &&
 			this.#module.referenceOf(object as never)?.binding === null
-		)
+		) {
+			if (
+				GLOBAL_OBJECTS.has(String(object.name)) &&
+				node.computed &&
+				unwrap(node.property as Ast).type !== 'Literal'
+			)
+				this.#units[unit]!.unfollowable.push({ reason: 'reflection', offset: node.start });
 			return;
+		}
 		const facts = this.#units[unit]!;
 		this.#readMemberName(node, facts);
 		const called = parent?.type === 'CallExpression' && parent.callee === node;

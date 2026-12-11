@@ -1,7 +1,8 @@
 /**
  * What reaching code reads of the place it runs in, beyond its arguments and ECMAScript's own built-ins:
  * `page` (the document, the window, and any other host global), `gpu`, `clock`, `random`, `network`, `worker`,
- * `locale`, `memory` (weak references and finalizers), `code` (source text run as code) and `console`.
+ * `locale`, `memory` (weak references and finalizers), `code` (source text run as code), `console`, and `node`
+ * (globals only Node has, such as `process` and `require`).
  */
 export type HostReadKind =
 	| 'page'
@@ -13,7 +14,8 @@ export type HostReadKind =
 	| 'locale'
 	| 'memory'
 	| 'code'
-	| 'console';
+	| 'console'
+	| 'node';
 
 export type CallReachHostRead = {
 	readonly kind: HostReadKind;
@@ -31,7 +33,8 @@ export type UnfollowableReason =
 	| 'reflection'
 	| 'property-descriptor'
 	| 'dynamic-import'
-	| 'commonjs-exports';
+	| 'commonjs-exports'
+	| 'import-meta';
 
 /** Code whose effect the analysis cannot follow: the reach that holds it is incomplete, never guessed. */
 export type CallReachUnfollowable = {
