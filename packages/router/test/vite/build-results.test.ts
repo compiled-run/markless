@@ -10,7 +10,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { chromium } from '@playwright/test';
+import { chromium, type Browser } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -128,9 +128,11 @@ type Report = {
 
 describe('calls the build runs in a .tsrx page', () => {
 	let app: App | undefined;
+	let browser: Browser | undefined;
 	beforeAll(async () => {
 		const root = await writeApp();
 		await buildFixture({ root });
+		browser = await launchBrowser(chromium);
 		app = {
 			root,
 			server: await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root }),
@@ -138,6 +140,7 @@ describe('calls the build runs in a .tsrx page', () => {
 		};
 	});
 	afterAll(async () => {
+		await browser?.close();
 		await app?.server.close();
 		if (app) await rm(app.root, { recursive: true, force: true });
 	});
@@ -164,9 +167,9 @@ describe('calls the build runs in a .tsrx page', () => {
 		const { expected, server } = app!;
 		const html = await (await fetch(`${server.origin}/board`)).text();
 		expect(html).toContain(`<p id="body">${expected.body}</p>`);
-		const browser = await launchBrowser(chromium);
+		const context = await browser!.newContext();
 		try {
-			const tab = await browser.newPage();
+			const tab = await context.newPage();
 			await tab.goto(`${server.origin}/board`, { waitUntil: 'load' });
 			await expect
 				.poll(() => tab.locator('#attached').textContent())
@@ -178,7 +181,7 @@ describe('calls the build runs in a .tsrx page', () => {
 				.poll(() => tab.locator('#computed').textContent())
 				.toBe(String(expected.computed + 1));
 		} finally {
-			await browser.close();
+			await context.close();
 		}
 	});
 
@@ -192,9 +195,9 @@ describe('calls the build runs in a .tsrx page', () => {
 			`${FILE_FETCHED.intent}${words.consumer}`,
 		);
 		expect(result.fetched['pages/board.tsrx']).not.toContain(FILE_FETCHED.headPreload);
-		const browser = await launchBrowser(chromium);
+		const context = await browser!.newContext();
 		try {
-			const tab = await browser.newPage();
+			const tab = await context.newPage();
 			await tab.addInitScript(() =>
 				Object.defineProperty(navigator, 'connection', {
 					value: { saveData: true, effectiveType: '4g' },
@@ -212,16 +215,16 @@ describe('calls the build runs in a .tsrx page', () => {
 				.toBe(`Words ${expected.words}`);
 			expect(requests.filter((path) => path === `/${result.emitted}`)).toHaveLength(1);
 		} finally {
-			await browser.close();
+			await context.close();
 		}
 	});
 
 	test('a page with no such call loads nothing of this feature', async () => {
 		const record = await buildManifest<TrackedFilesRecord>(app!, MARKLESS_ASSETS);
 		const results = new Set(record.files.map((file) => `/${file.emitted}`));
-		const browser = await launchBrowser(chromium);
+		const context = await browser!.newContext();
 		try {
-			const tab = await browser.newPage();
+			const tab = await context.newPage();
 			const scripts: string[] = [];
 			tab.on('request', (request) => scripts.push(new URL(request.url()).pathname));
 			await tab.goto(app!.server.origin, { waitUntil: 'networkidle' });
@@ -235,7 +238,7 @@ describe('calls the build runs in a .tsrx page', () => {
 			);
 			for (const code of loaded) expect(code).not.toContain('MARKLESS_BUILD_RESULT_MISSING');
 		} finally {
-			await browser.close();
+			await context.close();
 		}
 	});
 });
