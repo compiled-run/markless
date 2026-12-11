@@ -130,6 +130,8 @@ jobs:
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
             - name: Install Chromium
-              run: pnpm --dir packages/vitest-browser exec playwright install --with-deps chromium
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install --with-deps chromium
             - name: The ladder's web column
               run: pnpm exec vp test run --project native-web

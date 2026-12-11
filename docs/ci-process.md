@@ -408,6 +408,12 @@ What changed, and the rule going forward:
 - `cache-cleanup.yml` deletes a pull request's caches when it closes, and a daily sweep deletes caches of closed pull requests and deleted branches and every main tool cache but the newest per key. Dry run against 2026-10-23: 232 of 722 entries, 6.6 of 10.6 GB.
 - A new cache step needs a reason it pays for itself: what one restore costs, how many jobs restore it per run, and what it saves over downloading. A cache restored by a large matrix is the first suspect.
 
+### Playwright's system packages and apt's sources
+
+Every step that runs `playwright install-deps` (or `install --with-deps`) first runs `sudo scripts/ci/apt-ubuntu-archive.sh`. It sets apt's mirror timeout and retries, and if apt's sources list no Ubuntu archive for the runner's release it adds `archive.ubuntu.com` and leaves a warning on the run. On a normal runner it only reads apt's configuration and costs nothing measurable.
+
+Why: on 2026-12-10, 4 of the 206 install steps whose logs could be read failed in under 2 seconds with `E: Unable to locate package fonts-unifont` ... `libavif16`, which dropped PR #1508 from the merge queue (run 48652452601, `unit (2/3)` and `perf-guards`) and failed the first run of #1509 (run 48610831082). All 4 ran on AWS-hosted runners (us-east-1, us-west-2) with runner image `ubuntu-26.04` 20261207.23.1. In each, the `apt-get update` that install-deps runs fetched only `packages.microsoft.com`: no Ubuntu mirror was listed, and apt never read the image's mirror list (`/etc/apt/apt-mirrors.txt`), so the sources file for the Ubuntu archive was missing on that runner. The other 202, 11 of them on AWS runners with the same image, read the mirror list and passed. So this was not a stale package index or a mirror outage, and neither a fresh `apt-get update` nor apt's retries would have fixed it. A rerun of the install step would only pass if it landed on another runner. The script repairs the runner instead; no test is retried.
+
 ### Runner queues and `needs:` layers
 
 The org runs 60 jobs at once across every repository, so every `needs:` hop waits in the runner queue again. Merge group run 40594026312 (2026-10-27) took 68 minutes, about 20 of them running jobs: `lanes` waited 23 minutes, `prepare-playwright` 12, `browser` 14, `receipts` 9 and `test` 8. The gate's path was then `typecheck` and `lanes`, then the lanes, then `test`, which checks the analyzer receipt set itself after its result step finds every lane green.
