@@ -41,7 +41,7 @@ import {
 } from '../virtual-ids.ts';
 import { isServedRenderDataRequest } from '../served-render-data.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
-import { MARKLESS_ASSETS, trackedFilesRecord, type EmittedFile } from './tracked-files.ts';
+import { MARKLESS_ASSETS, trackedFilesRecord, type FileModule } from './tracked-files.ts';
 
 // Leading V8 compile hint: the browser compiles the whole pack while streaming it, not at first use.
 export const EAGER_COMPILE_HINT = '//# allFunctionsCalledOnLoad';
@@ -75,8 +75,8 @@ export function nativePackingPlugins(
 	// Whether a module id is a stylesheet; Vite owns that convention, so only its adapter passes it.
 	isStylesheet?: (id: string) => boolean,
 	styleOrder?: (source: string) => Iterable<string> | undefined,
-	// Whether a module is a file the build emits (not code); Vite records that on the module, so only its adapter passes it.
-	isFileModule?: (meta: Readonly<Record<string, unknown>> | undefined) => boolean,
+	// The file a module stands for, when the build made it a file module (recorded on the module's meta).
+	fileModuleOf?: (meta: Readonly<Record<string, unknown>> | undefined) => FileModule | undefined,
 ): NativePackingPlugin[] {
 	let groups = new Map<string, string>();
 	let moduleRoutes = new Map<string, ReadonlySet<string>>();
@@ -85,7 +85,7 @@ export function nativePackingPlugins(
 	let routeSets = new Map<string, ReadonlyArray<string>>();
 	let eagerLazyRoutes = new Map<string, ReadonlyArray<string>>();
 	let closures: RouteInteractionClosures[] | undefined;
-	let fileModules = new Set<string>();
+	let fileModules = new Map<string, FileModule>();
 	let partitioned = false;
 	let dynamicImporters = new Map<string, readonly string[]>();
 	const facades = lazyModuleFacadesPlugin(
@@ -110,7 +110,7 @@ export function nativePackingPlugins(
 				routeSets = new Map();
 				eagerLazyRoutes = new Map();
 				closures = undefined;
-				fileModules = new Set();
+				fileModules = new Map();
 				partitioned = false;
 				dynamicImporters = new Map();
 				if (error) return;
@@ -138,7 +138,8 @@ export function nativePackingPlugins(
 				for (const id of entryReachableModuleIds(this)) {
 					const info = this.getModuleInfo(id);
 					if (!info || ('isExternal' in info && info.isExternal)) continue;
-					if (isFileModule?.(info.meta)) fileModules.add(id);
+					const file = fileModuleOf?.(info.meta);
+					if (file) fileModules.set(id, file);
 					const handlerSource = sourceForSymbolVirtualImporter(id);
 					const eventSource =
 						handlerSource ??
@@ -350,12 +351,7 @@ export function nativePackingPlugins(
 				for (const chunk of Object.values(bundle))
 					if (chunk.type === 'chunk' && !chunk.moduleIds.length && chunk.facadeModuleId)
 						add(chunk.facadeModuleId, chunk.fileName);
-				const emitted = new Map<string, EmittedFile>();
-				for (const output of Object.values(bundle))
-					if (output.type === 'asset')
-						for (const source of output.originalFileNames ?? [])
-							emitted.set(source, { fileName: output.fileName, source: output.source });
-				const files = trackedFilesRecord({ root: root(), fileModules, closures, emitted });
+				const files = trackedFilesRecord({ fileModules, closures });
 				if (files)
 					this.emitFile({ type: 'asset', fileName: MARKLESS_ASSETS, source: JSON.stringify(files) });
 				this.emitFile({

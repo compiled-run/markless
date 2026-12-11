@@ -1,6 +1,7 @@
 # 15. Static Assets: Known Files, Hashed Names, Fetched Ahead of Need
 
-Status: Draft for owner review (2026-12-10). Nothing here is implemented.
+Status: Draft for owner review (2026-12-10). Slice 1 is implemented (see
+"What slice 1 built" below); the rest is not.
 Owner rulings this draft carries: the build becomes aware of the files each
 page, step and handler uses ("Ok then let's do this"); a static import of a
 file is the whole authoring surface, with no new API and no marker ("I dont see
@@ -19,6 +20,42 @@ Architecture", "Size Contract"), [06-runtime-resumer.md](./06-runtime-resumer.md
 [../router/routing.md](../router/routing.md) ("Fetching ahead of a click").
 The performance guards named below are defined in
 `scripts/benchmarks/perf-guards/README.md`.
+
+## What slice 1 built, and what building it changed here
+
+Slice 1 implements file imports, the fact, the build report, head preloads,
+fetch at intent and fetch at idle, for web pages served by the router. Building
+it showed five places where the draft below was wrong. They are corrected in
+the sections named:
+
+1. **Who names the file (section 3).** The draft let Vite emit each file and
+   then moved it under `build/assets/`. Rolldown names an emitted file when Vite
+   loads the module, before any later step knows the module is a file, so the
+   folder could not be chosen from the fact. Markless now loads file modules
+   itself: it names each file by its content, under `build/assets/`, and links
+   the file into the output when the bundle is written. The bytes never pass
+   through the bundler's memory.
+2. **How a control's files are fetched (section 4.3).** The draft had the
+   bundler write each handler's file list into its code after chunk names are
+   fixed. That edits built output, which the repo's rules forbid. Each file
+   module instead starts its own fetch when it is evaluated, which happens with
+   the code that imports it.
+3. **The byte-identical guard (section 5).** The draft compared a page in two
+   builds that differ only in a second page using files. That cannot hold,
+   because every document carries an import map naming every chunk. The guard
+   is: an app that imports no file builds byte-identical to main.
+4. **Small files (section 3).** The draft kept Vite's inlining under rules
+   that need the closures, but Vite decides inlining while loading, before the
+   closures exist. File modules are never inlined.
+5. **Plain imports (section 1.1).** `import model from './model.glb'` failed
+   without `?url`, because Vite's list of asset types does not include it. A
+   module no plugin loads is now a file module when its bytes are not text.
+
+It also settles the font question (section 4.1, open question 4) and adds two
+rules the draft lacked: images and fonts are left to the browser (section
+4.1), and files a page's controls read are fetched at idle when the connection
+allows (section 4.5). Section 4.6 specifies controls that are present but
+cannot act yet; that part is not built.
 
 ## Summary
 
@@ -174,8 +211,9 @@ as a tracked file.
 | Where                      | Example                                                                     | What the author gets                                  |
 | -------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Import in `.ts` or `.tsrx` | `import photo from './photo.jpg'`                                           | `photo` is the file's URL string, as Vite gives today |
+| Import of any binary file  | `import terrain from './terrain.glb'`                                       | the file's URL string; no `?url` needed (section 2.2) |
 | Import with `?url`         | `import prices from './prices.csv?url'`                                     | the same as above                                     |
-| File URL from the module   | `new URL('./chime.mp3', import.meta.url)`                                   | a `URL`, as Vite gives today                          |
+| File URL from the module   | `new URL('./chime.mp3', import.meta.url)`                                   | a `URL`, as Vite gives today (not tracked in slice 1: it makes no module) |
 | Glob of files              | `import.meta.glob('./flags/*.svg', { query: '?url' })`                      | a record of URLs; every matched file is tracked       |
 | Markup, from an import     | `<img src={photo} />`, `<link href={font} />`                               | the imported URL                                      |
 | Markup, fixed text         | `<img src="/logo.svg" />`, `<audio src="/ding.ogg">`                        | see 1.3                                               |
@@ -270,16 +308,18 @@ depends on resolution and on the app's Vite plugins. So classification is the
 bundler's, from the build's own outcome, never from a file extension or a
 query pattern:
 
-- A request is a **file** when Vite/Rolldown emitted it as a file
-  (`this.emitFile({ type: 'asset' })` by Vite's asset or CSS plugins), which
-  Vite records per output chunk in `viteMetadata.importedAssets` (and, for CSS,
-  per stylesheet). The bundler joins each emitted file back to the module that
-  imported it through the module graph (`getModuleInfo`), giving the link from
-  the compiler's site to the emitted file name.
+- A request is a **file** when the build would otherwise treat it as one, in
+  this order:
+  1. Vite's own list of asset types (`assetsInclude`, Vite's implementation,
+     which the overview allows) or an explicit `?url`;
+  2. after every other plugin has had the chance to load it, a module whose
+     bytes are not text (a NUL byte or invalid UTF-8 in its first 8 KB).
+- Markless loads file modules itself and records each one on the module
+  (`markless:file` meta: source path, content-named output path, size). That
+  record is the fact the closures read.
 - Anything else the request resolves to is **code**, whatever its spelling.
-- Vite's own decision of what it emits as a file (its `assetsInclude` list) is
-  Vite's implementation, which the overview allows ("If Vite or Rolldown use an
-  internal tool as an implementation detail, that is owned by them").
+- A text file of a type Vite does not know (a `.csv`, say) still needs `?url`:
+  the build cannot tell it from code by its bytes.
 
 The two existing spelling checks (`STYLESHEET_REQUEST`,
 `STRING_EXPORT_QUERY`) are out of scope here, but new code must not add a
@@ -318,20 +358,23 @@ natural size) stays phone-owned; which files exist and who uses them is not.
 Platforms: web. iOS and Android package files inside the app, so names and
 cache headers do not apply there; their packaging follows 2.4.
 
-- **Hashed names.** Every tracked file is emitted under
-  `build/assets/<name>-<hash><ext>`, the hash taken from the bytes that ship.
-  Moving files under `build/` puts them under the immutable cache rule that
-  already exists for `/build/**` and the Vercel Brotli routes, rather than
-  adding a second rule. Vite's default `assets/` folder is not used for
-  tracked files.
+- **Hashed names.** Every file module is named
+  `build/assets/<name>-<hash><ext>`, the hash taken from its bytes. Markless
+  names it while loading the module, so client and server builds agree, and
+  links the file into the client output when the bundle is written (a copy only
+  where links are not possible). Hashes are cached by path, size and
+  modification time in `node_modules/.cache/markless/file-hashes.json`, so an
+  unchanged file is read once. Files under `build/` fall under the immutable
+  cache rule that already exists for `/build/**`.
+- **Public files.** An import of a root path (`/models/x.glb`) that no module
+  answers names a file in `public/`. It becomes a file module like any other,
+  under its content name. The public copy still ships, because the build copies
+  `public/` whole; an app that imports a file should keep it outside `public/`.
 - **Immutable caching.** `cache-control: public, max-age=31536000, immutable`,
   the same header chunks get. `public/` files keep the host's default header.
-- **Inline limit.** Vite's default inlines files under 4 KB as `data:` URLs.
-  Markless keeps inlining only where the file is needed by the first render of
-  every page that reaches it (it saves a request and costs nothing extra).
-  A file needed only by a handler or a later step is never inlined into code
-  the page loads early, because that moves its bytes onto first load
-  (**proposed, owner to confirm**). Fonts are never inlined.
+- **No inlining.** File modules are never inlined as `data:` URLs. Inlining
+  only where the first render needs the file would need the closures, which do
+  not exist yet when a module loads.
 - **Compression.** Text-like files (SVG) go through the same precompression
   path as chunks (`nitro-compressed-assets.ts`); already-compressed formats do
   not.
@@ -351,34 +394,26 @@ file's fetch never delays the code the same interaction needs**.
 
 ### 4.1 First render (document head)
 
-The server-rendered head gets a `<link rel="preload">` only for files the
-first render needs that the browser's preload scanner cannot see in the HTML:
+The server-rendered head gets a `<link rel="preload" as="fetch" crossorigin
+fetchpriority="low">` for each file that a module in the page's `boot` consumer
+imports and code reads, after the page's own module preloads (code first).
 
-- fonts named by `@font-face` in a stylesheet the page loads, when the page's
-  first render shows text in that face (see open question 4 for how that is
-  known);
-- images named by CSS (`background-image`) on elements the first render shows;
-- files named by modules in the page's `boot` consumer.
+**Images and fonts are left to the browser.** An image is fetched when markup
+or CSS shows it, and a font when text in its face is shown. Neither is
+preloaded, fetched at intent or fetched at idle.
+- *Why:* a module can import an image and only show it on one branch. In the
+  game, the title lettering is imported but replaced by a private face when one
+  is present. Preloading every imported image fetched 21.7 KB that was never
+  shown.
+- *Possible later:* preloading an image or font becomes possible once the build
+  knows, from markup and style facts, that the first render shows it. That is
+  open question 4's matching, not built.
+- *Cost:* an image that code loads itself (for a texture, say) is fetched when
+  that code asks, as today.
 
-An `<img src>` or `<audio src>` already in the HTML gets no preload link: the
-browser finds it in the same round, and a second link would only add a line.
-
-`ModulePreloadInput` gains `as` and `type`, and `renderModulePreloadLinks`
-writes `rel="preload"` when `as` is set:
-
-| File used as              | `as`    | `type`                 | `crossorigin`                                        | `fetchpriority`                                |
-| ------------------------- | ------- | ---------------------- | ---------------------------------------------------- | ---------------------------------------------- |
-| font (`@font-face`)       | `font`  | the font's media type  | `anonymous` (always; fonts are fetched in CORS mode) | `high`                                         |
-| image (markup or CSS)     | `image` | the image's media type | none                                                 | `high` if above the fold is known, else `auto` |
-| anything a module fetches | `fetch` | none                   | `anonymous`                                          | `low`                                          |
-
-The `as` value comes from the consuming site where the build sees it (markup
-element, CSS property, `@font-face`). Where a URL is handed to code the build
-cannot see into (a loader), `as` falls back to the file's media type
-(`image` for images, `fetch` otherwise). A wrong guess costs a console warning
-about an unused preload, not a second download, because the immutable cache
-header lets the later request be answered from the HTTP cache. The guard in
-section 5 counts network requests, so it would catch a real second download.
+Only `as="fetch"` files are preloaded. `crossorigin` matches a `fetch()` with
+default options; a library that reads the file another way may fetch it a
+second time, answered from the HTTP cache under the immutable header.
 
 ### 4.2 Navigation
 
@@ -393,24 +428,27 @@ question 5.
 
 ### 4.3 Interactions
 
-**Decision: a handler's file addresses ride inside the code that handler
-already loads, not in a per-page table.**
+**Decision: a handler's files are fetched by its own code, not from a per-page
+table.**
 
-- The bundler gives each handler module (each `action` or `reveal`
-  consumer's entry) whose closure needs files a call into a small
-  **fetch-ahead module**, with the hashed URLs and `as` values of those files.
-  The list is finalized by the bundler after chunk names are fixed, the same
-  way it finalizes the resolver table today; it is produced from the module
-  graph and the record in 2.3, never by editing emitted text.
-- The fetch-ahead module is its own chunk, statically imported only by handler
-  modules that need files. It appends `<link rel="preload" … fetchpriority="low">`
-  for each URL it has not already added, and does nothing where there is no
+- Each file module of the client build ends with a call into a small
+  **fetch-ahead module** (`@markless/web/fns/fetch-ahead`), passing its own URL.
+  The module imports itself to read that URL. Nothing is written into built
+  output after the fact.
+- Evaluating the file module, which happens when the code importing it is
+  evaluated, appends `<link rel="preload" as="fetch" crossorigin
+  fetchpriority="low">` once per address. It does nothing where there is no
   `document` (server render).
-- When it runs: the runtime already imports a control's handler module on
-  `focusin` and `pointerover` (and the `onVisible`/`onIdle` triggers import
-  theirs when they fire). Importing the module evaluates it, and with it the
-  fetch-ahead call. So a file is requested at the visitor's intent toward the
-  control, after the handler's code has arrived, and before the click.
+- **When it runs.** The runtime imports a control's handler module on
+  `focusin` and `pointerover`, and the `onVisible`/`onIdle` triggers import
+  theirs when they fire. Importing the module evaluates it and its static
+  imports, the file modules among them. So a file is requested at the
+  visitor's intent toward the control, after the handler's code has arrived,
+  and before the click.
+- **Verified for the lean dispatch path too** (router test "with Save-Data …
+  the control's file comes at intent, after its code").
+- **Where the code lands.** Rolldown places the fetch-ahead function in a chunk
+  only pages that import a file reach. It is not a chunk of its own.
 
 Why this choice:
 
@@ -445,10 +483,6 @@ What this costs, stated plainly:
   starts, which this meets; whether a large file also arrives in time is a
   separate question, open question 3 (fetching at idle under a byte budget).
 
-If implementation finds that the lean dispatch paths do not import a handler's
-module on intent, they must be given the same import at intent (that is
-handler code, so it brings no new runtime feature) before this ships.
-
 ### 4.4 Priorities
 
 Code first, then files the current view needs, then files a later
@@ -457,18 +491,77 @@ priorities; first-render file preloads are `high` only for fonts and known
 above-the-fold images; every interaction file is `low` and starts after its
 code. Router intent preloads keep their order (code, stylesheets, then files).
 
+### 4.5 At idle, when the connection allows
+
+Intent is often too late for a large file: the time between a hover and a
+click can be shorter than its download.
+
+**What is fetched.** After the page has loaded and the browser is idle, a page
+fetches the files that only its controls read, so they are ready before any
+control is touched.
+- *Order:* the order of the first control that reaches each file.
+- *Budget:* within the router's guess budget for a page
+  (`FRAGMENT_GUESS_BUDGET_BYTES`, 2 MiB).
+- *Conditions:* the router's rules for fetching ahead. Nothing on Save-Data or
+  in a hidden tab. Only on a connection the browser reports as `4g`; without
+  that report, `FRAGMENT_IDLE_WITHOUT_CONNECTION_INFO` decides.
+
+**Mechanism.** The list (URL and size per file) is a build fact per route. The
+server writes it into the page as one small inline script (577 bytes minified
+in the test app, list included), only on pages whose controls reach files.
+- No always-loaded code changes, and a page whose controls reach no file is
+  unchanged.
+- This is the per-page list section 4.3 avoids for intent. Here it is the only
+  way to know, before any control's code has loaded, what to fetch, and it is
+  read at idle, not at startup.
+- Files the idle fetch already requested are not requested again at intent:
+  the browser answers the second preload from its preload cache (router test:
+  one request per file).
+
+### 4.6 Controls that are present but cannot act yet (specified, not built)
+
+A control the page shows but cannot fire yet, in an ordinary app: a wizard's
+"Next" while the step is incomplete, a disabled "Submit" whose handler opens a
+confirmation dialog, a locked door in a game. Its handler's files are needed
+later but certainly, and the visitor's intent cannot come before the control is
+enabled.
+
+**Rule:** files that only such controls read are fetched at idle after the
+current view's files, in the order those controls appear, with the same
+connection rules as section 4.5.
+
+**Facts it needs, with no library named:**
+1. which control's handler reaches which file (built: section 2.3);
+2. that the control is rendered disabled, or with its handler not attached yet,
+   on first render. The compiler sees the `disabled` binding, and the server
+   render knows its first value: a fact of the view plan and the rendered HTML,
+   not of any library.
+
+**Open: the budget.** A wizard's next step is a few kilobytes and fits the
+2 MiB guess budget; a game's next area does not. Two choices:
+- treat "will become enabled" as a certainty and give it its own budget, from
+  the connection's measured speed rather than a fixed size;
+- or leave such files to intent, as today.
+
+This needs an owner ruling.
+
 ## 5. Feature isolation and the guards that prove it
 
 Platforms: web, iOS, Android. A phone page without files packages nothing
 extra; the guards below are web measurements, and the phone test in section 8
 checks the packaged list.
 
-- **A page without tracked files is byte-identical.** A fixture app is built
-  twice: once as is, once with a second page that imports a sound in a handler
-  and shows a CSS background and a font. Every file the first page loads
-  (HTML, each script, each stylesheet) must be byte-identical between the two
-  builds. This is a new invariant guard (**G19 files cost nothing elsewhere**),
-  in the style of G14 and G18.
+- **An app that imports no file is byte-identical to main.** The same app is
+  built with main and with the change, from the same checkout path (module ids
+  carry the checkout's path). The served output, the build metadata and every
+  route's HTML must be identical (**G19 files cost nothing elsewhere**).
+  - *Slice 1 result:* identical for a plain page and three router fixtures
+    (`fragment-media-app`, `fragment-app`, `route-css-app`).
+  - *Why the draft's two-page version cannot hold:* every document carries the
+    import map, which names every chunk, so any change to another page's chunks
+    changes every page's HTML.
+  - *The router test adds a weaker in-app check:* a page that imports no file
+    loads no file and no fetch-ahead code.
 - **Always-loaded code unchanged.** The inline resumer's gzip cap
   (`packages/bundler/test/inline-resumer.test.ts`) and G10's per-runtime-module
   anchors must not move, except the router navigation module for 4.2, which is
@@ -662,13 +755,15 @@ Recommended answers first; each changes what authors see or what pages pay.
    Recommend yes, because today that string points somewhere different on each nested route, and
    matching what Vite does for `index.html` means the obvious thing works.
 
-3. **Large files a control needs.** Should files a control needs also be
+3. **Large files a control needs.** *Built in slice 1 as recommended (section
+   4.5).* Should files a control needs also be
    fetched at idle, not only at intent, when the page's total stays under the
    router's guess budget (2 MiB) and the network is fast? Recommend yes,
    because the time between a hover and a click can be shorter than a large file's
    download, and the router already uses this budget for the same trade.
 
-4. **Font preloads.** Should the head preload a font only when the build can
+4. **Font preloads.** *Slice 1: no font or image is preloaded or fetched
+   ahead; both are left to the browser (section 4.1).* Should the head preload a font only when the build can
    show the page's first render uses that face, using the same style matching
    the phone build already does? Recommend yes, and until that matching runs
    for web pages, preload no fonts automatically, because preloading every
@@ -691,7 +786,8 @@ Recommended answers first; each changes what authors see or what pages pay.
    code it does not use, keeps the build portable, and keeps the framework
    from growing API for one kind of app.
 
-7. **Small-file inlining.** Should a small file needed only by a handler stay a
+7. **Small-file inlining.** *Settled in slice 1: file modules are never
+   inlined (section 3).* Should a small file needed only by a handler stay a
    separate hashed file instead of being inlined into code? Recommend yes,
    because inlining it moves its bytes onto first load for every visitor.
 

@@ -65,6 +65,7 @@ import {
 	linkBridgeModulePath,
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
+import { fetchFilesAtIdle } from './idle-files.ts';
 import { createPageHttp } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
@@ -74,6 +75,7 @@ import { MARKLESS_ROUTER_RENDERED_EVENT } from '../../route-state.ts';
 import { fragmentPage, placePage, splitPageHtml, type PageHtml } from './page-region.ts';
 import {
 	FRAGMENT_APPEND_END,
+	FRAGMENT_GUESS_BUDGET_BYTES,
 	FRAGMENT_HOVER_DWELL_MS,
 	FRAGMENT_IDLE_BYTES_PER_SECOND,
 	FRAGMENT_IDLE_FRAGMENTS,
@@ -123,6 +125,8 @@ export interface ServerEntryOptions {
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	// Files a landing's first-render code needs, linked after its code.
 	readonly routeFilePreloads?: Readonly<Record<string, readonly FilePreloadInput[]>>;
+	// Files a page's controls read, fetched at idle when the connection allows: [href, bytes], in the order of the controls.
+	readonly routeIdleFiles?: Readonly<Record<string, readonly (readonly [string, number])[]>>;
 	readonly routeStylesheets?: Record<string, readonly string[]>;
 	// The document shell's scoped CSS, linked on every route ahead of the route's own.
 	readonly documentStylesheets?: readonly string[];
@@ -158,6 +162,8 @@ export interface ServerEntryOptions {
 	readonly fragmentNavigationRunSource?: string;
 	// The viewport tier, a file of its own the run half loads only when the app or a link asks for links in view.
 	readonly fragmentNavigationViewportSource?: string;
+	// fetchFilesAtIdle, minified by the build; dev writes its own source.
+	readonly idleFilesSource?: string;
 	// The link bridge files the build wrote into the client output; without them the entry derives the paths itself.
 	readonly linkBridgePaths?: readonly [withoutHashLinks: string, withHashLinks: string];
 }
@@ -484,6 +490,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 				source: options.fragmentPressSource ?? fetchSwapModulesAtPress.toString(),
 			},
 			fragment ? undefined : options.routeIdleModulePreloads?.[file],
+			fragment || !options.routeIdleFiles?.[file]
+				? undefined
+				: { files: options.routeIdleFiles[file]!, source: options.idleFilesSource ?? fetchFilesAtIdle.toString() },
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -720,6 +729,7 @@ function routedPageArtifact(
 	linkBridgePaths?: readonly [string, string],
 	swapModules?: SwapModulesAtPress,
 	idlePreloads?: readonly string[],
+	idleFiles?: { readonly files: readonly (readonly [string, number])[]; readonly source: string },
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -739,7 +749,7 @@ function routedPageArtifact(
 			if (!output) return { html: '' };
 			const routeScript =
 				output.state || output.view
-					? renderRouteScript(route) + renderIdlePreloadLinks(idlePreloads)
+					? renderRouteScript(route) + renderIdlePreloadLinks(idlePreloads) + renderIdleFiles(idleFiles)
 					: '';
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
@@ -1154,6 +1164,11 @@ function renderIdlePreloadLinks(hrefs: readonly string[] | undefined): string {
 		)
 		.join('');
 	return `<template>${links}</template><script>{let t=document.currentScript.previousSibling,f=()=>document.head.append(t.content);new PerformanceObserver(l=>l.getEntriesByName("first-contentful-paint")[0]&&f()).observe({type:"paint",buffered:!0});addEventListener("load",f)}</script>`;
+}
+
+function renderIdleFiles(idle: { readonly files: readonly (readonly [string, number])[]; readonly source: string } | undefined): string {
+	if (!idle?.files.length) return '';
+	return `<script>(${idle.source})(${escapeScriptJson(idle.files)},${FRAGMENT_GUESS_BUDGET_BYTES},${FRAGMENT_IDLE_WITHOUT_CONNECTION_INFO})</script>`;
 }
 
 // Per page: the destinations this page links, and whether it links a '#/' route.

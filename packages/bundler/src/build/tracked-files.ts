@@ -1,37 +1,51 @@
-// Files an app imports as URLs (specs/framework/15-static-assets.md): which closures reach them, when each is fetched.
-import { gzipSync } from 'node:zlib';
+// Files an app imports (specs/framework/15-static-assets.md): which closures reach them, and when each is fetched.
 import { joinURL } from 'ufo';
-import { relative } from 'pathe';
 import { MARKLESS_ASSETS } from './chunking.ts';
-import type { InteractionConsumerKind, RouteInteractionClosures } from './interaction-closures.ts';
+import type {
+	InteractionConsumer,
+	InteractionConsumerKind,
+	RouteInteractionClosures,
+} from './interaction-closures.ts';
 
 export { MARKLESS_ASSETS };
+
+/** Module meta key under which the build records that a module stands for a file. */
+export const FILE_MODULE_META = 'markless:file';
+
+/** A file module: its source path (relative to the root), its content-named output path, and its size. */
+export type FileModule = {
+	readonly source: string;
+	readonly fileName: string;
+	readonly bytes: number;
+};
 
 export type TrackedFileAs = 'image' | 'font' | 'fetch';
 
 export const FILE_FETCHED = {
 	headPreload: 'first render (head preload)',
+	byBrowser: 'when markup or CSS shows it',
 	clientRender: 'client render',
 	importerRuns: 'when the code importing it runs',
 	intent: 'control intent: ',
+	idle: 'idle, when the connection allows',
 } as const;
 
 export type TrackedFileUse = {
 	readonly route: string;
 	readonly consumer: string;
 	readonly kind: InteractionConsumerKind;
+	/** The consumer's place in its route's list: the order the page's controls come in. */
+	readonly order: number;
 };
 
 export type TrackedFile = {
 	/** Source path, relative to the app root. */
 	readonly file: string;
-	/** Emitted name under the client output; absent (and sizes 0) when the file was inlined as a `data:` URL. */
-	readonly emitted?: string;
+	/** Content-named path under the client output. */
+	readonly emitted: string;
 	readonly bytes: number;
-	readonly gzipBytes: number;
 	readonly mediaType?: string;
 	readonly as: TrackedFileAs;
-	readonly inlined: boolean;
 	readonly usedBy: readonly TrackedFileUse[];
 	/** Per route that reaches the file: when it is fetched there. */
 	readonly fetched: Readonly<Record<string, readonly string[]>>;
@@ -40,11 +54,9 @@ export type TrackedFile = {
 };
 
 export type TrackedFilesRecord = {
-	readonly version: 1;
+	readonly version: 2;
 	readonly files: readonly TrackedFile[];
 };
-
-export type EmittedFile = { readonly fileName: string; readonly source: string | Uint8Array };
 
 // Media types of the files a browser decodes or a module fetches; anything else is fetched untyped.
 const MEDIA_TYPES: Readonly<Record<string, string>> = {
@@ -88,73 +100,87 @@ export function trackedFileAs(mediaType: string | undefined): TrackedFileAs {
 	return 'fetch';
 }
 
-/** The record of every file module the client build reached, joined to the file Vite emitted for it. */
+/**
+ * Only files code reads are fetched ahead. An image is fetched by the browser when markup or CSS shows it, and a font
+ * when text in its face is shown; fetching either ahead risks bytes for a value the page never shows.
+ */
+export const fetchedAhead = (as: TrackedFileAs) => as === 'fetch';
+
+/** When a page fetches a file, from the consumers of that page that reach it. */
+function fetchedOn(reaching: readonly InteractionConsumer[], as: TrackedFileAs): string[] {
+	if (!fetchedAhead(as))
+		return [as === 'image' ? FILE_FETCHED.byBrowser : FILE_FETCHED.importerRuns];
+	if (reaching.some((consumer) => consumer.kind === 'boot')) return [FILE_FETCHED.headPreload];
+	const when = new Set<string>();
+	for (const consumer of reaching) {
+		if (consumer.kind === 'render') when.add(FILE_FETCHED.clientRender);
+		else {
+			when.add(`${FILE_FETCHED.intent}${consumer.key}`);
+			when.add(FILE_FETCHED.idle);
+		}
+	}
+	return [...when];
+}
+
+/** The record of every file module the client build reached. */
 export function trackedFilesRecord(input: {
-	readonly root: string;
-	readonly fileModules: ReadonlySet<string>;
+	readonly fileModules: ReadonlyMap<string, FileModule>;
 	readonly closures: readonly RouteInteractionClosures[];
-	// Emitted files by the source path Vite recorded for them (`originalFileNames`, relative to the root).
-	readonly emitted: ReadonlyMap<string, EmittedFile>;
 }): TrackedFilesRecord | undefined {
 	if (input.fileModules.size === 0) return undefined;
-	const bySource = new Map<string, string[]>();
-	for (const id of input.fileModules) {
-		const file = relative(input.root, id.split('?')[0]!);
-		(bySource.get(file) ?? bySource.set(file, []).get(file)!).push(id);
+	const idsBySource = new Map<string, { file: FileModule; ids: string[] }>();
+	for (const [id, file] of input.fileModules) {
+		const entry = idsBySource.get(file.source) ?? { file, ids: [] };
+		entry.ids.push(id);
+		idsBySource.set(file.source, entry);
 	}
+	const modulesOf = memberships();
 	const files: TrackedFile[] = [];
-	for (const [file, ids] of [...bySource].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-		const emitted = input.emitted.get(file);
-		const bytes =
-			emitted === undefined
-				? undefined
-				: typeof emitted.source === 'string'
-					? new TextEncoder().encode(emitted.source)
-					: emitted.source;
-		const mediaType = fileMediaType(file);
+	for (const [source, { file, ids }] of [...idsBySource].sort(([a], [b]) => (a < b ? -1 : 1))) {
+		const mediaType = fileMediaType(source);
 		const as = trackedFileAs(mediaType);
 		const usedBy: TrackedFileUse[] = [];
 		const fetched: Record<string, string[]> = {};
 		const firstLoadBytes: Record<string, number> = {};
 		for (const route of input.closures) {
 			const reaching = route.consumers.filter((consumer) =>
-				ids.some((id) => consumer.modules.includes(id)),
+				ids.some((id) => modulesOf(consumer).has(id)),
 			);
 			if (!reaching.length) continue;
 			for (const consumer of reaching)
-				usedBy.push({ route: route.route, consumer: consumer.key, kind: consumer.kind });
-			const boot = reaching.some((consumer) => consumer.kind === 'boot');
-			const when = new Set<string>();
-			if (boot)
-				when.add(
-					as === 'font' || !emitted
-						? FILE_FETCHED.importerRuns
-						: FILE_FETCHED.headPreload,
-				);
-			else
-				for (const consumer of reaching)
-					when.add(
-						consumer.kind === 'render'
-							? FILE_FETCHED.clientRender
-							: `${FILE_FETCHED.intent}${consumer.key}`,
-					);
-			fetched[route.route] = [...when];
-			firstLoadBytes[route.route] = boot && emitted ? (bytes?.byteLength ?? 0) : 0;
+				usedBy.push({
+					route: route.route,
+					consumer: consumer.key,
+					kind: consumer.kind,
+					order: route.consumers.indexOf(consumer),
+				});
+			fetched[route.route] = fetchedOn(reaching, as);
+			firstLoadBytes[route.route] = fetched[route.route]!.includes(FILE_FETCHED.headPreload)
+				? file.bytes
+				: 0;
 		}
 		files.push({
-			file,
-			...(emitted ? { emitted: emitted.fileName } : {}),
-			bytes: bytes?.byteLength ?? 0,
-			gzipBytes: bytes ? gzipSync(bytes).length : 0,
+			file: source,
+			emitted: file.fileName,
+			bytes: file.bytes,
 			...(mediaType ? { mediaType } : {}),
 			as,
-			inlined: !emitted,
 			usedBy,
 			fetched: usedBy.length ? fetched : { '*': [FILE_FETCHED.importerRuns] },
 			firstLoadBytes,
 		});
 	}
-	return { version: 1, files };
+	return { version: 2, files };
+}
+
+// Many files test one consumer's closure, so each closure becomes a set once.
+function memberships() {
+	const sets = new WeakMap<object, ReadonlySet<string>>();
+	return (consumer: { readonly modules: readonly string[] }) => {
+		let set = sets.get(consumer);
+		if (!set) sets.set(consumer, (set = new Set(consumer.modules)));
+		return set;
+	};
 }
 
 export function trackedFilesFromBundle(
@@ -171,39 +197,64 @@ export function trackedFilesFromBundle(
 
 export type TrackedFilePreload = {
 	readonly href: string;
-	readonly as: TrackedFileAs;
-	readonly type?: string;
-	readonly crossOrigin?: 'anonymous';
-	readonly fetchPriority?: 'low';
+	readonly as: 'fetch';
+	readonly crossOrigin: 'anonymous';
+	readonly fetchPriority: 'low';
 };
 
-/** Per route: the head preloads for files its first render's code needs, in the record's order. */
+/** Per route: head preloads for the files its first render's code reads. */
 export function routeFilePreloads(
 	record: TrackedFilesRecord | undefined,
 	base: string,
 ): Record<string, TrackedFilePreload[]> {
 	const routes: Record<string, TrackedFilePreload[]> = {};
+	for (const file of record?.files ?? [])
+		for (const [route, when] of Object.entries(file.fetched))
+			if (when.includes(FILE_FETCHED.headPreload))
+				(routes[route] ??= []).push({
+					href: joinURL(base, file.emitted),
+					as: 'fetch',
+					crossOrigin: 'anonymous',
+					fetchPriority: 'low',
+				});
+	return routes;
+}
+
+/** A file a page may fetch at idle: its URL and size, so the page can stay within its budget. */
+export type IdleFile = readonly [href: string, bytes: number];
+
+/**
+ * Per route: the files only its controls reach, in the order of the first control that reaches each, for the page to
+ * fetch at idle when the connection allows.
+ */
+export function routeIdleFiles(
+	record: TrackedFilesRecord | undefined,
+	base: string,
+): Record<string, IdleFile[]> {
+	const byRoute = new Map<string, { readonly file: IdleFile; readonly order: number }[]>();
 	for (const file of record?.files ?? []) {
-		if (!file.emitted) continue;
+		if (!fetchedAhead(file.as)) continue;
 		for (const [route, when] of Object.entries(file.fetched)) {
-			if (!when.includes(FILE_FETCHED.headPreload)) continue;
-			(routes[route] ??= []).push({
-				href: joinURL(base, file.emitted),
-				as: file.as,
-				...(file.as === 'image' && file.mediaType ? { type: file.mediaType } : {}),
-				...(file.as === 'fetch' ? { crossOrigin: 'anonymous', fetchPriority: 'low' } : {}),
-			});
+			if (!when.includes(FILE_FETCHED.idle)) continue;
+			const order = Math.min(
+				...file.usedBy.filter((use) => use.route === route).map((use) => use.order),
+			);
+			const listed = byRoute.get(route) ?? [];
+			listed.push({ file: [joinURL(base, file.emitted), file.bytes], order });
+			byRoute.set(route, listed);
 		}
 	}
+	const routes: Record<string, IdleFile[]> = {};
+	for (const [route, listed] of byRoute)
+		routes[route] = listed.sort((a, b) => a.order - b.order).map(({ file }) => file);
 	return routes;
 }
 
 /**
- * Appended to a file module of the client build: evaluating it (with the code that imports it, at that code's
- * intent or first run) starts a low-priority fetch of the file. The module imports itself for its own URL.
+ * Appended to a file module of the client build: evaluating it, with the code that imports it (a control's handler at
+ * intent, or the code its step runs), starts a low-priority fetch of the file. The module imports itself for its URL.
  */
 export function fileAnnouncementSource(id: string, fetchAheadModule: string): string | undefined {
-	const as = trackedFileAs(fileMediaType(id));
-	if (as === 'font') return undefined;
-	return `\nimport __marklessFile from ${JSON.stringify(id)};\nimport { fetchAhead as __marklessFetchAhead } from ${JSON.stringify(fetchAheadModule)};\n__marklessFetchAhead(__marklessFile, ${JSON.stringify(as)});\n`;
+	if (!fetchedAhead(trackedFileAs(fileMediaType(id)))) return undefined;
+	return `import __marklessFile from ${JSON.stringify(id)};\nimport { fetchAhead as __marklessFetchAhead } from ${JSON.stringify(fetchAheadModule)};\n__marklessFetchAhead(__marklessFile);\n`;
 }

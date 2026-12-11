@@ -40,6 +40,7 @@ import {
 	plannedStylesheetRoutes,
 	resolverVirtualModuleSourceFile,
 	routeFilePreloads,
+	routeIdleFiles,
 	trackedFilesFromBundle,
 	warmEvaluatedImports,
 	symbolVirtualModuleSourceFile,
@@ -79,6 +80,7 @@ import {
 } from './fragment-navigation.ts';
 import { prefetches, prefetchPolicy, type RouterPrefetch } from './prefetch-policy.ts';
 import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
+import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
 	brotliCopiesPlugin,
@@ -1468,7 +1470,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1486,6 +1488,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  fragmentNavigationSource: ${JSON.stringify(minifiedFragmentNavigationSource())},`,
 		`  fragmentNavigationRunSource: ${JSON.stringify(minifiedFragmentNavigationSource(runFragmentNavigation))},`,
 		`  fragmentNavigationViewportSource: ${JSON.stringify(minifiedFragmentNavigationSource(watchViewport))},`,
+		`  idleFilesSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchFilesAtIdle))},`,
 		...(options.prefetch === undefined
 			? []
 			: [`  prefetch: ${JSON.stringify(options.prefetch)},`]),
@@ -1493,6 +1496,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  routeSsrModulePreloads,`,
 		`  routeIdleModulePreloads,`,
 		`  routeFilePreloads,`,
+		`  routeIdleFiles,`,
 		`  routeResumeModules,`,
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
@@ -1563,6 +1567,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
 				`export const routeFilePreloads = routePreloadData.files ?? {};`,
+				`export const routeIdleFiles = routePreloadData.idleFiles ?? {};`,
 			];
 	return [
 		`const routePreloadsJson = globalThis.__marklessRouterRoutePreloadsJson ?? ${JSON.stringify(ROUTE_PRELOADS_PLACEHOLDER)};`,
@@ -1984,13 +1989,16 @@ function routeModulePreloadsFromBundle(input: {
 			stylesheetOrder.get(routeFile),
 		);
 	}
-	const files = routeFilePreloads(trackedFilesFromBundle(input.bundle), input.base);
+	const record = trackedFilesFromBundle(input.bundle);
+	const files = routeFilePreloads(record, input.base);
+	const idleFiles = routeIdleFiles(record, input.base);
 	return {
 		navigation,
 		ssr,
 		styles,
 		...(Object.keys(idle).length ? { idle } : {}),
 		...(Object.keys(files).length ? { files } : {}),
+		...(Object.keys(idleFiles).length ? { idleFiles } : {}),
 	};
 }
 

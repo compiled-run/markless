@@ -46,6 +46,8 @@ export {
 } from './build/route-pack-groups.ts';
 export {
 	routeFilePreloads,
+	routeIdleFiles,
 	trackedFilesFromBundle,
+	type IdleFile,
 	type TrackedFilePreload,
 } from './build/tracked-files.ts';

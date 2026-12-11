@@ -41,7 +41,7 @@ const FILES: Record<string, string> = {
 		'}',
 	].join('\n'),
 	'lib/level.ts': [
-		'import level from "../media/level.bin?url";',
+		'import level from "../media/level.glb";',
 		'export function loadLevel(canvas: HTMLCanvasElement) {',
 		'\tvoid fetch(level).then((r) => r.arrayBuffer()).then((b) => { canvas.dataset.bytes = String(b.byteLength); });',
 		'}',
@@ -55,10 +55,10 @@ const FILES: Record<string, string> = {
 	].join('\n'),
 };
 
-// Above Vite's 4 KB inline limit, so each is emitted as its own file.
+// Bytes that are not text: a model with no ?url is still a file. Small sizes: no file is ever inlined.
 const MEDIA: Record<string, number> = {
-	'media/photo.png': 6000,
-	'media/level.bin': 9000,
+	'media/photo.png': 600,
+	'media/level.glb': 9000,
 	'media/chime.mp3': 7000,
 };
 
@@ -103,7 +103,7 @@ async function buildRecords(app: App) {
 	};
 }
 
-describe('files an app imports as URLs', () => {
+describe('files an app imports', () => {
 	let app: App | undefined;
 	beforeAll(async () => {
 		app = await buildApp();
@@ -113,53 +113,89 @@ describe('files an app imports as URLs', () => {
 		if (app) await rm(app.root, { recursive: true, force: true });
 	});
 
-	test('the build records each file, its hashed name, and when each page fetches it', async () => {
+	test('the build records each file under a content name, and when each page fetches it', async () => {
 		const records = await buildRecords(app!);
-		const level = records.file('media/level.bin');
+		const level = records.file('media/level.glb');
 		const chime = records.file('media/chime.mp3');
 		const photo = records.file('media/photo.png');
 		for (const file of [level, chime, photo]) {
-			expect(file.inlined).toBe(false);
-			expect(file.emitted).toMatch(/-[\w-]{8}\.\w+$/);
+			expect(file.emitted).toMatch(/^build\/assets\/[a-z]+-[\w-]{10}\.[a-z0-9]+$/);
 			expect(file.bytes).toBe(MEDIA[file.file]);
 			expect(Object.keys(file.fetched)).toEqual(['pages/files.tsrx']);
+			expect(await readFile(join(app!.root, '.output/public', file.emitted))).toEqual(
+				await readFile(join(app!.root, file.file)),
+			);
 		}
 		expect(level.fetched['pages/files.tsrx']).toEqual([FILE_FETCHED.headPreload]);
-		expect(level.firstLoadBytes['pages/files.tsrx']).toBe(MEDIA['media/level.bin']);
+		expect(level.firstLoadBytes['pages/files.tsrx']).toBe(MEDIA['media/level.glb']);
 		const control = chime.usedBy.find(({ kind }) => kind === 'action')!;
 		expect(control.consumer).toMatch(/:click$/);
-		expect(chime.fetched['pages/files.tsrx']).toContain(
-			`${FILE_FETCHED.intent}${control.consumer}`,
+		expect(chime.fetched['pages/files.tsrx']).toEqual(
+			expect.arrayContaining([
+				`${FILE_FETCHED.intent}${control.consumer}`,
+				FILE_FETCHED.idle,
+			]),
 		);
-		expect(chime.fetched['pages/files.tsrx']).not.toContain(FILE_FETCHED.headPreload);
-		expect(photo).toMatchObject({ as: 'image', mediaType: 'image/png' });
+		expect(photo).toMatchObject({
+			as: 'image',
+			fetched: { 'pages/files.tsrx': [FILE_FETCHED.byBrowser] },
+		});
 	});
 
-	test('the head preloads only the file the first render runs code for, after the code', async () => {
+	test('the head preloads only the file the first render reads, after the code; only that page carries an idle list', async () => {
 		const records = await buildRecords(app!);
 		const files = await (await fetch(`${app!.server.origin}/files`)).text();
-		const preloads = files.match(/<link rel="preload"[^>]*>/g) ?? [];
-		expect(preloads).toEqual([
-			`<link rel="preload" as="fetch" href="/${records.file('media/level.bin').emitted}" crossorigin="anonymous" fetchpriority="low">`,
-		]);
 		const head = files.slice(0, files.indexOf('</head>'));
+		expect(head.match(/<link rel="preload"[^>]*>/g) ?? []).toEqual([
+			`<link rel="preload" as="fetch" href="/${records.file('media/level.glb').emitted}" crossorigin="anonymous" fetchpriority="low">`,
+		]);
 		expect(head.lastIndexOf('rel="modulepreload"')).toBeLessThan(head.indexOf('rel="preload"'));
+		expect(files).toContain(`["/${records.file('media/chime.mp3').emitted}",7000]`);
 		const home = await (await fetch(app!.server.origin)).text();
 		expect(home).not.toContain('rel="preload"');
+		expect(home).not.toContain('/build/assets/');
 	});
 
-	test("a control's file is fetched at intent, after its code, and the click fetches nothing", async () => {
+	test("at idle the page fetches its control's file once, and the click fetches nothing", async () => {
 		const records = await buildRecords(app!);
 		const chime = `/${records.file('media/chime.mp3').emitted}`;
-		const level = `/${records.file('media/level.bin').emitted}`;
+		const level = `/${records.file('media/level.glb').emitted}`;
 		const browser = await launchBrowser(chromium);
 		try {
 			const tab = await browser.newPage();
 			const requests: string[] = [];
 			tab.on('request', (request) => requests.push(new URL(request.url()).pathname));
-			await tab.goto(`${app!.server.origin}/files`, { waitUntil: 'networkidle' });
+			await tab.goto(`${app!.server.origin}/files`, { waitUntil: 'load' });
 			await expect.poll(() => tab.locator('canvas').getAttribute('data-bytes')).toBe('9000');
+			await expect.poll(() => requests.includes(chime)).toBe(true);
 			expect(requests.filter((path) => path === level)).toHaveLength(1);
+			const beforePress = requests.length;
+			await tab.hover('button');
+			await tab.click('button');
+			await expect.poll(() => tab.locator('button').textContent()).toBe(`Ring ${chime}`);
+			expect(
+				requests.slice(beforePress).filter((path) => path.startsWith('/build/assets/')),
+			).toEqual([]);
+			expect(requests.filter((path) => path === chime)).toHaveLength(1);
+		} finally {
+			await browser.close();
+		}
+	});
+
+	test("with Save-Data the page fetches nothing at idle; the control's file comes at intent, after its code", async () => {
+		const records = await buildRecords(app!);
+		const chime = `/${records.file('media/chime.mp3').emitted}`;
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			await tab.addInitScript(() =>
+				Object.defineProperty(navigator, 'connection', {
+					value: { saveData: true, effectiveType: '4g' },
+				}),
+			);
+			const requests: string[] = [];
+			tab.on('request', (request) => requests.push(new URL(request.url()).pathname));
+			await tab.goto(`${app!.server.origin}/files`, { waitUntil: 'networkidle' });
 			expect(requests).not.toContain(chime);
 			await tab.hover('button');
 			await expect.poll(() => requests.includes(chime)).toBe(true);
@@ -170,7 +206,6 @@ describe('files an app imports as URLs', () => {
 			await tab.click('button');
 			await expect.poll(() => tab.locator('button').textContent()).toBe(`Ring ${chime}`);
 			expect(requests.slice(beforeClick)).toEqual([]);
-			expect(requests.filter((path) => path === chime)).toHaveLength(1);
 		} finally {
 			await browser.close();
 		}
@@ -189,7 +224,7 @@ describe('files an app imports as URLs', () => {
 			await tab.hover('button');
 			await tab.click('button');
 			await expect.poll(() => tab.locator('button').textContent()).toBe('Count 1');
-			expect(requests.filter((path) => path.startsWith('/assets/'))).toEqual([]);
+			expect(requests.filter((path) => path.startsWith('/build/assets/'))).toEqual([]);
 			for (const chunk of fetchAheadChunks) expect(requests).not.toContain(`/build/${chunk}`);
 		} finally {
 			await browser.close();

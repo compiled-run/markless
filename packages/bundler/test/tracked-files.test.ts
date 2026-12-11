@@ -4,148 +4,156 @@ import {
 	FILE_FETCHED,
 	fileAnnouncementSource,
 	routeFilePreloads,
+	routeIdleFiles,
 	trackedFilesRecord,
+	type FileModule,
 } from '../src/build/tracked-files.ts';
 
-const ROOT = '/app';
+type Kind = 'boot' | 'render' | 'action' | 'reveal';
 
-function closures(
-	route: string,
-	consumers: Array<
-		[key: string, kind: 'boot' | 'render' | 'action' | 'reveal', modules: string[]]
-	>,
+function route(
+	name: string,
+	consumers: Array<[key: string, kind: Kind, modules: string[]]>,
 ): RouteInteractionClosures {
-	return { route, consumers: consumers.map(([key, kind, modules]) => ({ key, kind, modules })) };
+	return {
+		route: name,
+		consumers: consumers.map(([key, kind, modules]) => ({ key, kind, modules })),
+	};
 }
 
-const bytes = (length: number) => new Uint8Array(length).fill(7);
+function fileModules(...files: Array<[id: string, source: string, bytes: number]>) {
+	return new Map<string, FileModule>(
+		files.map(([id, source, bytes]) => [
+			id,
+			{ source, fileName: `build/assets/${source.split('/').pop()}`, bytes },
+		]),
+	);
+}
 
 describe('the file record', () => {
-	// Two shapes of one structure: a file the page boot reaches, one only a control reaches, one nothing reaches.
+	// Two shapes of one structure: a file the page's boot code reads, one only a control reads, one nothing reaches.
 	test.each([
 		{
-			route: 'pages/files.tsrx',
-			boot: '/app/assets/level.bin?url',
-			intent: '/app/assets/chime.mp3',
-			unreached: '/app/assets/later.webp',
+			page: 'pages/files.tsrx',
+			boot: ['/app/media/level.glb', 'media/level.glb'],
+			control: ['/app/media/chime.mp3', 'media/chime.mp3'],
+			unreached: ['/app/media/later.bin?url', 'media/later.bin'],
 			action: 'action:pages/files.tsrx#h3:click',
 		},
 		{
-			route: 'pages/shop/cart.tsrx',
-			boot: '/app/media/hero.avif',
-			intent: '/app/sounds/sold.ogg?url',
-			unreached: '/app/data/table.csv?url',
+			page: 'pages/shop/cart.tsrx',
+			boot: ['/app/data/prices.csv?url', 'data/prices.csv'],
+			control: ['/app/sounds/sold.ogg', 'sounds/sold.ogg'],
+			unreached: ['/app/data/table.json?url', 'data/table.json'],
 			action: 'action:pages/shop/cart.tsrx#h9:pointerdown',
 		},
-	])('$route: when each file is fetched comes from the closures that reach it', (shape) => {
+	])('$page: when each file is fetched follows the closures that reach it', (shape) => {
 		const record = trackedFilesRecord({
-			root: ROOT,
-			fileModules: new Set([shape.boot, shape.intent, shape.unreached]),
+			fileModules: fileModules(
+				[shape.boot[0]!, shape.boot[1]!, 100],
+				[shape.control[0]!, shape.control[1]!, 200],
+				[shape.unreached[0]!, shape.unreached[1]!, 300],
+			),
 			closures: [
-				closures(shape.route, [
-					['boot', 'boot', ['/app/lib/a.ts', shape.boot]],
-					['render', 'render', [shape.boot, shape.intent]],
-					[shape.action, 'action', ['/app/lib/b.ts', shape.intent]],
+				route(shape.page, [
+					['boot', 'boot', ['/app/lib/a.ts', shape.boot[0]!]],
+					['render', 'render', [shape.boot[0]!, shape.control[0]!]],
+					[shape.action, 'action', ['/app/lib/b.ts', shape.control[0]!]],
 				]),
-				closures('pages/plain.tsrx', [['boot', 'boot', ['/app/lib/a.ts']]]),
+				route('pages/plain.tsrx', [['boot', 'boot', ['/app/lib/a.ts']]]),
 			],
-			emitted: new Map(
-				[shape.boot, shape.intent, shape.unreached].map((id, index) => {
-					const source = id.slice(ROOT.length + 1).split('?')[0]!;
-					return [
-						source,
-						{
-							fileName: `assets/f${index}-h4sh.x`,
-							source: bytes(100 * (index + 1)),
-						},
-					];
-				}),
-			),
 		})!;
-		const byFile = new Map(record.files.map((file) => [`${ROOT}/${file.file}`, file]));
-		const boot = byFile.get(shape.boot.split('?')[0]!)!;
-		const intent = byFile.get(shape.intent.split('?')[0]!)!;
-		const unreached = byFile.get(shape.unreached.split('?')[0]!)!;
+		const file = (source: string) => record.files.find((f) => f.file === source)!;
 
-		expect(boot.fetched).toEqual({ [shape.route]: [FILE_FETCHED.headPreload] });
-		expect(boot.firstLoadBytes).toEqual({ [shape.route]: 100 });
-		expect(intent.fetched).toEqual({
-			[shape.route]: [FILE_FETCHED.clientRender, `${FILE_FETCHED.intent}${shape.action}`],
-		});
-		expect(intent.firstLoadBytes).toEqual({ [shape.route]: 0 });
-		expect(unreached.usedBy).toEqual([]);
-		expect(unreached.fetched).toEqual({ '*': [FILE_FETCHED.importerRuns] });
+		expect(file(shape.boot[1]!).fetched).toEqual({ [shape.page]: [FILE_FETCHED.headPreload] });
+		expect(file(shape.boot[1]!).firstLoadBytes).toEqual({ [shape.page]: 100 });
+		expect(file(shape.control[1]!).fetched[shape.page]).toEqual([
+			FILE_FETCHED.clientRender,
+			`${FILE_FETCHED.intent}${shape.action}`,
+			FILE_FETCHED.idle,
+		]);
+		expect(file(shape.control[1]!).firstLoadBytes).toEqual({ [shape.page]: 0 });
+		expect(file(shape.unreached[1]!).fetched).toEqual({ '*': [FILE_FETCHED.importerRuns] });
 		expect(
-			record.files.every(
-				(file) => !file.usedBy.some(({ route }) => route === 'pages/plain.tsrx'),
-			),
-		).toBe(true);
+			record.files.some((f) => f.usedBy.some(({ route }) => route === 'pages/plain.tsrx')),
+		).toBe(false);
 	});
 
 	test('an app without file modules has no record', () => {
 		expect(
 			trackedFilesRecord({
-				root: ROOT,
-				fileModules: new Set(),
-				closures: [closures('pages/index.tsrx', [['boot', 'boot', ['/app/lib/a.ts']]])],
-				emitted: new Map(),
+				fileModules: new Map(),
+				closures: [route('pages/index.tsrx', [['boot', 'boot', ['/app/lib/a.ts']]])],
 			}),
 		).toBeUndefined();
 	});
 
-	test('a file inlined as a data: URL is recorded but never preloaded', () => {
+	test('images and fonts are left to the browser: never preloaded, never fetched at idle, never announced', () => {
 		const record = trackedFilesRecord({
-			root: ROOT,
-			fileModules: new Set(['/app/icons/dot.png']),
-			closures: [closures('pages/index.tsrx', [['boot', 'boot', ['/app/icons/dot.png']]])],
-			emitted: new Map(),
-		})!;
-		expect(record.files[0]).toMatchObject({ inlined: true, bytes: 0 });
-		expect(record.files[0]!.fetched['pages/index.tsrx']).toEqual([FILE_FETCHED.importerRuns]);
+			fileModules: fileModules(
+				['/app/art/poster.svg', 'art/poster.svg', 9],
+				['/app/type/face.woff2', 'type/face.woff2', 9],
+			),
+			closures: [
+				route('pages/index.tsrx', [
+					['boot', 'boot', ['/app/art/poster.svg', '/app/type/face.woff2']],
+					['action:pages/index.tsrx#h1:click', 'action', ['/app/art/poster.svg']],
+				]),
+			],
+		});
+		expect(record!.files.map((f) => [f.as, f.fetched['pages/index.tsrx']])).toEqual([
+			['image', [FILE_FETCHED.byBrowser]],
+			['font', [FILE_FETCHED.importerRuns]],
+		]);
 		expect(routeFilePreloads(record, '/')).toEqual({});
-	});
-
-	test('a font is never preloaded in the head', () => {
-		const record = trackedFilesRecord({
-			root: ROOT,
-			fileModules: new Set(['/app/type/face.woff2']),
-			closures: [closures('pages/index.tsrx', [['boot', 'boot', ['/app/type/face.woff2']]])],
-			emitted: new Map([
-				['type/face.woff2', { fileName: 'assets/face-h4sh.woff2', source: bytes(9) }],
-			]),
-		})!;
-		expect(record.files[0]!.as).toBe('font');
-		expect(routeFilePreloads(record, '/')).toEqual({});
+		expect(routeIdleFiles(record, '/')).toEqual({});
+		expect(
+			fileAnnouncementSource('/app/art/poster.svg', '/web/fetch-ahead.ts'),
+		).toBeUndefined();
 		expect(
 			fileAnnouncementSource('/app/type/face.woff2', '/web/fetch-ahead.ts'),
 		).toBeUndefined();
 	});
 });
 
-describe('head preloads from the record', () => {
-	test('each boot file gets the destination, media type and CORS mode its use needs', () => {
-		const record = trackedFilesRecord({
-			root: ROOT,
-			fileModules: new Set(['/app/a/sky.png', '/app/a/terrain.glb?url']),
-			closures: [
-				closures('pages/world.tsrx', [
-					['boot', 'boot', ['/app/a/sky.png', '/app/a/terrain.glb?url']],
-				]),
-			],
-			emitted: new Map([
-				['a/sky.png', { fileName: 'assets/sky-AAAA.png', source: bytes(3) }],
-				['a/terrain.glb', { fileName: 'assets/terrain-BBBB.glb', source: bytes(5) }],
+describe('what a page fetches ahead', () => {
+	const record = trackedFilesRecord({
+		fileModules: fileModules(
+			['/app/a/terrain.glb', 'a/terrain.glb', 5],
+			['/app/a/door.bin', 'a/door.bin', 7],
+			['/app/a/later.bin', 'a/later.bin', 3],
+		),
+		closures: [
+			route('pages/world.tsrx', [
+				['boot', 'boot', ['/app/a/terrain.glb']],
+				['action:pages/world.tsrx#h2:click', 'action', ['/app/a/later.bin']],
+				[
+					'action:pages/world.tsrx#h1:click',
+					'action',
+					['/app/a/door.bin', '/app/a/later.bin'],
+				],
 			]),
-		});
+		],
+	});
+
+	test('the head preloads what the first render reads, as a fetch, low priority', () => {
 		expect(routeFilePreloads(record, '/base/')).toEqual({
 			'pages/world.tsrx': [
-				{ href: '/base/assets/sky-AAAA.png', as: 'image', type: 'image/png' },
 				{
-					href: '/base/assets/terrain-BBBB.glb',
+					href: '/base/build/assets/terrain.glb',
 					as: 'fetch',
 					crossOrigin: 'anonymous',
 					fetchPriority: 'low',
 				},
+			],
+		});
+	});
+
+	test('idle fetches what only controls read, once each, in the order the page lists its controls', () => {
+		expect(routeIdleFiles(record, '/')).toEqual({
+			'pages/world.tsrx': [
+				['/build/assets/later.bin', 3],
+				['/build/assets/door.bin', 7],
 			],
 		});
 	});

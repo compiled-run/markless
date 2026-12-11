@@ -67,26 +67,24 @@ afterEach(() => {
 	(globalThis as { document?: unknown }).document = realDocument;
 });
 
-test('fetchAhead adds one low-priority preload per address, CORS mode only for fetch()', () => {
+test('fetchAhead adds one low-priority fetch preload per address', () => {
 	const document = fakeDocument();
 	(globalThis as { document?: unknown }).document = document;
-	fetchAhead('/assets/chime-x.mp3', 'fetch');
-	fetchAhead('/assets/chime-x.mp3', 'fetch');
-	fetchAhead('/assets/card-x.png', 'image');
-	fetchAhead('data:image/png;base64,AAAA', 'image');
-	expect(document.links).toEqual([
-		{
+	fetchAhead('/build/assets/chime-x.mp3');
+	fetchAhead('/build/assets/chime-x.mp3');
+	fetchAhead('/build/assets/level-y.glb');
+	expect(document.links).toEqual(
+		['/build/assets/chime-x.mp3', '/build/assets/level-y.glb'].map((href) => ({
 			rel: 'preload',
 			as: 'fetch',
-			href: '/assets/chime-x.mp3',
+			href,
 			fetchPriority: 'low',
 			crossOrigin: 'anonymous',
-		},
-		{ rel: 'preload', as: 'image', href: '/assets/card-x.png', fetchPriority: 'low' },
-	]);
+		})),
+	);
 });
 
 test('fetchAhead does nothing where there is no document', () => {
 	(globalThis as { document?: unknown }).document = undefined;
-	expect(() => fetchAhead('/assets/server-x.bin', 'fetch')).not.toThrow();
+	expect(() => fetchAhead('/build/assets/server-x.bin')).not.toThrow();
 });
