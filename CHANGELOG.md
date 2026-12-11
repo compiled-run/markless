@@ -10,6 +10,22 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.17.0
+
+### Breaking changes
+
+- **@markless/compiler:** Tsconfig names the editor compilers @markless/compiler/editor and @markless/compiler/editor-strict.
+
+### @markless/compiler
+
+- **Fixed:** A storage() declared in a shared() factory is a member read and written through the shared value from any file.
+
+### @markless/typescript-plugin
+
+- **Fixed:** A lone @ in a component body offers the @ snippets with TypeScript 7.
+
+[All 119 commits since v0.16.0](https://github.com/compiled-run/markless/compare/v0.16.0...v0.17.0)
+
 ## 0.16.0
 
 ### @markless/bundler
