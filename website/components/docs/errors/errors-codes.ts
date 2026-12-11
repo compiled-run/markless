@@ -1805,7 +1805,7 @@ export const errorCodes: Readonly<
 			'A module the page loads as it starts waits on another module it loads with `import()`, and nothing asks for that one up front.',
 		internal: false,
 		guide: true,
-		before: true,
+		before: false,
 		example: true,
 		why: false,
 		suggestion: false,

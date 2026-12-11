@@ -126,13 +126,6 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'A module the page loads as it starts waits on another module it loads with `import()`, and nothing asks for that one up front.',
 		what: 'A module an app loads with `import()` is a part: it comes with its own code and files. Here the page starts by loading one part, and that part waits (`await`, `.then`, `Promise.all`) on a second part it loads itself. The second part starts to download only once the first has arrived and run, so the page starts after both, one after the other. The page still works; it starts later than it could.',
 		how: 'Load the second part from the same step that loads the first, so both download at once, or stop waiting on it where the first part starts: let it finish later. The build writes every part, the step that loads it and what it waits on to `build/parts.json`.',
-		before: [
-			'// camp.ts, loaded with import() as the page starts',
-			"export async function pitch() {",
-			"\tconst line = await import('./washline.ts');",
-			'\tawait line.settled;',
-			'}',
-		],
 		example: [
 			"// day.ts: the step that loads camp.ts asks for washline.ts too",
 			"const [{ pitch }, line] = await Promise.all([import('./camp.ts'), import('./washline.ts')]);",
