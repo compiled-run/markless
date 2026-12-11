@@ -10,7 +10,12 @@ import {
 	type FileModule,
 } from '../build/tracked-files.ts';
 
-/** The file a module stands for, when the build made it a file module. */
+/** Whether Vite loaded a module as one of its asset types (its own record on the module). */
+export function isViteAssetModule(meta: Readonly<Record<string, unknown>> | undefined): boolean {
+	return meta?.['vite:asset'] === true;
+}
+
+/** The file a module stands for, when Markless made it a file module. */
 export function fileModuleOf(
 	meta: Readonly<Record<string, unknown>> | undefined,
 ): FileModule | undefined {
@@ -23,10 +28,9 @@ const SNIFF_BYTES = 8192;
 const HASH_CACHE = 'node_modules/.cache/markless/file-hashes.json';
 
 /**
- * Imports of files (images, fonts, sounds, models, data) become file modules: the module's value is the URL of the file
- * under build/assets/, named by its content, and the file is linked into the output when the bundle is written.
- * Vite's own asset types and `?url` requests are claimed first; anything else no plugin loads is a file when its bytes
- * are not text.
+ * An imported file whose type Vite does not know (a model, a binary data file) becomes a file module when no plugin
+ * loads it and its bytes are not text: its value is the URL of the file under build/assets/, named by its content, and
+ * the file is linked into the output when the bundle is written. Vite's own asset types and `?url` requests stay Vite's.
  */
 export function fileModulesPlugins(): Plugin[] {
 	let config: ResolvedConfig;
@@ -133,14 +137,16 @@ export function fileModulesPlugins(): Plugin[] {
 						: null;
 				},
 			},
-			async load(id) {
-				const request = requestOf(id);
-				if (!request) return null;
-				const asked = request.query.has('url') && [...request.query.keys()].length === 1;
-				const plain =
-					[...request.query.keys()].length === 0 && config.assetsInclude(request.file);
-				if (!asked && !plain) return null;
-				return fileModule(this.environment.config, id, request.file);
+			// A file Vite loads as an asset keeps Vite's name, the one CSS url() gets too; it only learns to fetch itself.
+			transform: {
+				order: 'post',
+				handler(code, id) {
+					if (config.command !== 'build' || this.environment.config.consumer !== 'client') return null;
+					if (!isViteAssetModule(this.getModuleInfo(id)?.meta)) return null;
+					fetchAheadModule ??= marklessRuntimeSpecifierId('@markless/web/fns/fetch-ahead');
+					const announcement = fetchAheadModule && fileAnnouncementSource(id, fetchAheadModule);
+					return announcement ? { code: `${code}\n${announcement}`, map: null, moduleSideEffects: true } : null;
+				},
 			},
 			async writeBundle(options) {
 				if (this.environment.config.consumer !== 'client' || !options.dir) return;

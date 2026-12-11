@@ -77,6 +77,8 @@ export function nativePackingPlugins(
 	styleOrder?: (source: string) => Iterable<string> | undefined,
 	// The file a module stands for, when the build made it a file module (recorded on the module's meta).
 	fileModuleOf?: (meta: Readonly<Record<string, unknown>> | undefined) => FileModule | undefined,
+	// Whether Vite loaded the module as one of its asset types; its emitted file is found by source path at generate time.
+	isViteAssetModule?: (meta: Readonly<Record<string, unknown>> | undefined) => boolean,
 ): NativePackingPlugin[] {
 	let groups = new Map<string, string>();
 	let moduleRoutes = new Map<string, ReadonlySet<string>>();
@@ -86,6 +88,7 @@ export function nativePackingPlugins(
 	let eagerLazyRoutes = new Map<string, ReadonlyArray<string>>();
 	let closures: RouteInteractionClosures[] | undefined;
 	let fileModules = new Map<string, FileModule>();
+	let viteAssetModules = new Set<string>();
 	let partitioned = false;
 	let dynamicImporters = new Map<string, readonly string[]>();
 	const facades = lazyModuleFacadesPlugin(
@@ -111,6 +114,7 @@ export function nativePackingPlugins(
 				eagerLazyRoutes = new Map();
 				closures = undefined;
 				fileModules = new Map();
+				viteAssetModules = new Set();
 				partitioned = false;
 				dynamicImporters = new Map();
 				if (error) return;
@@ -140,6 +144,7 @@ export function nativePackingPlugins(
 					if (!info || ('isExternal' in info && info.isExternal)) continue;
 					const file = fileModuleOf?.(info.meta);
 					if (file) fileModules.set(id, file);
+					else if (isViteAssetModule?.(info.meta)) viteAssetModules.add(id);
 					const handlerSource = sourceForSymbolVirtualImporter(id);
 					const eventSource =
 						handlerSource ??
@@ -351,9 +356,19 @@ export function nativePackingPlugins(
 				for (const chunk of Object.values(bundle))
 					if (chunk.type === 'chunk' && !chunk.moduleIds.length && chunk.facadeModuleId)
 						add(chunk.facadeModuleId, chunk.fileName);
-				const files = trackedFilesRecord({ fileModules, closures });
+				const files = trackedFilesRecord({
+					fileModules: new Map([
+						...fileModules,
+						...viteFileModules(root(), viteAssetModules, bundle),
+					]),
+					closures,
+				});
 				if (files)
-					this.emitFile({ type: 'asset', fileName: MARKLESS_ASSETS, source: JSON.stringify(files) });
+					this.emitFile({
+						type: 'asset',
+						fileName: MARKLESS_ASSETS,
+						source: JSON.stringify(files),
+					});
 				this.emitFile({
 					type: 'asset',
 					fileName: MARKLESS_INTERACTION_CLOSURES_ASSET,
@@ -374,6 +389,40 @@ export function nativePackingPlugins(
 		packTopLevelPlugin(),
 		shortExportNamesPlugin(() => facades.api.removedChunks()),
 	];
+}
+
+// Vite records the source path of each file it emits; a Vite asset module it inlined or served from public/ has none.
+function viteFileModules(
+	root: string,
+	ids: ReadonlySet<string>,
+	bundle: Record<
+		string,
+		{
+			type: string;
+			fileName: string;
+			originalFileNames?: readonly string[];
+			source?: string | Uint8Array;
+		}
+	>,
+): [string, FileModule][] {
+	const emitted = new Map<string, { fileName: string; bytes: number }>();
+	for (const output of Object.values(bundle))
+		if (output.type === 'asset')
+			for (const source of output.originalFileNames ?? [])
+				emitted.set(source, {
+					fileName: output.fileName,
+					bytes:
+						typeof output.source === 'string'
+							? new TextEncoder().encode(output.source).length
+							: (output.source?.length ?? 0),
+				});
+	const files: [string, FileModule][] = [];
+	for (const id of ids) {
+		const source = relative(root, id.split('?')[0]!);
+		const file = emitted.get(source);
+		if (file) files.push([id, { source, ...file }]);
+	}
+	return files;
 }
 
 // A transform names its style modules by virtual id; the build graph names them with Rolldown's `\0` prefix.

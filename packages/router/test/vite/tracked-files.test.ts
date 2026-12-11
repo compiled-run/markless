@@ -55,9 +55,9 @@ const FILES: Record<string, string> = {
 	].join('\n'),
 };
 
-// Bytes that are not text: a model with no ?url is still a file. Small sizes: no file is ever inlined.
+// Bytes that are not text: a model with no ?url is still a file. Above Vite's 4 KB inline limit for its own types.
 const MEDIA: Record<string, number> = {
-	'media/photo.png': 600,
+	'media/photo.png': 6000,
 	'media/level.glb': 9000,
 	'media/chime.mp3': 7000,
 };
@@ -96,6 +96,7 @@ async function buildRecords(app: App) {
 	};
 	return {
 		file: (source: string) => record.files.find((file) => file.file === source)!,
+		hrefs: new Set(record.files.map((file) => `/${file.emitted}`)),
 		chunksWith: (key: string) =>
 			Object.entries(attribution.chunks)
 				.filter(([, chunk]) => chunk.modules.some(([, module]) => module === key))
@@ -114,18 +115,21 @@ describe('files an app imports', () => {
 	});
 
 	test('the build records each file under a content name, and when each page fetches it', async () => {
+		// A type Vite knows keeps Vite's name (the one CSS url() gets too); a binary type it does not know is named by Markless under build/.
 		const records = await buildRecords(app!);
 		const level = records.file('media/level.glb');
 		const chime = records.file('media/chime.mp3');
 		const photo = records.file('media/photo.png');
 		for (const file of [level, chime, photo]) {
-			expect(file.emitted).toMatch(/^build\/assets\/[a-z]+-[\w-]{10}\.[a-z0-9]+$/);
+			expect(file.emitted).toMatch(/^(build\/)?assets\/[a-z]+-[\w-]{8,10}\.[a-z0-9]+$/);
 			expect(file.bytes).toBe(MEDIA[file.file]);
 			expect(Object.keys(file.fetched)).toEqual(['pages/files.tsrx']);
 			expect(await readFile(join(app!.root, '.output/public', file.emitted))).toEqual(
 				await readFile(join(app!.root, file.file)),
 			);
 		}
+		expect(level.emitted).toMatch(/^build\/assets\/level-/);
+		expect(chime.emitted).toMatch(/^assets\/chime-/);
 		expect(level.fetched['pages/files.tsrx']).toEqual([FILE_FETCHED.headPreload]);
 		expect(level.firstLoadBytes['pages/files.tsrx']).toBe(MEDIA['media/level.glb']);
 		const control = chime.usedBy.find(({ kind }) => kind === 'action')!;
@@ -142,18 +146,17 @@ describe('files an app imports', () => {
 		});
 	});
 
-	test('the head preloads only the file the first render reads, after the code; only that page carries an idle list', async () => {
+	test('the page preloads only the file the first render reads, after the code; only that page carries an idle list', async () => {
 		const records = await buildRecords(app!);
 		const files = await (await fetch(`${app!.server.origin}/files`)).text();
-		const head = files.slice(0, files.indexOf('</head>'));
-		expect(head.match(/<link rel="preload"[^>]*>/g) ?? []).toEqual([
+		expect(files.match(/<link rel="preload"[^>]*>/g) ?? []).toEqual([
 			`<link rel="preload" as="fetch" href="/${records.file('media/level.glb').emitted}" crossorigin="anonymous" fetchpriority="low">`,
 		]);
-		expect(head.lastIndexOf('rel="modulepreload"')).toBeLessThan(head.indexOf('rel="preload"'));
+		expect(files.lastIndexOf('rel="modulepreload"', files.indexOf('</head>'))).toBeLessThan(files.indexOf('rel="preload"'));
 		expect(files).toContain(`["/${records.file('media/chime.mp3').emitted}",7000]`);
 		const home = await (await fetch(app!.server.origin)).text();
 		expect(home).not.toContain('rel="preload"');
-		expect(home).not.toContain('/build/assets/');
+		for (const href of records.hrefs) expect(home).not.toContain(href);
 	});
 
 	test("at idle the page fetches its control's file once, and the click fetches nothing", async () => {
@@ -174,7 +177,7 @@ describe('files an app imports', () => {
 			await tab.click('button');
 			await expect.poll(() => tab.locator('button').textContent()).toBe(`Ring ${chime}`);
 			expect(
-				requests.slice(beforePress).filter((path) => path.startsWith('/build/assets/')),
+				requests.slice(beforePress).filter((path) => records.hrefs.has(path)),
 			).toEqual([]);
 			expect(requests.filter((path) => path === chime)).toHaveLength(1);
 		} finally {
@@ -224,7 +227,7 @@ describe('files an app imports', () => {
 			await tab.hover('button');
 			await tab.click('button');
 			await expect.poll(() => tab.locator('button').textContent()).toBe('Count 1');
-			expect(requests.filter((path) => path.startsWith('/build/assets/'))).toEqual([]);
+			expect(requests.filter((path) => records.hrefs.has(path))).toEqual([]);
 			for (const chunk of fetchAheadChunks) expect(requests).not.toContain(`/build/${chunk}`);
 		} finally {
 			await browser.close();

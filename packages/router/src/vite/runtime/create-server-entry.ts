@@ -20,7 +20,6 @@ import {
 import {
 	renderToString,
 	splitEarlyEventCapture,
-	type FilePreloadInput,
 	type ModulePreloadInput,
 	type RenderHeadInjection,
 	type SsrRenderArtifact,
@@ -124,7 +123,7 @@ export interface ServerEntryOptions {
 	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	// Files a landing's first-render code needs, linked after its code.
-	readonly routeFilePreloads?: Readonly<Record<string, readonly FilePreloadInput[]>>;
+	readonly routeFilePreloads?: Readonly<Record<string, readonly { readonly href: string }[]>>;
 	// Files a page's controls read, fetched at idle when the connection allows: [href, bytes], in the order of the controls.
 	readonly routeIdleFiles?: Readonly<Record<string, readonly (readonly [string, number])[]>>;
 	readonly routeStylesheets?: Record<string, readonly string[]>;
@@ -492,7 +491,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 			fragment ? undefined : options.routeIdleModulePreloads?.[file],
 			fragment || !options.routeIdleFiles?.[file]
 				? undefined
-				: { files: options.routeIdleFiles[file]!, source: options.idleFilesSource ?? fetchFilesAtIdle.toString() },
+				: {
+						files: options.routeIdleFiles[file]!,
+						source: options.idleFilesSource ?? fetchFilesAtIdle.toString(),
+					},
+			fragment ? undefined : options.routeFilePreloads?.[file],
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -522,7 +525,6 @@ export function createServerEntry(options: ServerEntryOptions) {
 				landingModulePreloads(
 					resumes ? options.routeSsrModulePreloads?.[file] : undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
-					resumes ? options.routeFilePreloads?.[file] : undefined,
 				),
 		};
 
@@ -730,6 +732,7 @@ function routedPageArtifact(
 	swapModules?: SwapModulesAtPress,
 	idlePreloads?: readonly string[],
 	idleFiles?: { readonly files: readonly (readonly [string, number])[]; readonly source: string },
+	filePreloads?: readonly { readonly href: string }[],
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -749,7 +752,10 @@ function routedPageArtifact(
 			if (!output) return { html: '' };
 			const routeScript =
 				output.state || output.view
-					? renderRouteScript(route) + renderIdlePreloadLinks(idlePreloads) + renderIdleFiles(idleFiles)
+					? renderRouteScript(route) +
+						renderFilePreloads(filePreloads) +
+						renderIdlePreloadLinks(idlePreloads) +
+						renderIdleFiles(idleFiles)
 					: '';
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
@@ -822,14 +828,12 @@ function withPagePropsCell(state: unknown, props: PageComponentProps): unknown {
 function landingModulePreloads(
 	routePreloads: readonly ModulePreloadInput[] | undefined,
 	linkBridgePath?: string,
-	files?: readonly FilePreloadInput[],
-): readonly (ModulePreloadInput | FilePreloadInput)[] | undefined {
+): readonly ModulePreloadInput[] | undefined {
 	const preloads: ModulePreloadInput[] = [];
 	addModulePreloads(preloads, new Set(), routePreloads);
 	// Low: Chromium sends a high-priority script ahead of first paint, and Lighthouse counts every one finished before it as render-blocking.
-	const landing: (ModulePreloadInput | FilePreloadInput)[] = preloads.map(lowFetchPriority);
+	const landing = preloads.map(lowFetchPriority);
 	if (linkBridgePath) landing.push({ href: linkBridgePath, fetchPriority: 'low' });
-	if (files) landing.push(...files);
 	return landing.length > 0 ? landing : undefined;
 }
 
@@ -1166,7 +1170,21 @@ function renderIdlePreloadLinks(hrefs: readonly string[] | undefined): string {
 	return `<template>${links}</template><script>{let t=document.currentScript.previousSibling,f=()=>document.head.append(t.content);new PerformanceObserver(l=>l.getEntriesByName("first-contentful-paint")[0]&&f()).observe({type:"paint",buffered:!0});addEventListener("load",f)}</script>`;
 }
 
-function renderIdleFiles(idle: { readonly files: readonly (readonly [string, number])[]; readonly source: string } | undefined): string {
+// Files the page's startup code reads: in the first parse, after the head's code links.
+function renderFilePreloads(files: readonly { readonly href: string }[] | undefined): string {
+	return (files ?? [])
+		.map(
+			({ href }) =>
+				`<link rel="preload" as="fetch" href="${escapeHtml(href)}" crossorigin="anonymous" fetchpriority="low">`,
+		)
+		.join('');
+}
+
+function renderIdleFiles(
+	idle:
+		| { readonly files: readonly (readonly [string, number])[]; readonly source: string }
+		| undefined,
+): string {
 	if (!idle?.files.length) return '';
 	return `<script>(${idle.source})(${escapeScriptJson(idle.files)},${FRAGMENT_GUESS_BUDGET_BYTES},${FRAGMENT_IDLE_WITHOUT_CONNECTION_INFO})</script>`;
 }
