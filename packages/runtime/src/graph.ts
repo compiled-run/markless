@@ -460,10 +460,8 @@ type FlushPhase =
 
 // A dev server serves each reader as its own module: the readers after the first ask for their code while the first runs, not one per await.
 function startLoadingCode(subscriptions: ReadonlyArray<RuntimeGraphSubscription>): void {
-	for (const subscription of subscriptions.slice(1)) {
-		const code = subscription.code?.() as PromiseLike<unknown> | undefined;
-		if (typeof code?.then === 'function') code.then(undefined, () => {});
-	}
+	for (const subscription of subscriptions.slice(1))
+		void Promise.resolve(subscription.code?.()).catch(() => {});
 }
 
 function assertFlushMove(from: FlushPhase, to: FlushPhase): void {
