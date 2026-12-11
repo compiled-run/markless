@@ -350,11 +350,6 @@ jobs:
               if: steps.playwright-cache.outputs.cache-hit != 'true' || steps.apt-cache.outputs.cache-hit != 'true'
               run: pnpm install --frozen-lockfile
 
-            # A stalled mirror request waited out apt's 120 s default before apt tried the next mirror, 10 minutes in all on 2026-10-22.
-            - name: Move past a stalled apt mirror in seconds
-              if: steps.playwright-cache.outputs.cache-hit != 'true' || steps.apt-cache.outputs.cache-hit != 'true'
-              run: printf 'Acquire::http::Timeout "10";\nAcquire::Retries "5";\n' | sudo tee /etc/apt/apt.conf.d/99stalled-mirror
-
             # Browsers only: the system packages come from the apt mirror in their own step below.
             # Playwright skips a browser it finds already installed, so an older entry holding the same build saves the download.
             - name: Restore the previous Playwright browsers
@@ -394,6 +389,7 @@ jobs:
               run: |
                   echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-downloaded-packages
                   if compgen -G '${{ github.workspace }}-playwright-apt/*.deb' > /dev/null; then sudo cp ${{ github.workspace }}-playwright-apt/*.deb /var/cache/apt/archives/; fi
+                  sudo scripts/ci/apt-ubuntu-archive.sh
                   pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
                   mkdir -p ${{ github.workspace }}-playwright-apt
                   cp /var/cache/apt/archives/*.deb ${{ github.workspace }}-playwright-apt/
@@ -487,7 +483,9 @@ jobs:
 
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium webkit
 
             - name: Install Playwright browsers for the node fixture tests
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -591,7 +589,9 @@ jobs:
 
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the vitest browser project
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -751,7 +751,9 @@ jobs:
 
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the pipeline boxes
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1146,7 +1148,9 @@ jobs:
 
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the website boxes
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1265,7 +1269,9 @@ jobs:
 
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true' && runner.environment == 'github-hosted'
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the perf guards
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
@@ -1375,7 +1381,9 @@ jobs:
 
             - name: Install Playwright system dependencies
               if: steps.lane.outputs.run == 'true'
-              run: pnpm --dir packages/vitest-browser exec playwright install-deps chromium
+              run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install-deps chromium
 
             - name: Install Playwright browsers for the demo boxes
               if: steps.lane.outputs.run == 'true' && (steps.playwright-cache.outputs.cache-hit != 'true')
