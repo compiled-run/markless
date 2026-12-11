@@ -12,12 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_RESOLVER_CLAIMS_DIVERGED: MARKLESS_RESOLVER_CLAIMS_DIVERGED: Resolver <resolverId> has incompatible final claim sets.',
 		'Neither claim set contains the other, so accepting either would drop symbol routes the resolver still owns.',
-		'Rebuild the owning module so both publications claim the same set.',
+		'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
 		'https://markless.dev/errors/MARKLESS_RESOLVER_CLAIMS_DIVERGED',
 	],
 	structured: true,
 	why: 'Neither claim set contains the other, so accepting either would drop symbol routes the resolver still owns.',
-	suggestion: 'Rebuild the owning module so both publications claim the same set.',
+	suggestion:
+		'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
 	sources: [
 		{
 			id: 'f0',

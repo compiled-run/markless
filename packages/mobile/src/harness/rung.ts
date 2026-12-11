@@ -512,9 +512,9 @@ async function appStyle(dir: string, name: string, inputs: NativeAppBuild['style
 }
 
 /**
- * An app folder built for a Mac window (the iOS host as a Mac Catalyst app): the iOS payload, and styles whose plans reach a
- * Mac's window sizes and display ratios. The files the shell carries, by path; the style inputs are written beside the app as
- * for a phone build.
+ * An app folder, or a rung's App.tsrx, built for a Mac window (the iOS host as a Mac Catalyst app): the iOS payload, styles whose
+ * plans reach a Mac's window sizes and display ratios, and the shell's test labels when the rung's steps read them. The files the
+ * shell carries, by path; the style inputs are written beside the app as for a phone build.
  */
 export async function loadMacApp(
 	dir: string,
@@ -523,6 +523,36 @@ export async function loadMacApp(
 	const name = basename(dir);
 	const config = readAppConfig(dir);
 	const appConfig = origin === undefined ? config : { ...config, origin };
+	const expectedPath = join(dir, 'expected.json');
+	const expected = existsSync(expectedPath)
+		? readProofExpected(JSON.parse(readFileSync(expectedPath, 'utf8')), expectedPath)
+		: undefined;
+	const labels: Array<[string, Uint8Array]> =
+		expected && readsTestLabels(expected) ? [[PROOF_TEST_LABELS_PATH, new TextEncoder().encode('1')]] : [];
+	if (existsSync(join(dir, COMPONENT_FILE))) {
+		const build = await compileRungComponent(dir, expected?.route, appConfig, 'ios');
+		if (!build.payload)
+			throw new Error(
+				`${name}: ${COMPONENT_FILE} has no ios build\n${build.diagnostics.map((d) => `  ${d.code}: ${d.message}`).join('\n')}`,
+			);
+		const assets: Array<[string, Uint8Array]> = [
+			[PROOF_PAYLOAD_PATH, new TextEncoder().encode(JSON.stringify(build.payload))],
+			...imageAssets(build.images),
+			...labels,
+		];
+		if (build.styles.some((style) => style.cssText.length > 0) || build.stylesheets.length > 0) {
+			writeStyleInput(join(dir, STYLE_INPUT), nativeStyleInput(build.payload, build.styles, build.stylesheets), name);
+			const style = checkPageScroll(
+				await styleExport(join(dir, STYLE_INPUT), name, 'mac'),
+				build,
+				relative(repoRoot, join(dir, COMPONENT_FILE)),
+				name,
+			);
+			const fonts = (JSON.parse(new TextDecoder().decode(style)) as StyleExportFonts).fonts ?? [];
+			assets.push(...styleAssets([[PROOF_STYLE_PATH, styleFor(style, 'ios', name)]], fonts, name, dir));
+		}
+		return { assets: new Map(assets), manifest: build.manifest };
+	}
 	const build = await compileRungApp(dir, {
 		target: 'ios',
 		...(appConfig.device ? { device: appConfig.device } : {}),
@@ -536,6 +566,7 @@ export async function loadMacApp(
 	const assets: Array<[string, Uint8Array]> = [
 		[PROOF_PAYLOAD_PATH, new TextEncoder().encode(JSON.stringify(build.payload))],
 		...imageAssets(build.images),
+		...labels,
 	];
 	if (build.styleInputs.length > 0) {
 		const style = await appStyle(dir, name, build.styleInputs, true);
@@ -611,6 +642,25 @@ function styleAssets(
  * Reads a rung folder and compiles its App.tsrx with the real compiler into the native payload both shells embed. A rung
  * with styles also writes Dragon's input and needs Dragon's export beside it.
  */
+/** A rung's App.tsrx built for one platform: as its page file when the rung names a route, so the router derives it. */
+function compileRungComponent(dir: string, route: string | undefined, appConfig: AppConfig, target: ProofPlatform) {
+	const component = join(dir, COMPONENT_FILE);
+	return compileNativeComponent({
+		// Repo-relative: the scope class hashes the filename, so every checkout builds the same payload and style input.
+		filename: relative(repoRoot, component),
+		source: readFileSync(component, 'utf8'),
+		...(route === undefined ? {} : { page: `pages/${route}.tsrx` }),
+		readModule: readWorkspaceModule,
+		readServedStylesheet: servedReader(dir),
+		readServedFile: servedFileReader(dir),
+		listServedFiles: servedFiles(dir),
+		readAsset: assetReader,
+		...(appConfig.device ? { device: appConfig.device } : {}),
+		...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
+		target,
+	});
+}
+
 export async function loadRung(dir: string): Promise<ProofRung> {
 	const name = basename(dir);
 	const flowPath = join(dir, 'flow.yaml');
@@ -635,21 +685,7 @@ export async function loadRung(dir: string): Promise<ProofRung> {
 	if (existsSync(component)) {
 		const payloads: Partial<Record<ProofPlatform, string>> = {};
 		for (const platform of PROOF_PLATFORMS) {
-			const build = await compileNativeComponent({
-				// Repo-relative: the scope class hashes the filename, so every checkout builds the same payload and style input.
-				filename: relative(repoRoot, component),
-				source: readFileSync(component, 'utf8'),
-				// A rung that is a page compiles as its page file, so the router derives its route.
-				...(expected.route === undefined ? {} : { page: `pages/${expected.route}.tsrx` }),
-				readModule: readWorkspaceModule,
-				readServedStylesheet: servedReader(dir),
-				readServedFile: servedFileReader(dir),
-				listServedFiles: servedFiles(dir),
-				readAsset: assetReader,
-				...(appConfig.device ? { device: appConfig.device } : {}),
-				...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
-				target: platform,
-			});
+			const build = await compileRungComponent(dir, expected.route, appConfig, platform);
 			if (!build.payload) {
 				const lines = build.diagnostics.map(
 					(diagnostic) => `  ${diagnostic.code}: ${diagnostic.message}`,

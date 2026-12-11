@@ -101,7 +101,7 @@ function divergedClaimsDiagnostic(
 		suggestions: [
 			{
 				message:
-					'Rebuild the source so every emitted sibling publishes the same rows for a shared symbol, and clear any stale build cache.',
+					'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED',
@@ -225,7 +225,10 @@ export function linkedResolverClaimVerdict(input: {
 			artifactKeys: ['linkedClaims'],
 			source: input.resolverId,
 			suggestions: [
-				{ message: 'Rebuild the owning module so both publications claim the same set.' },
+				{
+					message:
+						'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
+				},
 			],
 			docsUrl: 'https://markless.dev/errors/MARKLESS_RESOLVER_CLAIMS_DIVERGED',
 		},

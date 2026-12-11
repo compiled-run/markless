@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 361,
+	total: 362,
 	guided: 69,
 	groups: [
 		{
@@ -2146,6 +2146,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a read has no route through its component markless_composed_read_unmapped a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_BUILD_RESULT_MISSING',
+					title: 'A result the build computed could not be loaded: rebuild and deploy every file of the build',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a result the build computed could not be loaded: rebuild and deploy every file of the build markless_build_result_missing a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_RENDER_DATA_STYLE_UNLINKED',

@@ -90,6 +90,7 @@ export async function transformHook(
 			manifestSource,
 		);
 	}
+	ctx.state.runningCompiles.start(source);
 	try {
 		return await runTransformSteps(request);
 	} catch (error) {
@@ -101,6 +102,8 @@ export async function transformHook(
 			error,
 		);
 		throw error;
+	} finally {
+		ctx.state.runningCompiles.finish(source);
 	}
 }
 

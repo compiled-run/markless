@@ -36,6 +36,28 @@ public func marklessPointerMove(_ x: Double, _ y: Double) -> Bool {
 	return true
 }
 
+private var pressed: NSView?
+
+/// Presses the left button at x,y (`down`), or releases it there, to the view the press went to, as AppKit sends a release.
+@_cdecl("markless_pointer_press")
+public func marklessPointerPress(_ x: Double, _ y: Double, _ down: Bool) -> Bool {
+	guard let window = window(), let content = window.contentView else { return false }
+	if down {
+		guard let view = content.hitTest(NSPoint(x: x, y: content.frame.height - y)), let event = mouse(.leftMouseDown, window, x, y) else { return false }
+		pressed = view
+		view.mouseDown(with: event)
+		return true
+	}
+	defer { pressed = nil }
+	guard let view = pressed, let event = mouse(.leftMouseUp, window, x, y) else { return false }
+	view.mouseUp(with: event)
+	return true
+}
+
+/// The longest gap, in seconds, between two clicks that the Mac counts as one double-click.
+@_cdecl("markless_double_click_interval")
+public func marklessDoubleClickInterval() -> Double { NSEvent.doubleClickInterval }
+
 /// Presses and releases the left button at x,y.
 @_cdecl("markless_pointer_click")
 public func marklessPointerClick(_ x: Double, _ y: Double) -> Bool {
