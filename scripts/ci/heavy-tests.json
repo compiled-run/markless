@@ -225,6 +225,7 @@
 		"packages/router/test/vite/unminified-build.test.ts",
 		"packages/router/test/vite/vercel-isr-navigation.test.ts",
 		"packages/router/test/vite/vercel-output.test.ts",
+		"packages/router/test/vite/write-readers-fetched-together.test.ts",
 		"packages/router/test/vite/yardstick-web-870.test.ts",
 		"packages/router/test/vite/yardstick-web-defects.test.ts",
 		"packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",
