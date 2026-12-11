@@ -31,10 +31,14 @@ the sections named:
 1. **Who names the file (section 3).** The draft let Vite emit each file and
    then moved it under `build/assets/`. Rolldown names an emitted file when Vite
    loads the module, before any later step knows the module is a file, so the
-   folder could not be chosen from the fact. Markless now loads file modules
-   itself: it names each file by its content, under `build/assets/`, and links
-   the file into the output when the bundle is written. The bytes never pass
-   through the bundler's memory.
+   folder could not be chosen from the fact.
+   - A type Vite knows (images, fonts, audio, `?url`) keeps Vite's content name
+     under `assets/`. CSS `url()` gets the same name, so a file named both ways
+     downloads once.
+   - A binary type Vite does not know (a model, a data file) is loaded by
+     Markless: named by its content under `build/assets/` and linked into the
+     output when the bundle is written. Its bytes never pass through the
+     bundler's memory.
 2. **How a control's files are fetched (section 4.3).** The draft had the
    bundler write each handler's file list into its code after chunk names are
    fixed. That edits built output, which the repo's rules forbid. Each file
@@ -46,7 +50,10 @@ the sections named:
    is: an app that imports no file builds byte-identical to main.
 4. **Small files (section 3).** The draft kept Vite's inlining under rules
    that need the closures, but Vite decides inlining while loading, before the
-   closures exist. File modules are never inlined.
+   closures exist.
+   - Markless file modules are never inlined.
+   - Vite's asset types keep Vite's 4 KB inlining. An inlined file has no
+     emitted name, so it is left out of the record.
 5. **Plain imports (section 1.1).** `import model from './model.glb'` failed
    without `?url`, because Vite's list of asset types does not include it. A
    module no plugin loads is now a file module when its bytes are not text.
@@ -308,15 +315,16 @@ depends on resolution and on the app's Vite plugins. So classification is the
 bundler's, from the build's own outcome, never from a file extension or a
 query pattern:
 
-- A request is a **file** when the build would otherwise treat it as one, in
-  this order:
-  1. Vite's own list of asset types (`assetsInclude`, Vite's implementation,
-     which the overview allows) or an explicit `?url`;
-  2. after every other plugin has had the chance to load it, a module whose
-     bytes are not text (a NUL byte or invalid UTF-8 in its first 8 KB).
-- Markless loads file modules itself and records each one on the module
-  (`markless:file` meta: source path, content-named output path, size). That
-  record is the fact the closures read.
+- A request is a **file** in one of two ways:
+  1. **Vite loads it as an asset:** one of Vite's own types (`assetsInclude`,
+     Vite's implementation, which the overview allows) or an explicit `?url`.
+     Vite records this on the module (`vite:asset` meta) and records the
+     emitted file's source path, which joins the module to its output name.
+  2. **Markless loads it as a file module:** after every other plugin has had
+     the chance to load it, a module whose bytes are not text (a NUL byte or
+     invalid UTF-8 in its first 8 KB). Markless records it on the module
+     (`markless:file` meta: source path, content-named output path, size).
+- Those two records are the fact the closures read.
 - Anything else the request resolves to is **code**, whatever its spelling.
 - A text file of a type Vite does not know (a `.csv`, say) still needs `?url`:
   the build cannot tell it from code by its bytes.
@@ -358,23 +366,31 @@ natural size) stays phone-owned; which files exist and who uses them is not.
 Platforms: web. iOS and Android package files inside the app, so names and
 cache headers do not apply there; their packaging follows 2.4.
 
-- **Hashed names.** Every file module is named
-  `build/assets/<name>-<hash><ext>`, the hash taken from its bytes. Markless
-  names it while loading the module, so client and server builds agree, and
-  links the file into the client output when the bundle is written (a copy only
-  where links are not possible). Hashes are cached by path, size and
-  modification time in `node_modules/.cache/markless/file-hashes.json`, so an
-  unchanged file is read once. Files under `build/` fall under the immutable
-  cache rule that already exists for `/build/**`.
+- **Hashed names.**
+  - A Markless file module is named `build/assets/<name>-<hash><ext>`, the hash
+    taken from its bytes.
+    - Markless names it while loading the module, so client and server builds
+      agree.
+    - It links the file into the client output when the bundle is written,
+      copying only where links are not possible.
+    - Hashes are cached by path, size and modification time in
+      `node_modules/.cache/markless/file-hashes.json`, so an unchanged file is
+      read once.
+    - These files fall under the immutable cache rule that already exists for
+      `/build/**`.
+  - Vite's asset types keep Vite's content names under `assets/`. They are not
+    under that cache rule yet; extending the rule to exactly the names the
+    record lists is the next step.
 - **Public files.** An import of a root path (`/models/x.glb`) that no module
   answers names a file in `public/`. It becomes a file module like any other,
   under its content name. The public copy still ships, because the build copies
   `public/` whole; an app that imports a file should keep it outside `public/`.
 - **Immutable caching.** `cache-control: public, max-age=31536000, immutable`,
   the same header chunks get. `public/` files keep the host's default header.
-- **No inlining.** File modules are never inlined as `data:` URLs. Inlining
-  only where the first render needs the file would need the closures, which do
-  not exist yet when a module loads.
+- **Inlining.** Markless file modules are never inlined as `data:` URLs.
+  Vite's types keep Vite's 4 KB rule. Inlining only where the first render
+  needs a file would need the closures, which do not exist yet when a module
+  loads.
 - **Compression.** Text-like files (SVG) go through the same precompression
   path as chunks (`nitro-compressed-assets.ts`); already-compressed formats do
   not.
