@@ -534,32 +534,45 @@ in the test app, list included), only on pages whose controls reach files.
   the browser answers the second preload from its preload cache (router test:
   one request per file).
 
-### 4.6 Controls that are present but cannot act yet (specified, not built)
+### 4.6 Controls that are present but cannot act yet (ruled, specified, not built)
 
 A control the page shows but cannot fire yet, in an ordinary app: a wizard's
-"Next" while the step is incomplete, a disabled "Submit" whose handler opens a
-confirmation dialog, a locked door in a game. Its handler's files are needed
-later but certainly, and the visitor's intent cannot come before the control is
-enabled.
+"Next" while the step is incomplete, or a disabled "Submit" whose handler opens
+a confirmation dialog. In a game: a locked door.
 
-**Rule:** files that only such controls read are fetched at idle after the
-current view's files, in the order those controls appear, with the same
-connection rules as section 4.5.
+**Ruling (owner, 10 December):** "the default preloading behavior is whatever
+is the best UX across all the devices and lets them complete the experience".
+These files are not guesses: the visitor must have them to continue.
+- They are fetched in need order, at low priority, after the current view's
+  files have arrived.
+- They are fetched on every connection, slow and Save-Data included. There
+  they simply take longer, and the control stays unable to act until they
+  arrive.
+- The router's guess budget and the Save-Data skip keep applying only to true
+  guesses: controls the visitor may never use (section 4.5).
 
-**Facts it needs, with no library named:**
-1. which control's handler reaches which file (built: section 2.3);
-2. that the control is rendered disabled, or with its handler not attached yet,
-   on first render. The compiler sees the `disabled` binding, and the server
-   render knows its first value: a fact of the view plan and the rendered HTML,
-   not of any library.
+**How the build would tell the two apart, with no library named.** A control
+is *waiting* when all three hold; any other control is a guess:
+1. Its handler exists: a handler symbol in the view plan.
+2. Its first render shows it unable to act. This is one of:
+   - a `disabled` (or `aria-disabled`) attribute bound to an expression the
+     server renders as true;
+   - its handler attached only inside an arm the first render does not show.
+3. The state that condition reads is written by code the page itself runs: a
+   handler, a behavior or an async step on the same page, so the page will
+   flip it.
 
-**Open: the budget.** A wizard's next step is a few kilobytes and fits the
-2 MiB guess budget; a game's next area does not. Two choices:
-- treat "will become enabled" as a certainty and give it its own budget, from
-  the connection's measured speed rather than a fixed size;
-- or leave such files to intent, as today.
-
-This needs an owner ruling.
+**Why it is not built.** Facts 1 and 2 exist (the view plan and the rendered
+HTML). Fact 3 needs the analysis to report, for each state cell an enabling
+condition reads, whether some code on the page writes it. Today that is known
+only for writes made through Markless state in compiled handlers, not for
+writes made by plain code those handlers call. Approximating it would misfile
+guesses as waits, or waits as guesses.
+- Until the analysis reports writes through calls (#1511's call reach is the
+  natural place), files for such controls follow section 4.5.
+- The game's door is not a DOM control at all: its lock is game logic. It
+  falls under this rule only if the game expresses the door as a control whose
+  enabling state the page writes.
 
 ## 5. Feature isolation and the guards that prove it
 
