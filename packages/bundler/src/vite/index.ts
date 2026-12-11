@@ -53,6 +53,7 @@ import {
 } from '../optimized-deps.ts';
 import { RESUME_ENTRY_SPECIFIER, STORAGE_FREE_RESUME_ENTRY_SPECIFIER } from '../source-module.ts';
 import { createMarklessRolldownPlugin } from '../rolldown.ts';
+import { includeProjectPackages } from '../project-packages.ts';
 import {
 	isCompilerStatefulModuleId,
 	sharedReachedRenderDataRequest,
@@ -516,6 +517,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			};
 			hmr.configureServer(server);
 			installDevRuntimeImportResolution(server, viteEnvironmentName('client', options));
+			includeProjectPackages(server, viteEnvironmentName('client', options));
 			devPrerender?.configureServer(server);
 		},
 		transformIndexHtml(html) {

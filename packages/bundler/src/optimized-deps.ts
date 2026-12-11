@@ -150,7 +150,7 @@ function servedFromSource(id: string, root: string, preserveSymlinks: boolean): 
 
 // The nearest node_modules entry above the root, the way resolution finds it;
 // an uninstalled package is left for Vite to report.
-function installedPackage(specifier: string, root: string): string | undefined {
+export function installedPackage(specifier: string, root: string): string | undefined {
 	const segments = specifier.split('/');
 	const name = specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0]!;
 	for (let directory = root; ; directory = dirname(directory)) {
