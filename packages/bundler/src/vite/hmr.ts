@@ -12,6 +12,7 @@ import type { FetchFunctionOptions } from 'vite/module-runner';
 import type { MarklessEnvironment } from '../types.ts';
 import { preflightTsrxModuleDiagnostics } from '../transform.ts';
 import { createDevErrorClientAsset } from '../dev-error/client-asset.ts';
+import { createDevWarmClientAsset, MARKLESS_DEV_WARM_CLIENT_ID } from './dev-warm.ts';
 import {
 	MARKLESS_DEV_ERROR_CLEAR_EVENT,
 	MARKLESS_DEV_ERROR_CLIENT_ID,
@@ -32,6 +33,7 @@ import { moduleIdFor } from '../module-id.ts';
 
 const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
+const RESOLVED_DEV_WARM_CLIENT_ID = `\0${MARKLESS_DEV_WARM_CLIENT_ID}`;
 // How Vite spells a virtual id inside a request URL.
 const VITE_ID_PREFIX = '/@id/';
 const VITE_NULL_BYTE = '__x00__';
@@ -466,9 +468,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 			return undefined;
 		},
 		resolveId(id: string) {
+			if (id === MARKLESS_DEV_WARM_CLIENT_ID) return RESOLVED_DEV_WARM_CLIENT_ID;
 			return id === MARKLESS_DEV_ERROR_CLIENT_ID ? RESOLVED_DEV_ERROR_CLIENT_ID : null;
 		},
 		load(id: string) {
+			if (id === RESOLVED_DEV_WARM_CLIENT_ID) return createDevWarmClientAsset();
 			return id === RESOLVED_DEV_ERROR_CLIENT_ID
 				? createDevErrorClientAsset(joinURL(options.base, '/@vite/client'))
 				: null;
@@ -845,6 +849,11 @@ export function injectDevClients(html: string, base: string, reloads?: number) {
 			? []
 			: [
 					`<script type="module" src="${joinURL(base, `/@id/__x00__${MARKLESS_DEV_ERROR_CLIENT_ID}`)}"${reloads === undefined ? '' : ` ${MARKLESS_DEV_RELOADS_ATTRIBUTE}="${reloads}"`}></script>`,
+				]),
+		...(html.includes(MARKLESS_DEV_WARM_CLIENT_ID)
+			? []
+			: [
+					`<script type="module" src="${joinURL(base, `/@id/__x00__${MARKLESS_DEV_WARM_CLIENT_ID}`)}"></script>`,
 				]),
 	].join('');
 	if (!tags) return html;

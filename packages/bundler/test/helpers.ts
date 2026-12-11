@@ -153,6 +153,8 @@ export function callGenerateBundle(
 }
 
 export function callConfigureServer(plugin: PluginHooks, server: unknown) {
+	// A stand-in server takes the dev middlewares the plugin installs and never serves them.
+	(server as { middlewares?: { use(handler: unknown): void } }).middlewares ??= { use() {} };
 	return getHook(plugin.configureServer, 'configureServer').call({}, server);
 }
 

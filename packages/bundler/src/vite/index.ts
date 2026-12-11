@@ -52,6 +52,7 @@ import {
 	runtimeFunctionSpecifiers,
 } from '../optimized-deps.ts';
 import { RESUME_ENTRY_SPECIFIER, STORAGE_FREE_RESUME_ENTRY_SPECIFIER } from '../source-module.ts';
+import { installDevWarm } from './dev-warm.ts';
 import { createMarklessRolldownPlugin } from '../rolldown.ts';
 import {
 	isCompilerStatefulModuleId,
@@ -516,6 +517,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			};
 			hmr.configureServer(server);
 			installDevRuntimeImportResolution(server, viteEnvironmentName('client', options));
+			installDevWarm(server, viteEnvironmentName('client', options));
 			devPrerender?.configureServer(server);
 		},
 		transformIndexHtml(html) {
