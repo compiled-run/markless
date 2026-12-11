@@ -5,7 +5,10 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'pathe';
 import { joinURL } from 'ufo';
 import type { Plugin } from 'vite';
-import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
+import {
+	MARKLESS_BUILD_PREFIX,
+	MARKLESS_PUBLIC_BUILD_METADATA_FILES,
+} from '@markless/bundler/rolldown';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
 
 /** A file whose name carries a hash of its bytes: a browser keeps it for a year and never asks again. */
@@ -28,8 +31,11 @@ export function contentNamedFolders(assetsDir: string): string[] {
 	];
 }
 
+// Build records the browser reads under build/ keep their names, so they are revalidated like any public file.
+const REVALIDATED_BUILD_FILES: ReadonlySet<string> = new Set(MARKLESS_PUBLIC_BUILD_METADATA_FILES);
+
 function isContentNamed(path: string, folders: readonly string[]): boolean {
-	return folders.some((folder) => path.startsWith(folder));
+	return !REVALIDATED_BUILD_FILES.has(path) && folders.some((folder) => path.startsWith(folder));
 }
 
 async function filesUnder(dir: string): Promise<string[]> {
@@ -70,7 +76,7 @@ async function contentNamedHashes(outDir: string, folders: readonly string[]): P
 	const hashes: NameLedger = {};
 	for (const folder of folders) {
 		for (const file of await filesUnder(join(outDir, folder))) {
-			if (DERIVED_COPY.test(file)) continue;
+			if (DERIVED_COPY.test(file) || !isContentNamed(folder + file, folders)) continue;
 			const bytes = await readFile(join(outDir, folder, file));
 			hashes[folder + file] = createHash('sha256').update(bytes).digest('base64url');
 		}

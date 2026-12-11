@@ -17,6 +17,7 @@ describe('cache headers for the files a build writes', () => {
 		expect(staticCacheControl('_markless/links/x9.js', folders, isFile)).toBe(IMMUTABLE);
 		expect(staticCacheControl('assets/photo-Ab12.png', folders, isFile)).toBe(IMMUTABLE);
 		expect(staticCacheControl('hero.jpg', folders, isFile)).toBe(REVALIDATE);
+		expect(staticCacheControl('build/execution-sizes.json', folders, () => true)).toBe(REVALIDATE);
 		expect(staticCacheControl('guide', folders, isFile)).toBe(REVALIDATE);
 		expect(staticCacheControl('docs/', folders, isFile)).toBe(REVALIDATE);
 	});
