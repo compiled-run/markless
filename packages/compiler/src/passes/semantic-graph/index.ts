@@ -29,8 +29,13 @@ import {
 	getFrameworkApiForCall,
 } from './imports.ts';
 import { collectComponentProps } from './collect-components.ts';
-import { componentsWithIdleRecords, componentsWithLiveShared, componentsWithBehaviors,
-	componentsWithOverlays, componentsWithWidgets } from './idle-records.ts';
+import {
+	componentsWithBehaviors,
+	componentsWithIdleRecords,
+	componentsWithLiveShared,
+	componentsWithOverlays,
+	componentsWithWidgets,
+} from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
 import { spreadHostsField } from './spread-hosts.ts';

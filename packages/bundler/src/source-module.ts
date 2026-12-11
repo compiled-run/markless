@@ -734,7 +734,7 @@ function nestedRepeatsLoader(
 const BEHAVIORS_RUNTIME_MODULE_ID = 'web/resume-behaviors';
 
 /** The same one line for attach and onVisible: only a module whose analysis found one, itself or in a component it renders, names the behavior runtime. */
-function behaviorsLoader(runtimeDemandMap: unknown, rendersBehaviors: boolean | undefined): string | null {
+export function behaviorsLoader(runtimeDemandMap: unknown, rendersBehaviors: boolean | undefined): string | null {
 	if (rendersBehaviors !== true && !demandsCapability(runtimeDemandMap, BEHAVIORS_RUNTIME_MODULE_ID))
 		return null;
 	return "globalThis.__marklessBehaviors ??= () => import('@markless/web/fns/behaviors');";

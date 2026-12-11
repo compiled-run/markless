@@ -18,12 +18,14 @@ import {
 	warnDelegateImportFailures,
 } from '../link-driver.ts';
 import { nativePackingEnabled } from '../packing-option.ts';
+import { behaviorsLoader } from '../source-module.ts';
 import { isServedRenderDataRequest } from '../served-render-data.ts';
 import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-state.ts';
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
 import {
 	clientRouteArtifactReference,
 	isClientPrimarySourceRequest,
+	isBehaviorsSourceRequest,
 	isResumeSourceRequest,
 	renderDataReachedFromQuery,
 } from '../virtual-ids.ts';
@@ -283,6 +285,8 @@ export async function emitTransformResult(
 			),
 		]),
 	);
+	if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))
+		return { code: behaviorsLoaderModule(transformed), map: null };
 	if (currentEnvironment === 'client' && isResumeSourceRequest(id)) {
 		const resumeModule = transformed.virtualModules.find((module) => module.type === 'resume');
 		if (resumeModule) return { code: resumeModule.source, map: null };
@@ -480,4 +484,10 @@ function treeModuleSpecifiers(code: string): string[] {
 			? [statement.source.value]
 			: [],
 	);
+}
+
+// Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
+function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
+	const rendersBehaviors = transformed.moduleGraphInterface.behaviorRecords === true;
+	return behaviorsLoader(transformed.manifest.runtimeDemandMap, rendersBehaviors) ?? 'export {};';
 }

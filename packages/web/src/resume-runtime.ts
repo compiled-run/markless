@@ -18,11 +18,11 @@ import type {
 type SharedInstancesHost = {
 	readonly __marklessSharedInstances?: () => Promise<typeof import('./fns/shared-start.ts')>;
 };
-// Installed by a compiled module whose tree reaches a storage() cell.
 // Installed by a compiled module whose analysis found attach or onVisible; no module every app loads names it.
 type BehaviorsHost = {
 	readonly __marklessBehaviors?: () => Promise<typeof import('./fns/behaviors.ts')>;
 };
+// Installed by a compiled module whose tree reaches a storage() cell.
 type StoragePlaneHost = {
 	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
 };
