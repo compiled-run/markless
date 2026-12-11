@@ -619,7 +619,7 @@ async function attachDirectRepeatBehaviors(
 		const symbol = isMarklessPublicThenable(loaded) ? await loaded : loaded;
 		if (record.removed) return;
 		const cleanup = await (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__
-			? symbol({
+			? directRowCleanup(await symbol({
 					graph,
 					element: record.behaviorTargets[index],
 					getElementHandle: (id) =>
@@ -628,7 +628,7 @@ async function attachDirectRepeatBehaviors(
 						],
 					behaviorInputs: rowBehaviorInputs(behavior, record.item, (id, path) => graph.read(id, path)),
 					locals: { [repeat.itemName]: record.item },
-				})
+				}))
 			: symbol({
 					graph,
 					element: record.behaviorTargets[index],
@@ -645,6 +645,13 @@ async function attachDirectRepeatBehaviors(
 			else record.cleanups.push(cleanup as () => void);
 		}
 	}
+}
+
+// A returned `{ cleanup }` runs as the row's cleanup; only a build with row attach keeps this.
+function directRowCleanup(result: unknown): unknown {
+	if (!result || typeof result !== 'object') return result;
+	const returned = result as { readonly cleanup?: () => unknown };
+	return () => returned.cleanup?.();
 }
 
 function clearDirectRepeat(parent: Element, state: DirectRepeatState) {

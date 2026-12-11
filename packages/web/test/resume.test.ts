@@ -23,6 +23,9 @@ import type {
 	ResumeViewRecord,
 } from '../src/index.ts';
 
+// A compiled page installs this loader when its analysis found attach or onVisible.
+(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
+
 // Each module serving async values installs their plane; these tests build such graphs by hand.
 installMarklessAsyncPlane();
 const createRuntimeGraph: typeof createGraph = (input) =>

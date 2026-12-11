@@ -116,16 +116,11 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'}',
 		],
 	},
-	MARKLESS_ATTACH_NO_START_TRIGGER: {
-		summary: 'Nothing on a server-rendered page starts this attach function.',
-		what: 'On a page the server renders, `attach` waits until something on its element asks for code: an event handler on the element or inside it, or `onVisible` or `onIdle` on the element itself. This element has none of those, so the function never runs there.',
-		how: 'Add `onVisible` to start it when the element scrolls into view, or `onIdle` to start it once the page is idle. An element that only ever renders in the browser needs one too: the build cannot tell it apart from one the server renders.',
-		example: [
-			'<canvas',
-			'\tattach={(canvas) => drawChart(canvas)}',
-			'\tonVisible={() => {}}',
-			'/>',
-		],
+	MARKLESS_ATTACH_HOST_HIDDEN: {
+		summary: 'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
+		what: 'An `attach` with no `onVisible`, `onIdle` or event handler on its element starts once the element is on screen. This element, or one around it, has the `hidden` attribute or `display: none` written as a fixed value, so it never comes on screen and the function never runs.',
+		how: 'Add `onIdle` to the element to start it once the page is idle, or put `attach` on an element that is shown. If state decides whether the element shows, write `hidden={!open}`: the function then starts when the element first comes on screen.',
+		example: ['<canvas', '\thidden', '\tattach={(canvas) => drawChart(canvas)}', '\tonIdle={() => {}}', '/>'],
 	},
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
 		summary: 'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',

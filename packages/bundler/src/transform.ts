@@ -50,6 +50,7 @@ import {
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
+	behaviorsLoader,
 	emitResumeModule,
 	emitSettleModule,
 	emitSourceModule,
@@ -695,6 +696,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 				hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 				rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
+				rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 				streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
 				runtimeDemandMap: compiled.runtimeDemandMap,
 				servedScalarPlans,
@@ -753,6 +755,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
+							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 							runtimeDemandMap: compiled.runtimeDemandMap,
 							executionLog: input.executionLog,
 							needsFullResume: prerenderClosureNeedsWake,
@@ -928,6 +931,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					resolverId,
 					renderDataId,
 					environment: input.environment ?? 'lib',
+					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
@@ -1189,6 +1193,12 @@ function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 	return serves ? { ...linkInput, servedRenderDataId } : linkInput;
 }
 
+// A page that mounts this module from its render data alone still needs the behavior runtime loader.
+function clientBehaviorsLoader(compiled: CompileTsrxModuleResult): string[] {
+	const line = behaviorsLoader(compiled.runtimeDemandMap, compiled.moduleGraphInterface.behaviorRecords === true);
+	return line ? [line] : [];
+}
+
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
 	environment: TransformTsrxModuleInput['environment'],
@@ -1382,6 +1392,7 @@ async function prerenderDataModuleSource(
 		...(environment === 'client' && demandsOverlay(compiled.runtimeDemandMap)
 			? [emitOverlayLoaderInstall()]
 			: []),
+		...(environment === 'client' ? clientBehaviorsLoader(compiled) : []),
 		...(seedsShared
 			? [
 					"import { installMarklessSharedSeedPass } from '@markless/web/fns/shared-seed';",

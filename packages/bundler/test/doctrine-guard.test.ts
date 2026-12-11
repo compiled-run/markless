@@ -29,6 +29,10 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'A server build compiles client-only query variants to the plain source module, so it re-exports that module instead of shipping a second copy.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' && demandsOverlay(compiled.runtimeDemandMap)":
 		'Client render-data registers the lazy overlay capability before CSR mount; server output excludes browser capability registration.',
+	"packages/bundler/src/transform.ts :: ...(environment === 'client' ? clientBehaviorsLoader(compiled) : []),":
+		'Client render-data installs the behavior runtime loader for a module whose analysis found attach or onVisible; server output never starts behaviors.',
+	"packages/bundler/src/hooks/transform-emit.ts :: if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))":
+		'The behavior loader module is answered only to the resolved client request; the server compiles the query to the plain source module.',
 	"packages/bundler/src/build/chunking.ts :: if (environment === 'server') {":
 		'Build output naming is selected once from the resolved bundler environment.',
 	"packages/bundler/src/dev-invalidation.ts :: currentEnvironment === 'client' ||":

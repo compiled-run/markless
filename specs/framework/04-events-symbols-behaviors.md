@@ -151,8 +151,8 @@ triggers activates it:
 - `onVisible` on the same host fires;
 - `onIdle` on the same host fires.
 
-`onVisible` and `onIdle` on the same element are the opt-in for "start when
-connected"; it is not component replay. A host the browser creates, either in a
+`onVisible` and `onIdle` on the same element choose when it starts; it is not
+component replay. A host the browser creates, either in a
 client-rendered mount or in a branch arm or keyed row the runtime inserts after
 a state change, runs its behaviors once the element is in the DOM.
 
@@ -166,10 +166,37 @@ called once when the element leaves. A named or factory behavior is a build
 refusal naming it, and so is a behavior inside a `@for` row that needs the
 script.
 
-A host with `attach` and none of those triggers on it or inside it fails the
-build with `MARKLESS_ATTACH_NO_START_TRIGGER`, since its behavior would never
-run if the server renders it. Hosts holding a component, a spread, or projected
-children (which may carry a handler the host cannot see) are not refused.
+A host with `attach` and none of those triggers on it or inside it starts its
+behavior when the element is on screen, exactly as an empty `onVisible` on it
+would: the build records a visibility start for that host and no handler code.
+`onVisible`, `onIdle` and an event on or inside the host keep their meaning and
+are how an author chooses a different start, earlier (`onIdle`) or on
+interaction. Hosts holding a component, a spread, or projected children (which
+may carry a handler the host cannot see) keep the start that handler gives
+them. Pages with no `attach` get no visibility start and no observer from this
+rule.
+
+The behavior runtime itself (starting, updating and cleaning up behaviors, and
+the `onVisible` observer) is reached only through a loader a compiled module
+installs when its analysis found `attach` or `onVisible`
+(`globalThis.__marklessBehaviors`). No module every page loads names it, so a
+page with neither downloads none of it, and a change to it moves no byte of such
+a page.
+
+"On screen" is the browser's intersection with the viewport. A host below the
+fold starts when it is scrolled into view. A host hidden by state
+(`hidden={!open}`, a style that reads state, a closed `<dialog>`) starts the
+first time it is shown. A zero-size host inside the viewport counts as on
+screen (Chromium reports it intersecting). A host the build can see is drawn
+hidden by a literal that nothing in the page changes (a `hidden` attribute with
+no bound value, or a `style` object with `display: 'none'`, on the host or an
+enclosing element in the same component) would never start, so it fails the
+build with `MARKLESS_ATTACH_HOST_HIDDEN`, naming the fix: `onIdle` on the host,
+or `attach` on an element that is shown. A literal `display: none` from a
+stylesheet or a `style` string is not seen by the build; such a host starts
+whenever it first shows, and never if it never does. Validated by
+`packages/compiler/test/semantic-diagnostics.test.ts` and
+`packages/vitest-browser/browser/attach-start/attach-start.test.ts`.
 
 A host inside a keyed `@for` row follows the same rule on every web renderer.
 Each row runs its own behaviors, with arguments read from its current item, its
@@ -177,7 +204,8 @@ constants and the graph. A row the browser draws, whether in a client-rendered
 mount or inserted after a write, runs them once it is in the DOM. A row the
 server drew starts each behavior on its host's own trigger. A row that leaves
 runs its cleanups once, in reverse order. A write that changes a row's
-arguments cleans that row's behavior up and runs it again. Validated by
+arguments updates that row's behavior in place when it returned `update`, and
+otherwise cleans it up and runs it again. Validated by
 `packages/vitest-browser/browser/row-attach-resume.test.ts` (client-rendered,
 and server-rendered then resumed).
 
@@ -199,16 +227,63 @@ The v1 supported forms are:
 <div attach={[tooltip(options), clickOutside(close)]} />
 ```
 
-Behavior functions receive the element and may return a cleanup function:
+Behavior functions receive the element and may return nothing, a cleanup
+function, or an object with an `update` function, a `cleanup` function, or both:
 
 ```ts
-type ElementBehavior<T extends Element> = (element: T) => void | (() => void);
+type ElementBehavior<T extends Element> = (
+  element: T,
+) => void | (() => void) | { update?: (...inputs: never[]) => unknown; cleanup?: () => void };
 ```
 
-When behavior inputs change, v1 cleans up the existing behavior and runs it
-again. Future versions may support an explicit update contract for libraries
-that can update in place. Multiple behaviors install in array order and clean up
-in reverse order.
+The behavior's inputs are the arguments of the outer call (`config` in
+`attach={chart(config)}`); they reach the behavior the first time through that
+call. What happens when an input changes depends on what the behavior returned:
+
+- **An object with `update`:** the behavior is not torn down. Markless calls
+  `update(...inputs)` with the new values in the same order as the outer call's
+  arguments, once per change batch however many inputs that batch changed and
+  however many handlers wrote them, after the page's own DOM update for that
+  batch has landed and before the browser paints it: the promise of the pass
+  that applies the batch (`pendingFlush`), which the planned element update
+  moments (`onAfterUpdate`) share rather than adding a second one. `update` is not
+  called after setup.
+- **Nothing, a cleanup function, or an object without `update`:** the existing
+  behavior is cleaned up and run again with the new inputs.
+
+```ts
+export const chart = (points: number[]) => (canvas: HTMLCanvasElement) => {
+  const instance = new Chart(canvas, { type: "bar", data: { labels: [], datasets: [{ data: points }] } });
+  return {
+    update(points: number[]) {
+      instance.data.datasets[0].data = points;
+      instance.update();
+    },
+    cleanup: () => instance.destroy(),
+  };
+};
+```
+
+`cleanup`, whichever way it was returned, runs once when the element is removed.
+`update` hands values to the library and must not write state: a write there
+would be a reaction to state that writes state, which is the effect this model
+leaves out (`03-state-graph.md`, "No effects, no tasks"). Where the build can see
+a state write reachable from a returned `update` (an inline behavior), it refuses
+it with the diagnostic planned with the element update moments; where it cannot
+(a library calling a callback passed in as an input), the rule is documented and
+the development guard planned with those moments reports it. Until they land,
+neither check exists and the rule is documentation only. Multiple behaviors
+install in array order and clean up in reverse order; each behavior on a host
+updates or runs again on its own inputs.
+
+The same holds on every web renderer: a server-rendered host once its behavior
+has started, a client-rendered mount, a branch arm the runtime inserts, and each
+row of a keyed `@for`. A behavior input that reads state marks the behavior as
+following state (`usesGraph` in its view record) at build time, so a
+client-rendered mount runs it through the graph and follows that state rather
+than running it once. Validated by
+`packages/vitest-browser/browser/attach-update/attach-update.test.ts`
+(server-rendered and client-rendered).
 
 `attach` is host-element-only. Components can expose higher-level wrappers, but
 `attach` passed directly to a component is a diagnostic unless that component's

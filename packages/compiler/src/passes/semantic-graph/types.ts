@@ -190,6 +190,10 @@ export type WalkState = {
 	}>;
 	/** The host element each host sits directly inside, in its component's own markup. */
 	readonly hostParents: Map<string, string>;
+	/** Hosts the page draws hidden by a literal (`hidden`, `style={{ display: 'none' }}`); nothing in the page can show them. */
+	readonly hiddenHostIds: Set<string>;
+	/** Components whose own markup holds an `attach`. */
+	readonly attachComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
@@ -389,6 +393,8 @@ export function createWalkState(input: {
 		hostIds: new WeakMap<object, string>(),
 		relayCancelRefusals: [],
 		hostParents: new Map(),
+		hiddenHostIds: new Set(),
+		attachComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
 		currentComponentName: null,

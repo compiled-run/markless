@@ -21,6 +21,9 @@ import { INLINE_RESUMER_PAGE_TOKEN } from '../src/inline/resumer.ts';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 import { installMarklessAsyncPlane } from '../src/fns/async-plane.ts';
 
+// A compiled page installs this loader when its analysis found attach or onVisible.
+(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
+
 // Each module serving async values installs their plane; these tests build such graphs by hand.
 installMarklessAsyncPlane();
 

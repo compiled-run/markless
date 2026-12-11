@@ -1,0 +1,15 @@
+{
+	"changes": [
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": -1,
+			"reason": "the behavior runtime (packages/web/src/resume-behaviors.ts) is reached only through a loader that pages with attach or onVisible install, so the generated app, which has neither, no longer has it in its client graph",
+			"date": "2026-12-11"
+		}
+	]
+}

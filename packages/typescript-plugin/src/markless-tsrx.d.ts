@@ -45,9 +45,20 @@ declare namespace __MarklessTypeService {
 		[property: `--${string}`]: StyleValue;
 	};
 	type Cleanup = () => void;
+	/**
+	 * What a behavior returns to keep its library and follow its inputs in place.
+	 * `update` is called with the new values of the outer call's arguments, in order,
+	 * once per change, after the page has updated and before it paints; it hands those
+	 * values to the library and must not write state. `cleanup` runs when the element
+	 * is removed. Without `update`, a change runs `cleanup` and the whole behavior again.
+	 */
+	type BehaviorInPlace = {
+		readonly update?: (...inputs: never[]) => unknown;
+		readonly cleanup?: Cleanup;
+	};
 	type NativeElementBehavior<E extends globalThis.Element> = (
 		element: E,
-	) => void | Cleanup | Promise<void | Cleanup>;
+	) => void | Cleanup | BehaviorInPlace | Promise<void | Cleanup | BehaviorInPlace>;
 	type EventWithCurrentTarget<Event, E extends globalThis.Element> = Omit<
 		Event,
 		'currentTarget'
@@ -277,6 +288,13 @@ declare namespace __MarklessTypeService {
 	)[];
 
 	type MarklessAttributes<E extends globalThis.Element> = {
+		/**
+		 * Runs code that owns this element, such as a chart or map library: `attach={chart(points)}`.
+		 * The behavior gets the element and may return nothing, a cleanup function, or
+		 * `{ update, cleanup }`. With `update`, a change to `points` calls `update(points)`
+		 * and keeps the library; otherwise a change cleans up and runs the behavior again.
+		 * It starts once the element is on screen, or earlier with `onIdle` or an event on the element.
+		 */
 		attach?: OneOrMany<NativeElementBehavior<E>>;
 		children?: Child;
 		/**

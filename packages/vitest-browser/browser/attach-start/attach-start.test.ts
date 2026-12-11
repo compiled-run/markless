@@ -9,10 +9,12 @@ const runs = (selector: string) =>
 	document.querySelector(selector)?.getAttribute('data-runs') ?? null;
 const text = (selector: string) => document.querySelector(selector)?.textContent;
 const settle = (ms = 150) => new Promise((done) => setTimeout(done, ms));
+const rowRuns = () =>
+	[...document.querySelectorAll('[data-default-row]')].map((row) => row.getAttribute('data-runs'));
 const press = (selector: string) => userEvent.click(document.querySelector<HTMLElement>(selector)!);
 
-// A server-rendered attach waits for an event handled on or inside its element, or for
-// onVisible / onIdle on that element; an element the browser renders starts when it is created.
+// A server-rendered attach waits for an event handled on or inside its element, or for onVisible / onIdle on
+// that element, and with none of those starts once on screen; an element the browser renders starts when it is created.
 test('SSR: plain attach waits for an event on or inside its element', async () => {
 	await renderSSR(Page);
 	await settle();
@@ -39,6 +41,30 @@ test('SSR: onVisible on the same element starts attach once it is on screen', as
 	expect(runs('[data-host]')).toBe(null);
 });
 
+test('SSR: attach with nothing on or inside its element starts once it is on screen, in a row too', async () => {
+	await renderSSR(Page);
+	await expect.poll(() => runs('[data-default]')).toBe('1');
+	await expect.poll(rowRuns).toEqual(['1', '1']);
+	expect(runs('[data-host]')).toBe(null);
+});
+
+test('SSR: an attach starting on screen waits while its element is hidden or below the fold, and starts once it shows', async () => {
+	await renderSSR(Page);
+	await expect.poll(() => runs('[data-default]')).toBe('1');
+	await settle();
+	expect(runs('[data-later]')).toBe(null);
+	expect(runs('[data-below]')).toBe(null);
+	await press('[data-show]');
+	await expect.poll(() => runs('[data-later]')).toBe('1');
+	document.querySelector('[data-below]')!.scrollIntoView();
+	await expect.poll(() => runs('[data-below]')).toBe('1');
+});
+
+test('SSR: a zero-size element counts as on screen once it sits inside the viewport', async () => {
+	await renderSSR(Page);
+	await expect.poll(() => runs('[data-zero]')).toBe('1');
+});
+
 test('SSR: onIdle on the same element starts attach at idle', async () => {
 	await renderSSR(Page);
 	await expect.poll(() => runs('[data-idle]')).toBe('1');
@@ -52,8 +78,10 @@ test('CSR: every attach starts when the browser creates its element', async () =
 		'[data-self]',
 		'[data-visible]',
 		'[data-idle]',
+		'[data-default]',
 	])
 		await expect.poll(() => runs(selector)).toBe('1');
+	await expect.poll(rowRuns).toEqual(['1', '1']);
 	await press('[data-outside]');
 	await expect.poll(() => text('[data-plain]')).toBe('clicked');
 	await settle();

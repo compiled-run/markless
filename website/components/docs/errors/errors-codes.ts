@@ -229,8 +229,9 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED.ts'),
 	},
-	MARKLESS_ATTACH_NO_START_TRIGGER: {
-		description: 'Nothing on a server-rendered page starts this attach function.',
+	MARKLESS_ATTACH_HOST_HIDDEN: {
+		description:
+			'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -238,7 +239,7 @@ export const errorCodes: Readonly<
 		why: true,
 		suggestion: true,
 		allow: false,
-		load: () => import('./entries/MARKLESS_ATTACH_NO_START_TRIGGER.ts'),
+		load: () => import('./entries/MARKLESS_ATTACH_HOST_HIDDEN.ts'),
 	},
 	MARKLESS_ATTRIBUTE_DUPLICATE: {
 		description: 'Duplicate attribute on one element: a Markless build error.',

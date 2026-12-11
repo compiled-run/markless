@@ -2,29 +2,31 @@
 import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
-	code: 'MARKLESS_ATTACH_NO_START_TRIGGER',
-	title: 'Nothing starts this attach function',
+	code: 'MARKLESS_ATTACH_HOST_HIDDEN',
+	title: 'This attach waits for an element that is never on screen',
 	area: 'events',
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Nothing on a server-rendered page starts this attach function.',
+	description:
+		'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
 	printed: [
-		'MARKLESS_ATTACH_NO_START_TRIGGER: attach={<source>} on <<tagName>> has no event handler on or inside the element, and no onVisible or onIdle on it. On a server-rendered page attach starts only when one of those runs, so <source> never runs there.',
-		'A server-rendered page ships no code until something asks for it. attach starts the first time an event handler on its element or inside it runs, or when onVisible or onIdle on the same element fires. On a page rendered in the browser it runs as soon as the element is created.',
-		'Add onVisible={() => {}} to <<tagName>> to start it when the element scrolls into view, or onIdle={() => {}} to start it once the page is idle.',
-		'https://markless.dev/errors/MARKLESS_ATTACH_NO_START_TRIGGER',
+		'MARKLESS_ATTACH_HOST_HIDDEN: attach={<source>} on <<tagName>> starts when the element is on screen, but <hiddenBy> when the page is first drawn and nothing in the page shows it, so <source> never runs.',
+		'An attach with no onVisible, onIdle or event handler on its element starts once the element is on screen. A literal hidden attribute or display: none keeps it off screen for good, since no state decides it.',
+		'Add onIdle={() => {}} to <<tagName>> to start it once the page is idle, or put attach on an element that is shown.',
+		'https://markless.dev/errors/MARKLESS_ATTACH_HOST_HIDDEN',
 	],
 	structured: true,
-	why: 'A server-rendered page ships no code until something asks for it. attach starts the first time an event handler on its element or inside it runs, or when onVisible or onIdle on the same element fires. On a page rendered in the browser it runs as soon as the element is created.',
+	why: 'An attach with no onVisible, onIdle or event handler on its element starts once the element is on screen. A literal hidden attribute or display: none keeps it off screen for good, since no state decides it.',
 	suggestion:
-		'Add onVisible={() => {}} to <<tagName>> to start it when the element scrolls into view, or onIdle={() => {}} to start it once the page is idle.',
+		'Add onIdle={() => {}} to <<tagName>> to start it once the page is idle, or put attach on an element that is shown.',
 	guide: {
-		summary: 'Nothing on a server-rendered page starts this attach function.',
+		summary:
+			'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
 		what: [
 			{
 				id: 's0',
-				text: 'On a page the server renders, ',
+				text: 'An ',
 			},
 			{
 				id: 's1',
@@ -33,7 +35,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's2',
-				text: ' waits until something on its element asks for code: an event handler on the element or inside it, or ',
+				text: ' with no ',
 			},
 			{
 				id: 's3',
@@ -42,7 +44,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's4',
-				text: ' or ',
+				text: ', ',
 			},
 			{
 				id: 's5',
@@ -51,7 +53,25 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's6',
-				text: ' on the element itself. This element has none of those, so the function never runs there.',
+				text: ' or event handler on its element starts once the element is on screen. This element, or one around it, has the ',
+			},
+			{
+				id: 's7',
+				text: 'hidden',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: ' attribute or ',
+			},
+			{
+				id: 's9',
+				text: 'display: none',
+				code: true,
+			},
+			{
+				id: 's10',
+				text: ' written as a fixed value, so it never comes on screen and the function never runs.',
 			},
 		],
 		how: [
@@ -61,21 +81,30 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: 'onVisible',
-				code: true,
-			},
-			{
-				id: 's2',
-				text: ' to start it when the element scrolls into view, or ',
-			},
-			{
-				id: 's3',
 				text: 'onIdle',
 				code: true,
 			},
 			{
+				id: 's2',
+				text: ' to the element to start it once the page is idle, or put ',
+			},
+			{
+				id: 's3',
+				text: 'attach',
+				code: true,
+			},
+			{
 				id: 's4',
-				text: ' to start it once the page is idle. An element that only ever renders in the browser needs one too: the build cannot tell it apart from one the server renders.',
+				text: ' on an element that is shown. If state decides whether the element shows, write ',
+			},
+			{
+				id: 's5',
+				text: 'hidden={!open}',
+				code: true,
+			},
+			{
+				id: 's6',
+				text: ': the function then starts when the element first comes on screen.',
 			},
 		],
 		example: [
@@ -96,6 +125,21 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 'l1',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'hidden',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+				],
+			},
+			{
+				id: 'l2',
 				runs: [
 					{
 						id: 'r0',
@@ -150,7 +194,7 @@ export const entry: ErrorEntry = {
 				],
 			},
 			{
-				id: 'l2',
+				id: 'l3',
 				runs: [
 					{
 						id: 'r0',
@@ -159,7 +203,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r1',
-						text: 'onVisible',
+						text: 'onIdle',
 						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
 					},
 					{
@@ -185,7 +229,7 @@ export const entry: ErrorEntry = {
 				],
 			},
 			{
-				id: 'l3',
+				id: 'l4',
 				runs: [
 					{
 						id: 'r0',

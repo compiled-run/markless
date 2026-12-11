@@ -23,6 +23,7 @@ import {
 	emitSharedInstancesLoaderInstall,
 	emitStoragePlaneLoaderInstall,
 } from '../../../bundler/src/source-module.ts';
+import { behaviorsSourceReference } from '../../../bundler/src/behaviors-source.ts';
 import { scalarPlanSourceReference } from '../../../bundler/src/scalar-plan-source.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
 
@@ -155,6 +156,7 @@ type MdxPart =
 function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): string {
 	return [
 		`import { createMdxRenderDataSurface, loadMdxSymbol, mdxSymbolLoader${resume ? ', loadMdxRepeatModules, tryResumeMdxScalar' : ''} } from '${MDX_ROUTE_RUNTIME_SPECIFIER}';`,
+		...renderBehaviorsLoaderImports(route.components),
 		`const marklessMdxSymbolLoaders = ${renderSymbolLoaders(route.components)};`,
 		`const marklessMdxRenderData = ${renderMdxRenderDataLoader(route.components, id, route.parts, resume)};`,
 		renderOverlayLoader(),
@@ -766,6 +768,12 @@ function renderHeadInjections(components: ReadonlyArray<MdxComponent>): string {
 	return localNames.length === 0
 		? '[]'
 		: `[...new Map([${localNames.map((localName) => `...(${localName}.headInjections ?? [])`).join(', ')}].map((injection) => [JSON.stringify(injection), injection])).values()]`;
+}
+
+// Each island installs the behavior runtime's loader if it has attach or onVisible; an island without either adds nothing.
+function renderBehaviorsLoaderImports(components: ReadonlyArray<MdxComponent>): string[] {
+	const specifiers = [...new Set(components.map((component) => component.specifier))];
+	return specifiers.map((specifier) => `import ${JSON.stringify(behaviorsSourceReference(specifier))};`);
 }
 
 function renderSymbolLoaders(components: ReadonlyArray<MdxComponent>): string {

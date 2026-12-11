@@ -2299,28 +2299,29 @@ export function rowBehaviorInputUnsupportedDiagnostic(
 	};
 }
 
-export function attachNoStartTriggerDiagnostic(
+export function attachHostHiddenDiagnostic(
 	tagName: string,
 	value: AnyNode,
+	hiddenBy: string,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
 	const source = expressionSource(value, state.source);
 	return {
-		code: 'MARKLESS_ATTACH_NO_START_TRIGGER',
+		code: 'MARKLESS_ATTACH_HOST_HIDDEN',
 		severity: 'error',
 		phase: 'semantic-graph',
-		title: 'Nothing starts this attach on a server-rendered page',
-		message: `attach={${source}} on <${tagName}> has no event handler on or inside the element, and no onVisible or onIdle on it. On a server-rendered page attach starts only when one of those runs, so ${source} never runs there.`,
-		why: 'A server-rendered page ships no code until something asks for it. attach starts the first time an event handler on its element or inside it runs, or when onVisible or onIdle on the same element fires. On a page rendered in the browser it runs as soon as the element is created.',
+		title: 'This attach waits for an element that is never on screen',
+		message: `attach={${source}} on <${tagName}> starts when the element is on screen, but ${hiddenBy} when the page is first drawn and nothing in the page shows it, so ${source} never runs.`,
+		why: 'An attach with no onVisible, onIdle or event handler on its element starts once the element is on screen. A literal hidden attribute or display: none keeps it off screen for good, since no state decides it.',
 		primarySpan: sourceSpan(value, state.filename),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Add onVisible={() => {}} to <${tagName}> to start it when the element scrolls into view, or onIdle={() => {}} to start it once the page is idle.`,
+				message: `Add onIdle={() => {}} to <${tagName}> to start it once the page is idle, or put attach on an element that is shown.`,
 			},
 		],
-		docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_NO_START_TRIGGER',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_HIDDEN',
 	};
 }
 
