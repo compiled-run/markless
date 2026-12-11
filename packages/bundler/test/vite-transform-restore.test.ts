@@ -102,3 +102,15 @@ test('a content-identical save after a restore stays silent', async () => {
 	expect(invalidatedAt(3)).toEqual([]);
 	expect(send).not.toHaveBeenCalled();
 });
+
+test('an edit a request compiles before the watcher reports it still reloads the page', async () => {
+	const before = `export function Panel() @{ <p>Before</p> }`;
+	const after = `export function Panel() @{ <p>After</p> }`;
+	const { plugin, send, save } = devServer();
+	await callTransform(plugin, before, file, createViteHookContext('client'));
+	await callTransform(plugin, after, file, createViteHookContext('client'));
+
+	await save(after, 1);
+
+	expect(send).toHaveBeenCalledWith(reload);
+});

@@ -53,7 +53,12 @@ import type {
 	MarklessTransformManifest,
 	TransformTsrxModuleResult,
 } from './types.ts';
-import { TSRX_SOURCE_FILE, isRelativeImport, pathname } from './virtual-ids.ts';
+import {
+	TSRX_SOURCE_FILE,
+	isRelativeImport,
+	pathname,
+	resumeSourceRequest,
+} from './virtual-ids.ts';
 
 type ResolvedImport = { readonly id: string; readonly external?: unknown } | string | null;
 
@@ -463,7 +468,7 @@ export async function forceImportedModules(
 			clientEnvironment: environment === 'client',
 			completeWakeVariants: options.prerenderWakeChannel === true,
 			symbolRouteSource,
-			resumeSource: (source) => withQuery(source, { 'markless-resume': null }),
+			resumeSource: resumeSourceRequest,
 			wakeSource: (source) => withQuery(source, { 'markless-prerender-wake': null }),
 		});
 		if (plan.expectClaims && typeof context.getModuleInfo === 'function') {

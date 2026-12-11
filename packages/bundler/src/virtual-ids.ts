@@ -74,6 +74,11 @@ export function devBrowserFileUrl(
 	return publicPath ? publicPath(path) : joinURL('/', path);
 }
 
+/** A source module's resume variant, as the dev server serves it. */
+export function resumeSourceRequest(source: string): string {
+	return withQuery(source, { 'markless-resume': null });
+}
+
 export function devBrowserVirtualModuleUrl(
 	virtualId: string,
 	publicPath: ((fileName: string) => string) | undefined,

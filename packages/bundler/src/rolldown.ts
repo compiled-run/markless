@@ -226,6 +226,13 @@ export function createMarklessRolldownPlugin(input: {
 					nextSource,
 				);
 			},
+			resolverSymbolModules: (resolverId: string) => [
+				...new Set(
+					[...state.moduleMetadata.symbolClaimMapForResolvers([resolverId]).values()].flatMap(
+						(manifest) => manifest.symbols.map((symbol) => symbol.virtualModuleId),
+					),
+				),
+			],
 			runtimeDemandMaps,
 			runtimeDemandSources,
 			directCsrOnly,

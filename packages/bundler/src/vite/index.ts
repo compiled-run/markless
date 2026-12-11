@@ -349,8 +349,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			// A build Vite runs without `buildApp`, such as `build()`, never flushes the store, so it settles here.
 			await compileCache?.settle();
 			const rebuildMissing =
-				!error && !rolldownOptions.joinedKeysRebuild && this.environment?.config.consumer === 'client';
-			if (rebuildMissing && !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys())
+				!error &&
+				!rolldownOptions.joinedKeysRebuild &&
+				this.environment?.config.consumer === 'client';
+			if (
+				rebuildMissing &&
+				!rolldownOptions.joinedRepeatKeys &&
+				basePlugin.api.joinedRepeatKeys()
+			)
 				this.error(
 					'MARKLESS_JOINED_KEYS_REBUILD_UNAVAILABLE: a @for here is keyed by fields joined into a string, which needs a second client build with the key-joining runtime, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
@@ -360,7 +366,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				basePlugin.api.nestedRowCollections()
 			)
 				this.error(
-					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+					"MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for's rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).",
 				);
 			if (rebuildMissing && !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors())
 				this.error(
@@ -517,7 +523,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			};
 			hmr.configureServer(server);
 			installDevRuntimeImportResolution(server, viteEnvironmentName('client', options));
-			installDevWarm(server, viteEnvironmentName('client', options));
+			installDevWarm(server, viteEnvironmentName('client', options), {
+				pageForUrl: () => hmrOptions.pageForUrl,
+				resolverSymbolModules: (resolverId) =>
+					marklessPlugin.api.resolverSymbolModules(resolverId),
+			});
 			devPrerender?.configureServer(server);
 		},
 		transformIndexHtml(html) {
@@ -562,9 +572,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 					!STRING_EXPORT_QUERY.test(id)
 				) {
 					const path = parsePath(id).pathname;
-					if (acceptedTsrxSources.get(path)?.source !== code) {
+					// Later sources are the hot update's to record: a request can compile an edit before the watcher reports it.
+					if (!acceptedTsrxSources.has(path))
 						acceptedTsrxSources.set(path, { source: code });
-					}
 				}
 				try {
 					const context =
@@ -869,7 +879,7 @@ function configEnvironmentKind(
 	return null;
 }
 
-// The latest source each .tsrx file was transformed from or hot-updated to; Vite gives every
+// The source each .tsrx file was first transformed from, then each one it was hot-updated to; Vite gives every
 // environment pass of one edit the same timestamp, so only a later edit counts as a repeat.
 type AcceptedTsrxSource = { readonly source: string; readonly timestamp?: number };
 

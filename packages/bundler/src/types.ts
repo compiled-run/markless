@@ -285,6 +285,8 @@ export type MarklessRolldownPluginApi = {
 	declareRouteModules: (isRoute: (moduleId: string) => boolean) => void;
 	/** The packing pass names the pack each module went into, so the import map can list only chunks several pages load. */
 	declarePackOwnership: (packs: PackOwnership) => void;
+	/** The symbol modules a symbol resolver loads through its computed import table. */
+	resolverSymbolModules: (resolverId: string) => string[];
 	invalidateGeneratedModules: (
 		parent: string,
 		environment?: MarklessEnvironment,

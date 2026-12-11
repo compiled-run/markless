@@ -18,8 +18,6 @@ import { decodePath, parsePath, parseURL, withQuery } from 'ufo';
 import { protocolIslandSegment } from '../../../serializer/src/protocol-constants.ts';
 import {
 	emitQueuedResumeContainerEvent,
-	emitWarmContainer,
-	RESUME_ENTRY_SPECIFIER,
 	emitAsyncPlanesLoaderInstall,
 	emitRosterResumeLoaderInstall,
 	emitSharedInstancesLoaderInstall,
@@ -40,13 +38,11 @@ type LiteralInstanceRecorder = (
 
 export function mdxTransformPlugin(): Plugin {
 	let recordInstances: LiteralInstanceRecorder | undefined;
-	let dev = false;
 	return {
 		name: 'markless-router:mdx',
 		enforce: 'pre',
 		config(config, env) {
-			dev = env.command === 'serve';
-			if (!dev) return undefined;
+			if (env.command !== 'serve') return undefined;
 			const include = optimizedDepsToInclude([MDX_ROUTE_RUNTIME_SPECIFIER], config);
 			return include.length > 0 ? { optimizeDeps: { include } } : undefined;
 		},
@@ -81,7 +77,7 @@ export function mdxTransformPlugin(): Plugin {
 				}
 
 				return {
-					code: await transformMdxRoute(code, id, route, dev),
+					code: await transformMdxRoute(code, id, route),
 					map: null,
 				};
 			},
@@ -93,7 +89,6 @@ export async function transformMdxRoute(
 	source: string,
 	id: string,
 	route: MdxRoute = parseMdxRoute(source, id),
-	dev = false,
 ) {
 	const html = route.parts.map((part) => (part.kind === 'html' ? part.html : '')).join('');
 	if (route.components.length === 0) {
@@ -115,7 +110,7 @@ export async function transformMdxRoute(
 
 	const query = new URLSearchParams(parsePath(id).search);
 	if (query.has('markless-route') || query.has('markless-resume')) {
-		return emitMdxClientRoute(route, id, query.has('markless-resume'), dev);
+		return emitMdxClientRoute(route, id, query.has('markless-resume'));
 	}
 	return emitComposedMdxRoute(route, id);
 }
@@ -158,7 +153,7 @@ type MdxPart =
 			readonly componentIndex: number;
 	  };
 
-function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean, dev: boolean): string {
+function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): string {
 	return [
 		`import { createMdxRenderDataSurface, loadMdxSymbol, mdxSymbolLoader${resume ? ', loadMdxRepeatModules, tryResumeMdxScalar' : ''} } from '${MDX_ROUTE_RUNTIME_SPECIFIER}';`,
 		...renderBehaviorsLoaderImports(route.components),
@@ -175,7 +170,6 @@ function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean, dev: b
 		'};',
 		'export default marklessMdxPage;',
 		...(resume ? renderMdxResumeHandler() : []),
-		...(resume && dev ? [emitWarmContainer('marklessMdxLoadSymbol', [RESUME_ENTRY_SPECIFIER], [])] : []),
 		'function marklessMdxLoadSymbol(symbolId, children = []) {',
 		'  return loadMdxSymbol(symbolId, children, marklessMdxSymbolLoaders);',
 		'}',
@@ -240,7 +234,7 @@ function renderMdxResumeHandler(): string[] {
 				// The execution log forwards an event no record names only to record it.
 				'  if (input.logOnly && !input.root.__asyncResumeRuntimeStarted) return;',
 				'  input.root.__asyncResumeRuntimeStarted = true;',
-				`  const { resumeFromPayloadDocument } = await (marklessResumeModule ??= import('${RESUME_ENTRY_SPECIFIER}').catch(error => { marklessResumeModule = undefined; throw error; }));`,
+				"  const { resumeFromPayloadDocument } = await (marklessResumeModule ??= import('@markless/core/web/resume').catch(error => { marklessResumeModule = undefined; throw error; }));",
 				'  const { runtime } = await resumeFromPayloadDocument({',
 				'    document: input.root,',
 				'    root: input.root,',
