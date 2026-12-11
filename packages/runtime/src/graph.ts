@@ -458,6 +458,12 @@ type FlushPhase =
 	| typeof FLUSH_TAIL
 	| typeof FLUSH_REARMED;
 
+// A dev server serves each reader as its own module: the readers after the first ask for their code while the first runs, not one per await.
+function startLoadingCode(subscriptions: ReadonlyArray<RuntimeGraphSubscription>): void {
+	for (const subscription of subscriptions.slice(1))
+		void Promise.resolve(subscription.code?.()).catch(() => {});
+}
+
 function assertFlushMove(from: FlushPhase, to: FlushPhase): void {
 	let allowed: boolean;
 	switch (from) {
@@ -823,6 +829,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 					const ranSubscriptions = new Set<string>();
 					const commits: RuntimeGraphCommit[] = [];
 					const failures: unknown[] = [];
+					if (import.meta.env?.DEV) startLoadingCode(dueSubscriptions(pending, 0, subscriptionSequence));
 					// A subscription added mid-pass runs after every older one, as an appended entry would.
 					for (
 						let floor = 0, ceiling;
