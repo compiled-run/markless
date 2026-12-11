@@ -129,7 +129,6 @@ async function runChildProcess(input: SetupRunInput, limits: Limits): Promise<Se
 	const child = spawn(
 		process.execPath,
 		[
-			'--experimental-transform-types',
 			'--no-warnings',
 			// No writes but the results, no child processes, workers or native addons (Node 22.13+; Node 20 spells it --experimental-permission).
 			'--permission',

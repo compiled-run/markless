@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serializeGraphValue } from '../../../serializer/src/index.ts';
+import { serializeGraphValue } from '../../../serializer/src/value.ts';
 import { packStoredValue, unpackStoredValue } from './stored-setup-runtime.ts';
 import type { SetupFileRead, SetupRunCall, SetupRunInput, SetupRunOutput } from './evaluate.ts';
 
