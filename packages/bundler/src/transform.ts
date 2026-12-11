@@ -740,6 +740,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				symbols: symbolRows,
 				symbolRoutes,
 				closurePlanRoutes,
+				dev: input.dev,
 			}),
 		},
 		...(emitsPrerenderWakeVariant

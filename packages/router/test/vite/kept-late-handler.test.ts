@@ -4,6 +4,7 @@ import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page, type Request } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { MARKLESS_DEV_WARM_CLIENT_ID } from '../../../bundler/src/vite/dev-warm.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 
 // /guide and /reference keep two parts, one with state() and one with storage(). As a link click starts an in-place
@@ -103,8 +104,12 @@ function quiet(page: Page, held: (url: string) => boolean): () => Promise<void> 
 }
 
 // Each part's handler module: the first module its first dispatch asks for, since the handler loads before anything its write needs.
+// The dev server's idle warm-up would load it before the dispatch, so this one page runs without it.
 async function firstRunModules(): Promise<Set<string>> {
 	const page = await browser!.newPage();
+	await page.route((url) => decodeURIComponent(url.pathname).endsWith(MARKLESS_DEV_WARM_CLIENT_ID), (route) =>
+		route.abort(),
+	);
 	const rest = quiet(page, () => false);
 	await page.goto(`${origin}/guide`);
 	await press(page);

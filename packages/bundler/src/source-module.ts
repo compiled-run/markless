@@ -13,6 +13,7 @@ import type { RuntimeDemandMapArtifact } from '@markless/compiler';
 import { emitScalarPlanLoader } from './scalar-plan-loader.ts';
 import { scalarPlanSourceReference } from './scalar-plan-source.ts';
 import { RESIDENT_LOAD_MODULE, emitSymbolRouteTable } from './rebound-symbol-route.ts';
+import { MARKLESS_WARM_CONTAINER_EXPORT } from '@markless/web/fns/dev-warm';
 
 export const MARKLESS_VIRTUAL_PREFIX = 'virtual:markless:';
 
@@ -70,6 +71,10 @@ export const MARKLESS_BOUND_SYMBOLS_EXPORT = 'marklessBoundSymbols';
 // first interaction discovers one and Vite re-optimizes mid-session.
 export const RESUME_ENTRY_SPECIFIER = '@markless/core/web/resume';
 export const STORAGE_FREE_RESUME_ENTRY_SPECIFIER = '@markless/core/web/resume-storage-free';
+const PRERENDER_RESUME_SPECIFIER = '@markless/web/fns/prerender-resume';
+const PRERENDER_TRIGGER_RESUME_SPECIFIER = '@markless/web/fns/prerender-trigger-resume';
+const STREAMED_ARMS_SPECIFIER = '@markless/web/fns/streamed-arms';
+const LEAN_ROW_SPECIFIER = '@markless/web/event-only-lean/row';
 
 const SYMBOL_VIRTUAL_PREFIX = `${MARKLESS_VIRTUAL_PREFIX}symbol:`;
 
@@ -992,9 +997,14 @@ export function emitResumeModule(input: {
 		readonly hostPath?: ReadonlyArray<number>;
 		readonly moduleId: string;
 	}>;
+	readonly dev?: boolean;
 }) {
 	const routeSymbols = input.symbolRoutes.length > 0;
 	const resumeSymbolLoader = routeSymbols ? 'marklessSsrLoadSymbolRoute' : 'loadSymbol';
+	const storageFreePayload =
+		input.storageCells !== true &&
+		(input.payloadState as { readonly version?: unknown } | undefined)?.version ===
+			ASYNC_PROTOCOL_VERSION;
 	// Served-only plans answer only where the container serves its view, so they never reach the static dispatcher.
 	const servedPlansOnly =
 		leanResumeMode(input.runtimeDemandMap) === 'none' &&
@@ -1009,35 +1019,32 @@ export function emitResumeModule(input: {
 	// streaming concern: a plain page's keydown, input, and keyup handlers each
 	// run as their own async task, so without it two fast keystrokes interleave
 	// and a deleted character is written back into a live value binding.
-	const resumeContainerEvent = emitQueuedResumeContainerEvent(
-		emitResumeContainerEvent(
-			resumeSymbolLoader,
-			input.needsFullResume ?? false,
-			input.storageCells !== true &&
-				(input.payloadState as { readonly version?: unknown } | undefined)?.version ===
-					ASYNC_PROTOCOL_VERSION,
-			servedPlansOnly
-				? 'scalar'
-				: composedLeanMode(
-						input.symbolRoutes.length > 0,
-						leanResumeMode(input.runtimeDemandMap),
-					),
-			scalarSpecializations,
-			input.runtimeDemandMap,
-			input.executionLog !== 'never',
-			input.prerenderDataId,
-			stagedPrerender,
-			componentRowLoader(input)
-				? (input.servedRenderDataId ?? input.lazyRenderDataId ?? input.renderDataId)
-				: undefined,
-			input.symbolRoutes.length > 0 || servedPlansOnly,
-			// A composed child's own closure plan is asked for only where this page already dispatches lean.
-			(input.closurePlanRoutes ?? []).some((route) => 'importSource' in route) &&
-				scalarSpecializations.length > 0 &&
-				!input.prerenderDataId,
-			input.streamsArms === true,
-		),
+	const resumeEvent = emitResumeContainerEvent(
+		resumeSymbolLoader,
+		input.needsFullResume ?? false,
+		storageFreePayload,
+		servedPlansOnly
+			? 'scalar'
+			: composedLeanMode(
+					input.symbolRoutes.length > 0,
+					leanResumeMode(input.runtimeDemandMap),
+				),
+		scalarSpecializations,
+		input.runtimeDemandMap,
+		input.executionLog !== 'never',
+		input.prerenderDataId,
+		stagedPrerender,
+		componentRowLoader(input)
+			? (input.servedRenderDataId ?? input.lazyRenderDataId ?? input.renderDataId)
+			: undefined,
+		input.symbolRoutes.length > 0 || servedPlansOnly,
+		// A composed child's own closure plan is asked for only where this page already dispatches lean.
+		(input.closurePlanRoutes ?? []).some((route) => 'importSource' in route) &&
+			scalarSpecializations.length > 0 &&
+			!input.prerenderDataId,
+		input.streamsArms === true,
 	);
+	const resumeContainerEvent = emitQueuedResumeContainerEvent(resumeEvent.code);
 	const closureImports = [
 		'marklessClosureRouted',
 		'marklessPrimeClosure',
@@ -1152,10 +1159,36 @@ export function emitResumeModule(input: {
 			? emitClosurePlanRoute(input.closurePlanRoutes ?? [], 'marklessClosurePlanRoute', [])
 			: null,
 		resumeContainerEvent,
+		input.dev
+			? emitWarmContainer(
+					resumeSymbolLoader,
+					resumeEvent.firstEventImports,
+					input.executionLog === 'never' ? [] : [MARKLESS_EXECUTION_LOG_MODULE_ID],
+				)
+			: null,
 		'',
 	]
 		.filter((line): line is string => line !== null)
 		.join('\n');
+}
+
+
+// The runtime entries also name the modules they import later; the instruments are only imported.
+export function emitWarmContainer(
+	loadSymbolName: string,
+	runtime: ReadonlyArray<string>,
+	instruments: ReadonlyArray<string>,
+): string {
+	const entries = runtime.map(singleQuoted).join(', ');
+	const imports = [...runtime, ...instruments]
+		.map((specifier) => `import(${singleQuoted(specifier)})`)
+		.join(', ');
+	return [
+		`export async function ${MARKLESS_WARM_CONTAINER_EXPORT}(root) {`,
+		"\tconst { marklessWarmContainer } = await import('@markless/web/fns/dev-warm');",
+		`\treturn marklessWarmContainer(root, ${loadSymbolName}, [${entries}], () => Promise.all([${imports}]));`,
+		'}',
+	].join('\n');
 }
 
 // Key order is the compiler's boundary order, not object-literal chance, so the
@@ -1597,7 +1630,13 @@ function emitResumeContainerEvent(
 	servedOnly = false,
 	routedClosures = false,
 	streamsArms = false,
-): string {
+): EmittedResumeContainerEvent {
+	const fullResume = fullResumeSpecifiers(
+		stagedPrerender,
+		prerenderDataId !== undefined,
+		storageFreePayload,
+		streamsArms,
+	);
 	// An in-place navigation that swapped the page while a wake awaited code gave the container a new lifetime: the wake stops before reading the next page's DOM.
 	const lifeOpen = (indent: string) => `${indent}const marklessLife = handoff.root.__mL;`;
 	const lifeCheck = (indent: string) =>
@@ -1606,7 +1645,7 @@ function emitResumeContainerEvent(
 	const armsOpen = (indent: string) =>
 		streamsArms
 			? [
-					`${indent}const marklessArmsModule = await import('@markless/web/fns/streamed-arms');`,
+					`${indent}const marklessArmsModule = await import(${singleQuoted(STREAMED_ARMS_SPECIFIER)});`,
 					lifeCheck(indent),
 					`${indent}const marklessArms = marklessArmsModule.marklessStreamedArms(handoff.root, ${loadSymbolName});`,
 				]
@@ -1629,13 +1668,13 @@ function emitResumeContainerEvent(
 					lifeOpen('\t'),
 					'\thandoff.root.__asyncResumeRuntimeStarted = true;',
 					'\tconst group = await marklessLoadPrerenderTriggerGroup(handoff);',
-					"\tconst { mergePrerenderPayloadRecords, resumePrerenderTriggerGroup } = await import('@markless/web/fns/prerender-trigger-resume');",
+					`\tconst { mergePrerenderPayloadRecords, resumePrerenderTriggerGroup } = await import(${singleQuoted(PRERENDER_TRIGGER_RESUME_SPECIFIER)});`,
 					lifeCheck('\t'),
 					// Staging is an optimization, never a correctness gate: interactions
 					// no group covers (branch-arm events today, future record kinds
 					// tomorrow) fall back to the full prerender resume.
 					'\tif (!group) {',
-					"\t\tconst { derivePrerenderResumeRecords, renderPrerenderBoundary, resumeFromPrerenderRecords } = await import('@markless/web/fns/prerender-resume');",
+					`\t\tconst { derivePrerenderResumeRecords, renderPrerenderBoundary, resumeFromPrerenderRecords } = await import(${singleQuoted(PRERENDER_RESUME_SPECIFIER)});`,
 					// Cached per root, never registered on the dispatch chain: a registered
 					// handler sits outermost and would starve the group loader above.
 					lifeCheck('\t\t'),
@@ -1675,7 +1714,7 @@ function emitResumeContainerEvent(
 						// One runtime per container: this runs on EVERY event, so an
 						// uncached body re-derives the whole render-data surface each time.
 						'\tconst runtime = await (handoff.root.__marklessFullResumeRuntime ??= (async () => {',
-						"\t\tconst { derivePrerenderResumeRecords, mergePrerenderPayloadRecords, renderPrerenderBoundary, resumeFromPrerenderRecords } = await import('@markless/web/fns/prerender-resume');",
+						`\t\tconst { derivePrerenderResumeRecords, mergePrerenderPayloadRecords, renderPrerenderBoundary, resumeFromPrerenderRecords } = await import(${singleQuoted(PRERENDER_RESUME_SPECIFIER)});`,
 						`\t\tconst records = await derivePrerenderResumeRecords(marklessPrerenderData, ${loadSymbolName});`,
 						lifeCheck('\t\t'),
 						'\t\tconst mergedRecords = mergePrerenderPayloadRecords(records, handoff.root);',
@@ -1745,13 +1784,16 @@ function emitResumeContainerEvent(
 		// Branch flips need graph subscriptions and range replacement: start the
 		// full resume runtime once, mark the container so the inline resumer
 		// steps aside, and dispatch the pending event through the runtime.
-		return [
-			fullResumeHandoff,
-			'export async function resumeContainerEvent(input) {',
-			...logOnlyReturn,
-			'	await marklessFullResumeHandoff({ ...input, document: input.root });',
-			'}',
-		].join('\n');
+		return {
+			code: [
+				fullResumeHandoff,
+				'export async function resumeContainerEvent(input) {',
+				...logOnlyReturn,
+				'	await marklessFullResumeHandoff({ ...input, document: input.root });',
+				'}',
+			].join('\n'),
+			firstEventImports: fullResume,
+		};
 	}
 	if (leanMode !== 'none') {
 		// recordsOnly containers carry no payload scripts; lean routes read the
@@ -1769,13 +1811,13 @@ function emitResumeContainerEvent(
 		];
 		const row = [
 			'	const marklessLife = input.root.__mL;',
-			"	const { resumeScalarRowEventFromPayloadDocument } = await import('@markless/web/event-only-lean/row');",
+			`	const { resumeScalarRowEventFromPayloadDocument } = await import(${singleQuoted(LEAN_ROW_SPECIFIER)});`,
 			'	if (input.root.__mL !== marklessLife) return;',
 			'	await resumeScalarRowEventFromPayloadDocument({',
 			...leanInput,
 		];
 		if (leanMode === 'scalar') {
-			return [
+			const code = [
 				scalarOnlySpecialized ? '' : fullResumeHandoff,
 				scalarDispatcher,
 				'export async function resumeContainerEvent(input) {',
@@ -1788,35 +1830,65 @@ function emitResumeContainerEvent(
 					: '',
 				'}',
 			].join('\n');
+			return { code, firstEventImports: scalarOnlySpecialized ? [] : fullResume };
 		}
 		if (leanMode === 'row') {
-			return ['export async function resumeContainerEvent(input) {', ...logOnlyReturn, ...row, '}'].join(
-				'\n',
-			);
+			return {
+				code: ['export async function resumeContainerEvent(input) {', ...logOnlyReturn, ...row, '}'].join(
+					'\n',
+				),
+				firstEventImports: [LEAN_ROW_SPECIFIER],
+			};
 		}
-		return [
-			fullResumeHandoff,
-			scalarDispatcher,
-			'export async function resumeContainerEvent(input) {',
-			'	if (marklessScalarSpecializedAction(input)) {',
-			'		await marklessResumeSpecializedScalarEvent(input);',
-			'		return;',
-			'	}',
-			...logOnlyReturn,
-			...row,
-			'}',
-		].join('\n');
+		return {
+			code: [
+				fullResumeHandoff,
+				scalarDispatcher,
+				'export async function resumeContainerEvent(input) {',
+				'	if (marklessScalarSpecializedAction(input)) {',
+				'		await marklessResumeSpecializedScalarEvent(input);',
+				'		return;',
+				'	}',
+				...logOnlyReturn,
+				...row,
+				'}',
+			].join('\n'),
+			firstEventImports: [...fullResume, LEAN_ROW_SPECIFIER],
+		};
 	}
 	if (prerenderDataId) {
-		return 'export async function resumeContainerEvent(_input) {}';
+		return { code: 'export async function resumeContainerEvent(_input) {}', firstEventImports: [] };
 	}
-	return [
-		fullResumeHandoff,
-		'export async function resumeContainerEvent(input) {',
-		...logOnlyReturn,
-		'	await marklessFullResumeHandoff({ ...input, document: input.root });',
-		'}',
-	].join('\n');
+	return {
+		code: [
+			fullResumeHandoff,
+			'export async function resumeContainerEvent(input) {',
+			...logOnlyReturn,
+			'	await marklessFullResumeHandoff({ ...input, document: input.root });',
+			'}',
+		].join('\n'),
+		firstEventImports: fullResume,
+	};
+}
+
+type EmittedResumeContainerEvent = {
+	readonly code: string;
+	// The runtime modules its first event imports, for a dev page to load before anyone presses.
+	readonly firstEventImports: ReadonlyArray<string>;
+};
+
+// What marklessFullResumeHandoff imports.
+function fullResumeSpecifiers(
+	staged: boolean,
+	prerenderData: boolean,
+	storageFreePayload: boolean,
+	streamsArms: boolean,
+): string[] {
+	const arms = streamsArms ? [STREAMED_ARMS_SPECIFIER] : [];
+	if (staged && prerenderData) return [PRERENDER_TRIGGER_RESUME_SPECIFIER, PRERENDER_RESUME_SPECIFIER];
+	if (prerenderData) return [PRERENDER_RESUME_SPECIFIER, ...arms];
+	const resumeEntry = storageFreePayload ? STORAGE_FREE_RESUME_ENTRY_SPECIFIER : RESUME_ENTRY_SPECIFIER;
+	return [resumeEntry, ...arms];
 }
 
 function emitPrerenderTriggerGroupLoader(
