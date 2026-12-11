@@ -330,6 +330,26 @@ export function computeInteractionClosures(input: {
 		};
 	};
 
+	// Symbol modules carrying only branch symbols: a group with any other member is handler code too.
+	const revealOnlyModules = (files: Iterable<string>) => {
+		const arms = new Set<string>();
+		for (const file of files) {
+			const reveals = demand.get(file)!.revealSymbols;
+			if (!reveals.size) continue;
+			const members = new Map<string, string[]>();
+			for (const [symbolId, groups] of groupOf.get(file) ?? [])
+				for (const group of groups) push(members, group, symbolId);
+			const add = (id: string) => {
+				const module = byVirtualId.get(symbolVirtualModuleId(file, id));
+				if (module) arms.add(module);
+			};
+			for (const symbolId of reveals) add(symbolId);
+			for (const [group, symbolIds] of members)
+				if (symbolIds.every((id) => reveals.has(id))) add(group);
+		}
+		return arms;
+	};
+
 	const result: RouteInteractionClosures[] = [];
 	for (const route of [...input.routes.keys()].sort()) {
 		const roots = input.routes.get(route)!;
@@ -409,11 +429,22 @@ export function computeInteractionClosures(input: {
 		const renderRoots = roots.filter(isRouteNavigationSourceRequest);
 		const bootRoots = roots.filter((id) => !isSymbolModule(id) && !renderRoots.includes(id));
 		// All a landing page can import, whatever runs: the fail-closed set for an unbounded first use.
-		const landingReach = useClosure(
-			route,
-			reach,
-			roots.filter((id) => !renderRoots.includes(id)),
-		);
+		const landingRoots = roots.filter((id) => !renderRoots.includes(id));
+		const landingReach = useClosure(route, reach, landingRoots);
+		// An arm's templates run only when it flips, so an unbounded first use loads them after the page settles, as a bounded flip does.
+		let unknownReach: { readonly action: string[]; readonly reveal?: string[] } | undefined;
+		const unboundedReach = () =>
+			(unknownReach ??= splitReveals(
+				revealOnlyModules(files),
+				(arms) =>
+					useClosure(
+						route,
+						new Set([...reach].filter((id) => !arms.has(id))),
+						landingRoots.filter((id) => !arms.has(id)),
+					),
+				(arms) => useClosure(route, reach, arms),
+				modules,
+			) ?? { action: landingReach });
 		const page = pageIndex(files, demand);
 		// Many controls on a page seed the same symbols and runtime, so each distinct walk runs once per route.
 		const actionClosures = new Map<string, string[]>();
@@ -501,12 +532,20 @@ export function computeInteractionClosures(input: {
 						)
 					: null;
 				if (served.unknown || joined === 'unknown') {
+					const unbounded = unboundedReach();
 					consumers.push({
 						key: `action:${display(file, input.root)}#${actionKey}`,
 						kind: 'action',
 						conservative: 'unknown-first-use',
-						modules: landingReach,
+						modules: unbounded.action,
 					});
+					if (unbounded.reveal)
+						consumers.push({
+							key: `reveal:${display(file, input.root)}#${actionKey}`,
+							kind: 'reveal',
+							conservative: 'unknown-first-use',
+							modules: unbounded.reveal,
+						});
 					continue;
 				}
 				const seeds = new Set<string>();
@@ -930,6 +969,29 @@ function joinPage(
 		}
 	}
 	return { symbols, runtimeModuleIds };
+}
+
+// An arm module stays with the action when anything the action loads imports it statically: a preloaded file must never wait on a later one.
+function splitReveals(
+	candidates: ReadonlySet<string>,
+	actionClosure: (arms: ReadonlySet<string>) => string[],
+	revealClosure: (arms: ReadonlySet<string>) => string[],
+	modules: ReadonlyMap<string, InteractionClosureModule>,
+): { readonly action: string[]; readonly reveal?: string[] } | undefined {
+	const arms = new Set(candidates);
+	while (arms.size) {
+		const action = actionClosure(arms);
+		const imported = action.flatMap((id) =>
+			(modules.get(id)?.dependencies ?? []).filter((target) => arms.has(target)),
+		);
+		if (imported.length) {
+			for (const id of imported) arms.delete(id);
+			continue;
+		}
+		const reveal = revealClosure(arms);
+		return reveal.length ? { action, reveal } : { action };
+	}
+	return undefined;
 }
 
 function isSymbolModule(id: string): boolean {
