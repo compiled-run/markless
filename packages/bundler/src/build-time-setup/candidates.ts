@@ -93,11 +93,14 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): SetupCall | s
 	if ((scan.calleesByText.get(scan.source.slice(node.start, node.end))?.size ?? 0) > 1)
 		return 'the same call text names another function elsewhere in this module';
 	if ('exportName' in callee) return { start: node.start, end: node.end, ...callee, args };
-	const moved = localFunctionModule(scan.module, scan.source, callee.local, {
-		start: node.start,
-		end: node.end,
-		atLoad: !insideFunction(scan.module, node),
-	});
+	const site = { start: node.start, end: node.end, atLoad: !insideFunction(scan.module, node) };
+	const moved = localFunctionModule(
+		scan.module,
+		scan.source,
+		callee.local,
+		site,
+		scan.constants.values,
+	);
 	if ('refusal' in moved) return moved.refusal;
 	return {
 		start: node.start,

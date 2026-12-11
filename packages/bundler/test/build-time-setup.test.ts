@@ -164,20 +164,24 @@ test('a same-module function that reads imports or globals stays in the browser 
 		localCallIn(`import { nextId } from './ids.ts';\nconst first = nextId();\nconst second = nextId();\nfunction label() { return second; }`, 'label()'),
 		localCallIn(`import { config, configure } from './config.ts';\nawait configure({ scale: 4 });\nfunction scaled() { return config.scale * 2; }`, 'scaled()'),
 		localCallIn(`globalThis.FACTOR = 3;\nfunction scaled() { return globalThis.FACTOR * 2; }`, 'scaled()'),
+		localCallIn(`function setFactor() { globalThis.FACTOR = 3; }\nconst shape = Array.from([1], () => setFactor());\nfunction scaled() { return globalThis.FACTOR * 2; }`, 'scaled()'),
 	]).toEqual([
 		['biggest reads imports or globals, which code the run leaves out can change before the call runs: the module imports ./patch-math.ts for its effects'],
 		['label reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 49'],
 		['scaled reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 49'],
 		['scaled reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 0'],
+		['scaled reads imports or globals, which code the run leaves out can change before the call runs: the module runs code at 84'],
 	]);
 });
 
-test('reads elsewhere in the module, and changes made after a top-level call, leave a same-module call a candidate', () => {
+test('reads elsewhere in the module, values that cannot change, and changes made after a top-level call leave a same-module call a candidate', () => {
 	expect([
 		localCallIn(`const table = [1, 2, 3];\nconst count = new Intl.NumberFormat('en');\nfunction total() { return table.length; }\nexport function Count() @{ const size = table.length; <p>{size}{table[0]}{count.format(1)}</p> }`, 'total()'),
+		localCallIn(`import { box, plot } from './draw.ts';\nconst SIZE = 4;\nconst BOX = { w: 2, h: 3 };\nfunction cell(index: number) { return index * SIZE; }\nfunction area() { return BOX.w * BOX.h * SIZE + cell(1); }\nconst grid = Math.max(SIZE, 2);\nconst outline = box(SIZE, BOX.w, [1, 2].map(cell));`, 'area()'),
 		setupCalls(`const table: number[] = [];\nfunction total() { return table.length; }\nexport const shown = total();\ntable.push(1, 2, 3);\n`, 'page.ts').calls.map((found) => ('local' in found ? found.local.module : '')),
 	]).toEqual([
 		['const table = [1, 2, 3];\nfunction total() { return table.length; }\nexport { total as __marklessBuildCall };'],
+		['const SIZE = 4;\nconst BOX = { w: 2, h: 3 };\nfunction cell(index: number) { return index * SIZE; }\nfunction area() { return BOX.w * BOX.h * SIZE + cell(1); }\nexport { area as __marklessBuildCall };'],
 		['const table: number[] = [];\nfunction total() { return table.length; }\nexport { total as __marklessBuildCall };'],
 	]);
 });
