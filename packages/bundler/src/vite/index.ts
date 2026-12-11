@@ -560,9 +560,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 					!STRING_EXPORT_QUERY.test(id)
 				) {
 					const path = parsePath(id).pathname;
-					if (acceptedTsrxSources.get(path)?.source !== code) {
-						acceptedTsrxSources.set(path, { source: code });
-					}
+					const accepted = acceptedTsrxSources.get(path);
+					if (!accepted?.sources.includes(code))
+						acceptedTsrxSources.set(path, {
+							sources: [...(accepted?.sources ?? []), code],
+							timestamp: accepted?.timestamp,
+						});
 				}
 				try {
 					const context =
@@ -867,9 +870,9 @@ function configEnvironmentKind(
 	return null;
 }
 
-// The latest source each .tsrx file was transformed from or hot-updated to; Vite gives every
-// environment pass of one edit the same timestamp, so only a later edit counts as a repeat.
-type AcceptedTsrxSource = { readonly source: string; readonly timestamp?: number };
+// Every source of a .tsrx file a page may hold: the one the watcher last reported, then each a request compiled since.
+// Vite gives every environment pass of one edit the same timestamp, so only a later edit counts as a repeat.
+type AcceptedTsrxSource = { readonly sources: readonly string[]; readonly timestamp?: number };
 
 async function repeatsAcceptedTsrxSource(
 	ctx: {
@@ -896,11 +899,12 @@ async function repeatsAcceptedTsrxSource(
 	// An added file changes every glob listing, whatever an earlier change event already read.
 	if (
 		ctx.type !== 'create' &&
-		accepted?.source === source &&
+		accepted?.sources.length === 1 &&
+		accepted.sources[0] === source &&
 		accepted.timestamp !== ctx.timestamp
 	)
 		return true;
-	acceptedSources.set(ctx.file, { source, timestamp: ctx.timestamp });
+	acceptedSources.set(ctx.file, { sources: [source], timestamp: ctx.timestamp });
 	return false;
 }
 
