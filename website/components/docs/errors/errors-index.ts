@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 359,
-	guided: 67,
+	total: 361,
+	guided: 69,
 	groups: [
 		{
 			area: 'state',
@@ -1388,12 +1388,28 @@ export const errorIndex: ErrorIndex = {
 			blurb: 'Pages, links, navigation and server responses.',
 			codes: [
 				{
+					code: 'MARKLESS_ROUTER_IMMUTABLE_NAME_REUSED',
+					title: 'A file kept its name after its bytes changed',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'a file kept its name after its bytes changed markless_router_immutable_name_reused a file that browsers keep for a year got the same name as in the previous build, with different bytes.',
+				},
+				{
 					code: 'MARKLESS_ROUTER_RESPONSE_COMMITTED',
 					title: 'A page changed its status after streaming began',
 					chip: 'error',
 					kind: 'runtime error',
 					guided: true,
 					words: 'a page changed its status after streaming began markless_router_response_committed a page changed its status or headers after the response started streaming.',
+				},
+				{
+					code: 'MARKLESS_ROUTER_PUBLIC_FILE_IN_BUILD_FOLDER',
+					title: 'A public file sits in a folder the build names by content',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'a public file sits in a folder the build names by content markless_router_public_file_in_build_folder a file in `public/` sits in a folder where the build only writes files named after their bytes.',
 				},
 				{
 					code: 'MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED',

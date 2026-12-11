@@ -378,15 +378,45 @@ cache headers do not apply there; their packaging follows 2.4.
       read once.
     - These files fall under the immutable cache rule that already exists for
       `/build/**`.
-  - Vite's asset types keep Vite's content names under `assets/`. They are not
-    under that cache rule yet; extending the rule to exactly the names the
-    record lists is the next step.
+  - Vite's asset types keep Vite's content names under `assets/`, which Nitro
+    already serves as immutable.
 - **Public files.** An import of a root path (`/models/x.glb`) that no module
   answers names a file in `public/`. It becomes a file module like any other,
   under its content name. The public copy still ships, because the build copies
   `public/` whole; an app that imports a file should keep it outside `public/`.
-- **Immutable caching.** `cache-control: public, max-age=31536000, immutable`,
-  the same header chunks get. `public/` files keep the host's default header.
+- **Caching for returning visitors.** Nothing for the author to write; the
+  folders decide, and the build owns the folders.
+  - *Content-named folders:* `build/`, `_markless/links/` and Vite's assets
+    folder hold only files the build named from their bytes. They are served
+    `public, max-age=31536000, immutable`: a browser keeps them for a year and
+    never asks again.
+  - *Every other file* (a `public/` file, a prerendered page or fragment) is
+    served `public, max-age=0, must-revalidate` with a validator: the browser
+    keeps it and asks before each use, so a changed file is never shown stale
+    and an unchanged one costs a 304. Cloudflare and Vercel already send this
+    for static files; on a server that serves its own files (node, bun, deno)
+    a Nitro plugin adds it.
+  - *A rendered page or fragment* gets a weak `ETag` from its bytes and
+    `max-age=0, must-revalidate` (never `public`, since a page may differ per
+    visitor; a page that renders `storage()` stays `private`), and the server
+    answers a matching `If-None-Match` with 304. The page is still rendered
+    to answer; the 304 saves the bytes and the compression. A page still
+    streaming `@pending` arms when it answers has no validator. A header the
+    page or middleware set wins.
+  - *`vite preview`* serves the client output ahead of the app's server and
+    sends the same headers.
+  - *Checks.* A file in `public/` under a content-named folder fails the build
+    (`MARKLESS_ROUTER_PUBLIC_FILE_IN_BUILD_FOLDER`). Each build records the
+    bytes behind every content-named file in
+    `node_modules/.cache/markless/immutable-names.json`; a later build in the
+    same checkout that writes one of those names with other bytes fails
+    (`MARKLESS_ROUTER_IMMUTABLE_NAME_REUSED`). A fresh checkout has no record,
+    so the check guards consecutive builds on one machine, such as a deploy
+    machine.
+  - *Not covered:* a CDN zone feature that rewrites HTML (Cloudflare's Email
+    Obfuscation, Automatic HTTPS Rewrites) strips `ETag` from HTML responses,
+    so a page served through it is downloaded whole on every visit. That is
+    the zone's setting, not the build's.
 - **Inlining.** Markless file modules are never inlined as `data:` URLs.
   Vite's types keep Vite's 4 KB rule. Inlining only where the first render
   needs a file would need the closures, which do not exist yet when a module

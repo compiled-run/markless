@@ -4,6 +4,7 @@ import { STORAGE_RENDER_CONTEXT_READER } from '../../serializer/src/storage-slot
 import { storageCookieName } from '../../serializer/src/storage-slot.ts';
 import { __marklessCreateHttpContext, type HttpContext } from '../src/index.ts';
 import { createServerEntry } from '../src/vite/runtime/create-server-entry.ts';
+import { DOCUMENT_REVALIDATE } from '../src/vite/runtime/document-validator.ts';
 
 describe('server entry with async compiled artifacts', () => {
 	it('passes Vite development mode from the source server entry', async () => {
@@ -151,7 +152,7 @@ describe('server entry with async compiled artifacts', () => {
 		expect(withCookie.headers.get('vary')).toContain('cookie');
 		expect(await withoutCookie.text()).toContain('<main>light</main>');
 		expect(withoutCookie.headers.get('cache-control')).toBe('private');
-		expect(storageFree.headers.get('cache-control')).toBeNull();
+		expect(storageFree.headers.get('cache-control')).toBe(DOCUMENT_REVALIDATE);
 		expect(storageFree.headers.get('vary')).toBeNull();
 	});
 
@@ -229,7 +230,7 @@ describe('the page http object', () => {
 			expect(missing.headers.getSetCookie()).toEqual(['seen=1; Path=/']);
 			expect(await missing.text()).toContain('<h1>No invoice missing</h1>');
 			expect(found.status).toBe(200);
-			expect(found.headers.get('cache-control')).toBeNull();
+			expect(found.headers.get('cache-control')).toBe(DOCUMENT_REVALIDATE);
 		},
 	);
 
