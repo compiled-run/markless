@@ -11,6 +11,7 @@ import {
 	type Ast,
 	type Binding,
 } from './call-reach-ast.ts';
+import { dynamicImportUse } from './call-reach-dynamic-imports.ts';
 import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
@@ -120,11 +121,16 @@ class ModuleReader {
 		return index;
 	}
 
-	#dynamicImport(specifier: string, unit: number) {
+	#dynamicImport(specifier: string, unit: number, node: Ast) {
 		let byUnit = this.#dynamicImportsByUnit.get(unit);
 		if (!byUnit) this.#dynamicImportsByUnit.set(unit, (byUnit = new Map()));
 		if (byUnit.has(specifier)) return;
-		byUnit.set(specifier, this.#imports.push({ specifier, dynamic: true, unit }) - 1);
+		const use = dynamicImportUse(this.#module, node);
+		const record = { specifier, dynamic: true as const, unit, offset: node.start };
+		byUnit.set(
+			specifier,
+			this.#imports.push(Object.keys(use).length ? { ...record, use } : record) - 1,
+		);
 	}
 
 	#exports(): Pick<ModuleCallReach, 'exports' | 'starExports'> {
@@ -417,7 +423,7 @@ class ModuleReader {
 	#readDynamicImport(node: Ast, unit: number) {
 		const source = unwrap(node.source as Ast);
 		if (source.type === 'Literal' && typeof source.value === 'string')
-			return this.#dynamicImport(source.value, unit);
+			return this.#dynamicImport(source.value, unit, node);
 		const quasis =
 			source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
 				? (source.quasis as Ast[])
@@ -426,6 +432,7 @@ class ModuleReader {
 			return this.#dynamicImport(
 				String((quasis[0]!.value as { cooked: string }).cooked),
 				unit,
+				node,
 			);
 		this.#units[unit]!.unfollowable.push({ reason: 'dynamic-import', offset: node.start });
 	}

@@ -89,15 +89,30 @@ export type CallReachMember = {
 	readonly accessor?: true;
 };
 
+/** How the code around an `import()` uses the module it loads. */
+export type DynamicImportUse = {
+	/** The code waits for the module: `await import()`, `.then` on it, or `Promise.all` over it, awaited. */
+	readonly awaited?: true;
+	/** Exports it reads from the loaded module; absent when the module object is handed on and any may be read. */
+	readonly reads?: ReadonlyArray<string>;
+	/** Exports whose own value the code waits for, such as a promise the module exports. */
+	readonly awaitedReads?: ReadonlyArray<string>;
+};
+
+export type ModuleImport = {
+	readonly specifier: string;
+	readonly dynamic?: true;
+	readonly unit?: number;
+	/** For a dynamic import: where the `import()` is, and how its result is used. */
+	readonly offset?: number;
+	readonly use?: DynamicImportUse;
+};
+
 /** One module's call-reach facts, read from its own source: what callers link across the module graph. */
 export type ModuleCallReach = {
 	readonly units: ReadonlyArray<CallReachUnit>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */
-	readonly imports: ReadonlyArray<{
-		readonly specifier: string;
-		readonly dynamic?: true;
-		readonly unit?: number;
-	}>;
+	readonly imports: ReadonlyArray<ModuleImport>;
 	readonly exports: Readonly<Record<string, CallReachTarget>>;
 	/** `export * from` modules, by import index. */
 	readonly starExports: ReadonlyArray<number>;
@@ -132,6 +147,8 @@ export type CallReachResult = {
 		CallReachSite<CallReachHostRead & { readonly atImport: boolean }>
 	>;
 	readonly moduleWrites: ReadonlyArray<CallReachSite<CallReachModuleWrite>>;
+	/** Every literal `import()` the reached code runs, with the module it loads (null when it does not resolve). */
+	readonly dynamicImports: ReadonlyArray<CallReachSite<CallReachDynamicImport>>;
 	readonly engineMath: number;
 	/** Everything the walk could not follow: when any is present the reach is incomplete. */
 	readonly unfollowable: ReadonlyArray<
@@ -141,6 +158,17 @@ export type CallReachResult = {
 			readonly offset: number;
 		}>
 	>;
+};
+
+export type CallReachDynamicImport = DynamicImportUse & {
+	readonly specifier: string;
+	readonly target: string | null;
+	readonly offset: number;
+};
+
+export type CallReachOptions = {
+	/** `boundary` records each `import()` the reached code runs without following into the module it loads. */
+	readonly dynamicImports?: 'follow' | 'boundary';
 };
 
 export type CallReachGraph = {

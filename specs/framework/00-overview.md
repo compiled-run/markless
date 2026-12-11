@@ -266,6 +266,7 @@ that is a framework bug.
 - [Render Architecture](./10-render-architecture.md)
 - [Platform Organization](./11-platform-organization.md)
 - [Static Assets](./15-static-assets.md) (draft for owner review)
+- [Parts](./17-parts.md)
 - [Archived design thread](./archive/design-thread.md)
 
 The split files are the implementation-facing specs. The archive preserves the design conversation as a single document for historical context.

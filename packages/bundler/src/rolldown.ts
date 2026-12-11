@@ -55,7 +55,7 @@ import type {
 	MarklessRolldownPluginApi,
 	MarklessTransformManifest,
 } from './types.ts';
-import { clientSymbolEntries } from './virtual-ids.ts';
+import { clientSymbolEntries, normalizeVirtualId } from './virtual-ids.ts';
 import type { BuiltPrerenderRecords } from './build/prerender.ts';
 
 export type {
@@ -234,6 +234,7 @@ export function createMarklessRolldownPlugin(input: {
 			rowBehaviors,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
+			symbolKind: (id: string) => state.virtualModules.get(normalizeVirtualId(id))?.symbolKind,
 			recordLiteralComponentInstances: (
 				source: string,
 				instances: ReadonlyArray<LiteralComponentInstance>,

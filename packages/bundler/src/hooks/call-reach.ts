@@ -3,7 +3,9 @@ import { isAbsolute } from 'pathe';
 import {
 	analyzeModuleCallReach,
 	linkCallReach,
+	type CallReachDynamicImport,
 	type CallReachResult,
+	type CallReachSite,
 	type ModuleCallReach,
 } from '@markless/compiler';
 import type { LinkResolveContext } from '../link-driver.ts';
@@ -47,11 +49,17 @@ const fileByImportByBuild = new WeakMap<
 export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
 	if (!existsSync(file) || !statSync(file).isFile()) return undefined;
 	if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return FILE_MODULE;
-	const source = readFileSync(file, 'utf8');
-	const cached = factsBySource.get(file);
+	return callReachOfCode(file, readFileSync(file, 'utf8'), factsBySource);
+}
+
+const factsByCompiledCode: typeof factsBySource = new Map();
+
+/** The call-reach facts of one module's code, read once per text. */
+function callReachOfCode(file: string, source: string, cache: typeof factsBySource): ModuleCallReach {
+	const cached = cache.get(file);
 	if (cached?.source === source) return cached.facts;
 	const facts = analyzeModuleCallReach({ filename: file, source });
-	factsBySource.set(file, { source, facts });
+	cache.set(file, { source, facts });
 	return facts;
 }
 
@@ -76,25 +84,79 @@ export async function callReachOf(
 	);
 }
 
-async function collectFacts(context: LinkResolveContext, entry: string) {
+/** The `import()`s a step's code runs, each with the module it loads, following only the modules `follows` accepts. */
+export type DynamicImportsRun = {
+	readonly imports: ReadonlyArray<CallReachSite<CallReachDynamicImport>>;
+	/** `import()` calls whose module name is built at run time: the build cannot say what they load. */
+	readonly unnamed: ReadonlyArray<{ readonly module: string; readonly offset: number }>;
+};
+
+/**
+ * Every literal `import()` that evaluating `entry` and calling any of its exports can run, without following into the
+ * modules those imports load. `codeOf` gives the code to read for a module, or undefined to leave it unread; `code`
+ * stands for the entry's own.
+ */
+export async function dynamicImportsRun(
+	context: LinkResolveContext,
+	entry: { readonly id: string; readonly code?: string },
+	codeOf: (file: string) => Promise<string | undefined>,
+): Promise<DynamicImportsRun> {
+	const factsOf = async (file: string) => {
+		const code = file === entry.id && entry.code !== undefined ? entry.code : await codeOf(file);
+		return code === undefined ? undefined : callReachOfCode(file, code, factsByCompiledCode);
+	};
+	const entryFacts = await factsOf(entry.id);
+	if (!entryFacts) return { imports: [], unnamed: [] };
+	const { factsByModule, fileByImport } = await collectFacts(context, entry.id, {
+		factsOf,
+		dynamic: false,
+	});
+	const result = linkCallReach(
+		{
+			moduleReach: (module) => factsByModule.get(module),
+			resolve: (specifier, importer) => fileByImport.get(importer)?.get(specifier) ?? null,
+		},
+		entry.id,
+		Object.keys(entryFacts.exports),
+		{ dynamicImports: 'boundary' },
+	);
+	return {
+		imports: result.dynamicImports,
+		unnamed: result.unfollowable
+			.filter((site) => site.reason === 'dynamic-import')
+			.map(({ module, offset }) => ({ module, offset })),
+	};
+}
+
+type CollectOptions = {
+	/** A module's facts, or undefined to leave it unread; from its file on disk by default. */
+	readonly factsOf?: (file: string) => Promise<ModuleCallReach | undefined>;
+	/** Whether the modules an `import()` loads are read too. */
+	readonly dynamic?: boolean;
+};
+
+async function collectFacts(context: LinkResolveContext, entry: string, options: CollectOptions = {}) {
 	const factsByModule = new Map<string, ModuleCallReach | undefined>();
 	const fileByImport = new Map<string, Map<string, string | null>>();
+	const factsOf = options.factsOf ?? (async (module: string) => moduleCallReachOf(module));
 	let wave = [entry];
 	while (wave.length > 0) {
 		const next: string[] = [];
 		const resolutions: Promise<void>[] = [];
-		for (const module of wave) {
-			if (factsByModule.has(module)) continue;
-			const facts = moduleCallReachOf(module);
+		const unread = [...new Set(wave)].filter((module) => !factsByModule.has(module));
+		const read = await Promise.all(unread.map(factsOf));
+		for (const [index, module] of unread.entries()) {
+			const facts = read[index];
 			factsByModule.set(module, facts);
 			const files = new Map<string, string | null>();
 			fileByImport.set(module, files);
-			for (const { specifier } of facts?.imports ?? []) {
+			for (const { specifier, dynamic } of facts?.imports ?? []) {
 				resolutions.push(
 					(async () => {
 						const file = await resolveImport(context, module, specifier);
 						files.set(specifier, file);
-						if (file && !factsByModule.has(file)) next.push(file);
+						const reads = !dynamic || options.dynamic !== false;
+						if (file && reads && !factsByModule.has(file)) next.push(file);
 					})(),
 				);
 			}

@@ -6,6 +6,7 @@ import type {
 	InteractionConsumerKind,
 	RouteInteractionClosures,
 } from './interaction-closures.ts';
+import type { PartFileUse } from './parts.ts';
 
 export { MARKLESS_ASSETS };
 
@@ -36,6 +37,10 @@ export type TrackedFileUse = {
 	readonly kind: InteractionConsumerKind;
 	/** The consumer's place in its route's list: the order the page's controls come in. */
 	readonly order: number;
+	/** Set when the consumer reaches the file only through a part it loads with `import()`: that part's module. */
+	readonly part?: string;
+	/** For a part's file: how many parts lie between the consumer and the file. */
+	readonly depth?: number;
 };
 
 export type TrackedFile = {
@@ -122,10 +127,19 @@ function fetchedOn(reaching: readonly InteractionConsumer[], as: TrackedFileAs):
 	return [...when];
 }
 
+// A file reached only through a part waits for idle: what a step's code may load later is never fetched with the page.
+function fetchedThroughParts(as: TrackedFileAs): string[] {
+	if (fetchedAhead(as)) return [FILE_FETCHED.idle];
+	return [as === 'image' ? FILE_FETCHED.byBrowser : FILE_FETCHED.importerRuns];
+}
+
 /** The record of every file module the client build reached. */
 export function trackedFilesRecord(input: {
 	readonly fileModules: ReadonlyMap<string, FileModule>;
 	readonly closures: readonly RouteInteractionClosures[];
+	/** Files steps reach through the parts they load (specs/framework/17-parts.md). */
+	readonly partUses?: readonly PartFileUse[];
+	readonly display?: (id: string) => string;
 }): TrackedFilesRecord | undefined {
 	if (input.fileModules.size === 0) return undefined;
 	const idsBySource = new Map<string, { file: FileModule; ids: string[] }>();
@@ -135,6 +149,12 @@ export function trackedFilesRecord(input: {
 		idsBySource.set(file.source, entry);
 	}
 	const modulesOf = memberships();
+	const partUsesOf = new Map<string, PartFileUse[]>();
+	for (const use of input.partUses ?? []) {
+		const uses = partUsesOf.get(use.file) ?? [];
+		uses.push(use);
+		partUsesOf.set(use.file, uses);
+	}
 	const files: TrackedFile[] = [];
 	for (const [source, { file, ids }] of [...idsBySource].sort(([a], [b]) => (a < b ? -1 : 1))) {
 		const mediaType = fileMediaType(source);
@@ -146,7 +166,10 @@ export function trackedFilesRecord(input: {
 			const reaching = route.consumers.filter((consumer) =>
 				ids.some((id) => modulesOf(consumer).has(id)),
 			);
-			if (!reaching.length) continue;
+			const throughParts = ids
+				.flatMap((id) => partUsesOf.get(id) ?? [])
+				.filter((use) => use.route === route.route && !reaching.some((consumer) => consumer.key === use.consumer));
+			if (!reaching.length && !throughParts.length) continue;
 			for (const consumer of reaching)
 				usedBy.push({
 					route: route.route,
@@ -154,7 +177,20 @@ export function trackedFilesRecord(input: {
 					kind: consumer.kind,
 					order: route.consumers.indexOf(consumer),
 				});
-			fetched[route.route] = fetchedOn(reaching, as);
+			for (const use of throughParts)
+				usedBy.push({
+					route: route.route,
+					consumer: use.consumer,
+					kind: use.kind,
+					order: use.order,
+					part: input.display?.(use.part) ?? use.part,
+					depth: use.depth,
+				});
+			const when = new Set([
+				...(reaching.length ? fetchedOn(reaching, as) : []),
+				...(throughParts.length ? fetchedThroughParts(as) : []),
+			]);
+			fetched[route.route] = [...when];
 			firstLoadBytes[route.route] = fetched[route.route]!.includes(FILE_FETCHED.headPreload)
 				? file.bytes
 				: 0;
@@ -224,29 +260,38 @@ export function routeFilePreloads(
 export type IdleFile = readonly [href: string, bytes: number];
 
 /**
- * Per route: the files only its controls reach, in the order of the first control that reaches each, for the page to
- * fetch at idle when the connection allows.
+ * Per route: the files only its controls reach, and the files of the parts its steps load, in the order of the first
+ * step that reaches each (nearer parts first), for the page to fetch at idle when the connection allows.
  */
 export function routeIdleFiles(
 	record: TrackedFilesRecord | undefined,
 	base: string,
 ): Record<string, IdleFile[]> {
-	const byRoute = new Map<string, { readonly file: IdleFile; readonly order: number }[]>();
+	const byRoute = new Map<
+		string,
+		{ readonly file: IdleFile; readonly order: number; readonly depth: number }[]
+	>();
 	for (const file of record?.files ?? []) {
 		if (!fetchedAhead(file.as)) continue;
 		for (const [route, when] of Object.entries(file.fetched)) {
 			if (!when.includes(FILE_FETCHED.idle)) continue;
-			const order = Math.min(
-				...file.usedBy.filter((use) => use.route === route).map((use) => use.order),
-			);
+			const first = file.usedBy
+				.filter((use) => use.route === route)
+				.sort((a, b) => a.order - b.order || (a.depth ?? 0) - (b.depth ?? 0))[0]!;
 			const listed = byRoute.get(route) ?? [];
-			listed.push({ file: [joinURL(base, file.emitted), file.bytes], order });
+			listed.push({
+				file: [joinURL(base, file.emitted), file.bytes],
+				order: first.order,
+				depth: first.depth ?? 0,
+			});
 			byRoute.set(route, listed);
 		}
 	}
 	const routes: Record<string, IdleFile[]> = {};
 	for (const [route, listed] of byRoute)
-		routes[route] = listed.sort((a, b) => a.order - b.order).map(({ file }) => file);
+		routes[route] = listed
+			.sort((a, b) => a.order - b.order || a.depth - b.depth)
+			.map(({ file }) => file);
 	return routes;
 }
 

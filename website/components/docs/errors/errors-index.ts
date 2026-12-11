@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 360,
-	guided: 67,
+	total: 361,
+	guided: 68,
 	groups: [
 		{
 			area: 'state',
@@ -1506,6 +1506,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'a constructor declares a field in its parameters markless_type_strip_parameter_property a class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
+				},
+				{
+					code: 'MARKLESS_PART_HIDDEN_WAIT',
+					title: 'A part the page starts with waits on a part nothing asked for',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: true,
+					words: 'a part the page starts with waits on a part nothing asked for markless_part_hidden_wait a module the page loads as it starts waits on another module it loads with `import()`, and nothing asks for that one up front.',
 				},
 				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',

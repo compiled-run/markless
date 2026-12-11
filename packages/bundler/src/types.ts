@@ -65,6 +65,8 @@ export interface MarklessVirtualModule {
 	type: MarklessVirtualModuleType;
 	source: string;
 	symbolId?: string;
+	/** A symbol module: what its symbol is, such as an event handler; for a group, the kind all its symbols share. */
+	symbolKind?: import('@markless/compiler').GeneratedSymbolModule['kind'];
 	exportName?: string;
 	canonicalRenderData?: boolean;
 	symbolClaims?: ReadonlyArray<string>;
@@ -305,6 +307,8 @@ export type MarklessRolldownPluginApi = {
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
+	/** What a symbol module's symbol is, or the kind a group's symbols share, by its module id. */
+	symbolKind: (id: string) => import('@markless/compiler').GeneratedSymbolModule['kind'] | undefined;
 	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,
