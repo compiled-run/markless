@@ -16,7 +16,8 @@ async function warmPage() {
     if (root) marklessWarmResumeModule(new URL(script.getAttribute(RESUME_MODULE), script.baseURI).href, root).catch(() => {});
   }
 }
-const whenIdle = () => (globalThis.requestIdleCallback ?? setTimeout)(warmPage);
+// A page in a background tab may never go idle, so it warms after a second anyway.
+const whenIdle = () => globalThis.requestIdleCallback ? requestIdleCallback(warmPage, { timeout: 1000 }) : setTimeout(warmPage);
 if (document.readyState === 'complete') whenIdle();
 else addEventListener('load', whenIdle, { once: true });
 `;

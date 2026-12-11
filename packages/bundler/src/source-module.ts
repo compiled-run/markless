@@ -1174,7 +1174,7 @@ export function emitResumeModule(input: {
 
 
 // The runtime entries also name the modules they import later; the instruments are only imported.
-function emitWarmContainer(
+export function emitWarmContainer(
 	loadSymbolName: string,
 	runtime: ReadonlyArray<string>,
 	instruments: ReadonlyArray<string>,
