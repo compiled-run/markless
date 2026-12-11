@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, normalize, relative } from 'pathe';
 import { joinURL } from 'ufo';
 import { marklessBuildManifestDir } from '@markless/bundler/rolldown';
+import type { IdleFile, TrackedFilePreload } from '@markless/bundler/preload';
 import type { FragmentSwapModules } from './entries/fragment-entry.ts';
 
 export const MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST = 'router-client-manifest.json';
@@ -16,6 +17,10 @@ export interface MarklessRouterClientAssetRoutes {
 	readonly styles: Record<string, readonly string[]>;
 	// Code a landing preloads low priority after its markup: the templates its branch flips render.
 	readonly idle?: Record<string, readonly string[]>;
+	// Server only: files a landing's first-render code needs, preloaded after its code.
+	readonly files?: Record<string, readonly TrackedFilePreload[]>;
+	// Server only: files a page's controls read, fetched at idle when the connection allows ([href, bytes]).
+	readonly idleFiles?: Record<string, readonly IdleFile[]>;
 }
 
 export interface MarklessRouterClientAssetsManifest {
@@ -67,6 +72,12 @@ export function createClientAssetsManifest(input: {
 			styles: sortRouteMap(input.routes.styles),
 			...(input.routes.idle && Object.keys(input.routes.idle).length
 				? { idle: sortRouteMap(input.routes.idle) }
+				: {}),
+			...(input.routes.files && Object.keys(input.routes.files).length
+				? { files: input.routes.files }
+				: {}),
+			...(input.routes.idleFiles && Object.keys(input.routes.idleFiles).length
+				? { idleFiles: input.routes.idleFiles }
 				: {}),
 		},
 	};
@@ -277,6 +288,8 @@ async function validateClientAssetsManifest(
 		...(input.routes.idle !== undefined
 			? { idle: routeMap(input.routes.idle, 'routes.idle') }
 			: {}),
+		...(input.routes.files !== undefined ? { files: routeFiles(input.routes.files) } : {}),
+		...(input.routes.idleFiles !== undefined ? { idleFiles: routeIdleFiles(input.routes.idleFiles) } : {}),
 	};
 	assertMatchingRouteKeys(routes);
 	const importMap = input.importMap === undefined ? undefined : importMapImports(input.importMap);
@@ -294,6 +307,8 @@ async function validateClientAssetsManifest(
 		...Object.values(routes.ssr).flat(),
 		...Object.values(routes.styles).flat(),
 		...Object.values(routes.idle ?? {}).flat(),
+		...Object.values(routes.files ?? {}).flatMap((files) => files.map(({ href }) => href)),
+		...Object.values(routes.idleFiles ?? {}).flatMap((files) => files.map(([href]) => href)),
 		...Object.values(importMap?.imports ?? {}),
 		...Object.values(resumeModules ?? {}).map(([href]) => href),
 	]);
@@ -384,6 +399,49 @@ function routeMap(input: unknown, label: string): Record<string, readonly string
 		routes[routeFile] = hrefs;
 	}
 	return routes;
+}
+
+const FILE_PRELOAD_AS: ReadonlySet<unknown> = new Set(['fetch']);
+
+function routeFiles(input: unknown): Record<string, readonly TrackedFilePreload[]> {
+	const label = 'routes.files';
+	if (!isRecord(input)) throw clientAssetsManifestError(`has invalid ${label}`);
+	routeMap(
+		Object.fromEntries(
+			Object.entries(input).map(([route, files]) => [
+				route,
+				Array.isArray(files) ? files.map((file) => (isRecord(file) ? file.href : file)) : files,
+			]),
+		),
+		label,
+	);
+	for (const [route, files] of Object.entries(input))
+		for (const file of files as unknown[])
+			if (
+				!isRecord(file) ||
+				!FILE_PRELOAD_AS.has(file.as) ||
+				(file.type !== undefined && typeof file.type !== 'string')
+			)
+				throw clientAssetsManifestError(
+					`has invalid files for route ${JSON.stringify(route)}`,
+				);
+	return input as Record<string, readonly TrackedFilePreload[]>;
+}
+
+function routeIdleFiles(input: unknown): Record<string, readonly IdleFile[]> {
+	const label = 'routes.idleFiles';
+	if (!isRecord(input)) throw clientAssetsManifestError(`has invalid ${label}`);
+	for (const [route, files] of Object.entries(input))
+		if (
+			!Array.isArray(files) ||
+			!files.every((file) => Array.isArray(file) && typeof file[0] === 'string' && typeof file[1] === 'number')
+		)
+			throw clientAssetsManifestError(`has invalid idle files for route ${JSON.stringify(route)}`);
+	routeMap(
+		Object.fromEntries(Object.entries(input).map(([route, files]) => [route, (files as IdleFile[]).map(([href]) => href)])),
+		label,
+	);
+	return input as Record<string, readonly IdleFile[]>;
 }
 
 function assertMatchingRouteKeys(routes: MarklessRouterClientAssetRoutes): void {

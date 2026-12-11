@@ -220,6 +220,7 @@
 		"packages/router/test/vite/stream-settle-failure.test.ts",
 		"packages/router/test/vite/submit-hold-preload.test.ts",
 		"packages/router/test/vite/top-level-control-flow.test.ts",
+		"packages/router/test/vite/tracked-files.test.ts",
 		"packages/router/test/vite/unminified-build.test.ts",
 		"packages/router/test/vite/vercel-isr-navigation.test.ts",
 		"packages/router/test/vite/vercel-output.test.ts",

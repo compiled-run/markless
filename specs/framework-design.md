@@ -90,3 +90,7 @@ or reconciling a VDOM.
   refresh-stable boundaries via persisted settled snapshots — parked by the
   owner 2026-11-07; the design is kept, the code lives only on branch
   `proto/resume-cache`.
+- [15-static-assets.md](./framework/15-static-assets.md): images, fonts,
+  sounds and data files as build facts, with hashed names, immutable caching
+  and fetching ahead of need on web, one shared fact for iOS and Android, and
+  the encoder hook. Draft for owner review.
