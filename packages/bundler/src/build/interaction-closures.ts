@@ -543,6 +543,7 @@ export function computeInteractionClosures(input: {
 						consumers.push({
 							key: `reveal:${display(file, input.root)}#${actionKey}`,
 							kind: 'reveal',
+							conservative: 'unknown-first-use',
 							modules: unbounded.reveal,
 						});
 					continue;

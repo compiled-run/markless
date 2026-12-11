@@ -558,6 +558,40 @@ test("navigation code that imports a closed arm's pack rides that pack, so the l
 	expect(isStartupPack(groups.get('a-draw')!)).toBe(true);
 });
 
+test("an arm an unbounded click reveals leaves the landing only where no other route's bounded click reveals it", () => {
+	const plan = (otherRouteReveals: boolean) => {
+		const input = revealInput(20_000);
+		const modules = new Map(input.modules);
+		modules.set('b', {
+			...modules.get('b')!,
+			dynamicDependencies: [...modules.get('b')!.dynamicDependencies!, 'a-arm'],
+		});
+		const [a, b] = input.closures;
+		const closures = [
+			{
+				...a!,
+				consumers: a!.consumers.map((consumer) =>
+					consumer.kind === 'reveal'
+						? { ...consumer, conservative: 'unknown-first-use' }
+						: consumer,
+				),
+			},
+			otherRouteReveals
+				? {
+						...b!,
+						consumers: [
+							...b!.consumers,
+							{ key: 'reveal:open', kind: 'reveal' as const, modules: ['a-arm'] },
+						],
+					}
+				: b!,
+		];
+		return planRoutePackGroups({ ...input, modules, closures });
+	};
+	expect(isMarklessNavigationPack(plan(false).get('a-arm'))).toBe(true);
+	expect(isStartupPack(plan(true).get('a-arm')!)).toBe(true);
+});
+
 test("navigation code with packs of its own keeps them when it imports a closed arm's pack", () => {
 	const input = revealInput(20_000);
 	const modules = new Map(input.modules);

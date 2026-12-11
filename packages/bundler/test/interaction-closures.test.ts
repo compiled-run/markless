@@ -435,6 +435,7 @@ describe('a control whose first use the compiler could not classify, on a page w
 		const { action, reveal } = closures({ armSymbols: true });
 		expect(action).toHaveLength(1);
 		expect(action[0]!.conservative).toBe('unknown-first-use');
+		expect(reveal[0]!.conservative).toBe('unknown-first-use');
 		for (const id of [
 			symbol(file, symbols.dialogArm),
 			symbol(file, symbols.menuArm),
