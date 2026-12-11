@@ -148,6 +148,7 @@ export function odd(source: string, name: string) {
 	Reflect.get(p, name);
 	Object.defineProperty(p, name, { get() { return 1; } });
 	Object.defineProperty(p, 'plain', { value: 1, enumerable: true });
+	const mode = import.meta.env;
 	return import(name).then(() => missing);
 }`,
 		},
@@ -157,6 +158,7 @@ export function odd(source: string, name: string) {
 	expect(result.unfollowable.map((entry) => entry.reason).sort()).toEqual([
 		'code-from-text',
 		'dynamic-import',
+		'import-meta',
 		'property-descriptor',
 		'proxy',
 		'reflection',

@@ -342,6 +342,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_BRANCH_ELSE_SPELLING.ts'),
 	},
+	MARKLESS_BUILD_RESULT_MISSING: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_BUILD_RESULT_MISSING.ts'),
+	},
 	MARKLESS_CALL_WRITES_ASSUMED: {
 		description:
 			'This call is assumed to change the state it is passed: a Markless build error.',

@@ -13,7 +13,9 @@ export const MARKLESS_ASSETS = `${MARKLESS_BUILD_PREFIX}assets.json`;
 // A 78 MB server chunk crashed V8's Maglev compiler on arm64 (`Check failed: is_int26(x)`); compiled modules split well below it.
 export const MARKLESS_SERVER_CHUNK_MAX_BYTES = 4 * 1024 * 1024;
 // Fixed-name build metadata: written beside the client output, never inside the directory a host serves.
+export const MARKLESS_BUILD_TIME_SETUP_REPORT = `${MARKLESS_BUILD_PREFIX}build-time-setup.json`;
 export const MARKLESS_BUILD_METADATA_FILES = [
+	MARKLESS_BUILD_TIME_SETUP_REPORT,
 	MARKLESS_BUNDLE_GRAPH,
 	MARKLESS_EXECUTION_SIZES,
 	MARKLESS_EXECUTION_DEMAND,

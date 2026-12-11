@@ -108,54 +108,55 @@ const HOST_COMPUTE = new Set([
 	'EventTarget',
 ]);
 
-const HOST_GLOBALS = new Map<string, HostReadKind>();
-const hostKind = (kind: HostReadKind, names: string[]) => {
-	for (const name of names) HOST_GLOBALS.set(name, kind);
+// A plain literal, so a bundle that never reads call reach drops this module.
+const HOST_GLOBALS: Readonly<Record<string, HostReadKind>> = {
+	performance: 'clock',
+	setTimeout: 'clock',
+	setInterval: 'clock',
+	clearTimeout: 'clock',
+	clearInterval: 'clock',
+	requestAnimationFrame: 'clock',
+	cancelAnimationFrame: 'clock',
+	requestIdleCallback: 'clock',
+	cancelIdleCallback: 'clock',
+	crypto: 'random',
+	fetch: 'network',
+	XMLHttpRequest: 'network',
+	WebSocket: 'network',
+	Request: 'network',
+	Headers: 'network',
+	EventSource: 'network',
+	FormData: 'network',
+	WebTransport: 'network',
+	WebGLRenderingContext: 'gpu',
+	WebGL2RenderingContext: 'gpu',
+	GPUBufferUsage: 'gpu',
+	GPUTextureUsage: 'gpu',
+	GPUShaderStage: 'gpu',
+	GPUMapMode: 'gpu',
+	GPUColorWrite: 'gpu',
+	postMessage: 'worker',
+	onmessage: 'worker',
+	importScripts: 'worker',
+	Worker: 'worker',
+	SharedWorker: 'worker',
+	MessageChannel: 'worker',
+	BroadcastChannel: 'worker',
+	WeakRef: 'memory',
+	FinalizationRegistry: 'memory',
+	Intl: 'locale',
+	eval: 'code',
+	Function: 'code',
+	console: 'console',
+	process: 'node',
+	Buffer: 'node',
+	global: 'node',
+	__dirname: 'node',
+	__filename: 'node',
+	require: 'node',
+	module: 'node',
+	exports: 'node',
 };
-hostKind('clock', [
-	'performance',
-	'setTimeout',
-	'setInterval',
-	'clearTimeout',
-	'clearInterval',
-	'requestAnimationFrame',
-	'cancelAnimationFrame',
-	'requestIdleCallback',
-	'cancelIdleCallback',
-]);
-hostKind('random', ['crypto']);
-hostKind('network', [
-	'fetch',
-	'XMLHttpRequest',
-	'WebSocket',
-	'Request',
-	'Headers',
-	'EventSource',
-	'FormData',
-	'WebTransport',
-]);
-hostKind('gpu', [
-	'WebGLRenderingContext',
-	'WebGL2RenderingContext',
-	'GPUBufferUsage',
-	'GPUTextureUsage',
-	'GPUShaderStage',
-	'GPUMapMode',
-	'GPUColorWrite',
-]);
-hostKind('worker', [
-	'postMessage',
-	'onmessage',
-	'importScripts',
-	'Worker',
-	'SharedWorker',
-	'MessageChannel',
-	'BroadcastChannel',
-]);
-hostKind('memory', ['WeakRef', 'FinalizationRegistry']);
-hostKind('locale', ['Intl']);
-hostKind('code', ['eval', 'Function']);
-hostKind('console', ['console']);
 
 /**
  * What reading the global `name` (and its `property`, if any) reads of the host; null when it reads nothing.
@@ -169,8 +170,7 @@ export function hostReadKind(
 	if (name === 'Math') return property === 'random' ? 'random' : null;
 	if (name === 'Date')
 		return property === 'now' || (property === null && called) ? 'clock' : null;
-	const kind = HOST_GLOBALS.get(name);
-	if (kind) return kind;
+	if (Object.hasOwn(HOST_GLOBALS, name)) return HOST_GLOBALS[name]!;
 	if (ECMASCRIPT_GLOBALS.has(name) || HOST_COMPUTE.has(name)) return null;
 	return 'page';
 }
