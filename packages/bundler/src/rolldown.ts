@@ -27,10 +27,7 @@ import {
 	nativePackingEnabled,
 } from './packing-option.ts';
 import { createMarklessDevGraph } from './dev.ts';
-import {
-	invalidateAllGeneratedModules,
-	invalidateEditedGeneratedModules,
-} from './dev-invalidation.ts';
+import { invalidateSourceGeneratedModules } from './dev-invalidation.ts';
 import { generateBundleHook } from './hooks/generate-bundle.ts';
 import { machinePathLeaks, machinePathRoots } from './build/machine-paths.ts';
 import {
@@ -222,15 +219,12 @@ export function createMarklessRolldownPlugin(input: {
 				currentEnvironment?: MarklessEnvironment,
 				nextSource?: string,
 			) {
-				if (nextSource !== undefined) {
-					return invalidateEditedGeneratedModules(
-						context,
-						parent,
-						currentEnvironment,
-						nextSource,
-					);
-				}
-				return invalidateAllGeneratedModules(context, parent, currentEnvironment);
+				return invalidateSourceGeneratedModules(
+					context,
+					parent,
+					currentEnvironment,
+					nextSource,
+				);
 			},
 			runtimeDemandMaps,
 			runtimeDemandSources,
@@ -341,7 +335,10 @@ export function createMarklessRolldownPlugin(input: {
 			const withoutRegions: InputOptions =
 				internalOptions.dev === true
 					? defined
-					: { ...defined, experimental: { ...defined.experimental, attachDebugInfo: 'none' } };
+					: {
+							...defined,
+							experimental: { ...defined.experimental, attachDebugInfo: 'none' },
+						};
 			if (currentEnvironment !== 'client') {
 				return withoutRegions;
 			}

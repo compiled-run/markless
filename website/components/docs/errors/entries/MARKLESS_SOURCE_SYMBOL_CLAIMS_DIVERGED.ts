@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED: MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED: Source <source> has incompatible emitted symbol claims in <firstOwner> and <secondOwner>.',
 		'Merging contradictory claims would let one emitted sibling silently redefine a symbol another sibling already routes to.',
-		'Rebuild the source so every emitted sibling publishes the same rows for a shared symbol, and clear any stale build cache.',
+		'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
 		'https://markless.dev/errors/MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED',
 	],
 	structured: true,
 	why: 'Merging contradictory claims would let one emitted sibling silently redefine a symbol another sibling already routes to.',
 	suggestion:
-		'Rebuild the source so every emitted sibling publishes the same rows for a shared symbol, and clear any stale build cache.',
+		'This is a Markless bug, not a fault in your code. Restart the dev server or rerun the build, and report the edit that led to it.',
 	sources: [
 		{
 			id: 'f0',
