@@ -34,6 +34,7 @@ export async function visitsByHour(unit: string) {
 }
 export const labels = (count: number) => Array.from({ length: count }, (_, index) => 'h' + index);
 export const stamped = () => ({ at: Date.now() });
+export const later = (ms: number) => new Promise((done) => setTimeout(() => done({ ms }), ms));
 export const width = () => document.body.clientWidth;
 export function logged() { LOG.push('x'); return 1; }
 `,
@@ -142,12 +143,17 @@ test('a result that moves with the clock is declined, with what moved', async ()
 	});
 }, 60_000);
 
-test('reading the page, or writing a value other modules can read, is declined by the analysis alone', async () => {
+test('reading the page, writing a value other modules can read, or waiting on a timer is declined by the analysis alone', async () => {
 	const page = await decideSetupCall(context, importer, call('width'), options);
 	expect(page.reasons[0]).toMatchObject({ basis: 'proven' });
 	expect(page.reasons[0]!.text).toMatch(/^runs on the visitor's machine: reads document.body/);
 	const exported = await decideSetupCall(context, importer, call('logged'), options);
 	expect(exported.reasons[0]!.text).toMatch(/^writes LOG, which its module exports/);
+	const waits = await decideSetupCall(context, importer, call('later', 800), options);
+	expect(waits.reasons[0]).toMatchObject({ basis: 'proven' });
+	expect(waits.reasons[0]!.text).toMatch(
+		/^waits on setTimeout at .*: the page would see the wait, a stored result would skip it$/,
+	);
 });
 
 test('a call that reaches a .tsrx module is declined by the analysis: the run executes plain modules only', async () => {
@@ -202,7 +208,7 @@ test('a call to a same-module function is bundled into one file and checked like
 	expect(decision.chosen).toBe('file');
 }, 60_000);
 
-test("one module's calls run in one pair of processes, each call with its own module state", async () => {
+test("one module's calls run in one pair of processes, and a call that writes module state gets its own copy", async () => {
 	writeFileSync(
 		join(app, 'counter.ts'),
 		`let total = 0;\nexport function add(step: number) {\n\tfor (let index = 0; index < 1e6; index++) total += step / 1e6;\n\treturn { total: Math.round(total) };\n}\n`,
@@ -238,8 +244,8 @@ test("one module's calls run in one pair of processes, each call with its own mo
 	await runSetupCalls({
 		file: join(app, 'counter.ts'),
 		calls: [
-			{ exportName: 'add', args: [1], resultFile: 'one.bin' },
-			{ exportName: 'add', args: [2], resultFile: 'two.bin' },
+			{ exportName: 'add', args: [1], resultFile: 'one.bin', writesModuleState: true },
+			{ exportName: 'add', args: [2], resultFile: 'two.bin', writesModuleState: true },
 		],
 		publicDir,
 		seed: 1,

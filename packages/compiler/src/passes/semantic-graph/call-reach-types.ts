@@ -1,6 +1,7 @@
 /**
  * What reaching code reads of the place it runs in, beyond its arguments and ECMAScript's own built-ins:
- * `page` (the document, the window, and any other host global), `gpu`, `clock`, `random`, `network`, `worker`,
+ * `page` (the document, the window, and any other host global), `gpu`, `clock`, `timer` (work scheduled for later:
+ * `setTimeout`, `requestAnimationFrame`, ...), `random`, `network`, `worker`,
  * `locale`, `memory` (weak references and finalizers), `code` (source text run as code), `console`, and `node`
  * (globals only Node has, such as `process` and `require`).
  */
@@ -8,6 +9,7 @@ export type HostReadKind =
 	| 'page'
 	| 'gpu'
 	| 'clock'
+	| 'timer'
 	| 'random'
 	| 'network'
 	| 'worker'

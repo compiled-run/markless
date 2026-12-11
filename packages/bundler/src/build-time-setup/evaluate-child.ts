@@ -60,10 +60,10 @@ function withoutBuffers(value: unknown, seen = new Map<object, unknown>()): unkn
 	return copy;
 }
 
-// A fresh instance of the file's modules per call: no call sees what another left in a module variable.
+// A call that writes module state gets a fresh instance of the file's modules, so no call sees what another left.
 async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	Math.random = seededRandom(input.seed);
-	const url = `${pathToFileURL(input.file).href}?call=${index}`;
+	const url = `${pathToFileURL(input.file).href}?${call.writesModuleState ? `call=${index}` : 'shared'}`;
 	const module = (await import(url)) as Record<string, (...args: unknown[]) => unknown>;
 	const started = performance.now();
 	const returned = module[call.exportName]!(...call.args);

@@ -214,7 +214,7 @@ The linked answer reports:
 
 - every module the call's import graph evaluates, because importing a module
   runs its top level;
-- host reads, each with its kind (`page`, `gpu`, `clock`, `random`, `network`,
+- host reads, each with its kind (`page`, `gpu`, `clock`, `timer`, `random`, `network`,
   `worker`, `locale`, `memory`, `code`, `console`), its global and property
   (`Math.random`, `location.search`), whether it runs at import, the global a
   `typeof` or `in globalThis` test requires before it runs, and the chain of

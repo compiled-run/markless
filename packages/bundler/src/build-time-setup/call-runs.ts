@@ -79,6 +79,7 @@ async function runTogether(
 		exportName: `${CALL_EXPORT}${index}`,
 		args: plan.call.args,
 		resultFile: `${plan.codeKey}.bin`,
+		writesModuleState: plan.reach.moduleWrites.length > 0,
 	}));
 	const run = async (seed: number, clockOffsetMs: number, side: 'a' | 'b') => {
 		const outDir = join(options.workDir, `${batch}.${side}`);

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +14,8 @@ export type SetupRunCall = {
 	readonly exportName: string;
 	readonly args: readonly unknown[];
 	readonly resultFile: string;
+	/** The call writes module state, so it runs on a fresh copy of the modules; other calls share one copy. */
+	readonly writesModuleState?: boolean;
 };
 
 export type SetupRunInput = {
@@ -101,8 +104,28 @@ function stoppedRun(limits: Limits): SetupRunOutput {
 	};
 }
 
+// At most this many run processes at once in one build, however many modules decide together.
+const RUN_PROCESSES = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)));
+let running = 0;
+const waiting: (() => void)[] = [];
+
+async function withRunSlot<T>(run: () => Promise<T>): Promise<T> {
+	if (running >= RUN_PROCESSES) await new Promise<void>((start) => waiting.push(start));
+	running++;
+	try {
+		return await run();
+	} finally {
+		running--;
+		waiting.shift()?.();
+	}
+}
+
 // Null when the process did not finish with a report of every call.
-async function runInChild(input: SetupRunInput, limits: Limits): Promise<SetupRunOutput[] | null> {
+function runInChild(input: SetupRunInput, limits: Limits): Promise<SetupRunOutput[] | null> {
+	return withRunSlot(() => runChildProcess(input, limits));
+}
+
+async function runChildProcess(input: SetupRunInput, limits: Limits): Promise<SetupRunOutput[] | null> {
 	const child = spawn(
 		process.execPath,
 		[

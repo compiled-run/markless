@@ -38,6 +38,8 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 - no read that runs only where a page global exists (`typeof document !== 'undefined' ? ... : ...`): the page could
   compute something different from the build;
 - no write to a value its module exports. A write to a module value that is not exported is allowed.
+- no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
+  stored result would skip the wait;
 - no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
   already refuses a component module's helpers called from a component, and its values imported into a script.)
 
@@ -52,8 +54,8 @@ The trusted build process, which already runs Vite, bundles the code the call re
 JavaScript file, resolving each import as the app's build does and filling in `import.meta.env` as the build does. The build runs the call from that file twice in a child process
 with no page and no GPU, each within 60 s and 4096 MB (`SETUP_RUN_LIMITS`). The child reads files but can write only
 its result, and cannot start processes or workers or load native add-ons. One module's calls share one bundle and
-one pair of processes, and each call imports a fresh instance of the bundle, so no call sees module state another
-left. When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again
+one pair of processes. A call whose reach writes module state imports a fresh instance of the bundle, so no call sees
+module state another left; the others share one instance. A build runs at most four such processes at once. When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again
 in a process of its own, so a failing call declines only itself. `fetch` answers only with the app's own public files and logs each one read. The second run
 seeds `Math.random` differently and moves the clock by 2.5 hours. The call is declined unless:
 

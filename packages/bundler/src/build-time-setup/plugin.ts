@@ -43,6 +43,9 @@ export function buildTimeSetup(): Plugin & {
 } {
 	let config: ResolvedConfig;
 	const decisions: ReportedDecision[] = [];
+	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
+	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
+		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
 	const chosenByModule = new Map<string, Promise<ChosenCall[]>>();
 	const storedByKey = new Map<string, StoredResult>();
 
@@ -68,13 +71,15 @@ export function buildTimeSetup(): Plugin & {
 	const decideModule = async (context: LinkResolveContext, file: string, source: string) => {
 		const { calls } = setupCalls(source, file);
 		if (calls.length === 0) return [];
+		const options = decideOptions();
+		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
-		const decided = await decideSetupCalls(context, file, calls, decideOptions());
 		for (const [index, decision] of decided.entries()) {
-			decisions.push(reportedDecision(decision));
+			const call = calls[index]!;
+			decisions.push(reportedDecision(decision, options.display(file), call.start));
 			if (!decision.chosen || !decision.stored || !decision.key) continue;
 			storedByKey.set(decision.key, { chosen: decision.chosen, bytes: decision.stored });
-			chosen.push({ call: calls[index]!, specifier: `${READER_SPECIFIER}${decision.key}` });
+			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}` });
 		}
 		return chosen;
 	};
@@ -126,7 +131,8 @@ export function buildTimeSetup(): Plugin & {
 		},
 		generateBundle() {
 			if (decisions.length === 0) return;
-			const stored = decisions.filter((decision) => decision.chosen);
+			const calls = decisions.toSorted(byPlace).map(({ file: _file, start: _start, ...call }) => call);
+			const stored = calls.filter((decision) => decision.chosen);
 			if (stored.length > 0)
 				config.logger.info(
 					`Markless computed ${stored.length} result${stored.length === 1 ? '' : 's'} at build time: ${stored.map((decision) => decision.call).join('; ')}. Report: ${MARKLESS_BUILD_TIME_SETUP_REPORT}`,
@@ -135,7 +141,7 @@ export function buildTimeSetup(): Plugin & {
 				type: 'asset',
 				fileName: MARKLESS_BUILD_TIME_SETUP_REPORT,
 				source: rootRelative(
-					JSON.stringify({ version: 1, calls: decisions }, null, '\t'),
+					JSON.stringify({ version: 1, calls }, null, '\t'),
 					config.root,
 				),
 			});
@@ -153,12 +159,20 @@ function rootRelative(report: string, root: string): string {
 	return text;
 }
 
-// What the report keeps: no result bytes, and no measured times, which vary between builds.
-function reportedDecision({ stored: _stored, cost: _cost, ...reported }: SetupDecision): ReportedDecision {
-	return reported;
+// What the report keeps: no result bytes, no measured times and no reuse of an earlier build's runs, which vary
+// between builds of one tree.
+function reportedDecision(
+	{ stored: _stored, cost: _cost, runsReused: _reused, ...reported }: SetupDecision,
+	file: string,
+	start: number,
+): ReportedDecision {
+	return { ...reported, file, start };
 }
 
-type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost'>;
+type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused'> & {
+	readonly file: string;
+	readonly start: number;
+};
 
 /**
  * The module that reads one stored result. A sync result travels inside it. An async result is a file the module

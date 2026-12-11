@@ -43,6 +43,13 @@ export function provenRefusals(
 			});
 			continue;
 		}
+		if (read.kind === 'timer') {
+			reasons.push({
+				basis: 'proven',
+				text: `waits on ${read.name} at ${place(read)}: the page would see the wait, a stored result would skip it`,
+			});
+			continue;
+		}
 		if (read.kind === 'node') {
 			reasons.push({
 				basis: 'proven',
