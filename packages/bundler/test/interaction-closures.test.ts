@@ -341,6 +341,131 @@ test('a control whose first use the compiler could not classify keeps everything
 	expect(keydown.modules).not.toContain(`${root}/screens/panel.tsrx?markless-render-data`);
 });
 
+describe('a control whose first use the compiler could not classify, on a page with arms closed at load', () => {
+	const file = `${root}/screens/editor.tsrx`;
+	const renderData = '\0virtual:markless:render-data:screens%2Feditor.tsrx';
+	const resolver = `\0virtual:markless:resolver:${file}`;
+	const symbols = {
+		handler: 'symbol:0',
+		dialogArm: 'symbol:1',
+		menuArm: 'symbol:2',
+		sharedArm: 'symbol:3',
+	};
+	function closures(input: {
+		readonly armSymbols: boolean;
+		readonly handlerImportsArm?: boolean;
+	}) {
+		const modules = new Map<string, InteractionClosureModule>([
+			[`${file}?markless-resume`, { dependencies: [runtime('resume-events')], source: file }],
+			[
+				resolver,
+				{
+					dependencies: [],
+					dynamicDependencies: Object.values(symbols).map((id) => symbol(file, id)),
+					source: file,
+				},
+			],
+			[
+				symbol(file, symbols.handler),
+				{
+					dependencies: input.handlerImportsArm ? [symbol(file, symbols.sharedArm)] : [],
+					source: file,
+				},
+			],
+			[symbol(file, symbols.dialogArm), { dependencies: [renderData], source: file }],
+			[symbol(file, symbols.menuArm), { dependencies: [], source: file }],
+			[symbol(file, symbols.sharedArm), { dependencies: [], source: file }],
+			[renderData, { dependencies: [] }],
+			[runtime('resume-events'), { dependencies: [], source: runtime('resume-events') }],
+		]);
+		const map: RuntimeDemandMapManifest = {
+			...demandMap({
+				payloadRecords: [
+					{
+						recordId: 'event:h1:click',
+						kind: 'event',
+						symbolIds: [symbols.handler],
+						runtimeModuleIds: ['web/resume-events'],
+					},
+				],
+				actions: [
+					{
+						hostNodeId: 'h1',
+						eventName: 'click',
+						recordKind: 'event',
+						recordKinds: ['event', 'branch'],
+						payloadRecordIds: ['event:h1:click'],
+						runtimeModuleIds: ['web/resume-events'],
+						firstUse: 'unknown',
+					},
+				],
+			}),
+			symbols: Object.values(symbols).map((symbolId) => ({
+				symbolId,
+				kind:
+					symbolId !== symbols.handler && input.armSymbols
+						? 'branch-update'
+						: 'event-handler',
+				runtimeModuleIds: [],
+			})),
+		};
+		const [route] = computeInteractionClosures({
+			root,
+			modules,
+			routes: new Map([
+				[
+					'screens/editor.tsrx',
+					[
+						`${file}?markless-resume`,
+						resolver,
+						...Object.values(symbols).map((id) => symbol(file, id)),
+					],
+				],
+			]),
+			demand: [{ source: `${file}?markless-symbols`, map }],
+		});
+		const byKind = (kind: string) =>
+			route!.consumers.filter(
+				(consumer) => consumer.key.endsWith('#h1:click') && consumer.kind === kind,
+			);
+		return { action: byKind('action'), reveal: byKind('reveal'), modules };
+	}
+
+	test("the arms' templates and the render data only they import load after the page settles, not with it", () => {
+		const { action, reveal } = closures({ armSymbols: true });
+		expect(action).toHaveLength(1);
+		expect(action[0]!.conservative).toBe('unknown-first-use');
+		for (const id of [
+			symbol(file, symbols.dialogArm),
+			symbol(file, symbols.menuArm),
+			renderData,
+		]) {
+			expect(action[0]!.modules).not.toContain(id);
+			expect(reveal[0]?.modules).toContain(id);
+		}
+		expect(action[0]!.modules).toEqual(
+			expect.arrayContaining([
+				symbol(file, symbols.handler),
+				resolver,
+				runtime('resume-events'),
+			]),
+		);
+	});
+
+	test('an arm module code the control loads imports statically stays with the control', () => {
+		const { action, reveal } = closures({ armSymbols: true, handlerImportsArm: true });
+		expect(action[0]!.modules).toContain(symbol(file, symbols.sharedArm));
+		expect(reveal[0]?.modules).not.toContain(symbol(file, symbols.sharedArm));
+		expect(reveal[0]?.modules).toContain(renderData);
+	});
+
+	test('a page with no arm keeps everything landing code can import with the control', () => {
+		const { action, reveal, modules } = closures({ armSymbols: false });
+		expect(reveal).toEqual([]);
+		expect(action[0]!.modules).toEqual([...modules.keys()].sort());
+	});
+});
+
 test('a control whose writes re-render another module joins that module symbols', () => {
 	const file = `${root}/screens/panel.tsrx`;
 	const child = `${root}/widgets/gauge.tsrx`;

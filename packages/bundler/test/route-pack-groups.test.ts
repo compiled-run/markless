@@ -530,6 +530,34 @@ test("a closed arm's templates that code outside the routes reaches stay in the 
 	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
 });
 
+test("navigation code that imports a closed arm's pack rides that pack, so the landing never loads the arm", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	for (const id of ['a-draw', 'b-draw', 'chrome', 'a-chrome'])
+		modules.set(id, { ...modules.get(id)!, size: 50 });
+	modules.set('a', {
+		...modules.get('a')!,
+		dynamicDependencies: [...modules.get('a')!.dynamicDependencies!, 'a-facade'],
+	});
+	modules.set('a-facade', { dependencies: ['a-arm'], source: 'a-facade', size: 50 });
+	const [a, b] = input.closures;
+	const closures = [
+		{
+			...a!,
+			consumers: a!.consumers.map((consumer) =>
+				consumer.kind === 'render'
+					? { ...consumer, modules: [...consumer.modules, 'a-facade'] }
+					: consumer,
+			),
+		},
+		b!,
+	];
+	const groups = planRoutePackGroups({ ...input, modules, closures });
+	expect(isMarklessNavigationPack(groups.get('a-arm'))).toBe(true);
+	expect(groups.get('a-facade')).toBe(groups.get('a-arm'));
+	expect(isStartupPack(groups.get('a-draw')!)).toBe(true);
+});
+
 test('code no boot, first use or render needs is deferred', () => {
 	const groups = planRoutePackGroups(tierInput());
 	expect(groups.get('a-idle')).toBe(MARKLESS_DEFERRED_PACK);

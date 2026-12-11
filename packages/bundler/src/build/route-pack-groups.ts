@@ -280,7 +280,26 @@ export function planRoutePackGroups(input: {
 		for (const id of ids) firstUse.set(id, reveal.get(id)!);
 		revealPacks.delete(key);
 	}
-	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
+	// Navigation code that imports a closed arm's pack rides it: landing it would load the arm with the page.
+	const revealPackOf = new Map<string, string>();
+	for (const [key, ids] of revealPacks) for (const id of ids) revealPackOf.set(id, key);
+	for (let moved = revealPackOf.size > 0; moved;) {
+		moved = false;
+		for (const id of planned) {
+			if (firstUse.has(id) || reveal.has(id) || !render.has(id) || revealPackOf.has(id)) continue;
+			const key = input.modules
+				.get(id)!
+				.dependencies.map((dependency) => revealPackOf.get(dependency))
+				.find((found) => found !== undefined);
+			if (key === undefined) continue;
+			revealPackOf.set(id, key);
+			revealPacks.get(key)!.push(id);
+			moved = true;
+		}
+	}
+	const renderIds = planned.filter(
+		(id) => !firstUse.has(id) && !reveal.has(id) && render.has(id) && !revealPackOf.has(id),
+	);
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
 	const idleIds = planned.filter(

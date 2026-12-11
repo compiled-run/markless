@@ -6,7 +6,10 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
-import { MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
+import {
+	MARKLESS_BYTE_ATTRIBUTION,
+	MARKLESS_INTERACTION_CLOSURES,
+} from '../../../bundler/src/build/chunking.ts';
 import { clientAssetsManifestPath } from '../../src/vite/client-assets-manifest.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -33,13 +36,17 @@ const PAGE = [
 
 type App = { readonly root: string; readonly server: BuiltServer };
 
-async function buildApp(): Promise<App> {
+async function buildApp(
+	files: Readonly<Record<string, string>> = { 'pages/index.tsrx': PAGE.join('\n') },
+): Promise<App> {
 	const root = await mkdtemp(join(tmpdir(), 'markless-closed-arm-preload-'));
-	await mkdir(join(root, 'pages'), { recursive: true });
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
-	await writeFile(join(root, 'pages/index.tsrx'), PAGE.join('\n'));
+	for (const [path, source] of Object.entries(files)) {
+		await mkdir(join(root, path, '..'), { recursive: true });
+		await writeFile(join(root, path), source);
+	}
 	await buildFixture({ root });
 	return {
 		root,
@@ -163,6 +170,89 @@ describe('a page whose @if arm starts closed', () => {
 			});
 		} finally {
 			release();
+			await browser.close();
+		}
+	});
+});
+
+const COMPOSED_PAGE = [
+	'import { state } from "@markless/core";',
+	'import { Panel } from "../components/panel.tsrx";',
+	'export default function Home() @{',
+	'\tlet menu = state(false);',
+	'\tlet dialog = state(false);',
+	'\t<main>',
+	'\t\t<button type="button" data-menu onClick={() => (menu = !menu)}>Menu</button>',
+	'\t\t<button type="button" data-dialog onClick={() => (dialog = !dialog)}>Settings</button>',
+	`\t\t@if (menu) { <nav data-menu-body><ul>${ROWS}</ul></nav> }`,
+	'\t\t@if (dialog) { <Panel title="Settings" onClose={() => (dialog = false)} /> }',
+	'\t</main>',
+	'}',
+];
+
+const PANEL = [
+	'export function Panel({ title, onClose }: { readonly title: string; readonly onClose: () => void }) @{',
+	`\t<section data-panel><h2>{title}</h2><button type="button" data-close onClick={() => onClose()}>Close</button><ul>${ROWS}</ul></section>`,
+	'}',
+];
+
+describe('a page whose closed arm holds a component, so the press that opens it has no bounded first use', () => {
+	let app: App | undefined;
+	beforeAll(async () => {
+		app = await buildApp({
+			'pages/index.tsrx': COMPOSED_PAGE.join('\n'),
+			'components/panel.tsrx': PANEL.join('\n'),
+		});
+	}, 240_000);
+	afterAll(async () => {
+		await app?.server.close();
+		if (app) await rm(app.root, { recursive: true, force: true });
+	});
+
+	test("the head does not preload the page's render data; the route's idle files list it", async () => {
+		const closures = JSON.parse(
+			await readFile(
+				marklessBuildManifestPath(
+					join(app!.root, '.output/public'),
+					MARKLESS_INTERACTION_CLOSURES,
+				),
+				'utf8',
+			),
+		) as {
+			readonly routes: ReadonlyArray<{
+				readonly route: string;
+				readonly consumers: ReadonlyArray<{ readonly conservative?: string }>;
+			}>;
+		};
+		const route = closures.routes.find((entry) => entry.route === 'pages/index.tsrx')!;
+		expect(route.consumers.map((consumer) => consumer.conservative)).toContain(
+			'unknown-first-use',
+		);
+		const facts = await buildFacts(app!);
+		const renderData = facts.chunkOf('virtual:markless:render-data:pages/index.tsrx');
+		expect(renderData).toBeDefined();
+		expect(facts.landing).not.toContain(renderData);
+		expect(facts.idle).toContain(renderData);
+	});
+
+	test('the arm and its component open on the first press after the page settles, fetching no script', async () => {
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			await tab.goto(app!.server.origin, { waitUntil: 'networkidle' });
+			const afterPress: string[] = [];
+			tab.on('request', (request) => {
+				if (request.resourceType() === 'script')
+					afterPress.push(new URL(request.url()).pathname);
+			});
+			await tab.click('[data-dialog]');
+			await expect.poll(() => tab.locator('[data-panel] li').count()).toBe(300);
+			await tab.click('[data-close]');
+			await expect.poll(() => tab.locator('[data-panel]').count()).toBe(0);
+			await tab.click('[data-menu]');
+			await expect.poll(() => tab.locator('[data-menu-body] li').count()).toBe(300);
+			expect(afterPress).toEqual([]);
+		} finally {
 			await browser.close();
 		}
 	});
