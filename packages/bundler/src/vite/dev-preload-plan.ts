@@ -21,8 +21,10 @@ import {
 
 export const MARKLESS_DEV_PRELOAD_CLIENT_ID = 'virtual:markless:dev-preload-client';
 
-// Transforms the plan runs at once, and only while the page has no request of its own in flight.
+// Transforms the plan runs at once, and only once the page's own requests have been quiet for a while:
+// a first event's imports come one after another, with gaps between them.
 const TRANSFORMS_IN_FLIGHT = 2;
+const PAGE_QUIET_MS = 300;
 
 export type DevPreloadFacts = {
 	readonly root: () => string;
@@ -88,7 +90,7 @@ export function installDevPreloadPlan(
 		const route = facts.pageForUrl()?.(query.get('page') ?? '');
 		const entry = query.get('entry');
 		const key = `${route}\0${entry}`;
-		// A page that leaves, or takes its first input, before the plan is ready stops the plan's transforms.
+		// A page that goes away before the plan is ready stops the plan's transforms.
 		const stopped = new AbortController();
 		response.on('close', () => stopped.abort());
 		const urls =
@@ -114,22 +116,38 @@ export function installDevPreloadPlan(
 	});
 }
 
-// Resolves once no request but the plan's own is open, so a page's first event never queues behind the plan.
+// Resolves once no request but the plan's own is open and none has closed for PAGE_QUIET_MS.
 function pageRequestsSettled(server: ViteDevServer, planPath: string): () => Promise<void> {
 	let open = 0;
+	let lastClosed = 0;
+	let recheck: ReturnType<typeof setTimeout> | undefined;
 	const settled: Array<() => void> = [];
-	const close = () => {
-		if (--open > 0) return;
+	const release = () => {
+		if (open > 0 || !settled.length) return;
+		const quietIn = lastClosed + PAGE_QUIET_MS - Date.now();
+		clearTimeout(recheck);
+		if (quietIn > 0) {
+			recheck = setTimeout(release, quietIn);
+			return;
+		}
 		for (const resume of settled.splice(0)) resume();
 	};
 	server.middlewares.use((request, response, next) => {
 		if (parseURL(request.url ?? '').pathname !== planPath) {
 			open++;
-			response.once('close', close);
+			response.once('close', () => {
+				open--;
+				lastClosed = Date.now();
+				release();
+			});
 		}
 		next();
 	});
-	return () => (open === 0 ? Promise.resolve() : new Promise((resume) => settled.push(resume)));
+	return () =>
+		new Promise((resume) => {
+			settled.push(resume);
+			release();
+		});
 }
 
 async function pagePreloadUrls(environment: DevEnvironment, input: PlanInput): Promise<string[]> {

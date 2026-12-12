@@ -71,6 +71,9 @@ async function newPage(): Promise<{ page: Page; errors: string[] }> {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.addInitScript(() => performance.setResourceTimingBufferSize(10_000));
+	// A pointer resting on a control wakes its handler, which runs its module: these pages keep it off every control.
+	const { width, height } = page.viewportSize()!;
+	await page.mouse.move(width - 1, height - 1);
 	return { page, errors };
 }
 
@@ -144,28 +147,28 @@ test('handlers a page loads through its symbol resolver are preloaded too', asyn
 	await page.close();
 });
 
-test('a press before the plan arrives does not wait for it, and the page asks for the plan again after the press', async () => {
+test('a press before the plan arrives does not wait for it, and the plan, never dropped, is preloaded after the press', async () => {
 	const { page, errors } = await newPage();
-	const plans: Route[] = [];
-	let held!: () => void;
-	const planHeld = new Promise<void>((resolve) => (held = resolve));
-	await page.route(
-		(url) => isPlan(url.href),
-		(route) => {
-			plans.push(route);
-			if (plans.length === 1) held();
-			else void route.continue();
-		},
-	);
-	const firstPlanDropped = page.waitForEvent('requestfailed', (request) => isPlan(request.url()));
+	const failed: string[] = [];
+	page.on('requestfailed', (request) => failed.push(request.url()));
+	let release!: () => Promise<void>;
+	const planHeld = new Promise<void>((held) => {
+		void page.route(
+			(url) => isPlan(url.href),
+			(route) => {
+				release = () => route.continue();
+				held();
+			},
+		);
+	});
 	await page.goto(`${manyReaders.origin}/`);
 	await planHeld;
 	await page.click('[data-add]');
 	await page.waitForFunction(() => document.querySelector('[data-score]')?.textContent === '1');
-	await firstPlanDropped;
-	const asked = page.waitForResponse((response) => isPlan(response.url()));
-	await plans[0]!.continue().catch(() => {});
-	expect(((await (await asked).json()) as string[]).length).toBeGreaterThan(0);
+	const planned = page.waitForResponse((response) => isPlan(response.url()));
+	await release();
+	await allArrived(page, await planned);
+	expect(failed).toEqual([]);
 	expect(errors).toEqual([]);
 	await page.close();
 });

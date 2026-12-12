@@ -8,7 +8,7 @@ const ALLOWED: ReadonlyArray<readonly [WarmupPhase, WarmupEvent, WarmupPhase]> =
 	['waiting', 'edited', 'waiting'],
 	['planning', 'idle', 'planning'],
 	['planning', 'planned', 'preloading'],
-	['planning', 'input', 'held-unplanned'],
+	['planning', 'input', 'held-planning'],
 	['planning', 'edited', 'planning'],
 	['preloading', 'idle', 'preloading'],
 	['preloading', 'input', 'held'],
@@ -16,12 +16,23 @@ const ALLOWED: ReadonlyArray<readonly [WarmupPhase, WarmupEvent, WarmupPhase]> =
 	['held-unplanned', 'idle', 'held-unplanned'],
 	['held-unplanned', 'quiet', 'planning'],
 	['held-unplanned', 'edited', 'held-unplanned'],
+	['held-planning', 'idle', 'held-planning'],
+	['held-planning', 'planned', 'held'],
+	['held-planning', 'quiet', 'planning'],
+	['held-planning', 'edited', 'held-unplanned'],
 	['held', 'idle', 'held'],
 	['held', 'quiet', 'preloading'],
 	['held', 'edited', 'held-unplanned'],
 ];
 
-const PHASES: readonly WarmupPhase[] = ['waiting', 'planning', 'preloading', 'held-unplanned', 'held'];
+const PHASES: readonly WarmupPhase[] = [
+	'waiting',
+	'planning',
+	'preloading',
+	'held-unplanned',
+	'held-planning',
+	'held',
+];
 const EVENTS: readonly WarmupEvent[] = ['idle', 'planned', 'input', 'quiet', 'edited'];
 
 test.each(ALLOWED)('%s, then %s: %s', (phase, event, next) => {
@@ -33,6 +44,6 @@ test('any other move throws', () => {
 	const others = PHASES.flatMap((phase) => EVENTS.map((event) => [phase, event] as const)).filter(
 		([phase, event]) => !allowed.has(`${phase} ${event}`),
 	);
-	expect(others.length).toBe(9);
+	expect(others.length).toBe(10);
 	for (const [phase, event] of others) expect(() => nextWarmupPhase(phase, event)).toThrow(event);
 });

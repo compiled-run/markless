@@ -12,18 +12,31 @@ const QUIET_AFTER_INPUT_MS = 1000;
 const FIRST_INPUTS = ['pointerdown', 'keydown', 'touchstart'] as const;
 
 /**
- * `held-unplanned`: a first input came before the plan, which is asked for once the input's imports are done.
+ * `held-unplanned`: a first input came before the plan was asked for, which it is once the input's imports are done.
+ * `held-planning`: a first input came while the plan was on its way; its answer waits for the input's imports.
  * `held`: a first input came while preloading, which goes on once they are done.
  */
-export type WarmupPhase = 'waiting' | 'planning' | 'preloading' | 'held-unplanned' | 'held';
+export type WarmupPhase =
+	| 'waiting'
+	| 'planning'
+	| 'preloading'
+	| 'held-unplanned'
+	| 'held-planning'
+	| 'held';
 export type WarmupEvent = 'idle' | 'planned' | 'input' | 'quiet' | 'edited';
 
 // The page goes idle once; only a page still waiting acts on it.
 const NEXT_PHASE: Record<WarmupPhase, Partial<Record<WarmupEvent, WarmupPhase>>> = {
 	waiting: { idle: 'planning', input: 'held-unplanned', edited: 'waiting' },
-	planning: { idle: 'planning', planned: 'preloading', input: 'held-unplanned', edited: 'planning' },
+	planning: { idle: 'planning', planned: 'preloading', input: 'held-planning', edited: 'planning' },
 	preloading: { idle: 'preloading', input: 'held', edited: 'planning' },
 	'held-unplanned': { idle: 'held-unplanned', quiet: 'planning', edited: 'held-unplanned' },
+	'held-planning': {
+		idle: 'held-planning',
+		planned: 'held',
+		quiet: 'planning',
+		edited: 'held-unplanned',
+	},
 	held: { idle: 'held', quiet: 'preloading', edited: 'held-unplanned' },
 };
 
@@ -33,9 +46,11 @@ export function nextWarmupPhase(phase: WarmupPhase, event: WarmupEvent): WarmupP
 	return next;
 }
 
+// A plan request is never cancelled, since a page that drops a request shows a failed one; an answer
+// that is no longer awaited is left unread.
 type Warmup =
-	| { readonly phase: Exclude<WarmupPhase, 'planning'> }
-	| { readonly phase: 'planning'; readonly plan: AbortController };
+	| { readonly phase: Exclude<WarmupPhase, 'planning' | 'held-planning'> }
+	| { readonly phase: 'planning' | 'held-planning'; readonly plan: object };
 
 let warmup: Warmup = { phase: 'waiting' };
 const waiting: string[] = [];
@@ -56,16 +71,19 @@ export function rewarmPage(): void {
 
 function move(event: WarmupEvent): void {
 	const phase = nextWarmupPhase(warmup.phase, event);
-	// Leaving planning, or planning afresh, drops the request the old plan was waiting on.
-	if (warmup.phase === 'planning') warmup.plan.abort();
-	warmup = phase === 'planning' ? { phase, plan: new AbortController() } : { phase };
-	if (warmup.phase === 'planning') void askForPlan(warmup.plan);
+	if (phase === 'planning' || phase === 'held-planning') {
+		const awaited = 'plan' in warmup && event !== 'edited' ? warmup.plan : undefined;
+		warmup = { phase, plan: awaited ?? {} };
+		if (!awaited) void askForPlan(warmup.plan);
+		return;
+	}
+	warmup = { phase };
 	if (warmup.phase === 'preloading') pump();
 }
 
-async function askForPlan(plan: AbortController): Promise<void> {
-	const urls = await preloadPlan(plan.signal);
-	if (warmup.phase !== 'planning' || warmup.plan !== plan) return;
+async function askForPlan(plan: object): Promise<void> {
+	const urls = await preloadPlan();
+	if (!('plan' in warmup) || warmup.plan !== plan) return;
 	for (const url of urls) {
 		const href = new URL(url, location.href).href;
 		if (asked.has(href)) continue;
@@ -75,7 +93,7 @@ async function askForPlan(plan: AbortController): Promise<void> {
 	move('planned');
 }
 
-async function preloadPlan(signal: AbortSignal): Promise<string[]> {
+async function preloadPlan(): Promise<string[]> {
 	const entry = document
 		.querySelector(`script[${RESUME_MODULE_ATTRIBUTE}]`)
 		?.getAttribute(RESUME_MODULE_ATTRIBUTE);
@@ -86,7 +104,7 @@ async function preloadPlan(signal: AbortSignal): Promise<string[]> {
 		page: location.href,
 	}).toString();
 	try {
-		const response = await fetch(endpoint, { signal });
+		const response = await fetch(endpoint);
 		return response.ok ? ((await response.json()) as string[]) : [];
 	} catch {
 		return [];
@@ -113,7 +131,7 @@ function preload(href: string): void {
 	document.head.append(link);
 }
 
-// The first input's imports get every free connection and the server's whole attention until they are done.
+// The first input's imports get every free connection until they are done.
 function holdForInput(): void {
 	for (const type of FIRST_INPUTS) removeEventListener(type, holdForInput, { capture: true });
 	move('input');
