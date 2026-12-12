@@ -2671,6 +2671,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE.ts'),
 	},
+	MARKLESS_ROUTER_IMMUTABLE_NAME_REUSED: {
+		description:
+			'A file that browsers keep for a year got the same name as in the previous build, with different bytes.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROUTER_IMMUTABLE_NAME_REUSED.ts'),
+	},
 	MARKLESS_ROUTER_NAVIGATE_SERVER: {
 		description: 'A Markless runtime error from @markless/router.',
 		internal: false,
@@ -2681,6 +2693,18 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROUTER_NAVIGATE_SERVER.ts'),
+	},
+	MARKLESS_ROUTER_PUBLIC_FILE_IN_BUILD_FOLDER: {
+		description:
+			'A file in `public/` sits in a folder where the build only writes files named after their bytes.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROUTER_PUBLIC_FILE_IN_BUILD_FOLDER.ts'),
 	},
 	MARKLESS_ROUTER_RENDER_DATA_MISSING: {
 		description: 'A Markless runtime error from @markless/router.',

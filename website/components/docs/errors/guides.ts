@@ -698,6 +698,16 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'The router sends the status and headers with the first bytes of the page. A page that waits on data keeps streaming after that. This write came later and tried to change what was already sent.',
 		how: 'Set `http.response.status` and `http.response.headers` in the page body, before anything the page waits on. Writing the same value again is fine.',
 	},
+	MARKLESS_ROUTER_PUBLIC_FILE_IN_BUILD_FOLDER: {
+		summary: 'A file in `public/` sits in a folder where the build only writes files named after their bytes.',
+		what: 'The build names every file under `build/`, `_markless/links/` and the assets folder after a hash of its bytes, and the server tells browsers to keep those files for a year without asking again. A file copied from `public/` into one of those folders keeps its own name, so after you change it a returning visitor would keep using the old copy.',
+		how: 'Move the file to another folder in `public/`, where browsers ask the server before reusing it. Or import it from your code, and the build names it by its bytes.',
+	},
+	MARKLESS_ROUTER_IMMUTABLE_NAME_REUSED: {
+		summary: 'A file that browsers keep for a year got the same name as in the previous build, with different bytes.',
+		what: 'Each build records the bytes behind every file name it serves as immutable. This build wrote one of those names again with other bytes, so a browser holding the old file would never fetch the new one. Usually a plugin changed a file after it was named, or a file name pattern lost its `[hash]`.',
+		how: 'Find the plugin that rewrites the listed files and make it change them before they are named, or put `[hash]` back in the file name pattern.',
+	},
 	MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED: {
 		summary: 'An API route refused a write that a browser sent from another site.',
 		what: 'A browser sends your cookies with every request to your app, even one that a page on another site starts. So a page elsewhere could send a form to your `POST` route as if a signed-in visitor sent it. To stop that, every route in `api/` answers 403 to a request that changes data (any method except `GET`, `HEAD` and `OPTIONS`) when the browser says it came from another site. The browser says so in the `Sec-Fetch-Site` header, or in older browsers only through the `Origin` header.',

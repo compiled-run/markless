@@ -96,6 +96,7 @@ import {
 	type FragmentNavigationConfig,
 } from '../fragment-navigation.ts';
 import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
+import { documentResponse } from './document-validator.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
 import {
 	prefetches,
@@ -546,7 +547,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 				pageHtml.headHtml,
 				headStart,
 			);
-			return new Response(
+			return documentResponse(
+				request,
 				wholeDocument(shell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
 			);
@@ -566,7 +568,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headStart,
 		);
 		if (stream.pendingArmCount === 0) {
-			return new Response(
+			return documentResponse(
+				request,
 				wholeDocument(shell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
 			);
