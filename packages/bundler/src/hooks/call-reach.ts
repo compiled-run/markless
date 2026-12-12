@@ -15,6 +15,9 @@ type ResolveResult = Awaited<ReturnType<LinkResolveContext['resolve']>>;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const DATA_FILE = /\.json$/;
 
+/** Set on a resolve call reach makes to read the graph: it asks where an import leads, it does not add one to the build. */
+export const CALL_REACH_RESOLVE = 'markless:call-reach';
+
 // Importing a file that is not script (a stylesheet, an image) runs no code.
 const FILE_MODULE: ModuleCallReach = {
 	units: [
@@ -178,7 +181,9 @@ async function resolveFile(
 	importer: string,
 	specifier: string,
 ): Promise<string | null> {
-	return resolvedFile(await context.resolve(specifier, importer, { skipSelf: true }));
+	return resolvedFile(
+		await context.resolve(specifier, importer, { skipSelf: true, custom: { [CALL_REACH_RESOLVE]: true } }),
+	);
 }
 
 /** The module file a resolve result points at; null for an external, a virtual module, or a file read through a query. */
