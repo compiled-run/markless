@@ -237,6 +237,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 						: 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance',
 			},
 			costReason,
+			...dataModuleReasons(plan, options),
 		],
 		key,
 		cost,
@@ -244,6 +245,18 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 		inputs,
 		...(reused ? { runsReused: true as const } : {}),
 	};
+}
+
+// A data module's object is shared by every importer, and the build sees only the call's reach, not every importer.
+function dataModuleReasons(plan: PlannedCall, options: SetupDecideOptions): SetupReason[] {
+	const data = plan.reach.modules.filter(isDataModule);
+	if (data.length === 0) return [];
+	return [
+		{
+			basis: 'checked',
+			text: `reads ${data.map(options.display).join(', ')}, frozen in its runs, so the call itself writes none; that no other module writes them after they load is assumed, not proven`,
+		},
+	];
 }
 
 function differenceText(plan: PlannedCall, options: SetupDecideOptions): string {

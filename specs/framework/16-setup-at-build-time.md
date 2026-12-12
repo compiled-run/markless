@@ -60,9 +60,7 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
   an object's members that only feeds a comparison, arithmetic or a template keeps nothing of it, nor does calling a
   function held in a `const`, and iterating or spreading a `const` array of literals hands out only primitives, so
   none of these counts.
-  An imported value counts when the module it comes from, through any re-export, can change it. A data module
-  (`.json`) hands every importer the same object, so reading one counts too: the build sees only the call's reach,
-  never every importer, so it cannot show that none changes it;
+  An imported value counts when the module it comes from, through any re-export, can change it;
 - no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
   stored result would skip the wait;
 - no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
@@ -103,6 +101,9 @@ The call is declined unless:
 - every fetch was one of the app's files;
 - the two stored results are byte-identical. When they are not, the report counts the values that differ and names
   the first;
+- the data modules (`.json`) the call reads are deep-frozen in both runs, so a call that writes its own input fails
+  and is declined. A stored result that reads one says in the report that no other module writing that data after it
+  loads is assumed, not proven (see Not covered yet);
 - the second run makes the call twice in the same module instance and both give the same bytes. This catches a result
   that depends on what earlier calls left behind in ways the analysis missed. It is a check, not a proof: the proof is
   the module-state rule above;
@@ -199,6 +200,14 @@ them. Normal builds never launch a browser; a separate command and a CI lane run
 record the largest difference against the build.
 
 ### Not covered yet
+
+- **Known unsoundness: data modules changed by another module.** A data module (`.json`) hands every importer the same
+  object. A stored result computed from it is stale if another module writes through its own import of that data
+  after load (`table.rows.push(...)` elsewhere in the app): the page's call would see the changed data, the stored
+  result does not. The build decides a call from its reach alone and never sees every importer, so it cannot rule
+  this out; the runs only stop the call itself from writing the data. The fix is a whole-program fact, decided once
+  the routes' module graph is complete: no importer writes through this data module (or exported object). That fact
+  also makes the refusal of exported objects exact.
 
 - Calls at the top level of a `.tsrx` module, outside every component.
 - Arguments read from another module's constants.

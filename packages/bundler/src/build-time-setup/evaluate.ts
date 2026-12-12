@@ -30,6 +30,8 @@ export type SetupRunInput = {
 	readonly repeat?: boolean;
 	/** The file's export that counts the work each call does; a file without one reports no count. */
 	readonly workCount?: string;
+	/** Exports frozen, deeply, before each call: the data modules the calls read, so a call writing one fails. */
+	readonly freeze?: readonly string[];
 	readonly limits?: Limits;
 };
 

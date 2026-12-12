@@ -293,22 +293,32 @@ test('a call the analysis bounds under the least work that pays is not run', asy
 	expect(await bounded('paired', 10)).toMatch(/^declined: .* units of work are under/);
 }, 60_000);
 
-test('a call that reads an imported data file stays in the browser: any importer can change the object it gets', async () => {
-	writeFileSync(join(app, 'table.json'), JSON.stringify({ rows: [1, 2, 3] }));
+test('a call over an imported data file runs with the data frozen, and its store says what it assumes', async () => {
+	writeFileSync(
+		join(app, 'table.json'),
+		JSON.stringify({ rows: Array.from({ length: 5_000 }, (_, index) => (index * 7919) % 1_009) }),
+	);
 	writeFileSync(
 		join(app, 'from-json.ts'),
-		`import table from './table.json';\nexport function rowTotal() { let total = 0; for (const row of table.rows) total += row; return { total }; }\n`,
+		`import table from './table.json';\nexport function rowTotal() { let total = 0; for (const row of table.rows) total += row; return { total }; }\nexport function sortedRows() { const rows = table.rows; rows.sort((a, b) => a - b); return { first: rows[0] }; }\n`,
 	);
-	const decision = await decideSetupCall(
-		context,
-		join(app, 'page.ts'),
-		{ start: 0, end: 1, specifier: './from-json.ts', exportName: 'rowTotal', args: [] },
-		options,
+	const decide = (exportName: string) =>
+		decideSetupCall(
+			context,
+			join(app, 'page.ts'),
+			{ start: 0, end: 1, specifier: './from-json.ts', exportName, args: [] },
+			options,
+		);
+	const total = await decide('rowTotal');
+	expect(total.chosen).toBe('inline');
+	expect(total.reasons.at(-1)!.text).toMatch(
+		/^reads .*table\.json, frozen in its runs, so the call itself writes none; that no other module writes them after they load is assumed, not proven$/,
 	);
-	expect(decision.chosen).toBe(false);
-	expect(decision.reasons.map((reason) => reason.text)).toContainEqual(
-		expect.stringMatching(/^reads default at .*from-json\.ts@\d+, which can change after its module loads/),
-	);
+	// Sorting the imported rows in place, through an alias the analysis does not follow, writes the frozen data: the
+	// run fails and the call stays in the browser.
+	const sorted = await decide('sortedRows');
+	expect(sorted.chosen).toBe(false);
+	expect(sorted.reasons.at(-1)!.text).toMatch(/^the run failed: TypeError/);
 }, 60_000);
 
 test('a call that does little work for its result stays in the browser, and so does one whose count changes between runs', async () => {

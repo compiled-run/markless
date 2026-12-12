@@ -42,9 +42,6 @@ const FILE_MODULE: ModuleCallReach = {
 	members: [],
 };
 
-// A data module hands every importer the same object, and any importer can change it.
-const DATA_MODULE: ModuleCallReach = { ...FILE_MODULE, changingExports: ['default'] };
-
 const factsByFile = new Map<
 	string,
 	{ readonly mtimeMs: number; readonly size: number; readonly facts: ModuleCallReach }
@@ -75,7 +72,6 @@ export function isDataModule(file: string): boolean {
 export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
 	const stat = statSync(file, { throwIfNoEntry: false });
 	if (!stat?.isFile()) return undefined;
-	if (isDataModule(file)) return DATA_MODULE;
 	if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return FILE_MODULE;
 	const cached = factsByFile.get(file);
 	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.facts;
