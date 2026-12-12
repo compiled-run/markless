@@ -23,7 +23,8 @@ const roots: string[] = [];
 const servers: FixtureDevServer[] = [];
 let manyReaders: FixtureDevServer;
 let idlePreload: FixtureDevServer;
-let edited: { server: FixtureDevServer; root: string };
+// The readers app watches its files: the last test edits one.
+let readersRoot: string;
 let browser: Browser | undefined;
 
 async function copyFixture(name: string): Promise<string> {
@@ -44,14 +45,12 @@ async function startFixture(name: string, watch = false) {
 }
 
 beforeAll(async () => {
-	let readers: { server: FixtureDevServer };
-	let idle: { server: FixtureDevServer };
-	[readers, idle, edited] = await Promise.all([
-		startFixture('many-readers-app'),
-		startFixture('idle-preload-app'),
+	const [readers, idle] = await Promise.all([
 		startFixture('many-readers-app', true),
+		startFixture('idle-preload-app'),
 	]);
 	manyReaders = readers.server;
+	readersRoot = readers.root;
 	idlePreload = idle.server;
 	browser = await launchBrowser(chromium);
 });
@@ -243,9 +242,9 @@ test('the page keeps six preloads in flight at most, so a first press waits on n
 
 test('after an edit the reloaded page preloads the edited module as it now is, and a press still asks for nothing', async () => {
 	const { page, errors } = await newPage();
-	const before = await warmedUp(page, edited.server.origin);
+	const before = await warmedUp(page, manyReaders.origin);
 	const reloaded = page.waitForEvent('framenavigated');
-	const scoreFile = join(edited.root, 'src/score.tsrx');
+	const scoreFile = join(readersRoot, 'src/score.tsrx');
 	await writeFile(
 		scoreFile,
 		(await readFile(scoreFile, 'utf8')).replace('data-score', 'data-score data-edited'),

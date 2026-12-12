@@ -475,6 +475,12 @@
 				"why": "runs `pnpm exec vp pack` on @markless/router through execFile, outside the build slot"
 			},
 			{
+				"test": "packages/router/test/vite/first-press-loaded-at-idle.test.ts",
+				"peakMb": 1859,
+				"run": "48962109224",
+				"why": "runs fixture dev servers in child processes that compile every module of their pages' preload plans"
+			},
+			{
 				"test": "packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",
 				"peakMb": 1400,
 				"run": "44705540466",
