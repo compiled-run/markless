@@ -65,6 +65,45 @@ export type PackOwnership = {
 	readonly packRoutes: (pack: string) => ReadonlyArray<string> | undefined;
 };
 
+// What a module's id says about the source file it serves, for the interaction planner and the pack planner alike.
+export function interactionModuleOrigin(
+	id: string,
+	root: string,
+): {
+	readonly source?: string;
+	// The source a module serves even when it is no sibling of it (render data only a client render imports).
+	readonly servedSource?: string;
+	readonly owner?: string;
+	readonly reachedFrom?: string;
+	readonly handler: boolean;
+	readonly servesEvents: boolean;
+} {
+	const handlerSource = sourceForSymbolVirtualImporter(id);
+	const eventSource =
+		handlerSource ??
+		sourceForResumeVirtualImporter(id) ??
+		sourceForPrerenderWakeVirtualImporter(id) ??
+		sourceForSettleVirtualImporter(id) ??
+		sourceForTriggerGroupVirtualImporter(id);
+	const source =
+		eventSource ??
+		resolverVirtualModuleSourceFile(normalizeVirtualId(id)) ??
+		(isAbsolute(id) ? id.split('?')[0] : undefined);
+	// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
+	const clientRenderOnly = isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
+	return {
+		source: clientRenderOnly ? undefined : source,
+		servedSource: source,
+		owner:
+			clientRenderOnly || !source
+				? (source ?? marklessVirtualModuleSourceFile(id, root) ?? undefined)
+				: undefined,
+		reachedFrom: renderDataReachedFromQuery(id),
+		handler: !!handlerSource,
+		servesEvents: !!eventSource,
+	};
+}
+
 export function nativePackingPlugins(
 	root: () => string,
 	demandMaps: () => Iterable<RuntimeDemandMapManifest | undefined> = () => [],
@@ -145,40 +184,25 @@ export function nativePackingPlugins(
 					const file = fileModuleOf?.(info.meta);
 					if (file) fileModules.set(id, file);
 					else if (isViteAssetModule?.(info.meta)) viteAssetModules.add(id);
-					const handlerSource = sourceForSymbolVirtualImporter(id);
-					const eventSource =
-						handlerSource ??
-						sourceForResumeVirtualImporter(id) ??
-						sourceForPrerenderWakeVirtualImporter(id) ??
-						sourceForSettleVirtualImporter(id) ??
-						sourceForTriggerGroupVirtualImporter(id);
-					const source =
-						eventSource ??
-						resolverVirtualModuleSourceFile(normalizeVirtualId(id)) ??
-						(isAbsolute(id) ? id.split('?')[0] : undefined);
-					// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
-					const clientRenderOnly =
-						isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
+					const origin = interactionModuleOrigin(id, root());
 					modules.set(id, {
 						firstEvent:
-							!!eventSource ||
+							origin.servesEvents ||
 							!!info.isEntry ||
 							isResumeSourceRequest(id) ||
 							isSymbolOnlySourceRequest(id),
-						handler: !!handlerSource,
+						handler: origin.handler,
 						dependencies: info.importedIds,
 						dynamicDependencies: info.dynamicallyImportedIds,
-						source: clientRenderOnly ? undefined : source,
-						owner:
-							clientRenderOnly || !source
-								? (source ?? marklessVirtualModuleSourceFile(id, root()) ?? undefined)
-								: undefined,
-						reachedFrom: renderDataReachedFromQuery(id),
+						source: origin.source,
+						owner: origin.owner,
+						reachedFrom: origin.reachedFrom,
 						size: info.code?.length ?? 0,
 						app: isAppModule(id, root()),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
 					});
+					const source = origin.servedSource;
 					if (!source) continue;
 					if (MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)) routeSources.add(source);
 					if (info.isEntry) {

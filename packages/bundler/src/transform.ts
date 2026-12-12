@@ -678,6 +678,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			id: resolverId,
 			type: 'resolver',
 			source: resolverSource,
+			tableModules: [...new Set(resolverSymbols.map((symbol) => symbol.chunk))],
 			symbolClaims: [
 				...new Set([
 					...resolverSymbols.map((symbol) => symbol.id),
