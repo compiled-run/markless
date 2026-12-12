@@ -28,6 +28,10 @@ export type SetupRunInput = {
 	readonly outDir: string;
 	/** Make each call a second time in the same module instance, to catch a result that depends on earlier calls. */
 	readonly repeat?: boolean;
+	/** The file's export that counts the work each call does; a file without one reports no count. */
+	readonly workCount?: string;
+	/** Exports frozen, deeply, before each call: the data modules the calls read, so a call writing one fails. */
+	readonly freeze?: readonly string[];
 	readonly limits?: Limits;
 };
 
@@ -46,6 +50,8 @@ export type SetupRunOutput =
 			readonly reads: readonly SetupFileRead[];
 			/** The same call made again in the same module instance, when the run asked for it. */
 			readonly repeatSha?: string;
+			/** Function bodies entered, loop iterations started and objects made in the call's own code. */
+			readonly work?: number;
 	  }
 	| { readonly ok: false; readonly reason: string; readonly reads: readonly SetupFileRead[] };
 

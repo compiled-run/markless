@@ -48,6 +48,7 @@ export async function planCall(
 		target.entry,
 		target.exportName,
 		target.virtualSources,
+		call.args,
 	);
 	const refusals = [
 		...provenRefusals(reach, factsOf, display),

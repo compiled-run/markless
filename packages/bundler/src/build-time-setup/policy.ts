@@ -77,7 +77,7 @@ export function provenRefusals(
 			text: `reads ${read.name} at ${place(read)}, which can change ${read.closure === undefined ? 'after its module loads' : 'between calls'}: the page could get another result than the build`,
 		});
 	}
-	return reasons;
+	return [...new Map(reasons.map((reason) => [reason.text, reason])).values()];
 }
 
 /** What the analysis leaves to the runs to settle: clock and randomness reads, and fetches. */

@@ -60,24 +60,34 @@ function withoutBuffers(value: unknown, seen = new Map<object, unknown>()): unkn
 	return copy;
 }
 
+function deepFreeze(value: unknown) {
+	if (!value || typeof value !== 'object' || Object.isFrozen(value)) return;
+	Object.freeze(value);
+	for (const item of Object.values(value)) deepFreeze(item);
+}
+
 // A call that writes module state gets a fresh instance of the file's modules, so no call sees what another left.
 async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	Math.random = seededRandom(input.seed);
 	const url = `${pathToFileURL(input.file).href}?${call.writesModuleState ? `call=${index}` : 'shared'}`;
-	const module = (await import(url)) as Record<string, (...args: unknown[]) => unknown>;
-	const returned = module[call.exportName]!(...call.args);
+	const module = (await import(url)) as Record<string, unknown>;
+	for (const name of input.freeze ?? []) deepFreeze(module[name]);
+	const counter = input.workCount ? (module[input.workCount] as { units: number }) : null;
+	if (counter) counter.units = 0;
+	const returned = (module[call.exportName] as (...args: unknown[]) => unknown)(...call.args);
 	const isPromise = returned instanceof Promise;
 	const value = isPromise ? await returned : returned;
+	const work = counter?.units;
 	const verdict = serializeGraphValue(withoutBuffers(value));
 	if (!verdict.ok) return { ok: false, reason: verdict.diagnostics[0]!.message, reads };
 	const bytes = packStoredValue(value);
 	writeFileSync(join(input.outDir, call.resultFile), bytes);
 	const sha = createHash('sha256').update(bytes).digest('hex');
 	const firstReads = [...reads];
-	if (!input.repeat) return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads };
-	const again = await module[call.exportName]!(...call.args);
+	if (!input.repeat) return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, ...(work === undefined ? {} : { work }) };
+	const again = await (module[call.exportName] as (...args: unknown[]) => unknown)(...call.args);
 	const repeatSha = createHash('sha256').update(packStoredValue(again)).digest('hex');
-	return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, repeatSha };
+	return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, repeatSha, ...(work === undefined ? {} : { work }) };
 }
 
 globalThis.fetch = (async (url: string | URL) => serveAppFile(String(url))) as typeof fetch;

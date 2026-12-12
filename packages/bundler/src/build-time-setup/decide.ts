@@ -5,7 +5,13 @@ import { planCall, setupCallLabel, sha256, type PlannedCall } from './call-plan.
 import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
 import type { SetupCall } from './candidates.ts';
 import { isDataModule } from '../hooks/call-reach.ts';
-import { INLINE_SETUP_MAX_BYTES, storingSetupPays, type SetupCostDecision } from './cost-model.ts';
+import {
+	INLINE_SETUP_MAX_BYTES,
+	SETUP_WORK_MIN,
+	storingSetupPays,
+	workNeeded,
+	type SetupCostDecision,
+} from './cost-model.ts';
 import { valueDifference } from './differences.ts';
 import type { SetupRunOutput } from './evaluate.ts';
 import type { SetupReason } from './policy.ts';
@@ -42,7 +48,7 @@ export async function decideSetupCalls(
 			safely(labels[index]!, () => planCall(context, importer, call, options.display)),
 		),
 	);
-	const runnable = plans.filter(isPlanned).filter(readsAppFiles);
+	const runnable = plans.filter(isPlanned).filter((plan) => !boundedRefusal(plan));
 	const runs =
 		runnable.length === 0
 			? new Map<string, CallRuns>()
@@ -54,18 +60,8 @@ export async function decideSetupCalls(
 	return plans.map((plan, index): SetupDecision => {
 		if (isDecision(plan)) return plan;
 		if (!isPlanned(plan)) return { call: labels[index]!, chosen: false, reasons: [...plan] };
-		if (!readsAppFiles(plan))
-			return {
-				call: plan.label,
-				chosen: false,
-				reasons: [
-					...plan.reasons,
-					{
-						basis: 'proven',
-						text: 'fetches nothing and imports no data file, so its result could only add to what the page downloads: it is not run',
-					},
-				],
-			};
+		const bounded = boundedRefusal(plan);
+		if (bounded) return { call: plan.label, chosen: false, reasons: [...plan.reasons, bounded] };
 		if (isDecision(runs)) return { ...runs, call: plan.label };
 		return decidedSafely(plan, runs.get(plan.codeKey)!, options);
 	});
@@ -81,7 +77,17 @@ export async function decideSetupCall(
 	return decision!;
 }
 
-// A stored result pays only by replacing app files the call reads, so a call that can read none is never run.
+// A call that reads no app file pays only by its work; when the analysis bounds that work under the least that pays,
+// the call is not run.
+function boundedRefusal(plan: PlannedCall): SetupReason | null {
+	const bound = plan.reach.workBound;
+	if (bound === null || bound >= SETUP_WORK_MIN || readsAppFiles(plan)) return null;
+	return {
+		basis: 'proven',
+		text: `reads no app file and can do at most ${bound} units of work, under the ${SETUP_WORK_MIN} a stored result needs: it is not run`,
+	};
+}
+
 const readsAppFiles = (plan: PlannedCall) =>
 	plan.reach.hostReads.some((read) => read.kind === 'network') || plan.reach.modules.some(isDataModule);
 
@@ -167,6 +173,7 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 	const cost = storingSetupPays({
 		resultGzipBytes: gzipSync(stored).length,
 		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
+		...(first.work === undefined ? {} : { work: first.work }),
 	});
 	return { stored, key, inputs, carried, cost };
 }
@@ -208,6 +215,14 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 				text: 'made again in the same run, it gave a different result: it depends on what earlier calls left behind',
 			},
 		]);
+	if (cost!.pays === 'work' && second.work !== cost!.work)
+		return declined([
+			finished,
+			{
+				basis: 'checked',
+				text: `its counted work changes between runs (${cost!.work} then ${second.work ?? 'not counted'}), so two builds could choose differently`,
+			},
+		]);
 	return {
 		call: plan.label,
 		chosen: price.carried,
@@ -216,9 +231,13 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 			finished,
 			{
 				basis: 'checked',
-				text: 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance',
+				text:
+					cost!.pays === 'work'
+						? 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance, and the same count of work'
+						: 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance',
 			},
 			costReason,
+			...dataModuleReasons(plan, options),
 		],
 		key,
 		cost,
@@ -228,15 +247,36 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 	};
 }
 
+// A data module's object is shared by every importer, and the build sees only the call's reach, not every importer.
+function dataModuleReasons(plan: PlannedCall, options: SetupDecideOptions): SetupReason[] {
+	const data = plan.reach.modules.filter(isDataModule);
+	if (data.length === 0) return [];
+	return [
+		{
+			basis: 'checked',
+			text: `reads ${data.map(options.display).join(', ')}, frozen in its runs, so the call itself writes none; that no other module writes them after they load is assumed, not proven`,
+		},
+	];
+}
+
 function differenceText(plan: PlannedCall, options: SetupDecideOptions): string {
 	const [a, b] = runResultFiles(options.workDir, plan.codeKey);
 	return describeDifference(readFileSync(a), readFileSync(b));
 }
 
 function costText(cost: SetupCostDecision, bytes: number): string {
-	const outcome = cost.store ? 'stored' : 'declined';
-	const against = cost.store ? 'smaller than' : 'not smaller than';
-	return `${outcome}: a ${bytes}-byte result is ${cost.resultGzipBytes} B gzip, ${against} the ${cost.inputGzipBytes} B gzip of app files the call reads`;
+	const result = `a ${bytes}-byte result is ${cost.resultGzipBytes} B gzip`;
+	if (cost.pays === 'bytes')
+		return `stored: ${result}, smaller than the ${cost.inputGzipBytes} B gzip of app files the call reads`;
+	const files =
+		cost.inputGzipBytes === 0
+			? 'the call reads no app file'
+			: `not smaller than the ${cost.inputGzipBytes} B gzip of app files the call reads`;
+	const work =
+		cost.work === undefined
+			? 'its work was not counted'
+			: `its ${cost.work} units of work are ${cost.pays === 'work' ? 'at least' : 'under'} the ${workNeeded(cost.resultGzipBytes)} a result that size needs`;
+	return `${cost.store ? 'stored' : 'declined'}: ${result}, ${files}, and ${work}`;
 }
 
 function describeDifference(a: Uint8Array, b: Uint8Array): string {

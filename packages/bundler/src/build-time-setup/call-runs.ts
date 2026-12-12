@@ -4,6 +4,8 @@ import type { LinkResolveContext } from '../link-driver.ts';
 import { sha256, type PlannedCall } from './call-plan.ts';
 import { runSetupCalls, type SetupRunOutput } from './evaluate.ts';
 import { bundleRunFile } from './run-file.ts';
+import { WORK_COUNT_EXPORT, workCountExport } from './work-count.ts';
+import { isDataModule } from '../hooks/call-reach.ts';
 
 export type CallRunsOptions = {
 	readonly publicDir: string;
@@ -78,7 +80,7 @@ async function runInTwoSteps(
 		};
 		return new Map(plans.map((plan) => [plan.codeKey, [failed]]));
 	}
-	const run = { file, batch, options };
+	const run = { file, batch, options, freeze: dataExports(plans) };
 	const indexed = plans.map((plan, index) => ({ plan, index }));
 	const first = await runSide(run, indexed, 1, 0, 'a');
 	const second = indexed.filter(({ plan }, at) => worthSecondRun(plan, first[at]!));
@@ -88,10 +90,15 @@ async function runInTwoSteps(
 	return outputs;
 }
 
-type RunFile = { readonly file: string; readonly batch: string; readonly options: CallRunsOptions };
+type RunFile = {
+	readonly file: string;
+	readonly batch: string;
+	readonly options: CallRunsOptions;
+	readonly freeze: readonly string[];
+};
 
 async function runSide(
-	{ file, batch, options }: RunFile,
+	{ file, batch, options, freeze }: RunFile,
 	calls: readonly { readonly plan: PlannedCall; readonly index: number }[],
 	seed: number,
 	clockOffsetMs: number,
@@ -113,6 +120,8 @@ async function runSide(
 			clockOffsetMs,
 			outDir,
 			repeat: side === 'b',
+			workCount: WORK_COUNT_EXPORT,
+			...(freeze.length > 0 ? { freeze } : {}),
 		});
 		for (const [at, output] of outputs.entries()) {
 			if (!output.ok) continue;
@@ -135,14 +144,26 @@ function runEntry(
 		(plan, index) =>
 			`export { ${plan.target.exportName} as ${CALL_EXPORT}${index} } from ${JSON.stringify(plan.target.entry)};`,
 	);
+	for (const [index, module] of dataModules(plans).entries())
+		exports.push(`export { default as ${DATA_EXPORT}${index} } from ${JSON.stringify(module)};`);
 	return {
 		entry,
 		virtualSources: new Map([
 			...plans.flatMap((plan) => [...plan.target.virtualSources]),
-			[entry, exports.join('\n')],
+			[entry, [...exports, workCountExport].join('\n')],
 		]),
 	};
 }
+
+const DATA_EXPORT = '__marklessData';
+
+// The data modules the calls read: the runs freeze them, so a call that writes its own input fails.
+const dataModules = (plans: readonly PlannedCall[]) => [
+	...new Set(plans.flatMap((plan) => plan.reach.modules.filter(isDataModule))),
+];
+
+const dataExports = (plans: readonly PlannedCall[]) =>
+	dataModules(plans).map((_, index) => `${DATA_EXPORT}${index}`);
 
 type RunRecord = { readonly runs: readonly SetupRunOutput[]; readonly fileHashes: [string, string][] };
 
@@ -151,6 +172,8 @@ function cachedRuns(workDir: string, codeKey: string): readonly SetupRunOutput[]
 	const recordFile = join(workDir, `${codeKey}.json`);
 	if (!existsSync(recordFile)) return null;
 	const record = JSON.parse(readFileSync(recordFile, 'utf8')) as RunRecord;
+	// Runs kept by a build that did not count work would report a different decision than this build makes.
+	if (record.runs.some((run) => run.ok && run.work === undefined)) return null;
 	for (const [path, hash] of record.fileHashes) {
 		if (!existsSync(path) || sha256(readFileSync(path)) !== hash) return null;
 	}

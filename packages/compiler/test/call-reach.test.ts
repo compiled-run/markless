@@ -243,3 +243,21 @@ export function share() { return handed; }
 	expect(facts.changing).toEqual(['Count', 'config', 'flag', 'handed', 'queue']);
 	expect(facts.changingExports).toEqual(['Count', 'config']);
 });
+
+test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {
+	const source = `function f() { 'use strict'; for (const x of [1]) g(x); }\nconst g = (x: number) => ({ x }) as const;\nwhile (g(1)) { new new Map()(); }\n`;
+	const sites = analyzeModuleCallReach({ filename: '/app/sites.ts', source }).workSites.map((site) =>
+		'at' in site
+			? `at ${JSON.stringify(source.slice(site.at - 1, site.at + 1))}`
+			: `${site.statement ? 'statement' : 'expression'} ${source.slice(site.start, site.end)}`,
+	);
+	expect(sites).toEqual([
+		'at "; "',
+		'statement g(x);',
+		'expression [1]',
+		'expression ({ x }) as const',
+		'expression ({ x }) as const',
+		'at "{ "',
+		'expression new new Map()()',
+	]);
+});
