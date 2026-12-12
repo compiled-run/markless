@@ -74,6 +74,17 @@ export function devBrowserFileUrl(
 	return publicPath ? publicPath(path) : joinURL('/', path);
 }
 
+// Vite spells a virtual id inside a request URL as `/@id/` and the id, its null byte written out.
+const VITE_ID_PREFIX = '/@id/';
+const VITE_NULL_BYTE = '__x00__';
+
+/** The id a Vite request URL names: `/@id/` ids unwrapped, any other path as it is. */
+export function unwrapViteId(url: string): string {
+	return url.startsWith(VITE_ID_PREFIX)
+		? url.slice(VITE_ID_PREFIX.length).replace(VITE_NULL_BYTE, '\0')
+		: url;
+}
+
 export function devBrowserVirtualModuleUrl(
 	virtualId: string,
 	publicPath: ((fileName: string) => string) | undefined,

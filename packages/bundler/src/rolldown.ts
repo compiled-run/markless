@@ -55,7 +55,7 @@ import type {
 	MarklessRolldownPluginApi,
 	MarklessTransformManifest,
 } from './types.ts';
-import { clientSymbolEntries } from './virtual-ids.ts';
+import { clientSymbolEntries, devBrowserVirtualModuleUrl } from './virtual-ids.ts';
 import type { BuiltPrerenderRecords } from './build/prerender.ts';
 
 export type {
@@ -226,6 +226,10 @@ export function createMarklessRolldownPlugin(input: {
 					nextSource,
 				);
 			},
+			resolverTableUrls: (resolverId: string) =>
+				(state.virtualModules.get(resolverId)?.tableModules ?? []).map((id) =>
+					devBrowserVirtualModuleUrl(id, internalOptions.publicPath),
+				),
 			runtimeDemandMaps,
 			runtimeDemandSources,
 			directCsrOnly,

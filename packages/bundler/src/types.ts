@@ -68,6 +68,8 @@ export interface MarklessVirtualModule {
 	exportName?: string;
 	canonicalRenderData?: boolean;
 	symbolClaims?: ReadonlyArray<string>;
+	/** A resolver's: the module each symbol of its table loads, as the table spells it. */
+	tableModules?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
 	groupedSymbolIds?: ReadonlyArray<string>;
 	/** `symbol-bundle` only: the symbol module ids this bundle ships as one chunk. */
@@ -286,6 +288,8 @@ export type MarklessRolldownPluginApi = {
 	declareRouteModules: (isRoute: (moduleId: string) => boolean) => void;
 	/** The packing pass names the pack each module went into, so the import map can list only chunks several pages load. */
 	declarePackOwnership: (packs: PackOwnership) => void;
+	/** The URLs a dev server's symbol resolver loads through its table, as it serves the table. */
+	resolverTableUrls: (resolverId: string) => readonly string[];
 	invalidateGeneratedModules: (
 		parent: string,
 		environment?: MarklessEnvironment,
