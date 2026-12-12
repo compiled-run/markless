@@ -286,7 +286,10 @@ test.each([
 		{ awaited: true, reads: ['settled'], awaitedReads: ['settled'] },
 	],
 	['import("./q.ts").then(({ draw }) => draw());', { awaited: true, reads: ['draw'] }],
-	['const { draw } = await (other(), import("./q.ts")); draw();', { awaited: true, reads: ['draw'] }],
+	[
+		'const { draw } = await (other(), import("./q.ts")); draw();',
+		{ awaited: true, reads: ['draw'] },
+	],
 	['const q = await import("./q.ts"); keep(q);', { awaited: true }],
 	['void import("./q.ts");', undefined],
 	['return import("./q.ts");', undefined],
@@ -300,3 +303,28 @@ test.each([
 	expect(record?.use).toEqual(use);
 	expect(record?.offset).toBeGreaterThan(0);
 });
+
+test.each([
+	'export function draw() { return shapes; }',
+	'export function draw() { return Object.keys(shapes); }',
+	'export const all = shapes;\nexport function draw() { return all; }',
+])(
+	'a namespace handed on from a module the caller leaves unread is reported, not followed: %s',
+	(body) => {
+		const source = `import * as shapes from "./shapes.ts";\n${body}`;
+		const result = linkCallReach(
+			{
+				moduleReach: (id) =>
+					id === '/app/draw.ts'
+						? analyzeModuleCallReach({ filename: id, source })
+						: undefined,
+				resolve: (specifier) => (specifier === './shapes.ts' ? '/app/shapes.ts' : null),
+			},
+			'/app/draw.ts',
+			'draw',
+		);
+		expect(result.unfollowable.map(({ reason, module }) => `${reason} ${module}`)).toContain(
+			'unparsed-module /app/shapes.ts',
+		);
+	},
+);

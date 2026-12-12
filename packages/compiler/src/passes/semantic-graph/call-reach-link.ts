@@ -239,7 +239,7 @@ class CallReachLinker {
 		const next = this.#importTarget(module, target.import, from);
 		if (!next) return null;
 		this.#evaluate(next, from);
-		if (target.name === '*') return this.#ref(next, TOP_LEVEL);
+		if (target.name === '*') return this.#load(next) ? this.#ref(next, TOP_LEVEL) : null;
 		const found = this.#exportUnit(next, target.name, seen, from);
 		if (!found) this.#report('missing-export', next, from, target.name);
 		return found;
