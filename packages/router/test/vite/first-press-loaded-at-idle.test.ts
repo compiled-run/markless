@@ -1,10 +1,15 @@
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { chromium, type Browser, type Page, type Response, type Route } from '@playwright/test';
+import { chromium, type Browser, type Page, type Route } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
-import { MARKLESS_DEV_PRELOAD_PATH } from '@markless/web/fns/dev-preload';
+import { RESUME_MODULE_ATTRIBUTE } from '@markless/web/fns/container-region';
+import {
+	MARKLESS_DEV_PRELOAD_EVENT,
+	MARKLESS_DEV_PRELOAD_PATH,
+	PLAN_PENDING,
+} from '@markless/web/fns/dev-preload';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 
 // A dev server preloads at idle what the page's production build would preload, so the first press does not wait
@@ -57,8 +62,6 @@ afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-const isPlan = (url: string) => new URL(url).pathname === MARKLESS_DEV_PRELOAD_PATH;
-const isPlanAnswer = (response: Response) => isPlan(response.url()) && response.status() === 200;
 
 // The source file a symbol module was compiled from, when the URL is one.
 function symbolFile(url: string): string | undefined {
@@ -72,21 +75,29 @@ async function newPage(): Promise<{ page: Page; errors: string[] }> {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.addInitScript(() => performance.setResourceTimingBufferSize(10_000));
-	// A pointer resting on a control wakes its handler, which runs its module: these pages keep it off every control.
-	const { width, height } = page.viewportSize()!;
-	await page.mouse.move(width - 1, height - 1);
 	return { page, errors };
 }
 
-// Resolves with the plan once the page has asked for it and every module it names has arrived.
-async function warmedUp(page: Page, origin: string, path = '/'): Promise<string[]> {
-	const planned = page.waitForResponse(isPlanAnswer);
-	await page.goto(`${origin}${path}`);
-	return allArrived(page, await planned);
+// The page's plan, read over plain HTTP: the server works out one plan per page, whoever asks for it.
+async function planOf(page: Page): Promise<string[]> {
+	await page.waitForLoadState('domcontentloaded');
+	const entry = await page.getAttribute(`script[${RESUME_MODULE_ATTRIBUTE}]`, RESUME_MODULE_ATTRIBUTE);
+	const endpoint = new URL(MARKLESS_DEV_PRELOAD_PATH, page.url());
+	endpoint.search = new URLSearchParams({ entry: new URL(entry!, page.url()).href, page: page.url() }).toString();
+	for (;;) {
+		const response = await fetch(endpoint);
+		if (response.status !== PLAN_PENDING) return (await response.json()) as string[];
+		await new Promise((resume) => setTimeout(resume, 100));
+	}
 }
 
-async function allArrived(page: Page, planned: Response): Promise<string[]> {
-	const urls = (await planned.json()) as string[];
+// Resolves with the plan once every module it names has arrived in the page.
+async function warmedUp(page: Page, origin: string, path = '/'): Promise<string[]> {
+	await page.goto(`${origin}${path}`);
+	return allArrived(page, await planOf(page));
+}
+
+async function allArrived(page: Page, urls: string[]): Promise<string[]> {
 	await page.waitForFunction((hrefs) => {
 		const loaded = new Set(performance.getEntriesByType('resource').map((entry) => entry.name));
 		return hrefs.every((href) => loaded.has(new URL(href, location.href).href));
@@ -120,6 +131,7 @@ test('once the idle page has loaded what it asked for, a press asks the server f
 	await page.close();
 });
 
+// The fixture keeps its controls off the corner a fresh page's pointer rests on: a hovered control wakes its handler.
 test('a module the press handler imports is preloaded at idle but runs only when the press does', async () => {
 	const { page, errors } = await newPage();
 	// What reached the page before the module ran, so a failure says what woke it.
@@ -164,30 +176,36 @@ test('a press before the plan arrives does not wait for it, and the page asks fo
 	const { page, errors } = await newPage();
 	const failed: string[] = [];
 	page.on('requestfailed', (request) => failed.push(request.url()));
-	let release: (() => Promise<void>) | undefined;
-	const planHeld = new Promise<void>((held) => {
-		void page.route(
-			(url) => isPlan(url.href),
-			async (route) => {
-				if (release) return route.continue();
-				release = () => route.continue();
-				held();
-			},
-		);
+	const heldAsks: Array<string | Buffer> = [];
+	let holding = true;
+	let asked!: () => void;
+	const firstAsk = new Promise<void>((resolve) => (asked = resolve));
+	await page.routeWebSocket(/./, (socket) => {
+		const server = socket.connectToServer();
+		socket.onMessage((message) => {
+			if (holding && String(message).includes(MARKLESS_DEV_PRELOAD_EVENT)) {
+				heldAsks.push(message);
+				asked();
+			} else server.send(message);
+		});
+		server.onMessage((message) => socket.send(message));
 	});
 	await page.goto(`${manyReaders.origin}/`);
-	await planHeld;
+	await firstAsk;
 	await page.click('[data-add]');
 	await page.waitForFunction(() => document.querySelector('[data-score]')?.textContent === '1');
-	const planned = page.waitForResponse(isPlanAnswer);
-	await release!();
-	await allArrived(page, await planned);
+	holding = false;
+	await allArrived(page, await planOf(page));
 	expect(failed).toEqual([]);
 	expect(errors).toEqual([]);
 	await page.close();
 });
 
 test('the page keeps six preloads in flight at most, so a first press waits on no more than those', async () => {
+	const first = await newPage();
+	await first.page.goto(`${manyReaders.origin}/`);
+	const planned = new Set((await planOf(first.page)).map((href) => new URL(href, manyReaders.origin).href));
+	await first.page.close();
 	const { page, errors } = await newPage();
 	await page.addInitScript(() => {
 		const tracked = new WeakSet<Element>();
@@ -208,23 +226,16 @@ test('the page keeps six preloads in flight at most, so a first press waits on n
 		}).observe(document, { childList: true, subtree: true });
 	});
 	const held: Route[] = [];
-	let planned: Set<string> | undefined;
+	let loaded = false;
 	await page.route('**', async (route) => {
-		const url = route.request().url();
-		if (isPlan(url)) {
-			const response = await route.fetch();
-			if (response.status() === 200)
-				planned = new Set(((await response.json()) as string[]).map((href) => new URL(href, url).href));
-			return route.fulfill({ response });
-		}
-		if (planned?.has(url) && held.length < 6) held.push(route);
+		if (loaded && planned.has(route.request().url()) && held.length < 6) held.push(route);
 		else await route.continue();
 	});
-	const planResponse = page.waitForResponse(isPlanAnswer);
 	await page.goto(`${manyReaders.origin}/`);
+	loaded = true;
 	await expect.poll(() => held.length, { timeout: 30_000 }).toBe(6);
 	for (const route of held) await route.continue();
-	await allArrived(page, await planResponse);
+	await allArrived(page, [...planned]);
 	expect(await page.evaluate(() => (window as unknown as { maxPending: number }).maxPending)).toBe(6);
 	expect(errors).toEqual([]);
 	await page.close();
@@ -240,10 +251,7 @@ test('after an edit the reloaded page preloads the edited module as it now is, a
 		(await readFile(scoreFile, 'utf8')).replace('data-score', 'data-score data-edited'),
 	);
 	await reloaded;
-	const after = await allArrived(
-		page,
-		await page.waitForResponse(isPlanAnswer),
-	);
+	const after = await allArrived(page, await planOf(page));
 	expect(await page.locator('[data-edited]').count()).toBe(1);
 	const changed = after.filter((url) => !before.includes(url));
 	expect(changed.some((url) => decodeURIComponent(url).includes('src/score.tsrx'))).toBe(true);

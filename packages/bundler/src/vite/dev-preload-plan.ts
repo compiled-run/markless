@@ -1,7 +1,11 @@
 import type { DevEnvironment, EnvironmentModuleNode, ViteDevServer } from 'vite';
 import { parse } from 'yuku';
 import { joinURL, parsePath, parseURL, withoutBase } from 'ufo';
-import { MARKLESS_DEV_PRELOAD_PATH, PLAN_PENDING } from '@markless/web/fns/dev-preload';
+import {
+	MARKLESS_DEV_PRELOAD_EVENT,
+	MARKLESS_DEV_PRELOAD_PATH,
+	PLAN_PENDING,
+} from '@markless/web/fns/dev-preload';
 import {
 	computeInteractionClosures,
 	type InteractionClosureModule,
@@ -68,7 +72,7 @@ type PlanInput = {
 
 export function createDevPreloadClientAsset(): string {
 	return `import { preloadPageWhenIdle, rewarmPage } from '@markless/web/fns/dev-preload';
-preloadPageWhenIdle();
+preloadPageWhenIdle(import.meta.hot);
 import.meta.hot?.on('vite:afterUpdate', rewarmPage);
 `;
 }
@@ -85,13 +89,10 @@ export function installDevPreloadPlan(
 	// A plan holds until a file changes; Vite re-serves only the modules an edit changed, so a new plan reads only those.
 	const plans = new Map<string, PlanJob>();
 	server.watcher?.on('all', () => plans.clear());
-	server.middlewares.use((request, response, next) => {
-		const url = parseURL(request.url ?? '');
-		if (url.pathname !== path) return next();
-		const query = new URLSearchParams(url.search);
+	// The plan for a page, or undefined while it is still being worked out; asking keeps it wanted.
+	const planFor = (entry: string | null, page: string | null): readonly string[] | undefined => {
 		const environment = server.environments[clientEnvironment];
-		const route = facts.pageForUrl()?.(query.get('page') ?? '');
-		const entry = query.get('entry');
+		const route = facts.pageForUrl()?.(page ?? '');
 		const key = `${route}\0${entry}`;
 		const job =
 			plans.get(key) ??
@@ -111,14 +112,31 @@ export function installDevPreloadPlan(
 						})
 					: Promise.resolve([]),
 			);
-		if (job.state === 'planning') {
-			job.asking.ask();
+		if (job.state === 'planned') return job.urls;
+		job.asking.ask();
+		return undefined;
+	};
+	// A page with the hot channel asks over it: a message has no request a reload could cut off.
+	server.environments[clientEnvironment]?.hot?.on?.(
+		MARKLESS_DEV_PRELOAD_EVENT,
+		(asked: { entry?: unknown; page?: unknown } | undefined, client) => {
+			const page = typeof asked?.page === 'string' ? asked.page : null;
+			const urls = planFor(typeof asked?.entry === 'string' ? asked.entry : null, page);
+			if (urls) client.send(MARKLESS_DEV_PRELOAD_EVENT, { page, urls });
+		},
+	);
+	server.middlewares.use((request, response, next) => {
+		const url = parseURL(request.url ?? '');
+		if (url.pathname !== path) return next();
+		const query = new URLSearchParams(url.search);
+		const urls = planFor(query.get('entry'), query.get('page'));
+		if (!urls) {
 			response.statusCode = PLAN_PENDING;
 			response.end();
 			return;
 		}
 		response.setHeader('content-type', 'application/json');
-		response.end(JSON.stringify(job.urls));
+		response.end(JSON.stringify(urls));
 	});
 }
 
