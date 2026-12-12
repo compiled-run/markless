@@ -39,8 +39,6 @@ export type SetupRunOutput =
 	| {
 			readonly ok: true;
 			readonly isPromise: boolean;
-			readonly computeMs: number;
-			readonly decodeMs: number;
 			readonly bytes: number;
 			readonly sha: string;
 			readonly reads: readonly SetupFileRead[];

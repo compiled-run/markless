@@ -4,12 +4,8 @@ import type { LinkResolveContext } from '../link-driver.ts';
 import { planCall, setupCallLabel, sha256, type PlannedCall } from './call-plan.ts';
 import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
 import type { SetupCall } from './candidates.ts';
-import {
-	INLINE_SETUP_MAX_BYTES,
-	SETUP_MIN_SAVING_MS,
-	storingSetupPays,
-	type SetupCostDecision,
-} from './cost-model.ts';
+import { isDataModule } from '../hooks/call-reach.ts';
+import { INLINE_SETUP_MAX_BYTES, storingSetupPays, type SetupCostDecision } from './cost-model.ts';
 import { valueDifference } from './differences.ts';
 import type { SetupRunOutput } from './evaluate.ts';
 import type { SetupReason } from './policy.ts';
@@ -46,15 +42,30 @@ export async function decideSetupCalls(
 			safely(labels[index]!, () => planCall(context, importer, call, options.display)),
 		),
 	);
-	const runnable = plans.filter(isPlanned);
-	const runs = await safely(labels[0]!, () =>
-		callRuns(context, importer, runnable, options, (plan, first) =>
-			worthSecondRun(plan, first, options),
-		),
-	);
+	const runnable = plans.filter(isPlanned).filter(readsAppFiles);
+	const runs =
+		runnable.length === 0
+			? new Map<string, CallRuns>()
+			: await safely(labels[0]!, () =>
+					callRuns(context, importer, runnable, options, (plan, first) =>
+						worthSecondRun(plan, first, options),
+					),
+				);
 	return plans.map((plan, index): SetupDecision => {
 		if (isDecision(plan)) return plan;
 		if (!isPlanned(plan)) return { call: labels[index]!, chosen: false, reasons: [...plan] };
+		if (!readsAppFiles(plan))
+			return {
+				call: plan.label,
+				chosen: false,
+				reasons: [
+					...plan.reasons,
+					{
+						basis: 'proven',
+						text: 'fetches nothing and imports no data file, so its result could only add to what the page downloads: it is not run',
+					},
+				],
+			};
 		if (isDecision(runs)) return { ...runs, call: plan.label };
 		return decidedSafely(plan, runs.get(plan.codeKey)!, options);
 	});
@@ -69,6 +80,10 @@ export async function decideSetupCall(
 	const [decision] = await decideSetupCalls(context, importer, [call], options);
 	return decision!;
 }
+
+// A stored result pays only by replacing app files the call reads, so a call that can read none is never run.
+const readsAppFiles = (plan: PlannedCall) =>
+	plan.reach.hostReads.some((read) => read.kind === 'network') || plan.reach.modules.some(isDataModule);
 
 const isPlanned = (plan: unknown): plan is PlannedCall =>
 	typeof plan === 'object' && plan !== null && 'codeKey' in plan;
@@ -148,13 +163,10 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 				text: `a sync call's result of ${stored.length} bytes is over the ${INLINE_SETUP_MAX_BYTES}-byte inline limit`,
 			},
 		};
+	const read = [...files, ...plan.reach.modules.filter(isDataModule)];
 	const cost = storingSetupPays({
 		resultGzipBytes: gzipSync(stored).length,
-		inputGzipBytes: files.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
-		inputFiles: files.length,
-		computeMs: first.computeMs,
-		decodeMs: first.decodeMs,
-		carried,
+		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
 	});
 	return { stored, key, inputs, carried, cost };
 }
@@ -213,11 +225,10 @@ function differenceText(plan: PlannedCall, options: SetupDecideOptions): string 
 	return describeDifference(readFileSync(a), readFileSync(b));
 }
 
-// Bytes and the outcome only: measured times vary between builds, and the report is a build output.
 function costText(cost: SetupCostDecision, bytes: number): string {
 	const outcome = cost.store ? 'stored' : 'declined';
-	const saving = cost.store ? 'saves at least' : 'does not save';
-	return `${outcome}: a ${bytes}-byte result; for the reference visitor, fetching it ${saving} ${SETUP_MIN_SAVING_MS} ms over running the call`;
+	const against = cost.store ? 'smaller than' : 'not smaller than';
+	return `${outcome}: a ${bytes}-byte result is ${cost.resultGzipBytes} B gzip, ${against} the ${cost.inputGzipBytes} B gzip of app files the call reads`;
 }
 
 function describeDifference(a: Uint8Array, b: Uint8Array): string {

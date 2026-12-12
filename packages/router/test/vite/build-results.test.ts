@@ -31,19 +31,22 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 300_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
-// The loop bounds mark the setup code: a chunk that holds one would run setup in the browser.
-const SETUP_LOOPS = ['3e7', '9e7'];
+// One row of the table the calls read: a chunk that holds it ships the table, so setup would run in the browser.
+const TABLE_MARK = 987_654_321;
+const ROWS = Array.from({ length: 20_000 }, (_, index) => (index === 12_345 ? TABLE_MARK : (index * 7919) % 100_003));
 
 const FILES: Record<string, string> = {
+	'lib/table.json': JSON.stringify({ rows: ROWS }),
 	'lib/prepare.ts': [
+		'import table from "./table.json";',
 		'export function tableTotal(seed: number) {',
 		'\tlet total = 0;',
-		'\tfor (let index = 0; index < 30_000_000; index++) total = (total + ((index * seed) % 97)) % 1_000_003;',
+		'\tfor (const row of table.rows) total = (total + ((row * seed) % 97)) % 1_000_003;',
 		'\treturn { seed, total };',
 		'}',
 		'export async function wordCounts(seed: number) {',
 		'\tconst counts = new Uint32Array(64);',
-		'\tfor (let index = 0; index < 90_000_000; index++) counts[(index * seed) % 64]! += 1;',
+		'\tfor (const row of table.rows) counts[(row * seed) % 64]! += 1;',
 		'\treturn { seed, counts };',
 		'}',
 	].join('\n'),
@@ -159,7 +162,7 @@ describe('calls the build runs in a .tsrx page', () => {
 		const chunks = join(app!.root, '.output/public/build');
 		for (const chunk of (await readdir(chunks)).filter((name) => name.endsWith('.js'))) {
 			const code = await readFile(join(chunks, chunk), 'utf8');
-			for (const loop of SETUP_LOOPS) expect(code).not.toContain(loop);
+			expect(code).not.toContain(String(TABLE_MARK));
 		}
 	});
 

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serializeGraphValue } from '../../../serializer/src/value.ts';
-import { packStoredValue, unpackStoredValue } from './stored-setup-runtime.ts';
+import { packStoredValue } from './stored-setup-runtime.ts';
 import type { SetupFileRead, SetupRunCall, SetupRunInput, SetupRunOutput } from './evaluate.ts';
 
 const input = JSON.parse(process.argv[2]!) as SetupRunInput;
@@ -65,20 +65,15 @@ async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	Math.random = seededRandom(input.seed);
 	const url = `${pathToFileURL(input.file).href}?${call.writesModuleState ? `call=${index}` : 'shared'}`;
 	const module = (await import(url)) as Record<string, (...args: unknown[]) => unknown>;
-	const started = performance.now();
 	const returned = module[call.exportName]!(...call.args);
 	const isPromise = returned instanceof Promise;
 	const value = isPromise ? await returned : returned;
-	const computeMs = performance.now() - started;
 	const verdict = serializeGraphValue(withoutBuffers(value));
 	if (!verdict.ok) return { ok: false, reason: verdict.diagnostics[0]!.message, reads };
 	const bytes = packStoredValue(value);
-	const decodeStarted = performance.now();
-	unpackStoredValue(bytes.slice().buffer);
-	const decodeMs = performance.now() - decodeStarted;
 	writeFileSync(join(input.outDir, call.resultFile), bytes);
 	const sha = createHash('sha256').update(bytes).digest('hex');
-	return { ok: true, isPromise, computeMs, decodeMs, bytes: bytes.length, sha, reads };
+	return { ok: true, isPromise, bytes: bytes.length, sha, reads };
 }
 
 globalThis.fetch = (async (url: string | URL) => serveAppFile(String(url))) as typeof fetch;

@@ -9,7 +9,8 @@ import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.
 import type { LinkResolveContext } from '../src/link-driver.ts';
 
 // The build runs a call ahead of time only when the analysis finds nothing of the page in its reach and two runs,
-// clock and randomness moved between them, agree byte for byte; the cost model then decides whether storing pays.
+// clock and randomness moved between them, agree byte for byte; storing then pays only if the result is smaller than
+// the app files the call reads.
 
 const app = mkdtempSync(join(tmpdir(), 'markless-build-time-setup-'));
 const publicDir = join(app, 'public');
@@ -33,10 +34,9 @@ export async function visitsByHour(unit: string) {
 	return { unit, hours };
 }
 export const labels = (count: number) => Array.from({ length: count }, (_, index) => 'h' + index);
-export const stamped = () => {
-	let spin = 0;
-	for (let index = 0; index < 3e7; index++) spin += index % 3;
-	return { at: Date.now(), spin };
+export const stamped = async () => {
+	const text = await (await fetch('/data/visits.csv')).text();
+	return { at: Date.now(), lines: text.split('\\n').length };
 };
 export const later = (ms: number) => new Promise((done) => setTimeout(() => done({ ms }), ms));
 export const width = () => document.body.clientWidth;
@@ -245,10 +245,13 @@ test('a call that reaches a .tsrx module is declined by the analysis: the run ex
 	]);
 });
 
-test('a cheap sync call is run but not worth storing', async () => {
+test('a call that fetches nothing and imports no data file is declined without running', async () => {
 	const decision = await decideSetupCall(context, importer, call('labels', 3), options);
 	expect(decision.chosen).toBe(false);
-	expect(decision.reasons.at(-1)!.text).toMatch(/^declined: a \d+-byte result/);
+	expect(decision.reasons.at(-1)).toEqual({
+		basis: 'proven',
+		text: 'fetches nothing and imports no data file, so its result could only add to what the page downloads: it is not run',
+	});
 }, 60_000);
 
 test('a call to a same-module function is bundled into one file and checked like an imported one', async () => {
@@ -272,10 +275,10 @@ test('a call to a same-module function is bundled into one file and checked like
 	expect(decision.chosen).toBe('file');
 }, 60_000);
 
-test("one module's calls share one bundle, a call too cheap to store gets no second run, and a call that writes module state gets its own copy", async () => {
+test("one module's calls share one bundle, and a call that writes module state gets its own copy", async () => {
 	writeFileSync(
 		join(app, 'counter.ts'),
-		`let total = 0;\nexport function add(step: number) {\n\ttotal += step;\n\treturn { total };\n}\n`,
+		`let total = 0;\nexport async function add(step: number) {\n\tconst text = await (await fetch('/data/visits.csv')).text();\n\ttotal += step;\n\treturn { total, size: text.length };\n}\n`,
 	);
 	const file = join(app, 'counted.ts');
 	const { calls } = setupCalls(
@@ -290,11 +293,7 @@ test("one module's calls share one bundle, a call too cheap to store gets no sec
 		...options,
 		workDir: join(app, 'work-batch'),
 	});
-	// Too cheap to store, so the first run settles both and no second run is made.
-	expect(decided.map((decision) => decision.reasons.map((reason) => reason.text.split(':')[0]))).toEqual([
-		[expect.stringMatching(/^reaches/), 'finished in the build host, and its result is plain data', 'declined'],
-		[expect.stringMatching(/^reaches/), 'finished in the build host, and its result is plain data', 'declined'],
-	]);
+	expect(decided.map((decision) => decision.chosen)).toEqual(['file', 'file']);
 	expect(
 		readdirSync(join(app, 'work-batch')).filter((name) => name.endsWith('.run.mjs')),
 	).toHaveLength(1);

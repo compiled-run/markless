@@ -87,15 +87,28 @@ A file the call fetched is a build input: other build stages can read which file
 
 ### Cost (checked)
 
-`storingSetupPays` stores a result when, for the reference visitor (`SETUP_REFERENCE_VISITOR`: 5 Mbit/s and a CPU 4
-times slower than the build machine), downloading the result beats downloading the call's input files and running
-the call by at least 50 ms (`SETUP_MIN_SAVING_MS`), so that the choice never rests on timing noise and two builds of one tree choose alike. A file adds one round trip (the pack cost model's `roundMs`).
+`storingSetupPays` stores a result when its gzip size is smaller than the gzip size of the app files the call reads:
+the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches. Those are
+what the page then no longer downloads. Script code the call reaches earns no credit: whether the page still loads it
+once the call is stored is known only when the whole client graph is, after the call is decided.
+
+The choice reads bytes only, never a measured time, so two builds of one tree choose alike on any machine.
+`packages/bundler/test/perf-guards/bench-determinism.guard.ts` builds the benchmark app twice, cold under CPU load and
+then warm, and compares every output byte.
+
+A call whose reach fetches nothing and imports no data module can never be stored, so the analysis declines it
+(proven) and it is not run at all. However long such a pure computation takes, it stays in the browser: its saving
+can be priced only by the work it does, and a count of that work that is the same on every machine does not exist yet.
+
 An async call's result is a file fetched when the call runs. A sync call's result travels inside its module,
 only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined.
 
-Measured on 10 December 2026: a chart's counts (3 KB from a 15.9 MB table) and a search index (1.06 MB from 6.8 MB of
-notes) are stored at every speed; a 3D app's whole prepared land (43.8 MB gzip from 6.1 MB) is declined, winning only
-above 13.4 Mbit/s for the reference visitor; its dressing step alone (2 MB, 3.4 s) would be stored.
+Measured on 11 December 2026 through this rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
+search index (120 KB gzip from 1.5 MB gzip of notes) are stored by the build. A 3D app's whole prepared land and its
+dressing step are declined by the analysis as written (imports it cannot follow, reads of `self`). Run by hand, the
+land is 43.7 MB gzip against 6.1 MB gzip of the height maps it reads, so this rule declines it too; the dressing step
+can only be a call that reads those same maps, and at 1.95 MB gzip this rule would store it once the analysis lets
+it through.
 
 ### Key
 

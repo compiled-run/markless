@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import type { CallReachResult } from '@markless/compiler';
-import { callReachOf, moduleCallReachOf } from '../hooks/call-reach.ts';
+import { callReachWithFacts, fileHashOf } from '../hooks/call-reach.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
 import type { SetupCall } from './candidates.ts';
@@ -44,9 +43,14 @@ export async function planCall(
 	const target = await callTarget(context, importer, call);
 	if ('unresolved' in target)
 		return [{ basis: 'proven', text: `${target.unresolved} does not resolve to a module file` }];
-	const reach = await callReachOf(context, target.entry, target.exportName, target.virtualSources);
+	const { reach, factsOf } = await callReachWithFacts(
+		context,
+		target.entry,
+		target.exportName,
+		target.virtualSources,
+	);
 	const refusals = [
-		...provenRefusals(reach, moduleCallReachOf, display),
+		...provenRefusals(reach, factsOf, display),
 		...componentModuleRefusals(reach, display),
 	];
 	if (refusals.length > 0) return refusals;
@@ -66,10 +70,10 @@ export async function planCall(
 			JSON.stringify([
 				target.exportName,
 				call.args,
-				reach.modules.map((module) => [
-					module,
-					sha256(target.virtualSources.get(module) ?? readFileSync(module)),
-				]),
+				reach.modules.map((module) => {
+					const virtual = target.virtualSources.get(module);
+					return [module, virtual === undefined ? fileHashOf(module) : sha256(virtual)];
+				}),
 			]),
 		),
 	};
