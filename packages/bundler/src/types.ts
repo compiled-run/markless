@@ -92,6 +92,7 @@ export interface TransformTsrxModuleInput {
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];
+	buildResults?: SemanticGraphInput['buildResults'];
 	renderDataImportSources?: Readonly<Record<string, string>>;
 	/** Pages are rendered on the server, so a browser-side render loads full render data only when it runs. */
 	serverRenderedPages?: boolean;

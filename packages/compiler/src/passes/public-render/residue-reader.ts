@@ -4,7 +4,7 @@ import { createResidueDependencyReader, residueReferences } from './residue-depe
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
 import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
-import { expressionSource } from '../../ast/source.ts';
+import { nodeSourceWithBuildResults } from '../semantic-graph/build-results.ts';
 import { sharedInstanceVisibleFrom } from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import {
@@ -727,7 +727,12 @@ function componentResidueLocals(
 			if (statement.type === 'FunctionDeclaration') {
 				const name = getIdentifierName(statement.id as AnyNode | undefined);
 				return name && !graphNames.has(name) && !sharedNames.has(name)
-					? [{ name, source: `(${expressionSource(statement, input.source.source)})` }]
+					? [
+							{
+								name,
+								source: `(${nodeSourceWithBuildResults(statement, input.source.source, input.semanticGraph.buildResultCalls)})`,
+							},
+						]
 					: [];
 			}
 			if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return [];
@@ -735,7 +740,16 @@ function componentResidueLocals(
 				const name = getIdentifierName(declaration.id as AnyNode | undefined);
 				const init = declaration.init as AnyNode | undefined;
 				return name && init && !graphNames.has(name) && !sharedNames.has(name)
-					? [{ name, source: expressionSource(init, input.source.source) }]
+					? [
+							{
+								name,
+								source: nodeSourceWithBuildResults(
+									init,
+									input.source.source,
+									input.semanticGraph.buildResultCalls,
+								),
+							},
+						]
 					: [];
 			});
 		},

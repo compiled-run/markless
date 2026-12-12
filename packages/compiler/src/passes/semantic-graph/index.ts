@@ -119,6 +119,7 @@ import {
 } from './async-refresh-facts.ts';
 import { collectSubmitHoldFacts } from './submit-hold-marks.ts';
 import { collectInPlaceForms } from './in-place-forms.ts';
+import { buildResultImports, collectBuildResultCalls } from './build-results.ts';
 import { chunkRootIsOneElement } from '../row-range.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
@@ -293,6 +294,10 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	});
 	if (state.target === 'web')
 		graph.webDeviceEdits = state.deviceTarget?.collectWebDeviceAbsence(ast as never, state as never);
+	if (input.buildResults) {
+		graph.buildResultCalls = collectBuildResultCalls(ast, input.source, input.buildResults);
+		graph.moduleImports.push(...buildResultImports(graph.buildResultCalls));
+	}
 	graph.markup = collectSemanticMarkup({
 		ast,
 		source: input.source,
