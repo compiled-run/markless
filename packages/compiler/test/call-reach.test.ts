@@ -1,11 +1,21 @@
 import { expect, test } from 'vitest';
-import { analyzeModuleCallReach, linkCallReach, type CallReachResult } from '../src/index.ts';
+import {
+	analyzeModuleCallReach,
+	linkCallReach,
+	type CallReachOptions,
+	type CallReachResult,
+} from '../src/index.ts';
 
 // Call reach follows a call through every module its import graph evaluates, dependency code included, and reports
 // what the reached code reads of the host. A method runs only on an object that exists, so a method is reached by
 // its name once its class was constructed or the code that made its object ran.
 
-function reach(files: Record<string, string>, entry: string, exportName: string): CallReachResult {
+function reach(
+	files: Record<string, string>,
+	entry: string,
+	exportName: string | string[],
+	options?: CallReachOptions,
+): CallReachResult {
 	return linkCallReach(
 		{
 			moduleReach: (id) =>
@@ -21,6 +31,7 @@ function reach(files: Record<string, string>, entry: string, exportName: string)
 		},
 		entry,
 		exportName,
+		options,
 	);
 }
 
@@ -222,4 +233,70 @@ export function first() { const row = new Row(); let k = 0; k += 1; return row[k
 	};
 	expect(reads(reach(files, '/app/sum.ts', 'sum'))).toEqual([]);
 	expect(reads(reach(files, '/app/sum.ts', 'first'))).toEqual(['page navigator.language']);
+});
+
+const panels = {
+	'/app/open.ts': `
+export async function openPanel() {
+	const { summary } = await import('./traffic.ts');
+	return summary();
+}
+export function later() { return import('./unused.ts'); }`,
+	'/app/traffic.ts': `
+const chart = import('./chart.ts');
+export async function summary() { return (await chart).draw(); }`,
+	'/app/chart.ts': `export function draw() { return 1; }`,
+	'/app/unused.ts': `export {};`,
+};
+
+const loads = (result: CallReachResult) =>
+	result.dynamicImports.map(
+		(site) =>
+			`${site.module} -> ${site.target}${site.awaited ? ' awaited' : ''} reads ${site.reads?.join(',') ?? '*'}`,
+	);
+
+test('an import() the call runs is listed with the module it loads; boundary mode stops there', () => {
+	const boundary = { dynamicImports: 'boundary' } as const;
+	expect(loads(reach(panels, '/app/open.ts', 'openPanel', boundary))).toEqual([
+		'/app/open.ts -> /app/traffic.ts awaited reads summary',
+	]);
+	expect(reach(panels, '/app/open.ts', 'openPanel', boundary).modules).toEqual(['/app/open.ts']);
+	expect(loads(reach(panels, '/app/open.ts', 'openPanel'))).toEqual([
+		'/app/open.ts -> /app/traffic.ts awaited reads summary',
+		'/app/traffic.ts -> /app/chart.ts reads *',
+	]);
+	expect(loads(reach(panels, '/app/open.ts', ['openPanel', 'later'], boundary))).toEqual([
+		'/app/open.ts -> /app/traffic.ts awaited reads summary',
+		'/app/open.ts -> /app/unused.ts reads *',
+	]);
+});
+
+test.each([
+	['await import("./q.ts");', { awaited: true, reads: [] }],
+	[
+		'const { settled, mark } = await import("./q.ts"); await settled; mark();',
+		{ awaited: true, reads: ['mark', 'settled'], awaitedReads: ['settled'] },
+	],
+	[
+		'const q = await import("./q.ts"); await Promise.all([q.settled, other()]); q.draw();',
+		{ awaited: true, reads: ['draw', 'settled'], awaitedReads: ['settled'] },
+	],
+	[
+		'const q = await import("./q.ts"); other().then(() => q?.settled);',
+		{ awaited: true, reads: ['settled'], awaitedReads: ['settled'] },
+	],
+	['import("./q.ts").then(({ draw }) => draw());', { awaited: true, reads: ['draw'] }],
+	['const { draw } = await (other(), import("./q.ts")); draw();', { awaited: true, reads: ['draw'] }],
+	['const q = await import("./q.ts"); keep(q);', { awaited: true }],
+	['void import("./q.ts");', undefined],
+	['return import("./q.ts");', undefined],
+])('how the loaded module is used: %s', (body, use) => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/p.ts',
+		source: `declare function other(): Promise<void>;\ndeclare function keep(v: unknown): void;\nexport async function start() { ${body} }`,
+	});
+	const record = facts.imports.find((entry) => entry.dynamic);
+	expect(record?.specifier).toBe('./q.ts');
+	expect(record?.use).toEqual(use);
+	expect(record?.offset).toBeGreaterThan(0);
 });

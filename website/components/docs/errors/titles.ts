@@ -367,6 +367,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_SSR_STRIP_FAILED: 'Server-only code could not be removed',
 	MARKLESS_STORAGE_SEED_FALLBACK_MISSING: 'storage() needs a string fallback',
 	MARKLESS_BUILD_RESULT_MISSING: 'A result the build computed could not be loaded: rebuild and deploy every file of the build',
+	MARKLESS_PART_HIDDEN_WAIT: 'A part the page starts with waits on a part nothing asked for',
 	MARKLESS_STREAM_ARM_ANCHORS_MISSING: 'A streamed @try lost its place',
 	MARKLESS_STREAM_ARM_RENDER_MISSING: 'A streamed @try rendered nothing',
 	MARKLESS_STREAM_ARM_TEMPLATE_MISSING: 'A streamed @try has no template',

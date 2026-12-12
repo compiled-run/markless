@@ -132,9 +132,12 @@ export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';
 export { evaluateConstantExpression } from './passes/semantic-graph/constant-values.ts';
 export { linkCallReach } from './passes/semantic-graph/call-reach-link.ts';
 export type {
+	CallReachDynamicImport,
 	CallReachGraph,
 	CallReachHostRead,
+	CallReachOptions,
 	CallReachResult,
+	CallReachSite,
 	HostReadKind,
 	ModuleCallReach,
 } from './passes/semantic-graph/call-reach-types.ts';

@@ -223,6 +223,11 @@ The linked answer reports:
   engine chooses are counted apart;
 - writes to values that outlive the call: a module variable assigned, a
   property of one written, a method called on one;
+- every literal `import()` the reached code runs, with the module it loads,
+  where it is, and how the code uses what it loads: whether it waits for it,
+  which exports it reads, and which of those it waits for. A caller may link in
+  boundary mode, which records each `import()` without following into the
+  module it loads ([17-parts.md](./17-parts.md));
 - what could not be followed.
 
 A method or accessor runs only on an object that exists, so one is reached by

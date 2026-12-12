@@ -42,6 +42,18 @@ import {
 import { isServedRenderDataRequest } from '../served-render-data.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import { MARKLESS_ASSETS, trackedFilesRecord, type FileModule } from './tracked-files.ts';
+import { MARKLESS_PARTS } from './chunking.ts';
+import {
+	PARTS_META,
+	isPartImport,
+	partFileUses,
+	partLoaders,
+	partsOf,
+	partsReport,
+	type StepParts,
+} from './parts.ts';
+import { rootRelativeId } from '../module-id.ts';
+import { symbolVirtualModuleSourceFile } from '../source-module.ts';
 
 // Leading V8 compile hint: the browser compiles the whole pack while streaming it, not at first use.
 export const EAGER_COMPILE_HINT = '//# allFunctionsCalledOnLoad';
@@ -89,6 +101,8 @@ export function nativePackingPlugins(
 	let closures: RouteInteractionClosures[] | undefined;
 	let fileModules = new Map<string, FileModule>();
 	let viteAssetModules = new Set<string>();
+	let stepParts = new Map<string, StepParts>();
+	let partImports: (readonly [string, string])[] = [];
 	let partitioned = false;
 	let dynamicImporters = new Map<string, readonly string[]>();
 	const facades = lazyModuleFacadesPlugin(
@@ -115,6 +129,8 @@ export function nativePackingPlugins(
 				closures = undefined;
 				fileModules = new Map();
 				viteAssetModules = new Set();
+				stepParts = new Map();
+				partImports = [];
 				partitioned = false;
 				dynamicImporters = new Map();
 				if (error) return;
@@ -145,6 +161,10 @@ export function nativePackingPlugins(
 					const file = fileModuleOf?.(info.meta);
 					if (file) fileModules.set(id, file);
 					else if (isViteAssetModule?.(info.meta)) viteAssetModules.add(id);
+					const parts = info.meta?.[PARTS_META] as StepParts | undefined;
+					if (parts) stepParts.set(id, parts);
+					for (const target of info.dynamicallyImportedIds)
+						if (isPartImport(root(), id, target)) partImports.push([id, target]);
 					const handlerSource = sourceForSymbolVirtualImporter(id);
 					const eventSource =
 						handlerSource ??
@@ -356,12 +376,22 @@ export function nativePackingPlugins(
 				for (const chunk of Object.values(bundle))
 					if (chunk.type === 'chunk' && !chunk.moduleIds.length && chunk.facadeModuleId)
 						add(chunk.facadeModuleId, chunk.fileName);
+				const allFileModules = new Map([
+					...fileModules,
+					...viteFileModules(root(), viteAssetModules, bundle),
+				]);
+				const display = (id: string) =>
+					rootRelativeId(
+						symbolVirtualModuleSourceFile(normalizeVirtualId(id)) ?? normalizeVirtualId(id),
+						root(),
+					);
+				const parts = partsOf(stepParts.values());
+				const loaders = partLoaders(closures, stepParts, parts);
 				const files = trackedFilesRecord({
-					fileModules: new Map([
-						...fileModules,
-						...viteFileModules(root(), viteAssetModules, bundle),
-					]),
+					fileModules: allFileModules,
 					closures,
+					partUses: partFileUses(loaders, parts),
+					display,
 				});
 				if (files)
 					this.emitFile({
@@ -369,6 +399,24 @@ export function nativePackingPlugins(
 						fileName: MARKLESS_ASSETS,
 						source: JSON.stringify(files),
 					});
+				const report = partsReport({
+					steps: stepParts,
+					parts,
+					loaders,
+					imports: partImports,
+					fileBytes: (id) => allFileModules.get(id)?.bytes,
+					display,
+				});
+				if (report) {
+					this.emitFile({
+						type: 'asset',
+						fileName: MARKLESS_PARTS,
+						source: JSON.stringify(report, null, '\t'),
+					});
+					for (const part of report.parts)
+						for (const wait of part.waitsOn)
+							if (wait.diagnostic) this.warn(`${wait.diagnostic.code}: ${wait.diagnostic.message}`);
+				}
 				this.emitFile({
 					type: 'asset',
 					fileName: MARKLESS_INTERACTION_CLOSURES_ASSET,

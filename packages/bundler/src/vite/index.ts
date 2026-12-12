@@ -45,6 +45,7 @@ import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModuleOf, fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { partsPlugin } from './parts-plugin.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
 	excludeSourceShippedDeps,
@@ -209,6 +210,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
 			styleOrder: MarklessRolldownPluginApi['styleOrder'];
+			symbolKind: MarklessRolldownPluginApi['symbolKind'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 		};
 	};
@@ -601,6 +603,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	return [
 		marklessPlugin,
 		...fileModulesPlugins(),
+		partsPlugin((id) => basePlugin.api.symbolKind(id)),
 		browserNodeGuard(),
 		constantSlicesPlugin(),
 		buildTimeSetup(),

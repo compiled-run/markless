@@ -122,6 +122,15 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Add `onIdle` to the element to start it once the page is idle, or put `attach` on an element that is shown. If state decides whether the element shows, write `hidden={!open}`: the function then starts when the element first comes on screen.',
 		example: ['<canvas', '\thidden', '\tattach={(canvas) => drawChart(canvas)}', '\tonIdle={() => {}}', '/>'],
 	},
+	MARKLESS_PART_HIDDEN_WAIT: {
+		summary: 'A module the page loads as it starts waits on another module it loads with `import()`, and nothing asks for that one up front.',
+		what: 'A module an app loads with `import()` is a part: it comes with its own code and files. Here the page starts by loading one part, and that part waits (`await`, `.then`, `Promise.all`) on a second part it loads itself. The second part starts to download only once the first has arrived and run, so the page starts after both, one after the other. The page still works; it starts later than it could.',
+		how: 'Load the second part from the same step that loads the first, so both download at once, or stop waiting on it where the first part starts: let it finish later. The build writes every part, the step that loads it and what it waits on to `build/parts.json`.',
+		example: [
+			"// day.ts: the step that loads camp.ts asks for washline.ts too",
+			"const [{ pitch }, line] = await Promise.all([import('./camp.ts'), import('./washline.ts')]);",
+		],
+	},
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
 		summary: 'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
 		what: 'Each row runs its `attach` with arguments read from that row, when it starts and again whenever they change. The browser can pass the row item or a field path in it (`row`, `row.id`, `row.owner.name`), a constant, or state. It cannot pass the row index, a row of an enclosing `@for`, or an expression computed from the row, so that argument would arrive as `undefined`.',
