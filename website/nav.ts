@@ -128,6 +128,14 @@ export const nav: readonly NavSection[] = [
 				description:
 					'A style block written inside a component styles that component and nothing else, so two components can both call something .card.',
 			},
+			{
+				title: 'Animation',
+				href: '/concepts/animation',
+				icon: 'motion',
+				number: '8',
+				description:
+					'onBeforeUpdate and onAfterUpdate hand an animation library the element around an update, and onBeforeRemove keeps a leaving row until it has faded.',
+			},
 		],
 	},
 	{
@@ -507,6 +515,7 @@ export const concepts: Readonly<Record<string, NavEntry>> = {
 	lists: { title: 'lists', href: '/concepts/lists' },
 	state: { title: 'state', href: '/concepts/state' },
 	styling: { title: 'styling', href: '/concepts/styling' },
+	animation: { title: 'animation', href: '/concepts/animation' },
 	components: { title: 'components', href: '/build/components' },
 	elements: { title: 'elements', href: '/build/elements' },
 	storage: { title: 'storage', href: '/build/storage' },

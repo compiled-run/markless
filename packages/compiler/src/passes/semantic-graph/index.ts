@@ -34,6 +34,7 @@ import {
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
+	componentsWithUpdateMoments,
 	componentsWithWidgets,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
@@ -365,6 +366,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
+	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
@@ -388,6 +390,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
+		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		render: {
 			version: 1,
@@ -454,6 +457,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
+						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(importerRootedRoots.get(component.name)

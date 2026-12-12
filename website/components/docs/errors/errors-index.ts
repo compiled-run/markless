@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 360,
-	guided: 67,
+	total: 361,
+	guided: 68,
 	groups: [
 		{
 			area: 'state',
@@ -146,6 +146,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'el gets something that is not element() markless_element_handle_required the el prop gets something other than an element() handle.',
+				},
+				{
+					code: 'MARKLESS_UPDATE_MOMENT_WRITES_STATE',
+					title: 'onBeforeUpdate, onAfterUpdate or onBeforeRemove writes to state',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'onbeforeupdate, onafterupdate or onbeforeremove writes to state markless_update_moment_writes_state a function given to onbeforeupdate, onafterupdate or onbeforeremove writes to state.',
 				},
 				{
 					code: 'MARKLESS_SERIALIZE_UNSUPPORTED_VALUE',

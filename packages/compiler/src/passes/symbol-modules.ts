@@ -41,6 +41,7 @@ import {
 	protocolElementHandleReadId,
 } from '@markless/serializer';
 import { marklessAttributeValue as attributeText } from '@markless/web/dom-attribute';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { unaddressableElementDiagnostics } from './element-address-diagnostics.ts';
 import type { SourceSpan } from '../diagnostics.ts';
 import { boundarySettleRecords, type BoundarySettleRecords } from './boundary-settle-records.ts';
@@ -6536,6 +6537,15 @@ const EVENT_WALK_IGNORED_KEYS: ReadonlySet<string> = DERIVE_WALK_IGNORED_KEYS;
 
 type EventHandlerSymbol = EventHandlerEmissionInput['symbol'];
 
+/** Called with positional arguments rather than a browser event object: a callback prop, or an update moment's (element) and (element, snapshot). */
+function takesArgumentVector(symbol: EventHandlerSymbol): boolean {
+	return symbol.kind === 'callback-prop' || isUpdateMoment(symbol);
+}
+
+function isUpdateMoment(symbol: EventHandlerSymbol): boolean {
+	return symbol.kind === 'event-handler' && isUpdateMomentEvent(symbol.eventName);
+}
+
 type EventElementHandleCall = NonNullable<
 	Extract<PlannedSymbol, { readonly kind: 'event-handler' }>['elementHandleCalls']
 >[number];
@@ -7113,7 +7123,8 @@ function importedHandlerCallStatement(
 		? (projection.expression as unknown as EmissionNode)
 		: memberChainNode(symbol.source.trim());
 	const usesArguments =
-		symbol.kind === 'callback-prop' && (input.usesArgumentVector || parameters.length > 1);
+		(symbol.kind === 'callback-prop' && (input.usesArgumentVector || parameters.length > 1)) ||
+		isUpdateMoment(symbol);
 
 	return returnStatementNode(
 		callNode(
@@ -7160,6 +7171,7 @@ function eventHandlerParameterStatements(input: EventHandlerEmissionInput): Emis
 	return parameters.map((parameter, index) => {
 		if (input.parametersFrom === 'element')
 			return constDeclarationNode(parameter, memberChainNode('context.element'));
+		if (isUpdateMoment(symbol)) return constDeclarationNode(parameter, argumentAt(index));
 		if (symbol.kind !== 'callback-prop') {
 			return constDeclarationNode(parameter, memberChainNode('context.event'));
 		}
@@ -7283,7 +7295,7 @@ function eventHandlerRewrite(
 			// `spliceEventHandlerBody` blanks the parameters for a callback prop's
 			// writes, because a callback prop has no DOM event to read fields off.
 			eventParameters:
-				symbol.kind === 'callback-prop' || input.parametersFrom === 'element'
+				takesArgumentVector(symbol) || input.parametersFrom === 'element'
 					? []
 					: parameters,
 			graphReads: symbol.reads ?? [],

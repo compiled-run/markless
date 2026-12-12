@@ -296,6 +296,28 @@ declare namespace __MarklessTypeService {
 		 * It starts once the element is on screen, or earlier with `onIdle` or an event on the element.
 		 */
 		attach?: OneOrMany<NativeElementBehavior<E>>;
+		/**
+		 * Called just before Markless changes what is rendered in this element or inside
+		 * it (text, attributes, rows, which `@if` branch shows) to match new state: the
+		 * state is already new, the element still shows the old one. A change to `attach`
+		 * inputs alone does not call it. What it returns is handed to `onAfterUpdate` for
+		 * the same change. It must not write state.
+		 */
+		onBeforeUpdate?: (element: E) => unknown;
+		/**
+		 * Called right after Markless changed what is rendered in this element or inside
+		 * it (text, attributes, rows, which `@if` branch shows), before the browser
+		 * paints. A change to `attach` inputs alone does not call it. `snapshot` is what
+		 * `onBeforeUpdate` returned for the same change, or `undefined`. It must not
+		 * write state.
+		 */
+		onAfterUpdate?: (element: E, snapshot: any) => void;
+		/**
+		 * Called when Markless is about to remove this row of a keyed `@for`; the row is
+		 * still on the page. If it returns a promise the row stays, inert, until that
+		 * settles; otherwise it is removed at once. It must not write state.
+		 */
+		onBeforeRemove?: (element: E) => unknown;
 		children?: Child;
 		/**
 		 * Cardinality is declared at the `element<T>()` call, not here, so this

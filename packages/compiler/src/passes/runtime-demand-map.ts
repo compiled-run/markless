@@ -42,6 +42,7 @@ import {
 } from '@markless/serializer';
 import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
@@ -53,6 +54,7 @@ import {
 
 // Every emitted symbol loader reads code already on the page through it.
 const SYMBOL_LOAD = ['web/fns/resident-load'];
+
 const DISPATCH_CORE_COMMON = [
 	'web/resume-runtime',
 	'web/resume-runtime-shared',
@@ -113,6 +115,8 @@ const BEHAVIOR = ['web/resume-behaviors'];
 const SHARED_INSTANCES = ['web/fns/shared-instances'];
 // A form's busy mark and repeat guard, for a submit whose handler may return a promise; a form sent in place also needs its sender.
 const SUBMIT_HOLD = ['web/submit-hold'];
+// The before/after update moments: only a handler for one of them demands the module that calls them.
+export const UPDATE_MOMENTS = ['web/fns/update-moments'];
 const IN_PLACE_SUBMIT = ['web/form-send', ...SUBMIT_HOLD];
 // The router's swap binders: no record demands them, so they stay off every page until a navigation imports them.
 const SHARED_SWAP = ['web/shared-swap', 'web/kept-swap'];
@@ -232,6 +236,8 @@ export function createRuntimeDemandMap(
 		readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
 		readonly events?: ReadonlyArray<SemanticEvent>;
 		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
+		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
+		readonly rendersUpdateMoments?: boolean;
 	},
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
@@ -265,6 +271,7 @@ export function createRuntimeDemandMap(
 			...(symbol.kind === 'event-handler' && heldSubmits.has(eventKey(symbol.hostNodeId, symbol.eventName))
 				? SUBMIT_HOLD
 				: []),
+			...(symbol.kind === 'event-handler' && isUpdateMomentEvent(symbol.eventName) ? UPDATE_MOMENTS : []),
 		]),
 	}));
 	const symbolDemand = new Map(
@@ -279,20 +286,25 @@ export function createRuntimeDemandMap(
 		input.captureAnalysis,
 	);
 	const classRouting = RUNTIME_DEMAND_CLASSIFIER[demandClass];
+	// Update moments install only from full resume's start, which a closure or scalar dispatch never reaches; a rendered child's count.
+	const callsUpdateMoments = input.rendersUpdateMoments === true;
 	// The overlay behaviour installs only from full resume's start, which a closure never reaches.
 	const closurePlans =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
+		!callsUpdateMoments &&
 		(input.overlays ?? []).length === 0
 			? closureEventPlans(input, scalarEventKeys, emittedModules)
 			: new Map<string, RuntimeDemandMapClosurePlan>();
 	const scalarEvents =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
+		!callsUpdateMoments &&
 		(scalarEventKeys.size > 0 || closurePlans.size > 0);
 	const scalarRows =
 		classRouting.scalarRows &&
 		!storageRequiresFullResume &&
+		!callsUpdateMoments &&
 		isScalarOnlyKeyedRepeatModule(
 			input.symbolResolver,
 			input.protocolView,

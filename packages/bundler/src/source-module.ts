@@ -827,6 +827,7 @@ function rowBranchesLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedEmptyArms = false,
+	moments = demandsUpdateMoments(runtimeDemandMap),
 ): string | null {
 	const parts = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
@@ -836,6 +837,9 @@ function rowBranchesLoader(
 			? "import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots())"
 			: null,
 	].filter((part): part is string => part !== null);
+	// Rows with an onBeforeRemove handler: their part wraps the others, so dropping a row asks that handler first.
+	if (moments)
+		return `globalThis.__marklessRowBranches ??= () => Promise.all([import('@markless/web/fns/update-moments-exit'), ${parts.join(', ')}]).then(([exits, ...loaded]) => exits.marklessExitParts(Object.assign({}, ...loaded)));`;
 	if (parts.length === 0) return null;
 	return parts.length === 1
 		? `globalThis.__marklessRowBranches ??= () => ${parts[0]};`
@@ -914,10 +918,29 @@ function demandsKeyedRepeatModule(runtimeDemandMap: unknown, moduleId: string): 
 const ROW_MINT_RUNTIME_MODULE_ID = 'web/fns/row-mint';
 const NESTED_REPEATS_RUNTIME_MODULE_ID = 'web/fns/nested-repeats';
 const NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID = 'web/fns/nested-row-collection';
+const UPDATE_MOMENTS_RUNTIME_MODULE_ID = 'web/fns/update-moments';
 const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
 const ROW_SLOT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-slot-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
+
+/** True when a handler of this module itself is an update moment. */
+function demandsUpdateMoments(runtimeDemandMap: unknown): boolean {
+	const symbols = (
+		runtimeDemandMap as {
+			readonly symbols?: ReadonlyArray<{ readonly runtimeModuleIds?: ReadonlyArray<string> }>;
+		}
+	)?.symbols;
+	return (
+		Array.isArray(symbols) &&
+		symbols.some((symbol) => symbol.runtimeModuleIds?.includes(UPDATE_MOMENTS_RUNTIME_MODULE_ID))
+	);
+}
+
+/** The line a page with update moments or onBeforeRemove handlers runs right after it resumes, before the event that woke it is dispatched. */
+function updateMomentsInstall(indent: string, loadSymbol: string): string {
+	return `${indent}(await import('@markless/web/fns/update-moments')).installUpdateMoments({ graph: resumed.graph, root: handoff.root, loadSymbol: ${loadSymbol}, runtime: resumed.runtime, view: resumed.decoded?.view ?? resumed.view });`;
+}
 
 /** True when the compiler recorded an `overlay` mark for this module. */
 export function demandsOverlay(runtimeDemandMap: unknown): boolean {
@@ -944,6 +967,8 @@ export function emitResumeModule(input: {
 	readonly rendersOverlay?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	/** This module or a component it renders has update moments (the analyzer's `updateMoments`). */
+	readonly updateMoments?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly closurePlanRoutes?: ReadonlyArray<SourceLazySymbolRoute>;
@@ -1036,6 +1061,7 @@ export function emitResumeModule(input: {
 				scalarSpecializations.length > 0 &&
 				!input.prerenderDataId,
 			input.streamsArms === true,
+			input.updateMoments === true,
 		),
 	);
 	const closureImports = [
@@ -1106,7 +1132,7 @@ export function emitResumeModule(input: {
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true),
 		rowBehaviorsLoader(input.runtimeDemandMap),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
 		scalarSpecializations.length > 0
@@ -1597,6 +1623,7 @@ function emitResumeContainerEvent(
 	servedOnly = false,
 	routedClosures = false,
 	streamsArms = false,
+	moments = false,
 ): string {
 	// An in-place navigation that swapped the page while a wake awaited code gave the container a new lifetime: the wake stops before reading the next page's DOM.
 	const lifeOpen = (indent: string) => `${indent}const marklessLife = handoff.root.__mL;`;
@@ -1680,7 +1707,7 @@ function emitResumeContainerEvent(
 						lifeCheck('\t\t'),
 						'\t\tconst mergedRecords = mergePrerenderPayloadRecords(records, handoff.root);',
 						...armsOpen('\t\t'),
-						streamsArms
+						streamsArms || moments
 							? '\t\tconst resumed = await resumeFromPrerenderRecords({'
 							: '\t\treturn (await resumeFromPrerenderRecords({',
 						'\t\t\t...mergedRecords,',
@@ -1688,8 +1715,8 @@ function emitResumeContainerEvent(
 						`\t\t\tloadSymbol: ${wakeLoadSymbol},`,
 						`\t\t\trenderAsyncBoundary: (boundaryId, status, graph) => renderPrerenderBoundary(marklessPrerenderData, boundaryId, status, graph, ${loadSymbolName}),`,
 						...renderDataEntry('\t\t\t', 'marklessPrerenderData'),
-						...(streamsArms
-							? ['\t\t});', ...armsStarted('\t\t'), '\t\treturn resumed.runtime;']
+						...(streamsArms || moments
+							? ['\t\t});', ...(streamsArms ? armsStarted('\t\t') : []), ...(moments ? [updateMomentsInstall('\t\t', wakeLoadSymbol)] : []), '\t\treturn resumed.runtime;']
 							: ['\t\t})).runtime;']),
 						'\t})());',
 						'\tif (!runtime) return;',
@@ -1703,7 +1730,7 @@ function emitResumeContainerEvent(
 						...armsOpen('\t'),
 						`	const { resumeFromPayloadDocument } = await import(${singleQuoted(resumeEntry)});`,
 						lifeCheck('\t'),
-						'	const { runtime } = await resumeFromPayloadDocument({',
+						moments ? '	const resumed = await resumeFromPayloadDocument({' : '	const { runtime } = await resumeFromPayloadDocument({',
 						'		document: handoff.document,',
 						'		root: handoff.root,',
 						`		loadSymbol: ${wakeLoadSymbol},`,
@@ -1712,6 +1739,7 @@ function emitResumeContainerEvent(
 							`import(${singleQuoted(componentRowRenderDataId)}).then((data) => data.marklessPrerenderData)`,
 						),
 						'	});',
+						...(moments ? [updateMomentsInstall('\t', wakeLoadSymbol), '	const { runtime } = resumed;'] : []),
 						...armsStarted('\t'),
 						'	await runtime.dispatch(handoff.event, { syncPolicyAlreadyApplied: handoff.syncPolicyAlreadyApplied === true, propagationStopped: handoff.propagationStopped === true, ignoreUnmatched: true });',
 						'}',
