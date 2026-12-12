@@ -319,14 +319,14 @@ test("one module's calls share one bundle, and a call that writes module state g
 test('when a shared process fails, each call runs again alone, so only the failing one is declined', async () => {
 	writeFileSync(
 		join(app, 'mixed.ts'),
-		`export function forever() { for (;;) {} }\nexport function quick(size: number) { return { size }; }\n`,
+		`export function crash() { process.exit(3); }\nexport function quick(size: number) { return { size }; }\n`,
 	);
 	const outDir = join(app, 'work', 'mixed');
 	mkdirSync(outDir, { recursive: true });
 	const outputs = await runSetupCalls({
 		file: join(app, 'mixed.ts'),
 		calls: [
-			{ exportName: 'forever', args: [], resultFile: 'forever.bin' },
+			{ exportName: 'crash', args: [], resultFile: 'crash.bin' },
 			{ exportName: 'quick', args: [3], resultFile: 'quick.bin' },
 		],
 		publicDir,
