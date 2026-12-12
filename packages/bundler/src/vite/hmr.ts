@@ -12,6 +12,7 @@ import type { FetchFunctionOptions } from 'vite/module-runner';
 import type { MarklessEnvironment } from '../types.ts';
 import { preflightTsrxModuleDiagnostics } from '../transform.ts';
 import { createDevErrorClientAsset } from '../dev-error/client-asset.ts';
+import { createDevPreloadClientAsset, MARKLESS_DEV_PRELOAD_CLIENT_ID } from './dev-preload-plan.ts';
 import {
 	MARKLESS_DEV_ERROR_CLEAR_EVENT,
 	MARKLESS_DEV_ERROR_CLIENT_ID,
@@ -29,12 +30,11 @@ import {
 	marklessEnvironment,
 } from './environment.ts';
 import { moduleIdFor } from '../module-id.ts';
+import { unwrapViteId } from '../virtual-ids.ts';
 
 const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
-// How Vite spells a virtual id inside a request URL.
-const VITE_ID_PREFIX = '/@id/';
-const VITE_NULL_BYTE = '__x00__';
+const RESOLVED_DEV_PRELOAD_CLIENT_ID = `\0${MARKLESS_DEV_PRELOAD_CLIENT_ID}`;
 
 interface ViteHmrOptions {
 	base: string;
@@ -466,9 +466,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 			return undefined;
 		},
 		resolveId(id: string) {
+			if (id === MARKLESS_DEV_PRELOAD_CLIENT_ID) return RESOLVED_DEV_PRELOAD_CLIENT_ID;
 			return id === MARKLESS_DEV_ERROR_CLIENT_ID ? RESOLVED_DEV_ERROR_CLIENT_ID : null;
 		},
 		load(id: string) {
+			if (id === RESOLVED_DEV_PRELOAD_CLIENT_ID) return createDevPreloadClientAsset();
 			return id === RESOLVED_DEV_ERROR_CLIENT_ID
 				? createDevErrorClientAsset(joinURL(options.base, '/@vite/client'))
 				: null;
@@ -759,11 +761,8 @@ async function globImporters(environment: DevEnvironment, ctx: HotUpdateOptions)
 
 // The runner asks by request URL; the pending set holds resolved module ids.
 async function fetchedModuleNode(environment: DevEnvironment, id: string) {
-	const resolved = id.startsWith(VITE_ID_PREFIX)
-		? id.slice(VITE_ID_PREFIX.length).replace(VITE_NULL_BYTE, '\0')
-		: id;
 	return (
-		environment.moduleGraph.getModuleById(resolved) ??
+		environment.moduleGraph.getModuleById(unwrapViteId(id)) ??
 		(await environment.moduleGraph.getModuleByUrl(id).catch(() => undefined))
 	);
 }
@@ -845,6 +844,11 @@ export function injectDevClients(html: string, base: string, reloads?: number) {
 			? []
 			: [
 					`<script type="module" src="${joinURL(base, `/@id/__x00__${MARKLESS_DEV_ERROR_CLIENT_ID}`)}"${reloads === undefined ? '' : ` ${MARKLESS_DEV_RELOADS_ATTRIBUTE}="${reloads}"`}></script>`,
+				]),
+		...(html.includes(MARKLESS_DEV_PRELOAD_CLIENT_ID)
+			? []
+			: [
+					`<script type="module" src="${joinURL(base, `/@id/__x00__${MARKLESS_DEV_PRELOAD_CLIENT_ID}`)}"></script>`,
 				]),
 	].join('');
 	if (!tags) return html;
