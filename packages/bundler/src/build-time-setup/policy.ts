@@ -43,6 +43,13 @@ export function provenRefusals(
 			});
 			continue;
 		}
+		if (read.kind === 'timer') {
+			reasons.push({
+				basis: 'proven',
+				text: `waits on ${read.name} at ${place(read)}: the page would see the wait, a stored result would skip it`,
+			});
+			continue;
+		}
 		if (read.kind === 'node') {
 			reasons.push({
 				basis: 'proven',
@@ -57,13 +64,20 @@ export function provenRefusals(
 			});
 	}
 	for (const write of reach.moduleWrites) {
-		if (factsOf(write.module)?.exports[write.name])
-			reasons.push({
-				basis: 'proven',
-				text: `writes ${write.name}, which its module exports, at ${place(write)}: code outside the call may read it`,
-			});
+		reasons.push({
+			basis: 'proven',
+			text: factsOf(write.module)?.exports[write.name]
+				? `writes ${write.name}, which its module exports, at ${place(write)}: code outside the call may read it`
+				: `changes ${write.name} at ${place(write)}, ${write.closure === undefined ? 'a value its module keeps' : 'a value a function keeps between its calls'}: the page would lose that change once the result is stored`,
+		});
 	}
-	return reasons;
+	for (const read of reach.changingReads) {
+		reasons.push({
+			basis: 'proven',
+			text: `reads ${read.name} at ${place(read)}, which can change ${read.closure === undefined ? 'after its module loads' : 'between calls'}: the page could get another result than the build`,
+		});
+	}
+	return [...new Map(reasons.map((reason) => [reason.text, reason])).values()];
 }
 
 /** What the analysis leaves to the runs to settle: clock and randomness reads, and fetches. */

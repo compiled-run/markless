@@ -125,7 +125,10 @@ export {
 } from './passes/runtime-demand-map.ts';
 export { createTriggerGroups } from './passes/trigger-groups.ts';
 export { buildSemanticGraph } from './passes/semantic-graph/index.ts';
-export { evaluateModuleConstants } from './passes/semantic-graph/constant-values.ts';
+export {
+	evaluateModuleConstants,
+	evaluateModuleLocalConstants,
+} from './passes/semantic-graph/constant-values.ts';
 export { analyzeModuleFunctionWrites } from './passes/semantic-graph/parameter-writes.ts';
 export { analyzeModuleCallReach } from './passes/semantic-graph/call-reach-module.ts';
 export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';

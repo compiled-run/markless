@@ -80,7 +80,19 @@ export async function transformHook(
 	// Importers read named exports only; a second compile would ship the module twice.
 	if (sharedServerSource && !moduleIsEntry(pluginContext, id))
 		return { code: `export * from ${JSON.stringify(sharedServerSource)};`, map: null };
-	const request = planTransformHookRequest(ctx, pluginContext, code, id, currentEnvironment);
+	// Only the browser's code reads stored results; a server render runs the call as written, as the build did.
+	const buildResults =
+		currentEnvironment === 'client'
+			? await ctx.internalOptions.buildResults?.(pluginContext, pathname(id), code)
+			: undefined;
+	const request = planTransformHookRequest(
+		ctx,
+		pluginContext,
+		code,
+		id,
+		currentEnvironment,
+		buildResults,
+	);
 	const { plan, source } = request;
 	const { manifestSource } = plan;
 	if (tracksSourcePublication(request)) {

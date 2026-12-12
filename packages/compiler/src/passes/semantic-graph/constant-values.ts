@@ -332,11 +332,41 @@ export function evaluateModuleConstants(input: {
 	readonly filename: string;
 	readonly source: string;
 }): Readonly<Record<string, unknown>> {
+	const module = moduleConstants(input);
+	const constants: Record<string, unknown> = {};
+	if (!module) return constants;
+	for (const [exportedName, local] of module.exportedLocals) {
+		const value = module.evaluate(local);
+		if (value.ok) setOwn(constants, exportedName, value.value);
+	}
+	return constants;
+}
+
+/** The same rule over every top-level `const`, exported or not, by its local name. */
+export function evaluateModuleLocalConstants(input: {
+	readonly filename: string;
+	readonly source: string;
+}): Readonly<Record<string, unknown>> {
+	const module = moduleConstants(input);
+	const constants: Record<string, unknown> = {};
+	if (!module) return constants;
+	for (const local of module.locals) {
+		const value = module.evaluate(local);
+		if (value.ok) setOwn(constants, local, value.value);
+	}
+	return constants;
+}
+
+function moduleConstants(input: { readonly filename: string; readonly source: string }): {
+	readonly exportedLocals: ReadonlyMap<string, string>;
+	readonly locals: Iterable<string>;
+	readonly evaluate: (local: string) => ConstantValue;
+} | null {
 	let ast: AnyNode;
 	try {
 		ast = parseModule(input.source, input.filename) as unknown as AnyNode;
 	} catch {
-		return {};
+		return null;
 	}
 	const initializers = new Map<string, AnyNode | undefined>();
 	const exportedLocals = new Map<string, string>();
@@ -378,12 +408,11 @@ export function evaluateModuleConstants(input: {
 		values.set(name, value);
 		return value;
 	};
-	const constants: Record<string, unknown> = {};
-	for (const [exportedName, local] of exportedLocals) {
-		const value = evaluateLocal(local, new Set());
-		if (value.ok) setOwn(constants, exportedName, value.value);
-	}
-	return constants;
+	return {
+		exportedLocals,
+		locals: initializers.keys(),
+		evaluate: (local) => evaluateLocal(local, new Set()),
+	};
 }
 
 function specifierName(node: AnyNode | undefined): string | null {

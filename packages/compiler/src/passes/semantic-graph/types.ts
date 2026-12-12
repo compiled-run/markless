@@ -72,6 +72,7 @@ export type MutableSemanticGraphArtifact = {
 		readonly end: number;
 		readonly text: string;
 	}>;
+	buildResultCalls?: ReadonlyArray<import('../../artifacts.ts').BuildResultCall>;
 	graphBindings: SemanticGraphBinding[];
 	sharedDefinitions: SemanticSharedDefinition[];
 	sharedInstances: SemanticSharedInstance[];

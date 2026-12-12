@@ -49,6 +49,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'A client build forces an uncompiled child through the symbols module its claim plan loads anyway; the plain module the server imports would join the client graph only when compile timing left no variant started.',
 	"packages/bundler/src/hooks/transform-link.ts :: clientEnvironment: currentEnvironment === 'client',":
 		'The transform hook reports the already resolved build environment to the delegate-children pass.',
+	"packages/bundler/src/hooks/transform-hook.ts :: currentEnvironment === 'client'":
+		'Only browser code reads stored build results; a server render runs the call as written, in the engine the build ran it in.',
 	"packages/bundler/src/hooks/transform-hook.ts :: currentEnvironment === 'client' &&":
 		'Rolldown transform hooks project the resolved environment into client-only build behavior.',
 	"packages/bundler/src/hooks/transform-link.ts :: currentEnvironment === 'client' && clientRouteArtifactMaterializations.has(source)":

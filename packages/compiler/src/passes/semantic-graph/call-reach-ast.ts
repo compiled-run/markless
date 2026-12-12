@@ -76,3 +76,8 @@ export function globalMethodOf(
 	const method = keyName(callee.property as Ast);
 	return method ? { global: String(object.name), method } : null;
 }
+
+/** How `changing` names a value a function keeps between its calls. */
+export function closureKey(name: string, declaredAt: number): string {
+	return `${name}@${declaredAt}`;
+}

@@ -1,13 +1,17 @@
 import type {
 	CallReachGraph,
+	CallReachLoopTrips,
 	CallReachMember,
 	CallReachOptions,
 	CallReachResult,
 	CallReachStep,
 	CallReachTarget,
+	CallReachTripValue,
+	CallReachWork,
 	LinkUnfollowableReason,
 	ModuleCallReach,
 } from './call-reach-types.ts';
+import { closureKey } from './call-reach-ast.ts';
 
 type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
@@ -17,6 +21,8 @@ type DynamicImportSite = CallReachResult['dynamicImports'][number];
 type ExportsSeen = Map<string, Set<string>>;
 
 const TOP_LEVEL = 0;
+// Members the engine calls without a call in the code: iteration, conversion and awaiting.
+const IMPLICIT_MEMBERS = new Set(['next', 'return', 'throw', 'then', 'valueOf', 'toString', 'toJSON']);
 const LONGEST_CHAIN = 64;
 
 /**
@@ -55,20 +61,25 @@ class CallReachLinker {
 	readonly #unfollowable: Unfollowable[] = [];
 	readonly #dynamicImports: DynamicImportSite[] = [];
 	readonly #followDynamicImports: boolean;
+	readonly #args: readonly unknown[] | undefined;
+	#start: UnitRef | null = null;
 
 	constructor(graph: CallReachGraph, options: CallReachOptions) {
 		this.#graph = graph;
 		this.#followDynamicImports = options.dynamicImports !== 'boundary';
+		this.#args = options.args;
 	}
 
 	link(moduleId: string, exportNames: ReadonlyArray<string>): CallReachResult {
 		this.#evaluate(moduleId, null);
-		for (const exportName of exportNames) this.#start(moduleId, exportName);
+		const starts = exportNames.map((exportName) => this.#enterExport(moduleId, exportName));
 		for (let next = 0; next < this.#queue.length; next++) this.#follow(this.#queue[next]!);
-		return this.#result();
+		// What one call makes anew, and the work it bounds, are facts of a single called export.
+		this.#start = starts.length === 1 ? starts[0]! : null;
+		return this.#result(this.#start);
 	}
 
-	#start(moduleId: string, exportName: string) {
+	#enterExport(moduleId: string, exportName: string): UnitRef | null {
 		const start = this.#exportUnit(moduleId, exportName, new Map(), null);
 		if (!start)
 			this.#unfollowable.push({
@@ -80,6 +91,7 @@ class CallReachLinker {
 			});
 		else if (this.#unitFacts(start).kind === 'class') this.#construct(start, null);
 		else this.#enter(start, null);
+		return start;
 	}
 
 	#ref(module: string, unit: number): UnitRef {
@@ -273,6 +285,20 @@ class CallReachLinker {
 		}
 	}
 
+	// An imported value its own module can change after it loads.
+	#changingImport(module: string, target: CallReachTarget, depth = 0): string | null {
+		if (!('import' in target) || target.name === '*' || depth > LONGEST_CHAIN) return null;
+		const next = this.#importTargets.get(module)?.get(target.import);
+		const facts = next ? this.#factsByModule.get(next) : undefined;
+		if (!next || !facts) return null;
+		if (facts.changingExports.includes(target.name)) return target.name;
+		const own = facts.exports[target.name];
+		if (own) return this.#changingImport(next, own, depth + 1) && target.name;
+		for (const star of facts.starExports)
+			if (this.#changingImport(next, { import: star, name: target.name }, depth + 1)) return target.name;
+		return null;
+	}
+
 	#report(reason: LinkUnfollowableReason, module: string, from: UnitRef | null, detail: string) {
 		this.#unfollowable.push({ reason, detail, offset: 0, module, via: this.#via(from) });
 	}
@@ -290,9 +316,19 @@ class CallReachLinker {
 		return chain;
 	}
 
-	#result(): CallReachResult {
+	#result(start: UnitRef | null): CallReachResult {
+		// A value declared inside the called function is made anew by each call.
+		const called = start ? this.#unitFacts(start) : null;
+		const entry = called?.kind === 'module' ? null : called;
+		const fresh = (module: string, closure: number | undefined) =>
+			closure !== undefined &&
+			entry !== null &&
+			module === start!.module &&
+			closure >= entry.offset &&
+			closure < entry.end;
 		const hostReads: CallReachResult['hostReads'][number][] = [];
 		const moduleWrites: CallReachResult['moduleWrites'][number][] = [];
+		const changingReads: CallReachResult['changingReads'][number][] = [];
 		const unfollowable = [...this.#unfollowable];
 		let engineMath = 0;
 		for (const ref of this.#reachedFrom.keys()) {
@@ -301,7 +337,19 @@ class CallReachLinker {
 			engineMath += unit.engineMath;
 			for (const read of unit.hostReads)
 				hostReads.push({ ...read, atImport: unit.kind === 'module', ...site });
-			for (const write of unit.moduleWrites) moduleWrites.push({ ...write, ...site });
+			for (const write of unit.moduleWrites)
+				if (!fresh(ref.module, write.closure)) moduleWrites.push({ ...write, ...site });
+			if (unit.kind !== 'module') {
+				const changing = new Set(this.#factsByModule.get(ref.module)!.changing);
+				for (const read of unit.moduleReads) {
+					const key = read.closure === undefined ? read.name : closureKey(read.name, read.closure);
+					if (changing.has(key) && !fresh(ref.module, read.closure)) changingReads.push({ ...read, ...site });
+				}
+				for (const use of unit.uses) {
+					const name = this.#changingImport(ref.module, use.target);
+					if (name) changingReads.push({ name, offset: unit.offset, ...site });
+				}
+			}
 			for (const entry of unit.unfollowable) unfollowable.push({ ...entry, ...site });
 		}
 		const modules = this.#moduleOrder.filter((module) => this.#factsByModule.get(module));
@@ -310,11 +358,119 @@ class CallReachLinker {
 			unitsReached: this.#reachedFrom.size,
 			hostReads,
 			moduleWrites,
+			changingReads,
 			dynamicImports: this.#dynamicImports,
 			engineMath,
+			workBound: this.#start ? this.#workBound(this.#start, this.#args) : null,
 			unfollowable,
 		};
 	}
+
+	// Without loops, recursion, callbacks or members that run without a call, each run of a unit counts its own sites
+	// and makes at most its own number of calls, each into one unit it can reach: the bound follows the call graph.
+	#workBound(start: UnitRef, args: readonly unknown[] | undefined): number | null {
+		const bounds = new Map<UnitRef, number | null>();
+		const visiting = new Set<UnitRef>();
+		const bound = (ref: UnitRef): number | null => {
+			if (bounds.has(ref)) return bounds.get(ref)!;
+			if (visiting.has(ref)) return null;
+			visiting.add(ref);
+			const unit = this.#unitFacts(ref);
+			const callees = unit.anyMember || unit.indexMember ? null : this.#callees(ref, ref === start);
+			let deepest: number | null = 0;
+			for (const callee of callees ?? []) {
+				const below = bound(callee);
+				deepest = below === null || deepest === null ? null : Math.max(deepest, below);
+			}
+			const run =
+				callees === null || deepest === null
+					? null
+					: workOf(unit.work, ref === start ? args : undefined, deepest, (callback) =>
+							bound(this.#ref(ref.module, callback)),
+						);
+			// Constructing a class runs its constructor without a call of its own.
+			const result = run === null || unit.kind !== 'class' ? run : run + (deepest ?? 0);
+			visiting.delete(ref);
+			bounds.set(ref, result);
+			return result;
+		};
+		return bound(start);
+	}
+
+	// The units a unit can run: what it calls or constructs, methods its member names reach, its constructor and parent
+	// class; null when it hands a function on or reaches a member that runs without a call (an accessor, an iterator).
+	#callees(ref: UnitRef, called: boolean): UnitRef[] | null {
+		const unit = this.#unitFacts(ref);
+		const callees: UnitRef[] = [];
+		for (const use of unit.uses) {
+			if (use.perElement || (called && use.returned)) continue;
+			if (use.how === 'escape') {
+				const target = this.#targetUnit(ref.module, use.target, ref);
+				if (!target || this.#unitFacts(target).kind !== 'module') return null;
+				continue;
+			}
+			const target = this.#targetUnit(ref.module, use.target, ref);
+			if (!target || !this.#reachedFrom.has(target)) continue;
+			if (this.#unitFacts(target).kind === 'module') continue;
+			callees.push(target);
+		}
+		for (const name of unit.members) {
+			if (IMPLICIT_MEMBERS.has(name)) return null;
+			for (const entry of this.#membersByName.get(name) ?? []) {
+				const member = this.#ref(entry.module, entry.member.unit);
+				if (!this.#reachedFrom.has(member)) continue;
+				if (entry.member.accessor) return null;
+				callees.push(member);
+			}
+		}
+		if (unit.superClass) {
+			const parent = this.#targetUnit(ref.module, unit.superClass, ref);
+			if (parent) callees.push(parent);
+		}
+		return callees;
+	}
+}
+
+// One run's work: its sites, each call into the deepest callee, and each loop's trips times one trip's work.
+function workOf(
+	work: CallReachWork,
+	args: readonly unknown[] | undefined,
+	deepest: number,
+	callbackBound: (unit: number) => number | null,
+): number | null {
+	let total = work.sites + work.calls * deepest;
+	for (const loop of work.loops ?? []) {
+		const trips = loop.trips ? tripCount(loop.trips, args) : null;
+		if (trips === null) return null;
+		let each = workOf(loop.work, args, deepest, callbackBound);
+		if (each === null) return null;
+		if (loop.callback !== undefined) {
+			const callback = callbackBound(loop.callback);
+			if (callback === null) return null;
+			each += callback;
+		}
+		total += trips * each;
+	}
+	return total;
+}
+
+function tripValue(value: CallReachTripValue, args: readonly unknown[] | undefined): number | null {
+	if ('number' in value) return value.number;
+	const arg = args?.[('param' in value ? value.param : 'length' in value ? value.length : value.rest)];
+	if ('param' in value) return typeof arg === 'number' && Number.isFinite(arg) ? arg : null;
+	if ('length' in value) return Array.isArray(arg) || typeof arg === 'string' ? arg.length : null;
+	return args ? Math.max(0, args.length - value.rest) : null;
+}
+
+function tripCount(trips: CallReachLoopTrips, args: readonly unknown[] | undefined): number | null {
+	if ('over' in trips) return tripValue(trips.over, args);
+	const from = tripValue(trips.from, args);
+	const to = tripValue(trips.to, args);
+	const step = tripValue(trips.step, args);
+	if (from === null || to === null || step === null || !(step > 0)) return null;
+	const span = trips.down ? from - to : to - from;
+	const count = trips.inclusive ? Math.floor(span / step) + 1 : Math.ceil(span / step);
+	return Math.max(0, count);
 }
 
 function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V) {

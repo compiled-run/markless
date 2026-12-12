@@ -64,6 +64,21 @@ export type SemanticGraphInput = {
 	 * Node builds (the bundler, native builds); the browser's in-page compiler leaves it out and folds nothing.
 	 */
 	readonly deviceTargetFacts?: DeviceTargetFacts;
+	/**
+	 * Calls the build ran ahead of time, by the offset each call starts at in `source`: the module whose default
+	 * export reads the stored result. Emitted code calls that reader where the authored code made the call.
+	 */
+	readonly buildResults?: Readonly<Record<string, string>>;
+};
+
+/** A call the build ran ahead of time: emitted code calls `localName`, the default import of `specifier`, in its place. */
+export type BuildResultCall = {
+	readonly start: number;
+	readonly end: number;
+	/** The authored call, as each emitter sees its text. */
+	readonly source: string;
+	readonly localName: string;
+	readonly specifier: string;
 };
 
 /** The target-constant analysis; its nodes are the parser's ESTree nodes and its state the analysis walk's. */
@@ -2256,6 +2271,8 @@ export type SemanticGraphArtifact = {
 		readonly end: number;
 		readonly text: string;
 	}>;
+	/** Calls whose stored result emitted code reads instead; each reader is also one of `moduleImports`. */
+	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 	readonly graphBindings: ReadonlyArray<SemanticGraphBinding>;
 	readonly sharedDefinitions: ReadonlyArray<SemanticSharedDefinition>;
 	readonly sharedInstances: ReadonlyArray<SemanticSharedInstance>;

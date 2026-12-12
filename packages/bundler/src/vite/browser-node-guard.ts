@@ -3,6 +3,7 @@ import { isCSSRequest, type Plugin } from 'vite';
 import { relative } from 'pathe';
 import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
 import { testProvesGlobalPresent } from '@markless/compiler';
+import { CALL_REACH_RESOLVE } from '../hooks/call-reach.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
 import { STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
@@ -384,7 +385,7 @@ export function browserNodeGuard(): Plugin {
 			order: 'pre',
 			filter: { id: NODE_BUILTIN_SPECIFIER },
 			async handler(source, importer, options) {
-				if (!importer) return null;
+				if (!importer || options.custom?.[CALL_REACH_RESOLVE]) return null;
 				const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
 				if (!resolved) return null;
 				const reachesNode =

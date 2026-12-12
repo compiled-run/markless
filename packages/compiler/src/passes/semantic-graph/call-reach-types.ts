@@ -1,6 +1,7 @@
 /**
  * What reaching code reads of the place it runs in, beyond its arguments and ECMAScript's own built-ins:
- * `page` (the document, the window, and any other host global), `gpu`, `clock`, `random`, `network`, `worker`,
+ * `page` (the document, the window, and any other host global), `gpu`, `clock`, `timer` (work scheduled for later:
+ * `setTimeout`, `requestAnimationFrame`, ...), `random`, `network`, `worker`,
  * `locale`, `memory` (weak references and finalizers), `code` (source text run as code), `console`, and `node`
  * (globals only Node has, such as `process` and `require`).
  */
@@ -8,6 +9,7 @@ export type HostReadKind =
 	| 'page'
 	| 'gpu'
 	| 'clock'
+	| 'timer'
 	| 'random'
 	| 'network'
 	| 'worker'
@@ -47,6 +49,16 @@ export type CallReachModuleWrite = {
 	readonly name: string;
 	readonly how: 'assign' | 'property' | 'method-call';
 	readonly offset: number;
+	/** For a value a function keeps between calls: where it is declared. */
+	readonly closure?: number;
+};
+
+/** A read of one of the module's own values (not an import) by a function or class. */
+export type CallReachModuleRead = {
+	readonly name: string;
+	readonly offset: number;
+	/** For a value a function keeps between calls (declared in a function around the reader): where it is declared. */
+	readonly closure?: number;
 };
 
 /** A unit of this module, or an export of the module an import names (`*` for the whole namespace). */
@@ -59,12 +71,17 @@ export type CallReachUse = {
 	/** `call` runs it, `construct` makes an instance, `member` reads a static member of it, `escape` hands it on. */
 	readonly how: 'call' | 'construct' | 'member' | 'escape';
 	readonly member?: string;
+	/** For a function handed on: the function returns it, so this run does not call it. */
+	readonly returned?: true;
+	/** For a function handed on: a built-in runs it once per element, as a loop of the unit records. */
+	readonly perElement?: true;
 };
 
 export type CallReachUnit = {
 	readonly kind: 'module' | 'function' | 'class';
 	readonly name: string;
 	readonly offset: number;
+	readonly end: number;
 	readonly hostReads: ReadonlyArray<CallReachHostRead>;
 	/** Calls to `Math` functions whose last bits ECMAScript leaves to each engine (`sin`, `exp`, `pow`, ...), and `**`. */
 	readonly engineMath: number;
@@ -76,9 +93,12 @@ export type CallReachUnit = {
 	/** It reads or calls a property by a computed number, so a method or accessor named by a number may run. */
 	readonly indexMember?: true;
 	readonly moduleWrites: ReadonlyArray<CallReachModuleWrite>;
+	readonly moduleReads: ReadonlyArray<CallReachModuleRead>;
 	readonly unfollowable: ReadonlyArray<CallReachUnfollowable>;
 	/** For a class: the class it extends. */
 	readonly superClass?: CallReachTarget;
+	/** The work one run of it does outside the functions it calls: see `CallReachWork`. */
+	readonly work: CallReachWork;
 };
 
 /** A function stored under a property name: it can run once its owner exists (a class constructed, a unit run). */
@@ -87,6 +107,54 @@ export type CallReachMember = {
 	readonly unit: number;
 	readonly owner: { readonly class: number } | { readonly unit: number };
 	readonly accessor?: true;
+};
+
+/**
+ * Where a build-time run counts one unit of work, as source offsets: `at` is a statement position inside a function
+ * body, after its directives; a `statement` site is a loop body written without braces; an `expression` site is an
+ * arrow's expression body, or an object, array or `new` expression (with any type assertion around it).
+ */
+export type CallReachWorkSite =
+	| { readonly at: number }
+	| { readonly start: number; readonly end: number; readonly statement?: true };
+
+/**
+ * A number a loop's trip count is made of: written in the code, a number argument of the function (by position), the
+ * length of a list argument, or how many arguments a rest parameter from that position gets.
+ */
+export type CallReachTripValue =
+	| { readonly number: number }
+	| { readonly param: number }
+	| { readonly length: number }
+	| { readonly rest: number };
+
+/**
+ * How many times a loop's body runs, when the code states it: `for (let i = from; i < to; i += step)` with a counter
+ * nothing else assigns, or `for (const x of list)` over a list of known length.
+ */
+export type CallReachLoopTrips =
+	| {
+			readonly from: CallReachTripValue;
+			readonly to: CallReachTripValue;
+			readonly step: CallReachTripValue;
+			readonly inclusive: boolean;
+			readonly down: boolean;
+	  }
+	| { readonly over: CallReachTripValue };
+
+/**
+ * Work sites and calls (`f()`, `new C()`, tagged templates) one run of a function passes outside its loops, and each
+ * loop: its trip count when the code states it (null when not), the work of one trip, and, for a callback a built-in
+ * runs once per element (`list.map((x) => ...)`), the function it runs.
+ */
+export type CallReachWork = {
+	readonly sites: number;
+	readonly calls: number;
+	readonly loops?: ReadonlyArray<{
+		readonly trips: CallReachLoopTrips | null;
+		readonly work: CallReachWork;
+		readonly callback?: number;
+	}>;
 };
 
 /** How the code around an `import()` uses the module it loads. */
@@ -111,6 +179,15 @@ export type ModuleImport = {
 /** One module's call-reach facts, read from its own source: what callers link across the module graph. */
 export type ModuleCallReach = {
 	readonly units: ReadonlyArray<CallReachUnit>;
+	/**
+	 * Module values that can change after the module loads: a function or class assigns them, writes through them or
+	 * calls a method on them, or code hands an object among them on to other code.
+	 */
+	readonly changing: ReadonlyArray<string>;
+	/** Export names whose value is among `changing`. */
+	readonly changingExports: ReadonlyArray<string>;
+	/** Function bodies entered, loop iterations and objects made, in source order, outer sites before inner ones. */
+	readonly workSites: ReadonlyArray<CallReachWorkSite>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */
 	readonly imports: ReadonlyArray<ModuleImport>;
 	readonly exports: Readonly<Record<string, CallReachTarget>>;
@@ -147,9 +224,16 @@ export type CallReachResult = {
 		CallReachSite<CallReachHostRead & { readonly atImport: boolean }>
 	>;
 	readonly moduleWrites: ReadonlyArray<CallReachSite<CallReachModuleWrite>>;
+	/** Reads by reached functions of module values that can change after their module loads. */
+	readonly changingReads: ReadonlyArray<CallReachSite<CallReachModuleRead>>;
 	/** Every literal `import()` the reached code runs, with the module it loads (null when it does not resolve). */
 	readonly dynamicImports: ReadonlyArray<CallReachSite<CallReachDynamicImport>>;
 	readonly engineMath: number;
+	/**
+	 * The most units of work (see `CallReachWorkSite`) one call can count, when its reach has no loop, no recursion,
+	 * no function handed to other code and no member that runs without a call; null when it has any of them.
+	 */
+	readonly workBound: number | null;
 	/** Everything the walk could not follow: when any is present the reach is incomplete. */
 	readonly unfollowable: ReadonlyArray<
 		CallReachSite<{
@@ -169,6 +253,8 @@ export type CallReachDynamicImport = DynamicImportUse & {
 export type CallReachOptions = {
 	/** `boundary` records each `import()` the reached code runs without following into the module it loads. */
 	readonly dynamicImports?: 'follow' | 'boundary';
+	/** The call's arguments, when the build knows them: they bound the work of loops whose trip count they set. */
+	readonly args?: readonly unknown[];
 };
 
 export type CallReachGraph = {

@@ -1,6 +1,7 @@
 import { analyzeModule, testProvesGlobalDefined, type AnalyzedModule } from '../../js-ast.ts';
 import {
 	CLASSES,
+	closureKey,
 	FUNCTIONS,
 	MEMBER_HOLDERS,
 	childrenOf,
@@ -16,11 +17,16 @@ import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
 	CallReachMember,
+	CallReachModuleRead,
 	CallReachModuleWrite,
 	CallReachTarget,
 	CallReachUnfollowable,
 	CallReachUnit,
 	CallReachUse,
+	CallReachLoopTrips,
+	CallReachTripValue,
+	CallReachWork,
+	CallReachWorkSite,
 	ModuleCallReach,
 } from './call-reach-types.ts';
 import { unfollowableCall } from './call-reach-unfollowable.ts';
@@ -28,6 +34,9 @@ import { isNumberExpression } from './number-expressions.ts';
 
 const UNPARSED: ModuleCallReach = {
 	units: [],
+	changing: [],
+	changingExports: [],
+	workSites: [],
 	imports: [],
 	exports: {},
 	starExports: [],
@@ -54,6 +63,7 @@ type UnitDraft = {
 	readonly kind: CallReachUnit['kind'];
 	readonly name: string;
 	readonly offset: number;
+	readonly end: number;
 	readonly hostReads: CallReachHostRead[];
 	engineMath: number;
 	readonly uses: CallReachUse[];
@@ -61,13 +71,55 @@ type UnitDraft = {
 	anyMember: boolean;
 	indexMember: boolean;
 	readonly moduleWrites: CallReachModuleWrite[];
+	readonly moduleReads: CallReachModuleRead[];
 	readonly unfollowable: CallReachUnfollowable[];
 	superClass?: CallReachTarget;
+	readonly work: WorkDraft;
 };
+
+type WorkDraft = {
+	sites: number;
+	calls: number;
+	readonly loops: { trips: CallReachLoopTrips | null; work: WorkDraft; callback?: number }[];
+};
+
+const newWork = (): WorkDraft => ({ sites: 0, calls: 0, loops: [] });
 
 type ImportRecord = ModuleCallReach['imports'][number];
 
 const TOP_LEVEL = 0;
+const LOOPS = new Set([
+	'ForStatement',
+	'ForInStatement',
+	'ForOfStatement',
+	'WhileStatement',
+	'DoWhileStatement',
+]);
+const ALLOCATIONS = new Set(['NewExpression', 'ObjectExpression', 'ArrayExpression']);
+const CALLS = new Set(['CallExpression', 'NewExpression', 'TaggedTemplateExpression']);
+// Array methods that run their first argument at most once per element and keep no reference to it.
+const PER_ELEMENT_METHODS = new Set([
+	'map',
+	'forEach',
+	'filter',
+	'some',
+	'every',
+	'find',
+	'findIndex',
+	'findLast',
+	'findLastIndex',
+	'flatMap',
+	'reduce',
+	'reduceRight',
+]);
+// An allocation is counted around these: `[1] as const` with the count inside would assert on a call, not a literal.
+const VALUE_WRAPPERS = new Set([
+	'ParenthesizedExpression',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+	'TSTypeAssertion',
+	'TSNonNullExpression',
+]);
 // A computed read off one of these can reach any global.
 const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'global']);
 
@@ -76,6 +128,11 @@ class ModuleReader {
 	readonly #units: UnitDraft[] = [];
 	readonly #unitByNode = new Map<Ast, number>();
 	readonly #members: CallReachMember[] = [];
+	readonly #changing = new Set<string>();
+	readonly #workSites: CallReachWorkSite[] = [];
+	// Per unit, the loop bodies the walk is inside, innermost last.
+	readonly #loopStacks = new Map<number, WorkDraft[]>();
+	readonly #unitNodes: Ast[] = [];
 	readonly #imports: ImportRecord[] = [];
 	readonly #staticImportBySpecifier = new Map<string, number>();
 	readonly #dynamicImportsByUnit = new Map<number, Map<string, number>>();
@@ -93,8 +150,12 @@ class ModuleReader {
 		const flags = this.#module.moduleFlags;
 		if (flags.usesExports || flags.usesModule)
 			this.#units[TOP_LEVEL]!.unfollowable.push({ reason: 'commonjs-exports', offset: 0 });
+		const changingExports = this.#changingExports();
 		return {
 			units: this.#units.map(finishUnit),
+			changing: [...this.#changing].sort(),
+			changingExports,
+			workSites: this.#workSites,
 			imports: this.#imports,
 			exports,
 			starExports,
@@ -173,6 +234,7 @@ class ModuleReader {
 			kind,
 			name,
 			offset: node.start,
+			end: node.end,
 			hostReads: [],
 			engineMath: 0,
 			uses: [],
@@ -180,9 +242,12 @@ class ModuleReader {
 			anyMember: false,
 			indexMember: false,
 			moduleWrites: [],
+			moduleReads: [],
 			unfollowable: [],
+			work: newWork(),
 		});
 		this.#unitByNode.set(node, index - 1);
+		this.#unitNodes[index - 1] = node;
 		return index - 1;
 	}
 
@@ -246,10 +311,141 @@ class ModuleReader {
 		let inner = unit;
 		if (FUNCTIONS.has(node.type)) inner = this.#enterFunction(node, parent, unit);
 		if (CLASSES.has(node.type)) this.#enterClass(node, parent, unit);
+		const loop = LOOPS.has(node.type) ? this.#enterLoop(node, inner) : null;
+		this.#readWork(node, parent, inner);
 		this.#read(node, parent, inner, guards);
-		if (this.#visitBranches(node, inner, guards)) return;
-		for (const child of childrenOf(node))
-			this.#visit(child, this.#unitOfChild(node, child, inner), guards);
+		if (!this.#visitBranches(node, inner, guards))
+			for (const child of childrenOf(node))
+				this.#visit(child, this.#unitOfChild(node, child, inner), guards);
+		if (loop) this.#loopStacks.get(inner)!.pop();
+	}
+
+	#workOf(unit: number): WorkDraft {
+		return this.#loopStacks.get(unit)?.at(-1) ?? this.#units[unit]!.work;
+	}
+
+	#enterLoop(node: Ast, unit: number): WorkDraft {
+		const loop = { trips: this.#tripsOf(node, unit), work: newWork() };
+		this.#workOf(unit).loops.push(loop);
+		let stack = this.#loopStacks.get(unit);
+		if (!stack) this.#loopStacks.set(unit, (stack = []));
+		stack.push(loop.work);
+		return loop.work;
+	}
+
+	// `for (let i = from; i < to; i += step)` whose counter nothing else assigns, or `for (const x of list)`.
+	#tripsOf(node: Ast, unit: number): CallReachLoopTrips | null {
+		if (node.type === 'ForOfStatement') {
+			const over = this.#tripValue(node.right as Ast, unit, true);
+			return over ? { over } : null;
+		}
+		if (node.type !== 'ForStatement') return null;
+		const init = node.init as Ast | null;
+		const declarators = init?.type === 'VariableDeclaration' ? (init.declarations as Ast[]) : [];
+		const declarator = declarators.length === 1 ? declarators[0]! : null;
+		const id = declarator?.id as Ast | undefined;
+		if (!declarator?.init || id?.type !== 'Identifier') return null;
+		const test = node.test ? unwrap(node.test as Ast) : null;
+		if (test?.type !== 'BinaryExpression') return null;
+		const left = unwrap(test.left as Ast);
+		const counter = left.type === 'Identifier' ? this.#module.referenceOf(left as never)?.binding : null;
+		if (!counter || (counter.declarations[0] as unknown as Ast) !== id) return null;
+		const operator = String(test.operator);
+		if (!['<', '<=', '>', '>='].includes(operator)) return null;
+		const step = this.#stepOf(node.update as Ast | null, counter, unit);
+		const update = node.update as Ast | null;
+		const writesElsewhere = counter.references.some(
+			(reference) =>
+				reference.isWrite &&
+				!(update && (reference.node as unknown as Ast).start >= update.start && (reference.node as unknown as Ast).end <= update.end) &&
+				(reference.node as unknown as Ast) !== id,
+		);
+		const from = this.#tripValue(declarator.init as Ast, unit, false);
+		const to = this.#tripValue(test.right as Ast, unit, false);
+		if (!step || writesElsewhere || !from || !to) return null;
+		const down = operator === '>' || operator === '>=';
+		if (down !== step.down) return null;
+		return { from, to, step: step.by, inclusive: operator.endsWith('='), down };
+	}
+
+	#stepOf(
+		update: Ast | null,
+		counter: Binding,
+		unit: number,
+	): { by: CallReachTripValue; down: boolean } | null {
+		const node = update ? unwrap(update) : null;
+		if (node?.type !== 'UpdateExpression' && node?.type !== 'AssignmentExpression') return null;
+		const target = unwrap((node.type === 'UpdateExpression' ? node.argument : node.left) as Ast);
+		if (target?.type !== 'Identifier' || this.#module.referenceOf(target as never)?.binding !== counter) return null;
+		if (node.type === 'UpdateExpression') return { by: { number: 1 }, down: node.operator === '--' };
+		if (node.type !== 'AssignmentExpression' || (node.operator !== '+=' && node.operator !== '-=')) return null;
+		const by = this.#tripValue(node.right as Ast, unit, false);
+		return by ? { by, down: node.operator === '-=' } : null;
+	}
+
+	// A number or list length the code states: a literal, a literal table, or one of the function's own arguments.
+	#tripValue(expression: Ast, unit: number, list: boolean): CallReachTripValue | null {
+		const node = unwrap(expression);
+		if (!list && node.type === 'Literal' && typeof node.value === 'number') return { number: node.value };
+		if (!list && node.type === 'UnaryExpression' && node.operator === '-') {
+			const value = unwrap(node.argument as Ast);
+			if (value.type === 'Literal' && typeof value.value === 'number') return { number: -value.value };
+		}
+		if (list && node.type === 'ArrayExpression') {
+			const elements = node.elements as (Ast | null)[];
+			return elements.every((element) => element && element.type !== 'SpreadElement')
+				? { number: elements.length }
+				: null;
+		}
+		if (!list && node.type === 'MemberExpression' && !node.computed && keyName(node.property as Ast) === 'length') {
+			const own = this.#ownParameter(unwrap(node.object as Ast), unit, true);
+			return own && !own.rest ? { length: own.index } : null;
+		}
+		if (node.type !== 'Identifier') return null;
+		const binding = this.#module.referenceOf(node as never)?.binding;
+		if (list && binding && this.#holdsLiteralTable(binding)) {
+			const declarator = parentOf(this.#module, binding.declarations[0] as unknown as Ast)!;
+			return { number: ((unwrap(declarator.init as Ast).elements as unknown[]) ?? []).length };
+		}
+		const own = this.#ownParameter(node, unit, list);
+		if (!own) return null;
+		if (own.rest) return list ? { rest: own.index } : null;
+		return list ? { length: own.index } : { param: own.index };
+	}
+
+	// Every use only reads it: its length, an element, or a per-element method that keeps nothing of it.
+	#readOnlyList(binding: Binding): boolean {
+		return binding.references.every((reference) => {
+			if (reference.isWrite) return false;
+			const node = reference.node as unknown as Ast;
+			const parent = parentOf(this.#module, node);
+			if (parent?.type === 'ForOfStatement' && parent.right === node) return true;
+			if (parent?.type !== 'MemberExpression' || parent.object !== node) return false;
+			const outer = parentOf(this.#module, parent);
+			const name = parent.computed ? null : keyName(parent.property as Ast);
+			if (outer?.type === 'CallExpression' && outer.callee === parent) return PER_ELEMENT_METHODS.has(name ?? '');
+			if (outer?.type === 'AssignmentExpression' && outer.left === parent) return false;
+			if (outer?.type === 'UpdateExpression' || (outer?.type === 'UnaryExpression' && outer.operator === 'delete'))
+				return false;
+			return true;
+		});
+	}
+
+	// A parameter of the unit's own function that no code assigns: its position, and whether it gathers the rest.
+	#ownParameter(node: Ast, unit: number, list: boolean): { index: number; rest: boolean } | null {
+		if (node.type !== 'Identifier' || unit === TOP_LEVEL) return null;
+		const binding = this.#module.referenceOf(node as never)?.binding;
+		const fn = this.#unitNodes[unit];
+		if (!binding || !fn || !FUNCTIONS.has(fn.type)) return null;
+		if (list ? !this.#readOnlyList(binding) : binding.references.some((reference) => reference.isWrite))
+			return null;
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		const params = (fn.params as Ast[]) ?? [];
+		for (const [index, param] of params.entries()) {
+			if (param === declaration) return { index, rest: false };
+			if (param.type === 'RestElement' && param.argument === declaration) return { index, rest: true };
+		}
+		return null;
 	}
 
 	// Instance field initialisers run as part of constructing their class.
@@ -314,8 +510,31 @@ class ModuleReader {
 		const declared =
 			node.type === 'FunctionDeclaration' ||
 			(parent?.type === 'VariableDeclarator' && parent.init === node);
-		if (!declared) this.#units[outer]!.uses.push({ target: { unit }, how: 'escape' });
+		if (declared) return unit;
+		const perElement = this.#perElementTrips(node, parent, outer);
+		if (perElement) {
+			this.#workOf(outer).loops.push({ trips: { over: perElement }, work: newWork(), callback: unit });
+			this.#units[outer]!.uses.push({ target: { unit }, how: 'escape', perElement: true });
+			return unit;
+		}
+		const returned =
+			parent?.type === 'ReturnStatement' ||
+			(parent?.type === 'ArrowFunctionExpression' && parent.body === node);
+		this.#units[outer]!.uses.push(
+			returned ? { target: { unit }, how: 'escape', returned: true } : { target: { unit }, how: 'escape' },
+		);
 		return unit;
+	}
+
+	// `list.map((x) => ...)` over a list argument: the built-in runs the callback once per element of a real array.
+	#perElementTrips(node: Ast, parent: Ast | null, outer: number): CallReachTripValue | null {
+		if (parent?.type !== 'CallExpression' || (parent.arguments as Ast[])[0] !== node) return null;
+		const callee = unwrap(parent.callee as Ast);
+		if (callee.type !== 'MemberExpression' || callee.computed) return null;
+		if (!PER_ELEMENT_METHODS.has(keyName(callee.property as Ast) ?? '')) return null;
+		const own = this.#ownParameter(unwrap(callee.object as Ast), outer, true);
+		if (!own) return null;
+		return own.rest ? { rest: own.index } : { length: own.index };
 	}
 
 	// A method, accessor or property function, reached by its name; one under a computed name is assumed to run.
@@ -377,6 +596,41 @@ class ModuleReader {
 				reason: 'reflection',
 				offset: superClass.start,
 			});
+	}
+
+	#readWork(node: Ast, parent: Ast | null, unit: number) {
+		const work = this.#workOf(unit);
+		const count = this.#workSites.length;
+		this.#readWorkSite(node, parent);
+		work.sites += this.#workSites.length - count;
+		if (CALLS.has(node.type)) work.calls++;
+	}
+
+	#readWorkSite(node: Ast, parent: Ast | null) {
+		if (FUNCTIONS.has(node.type)) {
+			const body = node.body as Ast | null;
+			if (!body) return;
+			if (body.type !== 'BlockStatement') {
+				this.#workSites.push({ start: body.start, end: body.end });
+				return;
+			}
+			const directives = (body.body as Ast[]).filter((statement) => statement.directive);
+			this.#workSites.push({ at: directives.at(-1)?.end ?? body.start + 1 });
+		} else if (LOOPS.has(node.type)) {
+			const body = node.body as Ast;
+			if (body.type === 'BlockStatement') this.#workSites.push({ at: body.start + 1 });
+			else this.#workSites.push({ start: body.start, end: body.end, statement: true });
+		} else if (ALLOCATIONS.has(node.type)) {
+			let outer = node;
+			let around = parent;
+			while (around && VALUE_WRAPPERS.has(around.type) && around.expression === outer) {
+				outer = around;
+				around = parentOf(this.#module, around);
+			}
+			// `new new X()` would construct the counter's call instead.
+			if (around?.type === 'NewExpression' && around.callee === outer) return;
+			this.#workSites.push({ start: outer.start, end: outer.end });
+		}
 	}
 
 	#read(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
@@ -464,8 +718,11 @@ class ModuleReader {
 		const called = parent?.type === 'CallExpression' && parent.callee === node;
 		if (!called || unit === TOP_LEVEL) return;
 		const root = this.#rootBinding(object);
-		if (root && this.#isModuleValue(root))
+		if (root) this.#closureWrite(root, unit, 'method-call', node.start);
+		if (root && this.#isModuleValue(root)) {
 			facts.moduleWrites.push({ name: root.name, how: 'method-call', offset: node.start });
+			this.#changes(root);
+		}
 	}
 
 	#readMemberName(node: Ast, facts: UnitDraft) {
@@ -484,12 +741,16 @@ class ModuleReader {
 		const node = unwrap(target);
 		if (node.type !== 'MemberExpression' || unit === TOP_LEVEL) return;
 		const root = this.#rootBinding(node);
-		if (root && this.#isModuleValue(root))
+		if (root) this.#closureWrite(root, unit, 'property', node.start);
+		if (root && !this.#isModuleValue(root)) this.#changes(root);
+		if (root && this.#isModuleValue(root)) {
 			this.#units[unit]!.moduleWrites.push({
 				name: root.name,
 				how: 'property',
 				offset: node.start,
 			});
+			this.#changes(root);
+		}
 	}
 
 	#readName(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
@@ -497,17 +758,157 @@ class ModuleReader {
 		if (!reference || reference.inTypePosition) return;
 		if (reference.binding === null) return this.#readGlobal(node, parent, unit, guards);
 		if (reference.isWrite) {
-			if (unit !== TOP_LEVEL && reference.binding.scope.kind === 'module')
+			if (unit !== TOP_LEVEL && reference.binding.scope.kind === 'module') {
 				this.#units[unit]!.moduleWrites.push({
 					name: reference.binding.name,
 					how: 'assign',
 					offset: node.start,
 				});
+				this.#changes(reference.binding);
+			}
+			this.#closureWrite(reference.binding, unit, 'assign', node.start);
 			return;
 		}
+		this.#readModuleValue(node, parent, unit, reference.binding);
 		const target = this.#targetOf(reference.binding);
 		if (!target || ('unit' in target && target.unit === unit)) return;
 		this.#readUse(node, parent, unit, target);
+	}
+
+	// A read of one of this module's own values: what a call that reads it sees depends on when it runs, if anything
+	// changes the value after the module loads. Handing an object on (an argument, an alias, a return) lets other code
+	// change it.
+	#readModuleValue(node: Ast, parent: Ast | null, unit: number, binding: Binding) {
+		const closure = this.#closureDeclaration(binding, unit);
+		if (closure !== null) {
+			this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start, closure });
+			if (!this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding))
+				this.#changing.add(closureKey(binding.name, closure));
+			return;
+		}
+		if (binding.import || binding.scope.kind !== 'module') return;
+		const value = this.#isModuleValue(binding);
+		const staticMember = parent?.type === 'MemberExpression' && parent.object === node;
+		if (!value && !staticMember) return;
+		if (unit !== TOP_LEVEL) this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start });
+		if (value && !this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding)) this.#changes(binding);
+	}
+
+	// `table.rows[i].x < 3`: a member chain off the value, consumed where no object can be kept or changed.
+	#readAsPlainValue(node: Ast, binding: Binding): boolean {
+		const parentOfNode = parentOf(this.#module, node);
+		// Iterating or spreading a table of literals hands out only primitives.
+		if (
+			this.#holdsLiteralTable(binding) &&
+			((parentOfNode?.type === 'ForOfStatement' && parentOfNode.right === node) ||
+				(parentOfNode?.type === 'SpreadElement' &&
+					parentOf(this.#module, parentOfNode)?.type === 'ArrayExpression'))
+		)
+			return true;
+		let current = node;
+		let parent = parentOf(this.#module, current);
+		while (parent?.type === 'MemberExpression' && parent.object === current) {
+			current = parent;
+			parent = parentOf(this.#module, current);
+		}
+		if (!parent) return false;
+		if (parent.type === 'CallExpression' && parent.callee === current) return current === node;
+		switch (parent.type) {
+			case 'BinaryExpression':
+			case 'TemplateLiteral':
+				return true;
+			case 'UnaryExpression':
+				return parent.operator !== 'delete';
+			case 'MemberExpression':
+				return parent.property === current && Boolean(parent.computed);
+			case 'ConditionalExpression':
+			case 'IfStatement':
+			case 'WhileStatement':
+			case 'DoWhileStatement':
+			case 'ForStatement':
+				return parent.test === current;
+			case 'SwitchStatement':
+				return parent.discriminant === current;
+			default:
+				return false;
+		}
+	}
+
+	// A `const` whose value is a literal can never change, wherever it is handed.
+	#holdsPrimitive(binding: Binding): boolean {
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		const declarator = declaration ? parentOf(this.#module, declaration) : null;
+		const statement = declarator ? parentOf(this.#module, declarator) : null;
+		if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const') return false;
+		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
+		if (!init) return false;
+		if (init.type === 'Literal' || isNumberExpression(this.#module, init)) return true;
+		if (init.type === 'TemplateLiteral') return (init.expressions as unknown[]).length === 0;
+		return init.type === 'UnaryExpression' && unwrap(init.argument as Ast).type === 'Literal';
+	}
+
+	// A `const` array whose every element is a literal.
+	#holdsLiteralTable(binding: Binding): boolean {
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		const declarator = declaration ? parentOf(this.#module, declaration) : null;
+		const statement = declarator ? parentOf(this.#module, declarator) : null;
+		if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const') return false;
+		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
+		if (init?.type !== 'ArrayExpression') return false;
+		return (init.elements as (Ast | null)[]).every((element) => {
+			const value = element ? unwrap(element) : null;
+			return (
+				value !== null &&
+				(value.type === 'Literal' ||
+					(value.type === 'UnaryExpression' && unwrap(value.argument as Ast).type === 'Literal'))
+			);
+		});
+	}
+
+	// A value a function keeps between its calls: declared in a function around it (`const next = (() => { let n = 0;
+	// return () => ++n; })()`), not a function or class. Where it is declared, or null.
+	#closureDeclaration(binding: Binding, unit: number): number | null {
+		if (unit === TOP_LEVEL || binding.import || binding.scope.kind === 'module') return null;
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		if (!declaration) return null;
+		const own = this.#units[unit]!;
+		if (declaration.start >= own.offset && declaration.start < own.end) return null;
+		const parent = parentOf(this.#module, declaration);
+		if (parent && (FUNCTIONS.has(parent.type) || CLASSES.has(parent.type)) && parent.id === declaration)
+			return null;
+		if (parent?.type === 'VariableDeclarator' && parent.init) {
+			const init = unwrap(parent.init as Ast);
+			if (FUNCTIONS.has(init.type) || CLASSES.has(init.type)) return null;
+		}
+		return declaration.start;
+	}
+
+	#closureWrite(binding: Binding, unit: number, how: CallReachModuleWrite['how'], offset: number) {
+		const closure = this.#closureDeclaration(binding, unit);
+		if (closure === null) return;
+		this.#units[unit]!.moduleWrites.push({ name: binding.name, how, offset, closure });
+		this.#changing.add(closureKey(binding.name, closure));
+	}
+
+	#changes(binding: Binding) {
+		if (!binding.import && binding.scope.kind === 'module') this.#changing.add(binding.name);
+	}
+
+	// Importers can change an exported object too, so only an exported literal `const` is known not to change.
+	#changingExports(): string[] {
+		const names: string[] = [];
+		for (const record of this.#module.exports) {
+			if (record.typeOnly || !record.name || !record.local) continue;
+			const binding = record.local;
+			const changes =
+				this.#changing.has(binding.name) ||
+				(this.#isModuleValue(binding) && !this.#holdsPrimitive(binding));
+			if (changes) {
+				this.#changes(binding);
+				names.push(record.name);
+			}
+		}
+		return names.sort();
 	}
 
 	#readGlobal(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
@@ -566,6 +967,7 @@ function finishUnit(unit: UnitDraft): CallReachUnit {
 		kind: unit.kind,
 		name: unit.name,
 		offset: unit.offset,
+		end: unit.end,
 		hostReads: unit.hostReads,
 		engineMath: unit.engineMath,
 		uses: unit.uses,
@@ -573,8 +975,26 @@ function finishUnit(unit: UnitDraft): CallReachUnit {
 		...(unit.anyMember ? { anyMember: true as const } : {}),
 		...(unit.indexMember && !unit.anyMember ? { indexMember: true as const } : {}),
 		moduleWrites: unit.moduleWrites,
+		moduleReads: unit.moduleReads,
 		unfollowable: unit.unfollowable,
 		...(unit.superClass ? { superClass: unit.superClass } : {}),
+		work: finishWork(unit.work),
+	};
+}
+
+function finishWork(work: WorkDraft): CallReachWork {
+	return {
+		sites: work.sites,
+		calls: work.calls,
+		...(work.loops.length > 0
+			? {
+					loops: work.loops.map((loop) => ({
+						trips: loop.trips,
+						work: finishWork(loop.work),
+						...(loop.callback === undefined ? {} : { callback: loop.callback }),
+					})),
+				}
+			: {}),
 	};
 }
 

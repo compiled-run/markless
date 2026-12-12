@@ -62,7 +62,7 @@ export type LinkResolveContext = {
 	resolve(
 		source: string,
 		importer?: string,
-		options?: { readonly skipSelf?: boolean },
+		options?: { readonly skipSelf?: boolean; readonly custom?: Readonly<Record<string, unknown>> },
 	): Promise<ResolvedImport>;
 };
 

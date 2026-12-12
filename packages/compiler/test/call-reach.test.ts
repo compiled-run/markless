@@ -235,6 +235,43 @@ export function first() { const row = new Row(); let k = 0; k += 1; return row[k
 	expect(reads(reach(files, '/app/sum.ts', 'first'))).toEqual(['page navigator.language']);
 });
 
+test('a module records the values that can change after it loads', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/state.ts',
+		source: `let flag = false;
+const LIMIT = 3;
+const queue: number[] = [];
+const box = { size: 2 };
+const handed = { n: 1 };
+export const config = { scale: 1 };
+export class Count { static n = 0; static add() { Count.n++; } }
+export function set() { flag = true; }
+export function add(n: number) { queue.push(n); }
+export function big() { return box.size > LIMIT; }
+export function share() { return handed; }
+`,
+	});
+	expect(facts.changing).toEqual(['Count', 'config', 'flag', 'handed', 'queue']);
+	expect(facts.changingExports).toEqual(['Count', 'config']);
+});
+
+test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {
+	const source = `function f() { 'use strict'; for (const x of [1]) g(x); }\nconst g = (x: number) => ({ x }) as const;\nwhile (g(1)) { new new Map()(); }\n`;
+	const sites = analyzeModuleCallReach({ filename: '/app/sites.ts', source }).workSites.map((site) =>
+		'at' in site
+			? `at ${JSON.stringify(source.slice(site.at - 1, site.at + 1))}`
+			: `${site.statement ? 'statement' : 'expression'} ${source.slice(site.start, site.end)}`,
+	);
+	expect(sites).toEqual([
+		'at "; "',
+		'statement g(x);',
+		'expression [1]',
+		'expression ({ x }) as const',
+		'expression ({ x }) as const',
+		'at "{ "',
+		'expression new new Map()()',
+	]);
+});
 const panels = {
 	'/app/open.ts': `
 export async function openPanel() {

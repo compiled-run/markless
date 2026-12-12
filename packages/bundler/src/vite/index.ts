@@ -86,7 +86,7 @@ import {
 } from './environment.ts';
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
-import { buildTimeSetup } from '../build-time-setup/plugin.ts';
+import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
@@ -129,6 +129,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
 	joinedKeysRebuild?: boolean;
+	buildResults?: BuildResultsFor;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
@@ -232,6 +233,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const packOwnership = packingPlugins?.[0]?.api;
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
+	const setupAtBuildTime = buildTimeSetup();
 	const prepareClientBuild = async () => {
 		if (!(prerender || stagePrerenderWake) || !prerenderEntry) return;
 		const source = resolve(resolvedRoot, prerenderEntry);
@@ -298,6 +300,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		config(config, env) {
 			command = env.command;
 			const devEnabled = env.command === 'serve';
+			// The dev server runs every call as written: an edit is served at once, never a result from before it.
+			rolldownOptions.buildResults = devEnabled ? undefined : setupAtBuildTime.api.buildResultsFor;
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;
@@ -562,9 +566,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 					!STRING_EXPORT_QUERY.test(id)
 				) {
 					const path = parsePath(id).pathname;
-					if (acceptedTsrxSources.get(path)?.source !== code) {
-						acceptedTsrxSources.set(path, { source: code });
-					}
+					const accepted = acceptedTsrxSources.get(path);
+					if (!accepted?.sources.includes(code))
+						acceptedTsrxSources.set(path, {
+							sources: [...(accepted?.sources ?? []), code],
+							timestamp: accepted?.timestamp,
+						});
 				}
 				try {
 					const context =
@@ -603,7 +610,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		partsPlugin((id) => basePlugin.api.symbolKind(id)),
 		browserNodeGuard(),
 		constantSlicesPlugin(),
-		buildTimeSetup(),
+		setupAtBuildTime,
 		{
 			name: 'markless:shared-render-data-reach',
 			// Ahead of Vite's own resolver, which would otherwise keep the route root in the id.
@@ -870,9 +877,9 @@ function configEnvironmentKind(
 	return null;
 }
 
-// The latest source each .tsrx file was transformed from or hot-updated to; Vite gives every
-// environment pass of one edit the same timestamp, so only a later edit counts as a repeat.
-type AcceptedTsrxSource = { readonly source: string; readonly timestamp?: number };
+// Every source of a .tsrx file a page may hold: the one the watcher last reported, then each a request compiled since.
+// Vite gives every environment pass of one edit the same timestamp, so only a later edit counts as a repeat.
+type AcceptedTsrxSource = { readonly sources: readonly string[]; readonly timestamp?: number };
 
 async function repeatsAcceptedTsrxSource(
 	ctx: {
@@ -899,11 +906,12 @@ async function repeatsAcceptedTsrxSource(
 	// An added file changes every glob listing, whatever an earlier change event already read.
 	if (
 		ctx.type !== 'create' &&
-		accepted?.source === source &&
+		accepted?.sources.length === 1 &&
+		accepted.sources[0] === source &&
 		accepted.timestamp !== ctx.timestamp
 	)
 		return true;
-	acceptedSources.set(ctx.file, { source, timestamp: ctx.timestamp });
+	acceptedSources.set(ctx.file, { sources: [source], timestamp: ctx.timestamp });
 	return false;
 }
 

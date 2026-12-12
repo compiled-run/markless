@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { relative, resolve } from 'pathe';
+import { resolve } from 'pathe';
 import { expect, test } from 'vitest';
 import { DEFAULT_FENCE_CACHE_DIR } from '../../../../website/tooling/fence-pool.ts';
 import { withDemoBuildLock } from '../helpers/demo-build-lock.ts';
+import { buildDigests, differingFiles } from './build-digests.ts';
 
 // Lives in the perf-guards lane, which runs alone: one website build peaks near 11 GB.
 const exec = promisify(execFile);
@@ -33,10 +33,7 @@ test('the website build writes the same bytes twice from one tree', async () => 
 		first: await buildWebsite({ coldFences: true }),
 		second: await buildWebsite({ coldFences: false }),
 	}));
-	const differing = [...new Set([...first.keys(), ...second.keys()])].filter(
-		(file) => first.get(file) !== second.get(file),
-	);
-	expect(differing).toEqual([]);
+	expect(differingFiles(first, second)).toEqual([]);
 	expect(first.size).toBeGreaterThan(0);
 }, 900_000);
 
@@ -48,30 +45,5 @@ async function buildWebsite(options: { coldFences: boolean }): Promise<Map<strin
 		env: { ...process.env, MARKLESS_CONSUMER_BUILD: '1' },
 		maxBuffer: 256 * 1024 * 1024,
 	});
-	const digests = new Map<string, string>();
-	for (const file of (await readdir(websiteOutput, { recursive: true, withFileTypes: true }))
-		.filter((entry) => entry.isFile())
-		.map((entry) => relative(websiteOutput, resolve(entry.parentPath, entry.name)))
-		// Nitro stamps the build time into its descriptor.
-		.filter((file) => file !== 'nitro.json')
-		.sort()) {
-		const bytes = await readFile(resolve(websiteOutput, file));
-		digests.set(
-			file,
-			createHash('sha256')
-				.update(
-					file === 'server/index.mjs' ? withoutNitroAssetTable(bytes.toString()) : bytes,
-				)
-				.digest('hex'),
-		);
-	}
-	return digests;
-}
-
-// Nitro lists the public files it serves with their mtimes, in filesystem order; the files themselves are compared above.
-function withoutNitroAssetTable(code: string): string {
-	return code.replace(
-		/\/\/#region #nitro\/virtual\/public-assets-data\n[\s\S]*?\/\/#endregion\n/,
-		'',
-	);
+	return buildDigests(websiteOutput);
 }
