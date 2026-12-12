@@ -4,6 +4,9 @@ import { RESUME_MODULE_ATTRIBUTE } from './container-region.ts';
 
 /** Answers a page with the URLs of the modules its production build would preload, first-event path first. */
 export const MARKLESS_DEV_PRELOAD_PATH = '/__markless/preload';
+/** The status the plan endpoint answers with while it is still working the plan out. */
+export const PLAN_PENDING = 202;
+const PLAN_POLL_MS = 250;
 
 // A first input stops new preloads, so its imports wait at most on the ones already in flight.
 const PRELOADS_IN_FLIGHT = 6;
@@ -12,31 +15,19 @@ const QUIET_AFTER_INPUT_MS = 1000;
 const FIRST_INPUTS = ['pointerdown', 'keydown', 'touchstart'] as const;
 
 /**
- * `held-unplanned`: a first input came before the plan was asked for, which it is once the input's imports are done.
- * `held-planning`: a first input came while the plan was on its way; its answer waits for the input's imports.
+ * `planning`: the page asks for its plan every PLAN_POLL_MS until the server has worked it out.
+ * `held-unplanned`: a first input came before the plan arrived; the page stops asking until the input's imports are done.
  * `held`: a first input came while preloading, which goes on once they are done.
  */
-export type WarmupPhase =
-	| 'waiting'
-	| 'planning'
-	| 'preloading'
-	| 'held-unplanned'
-	| 'held-planning'
-	| 'held';
+export type WarmupPhase = 'waiting' | 'planning' | 'preloading' | 'held-unplanned' | 'held';
 export type WarmupEvent = 'idle' | 'planned' | 'input' | 'quiet' | 'edited';
 
 // The page goes idle once; only a page still waiting acts on it.
 const NEXT_PHASE: Record<WarmupPhase, Partial<Record<WarmupEvent, WarmupPhase>>> = {
 	waiting: { idle: 'planning', input: 'held-unplanned', edited: 'waiting' },
-	planning: { idle: 'planning', planned: 'preloading', input: 'held-planning', edited: 'planning' },
+	planning: { idle: 'planning', planned: 'preloading', input: 'held-unplanned', edited: 'planning' },
 	preloading: { idle: 'preloading', input: 'held', edited: 'planning' },
 	'held-unplanned': { idle: 'held-unplanned', quiet: 'planning', edited: 'held-unplanned' },
-	'held-planning': {
-		idle: 'held-planning',
-		planned: 'held',
-		quiet: 'planning',
-		edited: 'held-unplanned',
-	},
 	held: { idle: 'held', quiet: 'preloading', edited: 'held-unplanned' },
 };
 
@@ -46,11 +37,10 @@ export function nextWarmupPhase(phase: WarmupPhase, event: WarmupEvent): WarmupP
 	return next;
 }
 
-// A plan request is never cancelled, since a page that drops a request shows a failed one; an answer
-// that is no longer awaited is left unread.
+// Each round of asking has its own token, so an answer from an earlier round is left unread.
 type Warmup =
-	| { readonly phase: Exclude<WarmupPhase, 'planning' | 'held-planning'> }
-	| { readonly phase: 'planning' | 'held-planning'; readonly plan: object };
+	| { readonly phase: Exclude<WarmupPhase, 'planning'> }
+	| { readonly phase: 'planning'; readonly round: object };
 
 let warmup: Warmup = { phase: 'waiting' };
 const waiting: string[] = [];
@@ -71,29 +61,44 @@ export function rewarmPage(): void {
 
 function move(event: WarmupEvent): void {
 	const phase = nextWarmupPhase(warmup.phase, event);
-	if (phase === 'planning' || phase === 'held-planning') {
-		const awaited = 'plan' in warmup && event !== 'edited' ? warmup.plan : undefined;
-		warmup = { phase, plan: awaited ?? {} };
-		if (!awaited) void askForPlan(warmup.plan);
+	if (phase === 'planning') {
+		if (warmup.phase === 'planning' && event !== 'edited') return;
+		const round = {};
+		warmup = { phase, round };
+		void askUntilPlanned(round);
 		return;
 	}
 	warmup = { phase };
 	if (warmup.phase === 'preloading') pump();
 }
 
-async function askForPlan(plan: object): Promise<void> {
-	const urls = await preloadPlan();
-	if (!('plan' in warmup) || warmup.plan !== plan) return;
+const asking = (round: object) => warmup.phase === 'planning' && warmup.round === round;
+
+// Short requests rather than one held open: a first input then finds every connection free, and no request is cancelled.
+async function askUntilPlanned(round: object): Promise<void> {
+	while (asking(round)) {
+		const urls = await askForPlan();
+		if (!asking(round)) return;
+		if (urls) {
+			enqueue(urls);
+			move('planned');
+			return;
+		}
+		await new Promise((resume) => setTimeout(resume, PLAN_POLL_MS));
+	}
+}
+
+function enqueue(urls: readonly string[]): void {
 	for (const url of urls) {
 		const href = new URL(url, location.href).href;
 		if (asked.has(href)) continue;
 		asked.add(href);
 		waiting.push(href);
 	}
-	move('planned');
 }
 
-async function preloadPlan(): Promise<string[]> {
+// The plan's URLs once the server has worked it out, undefined while it still is.
+async function askForPlan(): Promise<string[] | undefined> {
 	const entry = document
 		.querySelector(`script[${RESUME_MODULE_ATTRIBUTE}]`)
 		?.getAttribute(RESUME_MODULE_ATTRIBUTE);
@@ -105,6 +110,7 @@ async function preloadPlan(): Promise<string[]> {
 	}).toString();
 	try {
 		const response = await fetch(endpoint);
+		if (response.status === PLAN_PENDING) return undefined;
 		return response.ok ? ((await response.json()) as string[]) : [];
 	} catch {
 		return [];

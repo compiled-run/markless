@@ -58,6 +58,7 @@ afterAll(async () => {
 });
 
 const isPlan = (url: string) => new URL(url).pathname === MARKLESS_DEV_PRELOAD_PATH;
+const isPlanAnswer = (response: Response) => isPlan(response.url()) && response.status() === 200;
 
 // The source file a symbol module was compiled from, when the URL is one.
 function symbolFile(url: string): string | undefined {
@@ -79,7 +80,7 @@ async function newPage(): Promise<{ page: Page; errors: string[] }> {
 
 // Resolves with the plan once the page has asked for it and every module it names has arrived.
 async function warmedUp(page: Page, origin: string, path = '/'): Promise<string[]> {
-	const planned = page.waitForResponse((response) => isPlan(response.url()));
+	const planned = page.waitForResponse(isPlanAnswer);
 	await page.goto(`${origin}${path}`);
 	return allArrived(page, await planned);
 }
@@ -121,10 +122,22 @@ test('once the idle page has loaded what it asked for, a press asks the server f
 
 test('a module the press handler imports is preloaded at idle but runs only when the press does', async () => {
 	const { page, errors } = await newPage();
+	// What reached the page before the module ran, so a failure says what woke it.
+	await page.addInitScript(() => {
+		const seen: string[] = [];
+		(window as unknown as { seen: string[] }).seen = seen;
+		for (const type of ['pointerover', 'mouseover', 'focusin', 'pointerdown', 'keydown', 'click'])
+			addEventListener(type, (event) => seen.push(`${type}${event.isTrusted ? '' : ' (untrusted)'} on ${(event.target as Element).tagName}`), true);
+		new MutationObserver(() => {
+			if (document.documentElement.hasAttribute('data-greeting-module-ran'))
+				seen.push(`ran after ${performance.getEntriesByType('resource').slice(-3).map((entry) => entry.name.slice(-90)).join(' | ')}`);
+		}).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-greeting-module-ran'] });
+	});
 	await warmedUp(page, idlePreload.origin);
 	const ran = () =>
 		page.evaluate(() => document.documentElement.hasAttribute('data-greeting-module-ran'));
-	expect(await ran()).toBe(false);
+	const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen.join('\n'));
+	expect(await ran(), await seen()).toBe(false);
 	const asked = recordRequests(page);
 	await page.click('[data-press]');
 	await page.waitForFunction(
@@ -147,15 +160,16 @@ test('handlers a page loads through its symbol resolver are preloaded too', asyn
 	await page.close();
 });
 
-test('a press before the plan arrives does not wait for it, and the plan, never dropped, is preloaded after the press', async () => {
+test('a press before the plan arrives does not wait for it, and the page asks for the plan again once the press is done', async () => {
 	const { page, errors } = await newPage();
 	const failed: string[] = [];
 	page.on('requestfailed', (request) => failed.push(request.url()));
-	let release!: () => Promise<void>;
+	let release: (() => Promise<void>) | undefined;
 	const planHeld = new Promise<void>((held) => {
 		void page.route(
 			(url) => isPlan(url.href),
-			(route) => {
+			async (route) => {
+				if (release) return route.continue();
 				release = () => route.continue();
 				held();
 			},
@@ -165,8 +179,8 @@ test('a press before the plan arrives does not wait for it, and the plan, never 
 	await planHeld;
 	await page.click('[data-add]');
 	await page.waitForFunction(() => document.querySelector('[data-score]')?.textContent === '1');
-	const planned = page.waitForResponse((response) => isPlan(response.url()));
-	await release();
+	const planned = page.waitForResponse(isPlanAnswer);
+	await release!();
 	await allArrived(page, await planned);
 	expect(failed).toEqual([]);
 	expect(errors).toEqual([]);
@@ -199,13 +213,14 @@ test('the page keeps six preloads in flight at most, so a first press waits on n
 		const url = route.request().url();
 		if (isPlan(url)) {
 			const response = await route.fetch();
-			planned = new Set(((await response.json()) as string[]).map((href) => new URL(href, url).href));
+			if (response.status() === 200)
+				planned = new Set(((await response.json()) as string[]).map((href) => new URL(href, url).href));
 			return route.fulfill({ response });
 		}
 		if (planned?.has(url) && held.length < 6) held.push(route);
 		else await route.continue();
 	});
-	const planResponse = page.waitForResponse((response) => isPlan(response.url()));
+	const planResponse = page.waitForResponse(isPlanAnswer);
 	await page.goto(`${manyReaders.origin}/`);
 	await expect.poll(() => held.length, { timeout: 30_000 }).toBe(6);
 	for (const route of held) await route.continue();
@@ -227,7 +242,7 @@ test('after an edit the reloaded page preloads the edited module as it now is, a
 	await reloaded;
 	const after = await allArrived(
 		page,
-		await page.waitForResponse((response) => isPlan(response.url())),
+		await page.waitForResponse(isPlanAnswer),
 	);
 	expect(await page.locator('[data-edited]').count()).toBe(1);
 	const changed = after.filter((url) => !before.includes(url));

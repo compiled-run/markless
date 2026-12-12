@@ -1,7 +1,7 @@
 import type { DevEnvironment, EnvironmentModuleNode, ViteDevServer } from 'vite';
 import { parse } from 'yuku';
 import { joinURL, parsePath, parseURL, withoutBase } from 'ufo';
-import { MARKLESS_DEV_PRELOAD_PATH } from '@markless/web/fns/dev-preload';
+import { MARKLESS_DEV_PRELOAD_PATH, PLAN_PENDING } from '@markless/web/fns/dev-preload';
 import {
 	computeInteractionClosures,
 	type InteractionClosureModule,
@@ -21,10 +21,12 @@ import {
 
 export const MARKLESS_DEV_PRELOAD_CLIENT_ID = 'virtual:markless:dev-preload-client';
 
-// Transforms the plan runs at once, and only once the page's own requests have been quiet for a while:
+// Transforms the plan runs at once, and only once the page's requests have been quiet for a while:
 // a first event's imports come one after another, with gaps between them.
 const TRANSFORMS_IN_FLIGHT = 2;
 const PAGE_QUIET_MS = 300;
+// A page asks for its plan every 250 ms while it wants it; planning pauses once it has stopped asking.
+const STOPPED_ASKING_MS = 1000;
 
 export type DevPreloadFacts = {
 	readonly root: () => string;
@@ -58,7 +60,8 @@ type PlanInput = {
 	// URLs are spelled as the page asks for them, base included.
 	readonly entry: string;
 	readonly route: string;
-	readonly signal: AbortSignal;
+	// Resolves while the page still asks for this plan.
+	readonly wanted: () => Promise<void>;
 	readonly importsOf: (code: string, url: string) => CodeImports;
 	readonly pageQuiet: () => Promise<void>;
 };
@@ -78,11 +81,11 @@ export function installDevPreloadPlan(
 ): void {
 	const path = joinURL(server.config.base, MARKLESS_DEV_PRELOAD_PATH);
 	const importsOf = codeImportsReader();
-	const pageQuiet = pageRequestsSettled(server, path);
+	const pageQuiet = pageModulesSettled(server);
 	// A plan holds until a file changes; Vite re-serves only the modules an edit changed, so a new plan reads only those.
-	const plans = new Map<string, readonly string[]>();
+	const plans = new Map<string, PlanJob>();
 	server.watcher?.on('all', () => plans.clear());
-	server.middlewares.use(async (request, response, next) => {
+	server.middlewares.use((request, response, next) => {
 		const url = parseURL(request.url ?? '');
 		if (url.pathname !== path) return next();
 		const query = new URLSearchParams(url.search);
@@ -90,41 +93,80 @@ export function installDevPreloadPlan(
 		const route = facts.pageForUrl()?.(query.get('page') ?? '');
 		const entry = query.get('entry');
 		const key = `${route}\0${entry}`;
-		// A page that goes away before the plan is ready stops the plan's transforms.
-		const stopped = new AbortController();
-		response.on('close', () => stopped.abort());
-		const urls =
+		const job =
 			plans.get(key) ??
-			(environment && route && entry
-				? await pagePreloadUrls(environment, {
-						facts,
-						base: server.config.base,
-						entry: pathAndQuery(entry),
-						route: joinURL(facts.root(), route),
-						signal: stopped.signal,
-						importsOf,
-						pageQuiet,
-					}).catch((error: unknown) => {
-						server.config.logger.warn(`markless: no idle preloads for ${route}: ${error}`);
-						return [];
-					})
-				: []);
-		if (stopped.signal.aborted) return;
-		plans.set(key, urls);
+			startPlan(plans, key, (asking) =>
+				environment && route && entry
+					? pagePreloadUrls(environment, {
+							facts,
+							base: server.config.base,
+							entry: pathAndQuery(entry),
+							route: joinURL(facts.root(), route),
+							wanted: asking.wanted,
+							importsOf,
+							pageQuiet,
+						}).catch((error: unknown) => {
+							server.config.logger.warn(`markless: no idle preloads for ${route}: ${error}`);
+							return [];
+						})
+					: Promise.resolve([]),
+			);
+		if (job.state === 'planning') {
+			job.asking.ask();
+			response.statusCode = PLAN_PENDING;
+			response.end();
+			return;
+		}
 		response.setHeader('content-type', 'application/json');
-		response.end(JSON.stringify(urls));
+		response.end(JSON.stringify(job.urls));
 	});
 }
 
-// Resolves once no request but the plan's own is open and none has closed for PAGE_QUIET_MS.
-function pageRequestsSettled(server: ViteDevServer, planPath: string): () => Promise<void> {
-	let open = 0;
-	let lastClosed = 0;
+// Plans in the background; the job's answer replaces it unless a file changed since it began.
+function startPlan(
+	plans: Map<string, PlanJob>,
+	key: string,
+	plan: (asking: Asking) => Promise<readonly string[]>,
+): PlanJob {
+	const job: PlanJob = { state: 'planning', asking: askedFor() };
+	plans.set(key, job);
+	void plan(job.asking).then((urls) => {
+		if (plans.get(key) === job) plans.set(key, { state: 'planned', urls });
+	});
+	return job;
+}
+
+type PlanJob =
+	| { readonly state: 'planning'; readonly asking: Asking }
+	| { readonly state: 'planned'; readonly urls: readonly string[] };
+
+type Asking = { readonly ask: () => void; readonly wanted: () => Promise<void> };
+
+// Whether a page still asks for its plan: a page that took its first input, or went away, stops asking.
+function askedFor(): Asking {
+	let lastAsked = Date.now();
+	const resumes: Array<() => void> = [];
+	return {
+		ask() {
+			lastAsked = Date.now();
+			for (const resume of resumes.splice(0)) resume();
+		},
+		wanted: () =>
+			Date.now() - lastAsked < STOPPED_ASKING_MS
+				? Promise.resolve()
+				: new Promise<void>((resume) => resumes.push(resume)),
+	};
+}
+
+// Resolves once no script request has started or ended for PAGE_QUIET_MS: the plan steps aside while the page loads
+// its own modules, and never waits on its images, models or data.
+function pageModulesSettled(server: ViteDevServer): () => Promise<void> {
+	let lastActive = 0;
 	let recheck: ReturnType<typeof setTimeout> | undefined;
 	const settled: Array<() => void> = [];
 	const release = () => {
-		if (open > 0 || !settled.length) return;
-		const quietIn = lastClosed + PAGE_QUIET_MS - Date.now();
+		if (!settled.length) return;
+		const quietIn = lastActive + PAGE_QUIET_MS - Date.now();
 		clearTimeout(recheck);
 		if (quietIn > 0) {
 			recheck = setTimeout(release, quietIn);
@@ -132,14 +174,14 @@ function pageRequestsSettled(server: ViteDevServer, planPath: string): () => Pro
 		}
 		for (const resume of settled.splice(0)) resume();
 	};
+	const active = () => {
+		lastActive = Date.now();
+		release();
+	};
 	server.middlewares.use((request, response, next) => {
-		if (parseURL(request.url ?? '').pathname !== planPath) {
-			open++;
-			response.once('close', () => {
-				open--;
-				lastClosed = Date.now();
-				release();
-			});
+		if (request.headers['sec-fetch-dest'] === 'script') {
+			active();
+			response.once('close', active);
 		}
 		next();
 	});
@@ -153,17 +195,18 @@ function pageRequestsSettled(server: ViteDevServer, planPath: string): () => Pro
 async function pagePreloadUrls(environment: DevEnvironment, input: PlanInput): Promise<string[]> {
 	const graph: ServedGraph = { byUrl: new Map(), byId: new Map(), spellings: new Map() };
 	const read = async (url: string) => {
+		await input.wanted();
 		await input.pageQuiet();
 		return servedModule(environment, url, input);
 	};
-	const entry = await reachFrom([input.entry], graph, read, input.signal);
+	const entry = await reachFrom([input.entry], graph, read);
 	const resumeUrl = routeResumeUrl(entry, input);
 	if (!resumeUrl) return [];
-	const reach = await reachFrom([resumeUrl], graph, read, input.signal, {
+	const reach = await reachFrom([resumeUrl], graph, read, {
 		dynamic: true,
 		stopAt: (module) => isOtherRoute(module, input.route),
 	});
-	if (input.signal.aborted || !reach.some((module) => isSymbolModule(module.id))) return [];
+	if (!reach.some((module) => isSymbolModule(module.id))) return [];
 	const modules = interactionModules(graph, input.facts.root());
 	const planned = computeInteractionClosures({
 		root: input.facts.root(),
@@ -260,16 +303,15 @@ async function reachFrom(
 	urls: readonly string[],
 	graph: ServedGraph,
 	read: Read,
-	signal: AbortSignal,
 	options: { readonly dynamic?: boolean; readonly stopAt?: (module: ServedModule) => boolean } = {},
 ): Promise<ServedModule[]> {
 	const reached = new Map<string, ServedModule>();
 	const asked = new Set<string>();
 	let wave = [...urls];
-	while (wave.length && !signal.aborted) {
+	while (wave.length) {
 		for (const url of wave) asked.add(url);
 		const next = new Set<string>();
-		for (const module of await inTurns(wave, (url) => knownOrRead(url, graph, read), signal)) {
+		for (const module of await inTurns(wave, (url) => knownOrRead(url, graph, read))) {
 			if (!module || reached.has(module.id)) continue;
 			reached.set(module.id, module);
 			if (options.stopAt?.(module)) continue;
@@ -299,12 +341,11 @@ async function knownOrRead(url: string, graph: ServedGraph, read: Read) {
 async function inTurns<T>(
 	items: readonly string[],
 	run: (item: string) => Promise<T>,
-	signal: AbortSignal,
 ): Promise<T[]> {
 	const results: T[] = [];
 	let next = 0;
 	const worker = async () => {
-		while (next < items.length && !signal.aborted) {
+		while (next < items.length) {
 			const index = next++;
 			results[index] = await run(items[index]!);
 		}
