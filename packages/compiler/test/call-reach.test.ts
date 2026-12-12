@@ -223,3 +223,23 @@ export function first() { const row = new Row(); let k = 0; k += 1; return row[k
 	expect(reads(reach(files, '/app/sum.ts', 'sum'))).toEqual([]);
 	expect(reads(reach(files, '/app/sum.ts', 'first'))).toEqual(['page navigator.language']);
 });
+
+test('a module records the values that can change after it loads', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/state.ts',
+		source: `let flag = false;
+const LIMIT = 3;
+const queue: number[] = [];
+const box = { size: 2 };
+const handed = { n: 1 };
+export const config = { scale: 1 };
+export class Count { static n = 0; static add() { Count.n++; } }
+export function set() { flag = true; }
+export function add(n: number) { queue.push(n); }
+export function big() { return box.size > LIMIT; }
+export function share() { return handed; }
+`,
+	});
+	expect(facts.changing).toEqual(['Count', 'config', 'flag', 'handed', 'queue']);
+	expect(facts.changingExports).toEqual(['Count', 'config']);
+});

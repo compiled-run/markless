@@ -1,6 +1,7 @@
 import { analyzeModule, testProvesGlobalDefined, type AnalyzedModule } from '../../js-ast.ts';
 import {
 	CLASSES,
+	closureKey,
 	FUNCTIONS,
 	MEMBER_HOLDERS,
 	childrenOf,
@@ -15,6 +16,7 @@ import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
 	CallReachMember,
+	CallReachModuleRead,
 	CallReachModuleWrite,
 	CallReachTarget,
 	CallReachUnfollowable,
@@ -27,6 +29,8 @@ import { isNumberExpression } from './number-expressions.ts';
 
 const UNPARSED: ModuleCallReach = {
 	units: [],
+	changing: [],
+	changingExports: [],
 	imports: [],
 	exports: {},
 	starExports: [],
@@ -53,6 +57,7 @@ type UnitDraft = {
 	readonly kind: CallReachUnit['kind'];
 	readonly name: string;
 	readonly offset: number;
+	readonly end: number;
 	readonly hostReads: CallReachHostRead[];
 	engineMath: number;
 	readonly uses: CallReachUse[];
@@ -60,6 +65,7 @@ type UnitDraft = {
 	anyMember: boolean;
 	indexMember: boolean;
 	readonly moduleWrites: CallReachModuleWrite[];
+	readonly moduleReads: CallReachModuleRead[];
 	readonly unfollowable: CallReachUnfollowable[];
 	superClass?: CallReachTarget;
 };
@@ -75,6 +81,7 @@ class ModuleReader {
 	readonly #units: UnitDraft[] = [];
 	readonly #unitByNode = new Map<Ast, number>();
 	readonly #members: CallReachMember[] = [];
+	readonly #changing = new Set<string>();
 	readonly #imports: ImportRecord[] = [];
 	readonly #staticImportBySpecifier = new Map<string, number>();
 	readonly #dynamicImportsByUnit = new Map<number, Map<string, number>>();
@@ -92,8 +99,11 @@ class ModuleReader {
 		const flags = this.#module.moduleFlags;
 		if (flags.usesExports || flags.usesModule)
 			this.#units[TOP_LEVEL]!.unfollowable.push({ reason: 'commonjs-exports', offset: 0 });
+		const changingExports = this.#changingExports();
 		return {
 			units: this.#units.map(finishUnit),
+			changing: [...this.#changing].sort(),
+			changingExports,
 			imports: this.#imports,
 			exports,
 			starExports,
@@ -167,6 +177,7 @@ class ModuleReader {
 			kind,
 			name,
 			offset: node.start,
+			end: node.end,
 			hostReads: [],
 			engineMath: 0,
 			uses: [],
@@ -174,6 +185,7 @@ class ModuleReader {
 			anyMember: false,
 			indexMember: false,
 			moduleWrites: [],
+			moduleReads: [],
 			unfollowable: [],
 		});
 		this.#unitByNode.set(node, index - 1);
@@ -457,8 +469,11 @@ class ModuleReader {
 		const called = parent?.type === 'CallExpression' && parent.callee === node;
 		if (!called || unit === TOP_LEVEL) return;
 		const root = this.#rootBinding(object);
-		if (root && this.#isModuleValue(root))
+		if (root) this.#closureWrite(root, unit, 'method-call', node.start);
+		if (root && this.#isModuleValue(root)) {
 			facts.moduleWrites.push({ name: root.name, how: 'method-call', offset: node.start });
+			this.#changes(root);
+		}
 	}
 
 	#readMemberName(node: Ast, facts: UnitDraft) {
@@ -477,12 +492,16 @@ class ModuleReader {
 		const node = unwrap(target);
 		if (node.type !== 'MemberExpression' || unit === TOP_LEVEL) return;
 		const root = this.#rootBinding(node);
-		if (root && this.#isModuleValue(root))
+		if (root) this.#closureWrite(root, unit, 'property', node.start);
+		if (root && !this.#isModuleValue(root)) this.#changes(root);
+		if (root && this.#isModuleValue(root)) {
 			this.#units[unit]!.moduleWrites.push({
 				name: root.name,
 				how: 'property',
 				offset: node.start,
 			});
+			this.#changes(root);
+		}
 	}
 
 	#readName(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
@@ -490,17 +509,157 @@ class ModuleReader {
 		if (!reference || reference.inTypePosition) return;
 		if (reference.binding === null) return this.#readGlobal(node, parent, unit, guards);
 		if (reference.isWrite) {
-			if (unit !== TOP_LEVEL && reference.binding.scope.kind === 'module')
+			if (unit !== TOP_LEVEL && reference.binding.scope.kind === 'module') {
 				this.#units[unit]!.moduleWrites.push({
 					name: reference.binding.name,
 					how: 'assign',
 					offset: node.start,
 				});
+				this.#changes(reference.binding);
+			}
+			this.#closureWrite(reference.binding, unit, 'assign', node.start);
 			return;
 		}
+		this.#readModuleValue(node, parent, unit, reference.binding);
 		const target = this.#targetOf(reference.binding);
 		if (!target || ('unit' in target && target.unit === unit)) return;
 		this.#readUse(node, parent, unit, target);
+	}
+
+	// A read of one of this module's own values: what a call that reads it sees depends on when it runs, if anything
+	// changes the value after the module loads. Handing an object on (an argument, an alias, a return) lets other code
+	// change it.
+	#readModuleValue(node: Ast, parent: Ast | null, unit: number, binding: Binding) {
+		const closure = this.#closureDeclaration(binding, unit);
+		if (closure !== null) {
+			this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start, closure });
+			if (!this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding))
+				this.#changing.add(closureKey(binding.name, closure));
+			return;
+		}
+		if (binding.import || binding.scope.kind !== 'module') return;
+		const value = this.#isModuleValue(binding);
+		const staticMember = parent?.type === 'MemberExpression' && parent.object === node;
+		if (!value && !staticMember) return;
+		if (unit !== TOP_LEVEL) this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start });
+		if (value && !this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding)) this.#changes(binding);
+	}
+
+	// `table.rows[i].x < 3`: a member chain off the value, consumed where no object can be kept or changed.
+	#readAsPlainValue(node: Ast, binding: Binding): boolean {
+		const parentOfNode = parentOf(this.#module, node);
+		// Iterating or spreading a table of literals hands out only primitives.
+		if (
+			this.#holdsLiteralTable(binding) &&
+			((parentOfNode?.type === 'ForOfStatement' && parentOfNode.right === node) ||
+				(parentOfNode?.type === 'SpreadElement' &&
+					parentOf(this.#module, parentOfNode)?.type === 'ArrayExpression'))
+		)
+			return true;
+		let current = node;
+		let parent = parentOf(this.#module, current);
+		while (parent?.type === 'MemberExpression' && parent.object === current) {
+			current = parent;
+			parent = parentOf(this.#module, current);
+		}
+		if (!parent) return false;
+		if (parent.type === 'CallExpression' && parent.callee === current) return current === node;
+		switch (parent.type) {
+			case 'BinaryExpression':
+			case 'TemplateLiteral':
+				return true;
+			case 'UnaryExpression':
+				return parent.operator !== 'delete';
+			case 'MemberExpression':
+				return parent.property === current && Boolean(parent.computed);
+			case 'ConditionalExpression':
+			case 'IfStatement':
+			case 'WhileStatement':
+			case 'DoWhileStatement':
+			case 'ForStatement':
+				return parent.test === current;
+			case 'SwitchStatement':
+				return parent.discriminant === current;
+			default:
+				return false;
+		}
+	}
+
+	// A `const` whose value is a literal can never change, wherever it is handed.
+	#holdsPrimitive(binding: Binding): boolean {
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		const declarator = declaration ? parentOf(this.#module, declaration) : null;
+		const statement = declarator ? parentOf(this.#module, declarator) : null;
+		if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const') return false;
+		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
+		if (!init) return false;
+		if (init.type === 'Literal' || isNumberExpression(this.#module, init)) return true;
+		if (init.type === 'TemplateLiteral') return (init.expressions as unknown[]).length === 0;
+		return init.type === 'UnaryExpression' && unwrap(init.argument as Ast).type === 'Literal';
+	}
+
+	// A `const` array whose every element is a literal.
+	#holdsLiteralTable(binding: Binding): boolean {
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		const declarator = declaration ? parentOf(this.#module, declaration) : null;
+		const statement = declarator ? parentOf(this.#module, declarator) : null;
+		if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const') return false;
+		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
+		if (init?.type !== 'ArrayExpression') return false;
+		return (init.elements as (Ast | null)[]).every((element) => {
+			const value = element ? unwrap(element) : null;
+			return (
+				value !== null &&
+				(value.type === 'Literal' ||
+					(value.type === 'UnaryExpression' && unwrap(value.argument as Ast).type === 'Literal'))
+			);
+		});
+	}
+
+	// A value a function keeps between its calls: declared in a function around it (`const next = (() => { let n = 0;
+	// return () => ++n; })()`), not a function or class. Where it is declared, or null.
+	#closureDeclaration(binding: Binding, unit: number): number | null {
+		if (unit === TOP_LEVEL || binding.import || binding.scope.kind === 'module') return null;
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		if (!declaration) return null;
+		const own = this.#units[unit]!;
+		if (declaration.start >= own.offset && declaration.start < own.end) return null;
+		const parent = parentOf(this.#module, declaration);
+		if (parent && (FUNCTIONS.has(parent.type) || CLASSES.has(parent.type)) && parent.id === declaration)
+			return null;
+		if (parent?.type === 'VariableDeclarator' && parent.init) {
+			const init = unwrap(parent.init as Ast);
+			if (FUNCTIONS.has(init.type) || CLASSES.has(init.type)) return null;
+		}
+		return declaration.start;
+	}
+
+	#closureWrite(binding: Binding, unit: number, how: CallReachModuleWrite['how'], offset: number) {
+		const closure = this.#closureDeclaration(binding, unit);
+		if (closure === null) return;
+		this.#units[unit]!.moduleWrites.push({ name: binding.name, how, offset, closure });
+		this.#changing.add(closureKey(binding.name, closure));
+	}
+
+	#changes(binding: Binding) {
+		if (!binding.import && binding.scope.kind === 'module') this.#changing.add(binding.name);
+	}
+
+	// Importers can change an exported object too, so only an exported literal `const` is known not to change.
+	#changingExports(): string[] {
+		const names: string[] = [];
+		for (const record of this.#module.exports) {
+			if (record.typeOnly || !record.name || !record.local) continue;
+			const binding = record.local;
+			const changes =
+				this.#changing.has(binding.name) ||
+				(this.#isModuleValue(binding) && !this.#holdsPrimitive(binding));
+			if (changes) {
+				this.#changes(binding);
+				names.push(record.name);
+			}
+		}
+		return names.sort();
 	}
 
 	#readGlobal(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
@@ -559,6 +718,7 @@ function finishUnit(unit: UnitDraft): CallReachUnit {
 		kind: unit.kind,
 		name: unit.name,
 		offset: unit.offset,
+		end: unit.end,
 		hostReads: unit.hostReads,
 		engineMath: unit.engineMath,
 		uses: unit.uses,
@@ -566,6 +726,7 @@ function finishUnit(unit: UnitDraft): CallReachUnit {
 		...(unit.anyMember ? { anyMember: true as const } : {}),
 		...(unit.indexMember && !unit.anyMember ? { indexMember: true as const } : {}),
 		moduleWrites: unit.moduleWrites,
+		moduleReads: unit.moduleReads,
 		unfollowable: unit.unfollowable,
 		...(unit.superClass ? { superClass: unit.superClass } : {}),
 	};

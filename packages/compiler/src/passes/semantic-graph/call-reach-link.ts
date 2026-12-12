@@ -7,6 +7,7 @@ import type {
 	LinkUnfollowableReason,
 	ModuleCallReach,
 } from './call-reach-types.ts';
+import { closureKey } from './call-reach-ast.ts';
 
 type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
@@ -65,7 +66,7 @@ class CallReachLinker {
 		else if (this.#unitFacts(start).kind === 'class') this.#construct(start, null);
 		else this.#enter(start, null);
 		for (let next = 0; next < this.#queue.length; next++) this.#follow(this.#queue[next]!);
-		return this.#result();
+		return this.#result(start);
 	}
 
 	#ref(module: string, unit: number): UnitRef {
@@ -251,6 +252,20 @@ class CallReachLinker {
 		}
 	}
 
+	// An imported value its own module can change after it loads.
+	#changingImport(module: string, target: CallReachTarget, depth = 0): string | null {
+		if (!('import' in target) || target.name === '*' || depth > LONGEST_CHAIN) return null;
+		const next = this.#importTargets.get(module)?.get(target.import);
+		const facts = next ? this.#factsByModule.get(next) : undefined;
+		if (!next || !facts) return null;
+		if (facts.changingExports.includes(target.name)) return target.name;
+		const own = facts.exports[target.name];
+		if (own) return this.#changingImport(next, own, depth + 1) && target.name;
+		for (const star of facts.starExports)
+			if (this.#changingImport(next, { import: star, name: target.name }, depth + 1)) return target.name;
+		return null;
+	}
+
 	#report(reason: LinkUnfollowableReason, module: string, from: UnitRef | null, detail: string) {
 		this.#unfollowable.push({ reason, detail, offset: 0, module, via: this.#via(from) });
 	}
@@ -268,9 +283,19 @@ class CallReachLinker {
 		return chain;
 	}
 
-	#result(): CallReachResult {
+	#result(start: UnitRef | null): CallReachResult {
+		// A value declared inside the called function is made anew by each call.
+		const called = start ? this.#unitFacts(start) : null;
+		const entry = called?.kind === 'module' ? null : called;
+		const fresh = (module: string, closure: number | undefined) =>
+			closure !== undefined &&
+			entry !== null &&
+			module === start!.module &&
+			closure >= entry.offset &&
+			closure < entry.end;
 		const hostReads: CallReachResult['hostReads'][number][] = [];
 		const moduleWrites: CallReachResult['moduleWrites'][number][] = [];
+		const changingReads: CallReachResult['changingReads'][number][] = [];
 		const unfollowable = [...this.#unfollowable];
 		let engineMath = 0;
 		for (const ref of this.#reachedFrom.keys()) {
@@ -279,7 +304,19 @@ class CallReachLinker {
 			engineMath += unit.engineMath;
 			for (const read of unit.hostReads)
 				hostReads.push({ ...read, atImport: unit.kind === 'module', ...site });
-			for (const write of unit.moduleWrites) moduleWrites.push({ ...write, ...site });
+			for (const write of unit.moduleWrites)
+				if (!fresh(ref.module, write.closure)) moduleWrites.push({ ...write, ...site });
+			if (unit.kind !== 'module') {
+				const changing = new Set(this.#factsByModule.get(ref.module)!.changing);
+				for (const read of unit.moduleReads) {
+					const key = read.closure === undefined ? read.name : closureKey(read.name, read.closure);
+					if (changing.has(key) && !fresh(ref.module, read.closure)) changingReads.push({ ...read, ...site });
+				}
+				for (const use of unit.uses) {
+					const name = this.#changingImport(ref.module, use.target);
+					if (name) changingReads.push({ name, offset: unit.offset, ...site });
+				}
+			}
 			for (const entry of unit.unfollowable) unfollowable.push({ ...entry, ...site });
 		}
 		const modules = this.#moduleOrder.filter((module) => this.#factsByModule.get(module));
@@ -288,6 +325,7 @@ class CallReachLinker {
 			unitsReached: this.#reachedFrom.size,
 			hostReads,
 			moduleWrites,
+			changingReads,
 			engineMath,
 			unfollowable,
 		};
