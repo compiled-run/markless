@@ -30,7 +30,7 @@ async function weakEtag(body: string): Promise<string> {
 	return `W/"${btoa(String.fromCharCode(...bytes)).replace(/=+$/, '')}"`;
 }
 
-function holds(ifNoneMatch: string | null, etag: string): boolean {
+export function holds(ifNoneMatch: string | null, etag: string): boolean {
 	if (!ifNoneMatch) return false;
 	const opaque = (tag: string) => tag.trim().replace(/^W\//, '');
 	return ifNoneMatch.split(',').some((tag) => tag.trim() === '*' || opaque(tag) === opaque(etag));

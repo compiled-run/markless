@@ -396,6 +396,21 @@ cache headers do not apply there; their packaging follows 2.4.
     and an unchanged one costs a 304. Cloudflare and Vercel already send this
     for static files; on a server that serves its own files (node, bun, deno)
     a Nitro plugin adds it.
+  - *The validator is made of the file's bytes alone.* A build copies
+    `public/` into the output, so every file gets a new modification time,
+    and a checkout or a deploy resets them again; a validator built from size
+    and time would send every file again after any rebuild. Per host:
+    - node, bun, deno: Nitro's `ETag` is a hash of the bytes, taken at build
+      time and listed in the server bundle. The response drops
+      `Last-Modified`, so `If-Modified-Since` never decides.
+    - `vite preview`: its static handler tags files by size and time, so the
+      build records a hash of every such file's bytes in
+      `node_modules/.cache/markless/revalidated-files.json`, and the preview
+      sends and checks that tag instead, without `Last-Modified`. A file
+      whose size or time differs from the record keeps the handler's own tag.
+    - Cloudflare: the `ETag` is the asset's hash (of its bytes and
+      extension), computed by wrangler.
+    - Vercel: the platform's own `ETag` for static files; not measured here.
   - *A rendered page or fragment* gets a weak `ETag` from its bytes and
     `max-age=0, must-revalidate` (never `public`, since a page may differ per
     visitor; a page that renders `storage()` stays `private`), and the server

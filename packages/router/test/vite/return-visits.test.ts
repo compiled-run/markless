@@ -1,4 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	rm,
+	symlink,
+	utimes,
+	writeFile,
+} from 'node:fs/promises';
 import { createServer, request as forward, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
@@ -35,6 +44,8 @@ const FILES: Record<string, string> = {
 		'\t\t<h1>{label}</h1>',
 		'\t\t<img src={photo} alt="" />',
 		'\t\t<img src="/hero.jpg" alt="" />',
+		'\t\t<img src="/twin-a.jpg" alt="" />',
+		'\t\t<img src="/twin/twin-b.jpg" alt="" />',
 		'\t\t<a href="/about">About</a>',
 		'\t\t<button type="button" onClick={() => (shown = `${label} ${loadLevel()}`)}>Load {shown}</button>',
 		'\t</main>',
@@ -58,22 +69,34 @@ const MEDIA: Record<string, number> = {
 	'media/paper.png': 7000,
 	'media/level.glb': 9000,
 	'public/hero.jpg': 20000,
+	// Two public files with the same bytes.
+	'public/twin-a.jpg': 12000,
+	'public/twin/twin-b.jpg': 12000,
 };
 
+const mediaBytes = (size: number, seed = size) =>
+	new Uint8Array(size).map((_, index) => (index * 31 + seed) % 251);
+
 async function writeApp(root: string): Promise<void> {
-	for (const dir of ['pages', 'lib', 'media', 'styles', 'public', 'node_modules/@markless'])
+	for (const dir of ['pages', 'lib', 'media', 'styles', 'public/twin', 'node_modules/@markless'])
 		await mkdir(join(root, dir), { recursive: true });
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 	for (const [file, source] of Object.entries(FILES)) await writeFile(join(root, file), source);
 	for (const [file, size] of Object.entries(MEDIA))
-		await writeFile(
-			join(root, file),
-			new Uint8Array(size).map((_, index) => (index * 31 + size) % 251),
-		);
+		await writeFile(join(root, file), mediaBytes(size));
 }
 
-type Answered = { readonly url: string; readonly status: number };
+/** Gives every file of the app one new modification time, as a checkout or a copy does. */
+async function touchEveryFile(root: string, time: Date): Promise<void> {
+	const entries = await readdir(root, { recursive: true, withFileTypes: true });
+	for (const entry of entries) {
+		const file = join(entry.parentPath, entry.name);
+		if (entry.isFile() && !file.includes('/node_modules/')) await utimes(file, time, time);
+	}
+}
+
+type Answered = { readonly url: string; readonly status: number; readonly bytes: number };
 
 /** Counts what reaches the server: a file the browser took from its own cache never shows up here. */
 async function countingProxy(
@@ -91,7 +114,11 @@ async function countingProxy(
 				headers: incoming.headers,
 			},
 			(response) => {
-				answered.push({ url: incoming.url!, status: response.statusCode! });
+				let bytes = 0;
+				response.on('data', (chunk: Buffer) => (bytes += chunk.length));
+				response.on('end', () =>
+					answered.push({ url: incoming.url!, status: response.statusCode!, bytes }),
+				);
 				outgoing.writeHead(response.statusCode!, response.headers);
 				response.pipe(outgoing);
 			},
@@ -212,5 +239,130 @@ describe('a returning visitor', () => {
 
 		await expect(buildFixture({ root })).rejects.toThrow(PUBLIC_FILE_IN_BUILD_FOLDER);
 		await rm(join(root, 'public/build'), { recursive: true });
+	}, 240_000);
+});
+
+type Host = { readonly origin: string; close(): Promise<void> };
+
+const HOSTS: Record<string, (root: string) => Promise<Host>> = {
+	node: async (root) => startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root }),
+	'vite preview': async (root) => {
+		const server = await preview({
+			root,
+			configFile: false,
+			logLevel: 'silent',
+			plugins: [markless(), router()],
+			preview: { port: 0, host: '127.0.0.1' },
+		});
+		return {
+			origin: server.resolvedUrls!.local[0]!.replace(/\/$/, ''),
+			close: () => server.close(),
+		};
+	},
+};
+
+const PUBLIC_FILES = ['/hero.jpg', '/twin-a.jpg', '/twin/twin-b.jpg'];
+
+describe.each(Object.keys(HOSTS))('a public file on %s', (kind) => {
+	const start = HOSTS[kind]!;
+	let root = '';
+	let rebuilt = '';
+	let host: Host | undefined;
+	let proxy: Awaited<ReturnType<typeof countingProxy>> | undefined;
+	let browser: Awaited<ReturnType<typeof launchBrowser>> | undefined;
+	let context: BrowserContext | undefined;
+	const firstTags = new Map<string, string | null>();
+	const firstVisit = new Set<string>();
+
+	const validatorOf = async (path: string) => {
+		const response = await fetch(`${host!.origin}${path}`);
+		await response.arrayBuffer();
+		return {
+			etag: response.headers.get('etag'),
+			modified: response.headers.get('last-modified'),
+		};
+	};
+
+	beforeAll(async () => {
+		root = await mkdtemp(join(tmpdir(), 'markless-public-validators-'));
+		await writeApp(root);
+		await buildFixture({ root });
+		host = await start(root);
+		proxy = await countingProxy(() => host!.origin);
+		browser = await launchBrowser(chromium);
+		context = await browser.newContext();
+	}, 240_000);
+	afterAll(async () => {
+		await browser?.close();
+		proxy?.server.close();
+		await host?.close();
+		for (const dir of [root, rebuilt].filter(Boolean))
+			await rm(dir, { recursive: true, force: true });
+	});
+
+	test('carries a validator made of its bytes alone', async () => {
+		for (const path of PUBLIC_FILES) {
+			const { etag, modified } = await validatorOf(path);
+			expect(etag, path).toBeTruthy();
+			expect(modified, path).toBeNull();
+			firstTags.set(path, etag);
+		}
+		expect(firstTags.get('/twin-a.jpg')).toBe(firstTags.get('/twin/twin-b.jpg'));
+	});
+
+	test('a revisit without a rebuild gets a 304 for everything it asks about', async () => {
+		await visit(context!, proxy!.origin);
+		for (const entry of proxy!.answered) firstVisit.add(entry.url);
+		proxy!.answered.length = 0;
+
+		await visit(context!, proxy!.origin);
+
+		expect(proxy!.answered.map((entry) => entry.url)).toEqual(
+			expect.arrayContaining(PUBLIC_FILES),
+		);
+		expect(proxy!.answered.filter((entry) => entry.status !== 304)).toEqual([]);
+		expect(proxy!.answered.reduce((sum, entry) => sum + entry.bytes, 0)).toBe(0);
+	}, 60_000);
+
+	test('after a rebuild with new modification times, downloads only the files that changed', async () => {
+		proxy!.answered.length = 0;
+		await host!.close();
+		// A fresh checkout on the deploy machine: the same app, one module and one public file changed.
+		rebuilt = await mkdtemp(join(tmpdir(), 'markless-public-validators-'));
+		await writeApp(rebuilt);
+		await writeFile(join(rebuilt, 'lib/label.ts'), label('two'));
+		await writeFile(join(rebuilt, 'public/twin/twin-b.jpg'), mediaBytes(12000, 7));
+		await touchEveryFile(rebuilt, new Date(Date.now() + 60_000));
+		await buildFixture({ root: rebuilt });
+		host = await start(rebuilt);
+
+		await visit(context!, proxy!.origin);
+
+		const pages = (url: string) => url === '/' || url.startsWith('/_markless/fragment/');
+		const downloaded = proxy!.answered.filter(
+			(entry) => entry.status === 200 && !pages(entry.url),
+		);
+		const changedPublic = downloaded.filter((entry) => !entry.url.startsWith('/build/'));
+		expect(changedPublic).toEqual([{ url: '/twin/twin-b.jpg', status: 200, bytes: 12000 }]);
+		expect(
+			downloaded
+				.filter((entry) => entry.url.startsWith('/build/'))
+				.every((entry) => !firstVisit.has(entry.url)),
+		).toBe(true);
+		const revalidated = proxy!.answered.filter(
+			(entry) =>
+				firstVisit.has(entry.url) && !pages(entry.url) && entry.url !== '/twin/twin-b.jpg',
+		);
+		expect(revalidated.map((entry) => entry.url)).toEqual(
+			expect.arrayContaining(['/hero.jpg', '/twin-a.jpg']),
+		);
+		expect(revalidated.filter((entry) => entry.status !== 304)).toEqual([]);
+		expect(revalidated.reduce((sum, entry) => sum + entry.bytes, 0)).toBe(0);
+
+		expect((await validatorOf('/hero.jpg')).etag).toBe(firstTags.get('/hero.jpg'));
+		expect((await validatorOf('/twin-a.jpg')).etag).toBe(firstTags.get('/twin-a.jpg'));
+		expect((await validatorOf('/twin/twin-b.jpg')).etag).not.toBe(
+			firstTags.get('/twin/twin-b.jpg'),
+		);
 	}, 240_000);
 });

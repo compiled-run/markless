@@ -1,14 +1,16 @@
 // Which files a build names from their bytes, and the cache header every file the app serves gets for it.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'pathe';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
+import { dirname, extname, join, relative, resolve } from 'pathe';
 import { joinURL } from 'ufo';
 import type { Plugin } from 'vite';
 import {
 	MARKLESS_BUILD_PREFIX,
 	MARKLESS_PUBLIC_BUILD_METADATA_FILES,
 } from '@markless/bundler/rolldown';
+import { holds } from './runtime/document-validator.ts';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
 
 /** A file whose name carries a hash of its bytes: a browser keeps it for a year and never asks again. */
@@ -20,6 +22,7 @@ export const PUBLIC_FILE_IN_BUILD_FOLDER = 'MARKLESS_ROUTER_PUBLIC_FILE_IN_BUILD
 export const IMMUTABLE_NAME_REUSED = 'MARKLESS_ROUTER_IMMUTABLE_NAME_REUSED';
 
 const NAME_LEDGER = 'node_modules/.cache/markless/immutable-names.json';
+const VALIDATOR_RECORD = 'node_modules/.cache/markless/revalidated-files.json';
 const DERIVED_COPY = /\.(?:br|gz|zst)$/;
 
 /** Output folders (relative to the client output, with a trailing slash) where the build writes only files it named from their bytes. */
@@ -132,6 +135,122 @@ export async function checkContentNames(
 	await writeFile(ledger, `${JSON.stringify(current)}\n`);
 }
 
+type RecordedFile = { readonly etag: string; readonly size: number; readonly mtimeMs: number };
+type ValidatorRecord = { readonly dir: string; readonly files: Record<string, RecordedFile> };
+
+/** A weak validator made of a file's bytes alone, so a rebuild that rewrites an unchanged file keeps it. */
+export function contentEtag(bytes: Uint8Array): string {
+	return `W/"${createHash('sha256').update(bytes).digest('base64url').slice(0, 22)}"`;
+}
+
+/** Records a validator from the bytes of every file the build writes that keeps its name, for `vite preview` to send. */
+export async function recordValidators(
+	root: string,
+	publicDir: string,
+	folders: readonly string[],
+): Promise<void> {
+	const record = join(root, VALIDATOR_RECORD);
+	const written = await filesUnder(publicDir);
+	const names = new Set(written);
+	const files: Record<string, RecordedFile> = {};
+	for (const file of written) {
+		const derived = DERIVED_COPY.test(file) && names.has(file.replace(DERIVED_COPY, ''));
+		if (derived || isContentNamed(file, folders)) continue;
+		const path = join(publicDir, file);
+		const [bytes, stats] = await Promise.all([readFile(path), stat(path)]);
+		files[file] = { etag: contentEtag(bytes), size: stats.size, mtimeMs: stats.mtimeMs };
+	}
+	if (Object.keys(files).length === 0) return rm(record, { force: true });
+	await mkdir(dirname(record), { recursive: true });
+	await writeFile(
+		record,
+		`${JSON.stringify({ dir: publicDir, files } satisfies ValidatorRecord)}\n`,
+	);
+}
+
+function readValidators(root: string, dir: string): Record<string, RecordedFile> {
+	const file = join(root, VALIDATOR_RECORD);
+	if (!existsSync(file)) return {};
+	const record = JSON.parse(readFileSync(file, 'utf8')) as ValidatorRecord;
+	const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+	return real(record.dir) === real(dir) ? record.files : {};
+}
+
+// The files the preview's static handler (srvx) tries for a path, in its order.
+function servedCandidates(path: string): string[] {
+	const trimmed = path.replace(/\/+$/, '');
+	if (trimmed === '') return ['index.html'];
+	if (path.endsWith('/')) return [`${trimmed}/index.html`];
+	if (extname(trimmed) === '') return [trimmed, `${trimmed}.html`, `${trimmed}/index.html`];
+	return [trimmed];
+}
+
+// A record left by another build, or a file changed since, has no say: the host's own validator stands.
+function recordedValidator(
+	files: Record<string, RecordedFile>,
+	dir: string,
+	path: string,
+): string | undefined {
+	for (const candidate of servedCandidates(path)) {
+		const stats = statSync(join(dir, candidate), { throwIfNoEntry: false });
+		if (!stats?.isFile()) continue;
+		const recorded = files[candidate];
+		return recorded?.size === stats.size && recorded.mtimeMs === stats.mtimeMs
+			? recorded.etag
+			: undefined;
+	}
+	return undefined;
+}
+
+const dateValidator = (name: unknown) =>
+	typeof name === 'string' && ['etag', 'last-modified'].includes(name.toLowerCase());
+
+function withValidator(headers: object, etag: string): object {
+	if (!Array.isArray(headers))
+		return {
+			...Object.fromEntries(
+				Object.entries(headers as OutgoingHttpHeaders).filter(
+					([name]) => !dateValidator(name),
+				),
+			),
+			etag,
+		};
+	const kept: unknown[] = [];
+	for (let index = 0; index < headers.length; index += 2)
+		if (!dateValidator(headers[index])) kept.push(headers[index], headers[index + 1]);
+	return [...kept, 'etag', etag];
+}
+
+// srvx writes a validator from size and modification time in one writeHead call; the recorded one replaces it.
+function sendValidator(response: ServerResponse, etag: string): void {
+	const writeHead = response.writeHead;
+	response.writeHead = function (this: ServerResponse, ...args: unknown[]) {
+		response.writeHead = writeHead;
+		response.removeHeader('last-modified');
+		response.setHeader('etag', etag);
+		const headers = args.map((arg) =>
+			typeof arg === 'object' && arg !== null ? withValidator(arg, etag) : arg,
+		);
+		return (writeHead as (...args: unknown[]) => ServerResponse).apply(this, headers);
+	} as ServerResponse['writeHead'];
+}
+
+function answerFromRecord(
+	request: IncomingMessage,
+	response: ServerResponse,
+	etag: string,
+): boolean {
+	if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+	if (!holds(request.headers['if-none-match'] ?? null, etag)) {
+		sendValidator(response, etag);
+		return false;
+	}
+	response.statusCode = 304;
+	response.setHeader('etag', etag);
+	response.end();
+	return true;
+}
+
 /** The header a file served from the client output gets, or undefined for a path that is not a file there. */
 export function staticCacheControl(
 	path: string,
@@ -175,7 +294,7 @@ function isFileIn(dir: string): (path: string) => boolean {
 	};
 }
 
-/** `vite preview` serves the client output itself, ahead of the app's server: it sends the same cache headers a deployed app does. */
+/** `vite preview` serves the client output itself, ahead of the app's server: it sends the same cache headers and the same byte-made validators a deployed app does. */
 export function previewCacheHeadersPlugin(): Plugin {
 	return {
 		name: 'markless-router:preview-cache-headers',
@@ -183,17 +302,21 @@ export function previewCacheHeadersPlugin(): Plugin {
 		configurePreviewServer(server) {
 			const client = server.config.environments.client?.build ?? server.config.build;
 			const folders = contentNamedFolders(client.assetsDir);
-			const isFile = isFileIn(servedDir(server.config.root, client.outDir));
+			const dir = servedDir(server.config.root, client.outDir);
+			const isFile = isFileIn(dir);
+			const validators = readValidators(server.config.root, dir);
 			const base = server.config.base;
 			server.middlewares.use((request, response, next) => {
 				const pathname = requestPath(request.url);
 				if (pathname?.startsWith(base)) {
-					const control = staticCacheControl(
-						pathname.slice(base.length),
-						folders,
-						isFile,
-					);
+					const path = pathname.slice(base.length);
+					const control = staticCacheControl(path, folders, isFile);
 					if (control) response.setHeader('cache-control', control);
+					const etag =
+						control === REVALIDATE
+							? recordedValidator(validators, dir, path)
+							: undefined;
+					if (etag && answerFromRecord(request, response, etag)) return;
 				}
 				next();
 			});
