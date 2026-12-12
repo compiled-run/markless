@@ -321,13 +321,28 @@ describe('link bridge before the run half loads', () => {
 				b.anchor('/about', { [LINK]: '', [PREFETCH]: 'none' }),
 			(b: ReturnType<typeof bridge>) => b.anchor('/'),
 			(b: ReturnType<typeof bridge>) => b.anchor('/missing'),
-			(b: ReturnType<typeof bridge>) => b.anchor('https://elsewhere.test/about'),
 		]) {
 			const b = bridge();
 			b.dispatch('pointerdown', target(b));
 			expect(b.fetches).toEqual([]);
 			expect(b.loads).toHaveLength(1);
 		}
+	});
+
+	test('hover, focus or press on a link this tab never follows neither fetches nor wakes the run half', () => {
+		for (const target of [
+			(b: ReturnType<typeof bridge>) => b.anchor('https://elsewhere.test/about'),
+			(b: ReturnType<typeof bridge>) =>
+				b.anchor('/about', { [LINK]: '' }, { target: '_blank' }),
+			(b: ReturnType<typeof bridge>) => b.anchor('/about', { [LINK]: '', download: '' }),
+			(b: ReturnType<typeof bridge>) => b.anchor('/about', { [LINK]: '', rel: 'external' }),
+		])
+			for (const type of ['pointerover', 'pointerdown', 'touchstart', 'focusin']) {
+				const b = bridge();
+				b.dispatch(type, target(b), { pointerType: 'mouse' });
+				expect(b.fetches).toEqual([]);
+				expect(b.loads).toEqual([]);
+			}
 	});
 
 	test('a press outside any link does nothing', () => {
