@@ -10,7 +10,7 @@ import type { LinkResolveContext } from '../src/link-driver.ts';
 
 // The build runs a call ahead of time only when the analysis finds nothing of the page in its reach and two runs,
 // clock and randomness moved between them, agree byte for byte; storing then pays only if the result is smaller than
-// the app files the call reads.
+// the app files the call reads, or the call's counted work is large for its result's size.
 
 const app = mkdtempSync(join(tmpdir(), 'markless-build-time-setup-'));
 const publicDir = join(app, 'public');
@@ -243,12 +243,12 @@ test('a call that reaches a .tsrx module is declined by the analysis: the run ex
 	]);
 });
 
-test('a call that fetches nothing and imports no data file is declined without running', async () => {
+test('a call that reads no app file runs, and is declined when it does too little work for its result', async () => {
 	const decision = await decideSetupCall(context, importer, call('labels', 3), options);
 	expect(decision.chosen).toBe(false);
 	expect(decision.reasons.at(-1)).toEqual({
-		basis: 'proven',
-		text: 'fetches nothing and imports no data file, so its result could only add to what the page downloads: it is not run',
+		basis: 'checked',
+		text: 'declined: a 48-byte result is 63 B gzip, the call reads no app file, and its 5 units of work are under the 2000000 a result that size needs',
 	});
 }, 60_000);
 

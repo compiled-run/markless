@@ -30,15 +30,20 @@ const FILE_MODULE: ModuleCallReach = {
 			moduleWrites: [],
 			moduleReads: [],
 			unfollowable: [],
+			work: { sites: 0, calls: 0 },
 		},
 	],
 	changing: [],
 	changingExports: [],
+	workSites: [],
 	imports: [],
 	exports: { default: { unit: 0 } },
 	starExports: [],
 	members: [],
 };
+
+// A data module hands every importer the same object, and any importer can change it.
+const DATA_MODULE: ModuleCallReach = { ...FILE_MODULE, changingExports: ['default'] };
 
 const factsByFile = new Map<
 	string,
@@ -70,6 +75,7 @@ export function isDataModule(file: string): boolean {
 export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
 	const stat = statSync(file, { throwIfNoEntry: false });
 	if (!stat?.isFile()) return undefined;
+	if (isDataModule(file)) return DATA_MODULE;
 	if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return FILE_MODULE;
 	const cached = factsByFile.get(file);
 	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.facts;
@@ -97,6 +103,7 @@ export async function callReachWithFacts(
 	moduleId: string,
 	exportName: string,
 	virtualSources: ReadonlyMap<string, string> = new Map(),
+	args?: readonly unknown[],
 ): Promise<{
 	readonly reach: CallReachResult;
 	readonly factsOf: (module: string) => ModuleCallReach | undefined;
@@ -111,6 +118,7 @@ export async function callReachWithFacts(
 		},
 		entry,
 		exportName,
+		args,
 	);
 	return { reach, factsOf };
 }

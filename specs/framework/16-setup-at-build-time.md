@@ -60,7 +60,9 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
   an object's members that only feeds a comparison, arithmetic or a template keeps nothing of it, nor does calling a
   function held in a `const`, and iterating or spreading a `const` array of literals hands out only primitives, so
   none of these counts.
-  An imported value counts when the module it comes from, through any re-export, can change it;
+  An imported value counts when the module it comes from, through any re-export, can change it. A data module
+  (`.json`) hands every importer the same object, so reading one counts too: the build sees only the call's reach,
+  never every importer, so it cannot show that none changes it;
 - no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
   stored result would skip the wait;
 - no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
@@ -86,6 +88,12 @@ workers or load native add-ons. `fetch` answers only with the app's own public f
 - A build runs at most four such processes at once.
 - A second run seeds `Math.random` differently and moves the clock by 2.5 hours. It is made only for a call whose first
   run the cost model would store (see Cost): a call the first run already declines needs no check.
+- The run file counts the work each call does in it, the **work count**: one unit each time a function body is
+  entered, a loop iteration starts, or an object, array or `new` instance is made. The sites come from the call-reach
+  analysis of each module (`workSites`); the bundle adds a counter at each one and nothing else, and only the run file
+  carries it: the page's code never does. Work inside the engine's own built-ins (sorting, `JSON.parse`, a typed
+  array's `fill`) is not counted, so the count depends only on the app's code and the call's arguments, never on
+  the machine or its speed. A built-in's callbacks are app code and count.
 
 The call is declined unless:
 
@@ -97,34 +105,64 @@ The call is declined unless:
   the first;
 - the second run makes the call twice in the same module instance and both give the same bytes. This catches a result
   that depends on what earlier calls left behind in ways the analysis missed. It is a check, not a proof: the proof is
-  the module-state rule above.
+  the module-state rule above;
+- for a call stored for its work alone (see Cost), both runs counted the same work. A count that moves with the clock
+  or the seed could make two builds of one tree choose differently.
 
 A file the call fetched is a build input: other build stages can read which files each call read.
 
 ### Cost (checked)
 
-`storingSetupPays` stores a result when its gzip size is smaller than the gzip size of the app files the call reads:
-the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches. Those are
-what the page then no longer downloads. Script code the call reaches earns no credit: whether the page still loads it
-once the call is stored is known only when the whole client graph is, after the call is decided.
+`storingSetupPays` stores a result when either holds:
 
-The choice reads bytes only, never a measured time, so two builds of one tree choose alike on any machine.
+- **It is smaller than what the call reads:** its gzip size is smaller than the gzip size of the app files the call
+  reads: the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches.
+  Those are what the page then no longer downloads. Script code the call reaches earns no credit: whether the page
+  still loads it once the call is stored is known only when the whole client graph is, after the call is decided.
+- **It saves more work than its bytes cost:** its work count is at least `SETUP_WORK_MIN` (2,000,000 units) and at
+  least `SETUP_WORK_PER_GZIP_BYTE` (300) units for each gzip byte of the result.
+
+The choice reads bytes and counts only, never a measured time, so two builds of one tree choose alike on any machine.
 `packages/bundler/test/perf-guards/bench-determinism.guard.ts` builds the benchmark app twice, cold under CPU load and
 then warm, and compares every output byte.
 
-A call whose reach fetches nothing and imports no data module can never be stored, so the analysis declines it
-(proven) and it is not run at all. However long such a pure computation takes, it stays in the browser: its saving
-can be priced only by the work it does, and a count of that work that is the same on every machine does not exist yet.
+Why these two numbers. Counted by the build on 11 December 2026 on macOS arm64 (the test fixtures' counts are pinned
+in tests CI runs on Linux x64):
+
+| Call | Work count | Result, gzip | Stored? |
+| --- | --- | --- | --- |
+| The benchmark app's table of records (`generateRecords()`) | 2,203 | 5,088 B | no: 908 times under the floor |
+| A 3D app's washing line settled for 240 frames (`settledLine()`) | 89,824,447 | 21,352 B | its count pays 14 times over; refused by the module-state rule (see Candidates) |
+| The same app's land analysis and dressing step | 1,018,583,263 | 1,948,418 B | yes: 1.7 times what its bytes need |
+
+- **The floor** sits near the geometric middle of the two ends, the records and the dressing step (462,000 times
+  apart), so each is hundreds of times from it: the records 908 times under, the dressing 509 times over. A call at
+  the floor takes about 5 ms on the fastest machine measured, so a stored result replaces work a visitor would notice.
+- **The rate** prices the bytes at the slowest link the game is measured on. At 10 Mbit/s a gzip byte takes 0.8 µs to
+  arrive. The fastest per-unit times measured are 2.7 to 3.1 ns (the washing line, 240 to 280 ms in Chromium on a quiet
+  machine) and 3.3 ns (the dressing step, 3.4 s); 0.8 µs is about 240 to 300 units. At 300 units per byte, a stored
+  result arrives over 10 Mbit/s no later than a fast machine would finish the work; on a faster link or a slower
+  machine it wins by more.
+
+A call that reads no app file is run so it can be counted, unless the analysis bounds its count first (proven): when
+its reach holds no loop, no recursion, no function handed to other code (a built-in that calls back, such as `map`)
+and no member the engine runs without a call (an accessor, `next`, `then`, `valueOf`), each run of a function counts
+its own sites and makes at most its own number of calls, each into a function it can reach. The bound is a function's
+sites plus its calls times the largest bound among what it calls. A call bounded under `SETUP_WORK_MIN` is declined
+without running. A wrong bound could only decline a call, never store one: storing still needs a counted run. A sync
+result over the inline limit below is still declined, whatever its count.
 
 An async call's result is a file fetched when the call runs. A sync call's result travels inside its module,
 only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined.
 
-Measured on 11 December 2026 through this rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
+Measured on 11 December 2026 through the size rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
 search index (120 KB gzip from 1.5 MB gzip of notes) are stored by the build. A 3D app's whole prepared land and its
 dressing step are declined by the analysis as written (imports it cannot follow, reads of `self`). Run by hand, the
 land is 43.7 MB gzip against 6.1 MB gzip of the height maps it reads, so this rule declines it too; the dressing step
 can only be a call that reads those same maps, and at 1.95 MB gzip this rule would store it once the analysis lets
-it through.
+it through. The same app's washing line, once its settle is a plain function, reads no file and pays by its work,
+but it is refused: the 3D library it reaches keeps scratch objects in its modules, and the analysis cannot yet tell
+scratch, written before it is read on every call, from state that outlives a call.
 
 ### Key
 
@@ -151,7 +189,7 @@ this feature.
 
 ### Report
 
-The report is a build output, so it holds bytes, reasons and outcomes, never measured times. `build/build-time-setup.json` holds one entry per candidate, chosen or declined: the call and its place, every reason
+The report is a build output, so it holds bytes, work counts, reasons and outcomes, never measured times. `build/build-time-setup.json` holds one entry per candidate, chosen or declined: the call and its place, every reason
 with its basis, the cost figures, the key, and the modules and files the key covers.
 
 ### Engines
@@ -167,4 +205,3 @@ record the largest difference against the build.
 - `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
 - The browser comparison command and its CI lane.
 - Results travel in a side file of their own until the value format carries binary buffers; then they use it.
-- A JSON data module's object, changed by an importer, is not tracked.

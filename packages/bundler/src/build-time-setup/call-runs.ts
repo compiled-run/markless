@@ -4,6 +4,7 @@ import type { LinkResolveContext } from '../link-driver.ts';
 import { sha256, type PlannedCall } from './call-plan.ts';
 import { runSetupCalls, type SetupRunOutput } from './evaluate.ts';
 import { bundleRunFile } from './run-file.ts';
+import { WORK_COUNT_EXPORT, workCountExport } from './work-count.ts';
 
 export type CallRunsOptions = {
 	readonly publicDir: string;
@@ -113,6 +114,7 @@ async function runSide(
 			clockOffsetMs,
 			outDir,
 			repeat: side === 'b',
+			workCount: WORK_COUNT_EXPORT,
 		});
 		for (const [at, output] of outputs.entries()) {
 			if (!output.ok) continue;
@@ -139,7 +141,7 @@ function runEntry(
 		entry,
 		virtualSources: new Map([
 			...plans.flatMap((plan) => [...plan.target.virtualSources]),
-			[entry, exports.join('\n')],
+			[entry, [...exports, workCountExport].join('\n')],
 		]),
 	};
 }
@@ -151,6 +153,8 @@ function cachedRuns(workDir: string, codeKey: string): readonly SetupRunOutput[]
 	const recordFile = join(workDir, `${codeKey}.json`);
 	if (!existsSync(recordFile)) return null;
 	const record = JSON.parse(readFileSync(recordFile, 'utf8')) as RunRecord;
+	// Runs kept by a build that did not count work would report a different decision than this build makes.
+	if (record.runs.some((run) => run.ok && run.work === undefined)) return null;
 	for (const [path, hash] of record.fileHashes) {
 		if (!existsSync(path) || sha256(readFileSync(path)) !== hash) return null;
 	}

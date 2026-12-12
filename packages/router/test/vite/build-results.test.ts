@@ -34,17 +34,31 @@ const packagesRoot = resolve(import.meta.dirname, '../../..');
 // One row of the table the calls read: a chunk that holds it ships the table, so setup would run in the browser.
 const TABLE_MARK = 987_654_321;
 const ROWS = Array.from({ length: 20_000 }, (_, index) => (index === 12_345 ? TABLE_MARK : (index * 7919) % 100_003));
+// The sync calls read no file, so they are stored for their counted work: 110 passes over the table clear the floor.
+const PASSES = 110;
+
+const tableTotal = (seed: number) => {
+	let total = 0;
+	for (let pass = 0; pass < PASSES; pass++)
+		for (const row of ROWS) total = (total + ((row * seed + pass) % 97)) % 1_000_003;
+	return total;
+};
+
+const wordCount = (seed: number, word: number) =>
+	ROWS.filter((row) => (row * seed) % 64 === word).length;
 
 const FILES: Record<string, string> = {
-	'lib/table.json': JSON.stringify({ rows: ROWS }),
+	'public/table.json': JSON.stringify({ rows: ROWS }),
 	'lib/prepare.ts': [
-		'import table from "./table.json";',
+		`const ROWS = [${ROWS.join(', ')}];`,
 		'export function tableTotal(seed: number) {',
 		'\tlet total = 0;',
-		'\tfor (const row of table.rows) total = (total + ((row * seed) % 97)) % 1_000_003;',
+		`\tfor (let pass = 0; pass < ${PASSES}; pass++)`,
+		'\t\tfor (const row of ROWS) total = (total + ((row * seed + pass) % 97)) % 1_000_003;',
 		'\treturn { seed, total };',
 		'}',
 		'export async function wordCounts(seed: number) {',
+		'\tconst table = (await (await fetch("/table.json")).json()) as { rows: number[] };',
 		'\tconst counts = new Uint32Array(64);',
 		'\tfor (const row of table.rows) counts[(row * seed) % 64]! += 1;',
 		'\treturn { seed, counts };',
@@ -96,7 +110,7 @@ type App = { readonly root: string; readonly server: BuiltServer; readonly expec
 
 async function writeApp(): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-build-results-')));
-	for (const dir of ['pages', 'lib', 'node_modules/@markless'])
+	for (const dir of ['pages', 'lib', 'public', 'node_modules/@markless'])
 		await mkdir(join(root, dir), { recursive: true });
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
@@ -104,16 +118,12 @@ async function writeApp(): Promise<string> {
 	return root;
 }
 
-async function expectedValues(root: string): Promise<Expected> {
-	const prepare = (await import(join(root, 'lib/prepare.ts'))) as {
-		tableTotal(seed: number): { total: number };
-		wordCounts(seed: number): Promise<{ counts: Uint32Array }>;
-	};
+function expectedValues(): Expected {
 	return {
-		body: prepare.tableTotal(7).total,
-		computed: prepare.tableTotal(3).total,
-		words: (await prepare.wordCounts(5)).counts[1]!,
-		attached: prepare.tableTotal(11).total * 2,
+		body: tableTotal(7),
+		computed: tableTotal(3),
+		words: wordCount(5, 1),
+		attached: tableTotal(11) * 2,
 	};
 }
 
@@ -139,7 +149,7 @@ describe('calls the build runs in a .tsrx page', () => {
 		app = {
 			root,
 			server: await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root }),
-			expected: await expectedValues(root),
+			expected: expectedValues(),
 		};
 	});
 	afterAll(async () => {

@@ -71,6 +71,10 @@ export type CallReachUse = {
 	/** `call` runs it, `construct` makes an instance, `member` reads a static member of it, `escape` hands it on. */
 	readonly how: 'call' | 'construct' | 'member' | 'escape';
 	readonly member?: string;
+	/** For a function handed on: the function returns it, so this run does not call it. */
+	readonly returned?: true;
+	/** For a function handed on: a built-in runs it once per element, as a loop of the unit records. */
+	readonly perElement?: true;
 };
 
 export type CallReachUnit = {
@@ -93,6 +97,8 @@ export type CallReachUnit = {
 	readonly unfollowable: ReadonlyArray<CallReachUnfollowable>;
 	/** For a class: the class it extends. */
 	readonly superClass?: CallReachTarget;
+	/** The work one run of it does outside the functions it calls: see `CallReachWork`. */
+	readonly work: CallReachWork;
 };
 
 /** A function stored under a property name: it can run once its owner exists (a class constructed, a unit run). */
@@ -101,6 +107,54 @@ export type CallReachMember = {
 	readonly unit: number;
 	readonly owner: { readonly class: number } | { readonly unit: number };
 	readonly accessor?: true;
+};
+
+/**
+ * Where a build-time run counts one unit of work, as source offsets: `at` is a statement position inside a function
+ * body, after its directives; a `statement` site is a loop body written without braces; an `expression` site is an
+ * arrow's expression body, or an object, array or `new` expression (with any type assertion around it).
+ */
+export type CallReachWorkSite =
+	| { readonly at: number }
+	| { readonly start: number; readonly end: number; readonly statement?: true };
+
+/**
+ * A number a loop's trip count is made of: written in the code, a number argument of the function (by position), the
+ * length of a list argument, or how many arguments a rest parameter from that position gets.
+ */
+export type CallReachTripValue =
+	| { readonly number: number }
+	| { readonly param: number }
+	| { readonly length: number }
+	| { readonly rest: number };
+
+/**
+ * How many times a loop's body runs, when the code states it: `for (let i = from; i < to; i += step)` with a counter
+ * nothing else assigns, or `for (const x of list)` over a list of known length.
+ */
+export type CallReachLoopTrips =
+	| {
+			readonly from: CallReachTripValue;
+			readonly to: CallReachTripValue;
+			readonly step: CallReachTripValue;
+			readonly inclusive: boolean;
+			readonly down: boolean;
+	  }
+	| { readonly over: CallReachTripValue };
+
+/**
+ * Work sites and calls (`f()`, `new C()`, tagged templates) one run of a function passes outside its loops, and each
+ * loop: its trip count when the code states it (null when not), the work of one trip, and, for a callback a built-in
+ * runs once per element (`list.map((x) => ...)`), the function it runs.
+ */
+export type CallReachWork = {
+	readonly sites: number;
+	readonly calls: number;
+	readonly loops?: ReadonlyArray<{
+		readonly trips: CallReachLoopTrips | null;
+		readonly work: CallReachWork;
+		readonly callback?: number;
+	}>;
 };
 
 /** One module's call-reach facts, read from its own source: what callers link across the module graph. */
@@ -113,6 +167,8 @@ export type ModuleCallReach = {
 	readonly changing: ReadonlyArray<string>;
 	/** Export names whose value is among `changing`. */
 	readonly changingExports: ReadonlyArray<string>;
+	/** Function bodies entered, loop iterations and objects made, in source order, outer sites before inner ones. */
+	readonly workSites: ReadonlyArray<CallReachWorkSite>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */
 	readonly imports: ReadonlyArray<{
 		readonly specifier: string;
@@ -156,6 +212,11 @@ export type CallReachResult = {
 	/** Reads by reached functions of module values that can change after their module loads. */
 	readonly changingReads: ReadonlyArray<CallReachSite<CallReachModuleRead>>;
 	readonly engineMath: number;
+	/**
+	 * The most units of work (see `CallReachWorkSite`) one call can count, when its reach has no loop, no recursion,
+	 * no function handed to other code and no member that runs without a call; null when it has any of them.
+	 */
+	readonly workBound: number | null;
 	/** Everything the walk could not follow: when any is present the reach is incomplete. */
 	readonly unfollowable: ReadonlyArray<
 		CallReachSite<{

@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path';
 import type { Plugin } from 'rolldown';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { isNodeBuiltinSpecifier } from '../vite/browser-node-guard.ts';
+import { workCountPlugin } from './work-count.ts';
 
 export type RunFileInput = {
 	/** The module whose export the call names. */
@@ -15,7 +16,8 @@ export type RunFileInput = {
 
 /**
  * Bundles the code a call runs into one self-contained file, resolving every import as the app's build does, so the
- * confined process runs that file and nothing else. Runs in the trusted build process, which already runs Vite.
+ * confined process runs that file and nothing else, counting its work. Runs in the trusted build process, which
+ * already runs Vite.
  */
 export async function bundleRunFile(
 	context: LinkResolveContext,
@@ -27,7 +29,11 @@ export async function bundleRunFile(
 		platform: 'node',
 		logLevel: 'silent',
 		transform: { define: { 'import.meta.env': JSON.stringify(input.env) } },
-		plugins: [virtualSourcesPlugin(input.virtualSources), appResolverPlugin(context)],
+		plugins: [
+			workCountPlugin(input.virtualSources),
+			virtualSourcesPlugin(input.virtualSources),
+			appResolverPlugin(context),
+		],
 	});
 	try {
 		await build.write({ file: input.outFile, format: 'esm', codeSplitting: false });
