@@ -12,7 +12,7 @@ import type { FetchFunctionOptions } from 'vite/module-runner';
 import type { MarklessEnvironment } from '../types.ts';
 import { preflightTsrxModuleDiagnostics } from '../transform.ts';
 import { createDevErrorClientAsset } from '../dev-error/client-asset.ts';
-import { createDevPreloadClientAsset, MARKLESS_DEV_PRELOAD_CLIENT_ID } from './dev-preload-plan.ts';
+import { createDevPreloadClientAsset, MARKLESS_DEV_PRELOAD_CLIENT_ID } from './dev-preload-client.ts';
 import {
 	MARKLESS_DEV_ERROR_CLEAR_EVENT,
 	MARKLESS_DEV_ERROR_CLIENT_ID,
@@ -470,7 +470,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			return id === MARKLESS_DEV_ERROR_CLIENT_ID ? RESOLVED_DEV_ERROR_CLIENT_ID : null;
 		},
 		load(id: string) {
-			if (id === RESOLVED_DEV_PRELOAD_CLIENT_ID) return createDevPreloadClientAsset();
+			if (id === RESOLVED_DEV_PRELOAD_CLIENT_ID) return createDevPreloadClientAsset(options.base);
 			return id === RESOLVED_DEV_ERROR_CLIENT_ID
 				? createDevErrorClientAsset(joinURL(options.base, '/@vite/client'))
 				: null;

@@ -9,7 +9,7 @@ import {
 	MARKLESS_DEV_PRELOAD_EVENT,
 	MARKLESS_DEV_PRELOAD_PATH,
 	PLAN_PENDING,
-} from '@markless/web/fns/dev-preload';
+} from '../../../bundler/src/vite/dev-preload-client.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 
 // A dev server preloads at idle what the page's production build would preload, so the first press does not wait

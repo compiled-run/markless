@@ -5,7 +5,7 @@ import {
 	MARKLESS_DEV_PRELOAD_EVENT,
 	MARKLESS_DEV_PRELOAD_PATH,
 	PLAN_PENDING,
-} from '@markless/web/fns/dev-preload';
+} from './dev-preload-client.ts';
 import {
 	computeInteractionClosures,
 	type InteractionClosureModule,
@@ -23,7 +23,6 @@ import {
 	unwrapViteId,
 } from '../virtual-ids.ts';
 
-export const MARKLESS_DEV_PRELOAD_CLIENT_ID = 'virtual:markless:dev-preload-client';
 
 // Transforms the plan runs at once, and only once the page's requests have been quiet for a while:
 // a first event's imports come one after another, with gaps between them.
@@ -69,13 +68,6 @@ type PlanInput = {
 	readonly importsOf: (code: string, url: string) => CodeImports;
 	readonly pageQuiet: () => Promise<void>;
 };
-
-export function createDevPreloadClientAsset(): string {
-	return `import { preloadPageWhenIdle, rewarmPage } from '@markless/web/fns/dev-preload';
-preloadPageWhenIdle(import.meta.hot);
-import.meta.hot?.on('vite:afterUpdate', rewarmPage);
-`;
-}
 
 // Answers a page with the modules its production build would preload for it, as the URLs its own imports ask for.
 export function installDevPreloadPlan(

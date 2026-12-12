@@ -4,7 +4,7 @@ import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page, type Request } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
-import { MARKLESS_DEV_PRELOAD_CLIENT_ID } from '../../../bundler/src/vite/dev-preload-plan.ts';
+import { MARKLESS_DEV_PRELOAD_CLIENT_ID } from '../../../bundler/src/vite/dev-preload-client.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 
 // /guide and /reference keep two parts, one with state() and one with storage(). As a link click starts an in-place

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { nextWarmupPhase, type WarmupEvent, type WarmupPhase } from '../src/fns/dev-preload.ts';
+import { nextWarmupPhase, type WarmupEvent, type WarmupPhase } from '../src/vite/dev-preload-client.ts';
 
 // Every move the dev warm-up makes, and the ones it must never make.
 const ALLOWED: ReadonlyArray<readonly [WarmupPhase, WarmupEvent, WarmupPhase]> = [
