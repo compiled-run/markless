@@ -145,6 +145,79 @@ const FILES: Record<string, string> = {
 		'import cloth from "../data/cloth.bin";',
 		'export const settled = fetch(cloth).then((response) => response.arrayBuffer());',
 	].join('\n'),
+	// One table of areas every area page shares, each page starting one area by name, and one shared component that
+	// starts whichever area its page names.
+	'world/areas.ts': [
+		'export const areas = {',
+		'\tharbour: () => import("./harbour.ts"),',
+		'\tquarry: () => import("./quarry.ts"),',
+		'\torchard: () => import("./orchard.ts"),',
+		'};',
+	].join('\n'),
+	'world/harbour.ts': [
+		'type Tide = { readonly level: number };',
+		'import boats from "../data/boats.bin";',
+		'export async function enter(canvas: HTMLCanvasElement): Promise<Tide> {',
+		'\tconst { tide } = await import("./tide.ts");',
+		'\tcanvas.dataset.area = `harbour ${boats} ${await tide}`;',
+		'\treturn { level: 1 };',
+		'}',
+	].join('\n'),
+	'world/tide.ts': ['import table from "../data/tide.bin";', 'export const tide = Promise.resolve(table);'].join('\n'),
+	'world/quarry.ts': [
+		'import stone from "../data/stone.bin";',
+		'export async function enter(canvas: HTMLCanvasElement) {',
+		'\tcanvas.dataset.area = `quarry ${stone}`;',
+		'\tconst heard = new Promise((done) => canvas.addEventListener("pointerdown", done, { once: true }));',
+		'\tvoid heard.then(async () => (await import("./echo.ts")).ring(canvas));',
+		'}',
+	].join('\n'),
+	'world/echo.ts': [
+		'import echo from "../data/echo.bin";',
+		'export async function ring(canvas: HTMLCanvasElement) {',
+		'\tcanvas.dataset.echo = `${(await (await fetch(echo)).arrayBuffer()).byteLength}`;',
+		'}',
+	].join('\n'),
+	'world/orchard.ts': [
+		'import trees from "../data/trees.bin";',
+		'export async function enter(canvas: HTMLCanvasElement) {',
+		'\tcanvas.dataset.area = `orchard ${trees}`;',
+		'}',
+	].join('\n'),
+	'pages/harbour.tsrx': [
+		'import { areas } from "../world/areas.ts";',
+		'export default function Harbour() @{',
+		'\t<canvas attach={(canvas) => { void areas.harbour().then((area) => area.enter(canvas)); }} />',
+		'}',
+	].join('\n'),
+	'pages/quarry.tsrx': [
+		'import { areas } from "../world/areas.ts";',
+		'export default function Quarry() @{',
+		'\t<canvas id="quarry" attach={(canvas) => { void areas.quarry().then((area) => area.enter(canvas)); }} />',
+		'}',
+	].join('\n'),
+	'pages/orchard.tsrx': [
+		'import { areas } from "../world/areas.ts";',
+		'export default function Orchard() @{',
+		'\t<canvas attach={(canvas) => { void areas.orchard().then((area) => area.enter(canvas)); }} />',
+		'}',
+	].join('\n'),
+	'components/view.tsrx': [
+		'import { areas } from "../world/areas.ts";',
+		'type Name = keyof typeof areas;',
+		'function show(canvas: HTMLCanvasElement, name: Name) {',
+		'\tvoid areas[name]().then((area) => area.enter(canvas));',
+		'}',
+		'export function View(props: { name: Name }) @{',
+		'\t<canvas attach={(canvas) => show(canvas, props.name)} onVisible={() => {}} />',
+		'}',
+	].join('\n'),
+	'pages/view.tsrx': [
+		'import { View } from "../components/view.tsrx";',
+		'export default function ViewPage() @{',
+		'\t<View name="orchard" />',
+		'}',
+	].join('\n'),
 };
 
 // Bytes that are not text, so each is a file module; sizes differ so each file is told apart by its bytes.
@@ -158,6 +231,11 @@ const MEDIA: Record<string, number> = {
 	'data/cave.bin': 9500,
 	'data/tent.bin': 10000,
 	'data/cloth.bin': 11000,
+	'data/boats.bin': 4000,
+	'data/tide.bin': 4500,
+	'data/stone.bin': 3000,
+	'data/echo.bin': 13000,
+	'data/trees.bin': 3500,
 };
 
 type App = { readonly root: string; readonly server: BuiltServer };
@@ -224,11 +302,11 @@ describe('parts: modules an app loads with import()', () => {
 				expect.arrayContaining([`${FILE_FETCHED.intent}${step}`, FILE_FETCHED.idle]),
 			);
 		expect(file('data/sales.bin').fetched['pages/dashboard.tsrx']).not.toContain(`${FILE_FETCHED.intent}${traffic[0]!.step}`);
-		for (const source of ['data/meadow.bin', 'data/cave.bin']) {
-			expect(file(source).fetched).toEqual({ 'pages/scene.tsrx': [FILE_FETCHED.idle] });
-			expect(file(source).firstLoadBytes).toEqual({ 'pages/scene.tsrx': 0 });
-		}
+		expect(file('data/meadow.bin').fetched).toEqual({ 'pages/scene.tsrx': [FILE_FETCHED.idle] });
+		expect(file('data/meadow.bin').firstLoadBytes).toEqual({ 'pages/scene.tsrx': 0 });
+		// The cave is loaded from a listener the start hands to the canvas: its file comes when that code runs.
 		expect(part('scene/areas/cave.ts').loadedBy).toEqual([{ route: 'pages/scene.tsrx', step: 'boot', kind: 'boot' }]);
+		expect(file('data/cave.bin').fetched).toEqual({ '*': [FILE_FETCHED.importerRuns] });
 		expect(part('tabs/reviews-more.ts').loadedBy.every((loader) => loader.through?.[0] === 'tabs/reviews.ts')).toBe(true);
 	});
 
@@ -254,6 +332,49 @@ describe('parts: modules an app loads with import()', () => {
 		expect(parts.unattributed).toEqual([]);
 		expect(parts.parts.map((entry) => entry.part)).not.toContain('report/on-server.ts');
 		expect(JSON.stringify(parts)).not.toMatch(/\d+\s*ms|"time|"duration/i);
+	});
+
+	test('each area of a shared table belongs to the page that starts it, never to a page that picks one by a computed name', async () => {
+		const { file, part, parts } = await records(app!);
+		for (const area of ['harbour', 'quarry', 'orchard'])
+			expect(part(`world/${area}.ts`).loadedBy).toEqual([{ route: `pages/${area}.tsrx`, step: 'boot', kind: 'boot' }]);
+		expect(part('world/echo.ts').loadedBy).toEqual([
+			{ route: 'pages/quarry.tsrx', step: 'boot', kind: 'boot', through: ['world/quarry.ts'] },
+		]);
+		for (const [source, page] of [
+			['data/boats.bin', 'pages/harbour.tsrx'],
+			['data/stone.bin', 'pages/quarry.tsrx'],
+			['data/trees.bin', 'pages/orchard.tsrx'],
+		] as const)
+			expect(file(source).fetched).toEqual({ [page]: [FILE_FETCHED.idle] });
+		expect(file('data/echo.bin').fetched).toEqual({ '*': [FILE_FETCHED.importerRuns] });
+		expect(JSON.stringify(parts.parts.flatMap((entry) => entry.loadedBy))).not.toContain('pages/view.tsrx');
+		const warned = parts.parts.flatMap((entry) =>
+			entry.waitsOn.filter((wait) => wait.diagnostic).map((wait) => `${entry.part} -> ${wait.part}`),
+		);
+		expect(warned.sort()).toEqual(['camp/camp.ts -> camp/washline.ts', 'world/harbour.ts -> world/tide.ts']);
+		const harbour = part('world/harbour.ts').waitsOn[0]!;
+		expect(harbour).toMatchObject({ part: 'world/tide.ts', values: ['tide'], at: 'world/harbour.ts:4' });
+		expect(harbour.diagnostic!.message).toContain('pages/harbour.tsrx loads that part as it starts');
+		expect(part('world/quarry.ts').waitsOn).toEqual([{ part: 'world/echo.ts', values: [], at: 'world/quarry.ts:5' }]);
+	});
+
+	test("a part loaded only after a moment the start hands on is fetched at that moment, not at page load", async () => {
+		const { href } = await records(app!);
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			const requests = await watchRequests(tab);
+			await tab.goto(`${app!.server.origin}/quarry`, { waitUntil: 'networkidle' });
+			await expect.poll(() => requests.includes(href('data/stone.bin'))).toBe(true);
+			await tab.evaluate(() => new Promise((done) => requestIdleCallback(() => setTimeout(done, 500))));
+			expect(requests).not.toContain(href('data/echo.bin'));
+			await tab.dispatchEvent('#quarry', 'pointerdown');
+			await expect.poll(() => tab.locator('#quarry').getAttribute('data-echo')).toBe('13000');
+			expect(requests.filter((path) => path === href('data/echo.bin'))).toHaveLength(1);
+		} finally {
+			await browser.close();
+		}
 	});
 
 	test('at idle the dashboard fetches each panel\'s file once, before any input; the click fetches no file', async () => {

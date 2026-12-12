@@ -12,7 +12,7 @@ import {
 	type Ast,
 	type Binding,
 } from './call-reach-ast.ts';
-import { dynamicImportUse } from './call-reach-dynamic-imports.ts';
+import { dynamicImportUse, runsInPlace } from './call-reach-dynamic-imports.ts';
 import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
@@ -521,7 +521,11 @@ class ModuleReader {
 			parent?.type === 'ReturnStatement' ||
 			(parent?.type === 'ArrowFunctionExpression' && parent.body === node);
 		this.#units[outer]!.uses.push(
-			returned ? { target: { unit }, how: 'escape', returned: true } : { target: { unit }, how: 'escape' },
+			returned
+				? { target: { unit }, how: 'escape', returned: true }
+				: runsInPlace(this.#module, node)
+					? { target: { unit }, how: 'escape', now: true }
+					: { target: { unit }, how: 'escape' },
 		);
 		return unit;
 	}
@@ -958,7 +962,8 @@ class ModuleReader {
 			this.#members.push({ name: key, unit: target.unit, owner: { unit } });
 			return;
 		}
-		uses.push({ target, how: howUsed(node, parent) });
+		const how = howUsed(node, parent);
+		uses.push(how === 'escape' && runsInPlace(this.#module, node) ? { target, how, now: true } : { target, how });
 	}
 }
 

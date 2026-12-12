@@ -17,6 +17,7 @@ type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
 type Unfollowable = CallReachResult['unfollowable'][number];
 type DynamicImportSite = CallReachResult['dynamicImports'][number];
+type ReachStep = { readonly to: UnitRef; readonly now: boolean; readonly exact: boolean };
 // Export names already looked up in each module during one lookup, so `export *` cycles end.
 type ExportsSeen = Map<string, Set<string>>;
 
@@ -60,6 +61,7 @@ class CallReachLinker {
 	readonly #importTargets = new Map<string, Map<number, string | null>>();
 	readonly #unfollowable: Unfollowable[] = [];
 	readonly #dynamicImports: DynamicImportSite[] = [];
+	readonly #dynamicImportUnits: UnitRef[] = [];
 	readonly #followDynamicImports: boolean;
 	readonly #args: readonly unknown[] | undefined;
 	#start: UnitRef | null = null;
@@ -74,6 +76,10 @@ class CallReachLinker {
 		this.#evaluate(moduleId, null);
 		const starts = exportNames.map((exportName) => this.#enterExport(moduleId, exportName));
 		for (let next = 0; next < this.#queue.length; next++) this.#follow(this.#queue[next]!);
+		this.#markDynamicImports([
+			this.#ref(moduleId, TOP_LEVEL),
+			...starts.filter((start): start is UnitRef => start !== null),
+		]);
 		// What one call makes anew, and the work it bounds, are facts of a single called export.
 		this.#start = starts.length === 1 ? starts[0]! : null;
 		return this.#result(this.#start);
@@ -274,6 +280,7 @@ class CallReachLinker {
 				module: current.module,
 				via: this.#via(current),
 			});
+			this.#dynamicImportUnits.push(current);
 			if (target && this.#followDynamicImports) this.#evaluate(target, current);
 		});
 		for (const use of unit.uses) {
@@ -297,6 +304,65 @@ class CallReachLinker {
 		for (const star of facts.starExports)
 			if (this.#changingImport(next, { import: star, name: target.name }, depth + 1)) return target.name;
 		return null;
+	}
+
+	// An `import()` the call reaches only by guessing a property name, or only in code handed on to run later, says so.
+	#markDynamicImports(starts: readonly UnitRef[]) {
+		if (this.#dynamicImports.length === 0) return;
+		const exact = this.#spread(starts, (step) => step.exact);
+		const now = this.#spread(starts, (step) => step.exact && step.now);
+		this.#dynamicImports.forEach((site, index) => {
+			const unit = this.#dynamicImportUnits[index]!;
+			if (!exact.has(unit)) this.#dynamicImports[index] = { ...site, throughComputedName: true };
+			else if (!now.has(unit)) this.#dynamicImports[index] = { ...site, later: true };
+		});
+	}
+
+	// The reached units `starts` lead to through steps `takes` accepts.
+	#spread(starts: readonly UnitRef[], takes: (step: ReachStep) => boolean): Set<UnitRef> {
+		const reached = new Set<UnitRef>();
+		const queue = starts.filter((start) => this.#reachedFrom.has(start));
+		for (const start of queue) reached.add(start);
+		for (let next = 0; next < queue.length; next++)
+			for (const step of this.#steps(queue[next]!))
+				if (!reached.has(step.to) && this.#reachedFrom.has(step.to) && takes(step)) {
+					reached.add(step.to);
+					queue.push(step.to);
+				}
+		return reached;
+	}
+
+	// Where running a unit leads: what it evaluates, calls, constructs or hands on, and the members its property names
+	// reach. `now` holds for a step taken during the unit's own run; `exact` for one that guesses no property name.
+	#steps(ref: UnitRef): ReachStep[] {
+		const facts = this.#factsByModule.get(ref.module)!;
+		const unit = facts.units[ref.unit]!;
+		const steps: ReachStep[] = [];
+		const take = (to: UnitRef | null, now = true, exact = true) => {
+			if (to) steps.push({ to, now, exact });
+		};
+		facts.imports.forEach((record, index) => {
+			const evaluated = record.dynamic
+				? record.unit === ref.unit && this.#followDynamicImports
+				: ref.unit === TOP_LEVEL;
+			if (!evaluated) return;
+			const target = this.#importTargets.get(ref.module)?.get(index);
+			if (target && this.#factsByModule.get(target)) take(this.#ref(target, TOP_LEVEL));
+		});
+		for (const use of unit.uses)
+			take(
+				this.#targetUnit(ref.module, use.target, ref),
+				use.how !== 'escape' || !!use.now || !!use.perElement,
+			);
+		if (unit.superClass) take(this.#targetUnit(ref.module, unit.superClass, ref));
+		for (const name of unit.members)
+			for (const entry of this.#membersByName.get(name) ?? [])
+				take(this.#ref(entry.module, entry.member.unit));
+		if (unit.anyMember || unit.indexMember)
+			for (const [name, entries] of this.#membersByName)
+				if (unit.anyMember || isIndexName(name))
+					for (const entry of entries) take(this.#ref(entry.module, entry.member.unit), true, false);
+		return steps;
 	}
 
 	#report(reason: LinkUnfollowableReason, module: string, from: UnitRef | null, detail: string) {

@@ -25,6 +25,8 @@ export type PartLoad = {
 	readonly awaited?: true;
 	/** Exports of the part whose own value the code waits for. */
 	readonly awaitedReads?: readonly string[];
+	/** The `import()` runs only in a function the code hands on (a listener, a timer, another promise's `.then`). */
+	readonly later?: true;
 };
 
 /** An `import()` whose module name is built at run time: the build cannot say what it loads. */
@@ -56,6 +58,8 @@ export type PartLoader = {
 	readonly order: number;
 	/** The parts between the step and this one: empty when the step's own code loads it. */
 	readonly through: readonly string[];
+	/** The step's own run never loads it: only code it hands on to run at a moment of its own does. */
+	readonly later?: true;
 };
 
 /** A compiled step: the module of one symbol (a handler, an attach, an async step's runner) or a group of them. */
@@ -101,8 +105,8 @@ export function partLoaders(
 				if (!has(consumer, id)) continue;
 				if (consumer.kind !== 'boot' && boot && has(boot, id)) continue;
 				const loader = { route: route.route, step: consumer.key, kind: consumer.kind, order };
-				walkParts(step.loads, parts, (part, through) =>
-					addLoader(loaders, part, { ...loader, through }),
+				walkParts(step.loads, parts, (part, through, later) =>
+					addLoader(loaders, part, { ...loader, through, ...(later ? { later } : {}) }),
 				);
 			}
 		});
@@ -110,24 +114,32 @@ export function partLoaders(
 	return loaders;
 }
 
+// Nearest parts first. The parts the step's own run loads are walked first; a part only a later load leads to is later.
 function walkParts(
 	loads: readonly PartLoad[],
 	parts: ReadonlyMap<string, PartFacts>,
-	visit: (part: string, through: readonly string[]) => void,
+	visit: (part: string, through: readonly string[], later: true | undefined) => void,
 ) {
-	const seen = new Set<string>();
-	let wave = loads.map((load) => ({ part: load.part, through: [] as readonly string[] }));
-	while (wave.length) {
-		const next: typeof wave = [];
-		for (const { part, through } of wave) {
-			if (seen.has(part)) continue;
-			seen.add(part);
-			visit(part, through);
-			for (const load of parts.get(part)?.loads ?? [])
-				next.push({ part: load.part, through: [...through, part] });
+	const credited = new Set<string>();
+	const walk = (onRun: boolean) => {
+		const follows = (load: PartLoad) => !onRun || !load.later;
+		const seen = new Set<string>();
+		let wave = loads.filter(follows).map((load) => ({ part: load.part, through: [] as readonly string[] }));
+		while (wave.length) {
+			const next: typeof wave = [];
+			for (const { part, through } of wave) {
+				if (seen.has(part)) continue;
+				seen.add(part);
+				if (!credited.has(part)) visit(part, through, onRun ? undefined : true);
+				credited.add(part);
+				for (const load of parts.get(part)?.loads ?? [])
+					if (follows(load)) next.push({ part: load.part, through: [...through, part] });
+			}
+			wave = next;
 		}
-		wave = next;
-	}
+	};
+	walk(true);
+	walk(false);
 }
 
 function addLoader(loaders: Map<string, PartLoader[]>, part: string, loader: PartLoader) {
@@ -136,8 +148,13 @@ function addLoader(loaders: Map<string, PartLoader[]>, part: string, loader: Par
 		(other) => other.route === loader.route && other.step === loader.step,
 	);
 	if (same < 0) known.push(loader);
-	else if (loader.through.length < known[same]!.through.length) known[same] = loader;
+	else if (rank(loader) < rank(known[same]!)) known[same] = loader;
 	loaders.set(part, known);
+}
+
+// A load on the step's own run comes before a later one, then the nearer one.
+function rank(loader: PartLoader): number {
+	return (loader.later ? 1 << 16 : 0) + loader.through.length;
 }
 
 function memberships() {
@@ -149,7 +166,7 @@ function memberships() {
 	};
 }
 
-/** A file a step reaches only through a part it loads: fetched at idle, after the files of nearer parts. */
+/** A file a step's own run reaches only through a part it loads: fetched at idle, after the files of nearer parts. */
 export type PartFileUse = {
 	readonly file: string;
 	readonly route: string;
@@ -167,7 +184,7 @@ export function partFileUses(
 ): PartFileUse[] {
 	const uses: PartFileUse[] = [];
 	for (const [part, byStep] of loaders)
-		for (const loader of byStep)
+		for (const loader of byStep.filter((loader) => !loader.later))
 			for (const file of parts.get(part)?.files ?? [])
 				uses.push({
 					file,
@@ -192,7 +209,7 @@ export type PartWait = {
 	/** Exports of that part the code waits for; empty when it waits for the module itself. */
 	readonly values: readonly string[];
 	readonly at: string;
-	/** Set when a part the first view needs waits on a part no first step loads. */
+	/** Set when a part the page's start runs waits, on that run, on a part no first step loads. */
 	readonly diagnostic?: PartWaitDiagnostic;
 };
 
@@ -281,7 +298,9 @@ function partWait(
 		values: load.awaitedReads ?? [],
 		at: siteOf(load.importer, load.line, display),
 	};
-	const route = routeWithHiddenWait(loaders.get(waiting) ?? [], loaders.get(load.part) ?? []);
+	const route = load.later
+		? undefined
+		: routeWithHiddenWait(loaders.get(waiting) ?? [], loaders.get(load.part) ?? []);
 	if (route === undefined) return wait;
 	return {
 		...wait,
@@ -295,18 +314,17 @@ function partWait(
 	};
 }
 
-// A route whose first steps load the waiting part, while none of them loads the awaited part itself.
+// A route whose start runs the waiting part, while no first step's own run loads the awaited part itself.
 function routeWithHiddenWait(
 	waiting: readonly PartLoader[],
 	awaited: readonly PartLoader[],
 ): string | undefined {
+	const starts = (loader: PartLoader) => loader.kind === 'boot' && !loader.later;
 	const asked = new Set(
-		awaited
-			.filter((loader) => loader.kind === 'boot' && loader.through.length === 0)
-			.map((loader) => loader.route),
+		awaited.filter((loader) => starts(loader) && loader.through.length === 0).map((loader) => loader.route),
 	);
 	return waiting
-		.filter((loader) => loader.kind === 'boot' && !asked.has(loader.route))
+		.filter((loader) => starts(loader) && !asked.has(loader.route))
 		.map((loader) => loader.route)
 		.sort(compare)[0];
 }

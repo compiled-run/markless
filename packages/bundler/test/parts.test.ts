@@ -211,6 +211,75 @@ describe('which steps load a part', () => {
 	});
 });
 
+describe('a part only code the step hands on loads', () => {
+	const step = '\0virtual:markless:symbol:world:symbol:0';
+	const steps: Record<string, StepParts> = {
+		[step]: {
+			loads: [load(step, '/app/world/start.ts', { awaited: true })],
+			parts: {
+				'/app/world/start.ts': facts(
+					['/app/media/cabin.glb'],
+					[
+						load('/app/world/start.ts', '/app/world/sounds.ts', { awaited: true, later: true, line: 9 }),
+						load('/app/world/start.ts', '/app/world/porch.ts', { awaited: true, line: 4 }),
+					],
+				),
+				'/app/world/sounds.ts': facts(['/app/media/knock.mp3'], [load('/app/world/sounds.ts', '/app/world/echo.ts')]),
+				'/app/world/echo.ts': facts(['/app/media/echo.mp3']),
+				'/app/world/porch.ts': facts(['/app/media/porch.glb']),
+			},
+			unnamed: [],
+		},
+	};
+	const closures = [route('pages/world.tsrx', [['boot', 'boot', [step]]])];
+
+	test('is listed with its step, but neither its files nor those of the parts it loads are fetched at idle', () => {
+		const { parts, loaders, report } = build({ closures, steps });
+		expect(report.parts.find((part) => part.part === 'world/sounds.ts')!.loadedBy).toEqual([
+			{ route: 'pages/world.tsrx', step: 'boot', kind: 'boot', through: ['world/start.ts'] },
+		]);
+		const fileModules = new Map(
+			['/app/media/cabin.glb', '/app/media/knock.mp3', '/app/media/echo.mp3', '/app/media/porch.glb'].map((id) => [
+				id,
+				{ source: display(id), fileName: `build/assets/${id.split('/').pop()}`, bytes: 10 },
+			]),
+		);
+		const record = trackedFilesRecord({ fileModules, closures, partUses: partFileUses(loaders, parts), display })!;
+		expect(routeIdleFiles(record, '/')['pages/world.tsrx']!.map(([href]) => href)).toEqual([
+			'/build/assets/cabin.glb',
+			'/build/assets/porch.glb',
+		]);
+		for (const source of ['media/knock.mp3', 'media/echo.mp3']) {
+			const file = record.files.find((entry) => entry.file === source)!;
+			expect(file.usedBy).toEqual([]);
+			expect(file.fetched).toEqual({ '*': [FILE_FETCHED.importerRuns] });
+		}
+	});
+
+	test('waiting on it there is a report line, while the start waiting on a part no first step asks for is a warning', () => {
+		const { report } = build({ closures, steps });
+		const waits = report.parts.find((part) => part.part === 'world/start.ts')!.waitsOn;
+		expect(waits.find((wait) => wait.part === 'world/sounds.ts')!.diagnostic).toBeUndefined();
+		expect(waits.find((wait) => wait.part === 'world/porch.ts')!.diagnostic).toMatchObject({ code: HIDDEN_WAIT_CODE });
+	});
+
+	test('a part the run loads directly is not later because code handed on also loads it', () => {
+		const both: Record<string, StepParts> = {
+			[step]: {
+				...steps[step]!,
+				loads: [...steps[step]!.loads, load(step, '/app/world/sounds.ts')],
+			},
+		};
+		const { loaders } = build({ closures, steps: both });
+		expect(loaders.get('/app/world/sounds.ts')).toEqual([
+			{ route: 'pages/world.tsrx', step: 'boot', kind: 'boot', order: 0, through: [] },
+		]);
+		expect(loaders.get('/app/world/echo.ts')).toEqual([
+			{ route: 'pages/world.tsrx', step: 'boot', kind: 'boot', order: 0, through: ['/app/world/sounds.ts'] },
+		]);
+	});
+});
+
 test('an app that loads no part has no report', () => {
 	expect(build({ closures: [route('pages/index.tsrx', [['boot', 'boot', []]])], steps: {} }).report).toBeUndefined();
 });

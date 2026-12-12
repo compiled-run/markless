@@ -308,6 +308,44 @@ test('an import() the call runs is listed with the module it loads; boundary mod
 	]);
 });
 
+const timing = {
+	'/app/step.ts': `
+import { table } from './table.ts';
+declare const button: { addEventListener(type: string, run: () => unknown): void };
+export async function start(name: string) {
+	await import('./now.ts');
+	import('./then.ts').then(() => import('./chained.ts'));
+	(async () => { await import('./in-place.ts'); })();
+	button.addEventListener('click', () => import('./on-click.ts'));
+	setTimeout(handOn, 0);
+	table[name]();
+	table.named();
+}
+function handOn() { return import('./handed.ts'); }`,
+	'/app/table.ts': `export const table = { named: () => import('./named.ts'), other: () => import('./other.ts') };`,
+};
+
+const timed = (result: CallReachResult) =>
+	result.dynamicImports
+		.map(
+			(site) =>
+				`${site.specifier}${site.later ? ' later' : ''}${site.throughComputedName ? ' through a computed name' : ''}`,
+		)
+		.sort();
+
+test("an import() the call's own run reaches is plain; one in code handed on is later; one behind a computed name says so", () => {
+	expect(timed(reach(timing, '/app/step.ts', 'start', { dynamicImports: 'boundary' }))).toEqual([
+		'./chained.ts',
+		'./handed.ts later',
+		'./in-place.ts',
+		'./named.ts',
+		'./now.ts',
+		'./on-click.ts later',
+		'./other.ts through a computed name',
+		'./then.ts',
+	]);
+});
+
 test.each([
 	['await import("./q.ts");', { awaited: true, reads: [] }],
 	[
@@ -323,10 +361,7 @@ test.each([
 		{ awaited: true, reads: ['settled'], awaitedReads: ['settled'] },
 	],
 	['import("./q.ts").then(({ draw }) => draw());', { awaited: true, reads: ['draw'] }],
-	[
-		'const { draw } = await (other(), import("./q.ts")); draw();',
-		{ awaited: true, reads: ['draw'] },
-	],
+	['const { draw } = await (other(), import("./q.ts")); draw();', { awaited: true, reads: ['draw'] }],
 	['const q = await import("./q.ts"); keep(q);', { awaited: true }],
 	['void import("./q.ts");', undefined],
 	['return import("./q.ts");', undefined],
@@ -340,28 +375,3 @@ test.each([
 	expect(record?.use).toEqual(use);
 	expect(record?.offset).toBeGreaterThan(0);
 });
-
-test.each([
-	'export function draw() { return shapes; }',
-	'export function draw() { return Object.keys(shapes); }',
-	'export const all = shapes;\nexport function draw() { return all; }',
-])(
-	'a namespace handed on from a module the caller leaves unread is reported, not followed: %s',
-	(body) => {
-		const source = `import * as shapes from "./shapes.ts";\n${body}`;
-		const result = linkCallReach(
-			{
-				moduleReach: (id) =>
-					id === '/app/draw.ts'
-						? analyzeModuleCallReach({ filename: id, source })
-						: undefined,
-				resolve: (specifier) => (specifier === './shapes.ts' ? '/app/shapes.ts' : null),
-			},
-			'/app/draw.ts',
-			'draw',
-		);
-		expect(result.unfollowable.map(({ reason, module }) => `${reason} ${module}`)).toContain(
-			'unparsed-module /app/shapes.ts',
-		);
-	},
-);

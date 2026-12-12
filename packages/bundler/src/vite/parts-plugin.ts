@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { RolldownMagicString } from 'rolldown';
-import type { GeneratedSymbolModule } from '@markless/compiler';
+import type { GeneratedSymbolModule, ModuleCallReach } from '@markless/compiler';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { isAppModule } from '../build/byte-attribution.ts';
 import { runtimeModuleIdFromOrigin } from '../build/bundle-graph.ts';
@@ -14,7 +14,12 @@ import {
 	type UnnamedLoad,
 } from '../build/parts.ts';
 import { fetchedAhead, fileMediaType, trackedFileAs } from '../build/tracked-files.ts';
-import { dynamicImportsRun, type DynamicImportsRun } from '../hooks/call-reach.ts';
+import {
+	callReachOfCode,
+	dynamicImportsRun,
+	moduleCallReachOf,
+	type DynamicImportsRun,
+} from '../hooks/call-reach.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { isMarklessRuntimeModule, pathname } from '../virtual-ids.ts';
 import { fileModuleOf, isViteAssetModule } from './tracked-files-plugin.ts';
@@ -55,22 +60,48 @@ export function partsPlugin(symbolKind: (id: string) => SymbolKind | undefined):
 		const loads: PartLoad[] = [];
 		for (const site of run.imports) {
 			if (!site.target || !isPartImport(config.root, site.module, site.target)) continue;
+			// A property name the build cannot read picks the module: the step may load it or not, so it is not the step's.
+			if (site.throughComputedName) continue;
 			if (!(await clientLoads(context, step, site.module, site.target))) continue;
 			loads.push({
 				part: site.target,
 				specifier: site.specifier,
 				importer: site.module,
-				...lineOf(site.module, site.offset),
+				...(await sourceLine(context, site.module, site.offset, dynamicImportsOf(site.specifier))),
 				...(site.awaited ? { awaited: true as const } : {}),
 				...(site.awaitedReads ? { awaitedReads: site.awaitedReads } : {}),
+				...(site.later ? { later: true as const } : {}),
 			});
 		}
 		return loads;
 	};
-	const unnamedOf = (run: DynamicImportsRun): UnnamedLoad[] =>
-		run.unnamed
-			.filter((site) => isStepModule(site.module) || isApp(site.module))
-			.map((site) => ({ importer: site.module, ...lineOf(site.module, site.offset) }));
+	const unnamedOf = async (context: ModuleLoader, run: DynamicImportsRun): Promise<UnnamedLoad[]> =>
+		Promise.all(
+			run.unnamed
+				.filter((site) => isStepModule(site.module) || isApp(site.module))
+				.map(async (site) => ({
+					importer: site.module,
+					...(await sourceLine(context, site.module, site.offset, unnamedImports)),
+				})),
+		);
+
+	// The line a reader opens. Offsets are in the client build's code, so a site there is matched, in order, to the same
+	// kind of site in the file's own source, and given a line only when both hold the same number of them.
+	const sourceLine = async (
+		context: ModuleLoader,
+		module: string,
+		offset: number,
+		sitesOf: (facts: ModuleCallReach) => number[],
+	) => {
+		if (module.startsWith('\0')) return {};
+		const code = (await context.load({ id: module })).code;
+		const source = moduleCallReachOf(module);
+		if (code === null || !source) return {};
+		const built = sitesOf(callReachOfCode(module, code));
+		const written = sitesOf(source);
+		const index = built.indexOf(offset);
+		return index < 0 || built.length !== written.length ? {} : lineOf(module, written[index]!);
+	};
 
 	const factsOf = (context: StepContext, part: string): Promise<PartFacts> => {
 		let facts = factsByPart.get(part);
@@ -80,7 +111,11 @@ export function partsPlugin(symbolKind: (id: string) => SymbolKind | undefined):
 					staticClosure(context, part),
 					dynamicImportsRun(context, { id: part }, clientCode(context)),
 				]);
-				return { ...closure, loads: await partLoadsOf(context, '', run), unnamed: unnamedOf(run) };
+				return {
+					...closure,
+					loads: await partLoadsOf(context, '', run),
+					unnamed: await unnamedOf(context, run),
+				};
 			})();
 			factsByPart.set(part, facts);
 		}
@@ -117,7 +152,7 @@ export function partsPlugin(symbolKind: (id: string) => SymbolKind | undefined):
 				const context = this as unknown as StepContext;
 				const run = await dynamicImportsRun(context, { id, code }, clientCode(context));
 				const loads = await partLoadsOf(context, id, run);
-				const unnamed = unnamedOf(run);
+				const unnamed = await unnamedOf(context, run);
 				if (!loads.length && !unnamed.length) return null;
 				const step: StepParts = { loads, parts: await reachableParts(context, loads), unnamed };
 				const meta = { [PARTS_META]: step };
@@ -135,10 +170,23 @@ export function partsPlugin(symbolKind: (id: string) => SymbolKind | undefined):
 	};
 }
 
-// The files code reads in the parts a step's own code loads; images and fonts stay with the browser.
+const dynamicImportsOf = (specifier: string) => (facts: ModuleCallReach) =>
+	facts.imports
+		.filter((record) => record.dynamic && record.specifier === specifier)
+		.map((record) => record.offset ?? 0)
+		.sort((a, b) => a - b);
+
+const unnamedImports = (facts: ModuleCallReach) =>
+	facts.units
+		.flatMap((unit) => unit.unfollowable)
+		.filter((site) => site.reason === 'dynamic-import')
+		.map((site) => site.offset)
+		.sort((a, b) => a - b);
+
+// The files code reads in the parts a step's own run loads; images and fonts stay with the browser.
 function filesFetchedAhead(step: StepParts): string[] {
 	const files = new Set<string>();
-	for (const load of step.loads)
+	for (const load of step.loads.filter((load) => !load.later))
 		for (const file of step.parts[load.part]?.files ?? [])
 			if (fetchedAhead(trackedFileAs(fileMediaType(file)))) files.add(file);
 	return [...files].sort();

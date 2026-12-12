@@ -75,6 +75,8 @@ export type CallReachUse = {
 	readonly returned?: true;
 	/** For a function handed on: a built-in runs it once per element, as a loop of the unit records. */
 	readonly perElement?: true;
+	/** For a function handed on: it runs as part of this run, called where it is written or continuing an `import()`. */
+	readonly now?: true;
 };
 
 export type CallReachUnit = {
@@ -248,6 +250,10 @@ export type CallReachDynamicImport = DynamicImportUse & {
 	readonly specifier: string;
 	readonly target: string | null;
 	readonly offset: number;
+	/** The call reaches the `import()` only through a function its code hands on to run at a moment of its own. */
+	readonly later?: true;
+	/** The call reaches the `import()` only through a property whose name is computed: it may load the module or not. */
+	readonly throughComputedName?: true;
 };
 
 export type CallReachOptions = {

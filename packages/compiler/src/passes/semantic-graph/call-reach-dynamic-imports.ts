@@ -47,6 +47,36 @@ function outermost(module: AnalyzedModule, node: Ast): Ast {
 	return current;
 }
 
+/**
+ * A function that runs as part of the run that writes it: called where it is written (`(() => ...)()`), or the callback
+ * of `.then` or `.finally` on an `import()` or on such a continuation of one.
+ */
+export function runsInPlace(module: AnalyzedModule, fn: Ast): boolean {
+	const value = outermost(module, fn);
+	const parent = parentOf(module, value);
+	if (parent?.type === 'CallExpression' && parent.callee === value) return true;
+	if (parent?.type !== 'CallExpression' || (parent.arguments as Ast[])[0] !== value) return false;
+	const callee = parent.callee as Ast;
+	if (callee.type !== 'MemberExpression' || callee.computed) return false;
+	if (!CONTINUATIONS.has(keyName(callee.property as Ast) ?? '')) return false;
+	return continuesImport(callee.object as Ast);
+}
+
+// `import()`, or `.then` / `.finally` called on one: a promise that settles once the module has loaded.
+function continuesImport(node: Ast): boolean {
+	let current = node;
+	while (PASS_THROUGH.has(current.type)) current = current.expression as Ast;
+	if (current.type === 'ImportExpression') return true;
+	if (current.type !== 'CallExpression') return false;
+	const callee = current.callee as Ast;
+	return (
+		callee.type === 'MemberExpression' &&
+		!callee.computed &&
+		CONTINUATIONS.has(keyName(callee.property as Ast) ?? '') &&
+		continuesImport(callee.object as Ast)
+	);
+}
+
 /** For `promise.then(callback)`: the callback, null when it is not a function written there; undefined for no `.then`. */
 function continuationCallback(module: AnalyzedModule, promise: Ast): Ast | null | undefined {
 	const member = parentOf(module, promise);

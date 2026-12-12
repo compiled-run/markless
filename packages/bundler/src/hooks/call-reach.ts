@@ -88,7 +88,7 @@ export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
 const factsByCompiledCode = new Map<string, { readonly source: string; readonly facts: ModuleCallReach }>();
 
 /** The call-reach facts of one module's compiled code, read once per text. */
-function callReachOfCode(file: string, source: string): ModuleCallReach {
+export function callReachOfCode(file: string, source: string): ModuleCallReach {
 	const cached = factsByCompiledCode.get(file);
 	if (cached?.source === source) return cached.facts;
 	const facts = analyzeModuleCallReach({ filename: file, source });
