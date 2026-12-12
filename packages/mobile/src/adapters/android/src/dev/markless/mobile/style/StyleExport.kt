@@ -1808,11 +1808,19 @@ data class TextAreaLines(val pitch: Double, val above: Double, val insets: List<
 data class StickyRow(val id: String, val row: Json)
 
 /** Dragon's layout plan as JSON text: each assignment's own, and the rest of the plan, which every assignment shares. */
-/** An app's styles: the routes it styles, and each route's styles, decoded the first time a screen asks for them. */
+/**
+ * An app's styles: the routes it styles, and each route's styles, decoded when [ahead] reaches it or the first time a screen
+ * asks for them, whichever comes first; [decoding] is told of each decode a screen waited for.
+ */
 class AppStyle(val patterns: Set<String>, private val decode: (String) -> StyleExport?, private val decoding: () -> Unit = {}) {
 	private val decoded = HashMap<String, StyleExport>()
 
 	fun route(pattern: String): StyleExport? = decoded[pattern] ?: if (pattern !in patterns) null else decoding().let { decode(pattern) }?.also { decoded[pattern] = it }
+
+	/** Decodes [pattern]'s styles before a screen asks for them. */
+	fun ahead(pattern: String) {
+		if (pattern in patterns && pattern !in decoded) decode(pattern)?.let { decoded[pattern] = it }
+	}
 }
 
 /**

@@ -40,6 +40,7 @@ import dev.markless.mobile.core.num
 import dev.markless.mobile.core.obj
 import dev.markless.mobile.core.str
 import dev.markless.mobile.core.text
+import dev.markless.mobile.style.AppStyle
 import dev.markless.mobile.style.BAND_KEY
 import dev.markless.mobile.style.Edges
 import dev.markless.mobile.style.LaidOutRow
@@ -1139,6 +1140,14 @@ private fun appStyle(fixtures: File) {
 	check("decodes the S3 app style", decoded.isSuccess) { decoded.exceptionOrNull().toString() }
 	val routes = decoded.getOrNull() ?: return
 	check("app style routes", routes.keys == setOf("/", "/settings", "/help")) { "${routes.keys}" }
+	var decodes = 0
+	var waited = 0
+	val lazy = AppStyle(routes.keys, { decodes++; routes[it] }, { waited++ })
+	lazy.ahead("/settings")
+	lazy.ahead("/settings")
+	lazy.ahead("/nowhere")
+	check("a route decoded ahead is decoded once and no screen waited for it", lazy.route("/settings") === routes["/settings"] && decodes == 1 && waited == 0) { "decodes $decodes, waited $waited" }
+	check("a route not decoded ahead is decoded when a screen asks", lazy.route("/help") === routes["/help"] && decodes == 2 && waited == 1) { "decodes $decodes, waited $waited" }
 	val raw = Json.parse(bytes).obj("root").getValue("targets").obj("targets").getValue("android").obj("android")
 	val lists = raw.getValue("writes").arr("writes")
 	val settingsRaw = raw.getValue("routes").arr("routes").map { it.obj("route") }.single { it.getValue("pattern") == Json.Str("/settings") }
