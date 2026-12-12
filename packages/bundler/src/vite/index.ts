@@ -10,6 +10,7 @@ import type {
 import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
 import { writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'pathe';
 import {
 	DEBUGGING_PLAYBOOK_HINT,
@@ -43,6 +44,7 @@ import { deferredRuntimePlugin } from '../build/deferred-runtime.ts';
 import { clearChunkFactCaches } from '../build/chunk-ast.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
+import { encodeTrackedFiles } from '../build/encode-files.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModuleOf, fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
@@ -159,6 +161,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	rolldownOptions.productionPrerenderWakeModuleUrls = new Map();
 	let prerenderEntry: string | null = null;
 	let resolvedRoot = '';
+	// Whether the host sends a file's precompressed twin to a browser that accepts it; its adapter declares it.
+	let servesTransportTwins: () => boolean = () => false;
 	let chunkSizeWarningBytes: number | undefined;
 	let clientOutDir = 'dist';
 	rolldownOptions.bundleGraphAdders = bundleGraphAdders;
@@ -226,6 +230,24 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				(source) => basePlugin.api.styleOrder(source),
 				fileModuleOf,
 				isViteAssetModule,
+				(record, bundle) =>
+					servesTransportTwins()
+						? encodeTrackedFiles(
+								record,
+								async (file) => {
+									const emitted = bundle[file.emitted] as
+										| { readonly type: string; readonly source?: string | Uint8Array }
+										| undefined;
+									if (emitted?.type === 'asset' && emitted.source instanceof Uint8Array)
+										return emitted.source;
+									const bytes = await readFile(resolve(resolvedRoot, file.file)).catch(
+										() => undefined,
+									);
+									return bytes && new Uint8Array(bytes);
+								},
+								resolvedRoot,
+							)
+						: Promise.resolve({ record, twins: [] }),
 			)
 		: undefined;
 	const packOwnership = packingPlugins?.[0]?.api;
@@ -276,6 +298,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			},
 			declarePageForUrl: (pageForUrl: (url: string) => string | undefined) => {
 				hmrOptions.pageForUrl = pageForUrl;
+			},
+			declareTransportTwins: (serves: () => boolean) => {
+				servesTransportTwins = serves;
 			},
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
@@ -927,6 +952,8 @@ type MarklessVitePluginApi = {
 	recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 	/** A host plugin names the root-relative page module it renders at a URL, so a dev edit reloads only the open pages it reached. */
 	declarePageForUrl: (pageForUrl: (url: string) => string | undefined) => void;
+	/** A host plugin says whether its server sends a file's `.br` twin with that content encoding, read when the client bundle is written. */
+	declareTransportTwins?: (serves: () => boolean) => void;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

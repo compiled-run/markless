@@ -637,6 +637,9 @@ importers:
       '@markless/analyzer':
         specifier: workspace:*
         version: link:../analyzer
+      '@markless/file-encoders':
+        specifier: workspace:*
+        version: link:../file-encoders
 
   packages/bundler/fixtures/rolldown-basic:
     dependencies:
@@ -1008,6 +1011,8 @@ importers:
       '@markless/serializer':
         specifier: workspace:*
         version: link:../serializer
+
+  packages/file-encoders: {}
 
   packages/headless/components:
     dependencies:
