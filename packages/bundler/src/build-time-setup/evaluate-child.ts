@@ -73,7 +73,11 @@ async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	const bytes = packStoredValue(value);
 	writeFileSync(join(input.outDir, call.resultFile), bytes);
 	const sha = createHash('sha256').update(bytes).digest('hex');
-	return { ok: true, isPromise, bytes: bytes.length, sha, reads };
+	const firstReads = [...reads];
+	if (!input.repeat) return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads };
+	const again = await module[call.exportName]!(...call.args);
+	const repeatSha = createHash('sha256').update(packStoredValue(again)).digest('hex');
+	return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, repeatSha };
 }
 
 globalThis.fetch = (async (url: string | URL) => serveAppFile(String(url))) as typeof fetch;

@@ -112,6 +112,7 @@ async function runSide(
 			seed,
 			clockOffsetMs,
 			outDir,
+			repeat: side === 'b',
 		});
 		for (const [at, output] of outputs.entries()) {
 			if (!output.ok) continue;

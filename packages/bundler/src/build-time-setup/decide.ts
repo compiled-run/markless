@@ -200,6 +200,14 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 		return declined([finished, { basis: 'checked', text: `the second run failed: ${second.reason}` }]);
 	if ((first as Run).sha !== second.sha)
 		return declined([finished, { basis: 'checked', text: differenceText(plan, options) }]);
+	if (second.repeatSha !== undefined && second.repeatSha !== second.sha)
+		return declined([
+			finished,
+			{
+				basis: 'checked',
+				text: 'made again in the same run, it gave a different result: it depends on what earlier calls left behind',
+			},
+		]);
 	return {
 		call: plan.label,
 		chosen: price.carried,
@@ -208,7 +216,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 			finished,
 			{
 				basis: 'checked',
-				text: 'a second run, clock moved and randomness reseeded, gave byte-identical output',
+				text: 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance',
 			},
 			costReason,
 		],

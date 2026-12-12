@@ -26,6 +26,8 @@ export type SetupRunInput = {
 	readonly clockOffsetMs: number;
 	/** The one folder the process may write to: each call's result goes there. */
 	readonly outDir: string;
+	/** Make each call a second time in the same module instance, to catch a result that depends on earlier calls. */
+	readonly repeat?: boolean;
 	readonly limits?: Limits;
 };
 
@@ -42,6 +44,8 @@ export type SetupRunOutput =
 			readonly bytes: number;
 			readonly sha: string;
 			readonly reads: readonly SetupFileRead[];
+			/** The same call made again in the same module instance, when the run asked for it. */
+			readonly repeatSha?: string;
 	  }
 	| { readonly ok: false; readonly reason: string; readonly reads: readonly SetupFileRead[] };
 

@@ -21,15 +21,13 @@ const rows = Array.from({ length: 100_000 }, (_, index) => `${index % 24},${(ind
 writeFileSync(join(publicDir, 'data', 'visits.csv'), rows);
 writeFileSync(
 	join(app, 'tally.ts'),
-	`const scratch: number[] = [];
-export const LOG: string[] = [];
+	`export const LOG: string[] = [];
 export async function visitsByHour(unit: string) {
 	const text = await (await fetch('/data/visits.csv')).text();
 	const hours = new Float64Array(24);
 	for (const line of text.split('\\n')) {
 		const [hour, minutes] = line.split(',');
 		hours[Number(hour)] += Number(minutes);
-		scratch.push(1);
 	}
 	return { unit, hours };
 }
@@ -275,7 +273,7 @@ test('a call to a same-module function is bundled into one file and checked like
 	expect(decision.chosen).toBe('file');
 }, 60_000);
 
-test("one module's calls share one bundle, and a call that writes module state gets its own copy", async () => {
+test("one module's calls share one bundle; a call that changes a value its module keeps stays in the browser, and the runs give such a call its own copy", async () => {
 	writeFileSync(
 		join(app, 'counter.ts'),
 		`let total = 0;\nexport async function add(step: number) {\n\tconst text = await (await fetch('/data/visits.csv')).text();\n\ttotal += step;\n\treturn { total, size: text.length };\n}\n`,
@@ -293,7 +291,19 @@ test("one module's calls share one bundle, and a call that writes module state g
 		...options,
 		workDir: join(app, 'work-batch'),
 	});
-	expect(decided.map((decision) => decision.chosen)).toEqual(['file', 'file']);
+	// The page computes 1 then 3; storing each call's own run would hand it 1 and 2.
+	expect(decided.map((decision) => decision.chosen)).toEqual([false, false]);
+	expect(decided[0]!.reasons).toContainEqual({
+		basis: 'proven',
+		text: `changes total at ${join(app, 'counter.ts')}@120, a value its module keeps: the page would lose that change once the result is stored`,
+	});
+	const together = await decideSetupCalls(
+		context,
+		join(app, 'two.ts'),
+		[call('visitsByHour', 'a'), call('visitsByHour', 'b')],
+		{ ...options, workDir: join(app, 'work-batch') },
+	);
+	expect(together.map((decision) => decision.chosen)).toEqual(['file', 'file']);
 	expect(
 		readdirSync(join(app, 'work-batch')).filter((name) => name.endsWith('.run.mjs')),
 	).toHaveLength(1);
@@ -314,6 +324,121 @@ test("one module's calls share one bundle, and a call that writes module state g
 		(unpackStoredValue(new Uint8Array(readFileSync(join(outDir, name))).buffer) as { total: number })
 			.total;
 	expect([total('one.bin'), total('two.bin')]).toEqual([1, 2]);
+}, 60_000);
+
+test('a call that reads state other code changes after its module loads stays in the browser', async () => {
+	writeFileSync(
+		join(app, 'held.ts'),
+		`let held = false;
+let gave = false;
+const queue: (() => void)[] = [];
+export const settings = { scale: 2 };
+export function holdUntilReady() { held = true; }
+export function ready() { gave = true; }
+export function waiting() { return held && !gave; }
+export function enqueue(job: () => void) { queue.push(job); }
+export function pending() { return { count: queue.length }; }
+export function scaled(size: number) { return { size: size * settings.scale }; }
+`,
+	);
+	writeFileSync(
+		join(app, 'shelf.ts'),
+		`const SHELF = { rows: 3, label: 'oak' };
+const items: number[] = [];
+export function keep(list: number[]) { return list; }
+export function remember() { keep(items); return 1; }
+export function itemCount() { return { count: items.length }; }
+export class Tally { static total = 0; static add() { Tally.total += 1; } }
+export function tallied() { return { total: Tally.total }; }
+export function shelfSize(extra: number) { return { size: SHELF.rows * 10 + extra, wide: SHELF.rows > 2 }; }
+`,
+	);
+	writeFileSync(join(app, 'uses-held.ts'), `import { gave2 } from './live.ts';\nexport function seen() { return { gave: gave2 }; }\n`);
+	writeFileSync(join(app, 'live.ts'), `export let gave2 = false;\nexport function give() { gave2 = true; }\n`);
+	writeFileSync(join(app, 'all.ts'), `export * from './live.ts';\n`);
+	writeFileSync(join(app, 'uses-all.ts'), `import { gave2 } from './all.ts';\nexport function seenThrough() { return { gave: gave2 }; }\n`);
+	writeFileSync(
+		join(app, 'kept.ts'),
+		`export const nextId = (() => { let n = 0; return () => ({ id: ++n }); })();
+export const remembered = (() => { const memo: number[] = []; return (key: number) => { memo.push(key); return { size: memo.length }; }; })();
+`,
+	);
+	writeFileSync(
+		join(app, 'fresh.ts'),
+		`export function settle(steps: number) { const at = { x: 0 }; const step = () => { at.x += 1; }; for (let i = 0; i < steps; i++) step(); return { x: at.x }; }\n`,
+	);
+	const files: Record<string, string> = {
+		'./held.ts': join(app, 'held.ts'),
+		'./shelf.ts': join(app, 'shelf.ts'),
+		'./uses-held.ts': join(app, 'uses-held.ts'),
+		'./live.ts': join(app, 'live.ts'),
+		'./kept.ts': join(app, 'kept.ts'),
+		'./fresh.ts': join(app, 'fresh.ts'),
+		'./all.ts': join(app, 'all.ts'),
+		'./uses-all.ts': join(app, 'uses-all.ts'),
+	};
+	const state = {
+		resolve: async (specifier: string) => files[specifier] ?? null,
+	} as unknown as LinkResolveContext;
+	const decide = (specifier: string, exportName: string, ...args: unknown[]) =>
+		decideSetupCall(state, importer, { start: 0, end: 1, specifier, exportName, args }, options);
+	const why = async (specifier: string, exportName: string, ...args: unknown[]) =>
+		(await decide(specifier, exportName, ...args)).reasons
+			.map((reason) => `${reason.basis}: ${reason.text.replace(/ at \S+@\d+/, '')}`)
+			.filter((text) => /changes|can change/.test(text));
+	const reads = (name: string) =>
+		`proven: reads ${name}, which can change after its module loads: the page could get another result than the build`;
+	const changes = (name: string) =>
+		`proven: changes ${name}, a value its module keeps: the page would lose that change once the result is stored`;
+	// A flag one export sets and another reads, as a page that holds work until the player has control does.
+	expect(await why('./held.ts', 'waiting')).toEqual([reads('held'), reads('gave')]);
+	expect(await why('./held.ts', 'holdUntilReady')).toEqual([changes('held')]);
+	// A queue other calls fill, a settings object importers can change, an object handed to other code, static state.
+	expect(await why('./held.ts', 'pending')).toEqual([reads('queue')]);
+	expect(await why('./held.ts', 'scaled', 3)).toEqual([reads('settings')]);
+	expect(await why('./shelf.ts', 'itemCount')).toEqual([reads('items')]);
+	expect(await why('./shelf.ts', 'tallied')).toEqual([reads('Tally')]);
+	// An imported binding its own module reassigns.
+	expect(await why('./uses-held.ts', 'seen')).toEqual([reads('gave2')]);
+	expect(await why('./uses-all.ts', 'seenThrough')).toEqual([reads('gave2')]);
+	// State a function keeps between its calls in a closure around it; state made anew by each call is fine.
+	const kept = (name: string) =>
+		`proven: changes ${name}, a value a function keeps between its calls: the page would lose that change once the result is stored`;
+	expect(await why('./kept.ts', 'nextId')).toContain(kept('n'));
+	expect(await why('./kept.ts', 'remembered', 2)).toEqual(
+		expect.arrayContaining([
+			kept('memo'),
+			'proven: reads memo, which can change between calls: the page could get another result than the build',
+		]),
+	);
+	expect(await why('./fresh.ts', 'settle', 3)).toEqual([]);
+	// A constant read only for plain values, never handed on or changed, is still a candidate.
+	const shelf = await decide('./shelf.ts', 'shelfSize', 4);
+	expect(shelf.reasons.filter((reason) => /changes|can change/.test(reason.text))).toEqual([]);
+	expect(shelf.reasons[0]!.basis).toBe('proven');
+}, 60_000);
+
+test('a call whose result depends on earlier calls in the same run is declined by the repeat check', async () => {
+	const outDir = join(app, 'work', 'repeat');
+	mkdirSync(outDir, { recursive: true });
+	writeFileSync(
+		join(app, 'history.ts'),
+		`export function nextId() { const box = globalThis as unknown as { n?: number }; box.n = (box.n ?? 0) + 1; return { id: box.n }; }\nexport function fixed() { return { id: 1 }; }\n`,
+	);
+	const outputs = await runSetupCalls({
+		file: join(app, 'history.ts'),
+		calls: [
+			{ exportName: 'nextId', args: [], resultFile: 'next.bin' },
+			{ exportName: 'fixed', args: [], resultFile: 'fixed.bin' },
+		],
+		publicDir,
+		seed: 2,
+		clockOffsetMs: 0,
+		outDir,
+		repeat: true,
+	});
+	const [next, fixed] = outputs.map((output) => (output.ok ? output.sha === output.repeatSha : output.reason));
+	expect([next, fixed]).toEqual([false, true]);
 }, 60_000);
 
 test('when a shared process fails, each call runs again alone, so only the failing one is declined', async () => {

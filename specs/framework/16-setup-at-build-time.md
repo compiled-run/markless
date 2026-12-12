@@ -38,7 +38,7 @@ decided on its own: a large setup split into smaller calls gets each part stored
     it passes) that calls an import, waits, writes an import or a global, or calls a module function whose code does.
 
   Code inside a function can run before the call. Top-level code runs in order, so top-level code after a top-level
-  call does not count. Importers of an exported constant are trusted not to change it, as for every imported call.
+  call does not count. An exported object counts as changeable, since importers can change it (see the reach rules below).
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
@@ -47,7 +47,20 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 - no read of the page, GPU, workers, locale, weak references or code from text;
 - no read that runs only where a page global exists (`typeof document !== 'undefined' ? ... : ...`): the page could
   compute something different from the build;
-- no write to a value its module exports. A write to a module value that is not exported is allowed.
+- no change to a value a module keeps: no assignment to a module variable, write through one, or method called on
+  one, whether its module exports it or not. Once the result is stored the page never makes that change, and code
+  that reads the value later would see it unchanged;
+- no read of a module value that can change after its module loads: a variable a function or class of its module
+  assigns, an object one writes through or calls a method on, an object any code hands on (an argument, an alias, a
+  return, an export: importers can change what they import), a class or function whose properties one writes, or a
+  value a function keeps between its calls in a function around it (`(() => { let n = 0; return () => ++n; })()`).
+  A value declared inside the called function is made anew by each call and does not count.
+  The page could call at a moment the value differs from the build's. A `const` holding a literal or arithmetic on
+  literals never changes, and a read of
+  an object's members that only feeds a comparison, arithmetic or a template keeps nothing of it, nor does calling a
+  function held in a `const`, and iterating or spreading a `const` array of literals hands out only primitives, so
+  none of these counts.
+  An imported value counts when the module it comes from, through any re-export, can change it;
 - no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
   stored result would skip the wait;
 - no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
@@ -81,7 +94,10 @@ The call is declined unless:
   refused: the library makes its own objects on the page from the data;
 - every fetch was one of the app's files;
 - the two stored results are byte-identical. When they are not, the report counts the values that differ and names
-  the first.
+  the first;
+- the second run makes the call twice in the same module instance and both give the same bytes. This catches a result
+  that depends on what earlier calls left behind in ways the analysis missed. It is a check, not a proof: the proof is
+  the module-state rule above.
 
 A file the call fetched is a build input: other build stages can read which files each call read.
 
@@ -151,4 +167,4 @@ record the largest difference against the build.
 - `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
 - The browser comparison command and its CI lane.
 - Results travel in a side file of their own until the value format carries binary buffers; then they use it.
-- A non-exported module value handed out of its module and changed there is not tracked.
+- A JSON data module's object, changed by an importer, is not tracked.

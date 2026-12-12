@@ -49,6 +49,16 @@ export type CallReachModuleWrite = {
 	readonly name: string;
 	readonly how: 'assign' | 'property' | 'method-call';
 	readonly offset: number;
+	/** For a value a function keeps between calls: where it is declared. */
+	readonly closure?: number;
+};
+
+/** A read of one of the module's own values (not an import) by a function or class. */
+export type CallReachModuleRead = {
+	readonly name: string;
+	readonly offset: number;
+	/** For a value a function keeps between calls (declared in a function around the reader): where it is declared. */
+	readonly closure?: number;
 };
 
 /** A unit of this module, or an export of the module an import names (`*` for the whole namespace). */
@@ -67,6 +77,7 @@ export type CallReachUnit = {
 	readonly kind: 'module' | 'function' | 'class';
 	readonly name: string;
 	readonly offset: number;
+	readonly end: number;
 	readonly hostReads: ReadonlyArray<CallReachHostRead>;
 	/** Calls to `Math` functions whose last bits ECMAScript leaves to each engine (`sin`, `exp`, `pow`, ...), and `**`. */
 	readonly engineMath: number;
@@ -78,6 +89,7 @@ export type CallReachUnit = {
 	/** It reads or calls a property by a computed number, so a method or accessor named by a number may run. */
 	readonly indexMember?: true;
 	readonly moduleWrites: ReadonlyArray<CallReachModuleWrite>;
+	readonly moduleReads: ReadonlyArray<CallReachModuleRead>;
 	readonly unfollowable: ReadonlyArray<CallReachUnfollowable>;
 	/** For a class: the class it extends. */
 	readonly superClass?: CallReachTarget;
@@ -94,6 +106,13 @@ export type CallReachMember = {
 /** One module's call-reach facts, read from its own source: what callers link across the module graph. */
 export type ModuleCallReach = {
 	readonly units: ReadonlyArray<CallReachUnit>;
+	/**
+	 * Module values that can change after the module loads: a function or class assigns them, writes through them or
+	 * calls a method on them, or code hands an object among them on to other code.
+	 */
+	readonly changing: ReadonlyArray<string>;
+	/** Export names whose value is among `changing`. */
+	readonly changingExports: ReadonlyArray<string>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */
 	readonly imports: ReadonlyArray<{
 		readonly specifier: string;
@@ -134,6 +153,8 @@ export type CallReachResult = {
 		CallReachSite<CallReachHostRead & { readonly atImport: boolean }>
 	>;
 	readonly moduleWrites: ReadonlyArray<CallReachSite<CallReachModuleWrite>>;
+	/** Reads by reached functions of module values that can change after their module loads. */
+	readonly changingReads: ReadonlyArray<CallReachSite<CallReachModuleRead>>;
 	readonly engineMath: number;
 	/** Everything the walk could not follow: when any is present the reach is incomplete. */
 	readonly unfollowable: ReadonlyArray<
