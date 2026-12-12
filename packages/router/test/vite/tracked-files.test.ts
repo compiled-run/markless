@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { brotliDecompressSync } from 'node:zlib';
 import { join, resolve } from 'pathe';
 import { chromium } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -209,6 +210,48 @@ describe('files an app imports', () => {
 			await tab.click('button');
 			await expect.poll(() => tab.locator('button').textContent()).toBe(`Ring ${chime}`);
 			expect(requests.slice(beforeClick)).toEqual([]);
+		} finally {
+			await browser.close();
+		}
+	});
+
+	test("a model goes out as its brotli twin, kept because it decompresses to the model's exact bytes", async () => {
+		const records = await buildRecords(app!);
+		const level = records.file('media/level.glb');
+		const original = new Uint8Array(await readFile(join(app!.root, level.file)));
+		const twin = await readFile(join(app!.root, '.output/public', `${level.emitted}.br`));
+		expect(level.encodedBy).toEqual([
+			{ encoder: 'brotli', contentEncoding: 'br', emitted: `${level.emitted}.br`, bytes: twin.byteLength },
+		]);
+		expect(twin.byteLength).toBeLessThan(original.byteLength);
+		expect(new Uint8Array(brotliDecompressSync(twin))).toEqual(original);
+		// Images and compressed audio are left to the encoders of their own types; none is registered for them here.
+		for (const source of ['media/photo.png', 'media/chime.mp3'])
+			expect(records.file(source).encodedBy).toBeUndefined();
+		const sent = await fetch(`${app!.server.origin}/${level.emitted}`, {
+			headers: { 'accept-encoding': 'br' },
+		});
+		expect(sent.headers.get('content-encoding')).toBe('br');
+		expect(new Uint8Array(await sent.arrayBuffer())).toEqual(original);
+		const plain = await fetch(`${app!.server.origin}/${level.emitted}`, {
+			headers: { 'accept-encoding': 'identity' },
+		});
+		expect(plain.headers.get('content-encoding')).toBeNull();
+		expect(new Uint8Array(await plain.arrayBuffer())).toEqual(original);
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			const encodings = new Map<string, string | undefined>();
+			tab.on('response', (response) =>
+				encodings.set(new URL(response.url()).pathname, response.headers()['content-encoding']),
+			);
+			await tab.goto(`${app!.server.origin}/files`, { waitUntil: 'load' });
+			const read = await tab.evaluate(
+				async (href) => [...new Uint8Array(await (await fetch(href)).arrayBuffer())],
+				`/${level.emitted}`,
+			);
+			expect(encodings.get(`/${level.emitted}`)).toBe('br');
+			expect(new Uint8Array(read)).toEqual(original);
 		} finally {
 			await browser.close();
 		}

@@ -100,6 +100,8 @@ export interface CompressedAssetsState {
 	brotliDir: string | undefined;
 	// Client chunks a CDN host serves from their brotli copies.
 	edgeBrotliDir?: string | undefined;
+	// The server sends any file's .br twin to a browser that accepts brotli.
+	servesTwins?: boolean;
 }
 
 export function compressedAssetsState(): CompressedAssetsState {
@@ -156,6 +158,7 @@ export function compressedAssetsModule(
 				return;
 			}
 			if (!serveStatic || serveStatic === 'inline') return;
+			state.servesTwins = true;
 			if (!nitro.options.dev && nitro.options.buildDir && nitro.options.handlers) {
 				const dir = join(nitro.options.buildDir, 'markless-router');
 				const handler = join(dir, 'compress-rendered.mjs');
@@ -166,6 +169,22 @@ export function compressedAssetsModule(
 			if (configured) return;
 			nitro.options.compressPublicAssets = { gzip: true };
 			state.brotliDir = nitro.options.output.publicDir;
+		},
+	};
+}
+
+/** Tells the bundler whether the host serves precompressed twins, so it writes them only where they are sent. */
+export function transportTwinsPlugin(state: CompressedAssetsState): Plugin {
+	return {
+		name: 'markless-router:transport-twins',
+		apply: 'build',
+		configResolved(config) {
+			const markless = config.plugins.find(
+				(plugin) =>
+					typeof (plugin as { api?: { declareTransportTwins?: unknown } }).api
+						?.declareTransportTwins === 'function',
+			) as { api: { declareTransportTwins(serves: () => boolean): void } } | undefined;
+			markless?.api.declareTransportTwins(() => state.servesTwins === true);
 		},
 	};
 }

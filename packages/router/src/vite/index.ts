@@ -85,6 +85,7 @@ import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
 	brotliCopiesPlugin,
 	compressedAssetsModule,
+	transportTwinsPlugin,
 	compressedAssetsState,
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
@@ -285,6 +286,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
 		devNitroClosePlugin(devNitro),
 		brotliCopiesPlugin(compressedAssets),
+		transportTwinsPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
 		nitroPlugins,

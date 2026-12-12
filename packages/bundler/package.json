@@ -56,17 +56,22 @@
 		"yuku-css": "0.1.0"
 	},
 	"devDependencies": {
-		"@markless/analyzer": "workspace:*"
+		"@markless/analyzer": "workspace:*",
+		"@markless/file-encoders": "workspace:*"
 	},
 	"peerDependencies": {
 		"rolldown": "1.2.14",
-		"vite": "8.3.4"
+		"vite": "8.3.4",
+		"@markless/file-encoders": "workspace:*"
 	},
 	"peerDependenciesMeta": {
 		"rolldown": {
 			"optional": true
 		},
 		"vite": {
+			"optional": true
+		},
+		"@markless/file-encoders": {
 			"optional": true
 		}
 	}

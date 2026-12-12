@@ -51,7 +51,19 @@ export type TrackedFile = {
 	readonly fetched: Readonly<Record<string, readonly string[]>>;
 	/** Per route: bytes the file adds before the page's first input. */
 	readonly firstLoadBytes: Readonly<Record<string, number>>;
+	/** Each encoder that took the file: the twin it wrote, or why it kept the original. */
+	readonly encodedBy?: readonly TrackedFileEncoding[];
 };
+
+/** A twin is sent with `contentEncoding` to a browser that accepts it; the browser hands the page the original bytes. */
+export type TrackedFileEncoding =
+	| {
+			readonly encoder: string;
+			readonly contentEncoding: string;
+			readonly emitted: string;
+			readonly bytes: number;
+	  }
+	| { readonly encoder: string; readonly declined: string };
 
 export type TrackedFilesRecord = {
 	readonly version: 2;
@@ -61,6 +73,7 @@ export type TrackedFilesRecord = {
 // Media types of the files a browser decodes or a module fetches; anything else is fetched untyped.
 const MEDIA_TYPES: Readonly<Record<string, string>> = {
 	avif: 'image/avif',
+	bin: 'application/octet-stream',
 	gif: 'image/gif',
 	ico: 'image/x-icon',
 	jpeg: 'image/jpeg',
