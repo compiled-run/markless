@@ -56,7 +56,9 @@
 		"yuku-css": "0.1.0"
 	},
 	"devDependencies": {
-		"@markless/analyzer": "workspace:*"
+		"@markless/analyzer": "workspace:*",
+		"d3-delaunay": "6.0.4",
+		"three": "0.187.0"
 	},
 	"peerDependencies": {
 		"rolldown": "1.2.14",
