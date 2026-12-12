@@ -64,6 +64,7 @@ import dev.markless.mobile.core.JournalEntry
 import dev.markless.mobile.core.JsValue
 import dev.markless.mobile.core.Node
 import dev.markless.mobile.core.OVERLAY_ATTRIBUTE
+import dev.markless.mobile.core.Op
 import dev.markless.mobile.core.Payload
 import dev.markless.mobile.core.Runtime
 import dev.markless.mobile.core.Scope
@@ -578,6 +579,7 @@ class MarklessHost(
 				root.viewTreeObserver.removeOnPreDrawListener(this)
 				drawn = true
 				scheduleLoadEvents()
+				layOutAheadWhenIdle()
 				return true
 			}
 		})
@@ -938,6 +940,7 @@ class MarklessHost(
 		pickShown(p)
 		// A layout at the run's last assignment repaints; without one, the run's styles are painted here.
 		if (layingOut || laidOutFor?.let { (w, h) -> layOutAt(w, h) } != true) repaint()
+		layOutAheadWhenIdle()
 	}
 
 	/** A touch, a focus or a rest moved [l] to another entry: a sheet's is laid out if it has not been (a journal's, once it is applied). */
@@ -1224,32 +1227,39 @@ class MarklessHost(
 		if (moved) repaint()
 	}
 
-	fun layOutAt(widthPx: Int, heightPx: Int): Boolean {
+	fun layOutAt(widthPx: Int, heightPx: Int): Boolean = layOut(widthPx, heightPx, ahead = null)
+
+	/**
+	 * Lays the page out at [widthPx] x [heightPx]: the entries it shows, or only the entries [ahead] when the page is laid out at
+	 * these inputs already, as idle work a touch would otherwise wait for (its Dragon calls are not counted for the speed budget).
+	 */
+	private fun layOut(widthPx: Int, heightPx: Int, ahead: Set<Int>?): Boolean {
 		if (!sheetsLaidOut) {
 			sheetsLaidOut = true
 			layOutSheets()
 		}
 		val p = page ?: return false
-		val layout = planLayout?.let(::dragonCall) ?: return false
+		val counted = { call: (LayoutPlan, String) -> String -> if (ahead == null) dragonCall(call) else call }
+		val layout = planLayout?.let(counted) ?: return false
 		if (planned?.plan == null || widthPx <= 0 || heightPx <= 0) return false
 		val pageTextNodes = payload.nodes.filterIsInstance<Node.Text>().filter { it.row == null }.map { it.id }.toSet()
 		val texts = runtime.texts().filter { it.first in pageTextNodes }.toMap()
 		val at = Triple(widthPx, heightPx, planned.slots.map { slotValues.getValue(it.id) } to texts)
 		val width = Math.ceil(widthPx / dpr - 1e-9)
-		val needed = entriesShown(p, planned, planned.bandsAt(width, heightPx / dpr, dpr))
+		val needed = ahead ?: entriesShown(p, planned, planned.bandsAt(width, heightPx / dpr, dpr))
 		// Only an img whose height follows its image is read by the layout; another's natural size lays nothing out again.
 		val followers = needed.flatMap { planned.imageFollowers(it) }.toSet()
 		val read = naturals.filterKeys { it in followers }
 		// The rows are read from the runtime as it is now: a reselect mid-journal may already have laid them out.
 		val rowInputs = if (planned.planRepeats.isNotEmpty()) RowInputs(runtime) else null
 		val same = laidOutFor == at && (followsStale || laidOutNaturals == read) && laidOutRows == rowInputs
-		if (layingOut || (same && laidEntries.containsAll(needed))) return false
+		if (layingOut || (same && laidEntries.containsAll(needed)) || (ahead != null && !same)) return false
 		if (!same) {
 			laidEntries.clear()
 			laidExport = null
 		}
 		val entries = needed - laidEntries
-		val live = dragonCall { plan, line ->
+		val live = counted { plan, line ->
 			val shaper = rowShaper ?: RowShaper(planned.systemFaces) { id -> fonts.bytes(id) }.also { rowShaper = it }
 			(RowShaper.rowsLayout(shaper) ?: throw MarklessHostError("a page with styled rows or texts that follow state needs Dragon's live layout in the app"))(plan, line)
 		}
@@ -1283,11 +1293,68 @@ class MarklessHost(
 		} finally {
 			layingOut = false
 		}
+		if (ahead != null) return true
 		followBand(isDark(context.resources.configuration))
 		repaint()
 		if (was != null) anchorScroll(was, next, p.shown)
 		Log.i(TAG, "laid out at ${next.viewportWidth}x${next.viewportHeight} dp, style assignment ${p.assignment}")
+		layOutAheadWhenIdle()
 		return true
+	}
+
+	/** Whether an idle pass is waiting to lay out an entry ahead. */
+	private var aheadQueued = false
+
+	/** Once the page has drawn, lays out one entry a touch can show next per idle pass, until every one is laid out. */
+	private fun layOutAheadWhenIdle() {
+		if (!drawn || released || aheadQueued) return
+		aheadQueued = true
+		android.os.Looper.myQueue().addIdleHandler {
+			aheadQueued = !released && layOutAhead()
+			aheadQueued
+		}
+	}
+
+	/** Lays out the first entry [nextEntries] names, with its band twins; true while more remain. */
+	private fun layOutAhead(): Boolean {
+		val p = page ?: return false
+		val (w, h) = laidOutFor ?: return false
+		val first = nextEntries(p, w, h).firstOrNull() ?: return false
+		val export = planned ?: return false
+		if (!layOut(w, h, ahead = export.bandTwins(first, export.bandsAt(Math.ceil(w / dpr - 1e-9), h / dpr, dpr)) - laidEntries)) return false
+		return nextEntries(p, w, h).isNotEmpty()
+	}
+
+	/**
+	 * The entries a touch on a shown element moves [p] to from its assignment, with their band twins at [w] x [h] device px, not
+	 * yet laid out: the next entries of the states its handlers may write.
+	 */
+	private fun nextEntries(p: Layout, w: Int, h: Int): Set<Int> {
+		val export = planned ?: return emptySet()
+		val from = p.assignment
+		if (from !in export.next.indices) return emptySet()
+		val touched = events.filterKeys { views[it]?.isShown == true }.values.flatten().flatMapTo(HashSet()) { handlerCells[it.handler].orEmpty() }
+		val states = touched.map(export::stateOrNone).filterTo(sortedSetOf()) { it >= 0 && it != export.bandState }
+		val bands = export.bandsAt(Math.ceil(w / dpr - 1e-9), h / dpr, dpr)
+		val entries = LinkedHashSet<Int>()
+		for (state in states) for (k in export.next[from][state]) if (k >= 0 && k != from) entries += export.bandTwins(k, bands)
+		return entries - laidEntries
+	}
+
+	/** The cells each handler may write, by handler id: those it assigns or resets and those its scripts bind. */
+	private val handlerCells: Map<String, Set<String>> by lazy {
+		fun written(ops: List<Op>, into: MutableSet<String>) {
+			for (op in ops) when (op) {
+				is Op.Assign -> into += op.cell
+				is Op.Reset -> into += op.cells
+				is Op.Script -> into += Payload.cellsOf(op.bindings)
+				is Op.If -> { written(op.then, into); written(op.otherwise, into) }
+				is Op.After -> written(op.ops, into)
+				is Op.Call -> op.after?.let { written(it.ops, into) }
+				else -> {}
+			}
+		}
+		payload.handlers.associate { h -> h.id to HashSet<String>().also { written(h.ops, it) } }
 	}
 
 	/**
