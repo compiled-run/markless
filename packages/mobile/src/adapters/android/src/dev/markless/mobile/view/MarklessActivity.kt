@@ -592,19 +592,27 @@ abstract class MarklessActivity : Activity() {
 		}
 		if (!firstFrameLogged) logFirstFrame(page)
 		if (warmsScriptEngine) host.warmScriptWhenIdle()
-		warmTicksWhenIdle(page)
+		warmWhenIdle(page)
 		if (host.style != null) page.post { android.util.Log.i(MarklessHost.TAG, "frames max gap ${host.frameDeviation()} device px") }
 	}
 
-	/** The process's first radio or checkbox costs about 11 ms (classes, theme drawable), so one is made at idle before a page needs it. */
-	private fun warmTicksWhenIdle(page: View) {
-		if (ticksWarmed) return
-		ticksWarmed = true
+	/**
+	 * Once per process, after the first page draws, does one item per idle pass of what a later page's touch would otherwise pay:
+	 * the first radio or checkbox (about 11 ms: classes, theme drawable) and each system face the styles name (7 to 11 ms to load).
+	 */
+	private fun warmWhenIdle(page: View) {
+		if (warmed) return
+		warmed = true
+		val work = ArrayDeque<() -> Unit>()
 		val pages = appPages?.first?.routes?.map { it.page } ?: listOf(host.payload)
 		val types = pages.flatMapTo(HashSet()) { p -> p.nodes.mapNotNull { n -> (n as? Node.Element)?.takeIf { it.element == "input" }?.attributes?.get("type") } }
-		val radio = "radio" in types
-		val checkbox = "checkbox" in types
-		if (!radio && !checkbox) return
+		if ("radio" in types) work.add { android.widget.RadioButton(this) }
+		if ("checkbox" in types) work.add { android.widget.CheckBox(this) }
+		host.style?.systemFaces?.takeIf { it.isNotEmpty() }?.let { faces ->
+			val fonts = SystemFonts(faces, AssetFonts(this))
+			for (id in faces.keys) work.add { fonts.typeface(id) }
+		}
+		if (work.isEmpty()) return
 		page.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
 			var seen = false
 			override fun onDraw() {
@@ -613,9 +621,8 @@ abstract class MarklessActivity : Activity() {
 				// A draw listener cannot remove itself while the draw runs.
 				page.post { page.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(this) }
 				android.os.Looper.myQueue().addIdleHandler {
-					if (radio) android.widget.RadioButton(this@MarklessActivity)
-					if (checkbox) android.widget.CheckBox(this@MarklessActivity)
-					false
+					work.removeFirst()()
+					work.isNotEmpty()
 				}
 			}
 		})
@@ -645,8 +652,8 @@ abstract class MarklessActivity : Activity() {
 	companion object {
 		/** Each app's styles, opened by its first screen: a later screen of a route decodes nothing, as on iOS. */
 		private val appStyles = HashMap<Class<*>, AppStyle?>()
-		/** Whether this process has made its first radio and checkbox ahead of any page that shows one. */
-		private var ticksWarmed = false
+		/** Whether this process has started [warmWhenIdle]'s work. */
+		private var warmed = false
 		/** The system's own theme, light or dark with the device. */
 		private val APP_THEME = if (Build.VERSION.SDK_INT >= 29) android.R.style.Theme_DeviceDefault_DayNight else android.R.style.Theme_Material_Light
 		const val ROUTE = "route"
