@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { FRAGMENT_REGION_END, fragmentRequestUrl } from '../../src/vite/fragment-navigation.ts';
+import { DOCUMENT_REVALIDATE } from '../../src/vite/runtime/document-validator.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
 // A built router app whose pages read the server-only `http` prop, plus the app files the "Load data for a page" docs show.
@@ -105,7 +106,7 @@ test('a page for a present record answers 200 with the header it set', async () 
 
 	expect(response.status).toBe(200);
 	expect(response.headers.get('x-invoice')).toBe('7');
-	expect(response.headers.get('cache-control')).toBeNull();
+	expect(response.headers.get('cache-control')).toBe(DOCUMENT_REVALIDATE);
 	expect(await response.text()).toContain('Invoice INV-0007');
 });
 

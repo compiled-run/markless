@@ -284,6 +284,14 @@ networks, `'fast'` ones, or `'none'`:
   page is shown; the swap module's own navigation phase stays its own (#569).
 - The viewport trigger observes the page's page links when a page is shown,
   and links the page adds later once it is idle after a click or key press.
+- A fragment answers with a validator (a weak `ETag` from its bytes, or the
+  host's own for a prerendered file) and `max-age=0, must-revalidate`, so a
+  returning visitor's guesses cost a 304 each when the page has not changed.
+  A fragment URL carries no hash. A page cannot name the content hash of a
+  page that links back to it, a rendered fragment has no bytes until it is
+  asked for, and a build-wide hash would make every fragment new after each
+  deploy where a validator keeps the unchanged ones at a 304
+  (`specs/framework/15-static-assets.md`, 3).
 
 A network is fast when the browser reports no slower link than
 `effectiveType: '4g'` (or reports nothing) and the page's own downloads

@@ -5,6 +5,7 @@ import { brotliCompress, constants } from 'node:zlib';
 import { join } from 'pathe';
 import type { Plugin } from 'vite';
 import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
+import { IMMUTABLE } from './cache-headers.ts';
 
 type EdgeRoute = {
 	readonly src: string;
@@ -147,7 +148,7 @@ export function compressedAssetsModule(
 							'content-encoding': 'br',
 							'content-type': type,
 							vary: 'Accept-Encoding',
-							'cache-control': 'public, max-age=31536000, immutable',
+							'cache-control': IMMUTABLE,
 						},
 					})),
 					...(nitro.options.vercel.config.routes ?? []),

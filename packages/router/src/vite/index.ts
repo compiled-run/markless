@@ -83,6 +83,17 @@ import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
+	IMMUTABLE,
+	previewCacheHeadersPlugin,
+	publicFilesPlugin,
+	REVALIDATE,
+} from './cache-headers.ts';
+import {
+	cacheHeadersModule,
+	cacheHeadersState,
+	type CacheHeadersState,
+} from './nitro-cache-headers.ts';
+import {
 	brotliCopiesPlugin,
 	compressedAssetsModule,
 	compressedAssetsState,
@@ -249,6 +260,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const devNitro = devNitroState();
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
+	const cacheHeaders = cacheHeadersState();
 
 	return [
 		routerConfigPlugin(
@@ -262,8 +274,11 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			devNitro,
 			compressedAssets,
 			pageServerHandlers,
+			cacheHeaders,
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
+		publicFilesPlugin(),
+		previewCacheHeadersPlugin(),
 		devSourceModuleRequestPlugin(),
 		devProxyPrecedencePlugin(),
 		devPageForUrlPlugin(options),
@@ -437,6 +452,7 @@ function routerConfigPlugin(
 	devNitro: DevNitroState = devNitroState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cacheHeaders: CacheHeadersState = cacheHeadersState(),
 ): Plugin {
 	let clientOutDir = '';
 	let clientEnvironmentName = '';
@@ -499,6 +515,7 @@ function routerConfigPlugin(
 				devNitro,
 				compressedAssets,
 				pageServerHandlers,
+				cacheHeaders,
 			);
 			config.server = { ...config.server, watch: serverWatch };
 		},
@@ -518,6 +535,7 @@ function routerConfigPlugin(
 				clientEnvironmentConfig = environment;
 				serverEnvironmentConfig = config.environments.ssr;
 				clientOutDir = resolve(config.root, environment.build.outDir);
+				cacheHeaders.assetsDir = environment.build.assetsDir;
 			}
 			for (const entry of [
 				resumeEntry,
@@ -894,6 +912,7 @@ function createNitroConfig(
 	devNitro: DevNitroState = devNitroState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cacheHeaders: CacheHeadersState = cacheHeadersState(),
 ): NonNullable<UserConfig['nitro']> {
 	const scanDirs = Array.isArray(nitroConfig?.scanDirs)
 		? nitroConfig.scanDirs.filter((dir): dir is string => typeof dir === 'string')
@@ -928,22 +947,19 @@ function createNitroConfig(
 				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
 			}),
 			pageServerHandlersModule(pageServerHandlers),
+			cacheHeadersModule(cacheHeaders),
 			...(isBuild
 				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]
 				: [devNitroModule(devNitro)]),
 		],
 		...(isBuild && {
 			routeRules: {
-				[`/${MARKLESS_BUILD_PREFIX}**`]: {
-					headers: { 'cache-control': 'public, max-age=31536000, immutable' },
-				},
-				[`/${LINK_BRIDGE_DIR}/**`]: {
-					headers: { 'cache-control': 'public, max-age=31536000, immutable' },
-				},
+				[`/${MARKLESS_BUILD_PREFIX}**`]: { headers: { 'cache-control': IMMUTABLE } },
+				[`/${LINK_BRIDGE_DIR}/**`]: { headers: { 'cache-control': IMMUTABLE } },
 				...Object.fromEntries(
 					MARKLESS_PUBLIC_BUILD_METADATA_FILES.map((file) => [
 						`/${file}`,
-						{ headers: { 'cache-control': 'public, max-age=0, must-revalidate' } },
+						{ headers: { 'cache-control': REVALIDATE } },
 					]),
 				),
 				...nitroConfig?.routeRules,
