@@ -2,6 +2,13 @@ import type { AnalyzedModule } from '../../js-ast.ts';
 import { globalMethodOf, parentOf, unwrap, type Ast, type Binding } from './call-reach-ast.ts';
 
 const NUMBER_OPERATORS = new Set(['-', '*', '/', '%', '**', '|', '&', '^', '<<', '>>', '>>>']);
+// Read-only number properties of the platform's own objects.
+const NUMBER_CONSTANTS = new Set([
+	...['E', 'LN10', 'LN2', 'LOG10E', 'LOG2E', 'PI', 'SQRT1_2', 'SQRT2'].map((name) => `Math.${name}`),
+	...['EPSILON', 'MAX_SAFE_INTEGER', 'MAX_VALUE', 'MIN_SAFE_INTEGER', 'MIN_VALUE', 'NaN', 'NEGATIVE_INFINITY', 'POSITIVE_INFINITY'].map(
+		(name) => `Number.${name}`,
+	),
+]);
 
 /** Whether an expression always yields a number: arithmetic, a counter, a `Math` call, or a local only ever set to numbers. */
 export function isNumberExpression(
@@ -30,6 +37,10 @@ export function isNumberExpression(
 			);
 		case 'CallExpression':
 			return globalMethodOf(module, unwrap(node.callee as Ast))?.global === 'Math';
+		case 'MemberExpression': {
+			const read = globalMethodOf(module, node);
+			return read !== null && NUMBER_CONSTANTS.has(`${read.global}.${read.method}`);
+		}
 		case 'Identifier':
 			return isNumberLocal(module, module.referenceOf(node as never)?.binding ?? null, seen);
 		default:

@@ -500,3 +500,39 @@ test('the compiler reaches the held-use walk only through call reach, so apps th
 	expect(reached('passes/semantic-graph/parameter-writes.ts').has(held)).toBe(false);
 	expect(reached('passes/semantic-graph/call-reach-module.ts').has(held)).toBe(true);
 });
+
+test('a copy of a primitive, keys a platform reader makes and a filter\'s test hand on nothing of a literal', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/layer.ts',
+		source: `const KEEP: Record<string, number> = { camp: 26, view: 14 };
+const CLIFF = { a: { top: 4 }, b: { top: 9 } };
+const SQ2 = Math.SQRT2;
+const DD = [1, SQ2, 1, SQ2];
+const SLOPE = { range: [30, 50] };
+const LINKED = { node: { next: null as object | null } };
+const CRAGS: Record<string, { face: number }> = { north: { face: 2 } };
+export function keep(ids: string[]) {
+	const out = [{ r: KEEP.camp }];
+	for (const id of ids) out.push({ r: KEEP[id] ?? 15 });
+	const names = Object.keys(CLIFF).sort();
+	const holder = { low: SLOPE.range[0] };
+	holder.low = 1;
+	const eased = [0];
+	const ease = (a: number, b: number) => Math.min(a, b);
+	let v = ease(SLOPE.range[0], SLOPE.range[1]);
+	eased[0] = v;
+	const crags = ids.filter((id) => CRAGS[id]);
+	return [out, names, DD[1], holder, eased, crags];
+}
+const PICKED: Record<string, { face: number }> = { north: { face: 2 } };
+export function pick(ids: string[]) {
+	return ids.map((id) => PICKED[id]);
+}
+export function link() {
+	const values = Object.values(LINKED);
+	values[0]!.next = {};
+}
+`,
+	});
+	expect(facts.changing).toEqual(['LINKED', 'PICKED']);
+});

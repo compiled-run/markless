@@ -48,6 +48,8 @@ const at = (how: Site['how'], exact: boolean, node: AnyNode): Site => ({
 	offset: node.start as number,
 });
 
+const TEST_CALLBACK_METHODS = new Set(['every', 'filter', 'find', 'findIndex', 'findLast', 'findLastIndex', 'some']);
+
 // Where a held value leaves for code its holder cannot see: a return, a throw, an arrow's expression body.
 const HANDING_PARENTS = new Set(['ReturnStatement', 'ThrowStatement', 'ArrowFunctionExpression']);
 
@@ -133,16 +135,21 @@ export class HeldUsesAnalysis {
 			return { path: base, exact };
 		}
 		if (prior.exact === exact && JSON.stringify(prior.path) === JSON.stringify(base)) return null;
-		let common = 0;
-		while (
-			common < prior.path.length &&
-			common < base.length &&
-			prior.path[common] === base[common] &&
-			base[common] !== '*'
-		)
-			common++;
-		const path = base.slice(0, common);
-		if (!prior.exact && !prior.path.includes('*') && prior.path.length <= path.length) return null;
+		// Paths of one length that differ in keys hold something at any one key there (`*`); otherwise at their common prefix.
+		let path: Path;
+		if (prior.path.length === base.length) path = base.map((key, index) => (key === prior.path[index] ? key : '*'));
+		else {
+			let common = 0;
+			while (
+				common < prior.path.length &&
+				common < base.length &&
+				prior.path[common] === base[common] &&
+				base[common] !== '*'
+			)
+				common++;
+			path = base.slice(0, common);
+		}
+		if (!prior.exact && JSON.stringify(prior.path) === JSON.stringify(path)) return null;
 		this.#heldPaths.set(binding.id, { path, exact: false });
 		return { path, exact: false };
 	}
@@ -306,8 +313,9 @@ export class HeldUsesAnalysis {
 						exact,
 						out,
 					);
-					// What the call returns may be the value it was handed.
-					this.#use(parent, path, false, out, seen);
+					// What the call returns may hold the value it was handed.
+					const returned = this.#returned(parent, path);
+					if (returned) this.#use(parent, returned, false, out, seen);
 				}
 				return;
 			case 'MemberExpression':
@@ -318,6 +326,7 @@ export class HeldUsesAnalysis {
 				out.add(path, true, at('escape', exact, top));
 				return;
 			default:
+				if (parent.type === 'ArrowFunctionExpression' && this.#isTestCallback(parent)) return;
 				if (!READING_PARENTS.has(parent.type ?? '') || HANDING_PARENTS.has(parent.type ?? ''))
 					out.add(path, true, at('escape', exact, top));
 		}
@@ -421,6 +430,27 @@ export class HeldUsesAnalysis {
 			return;
 		}
 		out.add(path, true, at('escape', exact, call));
+	}
+
+	// An arrow whose result an array method only tests for truth (`list.filter((x) => TABLE[x])`) hands nothing on.
+	#isTestCallback(arrow: AnyNode): boolean {
+		const call = parentOf(this.#module, arrow);
+		if (call?.type !== 'CallExpression' || (call.arguments as AnyNode[])[0] !== arrow) return false;
+		const callee = unwrap(call.callee as AnyNode);
+		return callee.type === 'MemberExpression' && TEST_CALLBACK_METHODS.has(staticKey(callee) ?? '');
+	}
+
+	// A platform reader that makes keys, flags or text from its argument returns none of it.
+	#returned(call: AnyNode, path: Path): Path | null {
+		const callee = unwrap(call.callee as AnyNode);
+		const name =
+			callee.type === 'Identifier' && !this.#module.referenceOf(callee as never)?.binding
+				? String(callee.name)
+				: callee.type === 'MemberExpression' && isGlobalReadingCall(callee, this.#module)
+					? `${String(unwrap(callee.object as AnyNode).name)}.${staticKey(callee)}`
+					: null;
+		if (name === null || !READING_GLOBAL_CALLS.has(name)) return path;
+		return name === 'Object.values' || name === 'Object.entries' ? path : null;
 	}
 
 	// `const { a, b: [c] } = value`: each name holds the value at its key path, exactly while the keys are static.

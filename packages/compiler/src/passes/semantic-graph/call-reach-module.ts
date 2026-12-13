@@ -209,12 +209,14 @@ class ModuleReader {
 		for (const [binding, written] of this.#plain) {
 			const uses = held.heldUses(binding);
 			this.#heldUses.set(binding, uses);
-			const atLoad = uses.some((use) => use.how === 'write' && !this.#inFunction(use.offset));
+			const atLoad = uses.some(
+				(use) => use.how === 'write' && !this.#inFunction(use.offset) && !useKeepsLiteral(written, use),
+			);
 			const shape = atLoad && !holdsOnlyNumbers(written) ? null : written;
 			this.#plain.set(binding, shape);
 			if (
-				uses.some((use) =>
-					use.how === 'write' ? this.#inFunction(use.offset) : !useKeepsLiteral(shape, use),
+				uses.some(
+					(use) => !useKeepsLiteral(shape, use) && (use.how !== 'write' || this.#inFunction(use.offset)),
 				)
 			)
 				this.#changing.add(binding.name);

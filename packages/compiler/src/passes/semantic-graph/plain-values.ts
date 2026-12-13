@@ -160,6 +160,8 @@ export function plainShapeAt(shape: PlainShape | null, path: readonly string[]):
  * the literal holds does, since it cannot reach the literal through `this` and its own body is analysed where it is.
  */
 export function useKeepsLiteral(shape: PlainShape | null, use: HeldValueUse): boolean {
+	// A name that holds only a copy of a primitive the literal has cannot reach the literal through it.
+	if (!use.exact && plainShapeAt(shape, use.how === 'call' ? use.path.slice(0, -1) : use.path) === 0) return true;
 	if (use.how === 'write') return false;
 	const value = plainShapeAt(shape, use.path);
 	if (use.how === 'call') {
