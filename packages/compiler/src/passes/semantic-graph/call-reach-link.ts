@@ -328,15 +328,17 @@ class CallReachLinker {
 	}
 
 	#result(start: UnitRef | null): CallReachResult {
-		// A value declared inside the called function is made anew by each call.
+		// A value declared inside the called function is made anew by each call, and so is one declared in any function
+		// the call runs that loading the modules never runs: no instance of it outlives the call.
 		const called = start ? this.#unitFacts(start) : null;
 		const entry = called?.kind === 'module' ? null : called;
-		const fresh = (module: string, closure: number | undefined) =>
-			closure !== undefined &&
-			entry !== null &&
-			module === start!.module &&
-			closure >= entry.offset &&
-			closure < entry.end;
+		const loaded = this.#loadReach();
+		const fresh = (module: string, closure: number | undefined) => {
+			if (closure === undefined) return false;
+			if (entry !== null && module === start!.module && closure >= entry.offset && closure < entry.end) return true;
+			const owner = this.#innermostFunction(module, closure);
+			return owner !== null && this.#reachedFrom.has(owner) && !loaded.has(`${module}\n${owner.unit}`);
+		};
 		const hostReads: CallReachResult['hostReads'][number][] = [];
 		const moduleWrites: CallReachResult['moduleWrites'][number][] = [];
 		const changingReads: CallReachResult['changingReads'][number][] = [];
@@ -380,6 +382,25 @@ class CallReachLinker {
 			workBound: this.#start ? this.#workBound(this.#start, this.#args) : null,
 			unfollowable,
 		};
+	}
+
+	// Every unit loading the reached modules runs, with no call: their top levels and what those reach.
+	#loadReach(): Set<string> {
+		const load = new CallReachLinker(this.#graph, undefined);
+		for (const module of this.#moduleOrder) if (this.#factsByModule.get(module)) load.#evaluate(module, null);
+		for (let next = 0; next < load.#queue.length; next++) load.#follow(load.#queue[next]!);
+		return new Set([...load.#reachedFrom.keys()].map((ref) => `${ref.module}\n${ref.unit}`));
+	}
+
+	// The function or class whose body declares what sits at `offset`; null at the top level.
+	#innermostFunction(module: string, offset: number): UnitRef | null {
+		let found: number | null = null;
+		this.#factsByModule.get(module)!.units.forEach((unit, index) => {
+			if (index === TOP_LEVEL || offset < unit.offset || offset >= unit.end) return;
+			const known = found === null ? null : this.#factsByModule.get(module)!.units[found]!;
+			if (!known || unit.offset >= known.offset) found = index;
+		});
+		return found === null ? null : this.#ref(module, found);
 	}
 
 	#sharedImports(modules: readonly string[]): string[] {

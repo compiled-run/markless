@@ -193,6 +193,27 @@ export function place(x: number) {
 	]);
 });
 
+test('a value declared in a function the call runs, and loading never runs, belongs to the call', () => {
+	const writes = (source: string, exportName: string) =>
+		reach({ '/app/sums.ts': source }, '/app/sums.ts', exportName).moduleWrites.map(
+			(write) => `${write.how} ${write.name}`,
+		);
+	const helpers = `
+function sumRows(rows: number[]) { let total = 0; rows.forEach((row) => { total += row; }); return total; }
+function tally(words: string[]) { const seen = new Map<string, number>(); for (const w of words) seen.set(w, (seen.get(w) ?? 0) + 1); return () => seen.size; }
+export function report(n: number) { return sumRows([n, 2]) + tally(['a', 'b'])(); }
+`;
+	expect(writes(helpers, 'report')).toEqual([]);
+	// A counter made while the module loads keeps its count between calls, and so does one the call also makes.
+	const kept = `
+function counter() { let n = 0; return () => ++n; }
+const next = counter();
+const ticks = (() => { let t = 0; return () => ++t; })();
+export function bump() { counter()(); return next() + ticks(); }
+`;
+	expect(writes(kept, 'bump').sort()).toEqual(['assign n', 'assign t']);
+});
+
 test('type-only imports are not evaluated, and a missing export is reported', () => {
 	const files = {
 		'/app/types.ts': `export interface Shape { n: number }\nexport const noisy = document.title;`,
