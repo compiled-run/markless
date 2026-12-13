@@ -333,6 +333,7 @@ class CallReachLinker {
 		return {
 			modules,
 			unitsReached: this.#reachedFrom.size,
+			sharedImports: this.#sharedImports(modules),
 			hostReads,
 			moduleWrites,
 			changingReads,
@@ -340,6 +341,21 @@ class CallReachLinker {
 			workBound: this.#start ? this.#workBound(this.#start, this.#args) : null,
 			unfollowable,
 		};
+	}
+
+	#sharedImports(modules: readonly string[]): string[] {
+		const shared = new Set<string>();
+		for (const module of modules) {
+			const targets = this.#importTargets.get(module);
+			this.#factsByModule.get(module)!.units.forEach((unit, index) => {
+				if (index !== TOP_LEVEL && this.#reachedFrom.has(this.#ref(module, index))) return;
+				for (const use of unit.uses) {
+					const target = 'import' in use.target ? targets?.get(use.target.import) : undefined;
+					if (target) shared.add(target);
+				}
+			});
+		}
+		return modules.filter((module) => shared.has(module));
 	}
 
 	// Without loops, recursion, callbacks or members that run without a call, each run of a unit counts its own sites

@@ -351,7 +351,10 @@ const ROLLDOWN_RUNTIME = '\0rolldown/runtime.js';
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
  */
-export function browserNodeGuard(): Plugin {
+export function browserNodeGuard(
+	/** Vite keeps one worker plugin list; the other Markless plugins a worker bundle runs, beside this guard. */
+	alsoInWorkers: () => Plugin[] = () => [],
+): Plugin {
 	const violationsByEnvironment = new Map<string, NodeInBrowserViolation[]>();
 	const record = (environment: string, violation: NodeInBrowserViolation) => {
 		const list = violationsByEnvironment.get(environment) ?? [];
@@ -376,7 +379,7 @@ export function browserNodeGuard(): Plugin {
 			root = config.root;
 		},
 		config() {
-			return { worker: { plugins: () => [browserNodeGuard()] } };
+			return { worker: { plugins: () => [browserNodeGuard(), ...alsoInWorkers()] } };
 		},
 		buildStart() {
 			violationsByEnvironment.delete(this.environment.name);

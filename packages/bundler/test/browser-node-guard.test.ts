@@ -4,6 +4,7 @@ import { dirname, join } from 'pathe';
 import {
 	build,
 	createServer,
+	type Rollup,
 	optimizeDeps,
 	resolveConfig,
 	type InlineConfig,
@@ -16,6 +17,7 @@ import {
 	isNodeBuiltinSpecifier,
 	nodeGlobalUses,
 } from '../src/vite/browser-node-guard.ts';
+import { buildTimeSetup } from '../src/build-time-setup/plugin.ts';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -49,6 +51,66 @@ async function buildFailure(root: string, config: InlineConfig = {}): Promise<st
 	}
 	return '';
 }
+
+describe('the build-time pass in worker bundles', () => {
+	const workers = {
+		'index.html': html,
+		'main.ts': [
+			"new Worker(new URL('./quiet.ts', import.meta.url), { type: 'module' });",
+			"new Worker(new URL('./busy.ts', import.meta.url), { type: 'module' });",
+		].join('\n'),
+		'labels.json': JSON.stringify({ title: 'Tallies', labels: ['alpha', 'beta', 'gamma', 'delta', 'epsilon'] }),
+		'words.ts': [
+			"import labels from './labels.json' with { type: 'json' };",
+			'const TITLE = labels.title;',
+			'export const heading = (prefix: string) => `${prefix} ${TITLE}`;',
+			'export const firstLabels = (count: number) => labels.labels.slice(0, count);',
+			'export const allLabels = () => labels.labels.map((label) => label.toUpperCase());',
+		].join('\n'),
+		'quiet.ts': [
+			"import { allLabels, firstLabels, heading } from './words.ts';",
+			"self.postMessage({ title: heading('Count of'), shown: firstLabels(3), all: allLabels() });",
+		].join('\n'),
+		'sum.ts': [
+			'export function sumTo(size: number): number {',
+			'\tlet total = 0;',
+			'\tfor (let index = 0; index < size; index++) total += index % 7;',
+			'\treturn total;',
+			'}',
+		].join('\n'),
+		'busy.ts': "import { sumTo } from './sum.ts';\nself.postMessage(sumTo(3_000_000));",
+	};
+
+	const workerFiles = async (root: string, inWorkers: boolean) => {
+		const setup = buildTimeSetup();
+		const output = (await build({
+			root,
+			configFile: false,
+			logLevel: 'silent',
+			cacheDir: join(root, inWorkers ? '.cache-pass' : '.cache-guard'),
+			worker: { format: 'es' },
+			build: { write: false },
+			plugins: [browserNodeGuard(inWorkers ? () => [setup.api.inWorker()] : undefined), setup],
+		})) as Rollup.RollupOutput;
+		const files = new Map<string, string>();
+		for (const item of output.output) {
+			const worker = item.type === 'asset' && /^assets\/(quiet|busy)-/.exec(item.fileName)?.[1];
+			if (worker) files.set(worker, String((item as Rollup.OutputAsset).source));
+		}
+		return files;
+	};
+
+	test('a worker whose calls are all declined is byte-identical with the pass in its list', async () => {
+		const root = await app(workers);
+		const guardOnly = await workerFiles(root, false);
+		const withPass = await workerFiles(root, true);
+		expect([...guardOnly.keys()].toSorted()).toEqual(['busy', 'quiet']);
+		expect(withPass.get('quiet')).toBe(guardOnly.get('quiet'));
+		// The pass did run in the workers: the busy one reads its stored result instead of looping.
+		expect(guardOnly.get('busy')).toContain('%7');
+		expect(withPass.get('busy')).not.toContain('%7');
+	}, 60_000);
+});
 
 describe('a browser build fails on Node code', () => {
 	test('a direct node: import names the chain from the page entry', async () => {

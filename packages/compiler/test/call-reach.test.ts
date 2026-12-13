@@ -261,3 +261,25 @@ test('work sites are where a run counts work: function bodies after their direct
 		'expression new new Map()()',
 	]);
 });
+
+test('imports other code of the reached modules also uses: their top level, or functions the call does not reach', () => {
+	const result = reach(
+		{
+			'/app/title.js': `export default { name: 'Tallies' };`,
+			'/app/labels.js': `export default ['alpha', 'beta'];`,
+			'/app/sizes.js': `export default [1, 2, 3];`,
+			'/app/words.js': [
+				`import title from './title.js';`,
+				`import labels from './labels.js';`,
+				`import sizes from './sizes.js';`,
+				'const TITLE = title.name;',
+				'export function first() { return [labels[0], sizes.length]; }',
+				'export function loud() { return labels.map((label) => label + TITLE); }',
+			].join('\n'),
+		},
+		'/app/words.js',
+		'first',
+	);
+	expect(result.modules).toEqual(['/app/words.js', '/app/title.js', '/app/labels.js', '/app/sizes.js']);
+	expect(result.sharedImports).toEqual(['/app/title.js', '/app/labels.js']);
+});

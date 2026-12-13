@@ -80,13 +80,13 @@ strings, booleans, `null` and finite numbers, the page's own values are matched 
 - Refused in a `.tsrx` module, with a reason.
 - A route parameter whose values the router knows (prerendered paths) is the same fact; not covered yet.
 
-**Modules loaded as Web Workers (not covered yet).** Vite bundles a module the page starts with `new Worker(new
-URL(..., import.meta.url))` on its own, with only the Node-built-in guard among Markless's plugins, so no call in a
-worker's bundle is a candidate. Running this pass there changed the bytes of worker bundles that store nothing (the
-resolves the decisions make reach the worker's own graph), which a build that does not use the feature must never
-pay; it comes back once a worker it stores nothing for is byte-identical. Also needed before "start a worker, post it
-a value, take its reply" can be one call: the module a worker loads as an edge of the module graph, what the page
-posts to it (so a call's arguments may come from `event.data`), and what the worker posts back.
+**Modules loaded as Web Workers.** Vite bundles a module the page starts with `new Worker(new URL(...,
+import.meta.url))` on its own, with one worker plugin list: the Node-built-in guard and this pass, which adds to the
+page build's decisions and its one report. A worker's stored result is an emitted file or inline, since a worker bundle
+has no file modules. A worker whose calls are all declined is byte-identical to a build without the pass (pinned by a
+test). Not covered yet, before "start a worker, post it a value, take its reply" can be one call: the module a worker
+loads as an edge of the module graph, what the page posts to it (so a call's arguments may come from `event.data`),
+and what the worker posts back.
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
@@ -165,8 +165,10 @@ A file the call fetched is a build input: other build stages can read which file
 `storingSetupPays` stores a result when either holds:
 
 - **It is smaller than what the call reads:** its gzip size is smaller than the gzip size of the app files the call
-  reads: the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches.
-  Those are what the page then no longer downloads. Script code the call reaches earns no credit: whether the page
+  reads: the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches
+  that no other code of the reached modules uses (their top level, or a function the call does not reach; the
+  analysis's `sharedImports`). Those are what the page then no longer downloads; a data module other code still uses
+  stays in the bundle, and two calls that read one data module each leave it there for the other. Script code the call reaches earns no credit: whether the page
   still loads it once the call is stored is known only when the whole client graph is, after the call is decided.
 - **It saves more work than its bytes cost:** its work count is at least `SETUP_WORK_MIN` (2,000,000 units) and at
   least `SETUP_WORK_PER_GZIP_BYTE` (300) units for each gzip byte of the result.

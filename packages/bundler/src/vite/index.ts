@@ -605,7 +605,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	return [
 		marklessPlugin,
 		...fileModulesPlugins(),
-		browserNodeGuard(),
+		browserNodeGuard(() => [setupAtBuildTime.api.inWorker()]),
 		constantSlicesPlugin(),
 		setupAtBuildTime,
 		{

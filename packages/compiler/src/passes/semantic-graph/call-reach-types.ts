@@ -205,6 +205,11 @@ export type CallReachResult = {
 	/** Every module the call's import graph evaluates, in the order they were reached. */
 	readonly modules: ReadonlyArray<string>;
 	readonly unitsReached: number;
+	/**
+	 * Modules the reached modules import that their other code uses too (a top level, or a function the call does not
+	 * reach): storing the call's result leaves them in the bundle.
+	 */
+	readonly sharedImports: ReadonlyArray<string>;
 	readonly hostReads: ReadonlyArray<
 		CallReachSite<CallReachHostRead & { readonly atImport: boolean }>
 	>;

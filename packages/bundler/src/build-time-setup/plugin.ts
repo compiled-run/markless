@@ -64,6 +64,8 @@ export function buildTimeSetup(
 		readonly buildResultsFor: BuildResultsFor;
 		/** Whether a module of the bundle reads a stored result the page may fetch or compute, by its link. */
 		readonly readsStoredOrComputed: (moduleId: string) => boolean;
+		/** This pass for one Web Worker's bundle, adding to the page build's decisions and report. */
+		readonly inWorker: () => Plugin;
 	};
 } {
 	let config: ResolvedConfig;
@@ -164,6 +166,7 @@ export function buildTimeSetup(
 				const prefix = [READER_ID, MAKER_ID].find((reader) => moduleId.startsWith(reader));
 				return prefix !== undefined && storedByKey.get(moduleId.slice(prefix.length))?.link !== undefined;
 			},
+			inWorker: () => buildTimeSetup(shared, false),
 		},
 		configResolved(resolved) {
 			config = resolved;

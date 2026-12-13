@@ -238,7 +238,9 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 				text: `a sync call's result of ${stored.length} bytes is over the ${INLINE_SETUP_MAX_BYTES}-byte inline limit`,
 			},
 		};
-	const read = [...files, ...plan.reach.modules.filter(isDataModule)];
+	// A data module other code still uses stays in the bundle, so storing saves none of its bytes.
+	const shared = new Set(plan.reach.sharedImports);
+	const read = [...files, ...plan.reach.modules.filter((module) => isDataModule(module) && !shared.has(module))];
 	const cost = storingSetupPays({
 		resultGzipBytes: gzipSync(stored).length,
 		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
