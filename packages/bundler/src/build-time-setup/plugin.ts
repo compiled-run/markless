@@ -6,9 +6,10 @@ import { RolldownMagicString } from 'rolldown';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { MARKLESS_BUILD_TIME_SETUP_REPORT } from '../build/chunking.ts';
 import { machinePathRoots } from '../build/machine-paths.ts';
+import { importedModuleConstants } from '../hooks/module-constants.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
-import { setupCalls, type SetupCall } from './candidates.ts';
+import { setupCalls, type ImportedConstants, type SetupCall } from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
 import type { StoredOrComputed } from './stored-setup-runtime.ts';
 
@@ -87,7 +88,14 @@ export function buildTimeSetup(
 	};
 
 	const decideModule = async (context: LinkResolveContext, file: string, source: string) => {
-		const { calls } = setupCalls(source, file);
+		// Each pass reads further into the arguments, so it may name another module's constants.
+		let imported: ImportedConstants = {};
+		let found = setupCalls(source, file);
+		while (found.importedConstants.length > 0) {
+			imported = { ...imported, ...(await importedModuleConstants(context, file, found.importedConstants)) };
+			found = setupCalls(source, file, imported);
+		}
+		const { calls } = found;
 		if (calls.length === 0) return [];
 		const options = decideOptions();
 		const decided = await decideSetupCalls(context, file, calls, options);

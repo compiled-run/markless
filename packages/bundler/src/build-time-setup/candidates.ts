@@ -73,21 +73,25 @@ const NOT_CONSTANT = { ok: false } as const;
 // The framework's own calls (state, computed, shared, ...) are compiled, never run ahead of time.
 const FRAMEWORK_SCOPE = '@markless/';
 
+/** Plain-data `const` exports of imported modules, by the specifier the importer wrote and the export name. */
+export type ImportedConstants = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+
 export function setupCalls(
 	source: string,
 	filename: string,
-): { calls: SetupCall[]; refused: SetupCallRefusal[] } {
+	imported: ImportedConstants = {},
+): { calls: SetupCall[]; refused: SetupCallRefusal[]; importedConstants: string[] } {
 	let module: AnalyzedModule;
 	try {
 		module = analyzeModule(source, { path: filename });
 	} catch {
-		return { calls: [], refused: [] };
+		return { calls: [], refused: [], importedConstants: [] };
 	}
 	const nodes = findAll(module.program, 'CallExpression') as unknown as Ast[];
 	const scan: ModuleScan = {
 		module,
 		source,
-		constants: moduleConstants(module, source, filename),
+		constants: moduleConstants(module, source, filename, imported),
 		calleesByText: calleesByCallText(module, source, nodes),
 		componentModule: TSRX_SOURCE_FILE.test(filename),
 		found: new Map(),
@@ -116,7 +120,7 @@ export function setupCalls(
 		if (typeof found === 'string' && callee)
 			refused.push({ start: node.start, callee: calleeName(callee), reason: found });
 	}
-	return { calls, refused };
+	return { calls, refused, importedConstants: [...scan.constants.requested] };
 }
 
 type ModuleScan = {
@@ -412,6 +416,8 @@ function unknownArgumentReason(module: AnalyzedModule, argument: Ast): string {
 		return `argument \`${name}\` is state, which only the page knows`;
 	if (binding && isComponentProp(module, binding))
 		return `argument \`${name}\` is a prop, which only the page knows`;
+	if (binding?.import)
+		return `argument \`${name}\` is imported from ${binding.import.specifier}, which does not export it as plain data`;
 	return `argument \`${name}\` is not known at build time`;
 }
 
@@ -509,21 +515,42 @@ type ModuleConstants = {
 	readonly module: AnalyzedModule;
 	/** Evaluated the first time an argument names one. */
 	readonly values: () => Readonly<Record<string, unknown>>;
+	readonly imported: ImportedConstants;
+	/** Specifiers an argument read a constant import of whose module's constants were not supplied. */
+	readonly requested: Set<string>;
 };
 
-function moduleConstants(module: AnalyzedModule, source: string, filename: string): ModuleConstants {
+function moduleConstants(
+	module: AnalyzedModule,
+	source: string,
+	filename: string,
+	imported: ImportedConstants,
+): ModuleConstants {
 	let values: Readonly<Record<string, unknown>> | undefined;
 	return {
 		module,
 		values: () => (values ??= evaluateModuleLocalConstants({ filename, source })),
+		imported,
+		requested: new Set(),
 	};
 }
 
-// A literal, or a top-level `const` holding plain data no statement writes through.
+// A literal, a top-level `const` holding plain data no statement writes through, or such a `const` another module exports.
 function argumentValue(argument: Ast, constants: ModuleConstants) {
 	return evaluateConstantExpression(argument as never, (identifier) => {
 		const binding = constants.module.referenceOf(identifier as never)?.binding;
 		if (!binding || binding.scope.id !== constants.module.rootScope.id) return NOT_CONSTANT;
+		const record = binding.import;
+		if (record) {
+			if (record.typeOnly || record.kind === 'namespace') return NOT_CONSTANT;
+			const exported = constants.imported[record.specifier];
+			if (!exported) {
+				constants.requested.add(record.specifier);
+				return NOT_CONSTANT;
+			}
+			const name = record.name ?? 'default';
+			return Object.hasOwn(exported, name) ? ({ ok: true, value: exported[name] } as const) : NOT_CONSTANT;
+		}
 		const values = constants.values();
 		return Object.hasOwn(values, binding.name)
 			? ({ ok: true, value: values[binding.name] } as const)

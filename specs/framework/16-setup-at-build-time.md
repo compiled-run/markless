@@ -15,7 +15,9 @@ build time showed it, for this build's inputs). A checked reason is never report
 
 A candidate is a call, in an app module (under the app root, not a dependency), to an imported function or to a
 function declared at the top level of the same module, whose arguments are all build-time constants: literals, and
-top-level `const` values of the same module that hold plain data no statement writes through. Each candidate is
+top-level `const` values of the same module that hold plain data no statement writes through, and such `const` values
+another app module exports, named by a named or default import (read from that module's own constants; a namespace
+import, a type import, or an export that is not plain data stays unknown, and the reason names the import). Each candidate is
 decided on its own: a large setup split into smaller calls gets each part stored or declined by its own cost.
 
 - The framework's own calls (`state`, `computed`, ...) are compiled, never candidates.
@@ -275,7 +277,7 @@ record the largest difference against the build.
   also makes the refusal of exported objects exact.
 
 - Calls at the top level of a `.tsrx` module, outside every component.
-- Arguments read from another module's constants.
+- Arguments read from a constant another module re-exports or builds from its own imports.
 - `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
 - The browser comparison command and its CI lane.
 - Results travel in a side file of their own until the value format carries binary buffers; then they use it.
