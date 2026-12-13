@@ -124,7 +124,6 @@
 		"packages/router/test/vite/back-revalidate.test.ts",
 		"packages/router/test/vite/build-results.test.ts",
 		"packages/router/test/vite/build-results-chain.test.ts",
-		"packages/router/test/vite/build-results-first-load.test.ts",
 		"packages/router/test/vite/build-results-imported.test.ts",
 		"packages/router/test/vite/build-results-link.test.ts",
 		"packages/router/test/vite/build-results-paired.test.ts",
