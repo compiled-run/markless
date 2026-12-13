@@ -73,7 +73,8 @@ the vector's payload into real views, compares the TextViews with `initial`, the
 action's view, compares the journal byte for byte and checks the views show each journaled string. Last run: `pass
 counter.json`; a copy with `Count 2` altered to `Count 3` logged `FAIL counter-altered.json: steps[1]: journal [...]`.
 
-With a style export, `MarklessActivity` logs `frames max gap <n> device px` after the first layout: the largest distance
+With a style export and the launch extra `markless-layout-dump` (which the layout check passes; shipped builds never get it),
+`MarklessActivity` logs `frames max gap <n> device px` after the first layout: the largest distance
 between any edge of a laid-out view and its Dragon frame (`MarklessHost.frameDeviation()`), with one `frame ...` line per
 node. Text frames round outward (a run a fraction of a pixel narrower than its frame would wrap), so a text edge can sit up to
 one device pixel outside Dragon's.
