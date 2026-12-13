@@ -39,6 +39,11 @@ export type FiniteArguments = {
 	readonly indices: readonly number[];
 	/** Where the callee's name ends, so the page can wrap the function and keep its arguments as written. */
 	readonly calleeEnd: number;
+	/**
+	 * `const`s in scope at the call whose values picked the results this call takes, as the page names them: the page
+	 * passes their values beside its own, so it reads the result stored for that pairing.
+	 */
+	readonly keys?: readonly string[];
 };
 
 /** A call to an imported function. */
@@ -46,6 +51,8 @@ export type ImportedSetupCall = {
 	readonly start: number;
 	readonly end: number;
 	readonly finite?: FiniteArguments;
+	/** This combination's values of `finite.keys`. */
+	readonly keyValues?: readonly unknown[];
 	readonly specifier: string;
 	readonly exportName: string;
 	readonly args: readonly unknown[];
@@ -60,6 +67,7 @@ export type LocalSetupCall = {
 	readonly args: readonly unknown[];
 	readonly resultArgs?: readonly ResultArgument[];
 	readonly finite?: FiniteArguments;
+	readonly keyValues?: readonly unknown[];
 };
 
 /** A call that looks like setup but is not a candidate, and why. */
@@ -100,17 +108,27 @@ export function setupCalls(
 	withoutUnsharedResults(scan);
 	const kept = nodes.flatMap((node) => {
 		const found = scan.found.get(node);
-		return isFound(found) ? variants(found).map((call) => ({ found, call })) : [];
+		return isFound(found) ? variants(found).map((variant) => ({ found, ...variant })) : [];
 	});
-	const placeOf = new Map(kept.map(({ found }, place) => [found, place]));
-	const calls = kept.map(({ found: { inner }, call }) => {
+	// A taking combination takes the result made with the same values of the `const`s both read.
+	const placeOf = (from: Found, values: ReadonlyMap<Binding, unknown>) =>
+		kept.findIndex(
+			(other) =>
+				other.found === from &&
+				[...other.values].every(([binding, value]) => Object.is(values.get(binding), value)),
+		);
+	const calls = kept.map(({ found: { inner }, call, values }) => {
 		if (inner.length === 0) return call;
-		const resultArgs = inner.map(({ index, from, awaited }) => ({
-			index,
-			call: placeOf.get(from)!,
-			awaited,
-			label: `${from.label}@${from.call.start}`,
-		}));
+		const resultArgs = inner.map(({ index, from, awaited }) => {
+			const place = placeOf(from, values);
+			const picked = [...kept[place]!.values].map(([binding, value]) => `${binding.name} = ${JSON.stringify(value)}`);
+			return {
+				index,
+				call: place,
+				awaited,
+				label: `${from.label}@${from.call.start}${picked.length > 0 ? ` for ${picked.join(', ')}` : ''}`,
+			};
+		});
 		return { ...call, resultArgs };
 	});
 	const refused: SetupCallRefusal[] = [];
@@ -139,29 +157,47 @@ type InnerResult = {
 	readonly awaited: boolean;
 	/** The `const` the page keeps the result in, when it does not pass the call itself. */
 	readonly binding?: Binding;
+	/** The `const`s whose values picked which of the other call's results this is. */
+	readonly keys: readonly Dimension[];
 };
+
+/** A set of values one candidate per value stands for: an argument place, a `const` the call's results depend on, or both. */
+type Dimension = { readonly values: readonly unknown[]; readonly index?: number; readonly binding?: Binding };
 
 type Found = {
 	readonly node: Ast;
 	readonly call: SetupCall;
 	readonly label: string;
 	readonly inner: readonly InnerResult[];
-	/** Each finite argument's values, by its place. */
-	readonly finite: readonly { readonly index: number; readonly values: readonly unknown[] }[];
+	/** Each finite argument's values, by its place, with the `const` it reads when it is one. */
+	readonly finite: readonly (Dimension & { readonly index: number })[];
+	/** `const`s the results this call takes were picked by, which none of its own arguments reads. */
+	readonly keys: readonly (Dimension & { readonly binding: Binding })[];
 };
 
 /** At most this many results are stored for one call whose arguments come from fixed sets: one per combination. */
 export const FINITE_ARGUMENT_COMBINATIONS_MAX = 16;
 
-// One candidate per combination of the finite arguments' values.
-function variants({ call, finite }: Found): SetupCall[] {
-	if (finite.length === 0) return [call];
-	let combinations: unknown[][] = [[...call.args]];
-	for (const { index, values } of finite)
-		combinations = combinations.flatMap((args) =>
-			values.map((value) => args.map((arg, at) => (at === index ? value : arg))),
+// One candidate per combination of the finite arguments' and keys' values, with the value each `const` holds in it.
+function variants({ call, finite, keys }: Found): { call: SetupCall; values: Map<Binding, unknown> }[] {
+	let combinations: { args: unknown[]; keyValues: unknown[]; values: Map<Binding, unknown> }[] = [
+		{ args: [...call.args], keyValues: [], values: new Map() },
+	];
+	for (const dimension of [...finite, ...keys])
+		combinations = combinations.flatMap((combination) =>
+			dimension.values.map((value) => ({
+				args:
+					dimension.index === undefined
+						? combination.args
+						: combination.args.map((arg, at) => (at === dimension.index ? value : arg)),
+				keyValues: dimension.index === undefined ? [...combination.keyValues, value] : combination.keyValues,
+				values: dimension.binding ? new Map(combination.values).set(dimension.binding, value) : combination.values,
+			})),
 		);
-	return combinations.map((args) => ({ ...call, args }));
+	return combinations.map(({ args, keyValues, values }) => ({
+		call: { ...call, args, ...(keys.length > 0 ? { keyValues } : {}) },
+		values,
+	}));
 }
 
 const isFound = (entry: Found | string | null | undefined): entry is Found =>
@@ -182,18 +218,24 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): Found | strin
 		return 'it sits outside a component, in code the browser copies as written';
 	const known = knownArguments(scan, node);
 	if (typeof known === 'string') return known;
-	const { args, inner, finite } = known;
+	const { args, inner, finite, keys } = known;
 	if ((scan.calleesByText.get(scan.source.slice(node.start, node.end))?.size ?? 0) > 1)
 		return 'the same call text names another function elsewhere in this module';
 	const label = calleeName(callee);
 	const where = {
 		start: node.start,
 		end: node.end,
-		...(finite.length > 0
-			? { finite: { indices: finite.map(({ index }) => index), calleeEnd: (node.callee as Ast).end } }
+		...(finite.length > 0 || keys.length > 0
+			? {
+					finite: {
+						indices: finite.map(({ index }) => index),
+						calleeEnd: (node.callee as Ast).end,
+						...(keys.length > 0 ? { keys: keys.map(({ binding }) => binding.name) } : {}),
+					},
+				}
 			: {}),
 	};
-	if ('exportName' in callee) return { node, call: { ...where, ...callee, args }, label, inner, finite };
+	if ('exportName' in callee) return { node, call: { ...where, ...callee, args }, label, inner, finite, keys };
 	const site = { start: node.start, end: node.end, atLoad: !insideFunction(scan.module, node) };
 	const moved = localFunctionModule(
 		scan.module,
@@ -209,6 +251,7 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): Found | strin
 		label,
 		inner,
 		finite,
+		keys,
 	};
 }
 
@@ -216,7 +259,7 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): Found | strin
 function knownArguments(
 	scan: ModuleScan,
 	call: Ast,
-): { args: unknown[]; inner: InnerResult[]; finite: Found['finite'][number][] } | string {
+): { args: unknown[]; inner: InnerResult[]; finite: Found['finite'][number][]; keys: Found['keys'][number][] } | string {
 	const args: unknown[] = [];
 	const inner: InnerResult[] = [];
 	const finite: Found['finite'][number][] = [];
@@ -236,18 +279,23 @@ function knownArguments(
 		}
 		const values = finiteValues(scan, argument, new Set());
 		if (!values) return unknownArgumentReason(scan.module, argument);
-		finite.push({ index, values });
+		const binding = constBinding(scan.module, argument);
+		finite.push({ index, values, ...(binding ? { binding } : {}) });
 	}
+	const own = new Set(finite.map(({ binding }) => binding));
+	const keys = [
+		...new Map(
+			inner.flatMap(({ keys: taken }) => taken.filter(({ binding }) => !own.has(binding)).map((key) => [key.binding!, key])),
+		).values(),
+	] as Found['keys'][number][];
 	if (inner.length > 0 && scan.componentModule)
 		return 'an argument is the result of another call, which the build passes on in plain modules only';
 	if (finite.length > 0 && scan.componentModule)
 		return 'an argument comes from a fixed set of values, which the build stores one result each for in plain modules only';
-	if (finite.length > 0 && inner.length > 0)
-		return "an argument comes from a fixed set of values and another is another call's result, which the build does not combine yet";
-	const combinations = finite.reduce((total, { values }) => total * values.length, 1);
+	const combinations = [...finite, ...keys].reduce((total, { values }) => total * values.length, 1);
 	if (combinations > FINITE_ARGUMENT_COMBINATIONS_MAX)
 		return `its arguments can take ${combinations} combinations of values, over the ${FINITE_ARGUMENT_COMBINATIONS_MAX} the build stores a result each for`;
-	return { args, inner, finite };
+	return { args, inner, finite, keys };
 }
 
 // `f(g(x))`, `f(await g(x))`, or a `const` holding either that only candidate calls are handed.
@@ -255,16 +303,46 @@ function resultArgument(scan: ModuleScan, argument: Ast, index: number): InnerRe
 	const direct = innerCall(unwrapped(argument));
 	if (direct) {
 		const from = foundAt(scan, direct.call);
-		if (isFound(from) && from.finite.length > 0) return null;
-		return isFound(from) ? { index, from, awaited: direct.awaited } : null;
+		if (!isFound(from)) return null;
+		const keys = pairedKeys(scan, argument, from);
+		return typeof keys === 'string' ? keys : { index, from, awaited: direct.awaited, keys };
 	}
 	if (argument.type !== 'Identifier') return null;
 	const binding = scan.module.referenceOf(argument as never)?.binding;
 	const declared = binding ? constCall(scan.module, binding) : null;
 	if (!binding || !declared) return null;
 	const from = foundAt(scan, declared.call);
-	if (isFound(from) && from.finite.length > 0) return null;
-	return isFound(from) ? { index, from, awaited: declared.awaited, binding } : null;
+	if (!isFound(from)) return null;
+	const keys = pairedKeys(scan, argument, from);
+	return typeof keys === 'string' ? keys : { index, from, awaited: declared.awaited, binding, keys };
+}
+
+// The other call stands for one result per value of some `const`s; this call reads the same `const`s to take the one
+// the page made. A value the page does not keep in a `const` it can see here cannot be read again, so it is refused.
+function pairedKeys(scan: ModuleScan, argument: Ast, from: Found): Dimension[] | string {
+	const keys: Dimension[] = [];
+	const scope = scan.module.scopeOf(argument as never);
+	for (const dimension of [...from.finite, ...from.keys]) {
+		const { binding } = dimension;
+		if (!binding)
+			return `argument ${from.label}(...) comes in one result per value of its argument ${dimension.index! + 1}, which is not kept in a \`const\` this call can read`;
+		if (scope.lookup(binding.name) !== binding)
+			return `argument ${from.label}(...) comes in one result per value of \`${binding.name}\`, which this call cannot read`;
+		keys.push({ values: dimension.values, binding });
+	}
+	return keys;
+}
+
+// The top-level-or-local `const` an argument reads, through type wrappers.
+function constBinding(module: AnalyzedModule, argument: Ast): Binding | null {
+	const read = unwrappedTypes(argument);
+	if (read.type !== 'Identifier') return null;
+	const binding = module.referenceOf(read as never)?.binding;
+	if (!binding || binding.import || binding.declarations.length !== 1) return null;
+	const declarator = module.parentOf(binding.declarations[0]!) as Ast | null;
+	if (declarator?.type !== 'VariableDeclarator') return null;
+	const statement = module.parentOf(declarator as never) as Ast | null;
+	return statement?.type === 'VariableDeclaration' && statement.kind === 'const' ? binding : null;
 }
 
 function unwrapped(node: Ast): Ast {

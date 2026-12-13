@@ -130,7 +130,7 @@ export function buildTimeSetup(
 			const entries = variants.map(
 				({ call: variant, specifier, computable }) =>
 					[
-						JSON.stringify(indices.map((index) => variant.args[index])),
+						JSON.stringify([...(variant.keyValues ?? []), ...indices.map((index) => variant.args[index])]),
 						specifier.replace(READER_SPECIFIER, MAKER_SPECIFIER),
 						computable,
 					] as const,
@@ -193,14 +193,14 @@ export function buildTimeSetup(
 				if (chosen.length === 0) return null;
 				const output = new RolldownMagicString(code);
 				// A call inside another call's arguments goes with it when that call reads its result instead.
-				const replaced = chosen.filter(({ computable }) => !computable).map(({ call }) => call);
+				const replaced = chosen.filter(({ call, computable }) => !computable && !call.finite).map(({ call }) => call);
 				const imports = chosen.map(({ call, specifier, computable }, index) => {
 					if (replaced.some((outer) => outer !== call && outer.start <= call.start && call.end <= outer.end))
 						return '';
 					if (call.finite) {
 						// The page's own argument values pick the result, so the call keeps its arguments as written.
 						output.appendLeft(call.start, `${READER_NAME}${index}(`);
-						output.prependRight(call.finite.calleeEnd, ')');
+						output.prependRight(call.finite.calleeEnd, `${(call.finite.keys ?? []).map((key) => `, ${key}`).join('')})`);
 					} else if (computable) {
 						output.appendLeft(call.start, `${READER_NAME}${index}(() => `);
 						output.prependRight(call.end, ')');

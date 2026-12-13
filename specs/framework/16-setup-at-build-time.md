@@ -71,7 +71,13 @@ strings, booleans, `null` and finite numbers, the page's own values are matched 
 - The page wraps the function, not the call: `f(look, detail)` becomes `read(f)(look, detail)`, so the arguments are
   evaluated once, as written. The page's values pick the stored result; a combination the build declined runs the
   call. A combination's reader is made, and its file fetched, only when the page picks it.
-- Not combined yet with result arguments in one call, and refused in a `.tsrx` module, both with a reason.
+- A call may take another call's result where that call stands for one result per value (`const land = await
+  makeLand(detail); dress(land, look)`). Each of the other call's listed values must be read from a `const` the taking
+  call can also read (`detail`); the taking call then stands for one candidate per combination of its own values and
+  those `const`s', each taking the result made with the same values, and the page passes the `const`s' values beside
+  its own: `read(dress, detail)(land, look)`. A `const` the taking call also passes itself is one set of values, not
+  two. A listed value not kept in such a `const` is refused with a reason.
+- Refused in a `.tsrx` module, with a reason.
 - A route parameter whose values the router knows (prerendered paths) is the same fact; not covered yet.
 
 **Modules loaded as Web Workers (checked).** Vite bundles a module the page starts with `new Worker(new URL(...,
