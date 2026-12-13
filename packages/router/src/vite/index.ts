@@ -1207,7 +1207,11 @@ function virtualModulesPlugin(
 			filter: { id: /^\0/ },
 			handler(id) {
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options);
+					return serverEntrySource(
+						root,
+						options,
+						routePreloads.persisted ? routePreloads.routes.firstLoadBytes : undefined,
+					);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
 					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
@@ -1473,16 +1477,23 @@ function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): s
 	return [...files];
 }
 
-function serverEntrySource(root: string, options: MarklessRouterOptions): string {
+function serverEntrySource(
+	root: string,
+	options: MarklessRouterOptions,
+	firstLoadBytes: Readonly<Record<string, number>> | undefined,
+): string {
 	const query = rootScopeQuery(root);
+	const pricedRoutes = Object.entries(firstLoadBytes ?? {});
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
 		`import { resumeEntryPath } from ${JSON.stringify(`${RESUME_ENTRY_PATH_ID}${query}`)};`,
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles, routeFirstLoadBytes } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
-		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		pricedRoutes.length === 0
+			? `import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`
+			: firstLoadBytesLoadersSource(`${ROUTE_DISCOVERY_ID}${query}`, pricedRoutes),
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
 		`const linkBridgePathsJson = globalThis.__marklessRouterLinkBridgePathsJson ?? ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)};`,
@@ -1508,7 +1519,6 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  routeIdleModulePreloads,`,
 		`  routeFilePreloads,`,
 		`  routeIdleFiles,`,
-		`  routeFirstLoadBytes: { meta: ${JSON.stringify(FIRST_LOAD_BYTES_META)}, bytes: routeFirstLoadBytes },`,
 		`  routeResumeModules,`,
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
@@ -1558,6 +1568,22 @@ function rootScopeQuery(root: string, id = ''): string {
 	return query ? `?${query}&lang.ts` : '';
 }
 
+// Only a route whose code may fetch or compute a stored result gets its first-load bytes, on its own page artifact's head.
+function firstLoadBytesLoadersSource(
+	discoveryId: string,
+	pricedRoutes: readonly (readonly [string, number])[],
+): string {
+	return [
+		`import { pageModuleLoaders as discoveredPageModuleLoaders, routeFileIds } from ${JSON.stringify(discoveryId)};`,
+		`const pageModuleLoaders = { ...discoveredPageModuleLoaders };`,
+		`for (const [file, bytes] of ${JSON.stringify(pricedRoutes)}) {`,
+		`  const load = discoveredPageModuleLoaders[file];`,
+		`  let priced;`,
+		`  if (load) pageModuleLoaders[file] = () => (priced ??= load().then((page) => ({ ...page, default: { ...page.default, headInjections: [...(page.default?.headInjections ?? []), { tag: 'meta', location: 'head', attributes: { name: ${JSON.stringify(FIRST_LOAD_BYTES_META)}, content: String(bytes) } }] } })));`,
+		`}`,
+	].join('\n');
+}
+
 function routePreloadsSource(state: RoutePreloadState, client: boolean): string {
 	const routes =
 		client || !state.persisted
@@ -1580,7 +1606,6 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
 				`export const routeFilePreloads = routePreloadData.files ?? {};`,
 				`export const routeIdleFiles = routePreloadData.idleFiles ?? {};`,
-				`export const routeFirstLoadBytes = routePreloadData.firstLoadBytes ?? {};`,
 			];
 	return [
 		`const routePreloadsJson = globalThis.__marklessRouterRoutePreloadsJson ?? ${JSON.stringify(ROUTE_PRELOADS_PLACEHOLDER)};`,

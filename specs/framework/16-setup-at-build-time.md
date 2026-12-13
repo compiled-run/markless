@@ -210,11 +210,15 @@ holds, the build stores the result and leaves the call in the page beside it. Th
   reader loads, and again at the call when it had not yet timed a large request. With no measurement it computes.
 - The page's own first-load bytes share the link. After bundling, the build totals, per route whose code (with its
   handlers' chunks) reads such a result, the bytes the route loads before its first input: its modulepreloaded code
-  and styles gzipped, plus its head-preloaded files. The router writes that number into the route's documents as
-  `<meta name="markless-first-load-bytes">` (`FIRST_LOAD_BYTES_META`); other routes carry nothing. A fetched result
-  then arrives after those bytes, `round trip + (page bytes + result bytes) / rate`, while the call can run beside
-  them, `max(page bytes / rate, computing time)`, which is also the abort deadline below. A page reached by client-side
-  navigation, a worker and a client-only build have no such number and price the link as if it were free.
+  and styles gzipped, plus its head-preloaded files. The server build reads the number from the client build and, for
+  those routes only, emits a loader that adds `<meta name="markless-first-load-bytes">` (`FIRST_LOAD_BYTES_META`) to
+  the route page's head. An app with no such route gets the server entry it had without this feature, byte for byte;
+  other routes carry nothing. A fetched result then arrives after those bytes,
+  `round trip + (page bytes + result bytes) / rate`, while the call can run beside them,
+  `max(page bytes / rate, computing time)`, which is also the abort deadline below. A fragment navigation swaps the
+  head, so the destination's number (or none) replaces the leaving page's. A client-rendered navigation keeps the
+  landing document's head, a worker has no document, and a client-only build has no server: those price with whatever
+  number the document carries, or as if the link were free.
 - A slower device only makes fetching win by more, so a device slower than the fastest measured never turns a fetch
   into a loss; it can only miss a fetch that would have won, which is no slower than the call as written.
 - A wrong link estimate is bounded: a fetch still out when the call would have finished (the computing time above)

@@ -20,6 +20,7 @@ import {
 	MARKLESS_BUILD_TIME_SETUP_REPORT,
 } from '../../../bundler/src/build/chunking.ts';
 import { FILE_FETCHED, type TrackedFilesRecord } from '../../../bundler/src/build/tracked-files.ts';
+import { FIRST_LOAD_BYTES_META } from '../../../bundler/src/build-time-setup/stored-setup-runtime.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
 
@@ -127,6 +128,16 @@ function expectedValues(): Expected {
 	};
 }
 
+async function outputFiles(dir: string): Promise<string[]> {
+	const entries = await readdir(dir, { withFileTypes: true });
+	const nested = await Promise.all(
+		entries.map((entry) =>
+			entry.isDirectory() ? outputFiles(join(dir, entry.name)) : [join(dir, entry.name)],
+		),
+	);
+	return nested.flat();
+}
+
 async function buildManifest<T>(app: App, file: string): Promise<T> {
 	const publicDir = join(app.root, '.output/public');
 	return JSON.parse(await readFile(marklessBuildManifestPath(publicDir, file), 'utf8')) as T;
@@ -232,6 +243,13 @@ describe('calls the build runs in a .tsrx page', () => {
 		}
 	});
 
+	test('an app no route of which may fetch or compute a result ships no first-load pricing, server or client', async () => {
+		const files = await outputFiles(join(app!.root, '.output'));
+		expect(files.some((file) => file.endsWith('ssr.mjs'))).toBe(true);
+		for (const file of files)
+			expect(await readFile(file, 'utf8'), file).not.toContain(FIRST_LOAD_BYTES_META);
+	});
+
 	test('a page with no such call loads nothing of this feature', async () => {
 		const record = await buildManifest<TrackedFilesRecord>(app!, MARKLESS_ASSETS);
 		const results = new Set(record.files.map((file) => `/${file.emitted}`));
@@ -267,4 +285,85 @@ test('the dev server runs each call as written, so an edit is never answered wit
 		await dev.close();
 		await rm(root, { recursive: true, force: true });
 	}
+});
+
+const ROADS = (() => {
+	const nodes = 480;
+	const edges: [number, number, number][] = [];
+	for (let i = 0; i < nodes; i++)
+		for (let j = 1; j <= 4; j++)
+			edges.push([i, (i * 7 + j * 31) % nodes, 1 + (Math.imul(i * 4 + j, 2654435761) >>> 22)]);
+	return { nodes, edges };
+})();
+
+async function travelTimes(unit: string) {
+	const roads = (await (await fetch('/roads.json')).json()) as {
+		nodes: number;
+		edges: [number, number, number][];
+	};
+	const n = roads.nodes;
+	const times = new Uint16Array(n * n).fill(65535);
+	for (let i = 0; i < n; i++) times[i * n + i] = 0;
+	for (const [a, b, w] of roads.edges)
+		if (w < times[a * n + b]!) {
+			times[a * n + b] = w;
+			times[b * n + a] = w;
+		}
+	for (let k = 0; k < n; k++)
+		for (let i = 0; i < n; i++) {
+			const toK = times[i * n + k]!;
+			if (toK === 65535) continue;
+			for (let j = 0; j < n; j++) {
+				const via = toK + times[k * n + j]!;
+				if (via < times[i * n + j]!) times[i * n + j] = via;
+			}
+		}
+	return { unit, times };
+}
+
+const ROAD_FILES: Record<string, string> = {
+	'public/roads.json': JSON.stringify(ROADS),
+	'lib/roads.ts': `export ${travelTimes.toString()}\n`,
+	'lib/open.ts': [
+		'import { travelTimes } from "./roads.ts";',
+		'export async function openRoads(from: number) {',
+		'\tconst { times } = await travelTimes("minutes");',
+		'\treturn times[from]!;',
+		'}',
+	].join('\n'),
+	'pages/index.tsrx': FILES['pages/index.tsrx']!,
+	'pages/roads.tsrx': [
+		'import { state } from "@markless/core";',
+		'import { openRoads } from "../lib/open.ts";',
+		'export default function Roads() @{',
+		'\tlet shown = state(0);',
+		'\t<main><button id="open" type="button" onClick={async () => (shown = await openRoads(shown + 1))}>Open</button><output>{shown}</output></main>',
+		'}',
+	].join('\n'),
+};
+
+describe("a route's first-load bytes, for a stored result it may fetch or compute", () => {
+	let root: string | undefined;
+	let server: BuiltServer | undefined;
+	beforeAll(async () => {
+		root = await realpath(await mkdtemp(join(tmpdir(), 'markless-build-results-first-load-')));
+		for (const dir of ['pages', 'lib', 'public', 'node_modules/@markless'])
+			await mkdir(join(root, dir), { recursive: true });
+		for (const name of ['core', 'router'])
+			await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
+		for (const [file, source] of Object.entries(ROAD_FILES)) await writeFile(join(root, file), source);
+		await buildFixture({ root });
+		server = await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root });
+	});
+	afterAll(async () => {
+		await server?.close();
+		if (root) await rm(root, { recursive: true, force: true });
+	});
+
+	test('the page that reads one carries the bytes its route loads before its first input; the other page nothing', async () => {
+		const meta = new RegExp(`<meta name="${FIRST_LOAD_BYTES_META}" content="(\\d+)"`);
+		const roads = await (await fetch(`${server!.origin}/roads`)).text();
+		expect(Number(roads.match(meta)?.[1])).toBeGreaterThan(1000);
+		expect(await (await fetch(server!.origin)).text()).not.toContain(FIRST_LOAD_BYTES_META);
+	});
 });
