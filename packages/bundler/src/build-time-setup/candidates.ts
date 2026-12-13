@@ -444,11 +444,31 @@ function unsharedResultReason(scan: ModuleScan, found: Found): string | null {
 		for (const reference of binding.references) {
 			if (reference.inTypePosition) continue;
 			const consumer = consumingCall(scan.module, reference.node as unknown as Ast);
-			if (!consumer || !isFound(scan.found.get(consumer)))
-				return `argument \`${binding.name}\` is also used by code the build does not run, which could change it`;
+			if (consumer && isFound(scan.found.get(consumer))) continue;
+			if (postedCopy(scan, reference.node as unknown as Ast)) continue;
+			return `argument \`${binding.name}\` is also used by code the build does not run, which could change it`;
 		}
 	}
 	return null;
+}
+
+// A value posted with no transfer list, whole or inside literals, is copied, so the post leaves it as it was.
+function postedCopy(scan: ModuleScan, reference: Ast): boolean {
+	const messages = new Set<unknown>([...scan.workers.replies, ...scan.workers.starts.flatMap(({ posted }) => posted ?? [])]);
+	let child = reference;
+	for (let parent = scan.module.parentOf(child as never) as Ast | null; parent; parent = scan.module.parentOf(child as never) as Ast | null) {
+		if (messages.has(child)) return parent.type === 'CallExpression' && (parent.arguments as Ast[]).length === 1;
+		const inLiteral =
+			TYPE_WRAPPERS.has(parent.type) ||
+			parent.type === 'ObjectExpression' ||
+			parent.type === 'ArrayExpression' ||
+			parent.type === 'SpreadElement' ||
+			(parent.type === 'MemberExpression' && (parent.object as Ast) === child) ||
+			(parent.type === 'Property' && parent.kind === 'init' && (parent.value as Ast) === child);
+		if (!inLiteral) return false;
+		child = parent;
+	}
+	return false;
 }
 
 // The call a reference is an argument of, through parentheses.

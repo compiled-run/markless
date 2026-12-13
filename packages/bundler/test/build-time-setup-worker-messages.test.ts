@@ -91,3 +91,30 @@ test('a field a page cannot list, a worker handed elsewhere and an exported func
 		),
 	).toEqual([{ specifier: './w.ts', fields: { a: [1, 2], b: null } }]);
 });
+
+test('a kept result the worker also posts back is passed on, since a post copies it; a post that transfers its buffers is not', () => {
+	const messages: MessageFields = { name: ['valley'], look: ['a', 'b'] };
+	const handler = (post: string) =>
+		[
+			"import { dressPart, landPart } from './land.ts';",
+			'self.onmessage = async (event: MessageEvent<{ name: string; look: string }>) => {',
+			'\tconst name = event.data.name;',
+			'\tconst look = event.data.look;',
+			'\tconst land = await landPart(name, look);',
+			`\t${post}`,
+			'\tself.postMessage({ dressed: dressPart(land, look) });',
+			'};',
+		].join('\n');
+	const copied = setupCalls(handler('(self as unknown as Worker).postMessage({ ok: true, land, parts: [land.A] });'), '/app/land-worker.ts', {}, messages);
+	expect(calls(copied)).toEqual([
+		['landPart', ['valley', 'a']],
+		['landPart', ['valley', 'b']],
+		['dressPart', [null, 'a']],
+		['dressPart', [null, 'b']],
+	]);
+	expect(copied.refused).toEqual([]);
+	for (const post of ['self.postMessage({ land }, [land.A.buffer]);', 'keep(land);'])
+		expect(setupCalls(handler(post), '/app/land-worker.ts', {}, messages).refused.map(({ reason }) => reason)).toEqual([
+			'argument `land` is also used by code the build does not run, which could change it',
+		]);
+});
