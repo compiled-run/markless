@@ -221,17 +221,30 @@ in tests CI runs on Linux x64):
   result arrives over 10 Mbit/s no later than a fast machine would finish the work; on a faster link or a slower
   machine it wins by more.
 
+**The stored file (checked).** A result that travels as a file is sent as the build wrote it. Hosts send a `.bin`
+file as it is: Nitro writes compressed copies only for a list of text, font and script types that has no
+`application/octet-stream`, and the Cloudflare and Vercel edges compress by similar lists. So the file carries its own compression (`stored-file.ts`). Each typed array's bytes go in the exact
+form that compresses best on a few slices of it: as they are, split into byte planes, or each element's difference from
+the one before (lane by lane, wrapping, so any bit pattern comes back) split into byte planes. The whole file is then
+gzipped, and the page unpacks it with `DecompressionStream`. For a file result the rules above read the file's own
+bytes; an inline result travels in a module the host compresses, so for it they read gzip. Unpacking is priced at
+`FASTEST_NS_PER_UNPACKED_BYTE` (3 ns per byte of the value) and added to fetching. Measured on 13 December 2026 on the
+3D app's land (a 97.0 MB value): sent raw before this rule, 97.0 MB; 46.1 MB gzipped; 35.0 MB as a packed file (34.6 MB
+at gzip level 9, which took seven times as long to write); 31.8 MB packed under brotli 9, which a page cannot unpack
+itself. Unpacking it took 296 to 329 ms in headless Chromium on a quiet x86 machine (gunzip alone 210 to 270 ms).
+
 **Stored and still computable (checked).** A result that neither rule stores can still beat the call on a fast link.
 When the result travels as a file (an async call), its work count is at least `SETUP_WORK_MIN`, and neither rule above
 holds, the build stores the result and leaves the call in the page beside it. The page then picks, per visitor:
 
-- The build writes three numbers into the reader: the result's gzip bytes, the gzip bytes of the app files the call
-  reads, and the call's work timed at `FASTEST_NS_PER_WORK_UNIT` (2.7 ns, the fastest per-unit time measured above).
-  These are bytes and counts, so two builds of one tree write the same reader.
+- The build writes four numbers into the reader: the result file's bytes, the gzip bytes of the app files the call
+  reads, the call's work timed at `FASTEST_NS_PER_WORK_UNIT` (2.7 ns, the fastest per-unit time measured above), and
+  its unpacking timed at `FASTEST_NS_PER_UNPACKED_BYTE`. These are bytes and counts, so two builds of one tree write the
+  same reader.
 - The page reads its link from requests it already made (Resource Timing; no extra request): the rate is the bytes of
   its recent bodies of at least 64 KB over the time the link was busy with them, and the round trip is the quickest
   wait for a first byte. Requests sharing the link make each look slower, so the rate errs low.
-- Fetching takes a round trip plus the result's bytes at that rate; computing takes the timed work plus, when the call
+- Fetching takes a round trip plus the result's bytes at that rate, plus unpacking; computing takes the timed work plus, when the call
   reads app files, a round trip and their bytes. The page fetches only when fetching is quicker, and decides when the
   reader loads, and again at the call when it had not yet timed a large request. With no measurement it computes.
 - The page's own first-load bytes share the link. After bundling, the build totals, per route whose code (with its

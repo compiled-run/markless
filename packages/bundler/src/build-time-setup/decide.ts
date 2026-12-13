@@ -16,6 +16,7 @@ import {
 import { valueDifference } from './differences.ts';
 import type { SetupRunOutput } from './evaluate.ts';
 import type { SetupReason } from './policy.ts';
+import { storedFileOf } from './stored-file.ts';
 import { unpackStoredValue } from './stored-setup-runtime.ts';
 
 export type SetupDecision = {
@@ -209,6 +210,8 @@ type Run = Extract<SetupRunOutput, { ok: true }>;
 /** What storing a call's first-run result would cost the visitor, or why it can't be stored at all. */
 type Priced = {
 	readonly stored: Uint8Array;
+	/** What the page downloads: a file's encoded bytes, or an inline result as its module carries it. */
+	readonly shipped: Uint8Array;
 	readonly key: string;
 	readonly inputs: NonNullable<SetupDecision['inputs']>;
 	readonly carried: 'file' | 'inline';
@@ -237,6 +240,7 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 	if (carried === 'inline' && stored.length > INLINE_SETUP_MAX_BYTES)
 		return {
 			stored,
+			shipped: stored,
 			key,
 			inputs,
 			carried,
@@ -248,13 +252,16 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 	// A data module other code still uses stays in the bundle, so storing saves none of its bytes.
 	const shared = new Set(plan.reach.sharedImports);
 	const read = [...files, ...plan.reach.modules.filter((module) => isDataModule(module) && !shared.has(module))];
+	const shipped = carried === 'file' ? storedFileOf(options.workDir, stored) : stored;
 	const cost = storingSetupPays({
-		resultGzipBytes: gzipSync(stored).length,
+		// A host sends a stored file as it is, and compresses the module an inline result travels in.
+		resultGzipBytes: carried === 'file' ? shipped.length : gzipSync(stored).length,
+		resultBytes: stored.length,
 		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
 		...(first.work === undefined ? {} : { work: first.work }),
 		fetchable: carried === 'file',
 	});
-	return { stored, key, inputs, carried, cost };
+	return { stored, shipped, key, inputs, carried, cost };
 }
 
 // Every module the call's import graph evaluates, its arguments, and the bytes of every file its run read.
@@ -326,7 +333,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 		],
 		key,
 		cost,
-		stored,
+		stored: price.shipped,
 		inputs,
 		...(reused ? { runsReused: true as const } : {}),
 	};
@@ -350,11 +357,11 @@ function differenceText(plan: PlannedCall, options: SetupDecideOptions): string 
 }
 
 function costText(cost: SetupCostDecision, bytes: number): string {
-	const result = `a ${bytes}-byte result is ${cost.resultGzipBytes} B gzip`;
+	const result = `a ${bytes}-byte result is ${cost.resultGzipBytes} B ${cost.fetchable ? 'as a packed file' : 'gzip'}`;
 	if (cost.pays === 'bytes')
 		return `stored: ${result}, smaller than the ${cost.inputGzipBytes} B gzip of app files the call reads`;
 	if (cost.pays === 'link')
-		return `stored and still computable: ${result}, and its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured, so a page fetches it on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms and computes it otherwise`;
+		return `stored and still computable: ${result}, and its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured against ${cost.decodeMs} ms to unpack it, so a page fetches it on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms and computes it otherwise`;
 	const files =
 		cost.inputGzipBytes === 0
 			? 'the call reads no app file'

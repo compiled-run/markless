@@ -64,15 +64,8 @@ export function packStoredValue(value: unknown): Uint8Array {
 
 const UNDEFINED = {};
 
-export function unpackStoredValue(buffer: ArrayBuffer): unknown {
-	const headLength = new DataView(buffer).getUint32(0, true);
-	const { spans, tree } = JSON.parse(
-		new TextDecoder().decode(new Uint8Array(buffer, HEADER_BYTES, headLength)),
-	) as {
-		spans: [number, number][];
-		tree: string;
-	};
-	const start = alignTo8(HEADER_BYTES + headLength);
+export function unpackStoredValue(buffer: ArrayBuffer, layout = storedFileLayout(new Uint8Array(buffer))): unknown {
+	const { spans, tree, start } = layout;
 	const value = JSON.parse(tree, (_key, leaf: unknown) => {
 		if (!leaf || typeof leaf !== 'object') return leaf;
 		const tagged = leaf as Record<string, unknown>;
@@ -91,19 +84,76 @@ export function unpackStoredValue(buffer: ArrayBuffer): unknown {
 	return value === UNDEFINED ? undefined : value;
 }
 
+/** The typed arrays' bytes as they are, split into byte planes, or each element's difference from the one before, split. */
+export const STORED_FILE_RAW = 0;
+export const STORED_FILE_PLANES = 1;
+export const STORED_FILE_DELTA_PLANES = 2;
+export type StoredFileTransform = typeof STORED_FILE_RAW | typeof STORED_FILE_PLANES | typeof STORED_FILE_DELTA_PLANES;
+
+/** A packed value's header: each typed array's offset and length, and in a stored file its transform and element bytes. */
+export type StoredFileLayout = {
+	readonly spans: readonly (readonly [offset: number, count: number, transform?: StoredFileTransform, width?: number])[];
+	readonly tree: string;
+	readonly start: number;
+};
+
+export function storedFileLayout(bytes: Uint8Array): StoredFileLayout {
+	const headLength = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true);
+	const { spans, tree } = JSON.parse(
+		new TextDecoder().decode(bytes.subarray(HEADER_BYTES, HEADER_BYTES + headLength)),
+	) as Omit<StoredFileLayout, 'start'>;
+	return { spans, tree, start: alignTo8(HEADER_BYTES + headLength) };
+}
+
+/** A stored file as fetched, back to the value its call returned: gunzipped, then each array's transform undone. */
+export async function decodeStoredFile(file: ArrayBuffer): Promise<unknown> {
+	const buffer = await new Response(
+		new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip')),
+	).arrayBuffer();
+	const layout = storedFileLayout(new Uint8Array(buffer));
+	for (const [offset, count, transform, width] of layout.spans)
+		if (transform && width) undone(buffer, layout.start + offset, count, width, transform === STORED_FILE_DELTA_PLANES);
+	return unpackStoredValue(buffer, layout);
+}
+
+// Byte planes back into lanes of up to 4 bytes (an 8-byte element is two lanes), then each lane's running sum.
+function undone(buffer: ArrayBuffer, at: number, count: number, width: number, summed: boolean) {
+	const bytes = new Uint8Array(buffer, at, count * width);
+	const planes = width === 1 ? bytes : bytes.slice();
+	const laneWidth = Math.min(width, 4);
+	const lanes =
+		laneWidth === 1
+			? bytes
+			: laneWidth === 2
+				? new Uint16Array(buffer, at, count)
+				: new Uint32Array(buffer, at, (count * width) / 4);
+	const step = width / laneWidth;
+	for (let part = 0; part < step; part++) {
+		const plane = (byte: number) => planes.subarray((part * laneWidth + byte) * count, (part * laneWidth + byte + 1) * count);
+		let previous = 0;
+		if (laneWidth === 4) {
+			const [b0, b1, b2, b3] = [plane(0), plane(1), plane(2), plane(3)];
+			for (let index = 0; index < count; index++) {
+				const lane = (b0[index]! | (b1[index]! << 8) | (b2[index]! << 16) | (b3[index]! << 24)) >>> 0;
+				lanes[index * step + part] = previous = summed ? (previous + lane) >>> 0 : lane;
+			}
+		} else if (laneWidth === 2) {
+			const [b0, b1] = [plane(0), plane(1)];
+			for (let index = 0; index < count; index++) {
+				const lane = b0[index]! | (b1[index]! << 8);
+				lanes[index] = previous = summed ? (previous + lane) & 0xffff : lane;
+			}
+		} else if (summed) for (let index = 0; index < count; index++) lanes[index] = previous = (previous + bytes[index]!) & 0xff;
+	}
+}
+
 /**
- * A stored result file, fetched from the moment the module that calls for it runs and checked against its hash. The first
- * caller views the fetched bytes in place; a later caller gets its own copy, so no two callers share a typed array.
+ * A stored result file, fetched from the moment the module that calls for it runs and checked against its hash. Each
+ * caller decodes its own copy, so no two callers share a typed array.
  */
 export function storedSetupFile(url: string, integrity: string): () => Promise<unknown> {
 	const bytes = fetchStoredBytes(url, integrity);
-	let viewedInPlace = false;
-	return async () => {
-		const buffer = await bytes;
-		const own = viewedInPlace ? buffer.slice(0) : buffer;
-		viewedInPlace = true;
-		return unpackStoredValue(own);
-	};
+	return async () => decodeStoredFile(await bytes);
 }
 
 async function fetchStoredBytes(url: string, integrity: string): Promise<ArrayBuffer> {
@@ -173,6 +223,8 @@ export type StoredOrComputed = {
 	readonly inputBytes: number;
 	/** The call's counted work timed at the fastest machine measured. */
 	readonly computeMs: number;
+	/** Unpacking the fetched file, timed at the fastest machine measured. */
+	readonly decodeMs: number;
 };
 
 /**
@@ -183,7 +235,7 @@ export function pathTimes(known: StoredOrComputed, link: Link, pageBytes = 0) {
 	const inputsMs = known.inputBytes > 0 ? link.roundTripMs + known.inputBytes / link.bytesPerMs : 0;
 	return {
 		computeMs: Math.max(pageBytes / link.bytesPerMs, known.computeMs + inputsMs),
-		fetchMs: link.roundTripMs + (pageBytes + known.resultBytes) / link.bytesPerMs,
+		fetchMs: link.roundTripMs + (pageBytes + known.resultBytes) / link.bytesPerMs + known.decodeMs,
 	};
 }
 
@@ -245,13 +297,9 @@ function fetchedIfQuicker(url: string, integrity: string, known: StoredOrCompute
 function readFetchedOr(
 	fetched: () => Promise<(() => Promise<ArrayBuffer | undefined>) | undefined>,
 ): (compute: () => Promise<unknown>) => Promise<unknown> {
-	let viewedInPlace = false;
 	return async (compute) => {
 		const buffer = await (await fetched())?.();
-		if (!buffer) return compute();
-		const own = viewedInPlace ? buffer.slice(0) : buffer;
-		viewedInPlace = true;
-		return unpackStoredValue(own);
+		return buffer ? decodeStoredFile(buffer) : compute();
 	};
 }
 

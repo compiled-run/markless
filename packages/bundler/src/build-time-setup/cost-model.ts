@@ -13,9 +13,14 @@ export const SETUP_WORK_PER_GZIP_BYTE = 300;
  */
 export const FASTEST_NS_PER_WORK_UNIT = 2.7;
 
+/** Nanoseconds to unpack each byte of a stored file's value on the fastest machine measured: gunzip and undoing its transforms. */
+export const FASTEST_NS_PER_UNPACKED_BYTE = 3;
+
 export type SetupCost = {
-	/** The stored result, as the visitor would download it (gzip bytes). */
+	/** The stored result, as the visitor would download it: a file's packed bytes, an inline result's gzip bytes. */
 	readonly resultGzipBytes: number;
+	/** The stored value's own bytes, what the page unpacks a file into. */
+	readonly resultBytes?: number;
 	/** App files the call reads, fetched or imported as data, that the visitor then no longer downloads (gzip bytes). */
 	readonly inputGzipBytes: number;
 	/** Function bodies entered, loop iterations started and objects made in the call's code; absent when not counted. */
@@ -35,6 +40,8 @@ export type SetupCostDecision = SetupCost & {
 	readonly fetchAboveBytesPerMs?: number;
 	/** For `link`: how long the work takes on the fastest machine measured, the longest a page waits on a late fetch. */
 	readonly computeMs?: number;
+	/** For `link`: how long unpacking the fetched file takes on the fastest machine measured. */
+	readonly decodeMs?: number;
 };
 
 /**
@@ -48,12 +55,15 @@ export function storingSetupPays(cost: SetupCost): SetupCostDecision {
 		return { ...cost, store: true, pays: 'work' };
 	if (cost.fetchable && cost.work !== undefined && cost.work >= SETUP_WORK_MIN) {
 		const computeMs = (cost.work * FASTEST_NS_PER_WORK_UNIT) / 1e6;
+		const decodeMs = ((cost.resultBytes ?? 0) * FASTEST_NS_PER_UNPACKED_BYTE) / 1e6;
+		if (decodeMs >= computeMs) return { ...cost, store: false };
 		return {
 			...cost,
 			store: true,
 			pays: 'link',
-			fetchAboveBytesPerMs: Math.ceil((cost.resultGzipBytes - cost.inputGzipBytes) / computeMs),
+			fetchAboveBytesPerMs: Math.ceil((cost.resultGzipBytes - cost.inputGzipBytes) / (computeMs - decodeMs)),
 			computeMs: Math.ceil(computeMs),
+			decodeMs: Math.ceil(decodeMs),
 		};
 	}
 	return { ...cost, store: false };

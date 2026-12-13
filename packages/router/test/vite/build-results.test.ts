@@ -1133,6 +1133,23 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 			expect(thresholds['travelTimes("minutes")']).toBeLessThan(thresholds['noiseField(384)']!);
 		});
 
+		test('each result file is sent as built, with no compressed copy beside it, so the report prices its own bytes', async () => {
+			const all = await outputFiles(join(root!, '.output/public'));
+			const sizes: number[] = [];
+			for (const file of all.filter((path) => path.endsWith('.bin') && !path.endsWith('/warm.bin'))) {
+				expect(all).not.toContain(`${file}.gz`);
+				expect(all).not.toContain(`${file}.br`);
+				const bytes = await readFile(file);
+				expect([...bytes.subarray(0, 2)]).toEqual([0x1f, 0x8b]);
+				sizes.push(bytes.length);
+			}
+			const priced = callsIn(report, 'lib/link/', 'pages/world.tsrx')
+				.filter(({ chosen }) => chosen === 'file')
+				.flatMap(({ reasons }) => reasons.flatMap(({ text }) => /is (\d+) B as a packed file/.exec(text)?.[1] ?? []).map(Number));
+			expect(priced).toHaveLength(2);
+			for (const bytes of priced) expect(sizes).toContain(bytes);
+		});
+
 		// Each case: the link's bytes per ms, or none for the unthrottled local link, and which results the page fetches.
 		const links: ReadonlyArray<readonly [string, number | undefined, readonly string[]]> = [
 			['an unthrottled link fetches both results', undefined, ['field', 'roads']],

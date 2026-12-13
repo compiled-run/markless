@@ -149,7 +149,12 @@ export function buildTimeSetup(
 			const cost = decision.cost;
 			const link: StoredOrComputed | undefined =
 				cost?.pays === 'link' && cost.computeMs !== undefined
-					? { resultBytes: cost.resultGzipBytes, inputBytes: cost.inputGzipBytes, computeMs: cost.computeMs }
+					? {
+								resultBytes: cost.resultGzipBytes,
+								inputBytes: cost.inputGzipBytes,
+								computeMs: cost.computeMs,
+								decodeMs: cost.decodeMs ?? 0,
+							}
 					: undefined;
 			storedByKey.set(decision.key, {
 				chosen: decision.chosen,

@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { encodeStoredFile } from '../src/build-time-setup/stored-file.ts';
 import {
 	measuredLink,
 	packStoredValue,
@@ -45,18 +46,26 @@ test('the round trip is the quickest first byte, small requests included', () =>
 
 test("a call that reads files over the same link pays the round trip too, so it cancels", () => {
 	const link = { bytesPerMs: 1_000, roundTripMs: 40 };
-	expect(pathTimes({ resultBytes: 100_000, inputBytes: 10_000, computeMs: 200 }, link)).toEqual({
+	expect(pathTimes({ resultBytes: 100_000, inputBytes: 10_000, computeMs: 200, decodeMs: 0 }, link)).toEqual({
 		computeMs: 250,
 		fetchMs: 140,
 	});
-	expect(pathTimes({ resultBytes: 100_000, inputBytes: 0, computeMs: 120 }, link)).toEqual({
+	expect(pathTimes({ resultBytes: 100_000, inputBytes: 0, computeMs: 120, decodeMs: 0 }, link)).toEqual({
 		computeMs: 120,
 		fetchMs: 140,
 	});
 });
 
+test('unpacking the fetched file is part of fetching', () => {
+	const link = { bytesPerMs: 1_000, roundTripMs: 40 };
+	expect(pathTimes({ resultBytes: 100_000, inputBytes: 0, computeMs: 150, decodeMs: 30 }, link)).toEqual({
+		computeMs: 150,
+		fetchMs: 170,
+	});
+});
+
 // Fetching wins on a link of 5,000 bytes per ms or more, once the 10 ms round trip of the entries below is paid.
-const known = { resultBytes: 200_000, inputBytes: 0, computeMs: 50 };
+const known = { resultBytes: 200_000, inputBytes: 0, computeMs: 50, decodeMs: 0 };
 const stored = { heights: new Float32Array([1.5, 2.5]), name: 'stored' };
 const computed = { heights: new Float32Array([1.5, 2.5]), name: 'computed' };
 
@@ -65,7 +74,7 @@ function stubFetch(delayMs: number) {
 	vi.stubGlobal('fetch', (url: string, init: { signal: AbortSignal }) => {
 		fetchCalls.push(url);
 		return new Promise((resolve, reject) => {
-			const timer = setTimeout(() => resolve(new Response(packStoredValue(stored))), delayMs);
+			const timer = setTimeout(() => resolve(new Response(encodeStoredFile(packStoredValue(stored)))), delayMs);
 			init.signal.addEventListener('abort', () => {
 				clearTimeout(timer);
 				reject(new DOMException('aborted', 'AbortError'));
