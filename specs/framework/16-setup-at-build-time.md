@@ -306,6 +306,28 @@ With the 3D app's figures from 13 December 2026, its dressing step (146,571,067 
 taking a land that waits on about 6.1 MB of height maps, is read when ready on a link of at least 4,317 bytes per ms
 (about 35 Mbit/s).
 
+**Calls inside a chosen call (proven, then checked).** A call made directly in the body of an exported function the
+build runs is counted and can be stored on its own, while the page still computes the function around it. Often the
+costly part of a setup is one step inside it, and storing that step's few megabytes beats storing the whole result.
+
+- Proven: the call sits in the function's own body (not in a callback), its callee is a plain name and it spreads no
+  argument, and the function's parameters are plain names it never reassigns. The function's reach already holds the
+  rules above, so the same parameter values make the same call; the page keys the stored result by them, in the
+  function's own module: `cover(made, look)` becomes `read(cover, name, look)(made, look)`.
+- Checked, in both runs: the run file wraps the call and counts the work between entering and leaving it. The call
+  must run once per call of the function, not return a promise, and change its arguments only by writing into typed
+  arrays they hold, the same arrays at the same places and sizes (a call that fills the arrays it is handed); what it
+  wrote and what it returned are its result, and both runs must agree on it and on its work.
+- On the page, a stored result is read when ready (above), its head start the app files the function read before it
+  reached the call; it is started when the page computes the function's picked combination (a function the page
+  fetches instead never runs it), or when the module loads if the function has one combination. At the call the page
+  writes the stored values into the same arrays and returns the stored return value; if an array is missing or a
+  different size, or nothing is ready, it runs the call.
+- The report lists each such call whose counted work reaches `SETUP_WORK_MIN`, as `name(…) within outer(...)`.
+- Not covered yet: the function's own price still counts the inner call's work, so a page may fetch the whole result on a link where
+  computing it with the inner result fetched would be quicker; and two results
+  fetched alongside one wait are each priced as if alone on the link.
+
 Measured on 11 December 2026 through the size rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
 search index (120 KB gzip from 1.5 MB gzip of notes) are stored by the build. A 3D app's whole prepared land and its
 dressing step are declined by the analysis as written (imports it cannot follow, reads of `self`). Run by hand, the

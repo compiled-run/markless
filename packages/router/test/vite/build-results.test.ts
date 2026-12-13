@@ -742,17 +742,38 @@ const readyDress = function dress(land: { cells: Float64Array }, look: string) {
 	return out;
 };
 
-const READY_FILES: Record<string, string> = {
+// A call inside an async call that fills the array it is handed: stored on its own while the outer call computes.
+function paint(land: { cover: Float32Array }, bytes: Uint8Array, passes: number) {
+	for (let index = 0; index < land.cover.length; index++) {
+		let sum = 0;
+		for (let pass = 0; pass < passes; pass++) sum += bytes[(index * 11 + pass * 7) % bytes.length]!;
+		land.cover[index] = sum / passes;
+	}
+}
+
+async function grid(look: string) {
+	const bytes = new Uint8Array(await (await fetch('/ready/grid.dat')).arrayBuffer());
+	const land = { look, cover: new Float32Array(16_000), cells: new Float64Array(bytes.length) };
+	for (let index = 0; index < bytes.length; index++) land.cells[index] = bytes[index]! / 257;
+	paint(land, bytes, look === 'b' ? 900 : 800);
+	return land;
+}
+
+const READY_FILES: Record<string, string | Uint8Array> = {
+	'public/ready/grid.dat': WARM_BYTES,
+	'lib/ready/grid.ts': `${paint.toString()}\nexport ${grid.toString()}\n`,
 	'lib/ready/land.ts': `export ${readyHeights.toString()}\nexport ${readyDress.toString()}\n`,
 	'lib/ready/open.ts': [
 		'import { heights, dress } from "./land.ts";',
+		'import { grid } from "./grid.ts";',
 		'const LOOKS = ["a", "b"];',
 		`export ${pairedDigest.toString()}`,
 		'export async function openReady(search: string) {',
 		'\tconst asked = new URLSearchParams(search).get("look");',
 		'\tconst look = LOOKS.includes(asked as never) ? asked : "a";',
 		'\tconst land = await heights(look);',
-		'\treturn dress(land, look);',
+		'\tconst dressed = dress(land, look);',
+		'\treturn { dressed, cover: (await grid(look)).cover };',
 		'}',
 	].join('\n'),
 	'pages/ready.tsrx': [
@@ -762,7 +783,7 @@ const READY_FILES: Record<string, string> = {
 		'\tlet shown = state("");',
 		'\t<main>',
 		'\t\t<img src="/cover.png" alt="" width="300" height="300" />',
-		'\t\t<button id="open" type="button" onClick={async () => { shown = String(digest(await openReady(location.search))); }}>Open</button>',
+		'\t\t<button id="open" type="button" onClick={async () => { const made = await openReady(location.search); shown = `${digest(made.dressed)} ${digest(made.cover)}`; }}>Open</button>',
 		'\t\t<output id="ready">{shown}</output>',
 		'\t</main>',
 		'}',
@@ -772,7 +793,7 @@ const READY_FILES: Record<string, string> = {
 async function readyExpected(look: string) {
 	vi.stubGlobal('fetch', async () => new Response(WARM_BYTES));
 	try {
-		return String(pairedDigest(readyDress(await readyHeights(look), look)));
+		return `${pairedDigest(readyDress(await readyHeights(look), look))} ${pairedDigest((await grid(look)).cover)}`;
 	} finally {
 		vi.unstubAllGlobals();
 	}
@@ -1294,16 +1315,20 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 	});
 
 	describe('a sync result too large to carry inline, read when ready', () => {
-		test('each combination is stored as a file the land\'s pick starts fetching; the land itself is left to the page', () => {
+		test("each combination is a file the earlier call's pick starts fetching, and a call inside a call is stored on its own", () => {
 			const ready = callsIn(report, 'lib/ready/');
 			expect(Object.fromEntries(ready.map(({ call, chosen }) => [label(call), chosen]))).toEqual({
 				'heights("a")': false,
 				'heights("b")': false,
 				'dress(the result of heights for look = "a", "a")': 'file',
 				'dress(the result of heights for look = "b", "b")': 'file',
+				'grid("a")': 'file',
+				'grid("b")': 'file',
+				'paint(…) within grid("a")': 'file',
+				'paint(…) within grid("b")': 'file',
 			});
-			for (const { chosen, reasons } of ready.filter(({ chosen }) => chosen))
-				expect(chosen && reasons.some(({ text }) => text.startsWith('read when ready:'))).toBe(true);
+			for (const { reasons } of ready.filter(({ call }) => /^(dress|paint)/.test(call)))
+				expect(reasons.some(({ text }) => text.includes('read when ready:'))).toBe(true);
 		});
 
 		// The link's bytes per ms, and whether the page fetches the dressing (and uses it, so the fetch is never dropped).
@@ -1333,7 +1358,8 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 					await tab.click('#open');
 					await expect.poll(() => tab.locator('#ready').textContent(), { timeout: 60_000 }).toBe(await readyExpected('b'));
 					expect(finished).toContain('/warm.bin');
-					expect(finished.filter((path) => path.endsWith('.bin') && path !== '/warm.bin')).toHaveLength(fetches ? 1 : 0);
+					// The dressing and the cover painted inside the grid; the grid itself computes on both links.
+					expect(finished.filter((path) => path.endsWith('.bin') && path !== '/warm.bin')).toHaveLength(fetches ? 2 : 0);
 					expect(failed).toEqual([]);
 				} finally {
 					await context.close();

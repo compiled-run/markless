@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path';
 import type { Plugin } from 'rolldown';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { isNodeBuiltinSpecifier } from '../vite/browser-node-guard.ts';
-import { workCountPlugin } from './work-count.ts';
+import { workCountPlugin, type RunInsideSite } from './work-count.ts';
 
 export type RunFileInput = {
 	/** The module whose export the call names. */
@@ -12,6 +12,8 @@ export type RunFileInput = {
 	/** `import.meta.env`, as the app's build fills it in. */
 	readonly env: Readonly<Record<string, unknown>>;
 	readonly outFile: string;
+	/** Calls inside the chosen calls whose work and writes the run records, by site. */
+	readonly inside?: readonly RunInsideSite[];
 };
 
 /**
@@ -30,7 +32,7 @@ export async function bundleRunFile(
 		logLevel: 'silent',
 		transform: { define: { 'import.meta.env': JSON.stringify(input.env) } },
 		plugins: [
-			workCountPlugin(input.virtualSources),
+			workCountPlugin(input.virtualSources, input.inside),
 			virtualSourcesPlugin(input.virtualSources),
 			appResolverPlugin(context),
 		],

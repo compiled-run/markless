@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { planCall, setupCallLabel, sha256, withResultFiles, type PlannedCall } from './call-plan.ts';
-import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
+import {
+	callRuns,
+	insideResultFiles,
+	runResultFiles,
+	type CallRuns,
+	type CallRunsOptions,
+	type InsidePlan,
+} from './call-runs.ts';
+import { insideSites, type InsideSite } from './inside-calls.ts';
 import type { SetupCall } from './candidates.ts';
 import { isDataModule } from '../hooks/call-reach.ts';
 import type { ExportWriters } from '../hooks/export-writers.ts';
@@ -31,8 +39,21 @@ export type SetupDecision = {
 	readonly runsReused?: true;
 	/** Read when ready: the module's call whose start begins fetching this result's file. */
 	readonly headStart?: number;
+	/** The calls made directly inside this one, each decided on its own while this call computes. */
+	readonly inside?: readonly InsideDecision[];
 	/** Modules the call's import graph evaluates and app files it read: what the key covers. */
 	readonly inputs?: { readonly modules: readonly string[]; readonly files: readonly string[] };
+};
+
+/** A call made inside a candidate call (spec 16, "Calls inside a chosen call"), stored on its own price or declined. */
+export type InsideDecision = {
+	readonly site: InsideSite;
+	readonly call: string;
+	readonly chosen: false | 'file';
+	readonly reasons: readonly SetupReason[];
+	readonly key?: string;
+	readonly cost?: SetupCostDecision;
+	readonly stored?: Uint8Array;
 };
 
 export type SetupDecideOptions = CallRunsOptions & {
@@ -80,7 +101,7 @@ export async function decideSetupCalls(
 				const filled = withResults(plan, results);
 				if (!isPlanned(filled)) decisions.set(index, { call: plan.label, chosen: false, reasons: [...plan.reasons, filled] });
 				else {
-					finalPlans.set(index, filled);
+					finalPlans.set(index, withInside(filled));
 					const bounded = boundedRefusal(filled);
 					if (bounded) decisions.set(index, { call: plan.label, chosen: false, reasons: [...plan.reasons, bounded] });
 					if (!bounded || feeds.has(index)) runnable.push(index);
@@ -92,8 +113,14 @@ export async function decideSetupCalls(
 		const layerPlans = runnable.map((index) => finalPlans.get(index)!);
 		const fed = new Set(runnable.filter((index) => feeds.has(index)).map((index) => finalPlans.get(index)!.codeKey));
 		const runs = await safely(labels[runnable[0]!]!, () =>
-			callRuns(context, importer, layerPlans, options, (plan, first) =>
-				fed.has(plan.codeKey) ? firstRunRefusal(first) === null : worthSecondRun(plan, first, options),
+			callRuns(
+				context,
+				importer,
+				layerPlans,
+				options,
+				(plan, first) =>
+					(fed.has(plan.codeKey) ? firstRunRefusal(first) === null : worthSecondRun(plan, first, options)) ||
+					insideDecisions(plan, [first], options).some(({ cost }) => cost?.store),
 			),
 		);
 		for (const index of runnable) {
@@ -101,6 +128,11 @@ export async function decideSetupCalls(
 			const made = isDecision(runs) ? undefined : runs.get(plan.codeKey)!;
 			if (!decisions.has(index))
 				decisions.set(index, made ? decidedSafely(plan, made, options) : { ...(runs as SetupDecision), call: plan.label });
+			const decision = decisions.get(index)!;
+			// A call the page always fetches never runs, so nothing inside it does.
+			const computes = !decision.chosen || decision.cost?.pays === 'link';
+			const inside = made && computes ? insideDecisions(plan, made.runs, options) : [];
+			if (inside.length > 0) decisions.set(index, { ...decision, inside });
 			results.set(index, made ? passedResult(plan, made, options, decisions.get(index)!) : NOT_RUN);
 		}
 	}
@@ -207,6 +239,70 @@ export async function decideSetupCall(
 ): Promise<SetupDecision> {
 	const [decision] = await decideSetupCalls(context, importer, [call], options);
 	return decision!;
+}
+
+// The calls inside an imported function: the page keys their results by the function's arguments, so those must be the
+// call's own values, not another call's result.
+function withInside(plan: PlannedCall): InsidePlan {
+	const { target, call } = plan;
+	if (!('exportName' in call) || call.resultArgs?.length || target.virtualSources.has(target.entry)) return plan;
+	const inside = insideSites(target.entry, readFileSync(target.entry, 'utf8'), target.exportName);
+	return inside.length > 0 ? { ...plan, inside } : plan;
+}
+
+// Each inner site the call reached, priced on its own: read when ready, with the files the call read before reaching it
+// as the head start. Both runs must agree on its result and its work.
+function insideDecisions(plan: InsidePlan, runs: readonly SetupRunOutput[], options: SetupDecideOptions): InsideDecision[] {
+	const [first, second] = runs;
+	if (!first?.ok || !plan.inside) return [];
+	const outer = plan.label.replace(/ in [^ ]+@\d+$/, '');
+	return plan.inside.flatMap((site, index): InsideDecision[] => {
+		const made = first.inside?.find((run) => run.site === index);
+		// A call inside doing less work than any stored result needs is not a candidate, and the report leaves it out.
+		if (!made || (made.work ?? 0) < SETUP_WORK_MIN) return [];
+		const label = `${site.callee}(…) within ${outer} in ${options.display(site.module)}@${site.start}`;
+		const declined = (text: string, extra: Partial<InsideDecision> = {}): InsideDecision[] => [
+			{ site, call: label, chosen: false, reasons: [{ basis: 'checked', text }], ...extra },
+		];
+		if (!made.ok) return declined(`a call inside the run, but ${made.reason}`);
+		const files = insideResultFiles(options.workDir, plan.codeKey, index);
+		const value = readFileSync(files[0]);
+		const shipped = storedFileOf(options.workDir, value);
+		const read = first.reads.slice(0, made.readsBefore).map((read) => read.file!);
+		const cost = storingReadyPays({
+			resultGzipBytes: shipped.length,
+			resultBytes: value.length,
+			inputGzipBytes: 0,
+			work: made.work,
+			aheadBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
+		});
+		const priced = costText(cost, value.length, 'the call it is made in');
+		if (!cost.store) return declined(priced, { cost });
+		const again = second?.ok ? second.inside?.find((run) => run.site === index) : undefined;
+		if (!again?.ok || again.sha !== made.sha) return declined('the second run did not make the same result', { cost });
+		if (again.work !== made.work) return declined(`its counted work changes between runs (${made.work} then ${again.work})`, { cost });
+		return [
+			{
+				site,
+				call: label,
+				chosen: 'file',
+				reasons: [
+					{
+						basis: 'proven',
+						text: "called directly in the body of the function the build runs, keyed by that function's arguments, which it never reassigns",
+					},
+					{
+						basis: 'checked',
+						text: 'run once per call in both runs, with the same result and the same work; it changes its arguments only by writing into typed arrays they hold, and the page writes those values into them',
+					},
+					{ basis: 'checked', text: priced },
+				],
+				key: sha256(JSON.stringify([resultKey(plan, first as Run), site.start])).slice(0, 16),
+				cost,
+				stored: shipped,
+			},
+		];
+	});
 }
 
 // A call that reads no app file pays only by its work; when the analysis bounds that work under the least that pays,
@@ -420,14 +516,14 @@ function differenceText(plan: PlannedCall, options: SetupDecideOptions): string 
 	return describeDifference(readFileSync(a), readFileSync(b));
 }
 
-function costText(cost: SetupCostDecision, bytes: number): string {
+function costText(cost: SetupCostDecision, bytes: number, waitsOn = 'the call whose result it takes'): string {
 	const result = `a ${bytes}-byte result is ${cost.resultGzipBytes} B ${cost.fetchable ? 'as a packed file' : 'gzip'}`;
 	if (cost.pays === 'bytes')
 		return `stored: ${result}, smaller than the ${cost.inputGzipBytes} B gzip of app files the call reads`;
 	if (cost.pays === 'link')
 		return `stored and still computable: ${result}, and its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured against ${cost.decodeMs} ms to unpack it, so a page fetches it on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms and computes it otherwise`;
 	if (cost.aheadBytes !== undefined) {
-		const wait = `the call whose result it takes waits on ${cost.aheadBytes} B, so its file arrives within that wait on a link of at most ${cost.fetchBelowBytesPerMs} bytes per ms`;
+		const wait = `${waitsOn} waits on ${cost.aheadBytes} B, so its file arrives within that wait on a link of at most ${cost.fetchBelowBytesPerMs} bytes per ms`;
 		const work = cost.work === undefined ? 'its work was not counted' : `its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured against ${cost.decodeMs} ms to unpack it`;
 		return cost.store
 			? `read when ready: ${result}, over the inline limit for a sync call; ${work}, so fetching saves time on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms, and ${wait}; the page uses the file if it is there at the call and computes otherwise`

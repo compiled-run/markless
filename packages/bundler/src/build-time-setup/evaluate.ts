@@ -32,10 +32,25 @@ export type SetupRunInput = {
 	readonly repeat?: boolean;
 	/** The file's export that counts the work each call does; a file without one reports no count. */
 	readonly workCount?: string;
+	/** The file's export that records calls inside each call (spec 16, "Calls inside a chosen call"). */
+	readonly insideRecord?: string;
 	/** Exports frozen, deeply, before each call: the data modules the calls read, so a call writing one fails. */
 	readonly freeze?: readonly string[];
 	readonly limits?: Limits;
 };
+
+/** A call inside a run's call: its result file (`<result file>.in<site>`), or why it cannot be stored. */
+export type InsideRun =
+	| {
+			readonly site: number;
+			readonly ok: true;
+			readonly sha: string;
+			readonly bytes: number;
+			readonly work: number;
+			/** How many app files the outer call had read when it reached this one. */
+			readonly readsBefore: number;
+	  }
+	| { readonly site: number; readonly ok: false; readonly reason: string; readonly work?: number };
 
 export type SetupFileRead = {
 	readonly path: string;
@@ -54,6 +69,8 @@ export type SetupRunOutput =
 			readonly repeatSha?: string;
 			/** Function bodies entered, loop iterations started and objects made in the call's own code. */
 			readonly work?: number;
+			/** What each call site inside this call recorded, by the site's number. */
+			readonly inside?: readonly InsideRun[];
 	  }
 	| { readonly ok: false; readonly reason: string; readonly reads: readonly SetupFileRead[] };
 

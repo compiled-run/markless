@@ -8,6 +8,7 @@ import {
 	listenForPage,
 	pathTimes,
 	storedByValues,
+	storedInside,
 	storedOrComputed,
 	storedOrComputedInWorker,
 	storedWhenReady,
@@ -242,18 +243,38 @@ test('a link too slow for the bytes to beat the work, or too fast for the file t
 	expect(fetchCalls).toEqual([]);
 });
 
-test('picking a combination starts the readers of the later calls that take its result, and only for that combination', () => {
+test("picking a combination starts later calls' readers; computing it starts the readers of calls inside it", () => {
 	const started: string[] = [];
 	const pick = storedByValues(
 		[0],
 		[],
 		[
-			['["a"]', [() => started.push('dress a')]],
-			['["b"]', [() => started.push('dress b')]],
+			['["a"]', [() => started.push('dress a')], [() => started.push('cover a')]],
+			['["b"]', [() => started.push('dress b')], []],
 		],
 	);
 	const land = pick((look: string) => `land ${look}`);
-	expect(land('b')).toBe('land b');
+	expect(land('a')).toBe('land a');
 	expect(land('c')).toBe('land c');
-	expect(started).toEqual(['dress b']);
+	expect(started).toEqual(['dress a', 'cover a']);
+});
+
+test('a call inside reads its stored writes into the arrays it is handed, or runs when they do not fit or nothing is ready', () => {
+	const writes = { returned: 3, writes: [[[0, 'cover'], new Uint8Array([9, 9])]] };
+	const ready = () => () => writes;
+	const notReady = () => (compute: () => unknown) => compute();
+	const inside = storedInside([['["a",true]', ready], ['["b",true]', notReady]]);
+	let ran = 0;
+	const fill = (made: { cover: Uint8Array }) => {
+		ran++;
+		made.cover.fill(1);
+		return 4;
+	};
+	const made = { cover: new Uint8Array(2) };
+	expect(inside(fill, 'a', true)(made)).toBe(3);
+	expect([...made.cover]).toEqual([9, 9]);
+	expect(inside(fill, 'a', true)({ cover: new Uint8Array(3) })).toBe(4);
+	expect(inside(fill, 'b', true)(made)).toBe(4);
+	expect(inside(fill, 'c', true)(made)).toBe(4);
+	expect(ran).toBe(3);
 });

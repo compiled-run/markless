@@ -18,7 +18,8 @@ import {
 	type PostedMessages,
 	type SetupCall,
 } from './candidates.ts';
-import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
+import { decideSetupCalls, type InsideDecision, type SetupDecideOptions, type SetupDecision } from './decide.ts';
+import { sourceHashOf, type InsideSite } from './inside-calls.ts';
 import type { StoredOrComputed, StoredWhenReady } from './stored-setup-runtime.ts';
 
 const APP_SCRIPT = /\.[cm]?[jt]sx?$/;
@@ -39,6 +40,10 @@ const VALUES_ID = `\0${VALUES_SPECIFIER}`;
 const MAKER_SPECIFIER = 'markless:build-result-maker/';
 const MAKER_ID = `\0${MAKER_SPECIFIER}`;
 const READER_NAME = '__marklessBuildResult';
+// What the module of a function the build runs imports for a call inside it: the result stored per the function's arguments.
+const INSIDE_SPECIFIER = 'markless:build-results-inside/';
+const INSIDE_ID = `\0${INSIDE_SPECIFIER}`;
+const INSIDE_NAME = '__marklessInside';
 // What a page imports to start a worker that asks it for its link: only pages that start such a worker.
 const WORKER_LINK_SPECIFIER = 'markless:worker-link';
 const WORKER_LINK_ID = `\0${WORKER_LINK_SPECIFIER}`;
@@ -88,7 +93,7 @@ export function buildTimeSetup(
 	};
 } {
 	let config: ResolvedConfig;
-	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom, linkedWorkers } = shared;
+	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom, linkedWorkers, insideByModule, insideByKey } = shared;
 	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
 	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
@@ -144,10 +149,25 @@ export function buildTimeSetup(
 		const chosen: ChosenCall[] = [];
 		// The later calls read when ready whose files a call's picked combination starts fetching, by that call.
 		const ahead = new Map<number, string[]>();
+		// The readers of calls made inside a call, started when the page computes that call's picked combination.
+		const inside = new Map<number, string[]>();
 		for (const [index, made] of decided.entries()) {
 			const call = calls[index]!;
 			const decision = APP_SCRIPT.test(file) ? made : withoutLinkChoice(made);
 			decisions.push(reportedDecision(decision, options.display(file), call.start));
+			for (const inner of APP_SCRIPT.test(file) ? (decision.inside ?? []) : []) {
+				decisions.push(reportedInside(inner, options.display(inner.site.module)));
+				if (!inner.chosen || !inner.key || !inner.stored) continue;
+				const { cost } = inner;
+				storedByKey.set(inner.key, {
+					chosen: 'file',
+					bytes: inner.stored,
+					ready: { resultBytes: cost!.resultGzipBytes, computeMs: cost!.computeMs!, decodeMs: cost!.decodeMs!, aheadBytes: cost!.aheadBytes! },
+				});
+				const maker = `${MAKER_SPECIFIER}${inner.key}`;
+				insideSiteOf(inner.site, !call.finite).entries.push([JSON.stringify(inner.site.parameters.map((_, at) => call.args[at] ?? null)), maker]);
+				if (call.finite) inside.set(index, [...(inside.get(index) ?? []), maker]);
+			}
 			if (!decision.chosen || !decision.stored || !decision.key) continue;
 			const cost = decision.cost;
 			const link: StoredOrComputed | undefined =
@@ -173,14 +193,30 @@ export function buildTimeSetup(
 			if (ready && call.finite)
 				ahead.set(decision.headStart!, [...(ahead.get(decision.headStart!) ?? []), `${MAKER_SPECIFIER}${decision.key}`]);
 		}
-		if (asWorker && chosen.some(({ computable }) => computable)) linkedWorkers.add(file);
-		const starts = [...ahead].map(([index, makers]) => ({ call: calls[index]!, makers }));
+		if (asWorker && (chosen.some(({ computable }) => computable) || decided.some(({ inside: inner }) => inner?.some(({ chosen }) => chosen))))
+			linkedWorkers.add(file);
+		const starts = [...new Set([...ahead.keys(), ...inside.keys()])].map((index) => ({
+			call: calls[index]!,
+			makers: ahead.get(index) ?? [],
+			inside: inside.get(index) ?? [],
+		}));
 		return { calls: byValues(chosen, starts), linkedStarts };
 	};
 
-	const computableByValues = (specifier: string) =>
-		specifier.startsWith(VALUES_SPECIFIER) &&
-		byValuesByKey.get(specifier.slice(VALUES_SPECIFIER.length))!.entries.some(([, , computable]) => computable);
+	const computableByValues = (specifier: string) => {
+		if (!specifier.startsWith(VALUES_SPECIFIER)) return false;
+		const set = byValuesByKey.get(specifier.slice(VALUES_SPECIFIER.length))!;
+		return set.entries.some(([, , computable]) => computable) || set.ahead.length > 0;
+	};
+
+	// One reader per call site inside a function the build runs, whichever module's decisions store its results.
+	const insideSiteOf = (site: InsideSite, atLoad: boolean) => {
+		let sites = insideByModule.get(site.module);
+		if (!sites) insideByModule.set(site.module, (sites = new Map()));
+		let known = sites.get(site.start);
+		if (!known) sites.set(site.start, (known = { site, entries: [], atLoad }));
+		return known;
+	};
 
 	// Vite bundles a worker inside the transform of the module that starts it, after this pass: so the worker is decided
 	// here first, from its file, and its start is linked when it will ask the page. Its own bundle then finds the decision.
@@ -202,7 +238,7 @@ export function buildTimeSetup(
 	// combination that starts later calls' fetches (`starts`) is picked by value too, even when it is not stored itself.
 	const byValues = (
 		chosen: readonly ChosenCall[],
-		starts: readonly { readonly call: SetupCall; readonly makers: readonly string[] }[],
+		starts: readonly { readonly call: SetupCall; readonly makers: readonly string[]; readonly inside: readonly string[] }[],
 	): ChosenCall[] => {
 		type ValueSet = { call: SetupCall; chosen: ChosenCall[]; starts: (typeof starts)[number][] };
 		const sets = new Map<number, ValueSet>();
@@ -225,7 +261,7 @@ export function buildTimeSetup(
 				({ call: variant, specifier, computable }) =>
 					[valuesOf(variant, indices), specifier.replace(READER_SPECIFIER, MAKER_SPECIFIER), computable] as const,
 			);
-			const ahead = picked.map(({ call: variant, makers }) => [valuesOf(variant, indices), makers] as const);
+			const ahead = picked.map(({ call: variant, makers, inside }) => [valuesOf(variant, indices), makers, inside] as const);
 			const key = sha256(JSON.stringify(ahead.length > 0 ? [indices, entries, ahead] : [indices, entries]))
 				.toString('hex')
 				.slice(0, 16);
@@ -281,13 +317,17 @@ export function buildTimeSetup(
 			if (source === RUNTIME_SPECIFIER) return RUNTIME_FILE;
 			if (source === WORKER_LINK_SPECIFIER) return WORKER_LINK_ID;
 			if (source === WORKER_LISTEN_SPECIFIER) return WORKER_LISTEN_ID;
-			return [READER_SPECIFIER, VALUES_SPECIFIER, MAKER_SPECIFIER].some((prefix) => source.startsWith(prefix))
+			return [READER_SPECIFIER, VALUES_SPECIFIER, MAKER_SPECIFIER, INSIDE_SPECIFIER].some((prefix) => source.startsWith(prefix))
 				? `\0${source}`
 				: null;
 		},
 		load(id) {
 			if (id === WORKER_LINK_ID) return `export { linkWorker as default } from ${JSON.stringify(RUNTIME_SPECIFIER)};\n`;
 			if (id === WORKER_LISTEN_ID) return `import { listenForPage } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nlistenForPage();\n`;
+			if (id.startsWith(INSIDE_ID)) {
+				const site = insideByKey.get(id.slice(INSIDE_ID.length));
+				return site ? insideModule(site) : null;
+			}
 			if (id.startsWith(VALUES_ID)) {
 				const set = byValuesByKey.get(id.slice(VALUES_ID.length));
 				return set ? byValuesModule(set) : null;
@@ -313,8 +353,17 @@ export function buildTimeSetup(
 			async handler(code, id) {
 				if (!isAppModule(id)) return null;
 				const { calls: chosen, linkedStarts } = await chosenCalls(this as unknown as LinkResolveContext, id, code);
-				if (chosen.length === 0 && linkedStarts.length === 0) return null;
+				// Calls inside a function the build ran, where its module is the code the build analysed.
+				const inner = [...(insideByModule.get(id)?.values() ?? [])].filter(({ site }) => site.sourceHash === sourceHashOf(code));
+				if (chosen.length === 0 && linkedStarts.length === 0 && inner.length === 0) return null;
 				const output = new RolldownMagicString(code);
+				const innerImports = inner.map((known, index) => {
+					const key = sha256(JSON.stringify([known.site.module, known.site.start, known.entries, known.atLoad])).toString('hex').slice(0, 16);
+					insideByKey.set(key, known);
+					output.appendLeft(known.site.start, `${INSIDE_NAME}${index}(`);
+					output.prependRight(known.site.calleeEnd, `${known.site.parameters.map((name) => `, ${name}`).join('')})`);
+					return `import ${INSIDE_NAME}${index} from ${JSON.stringify(`${INSIDE_SPECIFIER}${key}`)};\n`;
+				});
 				for (const { start, end } of linkedStarts) {
 					output.appendLeft(start, `${WORKER_LINK_NAME}(`);
 					output.prependRight(end, ')');
@@ -335,7 +384,7 @@ export function buildTimeSetup(
 					return `import ${READER_NAME}${index} from ${JSON.stringify(specifier)};\n`;
 				});
 				output.prepend(
-					`${!page && chosen.some(({ computable, specifier }) => computable || computableByValues(specifier)) ? `import ${JSON.stringify(WORKER_LISTEN_SPECIFIER)};\n` : ''}${linkedStarts.length > 0 ? `import ${WORKER_LINK_NAME} from ${JSON.stringify(WORKER_LINK_SPECIFIER)};\n` : ''}${imports.join('')}`,
+					`${innerImports.join('')}${!page && chosen.some(({ computable, specifier }) => computable || computableByValues(specifier)) ? `import ${JSON.stringify(WORKER_LISTEN_SPECIFIER)};\n` : ''}${linkedStarts.length > 0 ? `import ${WORKER_LINK_NAME} from ${JSON.stringify(WORKER_LINK_SPECIFIER)};\n` : ''}${imports.join('')}`,
 				);
 				return {
 					code: output.toString(),
@@ -385,6 +434,10 @@ type BuildDecisions = {
 	readonly workerDecidedFrom: Map<string, Set<string>>;
 	/** The worker modules that read a result they may fetch or compute, so their script starts are linked to the page. */
 	readonly linkedWorkers: Set<string>;
+	/** Calls inside functions the build ran, stored per the function's arguments, by the function's module and the call's start. */
+	readonly insideByModule: Map<string, Map<number, InsideReaders>>;
+	/** The same readers by the key of the module that reads them. */
+	readonly insideByKey: Map<string, InsideReaders>;
 	/** The whole app's writes into exported literals, read once the first call is planned. */
 	readonly exportWriters: { index?: Promise<ExportWriters>; inputs?: readonly string[] };
 };
@@ -397,8 +450,28 @@ const newBuildDecisions = (): BuildDecisions => ({
 	postedToWorker: new Map(),
 	workerDecidedFrom: new Map(),
 	linkedWorkers: new Set(),
+	insideByModule: new Map(),
+	insideByKey: new Map(),
 	exportWriters: {},
 });
+
+/** One call site's stored results, by the JSON of the arguments its function was called with. */
+type InsideReaders = {
+	readonly site: InsideSite;
+	readonly entries: [values: string, maker: string][];
+	/** The function is called with one set of values, known when its module loads: the reader starts then. */
+	readonly atLoad: boolean;
+};
+
+function insideModule({ entries, atLoad }: InsideReaders): string {
+	const imports = entries.map(([, specifier], index) => `import m${index} from ${JSON.stringify(specifier)};\n`);
+	const table = entries.map(([values], index) => `[${JSON.stringify(values)}, m${index}]`);
+	return `${imports.join('')}import { storedInside } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedInside([${table.join(', ')}]${atLoad ? ', true' : ''});\n`;
+}
+
+function reportedInside({ site, stored: _stored, cost: _cost, key: _key, ...reported }: InsideDecision, file: string): ReportedDecision {
+	return { ...reported, file, start: site.start };
+}
 
 async function entryIds(context: LinkResolveContext, inputs: readonly string[]): Promise<string[]> {
 	const entries = await Promise.all(inputs.map((input) => context.resolve(input)));
@@ -477,17 +550,21 @@ type ByValues = {
 	readonly indices: readonly number[];
 	/** Each stored combination: its values as JSON, its reader, and whether that reader keeps the call beside it. */
 	readonly entries: readonly (readonly [string, string, boolean])[];
-	/** Each combination that starts later calls' readers, read when ready: its values as JSON and their makers. */
-	readonly ahead: readonly (readonly [string, readonly string[]])[];
+	/**
+	 * Each combination that starts readers: later calls' read when ready, started when it is picked, and calls inside it,
+	 * started when the page computes it. Its values as JSON and their makers.
+	 */
+	readonly ahead: readonly (readonly [string, readonly string[], readonly string[]])[];
 };
 
 function byValuesModule({ indices, entries, ahead }: ByValues): string {
 	const imports = entries.map(([, specifier], index) => `import r${index} from ${JSON.stringify(specifier)};\n`);
 	const table = entries.map(([values, , computable], index) => `[${JSON.stringify(values)}, r${index}, ${computable}]`);
-	const later = ahead.flatMap(([, makers]) => makers);
+	const later = ahead.flatMap(([, makers, inside]) => [...makers, ...inside]);
 	const laterImports = later.map((specifier, index) => `import a${index} from ${JSON.stringify(specifier)};\n`);
 	let next = 0;
-	const starts = ahead.map(([values, makers]) => `[${JSON.stringify(values)}, [${makers.map(() => `a${next++}`).join(', ')}]]`);
+	const named = (makers: readonly string[]) => `[${makers.map(() => `a${next++}`).join(', ')}]`;
+	const starts = ahead.map(([values, makers, inside]) => `[${JSON.stringify(values)}, ${named(makers)}, ${named(inside)}]`);
 	return `${imports.join('')}${laterImports.join('')}import { storedByValues } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedByValues(${JSON.stringify(indices)}, [${table.join(', ')}]${starts.length > 0 ? `, [${starts.join(', ')}]` : ''});\n`;
 }
 
@@ -502,14 +579,14 @@ function rootRelative(report: string, root: string): string {
 // What the report keeps: no result bytes, no measured times and no reuse of an earlier build's runs, which vary
 // between builds of one tree.
 function reportedDecision(
-	{ stored: _stored, cost: _cost, runsReused: _reused, headStart: _headStart, ...reported }: SetupDecision,
+	{ stored: _stored, cost: _cost, runsReused: _reused, headStart: _headStart, inside: _inside, ...reported }: SetupDecision,
 	file: string,
 	start: number,
 ): ReportedDecision {
 	return { ...reported, file, start };
 }
 
-type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused' | 'headStart'> & {
+type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused' | 'headStart' | 'inside'> & {
 	readonly file: string;
 	readonly start: number;
 };

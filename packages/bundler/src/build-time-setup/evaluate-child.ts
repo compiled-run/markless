@@ -4,7 +4,9 @@ import { join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serializeGraphValue } from '../../../serializer/src/value.ts';
 import { packStoredValue, unpackStoredValue } from './stored-setup-runtime.ts';
-import type { SetupFileRead, SetupRunCall, SetupRunInput, SetupRunOutput } from './evaluate.ts';
+import { READS_SO_FAR } from './inside-record.ts';
+import type { InsideRun, SetupFileRead, SetupRunCall, SetupRunInput, SetupRunOutput } from './evaluate.ts';
+import type { InsideRecord } from './inside-record.ts';
 
 const input = JSON.parse(process.argv[2]!) as SetupRunInput;
 let reads: SetupFileRead[] = [];
@@ -82,6 +84,8 @@ async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	});
 	const counter = input.workCount ? (module[input.workCount] as { units: number }) : null;
 	if (counter) counter.units = 0;
+	const recorder = input.insideRecord ? (module[input.insideRecord] as { sites: Map<number, InsideRecord> }) : null;
+	recorder?.sites.clear();
 	const returned = (module[call.exportName] as (...args: unknown[]) => unknown)(...args);
 	const isPromise = returned instanceof Promise;
 	const value = isPromise ? await returned : returned;
@@ -95,13 +99,31 @@ async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	writeFileSync(join(input.outDir, call.resultFile), bytes);
 	const sha = sha256(bytes);
 	const firstReads = [...reads];
-	if (!input.repeat) return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, ...(work === undefined ? {} : { work }) };
+	const inside = recorder ? insideRuns(call, recorder.sites) : undefined;
+	const made = { ok: true as const, isPromise, bytes: bytes.length, sha, reads: firstReads, ...(work === undefined ? {} : { work }), ...(inside ? { inside } : {}) };
+	if (!input.repeat) return made;
 	const again = await (module[call.exportName] as (...args: unknown[]) => unknown)(...args);
-	const repeatSha = sha256(packStoredValue(again));
-	return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, repeatSha, ...(work === undefined ? {} : { work }) };
+	return { ...made, repeatSha: sha256(packStoredValue(again)) };
+}
+
+// Each call site inside the call, run once by it, gives what it returned and the typed arrays it wrote as its result.
+function insideRuns(call: SetupRunCall, sites: ReadonlyMap<number, InsideRecord>): InsideRun[] {
+	return [...sites].map(([site, record]): InsideRun => {
+		const work = record.units ?? 0;
+		if (record.hits !== 1) return { site, ok: false, reason: `it runs ${record.hits} times in one call`, work };
+		if (record.refused) return { site, ok: false, reason: record.refused, work };
+		if (record.returned === undefined && record.writes!.length === 0)
+			return { site, ok: false, reason: 'it returns nothing and writes nothing', work };
+		const verdict = serializeGraphValue(withoutBuffers(record.returned));
+		if (!verdict.ok) return { site, ok: false, reason: verdict.diagnostics[0]!.message, work };
+		const bytes = packStoredValue({ returned: record.returned, writes: record.writes });
+		writeFileSync(join(input.outDir, `${call.resultFile}.in${site}`), bytes);
+		return { site, ok: true, sha: sha256(bytes), bytes: bytes.length, work: record.units!, readsBefore: record.readsBefore! };
+	});
 }
 
 globalThis.fetch = (async (url: string | URL) => serveAppFile(String(url))) as typeof fetch;
+(globalThis as Record<string, unknown>)[READS_SO_FAR] = () => reads.length;
 moveClock(input.clockOffsetMs);
 const outputs: SetupRunOutput[] = [];
 for (const [index, call] of input.calls.entries()) {

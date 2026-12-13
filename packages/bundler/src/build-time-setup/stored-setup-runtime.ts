@@ -428,22 +428,66 @@ type Reader = ((compute: () => unknown) => unknown) | (() => unknown);
  * The stored results of one call whose arguments come from fixed sets, picked by the page's own values of those
  * arguments, after the values of the `const`s that picked the results it takes (`keys`). Each combination's reader is
  * made, and its file fetched, only when the page picks it; a combination the build did not store runs the call as written.
- * Picking a combination also starts the readers, read when ready, of later calls that take this one's result (`ahead`).
+ * Picking a combination also starts the readers, read when ready, of later calls that take this one's result, and,
+ * when the page computes it, those of calls made inside it (`ahead`).
  */
 export function storedByValues(
 	indices: readonly number[],
-	entries: readonly (readonly [values: string, make: (() => Reader) | null, computable: boolean])[],
-	ahead: readonly (readonly [values: string, makes: readonly (() => unknown)[]])[] = [],
+	entries: readonly (readonly [values: string, make: () => Reader, computable: boolean])[],
+	ahead: readonly (readonly [values: string, later: readonly (() => unknown)[], inside: readonly (() => unknown)[]])[] = [],
 ): <A extends unknown[], R>(call: (...args: A) => R, ...keys: unknown[]) => (...args: A) => R {
 	const byValues = new Map(entries.map(([values, make, computable]) => [values, { make, computable, read: undefined as Reader | undefined }]));
-	const later = new Map(ahead);
+	const starts = new Map(ahead.map(([values, later, inside]) => [values, { later, inside }]));
 	return (call, ...keys) =>
 		(...args) => {
 			const values = JSON.stringify([...keys, ...indices.map((index) => args[index])]);
-			for (const make of later.get(values) ?? []) make();
+			const start = starts.get(values);
+			for (const make of start?.later ?? []) make();
+			const compute = () => {
+				for (const make of start?.inside ?? []) make();
+				return call(...args);
+			};
 			const stored = byValues.get(values);
-			if (!stored?.make) return call(...args);
+			if (!stored) return compute();
 			const read = (stored.read ??= stored.make());
-			return (stored.computable ? read(() => call(...args)) : (read as () => unknown)()) as ReturnType<typeof call>;
+			return (stored.computable ? read(compute) : (read as () => unknown)()) as ReturnType<typeof call>;
 		};
+}
+
+const COMPUTE = Symbol();
+
+/**
+ * A call made inside a function the build ran, its results stored per the values that function was called with
+ * (`params`), each read when ready. A stored result is what the call returned and the typed arrays it wrote in its
+ * arguments: the page writes those values into the same arrays, or runs the call if any is missing or a different size.
+ */
+export function storedInside(
+	entries: readonly (readonly [values: string, make: () => unknown])[],
+	atLoad = false,
+): <A extends unknown[], R>(call: (...args: A) => R, ...params: unknown[]) => (...args: A) => R {
+	const byValues = new Map(entries);
+	if (atLoad) for (const [, make] of entries) make();
+	return (call, ...params) =>
+		(...args) => {
+			const make = byValues.get(JSON.stringify(params));
+			const stored = make ? (make() as (compute: () => unknown) => unknown)(() => COMPUTE) : COMPUTE;
+			if (stored !== COMPUTE && wroteInto(stored as InsideResult, args)) return (stored as InsideResult).returned as ReturnType<typeof call>;
+			return call(...args);
+		};
+}
+
+type InsideResult = {
+	readonly returned: unknown;
+	readonly writes: readonly (readonly [path: readonly (string | number)[], values: Typed])[];
+};
+
+function wroteInto({ writes }: InsideResult, args: readonly unknown[]): boolean {
+	const targets = writes.map(([path, values]) => {
+		let at: unknown = args;
+		for (const key of path) at = (at as Record<string | number, unknown> | null | undefined)?.[key];
+		return at instanceof (values.constructor as typeof Uint8Array) && (at as Typed).length === values.length ? (at as Typed) : undefined;
+	});
+	if (targets.some((target) => !target)) return false;
+	targets.forEach((target, index) => (target as Uint8Array).set(writes[index]![1] as Uint8Array));
+	return true;
 }
