@@ -159,14 +159,17 @@ export function buildTimeSetup(
 				decisions.push(reportedInside(inner, options.display(inner.site.module)));
 				if (!inner.chosen || !inner.key || !inner.stored) continue;
 				const { cost } = inner;
+				const ready = inner.chosen === 'file';
 				storedByKey.set(inner.key, {
-					chosen: 'file',
+					chosen: inner.chosen,
 					bytes: inner.stored,
-					ready: { resultBytes: cost!.resultGzipBytes, computeMs: cost!.computeMs!, decodeMs: cost!.decodeMs!, aheadBytes: cost!.aheadBytes! },
+					...(ready
+						? { ready: { resultBytes: cost!.resultGzipBytes, computeMs: cost!.computeMs!, decodeMs: cost!.decodeMs!, aheadBytes: cost!.aheadBytes! } }
+						: {}),
 				});
 				const maker = `${MAKER_SPECIFIER}${inner.key}`;
-				insideSiteOf(inner.site, !call.finite).entries.push([JSON.stringify(inner.site.parameters.map((_, at) => call.args[at] ?? null)), maker]);
-				if (call.finite) inside.set(index, [...(inside.get(index) ?? []), maker]);
+				insideSiteOf(inner.site, ready && !call.finite).entries.push([JSON.stringify(inner.site.parameters.map((_, at) => call.args[at] ?? null)), maker]);
+				if (ready && call.finite) inside.set(index, [...(inside.get(index) ?? []), maker]);
 			}
 			if (!decision.chosen || !decision.stored || !decision.key) continue;
 			const cost = decision.cost;
@@ -193,7 +196,7 @@ export function buildTimeSetup(
 			if (ready && call.finite)
 				ahead.set(decision.headStart!, [...(ahead.get(decision.headStart!) ?? []), `${MAKER_SPECIFIER}${decision.key}`]);
 		}
-		if (asWorker && (chosen.some(({ computable }) => computable) || decided.some(({ inside: inner }) => inner?.some(({ chosen }) => chosen))))
+		if (asWorker && (chosen.some(({ computable }) => computable) || decided.some(({ inside: inner }) => inner?.some(({ chosen }) => chosen === 'file'))))
 			linkedWorkers.add(file);
 		const starts = [...new Set([...ahead.keys(), ...inside.keys()])].map((index) => ({
 			call: calls[index]!,

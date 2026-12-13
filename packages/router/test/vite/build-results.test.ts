@@ -753,7 +753,7 @@ function paint(land: { cover: Float32Array }, bytes: Uint8Array, passes: number)
 
 async function grid(look: string) {
 	const bytes = new Uint8Array(await (await fetch('/ready/grid.dat')).arrayBuffer());
-	const land = { look, cover: new Float32Array(16_000), cells: new Float64Array(bytes.length) };
+	const land = { look, cover: new Float32Array(20_000), cells: new Float64Array(bytes.length) };
 	for (let index = 0; index < bytes.length; index++) land.cells[index] = bytes[index]! / 257;
 	paint(land, bytes, look === 'b' ? 900 : 800);
 	return land;

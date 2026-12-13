@@ -325,8 +325,15 @@ costly part of a setup is one step inside it, and storing that step's few megaby
 - Checked, in both runs: the run file wraps the call and counts the work between entering and leaving it. The call
   must run once per call of the function, not return a promise, and change its arguments only by writing into typed
   arrays they hold, the same arrays at the same places and sizes (a call that fills the arrays it is handed); what it
-  wrote and what it returned are its result, and both runs must agree on it and on its work.
-- On the page, a stored result is read when ready (above), its head start the app files the function read before it
+  wrote and what it returned are its result, and both runs must agree on it and on its work. A refusal names the first
+  place it changed.
+- Proven, for an argument the function made itself (a `const` holding `new ...` or an object literal) and uses
+  nowhere else but in reads of named members (no method call on it, no write through it, not handed on): a change to
+  any other member is never seen, so the run checks only the members the function reads. A call that also leaves a
+  helper on the object (`land.coreH = ...`) the function never reads is then still exact.
+- A result of up to `INLINE_SETUP_MAX_BYTES` travels inside the module, as a sync call's does, when its work pays for
+  its bytes (Cost); a larger one is read when ready.
+- On the page, a larger stored result is read when ready (above), its head start the app files the function read before it
   reached the call; it is started when the page computes the function's picked combination (a function the page
   fetches instead never runs it), or when the module loads if the function has one combination. At the call the page
   writes the stored values into the same arrays and returns the stored return value; if an array is missing or a

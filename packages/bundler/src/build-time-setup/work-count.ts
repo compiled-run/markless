@@ -44,7 +44,7 @@ export function workCountPlugin(
 			const output = new RolldownMagicString(code);
 			for (const site of wrapped) {
 				output.appendLeft(site.start, `${INSIDE}.at(${site.id}, `);
-				output.prependRight(site.calleeEnd, ')');
+				output.prependRight(site.calleeEnd, site.readOnly.length > 0 ? `, ${JSON.stringify(site.readOnly)})` : ')');
 			}
 			if (wrapped.length > 0) output.append(`\nimport { inside as ${INSIDE} } from ${JSON.stringify(INSIDE_ID)};\n`);
 			for (const site of sites) {

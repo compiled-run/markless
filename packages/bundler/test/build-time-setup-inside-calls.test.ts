@@ -52,3 +52,29 @@ test('a call that changes anything but the bytes of typed arrays it is handed is
 	expect(recorder.sites.get(0)!.refused).toMatch(/other than by writing into typed arrays/);
 	expect(recorder.sites.get(1)!.refused).toMatch(/other than by writing into typed arrays/);
 });
+
+test('an argument the function made and afterwards reads only through named members is checked on those members alone', () => {
+	const source = [
+		'export function land(look: string) {',
+		'\tconst made = new Land(look);',
+		'\tfill(made, look);',
+		'\treturn { cover: made.cover, span: made.span };',
+		'}',
+		'export function shared(look: string) {',
+		'\tconst made = new Land(look);',
+		'\tfill(made, look);',
+		'\treturn made;',
+		'}',
+	].join('\n');
+	expect(insideSites('/app/land.ts', source, 'land')[0]!.readOnly).toEqual([[0, ['cover', 'span']]]);
+	expect(insideSites('/app/land.ts', source, 'shared')[0]!.readOnly).toEqual([]);
+	const work = { units: 0 };
+	const recorder = insideRecorder(work, () => 0);
+	const made = { cover: new Uint8Array(2), span: 1, helper: undefined as unknown };
+	recorder.at(0, (land: typeof made) => {
+		land.cover.fill(5);
+		land.helper = () => 1;
+	}, [[0, ['cover', 'span']]])(made);
+	expect(recorder.sites.get(0)!.refused).toBeUndefined();
+	expect(recorder.sites.get(0)!.writes!.map(([path]) => path)).toEqual([[0, 'cover']]);
+});

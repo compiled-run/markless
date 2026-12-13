@@ -22,6 +22,11 @@ export type InsideSite = {
 	readonly callee: string;
 	/** The function's parameters as the page names them, whose values pick the stored result. */
 	readonly parameters: readonly string[];
+	/**
+	 * Arguments the function made itself (`new` or an object literal) and reads, anywhere, only through these named
+	 * members: a change to any other member of them is never seen, so the run checks only these. By argument place.
+	 */
+	readonly readOnly: readonly (readonly [argument: number, members: readonly string[]])[];
 };
 
 export const sourceHashOf = (source: string) => createHash('sha256').update(source).digest('hex');
@@ -58,9 +63,40 @@ export function insideSites(file: string, source: string, exportName: string): I
 				calleeEnd: callee.end,
 				callee: String(callee.name),
 				parameters: parameters.map((parameter) => String(parameter.name)),
+				readOnly: args.flatMap((arg, index) => {
+					const members = membersRead(module, fn, arg, call);
+					return members ? [[index, members] as const] : [];
+				}),
 			},
 		];
 	});
+}
+
+// A `const` the function declares with `new` or an object literal, used only as this call's argument and in reads of
+// named members (not called as methods, not written): the members read.
+function membersRead(module: AnalyzedModule, fn: Ast, arg: Ast, call: Ast): string[] | null {
+	if (arg.type !== 'Identifier') return null;
+	const binding = module.bindingOf(arg as never);
+	const [declared, ...others] = (binding?.declarations ?? []) as unknown as Ast[];
+	const declarator = declared && others.length === 0 ? (module.parentOf(declared as never) as Ast | null) : null;
+	const statement = declarator ? (module.parentOf(declarator as never) as Ast | null) : null;
+	const init = declarator?.init as Ast | undefined;
+	if (statement?.type !== 'VariableDeclaration' || statement.kind !== 'const' || !init) return null;
+	if ((init.type !== 'NewExpression' && init.type !== 'ObjectExpression') || enclosingFunction(module, declarator!) !== fn) return null;
+	const members = new Set<string>();
+	for (const reference of binding!.references) {
+		if (reference.inTypePosition) continue;
+		const node = reference.node as unknown as Ast;
+		if (node === arg) continue;
+		const member = module.parentOf(node as never) as Ast | null;
+		if (reference.isWrite || member?.type !== 'MemberExpression' || member.object !== node || member.computed) return null;
+		const used = module.parentOf(member as never) as Ast | null;
+		const called = used?.type === 'CallExpression' && used.callee === member;
+		const written = (used?.type === 'AssignmentExpression' && used.left === member) || used?.type === 'UpdateExpression';
+		if (called || written || used === call) return null;
+		members.add(String((member.property as Ast).name));
+	}
+	return [...members].sort();
 }
 
 // A top-level function declaration exported under its own name.

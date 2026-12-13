@@ -49,7 +49,7 @@ export type SetupDecision = {
 export type InsideDecision = {
 	readonly site: InsideSite;
 	readonly call: string;
-	readonly chosen: false | 'file';
+	readonly chosen: false | 'file' | 'inline';
 	readonly reasons: readonly SetupReason[];
 	readonly key?: string;
 	readonly cost?: SetupCostDecision;
@@ -267,15 +267,20 @@ function insideDecisions(plan: InsidePlan, runs: readonly SetupRunOutput[], opti
 		if (!made.ok) return declined(`a call inside the run, but ${made.reason}`);
 		const files = insideResultFiles(options.workDir, plan.codeKey, index);
 		const value = readFileSync(files[0]);
-		const shipped = storedFileOf(options.workDir, value);
+		// A small result travels inside the module, as a sync call's does; a larger one is read when ready.
+		const inline = value.length <= INLINE_SETUP_MAX_BYTES;
+		const shipped = inline ? value : storedFileOf(options.workDir, value);
 		const read = first.reads.slice(0, made.readsBefore).map((read) => read.file!);
-		const cost = storingReadyPays({
-			resultGzipBytes: shipped.length,
-			resultBytes: value.length,
-			inputGzipBytes: 0,
-			work: made.work,
-			aheadBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
-		});
+		const cost = inline
+			? storingSetupPays({ resultGzipBytes: gzipSync(value).length, resultBytes: value.length, inputGzipBytes: 0, work: made.work })
+			: storingReadyPays({
+					resultGzipBytes: shipped.length,
+					resultBytes: value.length,
+					inputGzipBytes: 0,
+					work: made.work,
+					fetchable: true,
+					aheadBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
+				});
 		const priced = costText(cost, value.length, 'the call it is made in');
 		if (!cost.store) return declined(priced, { cost });
 		const again = second?.ok ? second.inside?.find((run) => run.site === index) : undefined;
@@ -285,7 +290,7 @@ function insideDecisions(plan: InsidePlan, runs: readonly SetupRunOutput[], opti
 			{
 				site,
 				call: label,
-				chosen: 'file',
+				chosen: inline ? 'inline' : 'file',
 				reasons: [
 					{
 						basis: 'proven',
