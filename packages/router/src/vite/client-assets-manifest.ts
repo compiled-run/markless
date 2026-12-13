@@ -21,6 +21,8 @@ export interface MarklessRouterClientAssetRoutes {
 	readonly files?: Record<string, readonly TrackedFilePreload[]>;
 	// Server only: files a page's controls read, fetched at idle when the connection allows ([href, bytes]).
 	readonly idleFiles?: Record<string, readonly IdleFile[]>;
+	// Server only: per route whose code reads a stored result it may fetch or compute, the bytes it loads before its first input.
+	readonly firstLoadBytes?: Record<string, number>;
 }
 
 export interface MarklessRouterClientAssetsManifest {
@@ -75,6 +77,9 @@ export function createClientAssetsManifest(input: {
 				: {}),
 			...(input.routes.files && Object.keys(input.routes.files).length
 				? { files: input.routes.files }
+				: {}),
+			...(input.routes.firstLoadBytes && Object.keys(input.routes.firstLoadBytes).length
+				? { firstLoadBytes: input.routes.firstLoadBytes }
 				: {}),
 			...(input.routes.idleFiles && Object.keys(input.routes.idleFiles).length
 				? { idleFiles: input.routes.idleFiles }
@@ -290,6 +295,9 @@ async function validateClientAssetsManifest(
 			: {}),
 		...(input.routes.files !== undefined ? { files: routeFiles(input.routes.files) } : {}),
 		...(input.routes.idleFiles !== undefined ? { idleFiles: routeIdleFiles(input.routes.idleFiles) } : {}),
+		...(input.routes.firstLoadBytes !== undefined
+			? { firstLoadBytes: routeFirstLoadBytes(input.routes.firstLoadBytes) }
+			: {}),
 	};
 	assertMatchingRouteKeys(routes);
 	const importMap = input.importMap === undefined ? undefined : importMapImports(input.importMap);
@@ -442,6 +450,17 @@ function routeIdleFiles(input: unknown): Record<string, readonly IdleFile[]> {
 		label,
 	);
 	return input as Record<string, readonly IdleFile[]>;
+}
+
+function routeFirstLoadBytes(input: unknown): Record<string, number> {
+	if (
+		!isRecord(input) ||
+		!Object.entries(input).every(
+			([route, bytes]) => VALID_ROUTE_FILE.test(route) && Number.isSafeInteger(bytes) && (bytes as number) >= 0,
+		)
+	)
+		throw clientAssetsManifestError('has invalid routes.firstLoadBytes');
+	return input as Record<string, number>;
 }
 
 function assertMatchingRouteKeys(routes: MarklessRouterClientAssetRoutes): void {

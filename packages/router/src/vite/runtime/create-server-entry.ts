@@ -126,6 +126,8 @@ export interface ServerEntryOptions {
 	readonly routeFilePreloads?: Readonly<Record<string, readonly { readonly href: string }[]>>;
 	// Files a page's controls read, fetched at idle when the connection allows: [href, bytes], in the order of the controls.
 	readonly routeIdleFiles?: Readonly<Record<string, readonly (readonly [string, number])[]>>;
+	// Per route whose code reads a stored result it may fetch or compute: the bytes it loads before its first input.
+	readonly routeFirstLoadBytes?: { readonly meta: string; readonly bytes: Readonly<Record<string, number>> };
 	readonly routeStylesheets?: Record<string, readonly string[]>;
 	// The document shell's scoped CSS, linked on every route ahead of the route's own.
 	readonly documentStylesheets?: readonly string[];
@@ -454,13 +456,27 @@ export function createServerEntry(options: ServerEntryOptions) {
 					: {}),
 			},
 			options.navigationEntryPath,
-			(pageStylesheets(options, file) ?? []).map((href) =>
-				inlineStylesheets.injection(
-					href,
-					fragment,
-					pageModule[PAGE_STYLESHEET_SOURCES_EXPORT],
+			[
+				...(pageStylesheets(options, file) ?? []).map((href) =>
+					inlineStylesheets.injection(
+						href,
+						fragment,
+						pageModule[PAGE_STYLESHEET_SOURCES_EXPORT],
+					),
 				),
-			),
+				...(fragment || options.routeFirstLoadBytes?.bytes[file] === undefined
+					? []
+					: [
+							{
+								tag: 'meta',
+								attributes: {
+									name: options.routeFirstLoadBytes.meta,
+									content: String(options.routeFirstLoadBytes.bytes[file]),
+								},
+								location: 'head' as const,
+							},
+						]),
+			],
 			documentModule?.default?.headInjections ?? [],
 			linkIntent
 				? (html: string) =>

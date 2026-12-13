@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
 	measuredLink,
 	packStoredValue,
+	FIRST_LOAD_BYTES_META,
 	pathTimes,
 	storedOrComputed,
 } from '../src/build-time-setup/stored-setup-runtime.ts';
@@ -122,4 +123,22 @@ test('a reader that loaded before any large request decides again at the call', 
 	expect(fetchCalls).toEqual([]);
 	seen.push(entry(500_000, 0, 50));
 	expect(((await read(async () => computed)) as typeof stored).name).toBe('stored');
+});
+
+test("the page's first-load bytes share the link: fetching waits behind them, computing runs beside them", () => {
+	const link = { bytesPerMs: 10_000, roundTripMs: 4 };
+	expect(pathTimes(known, link)).toEqual({ computeMs: 50, fetchMs: 24 });
+	expect(pathTimes(known, link, 300_000)).toEqual({ computeMs: 50, fetchMs: 54 });
+	expect(pathTimes(known, link, 2_000_000)).toEqual({ computeMs: 200, fetchMs: 224 });
+});
+
+test('a page whose head says it loads 2 MB before its first input computes where a bare link would fetch', async () => {
+	vi.stubGlobal('document', {
+		querySelector: (selector: string) =>
+			selector === `meta[name="${FIRST_LOAD_BYTES_META}"]` ? { getAttribute: () => '2000000' } : null,
+	});
+	const fetchCalls = stubFetch(5);
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(500_000, 0, 50)]);
+	expect(await read(async () => computed)).toBe(computed);
+	expect(fetchCalls).toEqual([]);
 });

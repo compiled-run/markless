@@ -60,7 +60,11 @@ export function buildTimeSetup(
 	shared: BuildDecisions = newBuildDecisions(),
 	page = true,
 ): Plugin & {
-	readonly api: { readonly buildResultsFor: BuildResultsFor };
+	readonly api: {
+		readonly buildResultsFor: BuildResultsFor;
+		/** Whether a module of the bundle reads a stored result the page may fetch or compute, by its link. */
+		readonly readsStoredOrComputed: (moduleId: string) => boolean;
+	};
 } {
 	let config: ResolvedConfig;
 	const { decisions, chosenByModule, storedByKey, byValuesByKey } = shared;
@@ -154,7 +158,13 @@ export function buildTimeSetup(
 		apply: 'build',
 		enforce: 'pre',
 		applyToEnvironment: (environment) => environment.config.consumer === 'client',
-		api: { buildResultsFor },
+		api: {
+			buildResultsFor,
+			readsStoredOrComputed: (moduleId) => {
+				const prefix = [READER_ID, MAKER_ID].find((reader) => moduleId.startsWith(reader));
+				return prefix !== undefined && storedByKey.get(moduleId.slice(prefix.length))?.link !== undefined;
+			},
+		},
 		// A module loaded as a Web Worker is bundled on its own; its calls are decided like the page's.
 		config: page ? () => ({ worker: { plugins: () => [buildTimeSetup(shared, false)] } }) : undefined,
 		configResolved(resolved) {

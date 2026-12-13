@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { nitro } from 'nitro/vite';
@@ -41,6 +42,7 @@ import {
 	resolverVirtualModuleSourceFile,
 	routeFilePreloads,
 	routeIdleFiles,
+	FIRST_LOAD_BYTES_META,
 	trackedFilesFromBundle,
 	warmEvaluatedImports,
 	symbolVirtualModuleSourceFile,
@@ -447,6 +449,7 @@ function routerConfigPlugin(
 	let capturedChunkNames = new Map<string, string | undefined>();
 	const navigationPolyfillIds = new Set<string>();
 	const swapModuleIds = new Map<string, Set<string>>();
+	let readsStoredOrComputed: ((moduleId: string) => boolean) | undefined;
 
 	return {
 		name: 'markless-router:vite',
@@ -536,6 +539,13 @@ function routerConfigPlugin(
 						?.chunkImportMap === 'function',
 			) as { api: { chunkImportMap(): boolean; enableChunkImportMap?(): void } } | undefined;
 			markless?.api.enableChunkImportMap?.();
+			readsStoredOrComputed = (
+				(config.plugins ?? []).find(
+					(plugin) =>
+						typeof (plugin as { api?: { readsStoredOrComputed?: unknown } }).api
+							?.readsStoredOrComputed === 'function',
+				) as { api: { readsStoredOrComputed(moduleId: string): boolean } } | undefined
+			)?.api.readsStoredOrComputed;
 			if (config.command === 'build')
 				(
 					markless?.api as { deliverStylesheetsInDocuments?(): void } | undefined
@@ -699,6 +709,7 @@ function routerConfigPlugin(
 					resumeChunk,
 					resumeModulesChunk,
 					root: routePreloads.root,
+					readsStoredOrComputed,
 				});
 				patchRoutePreloadsInBundle(bundle, routePreloads.routes);
 				capturedChunkNames = new Map(
@@ -1470,7 +1481,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles, routeFirstLoadBytes } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1497,6 +1508,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  routeIdleModulePreloads,`,
 		`  routeFilePreloads,`,
 		`  routeIdleFiles,`,
+		`  routeFirstLoadBytes: { meta: ${JSON.stringify(FIRST_LOAD_BYTES_META)}, bytes: routeFirstLoadBytes },`,
 		`  routeResumeModules,`,
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
@@ -1568,6 +1580,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
 				`export const routeFilePreloads = routePreloadData.files ?? {};`,
 				`export const routeIdleFiles = routePreloadData.idleFiles ?? {};`,
+				`export const routeFirstLoadBytes = routePreloadData.firstLoadBytes ?? {};`,
 			];
 	return [
 		`const routePreloadsJson = globalThis.__marklessRouterRoutePreloadsJson ?? ${JSON.stringify(ROUTE_PRELOADS_PLACEHOLDER)};`,
@@ -1749,6 +1762,7 @@ function routeModulePreloadsFromBundle(input: {
 	readonly resumeChunk: OutputChunkLike | undefined;
 	readonly resumeModulesChunk?: OutputChunkLike | undefined;
 	readonly root: string;
+	readonly readsStoredOrComputed?: (moduleId: string) => boolean;
 }): RoutePreloadMaps {
 	// The bundler packs runtime no page's payload demands into this chunk; it loads on first import().
 	// The execution log loads only on pages that activate it, so no plan names it.
@@ -1820,6 +1834,8 @@ function routeModulePreloadsFromBundle(input: {
 	const ssr: Record<string, readonly string[]> = {};
 	const styles: Record<string, readonly string[]> = {};
 	const idle: Record<string, readonly string[]> = {};
+	const firstLoadBytes: Record<string, number> = {};
+	const record = trackedFilesFromBundle(input.bundle);
 	for (const [routeFile, routeFileChunks] of routeChunks) {
 		const currentRouteFiles = new Set(routeFileChunks.map((chunk) => chunk.fileName));
 		const chunksByFileName = new Map(
@@ -1988,8 +2004,14 @@ function routeModulePreloadsFromBundle(input: {
 			(stylesheet) => stylesheetRoutes.get(stylesheet)?.has(routeFile) ?? true,
 			stylesheetOrder.get(routeFile),
 		);
+		if (input.readsStoredOrComputed && !resolvesNothing) {
+			const reached = new Set<string>();
+			for (const chunk of routeFileChunks)
+				includeChunk(reached, { chunks: everyChunk, everyChunk }, chunk.fileName, true);
+			if ([...reached].some((fileName) => everyChunk.get(fileName)?.moduleIds?.some(input.readsStoredOrComputed!)))
+				firstLoadBytes[routeFile] = routeFirstLoadBytes(input.bundle, input.base, [...ssr[routeFile]!, ...styles[routeFile]!], record, routeFile);
+		}
 	}
-	const record = trackedFilesFromBundle(input.bundle);
 	const files = routeFilePreloads(record, input.base);
 	const idleFiles = routeIdleFiles(record, input.base);
 	return {
@@ -1999,7 +2021,26 @@ function routeModulePreloadsFromBundle(input: {
 		...(Object.keys(idle).length ? { idle } : {}),
 		...(Object.keys(files).length ? { files } : {}),
 		...(Object.keys(idleFiles).length ? { idleFiles } : {}),
+		...(Object.keys(firstLoadBytes).length ? { firstLoadBytes } : {}),
 	};
+}
+
+// What a route's document loads before its first input, as it travels: its code and styles gzipped, and its head-preloaded files.
+function routeFirstLoadBytes(
+	bundle: Readonly<Record<string, unknown>>,
+	base: string,
+	hrefs: readonly string[],
+	record: ReturnType<typeof trackedFilesFromBundle>,
+	routeFile: string,
+): number {
+	let bytes = 0;
+	for (const href of new Set(hrefs)) {
+		const output = bundle[clientAssetFileName(href, base)] as { code?: string; source?: string | Uint8Array } | undefined;
+		const content = output?.code ?? output?.source;
+		if (content !== undefined) bytes += gzipSync(content).byteLength;
+	}
+	for (const file of record?.files ?? []) bytes += file.firstLoadBytes?.[routeFile] ?? 0;
+	return bytes;
 }
 
 // CSS rides chunks no static import edge reaches — dynamically demanded

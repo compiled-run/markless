@@ -51,3 +51,4 @@ export {
 	type IdleFile,
 	type TrackedFilePreload,
 } from './build/tracked-files.ts';
+export { FIRST_LOAD_BYTES_META } from './build-time-setup/stored-setup-runtime.ts';

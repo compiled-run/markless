@@ -170,14 +170,24 @@ export type StoredOrComputed = {
 	readonly computeMs: number;
 };
 
-/** How long the call takes on this link, fetching its inputs first, and how long fetching its stored result takes. */
-export function pathTimes(known: StoredOrComputed, link: Link) {
+/**
+ * How long the call takes on this link, fetching its inputs first, and how long fetching its stored result takes. The
+ * page's own first-load bytes share the link: a fetched result arrives after them, while the call can run beside them.
+ */
+export function pathTimes(known: StoredOrComputed, link: Link, pageBytes = 0) {
 	const inputsMs = known.inputBytes > 0 ? link.roundTripMs + known.inputBytes / link.bytesPerMs : 0;
 	return {
-		computeMs: known.computeMs + inputsMs,
-		fetchMs: link.roundTripMs + known.resultBytes / link.bytesPerMs,
+		computeMs: Math.max(pageBytes / link.bytesPerMs, known.computeMs + inputsMs),
+		fetchMs: link.roundTripMs + (pageBytes + known.resultBytes) / link.bytesPerMs,
 	};
 }
+
+/** The `<meta>` a page that reads a result left computable carries: the bytes its route loads before its first input. */
+export const FIRST_LOAD_BYTES_META = 'markless-first-load-bytes';
+
+// A worker, or a page reached by client-side navigation, has no such number for itself: 0 prices the link as free.
+const documentFirstLoadBytes = (): number =>
+	Number(globalThis.document?.querySelector(`meta[name="${FIRST_LOAD_BYTES_META}"]`)?.getAttribute('content')) || 0;
 
 const pageEntries = (): Timed[] => [
 	...(performance.getEntriesByType('navigation') as PerformanceResourceTiming[]),
@@ -194,11 +204,12 @@ export function storedOrComputed(
 	integrity: string,
 	known: StoredOrComputed,
 	entries: () => readonly Timed[] = pageEntries,
+	pageBytes: () => number = documentFirstLoadBytes,
 ): (compute: () => Promise<unknown>) => Promise<unknown> {
 	const decide = () => {
 		const link = measuredLink(entries());
 		if (!link) return undefined;
-		const times = pathTimes(known, link);
+		const times = pathTimes(known, link, pageBytes());
 		return times.fetchMs < times.computeMs ? fetchWithin(url, integrity, times.computeMs) : undefined;
 	};
 	let fetched = decide();
