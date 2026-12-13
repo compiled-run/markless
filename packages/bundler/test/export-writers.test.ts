@@ -42,7 +42,7 @@ function app(files: Record<string, string>) {
 const terrain = {
 	'rules.ts': `export const WATER = { creek: 22_000, bank: [3, 4], half: (area: number) => Math.min(6, area / 1e4) };\n`,
 	'land.ts': `import { WATER } from './rules.ts';
-export function creekDepth(area: number) { return (area / WATER.creek) * Math.max(WATER.bank[0], 1); }
+export function creekDepth(area: number) { return WATER.half(area) * (area / WATER.creek) * Math.max(WATER.bank[0], 1); }
 `,
 	'map.ts': `import { WATER } from './rules.ts';
 export function legend() { return \`creeks from \${WATER.creek} m²\`; }

@@ -2,6 +2,7 @@ import type {
 	CallReachGraph,
 	CallReachLoopTrips,
 	CallReachMember,
+	CallReachModuleWrite,
 	CallReachResult,
 	CallReachStep,
 	CallReachTarget,
@@ -12,6 +13,7 @@ import type {
 	ModuleCallReach,
 } from './call-reach-types.ts';
 import { closureKey } from './call-reach-ast.ts';
+import { useKeepsLiteral } from './plain-values.ts';
 
 type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
@@ -293,6 +295,23 @@ class CallReachLinker {
 		return null;
 	}
 
+	// A method called on an import that is a function its module's literal holds: it has no way back to the literal.
+	#runsHeldFunction(module: string, through: CallReachModuleWrite['through'], depth = 0): boolean {
+		if (!through || depth > LONGEST_CHAIN) return false;
+		const next = this.#importTargets.get(module)?.get(through.import);
+		const facts = next ? this.#factsByModule.get(next) : undefined;
+		if (!next || !facts) return false;
+		const plain = facts.plainExports?.[through.name];
+		if (plain) return useKeepsLiteral(plain.shape, { how: 'call', path: through.path, exact: through.exact, offset: 0 });
+		const own = facts.exports[through.name];
+		if (own && 'import' in own && own.name !== '*')
+			return this.#runsHeldFunction(next, { ...through, import: own.import, name: own.name }, depth + 1);
+		if (own) return false;
+		return facts.starExports.some((star) =>
+			this.#runsHeldFunction(next, { ...through, import: star }, depth + 1),
+		);
+	}
+
 	// Null when no module writes into the export; undefined when it may change and nothing names where.
 	#exportWriter(module: string, facts: ModuleCallReach, name: string): ExportWriter | null | undefined {
 		if (!this.#graph.exportWriter) return facts.data ? null : undefined;
@@ -351,7 +370,8 @@ class CallReachLinker {
 			for (const read of unit.hostReads)
 				hostReads.push({ ...read, atImport: unit.kind === 'module', ...site });
 			for (const write of unit.moduleWrites)
-				if (!fresh(ref.module, write.closure)) moduleWrites.push({ ...write, ...site });
+				if (!fresh(ref.module, write.closure) && !this.#runsHeldFunction(ref.module, write.through))
+					moduleWrites.push({ ...write, ...site });
 			if (unit.kind !== 'module') {
 				const changing = new Set(this.#factsByModule.get(ref.module)!.changing);
 				for (const read of unit.moduleReads) {

@@ -214,6 +214,31 @@ export function bump() { counter()(); return next() + ticks(); }
 	expect(writes(kept, 'bump').sort()).toEqual(['assign n', 'assign t']);
 });
 
+test('a call that only reads a literal, or runs a function it holds, writes nothing', () => {
+	const writes = (source: string) =>
+		reach({ '/app/words.ts': source }, '/app/words.ts', 'check').moduleWrites.map(
+			(write) => `${write.how} ${write.name}`,
+		);
+	expect(
+		writes(`
+const KINDS = ['moss', 'fern', 'reed'];
+const STANDING = /^(stand|tall)/i;
+const RULES = { min: 2, fit: (n: number) => Math.max(2, n) };
+export function check(word: string) {
+	return KINDS.includes(word) && KINDS.indexOf(word) < RULES.fit(word.length) && STANDING.test(word) && KINDS.some((k) => k === word);
+}
+`),
+	).toEqual([]);
+	expect(
+		writes(`
+const SEEN = ['moss'];
+const EVERY = /moss/g;
+const BOX = { n: 0, bump() { this.n++; return this.n; } };
+export function check(word: string) { SEEN.push(word); return EVERY.test(word) && BOX.bump() > 0; }
+`).sort(),
+	).toEqual(['method-call BOX', 'method-call EVERY', 'method-call SEEN']);
+});
+
 test('type-only imports are not evaluated, and a missing export is reported', () => {
 	const files = {
 		'/app/types.ts': `export interface Shape { n: number }\nexport const noisy = document.title;`,

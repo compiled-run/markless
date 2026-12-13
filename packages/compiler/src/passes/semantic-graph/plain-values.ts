@@ -46,8 +46,11 @@ export function plainShapeOf(
 	let value = node;
 	while (WRAPPERS.has(value.type)) value = value.expression as Ast;
 	switch (value.type) {
-		case 'Literal':
-			return value.regex ? undefined : 0;
+		case 'Literal': {
+			const regex = value.regex as { flags: string } | undefined;
+			if (!regex) return 0;
+			return regex.flags.includes('g') || regex.flags.includes('y') ? undefined : 'r';
+		}
 		case 'TemplateLiteral':
 			return (value.expressions as Ast[]).every(
 				(expression) => plainShapeOf(module, expression, holdsPrimitive) === 0,
@@ -141,7 +144,7 @@ function readsThis(fn: Ast): boolean {
 export function plainShapeAt(shape: PlainShape | null, path: readonly string[]): PlainShape | null {
 	let current: PlainShape | null = shape;
 	for (const [index, key] of path.entries()) {
-		if (current === null || current === 'f') return null;
+		if (current === null || current === 'f' || current === 'r') return null;
 		if (current === 0) return 0;
 		if (key === '*') {
 			const each = Object.values(current).map((inner) => plainShapeAt(inner, path.slice(index + 1)));
@@ -159,6 +162,11 @@ export function plainShapeAt(shape: PlainShape | null, path: readonly string[]):
 export function useKeepsLiteral(shape: PlainShape | null, use: HeldValueUse): boolean {
 	if (use.how === 'write') return false;
 	const value = plainShapeAt(shape, use.path);
-	if (use.how === 'call') return (use.exact || use.path.includes('*')) && value === 'f';
+	if (use.how === 'call') {
+		const method = use.path.at(-1);
+		const holder = plainShapeAt(shape, use.path.slice(0, -1));
+		const known = use.exact || use.path.includes('*');
+		return known && (value === 'f' || (holder === 'r' && (method === 'test' || method === 'exec')));
+	}
 	return value === 0;
 }

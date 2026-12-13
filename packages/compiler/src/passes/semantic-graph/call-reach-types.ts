@@ -53,6 +53,8 @@ export type CallReachModuleWrite = {
 	readonly offset: number;
 	/** For a value a function keeps between calls: where it is declared. */
 	readonly closure?: number;
+	/** For a method called on an import: the function at this path of the export, which may be one its literal holds. */
+	readonly through?: { readonly import: number; readonly name: string; readonly path: ReadonlyArray<string>; readonly exact: boolean };
 };
 
 /** A read of one of the module's own values (not an import) by a function or class. */
@@ -161,10 +163,11 @@ export type CallReachWork = {
 
 /**
  * A value written out as a literal: `0` a primitive, `'f'` a function that cannot reach its holder through `this` (an
- * arrow, or a function that never reads `this`), otherwise an object or array by its own keys (an array's `length`
+ * arrow, or a function that never reads `this`), `'r'` a regular expression without the `g` or `y` flag (its `test`
+ * and `exec` never write its `lastIndex`), otherwise an object or array by its own keys (an array's `length`
  * included). `null` when code at the module's top level writes into it, so what it holds once loaded is not the literal.
  */
-export type PlainShape = 0 | 'f' | { readonly [key: string]: PlainShape };
+export type PlainShape = 0 | 'f' | 'r' | { readonly [key: string]: PlainShape };
 
 /** A use of an imported value that may write into it, hand it on, or call a function stored in it. */
 export type CallReachImportUse = HeldValueUse & {

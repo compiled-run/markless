@@ -43,7 +43,51 @@ function digest(values: ArrayLike<number>) {
 	return sum;
 }
 
+// Two unrelated literals no module writes into (a terrain's bands, a menu's prices), read through a function each
+// holds, a helper's own total, a lookup and a pattern test; and a third literal another module writes into.
+function ridge(name: string) {
+	const table = new Float64Array(64);
+	let state = name.length * 131;
+	for (let index = 0; index < 2_000_000; index++) {
+		state = (Math.imul(state ^ (state >>> 11), 1103515245) + index) >>> 0;
+		if (BANDS.shape(state / 4294967296) > BANDS.low) table[state & 63] += 1;
+	}
+	return { name, total: tally(table) };
+}
+
+function tally(values: ArrayLike<number>) {
+	let total = 0;
+	Array.from(values).forEach((value) => {
+		total += value;
+	});
+	return total;
+}
+
+function receipt(id: string) {
+	const item = PRICES.find((entry) => entry.id === id);
+	let cents = 0;
+	for (let index = 0; index < 2_000_000; index++) cents = (cents + (item?.cents ?? 0) * (CODE.test(id) ? 1 : 2)) % 1_000_003;
+	return { id, cents };
+}
+
+function boosted(name: string) {
+	let level = 0;
+	for (let index = 0; index < 2_000_000; index++) level = (level + TUNING.gain * name.length) % 1_000_003;
+	return level;
+}
+
+declare const BANDS: { low: number; shape: (x: number) => number };
+declare const PRICES: readonly { id: string; cents: number }[];
+declare const CODE: RegExp;
+declare const TUNING: { gain: number };
+
 const FILES: Record<string, string> = {
+	'lib/terrain.ts': 'export const BANDS = { low: 0.2, high: 0.8, shape: (x: number) => x * x };\n',
+	'lib/ridge.ts': `import { BANDS } from "./terrain.ts";\n${tally.toString()}\nexport ${ridge.toString()}\n`,
+	'lib/menu.ts': `export const PRICES = [{ id: "tea", cents: 350 }, { id: "cake", cents: 500 }];\nconst CODE = /^[a-z]+$/;\nexport ${receipt.toString()}\n`,
+	'lib/tuning.ts': 'export const TUNING = { gain: 2 };\n',
+	'lib/tuner.ts': 'import { TUNING } from "./tuning.ts";\nexport function louder() { TUNING.gain += 1; }\n',
+	'lib/boost.ts': `import { TUNING } from "./tuning.ts";\nexport ${boosted.toString()}\n`,
 	'lib/heights.ts': `export ${heights.toString()}\n`,
 	'lib/glyphs.ts': `export ${glyphs.toString()}\n`,
 	'lib/layout.ts': 'export const MAP = "valley";\nexport const SIZE = 48;\n',
@@ -58,6 +102,10 @@ const FILES: Record<string, string> = {
 		'\tif (search === "?flat") return { name: MAP, table: new Uint32Array(SIZE) };',
 		'\treturn heights(MAP, SIZE);',
 		'}',
+		'import { ridge } from "./ridge.ts";',
+		'import { receipt } from "./menu.ts";',
+		'import { boosted } from "./boost.ts";',
+		'export function openLiterals() { return [ridge("north"), receipt("tea"), boosted("x")]; }',
 		'export function openGlyphs(search: string) {',
 		'\tconst asked = new URLSearchParams(search).get("row");',
 		'\tconst row = ROWS.includes(asked as never) ? asked : "upper";',
@@ -85,7 +133,11 @@ const FILES: Record<string, string> = {
 };
 
 type Report = {
-	readonly calls: ReadonlyArray<{ readonly call: string; readonly chosen: false | 'file' | 'inline' }>;
+	readonly calls: ReadonlyArray<{
+		readonly call: string;
+		readonly chosen: false | 'file' | 'inline';
+		readonly reasons: ReadonlyArray<{ readonly text: string }>;
+	}>;
 };
 
 async function writeApp(): Promise<string> {
@@ -127,11 +179,29 @@ describe('a call whose arguments are constants another module exports', () => {
 				'utf8',
 			),
 		) as Report;
-		expect(Object.fromEntries(report.calls.map(({ call, chosen }) => [label(call), chosen]))).toEqual({
+		expect(
+			Object.fromEntries(
+				report.calls.filter(({ call }) => !/^(ridge|receipt|boosted)\(/.test(call)).map(({ call, chosen }) => [label(call), chosen]),
+			),
+		).toEqual({
 			'heights("valley", 48)': 'inline',
 			'glyphs(["upper","lower"], "upper")': 'inline',
 			'glyphs(["upper","lower"], "lower")': 'inline',
 		});
+	});
+
+	test('a call reading a literal no module writes into is stored; one another module writes into is refused, naming it', async () => {
+		const report = JSON.parse(
+			await readFile(
+				marklessBuildManifestPath(join(root!, '.output/public'), MARKLESS_BUILD_TIME_SETUP_REPORT),
+				'utf8',
+			),
+		) as Report;
+		const byCall = Object.fromEntries(report.calls.map((call) => [label(call.call), call]));
+		expect(byCall['ridge("north")']?.chosen).toBeTruthy();
+		expect(byCall['receipt("tea")']?.chosen).toBeTruthy();
+		expect(byCall['boosted("x")']?.chosen).toBe(false);
+		expect(byCall['boosted("x")']?.reasons.map(({ text }) => text).join('\n')).toContain('(lib/tuner.ts@');
 	});
 
 	for (const [search, row] of [

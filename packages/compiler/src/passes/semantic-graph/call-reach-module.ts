@@ -33,7 +33,7 @@ import type {
 } from './call-reach-types.ts';
 import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
-import { FunctionWritesAnalysis } from './parameter-writes.ts';
+import { FunctionWritesAnalysis, type HeldValueUse } from './parameter-writes.ts';
 import { holdsOnlyNumbers, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
 
 const UNPARSED: ModuleCallReach = {
@@ -146,6 +146,9 @@ class ModuleReader {
 	readonly #plain = new Map<Binding, PlainShape | null>();
 	readonly #importUses: CallReachImportUse[] = [];
 	readonly #opaqueImports: number[] = [];
+	readonly #heldUses = new Map<Binding, readonly HeldValueUse[]>();
+	// Method calls on a literal or an import, decided once every use of the value is known.
+	readonly #methodCalls: { readonly unit: number; readonly binding: Binding; readonly offset: number; readonly call: number }[] = [];
 
 	constructor(module: AnalyzedModule) {
 		this.#module = module;
@@ -164,6 +167,7 @@ class ModuleReader {
 		const held = new FunctionWritesAnalysis(this.#module, { held: true });
 		this.#judgePlainValues(held);
 		this.#readImportUses(held);
+		this.#judgeMethodCalls();
 		const changingExports = this.#changingExports();
 		const plainExports = this.#plainExports();
 		return {
@@ -201,6 +205,7 @@ class ModuleReader {
 	#judgePlainValues(held: FunctionWritesAnalysis) {
 		for (const [binding, written] of this.#plain) {
 			const uses = held.heldUses(binding);
+			this.#heldUses.set(binding, uses);
 			const atLoad = uses.some((use) => use.how === 'write' && !this.#inFunction(use.offset));
 			const shape = atLoad && !holdsOnlyNumbers(written) ? null : written;
 			this.#plain.set(binding, shape);
@@ -223,7 +228,9 @@ class ModuleReader {
 			if (!record || record.typeOnly || record.kind === 'augmentation' || record.kind === 'dynamic') continue;
 			const index = this.#staticImport(record.specifier);
 			const namespace = record.kind === 'namespace';
-			for (const use of held.heldUses(binding)) {
+			const uses = held.heldUses(binding);
+			this.#heldUses.set(binding, uses);
+			for (const use of uses) {
 				if (!namespace) {
 					this.#importUses.push({ ...use, import: index, name: record.name ?? 'default' });
 					continue;
@@ -235,6 +242,28 @@ class ModuleReader {
 						: { ...use, path, exact: use.exact, import: index, name },
 				);
 			}
+		}
+	}
+
+	// A built-in that only reads (an array's `includes`, a string's `slice`) changes nothing; a function a literal holds
+	// runs with no way back to it; an imported one is judged where its module's literal is known.
+	#judgeMethodCalls() {
+		for (const { unit, binding, offset, call } of this.#methodCalls) {
+			const uses = (this.#heldUses.get(binding) ?? []).filter(
+				(use) => use.offset === call && use.how !== 'escape',
+			);
+			if (uses.length === 0) continue;
+			const own = this.#plain.has(binding);
+			const kept = own && uses.every((use) => useKeepsLiteral(this.#plain.get(binding)!, use));
+			if (kept) continue;
+			const called = uses.find((use) => use.how === 'call');
+			const record = binding.import;
+			const through =
+				!own && record && uses.every((use) => use.how === 'call') && called
+					? { import: this.#staticImport(record.specifier), name: record.name ?? 'default', path: called.path, exact: called.exact }
+					: undefined;
+			this.#units[unit]!.moduleWrites.push({ name: binding.name, how: 'method-call', offset, ...(through ? { through } : {}) });
+			if (own) this.#changing.add(binding.name);
 		}
 	}
 
@@ -842,8 +871,12 @@ class ModuleReader {
 		const root = this.#rootBinding(object);
 		if (root) this.#closureWrite(root, unit, 'method-call', node.start);
 		if (root && this.#isModuleValue(root)) {
+			if (this.#plain.has(root) || root.import) {
+				this.#methodCalls.push({ unit, binding: root, offset: node.start, call: parent!.start });
+				return;
+			}
 			facts.moduleWrites.push({ name: root.name, how: 'method-call', offset: node.start });
-			if (!this.#plain.has(root)) this.#changes(root);
+			this.#changes(root);
 		}
 	}
 
@@ -965,7 +998,8 @@ class ModuleReader {
 		if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const') return false;
 		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
 		if (!init) return false;
-		if (init.type === 'Literal' || isNumberExpression(this.#module, init)) return true;
+		if (init.type === 'Literal') return !init.regex;
+		if (isNumberExpression(this.#module, init)) return true;
 		if (init.type === 'TemplateLiteral') return (init.expressions as unknown[]).length === 0;
 		return init.type === 'UnaryExpression' && unwrap(init.argument as Ast).type === 'Literal';
 	}
