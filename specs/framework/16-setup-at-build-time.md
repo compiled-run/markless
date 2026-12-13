@@ -84,9 +84,22 @@ strings, booleans, `null` and finite numbers, the page's own values are matched 
 import.meta.url))` on its own, with one worker plugin list: the Node-built-in guard and this pass, which adds to the
 page build's decisions and its one report. A worker's stored result is an emitted file or inline, since a worker bundle
 has no file modules. A worker whose calls are all declined is byte-identical to a build without the pass (pinned by a
-test). Not covered yet, before "start a worker, post it a value, take its reply" can be one call: the module a worker
-loads as an edge of the module graph, what the page posts to it (so a call's arguments may come from `event.data`),
-and what the worker posts back.
+test).
+
+**Messages a worker receives.** The analysis (`workerMessageFacts`) reads, from bindings and references, which module
+each `new Worker(new URL(<literal>, import.meta.url))`, `new SharedWorker(...)` or `<specifier>?worker` import starts,
+each `postMessage` argument given to it, the functions run for its replies, and, in a module loaded as a worker, its
+message handlers and what it posts back. A worker kept in a `const` (or a name written once, with no value at its
+declaration) and used only through `postMessage`, `onmessage`, `addEventListener` and the like has known messages; one
+handed to other code, or a `SharedWorker`'s port, does not. Each field of a posted object literal takes the values the
+build can list for it (spec "Arguments from a fixed set of values"), and a parameter of a function the module keeps to
+itself takes the values its call sites pass (`parameterArguments`). In the worker's bundle, a call in a message handler
+whose arguments are fields of `event.data` (read directly or destructured) is one candidate per combination of those
+values, read in the worker; a value the build did not list runs the call as written. Vite bundles a worker when it
+first transforms a module that starts it, so if two modules start one worker and post different values, what it
+stores would depend on that order: the build fails and names both modules. The reply fact is recorded but not used
+yet; storing a whole round trip ("start, post, take the reply" as one call) is a follow-up. Parameters' call-site
+values are used for posted messages only for now, so no other call changes.
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 

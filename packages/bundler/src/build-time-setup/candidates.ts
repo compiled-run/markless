@@ -3,6 +3,9 @@ import {
 	evaluateConstantExpression,
 	evaluateModuleLocalConstants,
 	findAll,
+	messageField,
+	parameterArguments,
+	workerMessageFacts,
 	type AnalyzedModule,
 } from '@markless/compiler';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
@@ -84,16 +87,24 @@ const FRAMEWORK_SCOPE = '@markless/';
 /** Plain-data `const` exports of imported modules, by the specifier the importer wrote and the export name. */
 export type ImportedConstants = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
+/** The values each field of a posted message takes, by field; null where the build cannot list them. */
+export type MessageFields = Readonly<Record<string, readonly unknown[] | null>>;
+
+/** What a module posts to a worker it starts: the worker's module as written, and its messages' fields (null: unknown). */
+export type PostedMessages = { readonly specifier: string; readonly fields: MessageFields | null };
+
 export function setupCalls(
 	source: string,
 	filename: string,
 	imported: ImportedConstants = {},
-): { calls: SetupCall[]; refused: SetupCallRefusal[]; importedConstants: string[] } {
+	/** When the module runs as a worker: the fields of the messages the pages that start it post. */
+	messages?: MessageFields,
+): { calls: SetupCall[]; refused: SetupCallRefusal[]; importedConstants: string[]; posted: PostedMessages[] } {
 	let module: AnalyzedModule;
 	try {
 		module = analyzeModule(source, { path: filename });
 	} catch {
-		return { calls: [], refused: [], importedConstants: [] };
+		return { calls: [], refused: [], importedConstants: [], posted: [] };
 	}
 	const nodes = findAll(module.program, 'CallExpression') as unknown as Ast[];
 	const scan: ModuleScan = {
@@ -103,6 +114,8 @@ export function setupCalls(
 		calleesByText: calleesByCallText(module, source, nodes),
 		componentModule: TSRX_SOURCE_FILE.test(filename),
 		found: new Map(),
+		workers: workerMessageFacts(module),
+		...(messages ? { messages } : {}),
 	};
 	for (const node of nodes) foundAt(scan, node);
 	withoutUnsharedResults(scan);
@@ -138,7 +151,35 @@ export function setupCalls(
 		if (typeof found === 'string' && callee)
 			refused.push({ start: node.start, callee: calleeName(callee), reason: found });
 	}
-	return { calls, refused, importedConstants: [...scan.constants.requested] };
+	const posted = scan.workers.starts.map(({ specifier, posted: messages }) => ({
+		specifier,
+		fields: messages && postedFields(scan, messages as readonly Ast[]),
+	}));
+	return { calls, refused, importedConstants: [...scan.constants.requested], posted };
+}
+
+// The fields of object literals posted to one worker; a field missing from one of them, or unlisted in one, is unknown.
+function postedFields(scan: ModuleScan, messages: readonly Ast[]): MessageFields | null {
+	const each: Map<string, readonly unknown[] | null>[] = [];
+	for (const message of messages) {
+		const object = unwrappedTypes(message);
+		if (object.type !== 'ObjectExpression') return null;
+		const fields = new Map<string, readonly unknown[] | null>();
+		for (const property of object.properties as Ast[]) {
+			const key = property.key as Ast | undefined;
+			if (property.type !== 'Property' || property.computed || property.kind !== 'init' || key?.type !== 'Identifier')
+				return null;
+			fields.set(String(key.name), finiteValues(scan, property.value as Ast, new Set(), true));
+		}
+		each.push(fields);
+	}
+	const names = new Set(each.flatMap((fields) => [...fields.keys()]));
+	return Object.fromEntries(
+		[...names].map((name) => {
+			const values = each.map((fields) => fields.get(name));
+			return [name, values.every((value) => Array.isArray(value)) ? [...new Set(values.flat())] : null];
+		}),
+	);
 }
 
 type ModuleScan = {
@@ -149,6 +190,9 @@ type ModuleScan = {
 	readonly componentModule: boolean;
 	/** Each call looked at: its candidate, why it is not one, or `null` while it is being looked at or is not setup. */
 	readonly found: Map<Ast, Found | string | null>;
+	readonly workers: ReturnType<typeof workerMessageFacts>;
+	/** When the module runs as a worker, the fields of the messages it receives. */
+	readonly messages?: MessageFields;
 };
 
 type InnerResult = {
@@ -278,7 +322,7 @@ function knownArguments(
 			continue;
 		}
 		const values = finiteValues(scan, argument, new Set());
-		if (!values) return unknownArgumentReason(scan.module, argument);
+		if (!values) return unknownArgumentReason(scan, argument);
 		const binding = constBinding(scan.module, argument);
 		finite.push({ index, values, ...(binding ? { binding } : {}) });
 	}
@@ -486,7 +530,13 @@ function calleeName(callee: Callee): string {
 	return 'exportName' in callee ? callee.exportName : callee.local.name;
 }
 
-function unknownArgumentReason(module: AnalyzedModule, argument: Ast): string {
+function unknownArgumentReason(scan: ModuleScan, argument: Ast): string {
+	const { module } = scan;
+	const field = messageField(module, argument as never, scan.workers.messageHandlers);
+	if (field !== null)
+		return scan.messages
+			? `argument field \`${field}\` of the messages this worker receives is not listed at every place that posts them`
+			: `argument field \`${field}\` of the messages this worker receives comes from no page the build saw start it`;
 	if (argument.type !== 'Identifier') return 'an argument is not known at build time';
 	const binding = module.referenceOf(argument as never)?.binding;
 	const name = String(argument.name);
@@ -534,29 +584,50 @@ const TYPE_WRAPPERS = new Set([
 const BOOLEAN_OPERATORS = new Set(['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof', 'in']);
 
 // The values an argument can take, when the build can list them: a comparison or `!` (true or false), a conditional
-// over listed values, `list.includes(x) ? x : other` over a constant list, or a `const` holding one of these.
-function finiteValues(scan: ModuleScan, node: Ast, visiting: Set<Binding>): readonly unknown[] | null {
+// or `??` over listed values, `list.includes(x) ? x : other` over a constant list, a `const` holding one of these, a
+// field of the messages a worker receives, and, with `parameters`, a parameter whose call sites pass such values.
+function finiteValues(
+	scan: ModuleScan,
+	node: Ast,
+	visiting: Set<Binding>,
+	parameters = false,
+): readonly unknown[] | null {
 	const value = argumentValue(node, scan.constants);
 	if (value.ok) return isListable(value.value) ? [value.value] : null;
-	if (TYPE_WRAPPERS.has(node.type)) return finiteValues(scan, node.expression as Ast, visiting);
+	if (scan.messages) {
+		const field = messageField(scan.module, node as never, scan.workers.messageHandlers);
+		if (field !== null) return Object.hasOwn(scan.messages, field) ? scan.messages[field]! : null;
+	}
+	const either = (a: Ast, b: Ast) => {
+		const first = finiteValues(scan, a, visiting, parameters);
+		const second = first && finiteValues(scan, b, visiting, parameters);
+		return first && second ? [...new Set([...first, ...second])] : null;
+	};
+	if (TYPE_WRAPPERS.has(node.type)) return finiteValues(scan, node.expression as Ast, visiting, parameters);
 	if (node.type === 'BinaryExpression' && BOOLEAN_OPERATORS.has(String(node.operator))) return [true, false];
 	if (node.type === 'UnaryExpression' && node.operator === '!') return [true, false];
+	if (node.type === 'LogicalExpression' && node.operator === '??') return either(node.left as Ast, node.right as Ast);
 	if (node.type === 'ConditionalExpression') {
-		const consequent =
-			listedBy(scan, node.test as Ast, node.consequent as Ast) ??
-			finiteValues(scan, node.consequent as Ast, visiting);
-		const alternate = finiteValues(scan, node.alternate as Ast, visiting);
-		return consequent && alternate ? [...new Set([...consequent, ...alternate])] : null;
+		const listed = listedBy(scan, node.test as Ast, node.consequent as Ast);
+		if (!listed) return either(node.consequent as Ast, node.alternate as Ast);
+		const alternate = finiteValues(scan, node.alternate as Ast, visiting, parameters);
+		return alternate ? [...new Set([...listed, ...alternate])] : null;
 	}
 	if (node.type !== 'Identifier') return null;
 	const binding = scan.module.referenceOf(node as never)?.binding;
 	if (!binding || visiting.has(binding)) return null;
+	const passed = parameters ? parameterArguments(scan.module, binding) : null;
+	if (passed) {
+		const inner = new Set(visiting).add(binding);
+		const each = passed.map((argument) => finiteValues(scan, argument as Ast, inner, true));
+		return each.every((values) => values !== null) ? [...new Set(each.flat())] : null;
+	}
 	const [name, ...others] = binding.declarations;
 	const declarator = name && others.length === 0 ? (scan.module.parentOf(name) as Ast | null) : null;
 	if (declarator?.type !== 'VariableDeclarator' || (declarator.id as Ast) !== (name as unknown as Ast)) return null;
 	const statement = scan.module.parentOf(declarator as never) as Ast | null;
 	if (statement?.type !== 'VariableDeclaration' || statement.kind !== 'const' || !declarator.init) return null;
-	return finiteValues(scan, declarator.init as Ast, new Set(visiting).add(binding));
+	return finiteValues(scan, declarator.init as Ast, new Set(visiting).add(binding), parameters);
 }
 
 // In `list.includes(x) ? x : ...`, `x` is one of the constant list's values: the same `const` or parameter, read twice.

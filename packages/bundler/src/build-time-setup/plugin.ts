@@ -9,7 +9,13 @@ import { machinePathRoots } from '../build/machine-paths.ts';
 import { importedModuleConstants } from '../hooks/module-constants.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
-import { setupCalls, type ImportedConstants, type SetupCall } from './candidates.ts';
+import {
+	setupCalls,
+	type ImportedConstants,
+	type MessageFields,
+	type PostedMessages,
+	type SetupCall,
+} from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
 import type { StoredOrComputed } from './stored-setup-runtime.ts';
 
@@ -69,7 +75,7 @@ export function buildTimeSetup(
 	};
 } {
 	let config: ResolvedConfig;
-	const { decisions, chosenByModule, storedByKey, byValuesByKey } = shared;
+	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom } = shared;
 	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
 	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
@@ -87,21 +93,31 @@ export function buildTimeSetup(
 
 	// Each module is decided once per source, however many times and environments transform it.
 	const chosenCalls = (context: LinkResolveContext, file: string, source: string) => {
-		const memo = `${file}\n${sha256(source)}`;
+		// A worker's module is decided with the messages the pages that start it post, which a page's own copy lacks.
+		const messages = page ? undefined : receivedMessages(postedToWorker.get(file));
+		const memo = `${file}\n${sha256(source)}${messages ? `\n${JSON.stringify(messages)}` : ''}`;
 		let chosen = chosenByModule.get(memo);
-		if (!chosen) chosenByModule.set(memo, (chosen = decideModule(context, file, source)));
+		if (!chosen) chosenByModule.set(memo, (chosen = decideModule(context, file, source, messages)));
 		return chosen;
 	};
 
-	const decideModule = async (context: LinkResolveContext, file: string, source: string) => {
+	const decideModule = async (
+		context: LinkResolveContext,
+		file: string,
+		source: string,
+		messages: MessageFields | undefined,
+	) => {
 		// Each pass reads further into the arguments, so it may name another module's constants.
 		let imported: ImportedConstants = {};
-		let found = setupCalls(source, file);
+		let found = setupCalls(source, file, imported, messages);
 		while (found.importedConstants.length > 0) {
 			imported = { ...imported, ...(await importedModuleConstants(context, file, found.importedConstants)) };
-			found = setupCalls(source, file, imported);
+			found = setupCalls(source, file, imported, messages);
 		}
+		await recordPosted(context, file, found.posted);
 		const { calls } = found;
+		if (messages && calls.some((call) => call.finite))
+			workerDecidedFrom.set(file, (workerDecidedFrom.get(file) ?? new Set()).add(JSON.stringify(messages)));
 		if (calls.length === 0) return [];
 		const options = decideOptions();
 		const decided = await decideSetupCalls(context, file, calls, options);
@@ -146,6 +162,18 @@ export function buildTimeSetup(
 			single.push({ call, specifier: `${VALUES_SPECIFIER}${key}`, computable: false });
 		}
 		return single.toSorted((a, b) => a.call.start - b.call.start);
+	};
+
+	// Vite bundles a worker when it transforms the module that starts it, after this pass has read that module.
+	const recordPosted = async (context: LinkResolveContext, file: string, posted: readonly PostedMessages[]) => {
+		for (const { specifier, fields } of posted) {
+			const resolved = await context.resolve(specifier, file, { skipSelf: true });
+			const id = typeof resolved === 'string' ? resolved : resolved?.id;
+			if (!id) continue;
+			let starters = postedToWorker.get(id);
+			if (!starters) postedToWorker.set(id, (starters = new Map()));
+			starters.set(file, starters.has(file) ? mergedFields(starters.get(file)!, fields) : fields);
+		}
 	};
 
 	const buildResultsFor: BuildResultsFor = async (context, file, source) => {
@@ -226,7 +254,16 @@ export function buildTimeSetup(
 			},
 		},
 		generateBundle() {
-			if (!page || decisions.length === 0) return;
+			if (!page) return;
+			for (const [worker, decidedFrom] of workerDecidedFrom) {
+				const starters = postedToWorker.get(worker)!;
+				const received = JSON.stringify(receivedMessages(starters));
+				if ([...decidedFrom].some((messages) => messages !== received))
+					this.error(
+						`${moduleIdFor(worker, config.root)} took its calls' values from the messages posted to it, but ${[...starters.keys()].map((file) => moduleIdFor(file, config.root)).toSorted().join(', ')} start it and post different values, and the build bundles a worker once, when it first reaches one of them: what it stores would depend on that order. Post the same listed values from each, or start it from one module.`,
+					);
+			}
+			if (decisions.length === 0) return;
 			const calls = decisions.toSorted(byPlace).map(({ file: _file, start: _start, ...call }) => call);
 			const stored = calls.filter((decision) => decision.chosen);
 			if (stored.length > 0)
@@ -250,6 +287,10 @@ type BuildDecisions = {
 	readonly chosenByModule: Map<string, Promise<ChosenCall[]>>;
 	readonly storedByKey: Map<string, StoredResult>;
 	readonly byValuesByKey: Map<string, ByValues>;
+	/** The fields of the messages each module that starts a worker posts it, by the worker module's resolved id. */
+	readonly postedToWorker: Map<string, Map<string, MessageFields | null>>;
+	/** The messages each worker module that stores a result per message value was decided with. */
+	readonly workerDecidedFrom: Map<string, Set<string>>;
 };
 
 const newBuildDecisions = (): BuildDecisions => ({
@@ -257,7 +298,28 @@ const newBuildDecisions = (): BuildDecisions => ({
 	chosenByModule: new Map(),
 	storedByKey: new Map(),
 	byValuesByKey: new Map(),
+	postedToWorker: new Map(),
+	workerDecidedFrom: new Map(),
 });
+
+// The messages a worker receives from every module seen to start it, merged in one order whatever order they came in.
+function receivedMessages(starters: ReadonlyMap<string, MessageFields | null> | undefined): MessageFields | undefined {
+	if (!starters) return undefined;
+	const [first, ...rest] = [...starters.keys()].toSorted().map((file) => starters.get(file)!);
+	return rest.reduce<MessageFields | null>((all, fields) => mergedFields(all, fields), first ?? null) ?? {};
+}
+
+// Two places post to one worker: a field either leaves out, or does not list, is unknown; an unknown message knows none.
+function mergedFields(before: MessageFields | null, fields: MessageFields | null): MessageFields | null {
+	if (!before || !fields) return null;
+	const names = new Set([...Object.keys(before), ...Object.keys(fields)]);
+	return Object.fromEntries(
+		[...names].map((name) => {
+			const [a, b] = [before[name], fields[name]];
+			return [name, a && b ? [...new Set([...a, ...b])] : null];
+		}),
+	);
+}
 
 // The compiler writes a .tsrx page's reads without the call beside them, so there the call stays in the browser.
 function withoutLinkChoice(decision: SetupDecision): SetupDecision {

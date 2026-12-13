@@ -134,6 +134,13 @@ export { analyzeModuleCallReach } from './passes/semantic-graph/call-reach-modul
 export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';
 export { evaluateConstantExpression } from './passes/semantic-graph/constant-values.ts';
 export { linkCallReach } from './passes/semantic-graph/call-reach-link.ts';
+export {
+	messageField,
+	parameterArguments,
+	workerMessageFacts,
+	type WorkerMessageFacts,
+	type WorkerStart,
+} from './passes/semantic-graph/worker-messages.ts';
 export type {
 	CallReachGraph,
 	CallReachHostRead,

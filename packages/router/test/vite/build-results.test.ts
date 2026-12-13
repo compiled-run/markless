@@ -367,3 +367,179 @@ describe("a route's first-load bytes, for a stored result it may fetch or comput
 		expect(await (await fetch(server!.origin)).text()).not.toContain(FIRST_LOAD_BYTES_META);
 	});
 });
+
+// Two unrelated workers: one posts a size picked by a conditional, the other a mode the page checks against a list and
+// hands through a parameter. Each worker's handler calls a pure function with the message's field.
+const TILE_ROWS = Array.from({ length: 20_000 }, (_, index) => (index * 104_729) % 65_521);
+const tileSum = (size: number) => {
+	let total = 0;
+	for (let pass = 0; pass < PASSES; pass++)
+		for (const row of TILE_ROWS) total = (total + ((row ^ (size + pass)) % 251)) % 1_000_033;
+	return { size, total };
+};
+const MODES = ['walk', 'bike'];
+const pathCount = (mode: string) => {
+	const step = mode === 'bike' ? 3 : 1;
+	let paths = 0;
+	for (let pass = 0; pass < PASSES; pass++)
+		for (const row of ROWS) paths = (paths + ((row >> step) % 89) + pass) % 999_983;
+	return paths;
+};
+
+const WORKER_FILES: Record<string, string> = {
+	'lib/tiles.ts': [
+		`const TILE_ROWS = [${TILE_ROWS.join(', ')}];`,
+		`export function tileSum(size: number) {`,
+		'\tlet total = 0;',
+		`\tfor (let pass = 0; pass < ${PASSES}; pass++)`,
+		'\t\tfor (const row of TILE_ROWS) total = (total + ((row ^ (size + pass)) % 251)) % 1_000_033;',
+		'\treturn { size, total };',
+		'}',
+	].join('\n'),
+	'workers/tiles.ts': [
+		'import { tileSum } from "../lib/tiles.ts";',
+		'self.onmessage = (event: MessageEvent<{ size: number }>) => {',
+		'\tconst { size } = event.data;',
+		'\tself.postMessage(tileSum(size));',
+		'};',
+	].join('\n'),
+	'lib/start-tiles.ts': [
+		'export function tilesFor(large: boolean): Promise<{ total: number }> {',
+		"\tconst worker = new Worker(new URL('../workers/tiles.ts', import.meta.url), { type: 'module' });",
+		'\treturn new Promise((done) => {',
+		'\t\tworker.onmessage = (event) => (worker.terminate(), done(event.data));',
+		'\t\tworker.postMessage({ size: large ? 512 : 256 });',
+		'\t});',
+		'}',
+	].join('\n'),
+	'lib/paths.ts': [
+		`const ROWS = [${ROWS.join(', ')}];`,
+		'export function pathCount(mode: string) {',
+		"\tconst step = mode === 'bike' ? 3 : 1;",
+		'\tlet paths = 0;',
+		`\tfor (let pass = 0; pass < ${PASSES}; pass++)`,
+		'\t\tfor (const row of ROWS) paths = (paths + ((row >> step) % 89) + pass) % 999_983;',
+		'\treturn paths;',
+		'}',
+	].join('\n'),
+	'workers/paths.ts': [
+		'import { pathCount } from "../lib/paths.ts";',
+		"addEventListener('message', (event: MessageEvent<{ mode: string }>) => postMessage(pathCount(event.data.mode)));",
+	].join('\n'),
+	'lib/start-paths.ts': [
+		`const MODES = ${JSON.stringify(MODES)};`,
+		'function ask(mode: string): Promise<number> {',
+		"\tconst worker = new Worker(new URL('../workers/paths.ts', import.meta.url), { type: 'module' });",
+		'\treturn new Promise((done) => {',
+		"\t\tworker.addEventListener('message', (event) => (worker.terminate(), done(event.data)));",
+		'\t\tworker.postMessage({ mode });',
+		'\t});',
+		'}',
+		'export function pathsFor(asked: string | null) {',
+		"\treturn ask(MODES.includes(asked as string) ? (asked as string) : 'walk');",
+		'}',
+	].join('\n'),
+	'pages/index.tsrx': FILES['pages/index.tsrx']!,
+	'pages/tiles.tsrx': [
+		'import { state } from "@markless/core";',
+		'import { tilesFor } from "../lib/start-tiles.ts";',
+		'export default function Tiles() @{',
+		'\tlet shown = state(0);',
+		'\t<main><button id="open" type="button" onClick={async () => (shown = (await tilesFor(true)).total)}>Open</button><output>{shown}</output></main>',
+		'}',
+	].join('\n'),
+	'pages/paths.tsrx': [
+		'import { state } from "@markless/core";',
+		'import { pathsFor } from "../lib/start-paths.ts";',
+		'export default function Paths() @{',
+		'\tlet shown = state(0);',
+		"\t<main><button id=\"open\" type=\"button\" onClick={async () => (shown = await pathsFor(new URL(location.href).searchParams.get('mode')))}>Open</button><output>{shown}</output></main>",
+		'}',
+	].join('\n'),
+};
+
+async function writeWorkerApp(files: Record<string, string>): Promise<string> {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-build-results-workers-')));
+	for (const dir of ['pages', 'lib', 'workers', 'node_modules/@markless'])
+		await mkdir(join(root, dir), { recursive: true });
+	for (const name of ['core', 'router'])
+		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
+	for (const [file, source] of Object.entries(files)) await writeFile(join(root, file), source);
+	return root;
+}
+
+describe('calls in a Web Worker, taking the fields of the messages the page posts it', () => {
+	let root: string | undefined;
+	let server: BuiltServer | undefined;
+	let browser: Browser | undefined;
+	beforeAll(async () => {
+		root = await writeWorkerApp(WORKER_FILES);
+		await buildFixture({ root });
+		browser = await launchBrowser(chromium);
+		server = await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root });
+	});
+	afterAll(async () => {
+		await browser?.close();
+		await server?.close();
+		if (root) await rm(root, { recursive: true, force: true });
+	});
+
+	test("the build stores one result per listed value of each worker's message", async () => {
+		const report = JSON.parse(
+			await readFile(marklessBuildManifestPath(join(root!, '.output/public'), MARKLESS_BUILD_TIME_SETUP_REPORT), 'utf8'),
+		) as Report;
+		const chosen = report.calls
+			.filter(({ call }) => / in workers\//.test(call))
+			.map(({ call, chosen }) => [call.replace(/ in .*/, ''), chosen !== false]);
+		expect(chosen).toEqual(
+			expect.arrayContaining([
+				['tileSum(256)', true],
+				['tileSum(512)', true],
+				['pathCount("walk")', true],
+				['pathCount("bike")', true],
+			]),
+		);
+	});
+
+	test('each worker answers with the value computing gives, and the ordinary page loads no worker', async () => {
+		const context = await browser!.newContext();
+		try {
+			const tab = await context.newPage();
+			await tab.goto(`${server!.origin}/tiles`, { waitUntil: 'load' });
+			await tab.click('#open');
+			await expect.poll(() => tab.locator('output').textContent()).toBe(String(tileSum(512).total));
+			await tab.goto(`${server!.origin}/paths?mode=bike`, { waitUntil: 'load' });
+			await tab.click('#open');
+			await expect.poll(() => tab.locator('output').textContent()).toBe(String(pathCount('bike')));
+			const requests: string[] = [];
+			tab.on('request', (request) => requests.push(new URL(request.url()).pathname));
+			await tab.goto(server!.origin, { waitUntil: 'networkidle' });
+			await tab.click('button');
+			await expect.poll(() => tab.locator('button').textContent()).toBe('Count 1');
+			expect(requests.filter((path) => /tiles|paths/.test(path))).toEqual([]);
+		} finally {
+			await context.close();
+		}
+	});
+
+	test('a second module starting the worker with other values fails the build instead of storing by module order', async () => {
+		const other = await writeWorkerApp({
+			...WORKER_FILES,
+			'lib/again.ts': [
+				"const worker = new Worker(new URL('../workers/tiles.ts', import.meta.url), { type: 'module' });",
+				'export const again = () => worker.postMessage({ size: 1024 });',
+			].join('\n'),
+			'pages/again.tsrx': [
+				'import { again } from "../lib/again.ts";',
+				'export default function Again() @{',
+				'\t<main><button type="button" onClick={() => again()}>Again</button></main>',
+				'}',
+			].join('\n'),
+		});
+		try {
+			await expect(buildFixture({ root: other })).rejects.toThrow(/workers\/tiles\.ts took its calls' values from the messages posted to it, but lib\/again\.ts, lib\/start-tiles\.ts start it/);
+		} finally {
+			await rm(other, { recursive: true, force: true });
+		}
+	});
+});
