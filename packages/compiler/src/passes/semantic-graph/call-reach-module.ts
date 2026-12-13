@@ -33,7 +33,7 @@ import type {
 } from './call-reach-types.ts';
 import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
-import { FunctionWritesAnalysis, type HeldValueUse } from './parameter-writes.ts';
+import { HeldUsesAnalysis, type HeldValueUse } from './held-uses.ts';
 import { holdsOnlyNumbers, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
 
 const UNPARSED: ModuleCallReach = {
@@ -164,7 +164,7 @@ class ModuleReader {
 		const flags = this.#module.moduleFlags;
 		if (flags.usesExports || flags.usesModule)
 			this.#units[TOP_LEVEL]!.unfollowable.push({ reason: 'commonjs-exports', offset: 0 });
-		const held = new FunctionWritesAnalysis(this.#module, { held: true });
+		const held = new HeldUsesAnalysis(this.#module);
 		this.#judgePlainValues(held);
 		this.#readImportUses(held);
 		this.#judgeMethodCalls();
@@ -202,7 +202,7 @@ class ModuleReader {
 
 	// A literal written into while its module loads holds what that code put there, so only handing on a primitive is
 	// known to keep it; a write from a function, or handing on more than a primitive, lets it change after load.
-	#judgePlainValues(held: FunctionWritesAnalysis) {
+	#judgePlainValues(held: HeldUsesAnalysis) {
 		for (const [binding, written] of this.#plain) {
 			const uses = held.heldUses(binding);
 			this.#heldUses.set(binding, uses);
@@ -222,7 +222,7 @@ class ModuleReader {
 		return this.#units.some((unit, index) => index !== TOP_LEVEL && unit.offset <= offset && offset < unit.end);
 	}
 
-	#readImportUses(held: FunctionWritesAnalysis) {
+	#readImportUses(held: HeldUsesAnalysis) {
 		for (const binding of this.#module.bindings) {
 			const record = binding.import;
 			if (!record || record.typeOnly || record.kind === 'augmentation' || record.kind === 'dynamic') continue;

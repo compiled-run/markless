@@ -1,7 +1,7 @@
 import type { AnalyzedModule } from '../../js-ast.ts';
 import { CLASSES, FUNCTIONS, childrenOf, isGlobal, keyName, type Ast } from './call-reach-ast.ts';
 import type { PlainShape } from './call-reach-types.ts';
-import type { HeldValueUse } from './parameter-writes.ts';
+import type { HeldValueUse } from './held-uses.ts';
 import { isNumberExpression } from './number-expressions.ts';
 
 const WRAPPERS = new Set([

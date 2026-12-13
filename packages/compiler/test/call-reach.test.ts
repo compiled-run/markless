@@ -477,3 +477,26 @@ export function total() { let node: any = TREE; let sum = 0; while (node) { sum 
 	});
 	expect(facts.changing).toEqual(['TREE']);
 });
+
+test('the compiler reaches the held-use walk only through call reach, so apps that bundle the compiler do not carry it', async () => {
+	const { readFileSync } = await import('node:fs');
+	const { dirname, resolve } = await import('node:path');
+	const { fileURLToPath } = await import('node:url');
+	const source = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+	const reached = (entry: string): Set<string> => {
+		const seen = new Set<string>();
+		const pending = [resolve(source, entry)];
+		while (pending.length > 0) {
+			const file = pending.pop()!;
+			if (seen.has(file)) continue;
+			seen.add(file);
+			const facts = analyzeModuleCallReach({ filename: file, source: readFileSync(file, 'utf8') });
+			for (const { specifier } of facts.imports)
+				if (specifier.startsWith('.') && specifier.endsWith('.ts')) pending.push(resolve(dirname(file), specifier));
+		}
+		return seen;
+	};
+	const held = resolve(source, 'passes/semantic-graph/held-uses.ts');
+	expect(reached('passes/semantic-graph/parameter-writes.ts').has(held)).toBe(false);
+	expect(reached('passes/semantic-graph/call-reach-module.ts').has(held)).toBe(true);
+});

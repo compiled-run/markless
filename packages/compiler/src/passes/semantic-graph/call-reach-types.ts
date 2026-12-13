@@ -1,4 +1,4 @@
-import type { HeldValueUse } from './parameter-writes.ts';
+import type { HeldValueUse } from './held-uses.ts';
 
 /**
  * What reaching code reads of the place it runs in, beyond its arguments and ECMAScript's own built-ins:
