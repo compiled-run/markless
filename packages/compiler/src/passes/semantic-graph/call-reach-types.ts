@@ -195,6 +195,8 @@ export type ModuleCallReach = {
 	readonly importUses?: ReadonlyArray<CallReachImportUse>;
 	/** Where the module reaches modules no specifier names (`import(name)`, `import.meta.glob`, `require`). */
 	readonly opaqueImports?: ReadonlyArray<number>;
+	/** The modules the Web Workers it starts load, by specifier: each runs as its own entry. */
+	readonly workerStarts?: ReadonlyArray<string>;
 	/** Function bodies entered, loop iterations and objects made, in source order, outer sites before inner ones. */
 	readonly workSites: ReadonlyArray<CallReachWorkSite>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */

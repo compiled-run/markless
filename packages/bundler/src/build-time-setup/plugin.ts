@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RolldownMagicString } from 'rolldown';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { MARKLESS_BUILD_TIME_SETUP_REPORT } from '../build/chunking.ts';
 import { machinePathRoots } from '../build/machine-paths.ts';
-import { exportWritersOf, type ExportWriters } from '../hooks/export-writers.ts';
+import { exportWritersOf, type AppGraphContext, type ExportWriters } from '../hooks/export-writers.ts';
 import { importedModuleConstants } from '../hooks/module-constants.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
@@ -135,11 +135,9 @@ export function buildTimeSetup(
 		const options = {
 			...decideOptions(),
 			exportWriters: () =>
-				(shared.exportWriters.index ??= exportWritersOf(context, config.root, [
-					resolve(config.root, config.build.outDir),
-					config.cacheDir,
-					...(config.publicDir ? [config.publicDir] : []),
-				])),
+				(shared.exportWriters.index ??= entryIds(context, shared.exportWriters.inputs ?? []).then((entries) =>
+					exportWritersOf(context as AppGraphContext, entries, config.root),
+				)),
 		};
 		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
@@ -249,6 +247,9 @@ export function buildTimeSetup(
 		configResolved(resolved) {
 			config = resolved;
 		},
+		buildStart(options) {
+			if (page) shared.exportWriters.inputs = typeof options.input === 'string' ? [options.input] : Object.values(options.input ?? {});
+		},
 		resolveId(source) {
 			if (source === RUNTIME_SPECIFIER) return RUNTIME_FILE;
 			if (source === WORKER_LINK_SPECIFIER) return WORKER_LINK_ID;
@@ -356,7 +357,7 @@ type BuildDecisions = {
 	/** The worker modules that read a result they may fetch or compute, so their script starts are linked to the page. */
 	readonly linkedWorkers: Set<string>;
 	/** The whole app's writes into exported literals, read once the first call is planned. */
-	readonly exportWriters: { index?: Promise<ExportWriters> };
+	readonly exportWriters: { index?: Promise<ExportWriters>; inputs?: readonly string[] };
 };
 
 const newBuildDecisions = (): BuildDecisions => ({
@@ -369,6 +370,11 @@ const newBuildDecisions = (): BuildDecisions => ({
 	linkedWorkers: new Set(),
 	exportWriters: {},
 });
+
+async function entryIds(context: LinkResolveContext, inputs: readonly string[]): Promise<string[]> {
+	const entries = await Promise.all(inputs.map((input) => context.resolve(input)));
+	return entries.flatMap((entry) => (typeof entry === 'string' ? [entry] : entry && !entry.external ? [entry.id] : []));
+}
 
 // The messages a worker receives from every module seen to start it, merged in one order whatever order they came in.
 function receivedMessages(starters: ReadonlyMap<string, MessageFields | null> | undefined): MessageFields | undefined {

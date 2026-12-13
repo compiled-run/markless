@@ -35,6 +35,7 @@ import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
 import { HeldUsesAnalysis, type HeldValueUse } from './held-uses.ts';
 import { holdsOnlyNumbers, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
+import { workerMessageFacts } from './worker-messages.ts';
 
 const UNPARSED: ModuleCallReach = {
 	units: [],
@@ -170,6 +171,7 @@ class ModuleReader {
 		this.#judgeMethodCalls();
 		const changingExports = this.#changingExports();
 		const plainExports = this.#plainExports();
+		const workerStarts = [...new Set(workerMessageFacts(this.#module).starts.map((start) => start.specifier))];
 		return {
 			units: this.#units.map(finishUnit),
 			changing: [...this.#changing].sort(),
@@ -177,6 +179,7 @@ class ModuleReader {
 			...(Object.keys(plainExports).length > 0 ? { plainExports } : {}),
 			...(this.#importUses.length > 0 ? { importUses: this.#importUses } : {}),
 			...(this.#opaqueImports.length > 0 ? { opaqueImports: this.#opaqueImports } : {}),
+			...(workerStarts.length > 0 ? { workerStarts } : {}),
 			workSites: this.#workSites,
 			imports: this.#imports,
 			exports,

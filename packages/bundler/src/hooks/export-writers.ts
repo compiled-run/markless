@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'pathe';
+import { readFileSync } from 'node:fs';
 import {
 	useKeepsLiteral,
 	type CallReachImportUse,
@@ -15,24 +14,34 @@ import { isDataModule, moduleCallReachOf, resolveImport } from './call-reach.ts'
 /** Where some module may write into an app module's export of a literal; null when none does. */
 export type ExportWriters = (moduleId: string, exportName: string) => ExportWriter | null;
 
+/** The build's resolver, and its loader for modules that are not the app's own files: generated entries, dependencies. */
+export type AppGraphContext = LinkResolveContext & {
+	load?: (options: { id: string }) => Promise<{
+		readonly importedIds: readonly string[];
+		readonly dynamicallyImportedIds: readonly string[];
+	} | null>;
+};
+
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const LONGEST_CHAIN = 64;
 
 /**
- * Every use any app module makes of what it imports, judged against the literal it reaches: the app's modules are
- * every script under `root` outside `node_modules`, dot folders and `skip`, in path order, so the answer depends only
- * on the files; one that imports a Node built-in is left out, since no page runs it. A module reached by a name no
- * specifier states, or one that does not parse, may write into anything.
+ * Every use the app's modules make of what they import, judged against the literal it reaches. The app's modules are
+ * the scripts under `root` that the build's `entries` reach (imports, literal globs, worker starts, and generated or
+ * dependency modules between them), visited in path order so the answer depends only on the files; a module no entry
+ * reaches never runs in the page. A reached module that reaches modules by a name no specifier states, or one that
+ * does not parse, may write into anything.
  */
 export async function exportWritersOf(
-	context: LinkResolveContext,
+	context: AppGraphContext,
+	entries: readonly string[],
 	root: string,
-	skip: readonly string[],
 ): Promise<ExportWriters> {
-	const files = appScripts(root, new Set(skip));
+	const graph = await appGraph(context, entries, root);
+	const files = graph.files;
 	const inApp = new Set(files);
 	const written = new Map<string, ExportWriter>();
-	let anywhere: ExportWriter | null = null;
+	let anywhere: ExportWriter | null = graph.unread === null ? null : { module: graph.unread, offset: 0, how: 'opaque-import' };
 	const record = (module: string, local: string, writer: ExportWriter) => {
 		const key = `${module}\n${local}`;
 		if (!written.has(key)) written.set(key, writer);
@@ -110,20 +119,47 @@ export async function exportWritersOf(
 	};
 }
 
-function appScripts(root: string, skip: ReadonlySet<string>): string[] {
-	const found: string[] = [];
-	const walk = (dir: string) => {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-			const path = join(dir, entry.name);
-			if (entry.isDirectory()) {
-				if (!skip.has(path)) walk(path);
-			} else if (entry.isFile() && (SCRIPT_FILE.test(entry.name) || TSRX_SOURCE_FILE.test(entry.name)))
-				found.push(path);
-		}
+const isAppFile = (id: string, root: string) =>
+	id.startsWith(`${root}/`) &&
+	!id.includes('\0') &&
+	!id.includes('?') &&
+	!id.slice(root.length + 1).split('/').some((part) => part.startsWith('.') || part === 'node_modules') &&
+	(SCRIPT_FILE.test(id) || TSRX_SOURCE_FILE.test(id));
+
+// Files are read through their facts; a module with no file of its own (a generated entry) through the build's loader.
+async function appGraph(
+	context: AppGraphContext,
+	entries: readonly string[],
+	root: string,
+): Promise<{ readonly files: string[]; readonly unread: string | null }> {
+	const seen = new Set<string>();
+	const files: string[] = [];
+	let unread: string | null = null;
+	const follow = async (id: string, specifiers: readonly string[]) => {
+		const targets = await Promise.all(specifiers.map((specifier) => resolveImport(context, id, specifier)));
+		await Promise.all(targets.map((target) => (target ? visit(target) : undefined)));
 	};
-	walk(root);
-	return found.sort();
+	const visit = async (id: string): Promise<void> => {
+		if (seen.has(id) || isDataModule(id)) return;
+		seen.add(id);
+		// A variant of an app file (`page.tsrx?query`) is that file compiled another way: its own imports are the file's.
+		const file = id.split('?')[0]!;
+		if (file !== id && isAppFile(file, root)) return visit(file);
+		const facts = id.includes('\0') || file !== id ? undefined : moduleCallReachOf(id);
+		if (facts) {
+			if (isAppFile(id, root)) files.push(id);
+			const specifiers = facts.imports.map((record) => record.specifier).filter((specifier) => !isNodeBuiltinSpecifier(specifier));
+			return follow(id, [...specifiers, ...(facts.workerStarts ?? [])]);
+		}
+		const info = context.load ? await context.load({ id }) : null;
+		if (!info) {
+			unread ??= id;
+			return;
+		}
+		await Promise.all([...info.importedIds, ...info.dynamicallyImportedIds].map(visit));
+	};
+	await Promise.all(entries.map(visit));
+	return { files: files.sort(), unread };
 }
 
 const dataShapes = new Map<string, PlainShape | null>();

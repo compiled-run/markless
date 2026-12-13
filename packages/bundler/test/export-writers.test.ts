@@ -3,13 +3,17 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
 import { expect, test } from 'vitest';
 import { planCall } from '../src/build-time-setup/call-plan.ts';
-import { exportWritersOf } from '../src/hooks/export-writers.ts';
-import type { LinkResolveContext } from '../src/link-driver.ts';
+import { exportWritersOf, type AppGraphContext } from '../src/hooks/export-writers.ts';
 
 // A call reading an exported literal is decided from every use the app's modules make of it: refused, naming the place,
 // only where some module may write into it or hand it on.
 
-function app(files: Record<string, string>) {
+// Every top-level script is an entry unless the case names its entries; `generated` stands in for modules a plugin makes.
+function app(
+	files: Record<string, string>,
+	entries = Object.keys(files).filter((file) => /\.[jt]s$/.test(file) && !file.startsWith('node_modules/')),
+	generated: Record<string, readonly string[]> = {},
+) {
 	const root = mkdtempSync(join(tmpdir(), 'markless-export-writers-'));
 	for (const [file, source] of Object.entries(files)) {
 		mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -22,9 +26,15 @@ function app(files: Record<string, string>) {
 				: join(root, 'node_modules', specifier, 'index.js');
 			return existsSync(file) ? file : null;
 		},
-	} as unknown as LinkResolveContext;
+		load: async ({ id }: { id: string }) =>
+			generated[id] ? { importedIds: generated[id].map((file) => join(root, file)), dynamicallyImportedIds: [] } : null,
+	} as unknown as AppGraphContext;
 	const decide = async (specifier: string, exportName: string, args: unknown[]) => {
-		const writers = exportWritersOf(context, root, []);
+		const writers = exportWritersOf(
+			context,
+			entries.map((entry) => (entry in generated ? entry : join(root, entry))),
+			root,
+		);
 		const planned = await planCall(
 			context,
 			join(root, 'page.ts'),
@@ -99,4 +109,28 @@ test('a module that imports by a name the analysis cannot read, or a dependency,
 	expect(await dependency.decide('./convert.ts', 'feet', [3])).toEqual([
 		'reads UNITS at convert.ts@39, which can change after its module loads (node_modules/tables/index.js@0 belongs to a dependency, whose other modules are not analysed)',
 	]);
+});
+
+test('only modules the build reaches from its entries can write: a script no entry reaches cannot, a reached one can', async () => {
+	const files = {
+		...terrain,
+		'page.ts': `import { creekDepth } from './land.ts';\nimport { legend } from './map.ts';\nexport const shown = [creekDepth, legend];\n`,
+		'tools/tune.mjs': `import { WATER } from '../rules.ts';\nexport function wider() { WATER.bank.push(5); }\n`,
+		'tools/shoot.mjs': `export function open(page) { return import(page.origin + '/rules.ts'); }\n`,
+	};
+	expect(await app(files, ['page.ts']).decide('./land.ts', 'creekDepth', [40_000])).toBe('planned');
+	const worker = `import { WATER } from './rules.ts';\nWATER.bank.push(5);\n`;
+	const started = { ...files, 'page.ts': `${files['page.ts']}new Worker(new URL('./flood.ts', import.meta.url));\n`, 'flood.ts': worker };
+	expect(await app(started, ['page.ts']).decide('./land.ts', 'creekDepth', [40_000])).toEqual([
+		'reads WATER at land.ts@43, which can change after its module loads (flood.ts@36 may write into it)',
+	]);
+	const throughGenerated = { ...files, 'routes/tune.ts': `import { WATER } from '../rules.ts';\nexport function wider() { WATER.bank.push(5); }\n` };
+	expect(await app(throughGenerated, ['\0routes'], { '\0routes': ['page.ts', 'routes/tune.ts'] }).decide('./land.ts', 'creekDepth', [40_000])).toEqual([
+		'reads WATER at land.ts@43, which can change after its module loads (routes/tune.ts@63 may write into it)',
+	]);
+	const computed = { ...files, 'page.ts': `${files['page.ts']}export const later = (name: string) => import(name);\n` };
+	expect(await app(computed, ['page.ts']).decide('./land.ts', 'creekDepth', [40_000])).toEqual([
+		'reads WATER at land.ts@43, which can change after its module loads (page.ts@157 imports modules by a name the analysis cannot read)',
+	]);
+	expect(await app(files, ['\0unknown']).decide('./land.ts', 'creekDepth', [40_000])).toHaveLength(1);
 });
