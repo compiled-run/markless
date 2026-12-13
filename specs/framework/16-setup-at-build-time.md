@@ -134,7 +134,15 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
   an object's members that only feeds a comparison, arithmetic or a template keeps nothing of it, nor does calling a
   function held in a `const`, and iterating or spreading a `const` array of literals hands out only primitives, so
   none of these counts.
-  An imported value counts when the module it comes from, through any re-export, can change it;
+  An imported value counts when the module it comes from, through any re-export, can change it.
+  A module value is fixed once its modules have loaded when everything that writes it runs only while they load: its
+  module's top-level code and functions only ever called from there, a value it is stored into while loading (it is
+  then as fixed as that value), and another module's writes while that module loads, when the build loads that module
+  before the call and the two cannot load in another order (one imports the other; likewise any module computing a
+  value from it while loading). Code that runs while loading is part of the call's reach, so its reads are judged and
+  its clock or random reads are left to the runs, which load the modules afresh. To place writes, the analysis follows
+  a value through its module's own functions and what they return, spread copies (a key written after the spread is
+  the copy's own), spread arguments and lists, `Math`, `structuredClone` and `Object.fromEntries`;
 - no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
   stored result would skip the wait;
 - no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler

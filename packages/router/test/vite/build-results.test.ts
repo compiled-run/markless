@@ -947,6 +947,23 @@ function cragged(ids: readonly string[]) {
 	return count;
 }
 
+// Two unrelated tables fixed once their modules load: one another module the call loads adds rows to while it loads;
+// one built by calls while loading, holding another table by name, read through a spread copy.
+function widths(keys: readonly string[]) {
+	let total = 0;
+	for (let index = 0; index < 2_000_000; index++) for (const key of keys) total = (total + BOUNDS[key]![3]! - BOUNDS[key]![0]!) % 1_000_003;
+	return total;
+}
+
+function planned(turns: number) {
+	const first = { ...PLAN.pads[0]!, y: 1 };
+	let level = 0;
+	for (let index = 0; index < 2_000_000; index++) level = (level + PLAN.camp[0]! * turns + first.r + first.y) % 1_000_003;
+	return level;
+}
+
+declare const BOUNDS: Record<string, number[]>;
+declare const PLAN: { camp: number[]; pads: { x: number; r: number }[] };
 declare const SHADE: { range: readonly [number, number]; keep: { camp: number } };
 declare const CRAGS: Readonly<Record<string, { face: number }>>;
 declare const BANDS: { low: number; shape: (x: number) => number };
@@ -964,6 +981,15 @@ const IMPORTED_FILES: Record<string, string> = {
 	'lib/imported/shade.ts': `export const SHADE = { range: [0.2, 0.9], keep: { camp: 3 } };\nexport ${shaded.toString()}\n`,
 	'lib/imported/crags.ts': `export const CRAGS = { north: { face: 2 }, west: { face: 5 } };\nexport ${cragged.toString()}\n`,
 	'lib/imported/tools/probe.mjs': 'import { PRICES } from "../menu.ts";\nexport async function probe(page) { PRICES.push({ id: "pie", cents: 1 }); return import(page.origin + "/x.js"); }\n',
+	'lib/imported/bounds.ts': 'export const BOUNDS: Record<string, number[]> = { cliff: [-8, -2, -6, 7, 3, 0] };\n',
+	'lib/imported/more-bounds.ts': 'import { BOUNDS } from "./bounds.ts";\nconst LEDGE = { ledge: [-1, 0, -1, 2, 1, 1] };\nObject.assign(BOUNDS, LEDGE);\n',
+	'lib/imported/widths.ts': `import "./more-bounds.ts";\nimport { BOUNDS } from "./bounds.ts";\nexport ${widths.toString()}\n`,
+	'lib/imported/plan.ts': [
+		'const CAMP = [-4, 2];',
+		'const pad = (r: number) => ({ x: CAMP[0]!, r });',
+		'export const PLAN = { camp: CAMP, pads: [pad(3), pad(5)] };',
+		`export ${planned.toString()}`,
+	].join('\n'),
 	'lib/imported/heights.ts': `export ${importedHeights.toString()}\n`,
 	'lib/imported/glyphs.ts': `export ${glyphs.toString()}\n`,
 	'lib/imported/layout.ts': 'export const MAP = "valley";\nexport const SIZE = 48;\n',
@@ -985,7 +1011,9 @@ const IMPORTED_FILES: Record<string, string> = {
 		'export const tune = louder;',
 		'import { shaded } from "./shade.ts";',
 		'import { cragged } from "./crags.ts";',
-		'export function openLiterals() { return [ridge("north"), receipt("tea"), boosted("x"), shaded("dusk"), cragged(["north", "east"])]; }',
+		'import { widths } from "./widths.ts";',
+		'import { planned } from "./plan.ts";',
+		'export function openLiterals() { return [ridge("north"), receipt("tea"), boosted("x"), shaded("dusk"), cragged(["north", "east"]), widths(["cliff", "ledge"]), planned(3)]; }',
 		'export function openGlyphs(search: string) {',
 		'\tconst asked = new URLSearchParams(search).get("row");',
 		'\tconst row = ROWS.includes(asked as never) ? asked : "upper";',
@@ -1399,7 +1427,7 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 			expect(
 				Object.fromEntries(
 					callsIn(report, 'lib/imported/', 'pages/imported.tsrx')
-						.filter(({ call }) => !/^(ridge|receipt|boosted|shaded|cragged)\(/.test(call))
+						.filter(({ call }) => !/^(ridge|receipt|boosted|shaded|cragged|widths|planned)\(/.test(call))
 						.map(({ call, chosen }) => [label(call), chosen]),
 				),
 			).toEqual({
@@ -1409,12 +1437,14 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 			});
 		});
 
-		test('a call reading a literal no module writes into is stored; one another module writes into is refused, naming it', () => {
+		test('a call reading a literal no module writes into after it loads is stored; one another module writes into is refused, naming it', () => {
 			const byCall = Object.fromEntries(callsIn(report, 'lib/imported/', 'pages/imported.tsrx').map((call) => [label(call.call), call]));
 			expect(byCall['ridge("north")']?.chosen).toBeTruthy();
 			expect(byCall['receipt("tea")']?.chosen).toBeTruthy();
 			expect(byCall['shaded("dusk")']?.chosen).toBeTruthy();
 			expect(byCall['cragged(["north","east"])']?.chosen).toBeTruthy();
+			expect(byCall['widths(["cliff","ledge"])']?.chosen).toBeTruthy();
+			expect(byCall['planned(3)']?.chosen).toBeTruthy();
 			expect(byCall['boosted("x")']?.chosen).toBe(false);
 			expect(byCall['boosted("x")']?.reasons.map(({ text }) => text).join('\n')).toContain('(lib/imported/tuner.ts@');
 		});

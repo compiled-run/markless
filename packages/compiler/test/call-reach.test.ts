@@ -330,7 +330,8 @@ import table from './table.json';
 const w = WATER;
 w.creek = 1;
 export function grow() { const { bank } = slope; bank.push(2); }
-export function read() { return Math.max(WATER.creek, rules.NAMES.length); }
+export function read(pick: (...x: number[]) => number) { return pick(WATER.creek, rules.NAMES.length); }
+export function widest() { return Math.max(WATER.creek, ...rules.SIZES); }
 export function hand(f: (x: unknown) => void) { f(rules.KEPT.list); f(table.rows[0]); }
 export function call() { return WATER.half(4); }
 export function load(name: string) { return import(name); }
@@ -484,7 +485,8 @@ export function speed() { PACE.step = 3; return STRIDE + RANDOM_STEP; }
 		SEAT: [{ local: 'BED' }],
 	});
 	expect(facts('/app/grid.ts').fixedFrom).toEqual({ WIDE: [{ import: 0, name: 'BED' }] });
-	expect(facts('/app/pace.ts').changing).toEqual(['PACE', 'RANDOM_STEP', 'STRIDE']);
+	// Fixed once loaded; what it was given while loading is the runs' to check, as for any random read the call reaches.
+	expect(facts('/app/pace.ts').changing).toEqual(['PACE', 'STRIDE']);
 	const reads = (module: string, name: string, writes: string | null) =>
 		linkCallReach(
 			{
@@ -500,7 +502,146 @@ export function speed() { PACE.step = 3; return STRIDE + RANDOM_STEP; }
 	expect(reads('/app/grid.ts', 'grid', null)).toEqual([]);
 	expect(reads('/app/channel.ts', 'cells', 'BED')).toEqual(['BED_NN by /app/tune.ts@7', 'SEAT by /app/tune.ts@7']);
 	expect(reads('/app/grid.ts', 'grid', 'BED')).toEqual(['WIDE by /app/tune.ts@7', 'BED_N by /app/tune.ts@7']);
-	expect(reads('/app/pace.ts', 'speed', null)).toEqual(['PACE', 'STRIDE', 'RANDOM_STEP']);
+	expect(reads('/app/pace.ts', 'speed', null)).toEqual(['PACE', 'STRIDE']);
+	const pace = linkCallReach({ moduleReach: (id) => (id in files ? facts(id) : undefined), resolve: () => null }, '/app/pace.ts', 'speed');
+	expect(pace.hostReads.map((read) => `${read.name} ${read.atImport}`)).toEqual(['Math.random true']);
+});
+
+test('a value is fixed once its module has loaded when everything that writes it runs only while modules load', () => {
+	const files: Record<string, string> = {
+		'/app/place.ts': `export function at(x: number) { return { x, r: 2 }; }\n`,
+		'/app/layout.ts': `import { at } from './place.ts';
+const HOME = [-4, 2];
+const pad = (r: number) => ({ x: HOME[0], r });
+export const PLAN = { home: HOME, pads: [pad(3), at(4)] };
+export const BOUNDS: Record<string, number[]> = { a: [0, 1] };
+const EXTRA: Record<string, number[]> = { b: [2, 3] };
+Object.assign(BOUNDS, EXTRA);
+for (const [key, value] of Object.entries(EXTRA)) BOUNDS[\`\${key}2\`] = value;
+const LATER = { n: [1] };
+const KEPT = { n: [1] };
+export const SHELF = { kept: KEPT };
+export function grow() { LATER.n.push(2); }
+export function shelve() { SHELF.kept.n.push(1); }
+export function read() { return PLAN.home[0] + PLAN.pads[1].r + BOUNDS.b2[1] + LATER.n[0] + KEPT.n[0]; }
+`,
+	};
+	const facts = (id: string) => analyzeModuleCallReach({ filename: id, source: files[id]! });
+	expect(facts('/app/layout.ts').changing).toEqual(['KEPT', 'LATER', 'SHELF']);
+	expect(facts('/app/layout.ts').fixedFrom?.HOME).toEqual([{ held: true, local: 'PLAN', shaped: true, inside: true }]);
+	const result = linkCallReach(
+		{
+			moduleReach: (id) => (id in files ? facts(id) : undefined),
+			resolve: (specifier) => (specifier === './place.ts' ? '/app/place.ts' : null),
+			exportWriter: () => null,
+		},
+		'/app/layout.ts',
+		'read',
+	);
+	expect(result.changingReads.map((read) => read.name)).toEqual(['LATER', 'KEPT']);
+	expect(result.moduleWrites).toEqual([]);
+});
+
+test("another module's writes while it loads count only when the build loads it first, in the page's order", () => {
+	const files: Record<string, string> = {
+		'/app/table.ts': `export const T: Record<string, number[]> = { a: [1] };\nexport function get(key: string) { return T[key]![0]! + 1; }\n`,
+		'/app/one.ts': `import { T } from './table.ts';\nT.b = [2];\n`,
+		'/app/two.ts': `import { T } from './table.ts';\nimport './one.ts';\nT.c = [3];\n`,
+		'/app/four.ts': `import { T } from './table.ts';\nT.d = [4];\n`,
+		'/app/look.ts': `import './two.ts';\nimport './four.ts';\nimport { get } from './table.ts';\nexport function look(key: string) { return get(key); }\n`,
+	};
+	const facts = (id: string) => analyzeModuleCallReach({ filename: id, source: files[id]! });
+	expect(facts('/app/one.ts').importUses?.map((use) => `${use.how} ${use.atLoad}`)).toEqual(['write true']);
+	const reads = (...modules: string[]) =>
+		linkCallReach(
+			{
+				moduleReach: (id) => (id in files ? facts(id) : undefined),
+				resolve: (specifier) => `/app/${specifier.slice(2)}`,
+				exportWriter: () => ({
+					module: modules[0]!,
+					offset: 0,
+					how: 'write',
+					atLoad: modules.map((module) => ({ module, offset: 9 })),
+				}),
+			},
+			'/app/look.ts',
+			'look',
+		).changingReads.map((read) => `${read.name}${read.writer ? ` by ${read.writer.module} ${read.writer.how}` : ''}`);
+	expect(reads('/app/one.ts', '/app/two.ts')).toEqual([]);
+	expect(reads('/app/one.ts', '/app/three.ts')).toEqual(['T by /app/three.ts load-outside']);
+	expect(reads('/app/one.ts', '/app/four.ts')).toEqual(['T by /app/four.ts load-order']);
+	// What the module's own code hands on was judged from the literal, which a write while loading may have changed.
+	files['/app/table.ts'] = files['/app/table.ts']!.replace('[0]! + 1', '[0]');
+	expect(reads('/app/one.ts', '/app/two.ts')).toEqual(['T by /app/one.ts write']);
+	// A value computed from it while another module loads must come after its writers in every order.
+	files['/app/table.ts'] = files['/app/table.ts']!.replace('return T[key]![0];', 'return T[key]![0]! + 1;');
+	files['/app/first.ts'] = `import { T } from './table.ts';\nexport const FIRST = T.a![0]! + 1;\n`;
+	files['/app/look.ts'] = `import './two.ts';\nimport { FIRST } from './first.ts';\nexport function look() { return FIRST; }\n`;
+	expect(reads('/app/two.ts')).toEqual(['FIRST by /app/two.ts load-order']);
+	files['/app/first.ts'] = `import './two.ts';\n${files['/app/first.ts']}`;
+	expect(reads('/app/two.ts')).toEqual([]);
+});
+
+test("a value handed to the module's own functions is followed through them, and what they return to where they are called", () => {
+	const source = `const GORGE: Record<string, number[]> = { a: [0, 1, 2, 3] };
+const boundsOf = (node: string) => GORGE[node];
+function footprint(b: number[]) { return [b[0], b[3]]; }
+function seat(b: number[]) { const g = footprint(b); return Math.min(...g); }
+export function width(node: string) { const b = boundsOf(node); return b ? b[3] - b[0] + seat(b) : 0; }
+const OPEN: Record<string, number[]> = { a: [1] };
+const openOf = (node: string) => OPEN[node];
+export const lend = openOf;
+`;
+	expect(analyzeModuleCallReach({ filename: '/app/rocks.ts', source }).changing).toEqual(['OPEN', 'lend']);
+});
+
+test('values go where built-ins and destructuring put them: a deep copy keeps nothing, entries made into an object are held by it', () => {
+	const source = (course: string) => `const POOLS = [[1, 2], [3, 4]];
+const COURSES = { a: { node: 'n', y: [1, 2] } };
+export const COURSE_OF = Object.fromEntries(Object.entries(COURSES).map(([from, c]) => [c.node, { from, y: c.y }]));
+const LOOKS = { a: { tint: [1, 2] } };
+export const look = (id: 'a') => structuredClone(LOOKS[id]);
+const SPOT = { x: 1, z: 2 };
+const doubled = (p: { x: number; z: number }) => [p.x * 2, p.z];
+export function marks(add: (m: unknown) => void) {
+	for (const [x, z] of POOLS) add({ x, z });
+	add(doubled(SPOT));
+}
+${course}`;
+	const changing = (course: string) => analyzeModuleCallReach({ filename: '/app/marks.ts', source: source(course) }).changing;
+	expect(changing('')).toEqual([]);
+	expect(changing('export function course(add: (m: unknown) => void) { add(COURSE_OF.n); }\n')).toEqual(['COURSES', 'COURSE_OF']);
+});
+
+test('a spread copy holds the members of what it copies: setting its own keys changes nothing, handing it on hands on those members', () => {
+	const source = (use: string) => `const SWING = { x: 1, z: 2, turn: 0 };
+const ROPE = { knots: [1, 2] };
+export const SPOTS = [{ name: 'swing', ...SWING, sink: 0.1 }];
+export function place(keep: (x: unknown) => void) {
+	const seat = { ...SWING, y: 1 };
+	seat.x = 4;
+	keep(seat);
+	for (const spot of SPOTS) keep(spot);
+	${use}
+}
+`;
+	const changing = (use: string) => analyzeModuleCallReach({ filename: '/app/spots.ts', source: source(use) }).changing;
+	expect(changing('')).toEqual(['SPOTS']);
+	expect(changing('const copy = { ...ROPE }; copy.knots = [];')).toEqual(['SPOTS']);
+	expect(changing('const copy = { ...ROPE }; copy.knots.push(3);')).toEqual(['ROPE', 'SPOTS']);
+	expect(changing('keep({ ...ROPE });')).toEqual(['ROPE', 'SPOTS']);
+});
+
+test('a module imported by name later hands on only the names it takes', () => {
+	const uses = (body: string) =>
+		(
+			analyzeModuleCallReach({
+				filename: '/app/later.ts',
+				source: `export async function later(keep: (x: unknown) => void) { const { WATER } = await import('./rules.ts'); ${body} }\n`,
+			}).importUses ?? []
+		).map((use) => `${use.how} ${use.name}`);
+	expect(uses('return WATER.creek + 1;')).toEqual([]);
+	expect(uses('keep(WATER);')).toEqual(['escape WATER']);
 });
 
 test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {

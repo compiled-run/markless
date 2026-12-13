@@ -111,6 +111,16 @@ test('a module that imports by a name the analysis cannot read, or a dependency,
 	]);
 });
 
+test('a write while a module loads counts only when the call does not load that module first', async () => {
+	const tide = `import { WATER } from './rules.ts';\nWATER.tide = [1, 2];\n`;
+	const loaded = { ...terrain, 'tide.ts': tide, 'land.ts': `import './tide.ts';\n${terrain['land.ts']}` };
+	expect(await app(loaded).decide('./land.ts', 'creekDepth', [40_000])).toBe('planned');
+	const elsewhere = { ...terrain, 'tide.ts': tide, 'page.ts': `import './tide.ts';\nimport { creekDepth } from './land.ts';\nexport const shown = creekDepth;\n` };
+	expect(await app(elsewhere, ['page.ts']).decide('./land.ts', 'creekDepth', [40_000])).toEqual([
+		'reads WATER at land.ts@43, which can change after its module loads (tide.ts@36 writes into it while it loads, and the build does not load that module before the call)',
+	]);
+});
+
 test('only modules the build reaches from its entries can write: a script no entry reaches cannot, a reached one can', async () => {
 	const files = {
 		...terrain,
@@ -122,7 +132,7 @@ test('only modules the build reaches from its entries can write: a script no ent
 	const worker = `import { WATER } from './rules.ts';\nWATER.bank.push(5);\n`;
 	const started = { ...files, 'page.ts': `${files['page.ts']}new Worker(new URL('./flood.ts', import.meta.url));\n`, 'flood.ts': worker };
 	expect(await app(started, ['page.ts']).decide('./land.ts', 'creekDepth', [40_000])).toEqual([
-		'reads WATER at land.ts@43, which can change after its module loads (flood.ts@36 may write into it)',
+		'reads WATER at land.ts@43, which can change after its module loads (flood.ts@36 writes into it while it loads, and the build does not load that module before the call)',
 	]);
 	const throughGenerated = { ...files, 'routes/tune.ts': `import { WATER } from '../rules.ts';\nexport function wider() { WATER.bank.push(5); }\n` };
 	expect(await app(throughGenerated, ['\0routes'], { '\0routes': ['page.ts', 'routes/tune.ts'] }).decide('./land.ts', 'creekDepth', [40_000])).toEqual([

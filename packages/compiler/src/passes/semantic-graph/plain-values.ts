@@ -1,7 +1,10 @@
 import type { AnalyzedModule } from '../../js-ast.ts';
-import { CLASSES, FUNCTIONS, childrenOf, isGlobal, keyName, type Ast } from './call-reach-ast.ts';
+import { CLASSES, FUNCTIONS, childrenOf, isGlobal, keyName, unwrap, type Ast } from './call-reach-ast.ts';
 import type { PlainShape } from './call-reach-types.ts';
 import type { HeldValueUse } from './held-uses.ts';
+
+/** Ends a path: the value is at or below what comes before it, and keys read further down are not followed. */
+export const PATH_END = '...';
 
 const WRAPPERS = new Set([
 	'ParenthesizedExpression',
@@ -41,7 +44,21 @@ export function plainShapeOf(
 	module: AnalyzedModule,
 	node: Ast,
 	fixedPrimitive: (expression: Ast) => boolean,
+	spread?: (argument: Ast) => PlainShape | undefined,
+	partial = false,
 ): PlainShape | undefined {
+	const shape = literalShape(module, node, fixedPrimitive, spread, partial);
+	return shape === undefined && partial ? '?' : shape;
+}
+
+function literalShape(
+	module: AnalyzedModule,
+	node: Ast,
+	fixedPrimitive: (expression: Ast) => boolean,
+	spread: ((argument: Ast) => PlainShape | undefined) | undefined,
+	partial: boolean,
+): PlainShape | undefined {
+	const inner = (child: Ast) => plainShapeOf(module, child, fixedPrimitive, spread, partial);
 	let value = node;
 	while (WRAPPERS.has(value.type)) value = value.expression as Ast;
 	switch (value.type) {
@@ -55,7 +72,7 @@ export function plainShapeOf(
 				? 0
 				: fixedPrimitive(value)
 					? 0
-					: undefined;
+					: spread?.(value);
 		case 'ArrowFunctionExpression':
 			return 'f';
 		case 'FunctionExpression':
@@ -65,9 +82,9 @@ export function plainShapeOf(
 			const elements = value.elements as (Ast | null)[];
 			for (const [index, element] of elements.entries()) {
 				if (!element || element.type === 'SpreadElement') return undefined;
-				const inner = plainShapeOf(module, element, fixedPrimitive);
-				if (inner === undefined) return undefined;
-				shape[index] = inner;
+				const each = inner(element);
+				if (each === undefined) return undefined;
+				shape[index] = each;
 			}
 			shape.length = 0;
 			return shape;
@@ -75,6 +92,12 @@ export function plainShapeOf(
 		case 'ObjectExpression': {
 			const shape: Record<string, PlainShape> = Object.create(null);
 			for (const property of value.properties as Ast[]) {
+				if (property.type === 'SpreadElement' && spread) {
+					const copied = spread(unwrap(property.argument as Ast));
+					if (copied === undefined || typeof copied !== 'object') return undefined;
+					Object.assign(shape, copied);
+					continue;
+				}
 				if (property.type !== 'Property' || property.kind !== 'init') return undefined;
 				const key = property.computed
 					? (property.key as Ast).type === 'Literal'
@@ -82,9 +105,9 @@ export function plainShapeOf(
 						: null
 					: keyName(property.key as Ast);
 				if (key === null || key === '__proto__') return undefined;
-				const inner = plainShapeOf(module, property.value as Ast, fixedPrimitive);
-				if (inner === undefined) return undefined;
-				shape[key] = inner;
+				const each = inner(property.value as Ast);
+				if (each === undefined) return undefined;
+				shape[key] = each;
 			}
 			return shape;
 		}
@@ -109,8 +132,9 @@ export function plainShapeOf(
 				isGlobal(module, callee.object as Ast, 'Object') &&
 				args.length === 1
 			)
-				return plainShapeOf(module, args[0]!, fixedPrimitive);
-			return fixedPrimitive(value) ? 0 : undefined;
+				return inner(args[0]!);
+			// A call's result has a known shape only in a value built while loading, whose reads include the function's.
+			return fixedPrimitive(value) ? 0 : partial ? spread?.(value) : undefined;
 		}
 		default:
 			return fixedPrimitive(value) ? 0 : undefined;
@@ -128,19 +152,36 @@ function readsThis(fn: Ast): boolean {
 	return visit(fn);
 }
 
+/** The shape once something is written at or below a key path: what was there is no longer known. */
+export function forgetAt(shape: PlainShape | null, path: readonly string[]): PlainShape | null {
+	if (shape === null || shape === 0) return shape;
+	const known = path.findIndex((key) => key.startsWith('*'));
+	const at = known === -1 ? path : path.slice(0, known);
+	if (at.length === 0 || typeof shape !== 'object') return '?';
+	const [key, ...rest] = at;
+	const copy: Record<string, PlainShape> = Object.assign(Object.create(null), shape);
+	copy[key!] = Object.hasOwn(shape, key!) ? (forgetAt(shape[key!]!, rest) ?? '?') : '?';
+	return copy;
+}
+
 /** The shape at a key path (`*` any one key); null when the path leaves what the literal shows. */
-export function plainShapeAt(shape: PlainShape | null, path: readonly string[]): PlainShape | null {
+export function plainShapeAt(shape: PlainShape | null, keys: readonly string[]): PlainShape | null {
+	const end = keys.indexOf(PATH_END);
+	const path = end === -1 ? keys : keys.slice(0, end);
 	let current: PlainShape | null = shape;
 	for (const [index, key] of path.entries()) {
-		if (current === null || current === 'f' || current === 'r') return null;
+		if (current === null || current === 'f' || current === 'r' || current === '?') return null;
 		if (current === 0) return 0;
-		if (key === '*') {
-			const each = Object.values(current).map((inner) => plainShapeAt(inner, path.slice(index + 1)));
+		if (key.startsWith('*')) {
+			const replaced = key.split('!').slice(1);
+			const each = Object.entries(current)
+				.filter(([own]) => !replaced.includes(own))
+				.map(([, inner]) => plainShapeAt(inner, path.slice(index + 1)));
 			return each.every((inner) => inner === 0) ? 0 : each.every((inner) => inner === 'f') ? 'f' : null;
 		}
 		current = Object.hasOwn(current, key) ? current[key]! : Object.hasOwn(current, '*') ? current['*']! : null;
 	}
-	return current;
+	return current === '?' ? null : current;
 }
 
 /**
@@ -162,6 +203,16 @@ export function useKeepsLiteral(shape: PlainShape | null, use: HeldValueUse): bo
 }
 
 /** What an imported function does with the value at an argument position, as uses relative to that value, and its module. */
+/** What a function does with the value at `into.arg`, or with each element handed to the parameters from there. */
+export function handedUses(
+	params: ReadonlyArray<ReadonlyArray<HeldValueUse> | null>,
+	into: { readonly arg: number; readonly spread?: true },
+): ReadonlyArray<HeldValueUse> | null {
+	if (!into.spread) return into.arg < params.length ? params[into.arg]! : params.at(-1) === null ? null : [];
+	const from = params.slice(into.arg);
+	return from.includes(null) ? null : from.flatMap((uses) => uses ?? []);
+}
+
 export type ParameterUsesOf = (
 	module: string,
 	into: NonNullable<HeldValueUse['into']>,
@@ -178,15 +229,22 @@ export function useKeepsLiteralThrough(
 	if (!use.into || useKeepsLiteral(shape, use)) return useKeepsLiteral(shape, use);
 	const callee = depth > 16 ? null : parameterUsesOf(module, use.into);
 	if (!callee) return false;
+	// A function called while the module loads writes what it writes then.
 	return callee.uses.every(
 		(inner) =>
-			(use.exact || inner.how !== 'call') &&
-			useKeepsLiteralThrough(
-				shape,
-				{ ...inner, path: use.exact ? [...use.path, ...inner.path] : use.path, exact: use.exact && inner.exact },
-				callee.module,
-				parameterUsesOf,
-				depth + 1,
-			),
+			(use.atLoad && inner.how === 'write') ||
+			((use.exact || inner.how !== 'call') &&
+				useKeepsLiteralThrough(
+					shape,
+					{
+						...inner,
+						path: use.exact ? [...use.path, ...inner.path] : use.path,
+						exact: use.exact && inner.exact,
+						...(use.atLoad ? { atLoad: true as const } : {}),
+					},
+					callee.module,
+					parameterUsesOf,
+					depth + 1,
+				)),
 	);
 }

@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
 import {
+	forgetAt,
+	handedUses,
+	PATH_END,
+	useKeepsLiteral,
 	useKeepsLiteralThrough,
 	type CallReachImportUse,
 	type ParameterUsesOf,
@@ -43,11 +47,22 @@ export async function exportWritersOf(
 	const graph = await appGraph(context, entries, root);
 	const files = graph.files;
 	const inApp = new Set(files);
-	const written = new Map<string, ExportWriter>();
+	type Written = {
+		after?: ExportWriter;
+		atLoad: { module: string; offset: number; key?: true }[];
+		paths: (readonly string[])[];
+		heldBy: { module: string; local: string }[];
+	};
+	const written = new Map<string, Written>();
 	let anywhere: ExportWriter | null = graph.unread === null ? null : { module: graph.unread, offset: 0, how: 'opaque-import' };
-	const record = (module: string, local: string, writer: ExportWriter) => {
+	const entry = (module: string, local: string) => {
 		const key = `${module}\n${local}`;
-		if (!written.has(key)) written.set(key, writer);
+		let found = written.get(key);
+		if (!found) written.set(key, (found = { atLoad: [], paths: [], heldBy: [] }));
+		return found;
+	};
+	const record = (module: string, local: string, writer: ExportWriter) => {
+		entry(module, local).after ??= writer;
 	};
 
 	const origins = async (
@@ -89,57 +104,108 @@ export async function exportWritersOf(
 	// What an imported function does with a value it is handed, resolved before the uses are judged.
 	const handedTo = new Map<string, ReturnType<ParameterUsesOf>>();
 	const handedKey = (module: string, into: Into) =>
-		`${module}\n${into.specifier}\n${into.name}\n${into.arg}`;
+		`${module}\n${into.specifier}\n${into.name}\n${into.arg}${into.spread ? '...' : ''}`;
 	const resolveHanded = async (module: string, into: Into, depth: number) => {
 		const key = handedKey(module, into);
 		if (handedTo.has(key) || depth > LONGEST_CHAIN) return;
 		handedTo.set(key, null);
 		if (isNodeBuiltinSpecifier(into.specifier)) return;
-		let next = await resolveImport(context, module, into.specifier);
-		let name = into.name;
-		for (let hops = 0; next && hops <= LONGEST_CHAIN; hops++) {
-			const facts = moduleCallReachOf(next);
-			const params = facts?.parameterUses?.[name];
-			if (params) {
-				const uses = into.arg < params.length ? params[into.arg] : params.at(-1) === null ? null : [];
-				if (!uses) return;
-				handedTo.set(key, { module: next, uses });
-				for (const use of uses) if (use.into) await resolveHanded(next, use.into, depth + 1);
-				return;
-			}
-			const own = facts?.exports[name];
-			if (!facts || !own || !('import' in own) || own.name === '*') return;
-			next = await resolveImport(context, next, facts.imports[own.import]!.specifier);
-			name = own.name;
+		const next = await resolveImport(context, module, into.specifier);
+		const found = next ? await exportedParameters(next, into.name, 0) : null;
+		const uses = found ? handedUses(found.params, into) : null;
+		if (!found || !uses) return;
+		handedTo.set(key, { module: found.module, uses });
+		for (const use of uses) if (use.into) await resolveHanded(found.module, use.into, depth + 1);
+	};
+
+	// The function an export names, through re-exports and `export *`, with what it does with each value it is handed.
+	const exportedParameters = async (
+		module: string,
+		name: string,
+		depth: number,
+	): Promise<{ module: string; params: NonNullable<ModuleCallReach['parameterUses']>[string] } | null> => {
+		const facts = moduleCallReachOf(module);
+		if (!facts || depth > LONGEST_CHAIN) return null;
+		const params = facts.parameterUses?.[name];
+		if (params) return { module, params };
+		const own = facts.exports[name];
+		if (own) {
+			if (!('import' in own) || own.name === '*') return null;
+			const next = await resolveImport(context, module, facts.imports[own.import]!.specifier);
+			return next ? exportedParameters(next, own.name, depth + 1) : null;
+		}
+		for (const star of facts.starExports) {
+			const next = await resolveImport(context, module, facts.imports[star]!.specifier);
+			const found = next ? await exportedParameters(next, name, depth + 1) : null;
+			if (found) return found;
+		}
+		return null;
+	};
+
+	const originsOf = async (importer: string, specifier: string, name: string) => {
+		// A Node built-in is no module of the app, and resolving one from a Node-only script would look like page code.
+		if (isNodeBuiltinSpecifier(specifier)) return [];
+		const target = await resolveImport(context, importer, specifier);
+		if (!target || (!inApp.has(target) && !isDataModule(target))) return [];
+		return origins(target, name, 0);
+	};
+
+	// Writes made while modules load, first: what any module then does with the value is judged without its literal.
+	const judgeAtLoad = async (importer: string, facts: ModuleCallReach, use: CallReachImportUse) => {
+		const found = await originsOf(importer, facts.imports[use.import]!.specifier, use.name);
+		for (const origin of found) {
+			const path = origin.facts.data && origin.name !== 'default' && use.name !== '*' ? [origin.name, ...use.path] : use.path;
+			const literal = origin.facts.data ? dataShape(origin.module) : origin.facts.plainExports![origin.name]!.shape;
+			// A write at or below a primitive the literal holds changes nothing of it.
+			if (use.name !== '*' && useKeepsLiteral(literal, { ...use, path })) continue;
+			const written = entry(origin.module, origin.local);
+			const ownKey = use.key && path.length === 1 && !path.includes(PATH_END);
+			written.atLoad.push({ module: importer, offset: use.offset, ...(ownKey ? { key: true as const } : {}) });
+			written.paths.push(path);
 		}
 	};
 
 	const judge = async (importer: string, facts: ModuleCallReach, use: CallReachImportUse) => {
-		const specifier = facts.imports[use.import]!.specifier;
-		// A Node built-in is no module of the app, and resolving one from a Node-only script would look like page code.
-		if (isNodeBuiltinSpecifier(specifier)) return;
-		const target = await resolveImport(context, importer, specifier);
-		if (!target || (!inApp.has(target) && !isDataModule(target))) return;
-		for (const origin of await origins(target, use.name, 0)) {
-			const shape = origin.facts.data ? dataShape(origin.module) : origin.facts.plainExports![origin.name]!.shape;
+		for (const origin of await originsOf(importer, facts.imports[use.import]!.specifier, use.name)) {
+			const literal = origin.facts.data ? dataShape(origin.module) : origin.facts.plainExports![origin.name]!.shape;
+			const shape = (written.get(`${origin.module}\n${origin.local}`)?.paths ?? []).reduce<PlainShape | null>(forgetAt, literal);
 			const path = origin.facts.data && origin.name !== 'default' && use.name !== '*' ? [origin.name, ...use.path] : use.path;
 			const whole = use.name === '*' && !origin.facts.data;
 			if (use.into) await resolveHanded(importer, use.into, 0);
 			const handed = (module: string, into: Into) => handedTo.get(handedKey(module, into)) ?? null;
-			if (!whole && useKeepsLiteralThrough(shape, { ...use, path }, importer, handed)) continue;
+			if (!whole && useKeepsLiteralThrough(shape, { ...use, path }, importer, handed)) {
+				// Kept only because the function it is handed writes it while loading: a write while loading.
+				const { atLoad, ...later } = use;
+				if (atLoad && use.into && !useKeepsLiteralThrough(shape, { ...later, path }, importer, handed))
+					entry(origin.module, origin.local).atLoad.push({ module: importer, offset: use.offset });
+				continue;
+			}
+			if (use.atLoad && use.holder && !whole) {
+				const holders =
+					'local' in use.holder
+						? [{ module: importer, local: use.holder.local }]
+						: (await originsOf(importer, use.holder.specifier, use.holder.name)).map((held) => ({ module: held.module, local: held.local }));
+				if (holders.length > 0) {
+					entry(origin.module, origin.local).heldBy.push(...holders);
+					continue;
+				}
+			}
 			record(origin.module, origin.local, { module: importer, offset: use.offset, how: use.how });
 		}
 	};
 
-	for (const file of files) {
+	// A module importing a Node built-in never runs in a page: the build refuses it there.
+	const pageFiles = files.flatMap((file) => {
 		const facts = moduleCallReachOf(file);
-		// A module importing a Node built-in never runs in a page: the build refuses it there.
-		if (!facts || facts.imports.some((record) => isNodeBuiltinSpecifier(record.specifier)))
-			continue;
+		return facts && !facts.imports.some((record) => isNodeBuiltinSpecifier(record.specifier)) ? [{ file, facts }] : [];
+	});
+	for (const { file, facts } of pageFiles)
+		for (const use of facts.importUses ?? []) if (use.atLoad && use.how === 'write') await judgeAtLoad(file, facts, use);
+	for (const { file, facts } of pageFiles) {
 		if (facts.unparsed) anywhere ??= { module: file, offset: 0, how: 'opaque-import' };
 		const opaque = facts.opaqueImports?.[0];
 		if (opaque !== undefined) anywhere ??= { module: file, offset: opaque, how: 'opaque-import' };
-		for (const use of facts.importUses ?? []) await judge(file, facts, use);
+		for (const use of facts.importUses ?? []) if (!use.atLoad || use.how !== 'write') await judge(file, facts, use);
 	}
 
 	return (moduleId, exportName) => {
@@ -148,7 +214,12 @@ export async function exportWritersOf(
 		if (anywhere) return anywhere;
 		const facts = moduleCallReachOf(moduleId);
 		const local = facts?.data ? 'default' : facts?.plainExports?.[exportName]?.local;
-		return local === undefined ? null : (written.get(`${moduleId}\n${local}`) ?? null);
+		const found = local === undefined ? undefined : written.get(`${moduleId}\n${local}`);
+		if (!found) return null;
+		if (found.after) return found.after;
+		if (found.atLoad.length === 0 && found.heldBy.length === 0) return null;
+		const first = found.atLoad[0] ?? { module: found.heldBy[0]!.module, offset: 0 };
+		return { ...first, how: 'write', atLoad: found.atLoad, heldBy: found.heldBy };
 	};
 }
 

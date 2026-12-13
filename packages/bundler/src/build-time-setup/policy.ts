@@ -11,6 +11,8 @@ const WRITER_HOW: Record<NonNullable<CallReachResult['changingReads'][number]['w
 	call: 'calls a method of it',
 	'opaque-import': 'imports modules by a name the analysis cannot read',
 	dependency: 'belongs to a dependency, whose other modules are not analysed',
+	'load-outside': 'writes into it while it loads, and the build does not load that module before the call',
+	'load-order': 'writes into it while it loads, as another module that does not import it, or that it does not import, does: the two can load in either order',
 };
 
 type Display = (path: string) => string;

@@ -13,7 +13,7 @@ import type {
 	ModuleCallReach,
 } from './call-reach-types.ts';
 import { closureKey } from './call-reach-ast.ts';
-import { useKeepsLiteral, useKeepsLiteralThrough, type ParameterUsesOf } from './plain-values.ts';
+import { handedUses, useKeepsLiteral, useKeepsLiteralThrough, type ParameterUsesOf } from './plain-values.ts';
 
 type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
@@ -57,7 +57,11 @@ class CallReachLinker {
 	readonly #importTargets = new Map<string, Map<number, string | null>>();
 	readonly #unfollowable: Unfollowable[] = [];
 	#start: UnitRef | null = null;
+	#startModule: string | null = null;
 	#args: readonly unknown[] | undefined;
+	// Values being judged, so a value held by one that holds it back is judged once.
+	readonly #judging = new Set<string>();
+	readonly #reachable = new Map<string, Set<string>>();
 
 	constructor(graph: CallReachGraph, args: readonly unknown[] | undefined) {
 		this.#graph = graph;
@@ -65,6 +69,7 @@ class CallReachLinker {
 	}
 
 	link(moduleId: string, exportName: string): CallReachResult {
+		this.#startModule = moduleId;
 		this.#evaluate(moduleId, null);
 		const start = this.#exportUnit(moduleId, exportName, new Map(), null);
 		if (!start)
@@ -267,30 +272,50 @@ class CallReachLinker {
 
 	// An imported value that can change after it loads: its own module changes it, or, for a literal, some module of
 	// the app may write into it (without the app's uses, any module may).
+	// `reader`: a module whose loading computes a value from this one, so a write while loading must come in one order.
 	#changingImport(
 		module: string,
 		target: CallReachTarget,
 		depth = 0,
+		reader?: string,
 	): { readonly name: string; readonly writer?: ExportWriter } | null {
 		if (!('import' in target) || target.name === '*' || depth > LONGEST_CHAIN) return null;
-		const next = this.#importTargets.get(module)?.get(target.import);
-		const facts = next ? this.#factsByModule.get(next) : undefined;
-		if (!next || !facts) return null;
+		const evaluated = this.#factsByModule.has(module);
+		const next = evaluated ? this.#importTargets.get(module)?.get(target.import) : this.#resolved(module, target.import);
+		const facts = next ? this.#facts(next) : undefined;
+		if (!next || !facts) return evaluated ? null : { name: target.name };
+		const key = `${next}\n${target.name}`;
+		if (this.#judging.has(key)) return null;
+		this.#judging.add(key);
+		try {
+			return this.#changingExport(next, facts, target, depth, reader);
+		} finally {
+			this.#judging.delete(key);
+		}
+	}
+
+	#changingExport(
+		next: string,
+		facts: ModuleCallReach,
+		target: { readonly import: number; readonly name: string },
+		depth: number,
+		reader: string | undefined,
+	): { readonly name: string; readonly writer?: ExportWriter } | null {
 		if (facts.changingExports.includes(target.name)) return { name: target.name };
 		// A data module hands each importer the same object under every name it exports.
 		const plainName = facts.data ? 'default' : target.name;
 		if (facts.plainExports && Object.hasOwn(facts.plainExports, plainName)) {
-			const exported = this.#exportWriter(next, facts, plainName);
+			const exported = this.#exportWriter(next, facts, plainName, reader);
 			const writer = exported === null ? this.#fixedFromWriter(next, facts.plainExports[plainName]!.local, depth) : exported;
 			return writer === null ? null : { name: target.name, ...(writer ? { writer } : {}) };
 		}
 		const own = facts.exports[target.name];
 		if (own) {
-			const changing = this.#changingImport(next, own, depth + 1);
+			const changing = this.#changingImport(next, own, depth + 1, reader);
 			return changing && { ...changing, name: target.name };
 		}
 		for (const star of facts.starExports) {
-			const changing = this.#changingImport(next, { import: star, name: target.name }, depth + 1);
+			const changing = this.#changingImport(next, { import: star, name: target.name }, depth + 1, reader);
 			if (changing) return { ...changing, name: target.name };
 		}
 		return null;
@@ -316,58 +341,178 @@ class CallReachLinker {
 	readonly #parameterUsesOf: ParameterUsesOf = (module, into) => {
 		const facts = this.#factsByModule.get(module);
 		const index = facts?.imports.findIndex((record) => record.specifier === into.specifier && !record.dynamic) ?? -1;
-		let next = this.#importTargets.get(module)?.get(index);
-		let name = into.name;
-		for (let depth = 0; next && depth <= LONGEST_CHAIN; depth++) {
-			const target = this.#factsByModule.get(next);
-			const params = target?.parameterUses?.[name];
-			if (params) {
-				const uses = into.arg < params.length ? params[into.arg] : params.at(-1) === null ? null : [];
-				return uses ? { module: next, uses } : null;
-			}
-			const own = target?.exports[name];
-			if (!own || !('import' in own) || own.name === '*') return null;
-			next = this.#importTargets.get(next)?.get(own.import);
-			name = own.name;
-		}
-		return null;
+		const next = this.#importTargets.get(module)?.get(index);
+		const found = next ? this.#exportedParameters(next, into.name, 0) : null;
+		const uses = found ? handedUses(found.params, into) : null;
+		return found && uses ? { module: found.module, uses } : null;
 	};
 
-	// Null when no module writes into the export; undefined when it may change and nothing names where.
-	#exportWriter(module: string, facts: ModuleCallReach, name: string): ExportWriter | null | undefined {
+	// The function an export names, through re-exports and `export *`, with what it does with each value it is handed.
+	#exportedParameters(
+		module: string,
+		name: string,
+		depth: number,
+	): { module: string; params: NonNullable<ModuleCallReach['parameterUses']>[string] } | null {
+		const facts = this.#facts(module);
+		if (!facts || depth > LONGEST_CHAIN) return null;
+		const params = facts.parameterUses?.[name];
+		if (params) return { module, params };
+		const target = (index: number) =>
+			this.#factsByModule.has(module) ? this.#importTargets.get(module)?.get(index) : this.#resolved(module, index);
+		const own = facts.exports[name];
+		if (own) {
+			if (!('import' in own) || own.name === '*') return null;
+			const next = target(own.import);
+			return next ? this.#exportedParameters(next, own.name, depth + 1) : null;
+		}
+		for (const star of facts.starExports) {
+			const next = target(star);
+			const found = next ? this.#exportedParameters(next, name, depth + 1) : null;
+			if (found) return found;
+		}
+		return null;
+	}
+
+	// Null when no module writes into the export after it loads; undefined when it may change and nothing names where.
+	#exportWriter(module: string, facts: ModuleCallReach, name: string, reader?: string): ExportWriter | null | undefined {
 		if (!this.#graph.exportWriter) return facts.data ? null : undefined;
-		return this.#graph.exportWriter(module, name);
+		const writer = this.#graph.exportWriter(module, name);
+		if (!writer || (!writer.atLoad && !writer.heldBy)) return writer;
+		if (writer.atLoad && writer.atLoad.length > 0) {
+			// What the module's own code does with it was judged from the literal, which these writes may have changed.
+			if (facts.plainExports?.[name]?.shaped) return { ...writer.atLoad[0]!, how: 'write' };
+			const loaded = this.#staticGraph();
+			const outside = writer.atLoad.find((site) => !loaded.has(site.module));
+			if (outside) return { ...outside, how: 'load-outside' };
+			const unordered = (a: string, b: string) => a !== b && !this.#reaches(a, b) && !this.#reaches(b, a);
+			for (const [index, site] of writer.atLoad.entries()) {
+				if (reader && unordered(reader, site.module)) return { ...site, how: 'load-order' };
+				for (const other of writer.atLoad.slice(index + 1))
+					if (unordered(site.module, other.module)) return { ...other, how: 'load-order' };
+			}
+		}
+		for (const held of writer.heldBy ?? []) {
+			const facts = this.#facts(held.module);
+			if (!facts || facts.changing.includes(held.local)) return { module: held.module, offset: 0, how: 'escape' };
+			const found = this.#writtenLocal(held.module, held.local);
+			if (found !== null) return found ?? { module: held.module, offset: 0, how: 'escape' };
+		}
+		return null;
+	}
+
+	// Where another module writes into a module value while it loads, if one does.
+	#writtenWhileLoading(
+		module: string,
+		source: { readonly local: string } | { readonly import: number; readonly name: string },
+		inside: boolean,
+	): { readonly module: string; readonly offset: number } | null {
+		const owner = 'local' in source ? module : this.#factsByModule.has(module) ? this.#importTargets.get(module)?.get(source.import) : this.#resolved(module, source.import);
+		const facts = owner ? this.#facts(owner) : undefined;
+		if (!owner || !facts || !this.#graph.exportWriter) return null;
+		for (const [name, plain] of Object.entries(facts.plainExports ?? {})) {
+			if ('local' in source ? plain.local !== source.local : name !== source.name) continue;
+			const site = this.#graph.exportWriter(owner, name)?.atLoad?.find((write) => !(inside && write.key));
+			if (site) return { module: site.module, offset: site.offset };
+		}
+		return null;
+	}
+
+	// The modules loading the called function's module evaluates: what the build runs before the call.
+	#staticGraph(): Set<string> {
+		return this.#startModule ? this.#reachableFrom(this.#startModule) : new Set();
+	}
+
+	// Whether loading `from` evaluates `to` first: one imports the other, directly or through others.
+	#reaches(from: string, to: string): boolean {
+		return this.#reachableFrom(from).has(to);
+	}
+
+	#reachableFrom(start: string): Set<string> {
+		const known = this.#reachable.get(start);
+		if (known) return known;
+		const seen = new Set<string>([start]);
+		const stack = [start];
+		while (stack.length > 0) {
+			const module = stack.pop()!;
+			const facts = this.#facts(module);
+			facts?.imports.forEach((record, index) => {
+				if (record.dynamic) return;
+				const target = this.#factsByModule.has(module) ? this.#importTargets.get(module)?.get(index) : this.#resolved(module, index);
+				if (target && !seen.has(target)) {
+					seen.add(target);
+					stack.push(target);
+				}
+			});
+		}
+		this.#reachable.set(start, seen);
+		return seen;
+	}
+
+	readonly #otherFacts = new Map<string, ModuleCallReach | undefined>();
+	readonly #otherTargets = new Map<string, string | null>();
+
+	// A module's facts, also for one the call does not load.
+	#facts(module: string): ModuleCallReach | undefined {
+		if (this.#factsByModule.has(module)) return this.#factsByModule.get(module);
+		if (!this.#otherFacts.has(module)) this.#otherFacts.set(module, this.#graph.moduleReach(module));
+		const facts = this.#otherFacts.get(module);
+		return facts?.unparsed ? undefined : facts;
+	}
+
+	#resolved(module: string, index: number): string | null {
+		const key = `${module}\n${index}`;
+		if (!this.#otherTargets.has(key)) {
+			const specifier = this.#facts(module)?.imports[index]?.specifier;
+			this.#otherTargets.set(key, specifier === undefined ? null : this.#graph.resolve(specifier, module));
+		}
+		return this.#otherTargets.get(key)!;
 	}
 
 	// A literal the module exports, read by its own functions, changes when an importer writes into it.
 	#writtenLocal(module: string, local: string, depth = 0): ExportWriter | null | undefined {
-		const facts = this.#factsByModule.get(module)!;
-		for (const [name, plain] of Object.entries(facts.plainExports ?? {})) {
-			if (plain.local !== local) continue;
-			const writer = this.#exportWriter(module, facts, name);
-			if (writer !== null) return writer;
+		const facts = this.#facts(module);
+		if (!facts) return undefined;
+		const key = `${module}\n\0${local}`;
+		if (this.#judging.has(key)) return null;
+		this.#judging.add(key);
+		try {
+			for (const [name, plain] of Object.entries(facts.plainExports ?? {})) {
+				if (plain.local !== local) continue;
+				const writer = this.#exportWriter(module, facts, name);
+				if (writer !== null) return writer;
+			}
+			return this.#fixedFromWriter(module, local, depth);
+		} finally {
+			this.#judging.delete(key);
 		}
-		return this.#fixedFromWriter(module, local, depth);
 	}
 
-	// A value computed at load from other module values is as fixed as they are; one handed to imported functions as
-	// fixed as they leave it.
+	// A value computed at load from other module values, or held by one, is as fixed as they are; one handed to
+	// imported functions as fixed as they leave it.
 	#fixedFromWriter(module: string, local: string, depth: number): ExportWriter | null | undefined {
-		const passes = this.#factsByModule.get(module)?.plainPasses?.[local];
-		for (const use of passes?.uses ?? [])
+		const facts = this.#facts(module);
+		const passes = facts?.plainPasses?.[local];
+		for (const use of passes?.uses ?? []) {
 			if (!useKeepsLiteralThrough(passes!.shape, use, module, this.#parameterUsesOf))
 				return { module, offset: use.offset, how: 'escape' };
-		const sources = this.#factsByModule.get(module)?.fixedFrom?.[local];
+			// A function that writes it while loading leaves what the module's own uses were judged from unknown.
+			const { atLoad, ...later } = use;
+			if (atLoad && passes!.shaped && !useKeepsLiteralThrough(passes!.shape, later, module, this.#parameterUsesOf))
+				return { module, offset: use.offset, how: 'write' };
+		}
+		const sources = facts?.fixedFrom?.[local];
 		if (!sources) return null;
 		if (depth > LONGEST_CHAIN) return undefined;
 		for (const source of sources) {
+			const loading = source.shaped ? this.#writtenWhileLoading(module, source, source.inside === true) : null;
+			if (loading) return { ...loading, how: 'write' };
 			if ('local' in source) {
-				if (this.#factsByModule.get(module)!.changing.includes(source.local)) return undefined;
+				if (facts!.changing.includes(source.local)) return undefined;
 				const writer = this.#writtenLocal(module, source.local, depth + 1);
 				if (writer !== null) return writer;
 				continue;
 			}
-			const changing = this.#changingImport(module, { import: source.import, name: source.name }, depth + 1);
+			const changing = this.#changingImport(module, { import: source.import, name: source.name }, depth + 1, source.held ? undefined : module);
 			if (changing) return changing.writer;
 		}
 		return null;

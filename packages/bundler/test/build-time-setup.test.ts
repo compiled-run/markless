@@ -346,7 +346,7 @@ export function scaled(size: number) { return { size: size * settings.scale }; }
 		`const SHELF = { rows: 3, label: 'oak' };
 const items: number[] = [];
 export function keep(list: number[]) { return list; }
-export function remember() { keep(items); return 1; }
+export function remember() { return keep(items); }
 export function itemCount() { return { count: items.length }; }
 export class Tally { static total = 0; static add() { Tally.total += 1; } }
 export function tallied() { return { total: Tally.total }; }
