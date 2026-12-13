@@ -427,6 +427,49 @@ export function survey() { return WATER.creek * 2; }
 	]);
 });
 
+test('a value computed while its module loads from other module values is as fixed as they are', () => {
+	const files: Record<string, string> = {
+		'/app/channel.ts': `export const BED = { sub: 8, depth: 0.2 };
+export const BED_N = BED.sub + 1, BED_NN = BED_N * BED_N;
+export const SEAT = { x: BED.depth * Math.cos(0.5), side: \`\${BED.sub}-a\` };
+export function cells() { return BED_NN + SEAT.x; }
+`,
+		'/app/grid.ts': `import { BED, BED_N } from './channel.ts';
+export const WIDE = BED.sub * 2;
+export function grid() { return BED_N * 2 + WIDE; }
+`,
+		'/app/pace.ts': `export const PACE = { step: 1 };
+export const STRIDE = PACE.step * 2;
+export const RANDOM_STEP = Math.random() * 2;
+export function speed() { PACE.step = 3; return STRIDE + RANDOM_STEP; }
+`,
+	};
+	const facts = (id: string) => analyzeModuleCallReach({ filename: id, source: files[id]! });
+	expect(facts('/app/channel.ts').fixedFrom).toEqual({
+		BED_N: [{ local: 'BED' }],
+		BED_NN: [{ local: 'BED_N' }],
+		SEAT: [{ local: 'BED' }],
+	});
+	expect(facts('/app/grid.ts').fixedFrom).toEqual({ WIDE: [{ import: 0, name: 'BED' }] });
+	expect(facts('/app/pace.ts').changing).toEqual(['PACE', 'RANDOM_STEP', 'STRIDE']);
+	const reads = (module: string, name: string, writes: string | null) =>
+		linkCallReach(
+			{
+				moduleReach: (id) => (id in files ? facts(id) : undefined),
+				resolve: (specifier) => (specifier === './channel.ts' ? '/app/channel.ts' : null),
+				exportWriter: (_module, exportName) =>
+					exportName === writes ? { module: '/app/tune.ts', offset: 7, how: 'write' } : null,
+			},
+			module,
+			name,
+		).changingReads.map((read) => `${read.name}${read.writer ? ` by ${read.writer.module}@${read.writer.offset}` : ''}`);
+	expect(reads('/app/channel.ts', 'cells', null)).toEqual([]);
+	expect(reads('/app/grid.ts', 'grid', null)).toEqual([]);
+	expect(reads('/app/channel.ts', 'cells', 'BED')).toEqual(['BED_NN by /app/tune.ts@7', 'SEAT by /app/tune.ts@7']);
+	expect(reads('/app/grid.ts', 'grid', 'BED')).toEqual(['WIDE by /app/tune.ts@7', 'BED_N by /app/tune.ts@7']);
+	expect(reads('/app/pace.ts', 'speed', null)).toEqual(['PACE', 'STRIDE', 'RANDOM_STEP']);
+});
+
 test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {
 	const source = `function f() { 'use strict'; for (const x of [1]) g(x); }\nconst g = (x: number) => ({ x }) as const;\nwhile (g(1)) { new new Map()(); }\n`;
 	const sites = analyzeModuleCallReach({ filename: '/app/sites.ts', source }).workSites.map((site) =>

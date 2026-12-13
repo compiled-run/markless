@@ -34,7 +34,7 @@ import type {
 import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
 import { HeldUsesAnalysis, type HeldValueUse } from './held-uses.ts';
-import { holdsOnlyNumbers, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
+import { holdsOnlyNumbers, plainShapeAt, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
 import { workerMessageFacts } from './worker-messages.ts';
 
 const UNPARSED: ModuleCallReach = {
@@ -145,6 +145,9 @@ class ModuleReader {
 	readonly #dynamicImportsByUnit = new Map<number, Map<string, number>>();
 	// Module `const`s holding a literal: whether they change is decided from every use of them at once.
 	readonly #plain = new Map<Binding, PlainShape | null>();
+	// Module values a literal or a primitive above was computed from while the module loaded.
+	readonly #fixedFrom = new Map<Binding, Set<Binding>>();
+	readonly #resolving = new Set<Binding>();
 	readonly #importUses: CallReachImportUse[] = [];
 	readonly #opaqueImports: number[] = [];
 	readonly #heldUses = new Map<Binding, readonly HeldValueUse[]>();
@@ -169,6 +172,7 @@ class ModuleReader {
 		this.#judgePlainValues(held);
 		this.#readImportUses(held);
 		this.#judgeMethodCalls();
+		this.#judgeFixedFrom();
 		const changingExports = this.#changingExports();
 		const plainExports = this.#plainExports();
 		const workerStarts = [...new Set(workerMessageFacts(this.#module).starts.map((start) => start.specifier))];
@@ -177,6 +181,7 @@ class ModuleReader {
 			changing: [...this.#changing].sort(),
 			changingExports,
 			...(Object.keys(plainExports).length > 0 ? { plainExports } : {}),
+			...this.#fixedFromFacts(),
 			...(this.#importUses.length > 0 ? { importUses: this.#importUses } : {}),
 			...(this.#opaqueImports.length > 0 ? { opaqueImports: this.#opaqueImports } : {}),
 			...(workerStarts.length > 0 ? { workerStarts } : {}),
@@ -188,19 +193,126 @@ class ModuleReader {
 		};
 	}
 
+	// In source order, so a value is known before the values computed from it.
 	#findPlainValues() {
-		for (const binding of this.#module.bindings) {
-			if (binding.import || binding.scope.kind !== 'module' || binding.declarations.length !== 1) continue;
+		const bindings = this.#module.bindings
+			.filter((binding) => !binding.import && binding.scope.kind === 'module' && binding.declarations.length === 1)
+			.toSorted((a, b) => (a.declarations[0] as unknown as Ast).start - (b.declarations[0] as unknown as Ast).start);
+		for (const binding of bindings) {
 			const declarator = parentOf(this.#module, binding.declarations[0] as unknown as Ast);
 			const statement = declarator ? parentOf(this.#module, declarator) : null;
 			if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const' || !declarator.init) continue;
 			if ((declarator.id as Ast).type !== 'Identifier' || this.#holdsPrimitive(binding)) continue;
-			const shape = plainShapeOf(this.#module, declarator.init as Ast, (name) => {
-				const named = this.#module.referenceOf(name as never)?.binding;
-				return Boolean(named && !named.import && named.scope.kind === 'module' && this.#holdsPrimitive(named));
-			});
-			if (shape !== undefined && shape !== 0) this.#plain.set(binding, shape);
+			const from = new Set<Binding>();
+			const shape = plainShapeOf(this.#module, declarator.init as Ast, (expression) =>
+				this.#fixedPrimitive(expression, from, false),
+			);
+			if (shape === undefined) continue;
+			this.#plain.set(binding, shape);
+			if (from.size > 0) this.#fixedFrom.set(binding, from);
 		}
+	}
+
+	/**
+	 * Whether an expression yields a primitive that is fixed once the module loads, given the module values it reads
+	 * (added to `from`) are. `coerced`: the value is consumed by an operator, so an import read there need not be one.
+	 */
+	#fixedPrimitive(expression: Ast, from: Set<Binding>, coerced: boolean): boolean {
+		const node = unwrap(expression);
+		switch (node.type) {
+			case 'Literal':
+				return !node.regex;
+			case 'TemplateLiteral':
+				return (node.expressions as Ast[]).every((inner) => this.#fixedPrimitive(inner, from, true));
+			case 'UnaryExpression':
+				return node.operator !== 'delete' && this.#fixedPrimitive(node.argument as Ast, from, true);
+			case 'BinaryExpression':
+				return (
+					this.#fixedPrimitive(node.left as Ast, from, true) &&
+					this.#fixedPrimitive(node.right as Ast, from, true)
+				);
+			case 'LogicalExpression':
+				return (
+					this.#fixedPrimitive(node.left as Ast, from, coerced) &&
+					this.#fixedPrimitive(node.right as Ast, from, coerced)
+				);
+			case 'ConditionalExpression':
+				return (
+					this.#fixedPrimitive(node.test as Ast, from, true) &&
+					this.#fixedPrimitive(node.consequent as Ast, from, coerced) &&
+					this.#fixedPrimitive(node.alternate as Ast, from, coerced)
+				);
+			case 'CallExpression': {
+				const read = globalMethodOf(this.#module, unwrap(node.callee as Ast));
+				return (
+					read?.global === 'Math' &&
+					read.method !== 'random' &&
+					(node.arguments as Ast[]).every(
+						(arg) => arg.type !== 'SpreadElement' && this.#fixedPrimitive(arg, from, true),
+					)
+				);
+			}
+			case 'Identifier': {
+				const binding = this.#module.referenceOf(node as never)?.binding;
+				if (!binding) return ['undefined', 'NaN', 'Infinity'].includes(String(node.name));
+				if (binding.import) {
+					if (!coerced || binding.import.kind === 'namespace') return false;
+					from.add(binding);
+					return true;
+				}
+				if (binding.scope.kind !== 'module') return false;
+				if (this.#plain.get(binding) === 0) {
+					from.add(binding);
+					return true;
+				}
+				return this.#holdsPrimitive(binding);
+			}
+			case 'MemberExpression': {
+				if (isNumberExpression(this.#module, node)) return true;
+				const path: string[] = [];
+				let current: Ast = node;
+				while (current.type === 'MemberExpression') {
+					const property = unwrap(current.property as Ast);
+					const key = !current.computed ? keyName(property) : property.type === 'Literal' ? keyName(property) : null;
+					if (key === null) return false;
+					path.unshift(key);
+					current = unwrap(current.object as Ast);
+				}
+				if (current.type !== 'Identifier') return false;
+				const root = this.#module.referenceOf(current as never)?.binding;
+				if (!root) return false;
+				if (root.import) {
+					if (!coerced || root.import.kind === 'namespace') return false;
+					from.add(root);
+					return true;
+				}
+				if (root.scope.kind !== 'module' || !this.#plain.has(root)) return false;
+				if (plainShapeAt(this.#plain.get(root)!, path) !== 0) return false;
+				from.add(root);
+				return true;
+			}
+			default:
+				return false;
+		}
+	}
+
+	// A value computed from another changes with it.
+	#judgeFixedFrom() {
+		for (const [binding, from] of this.#fixedFrom)
+			if ([...from].some((source) => !source.import && this.#changing.has(source.name))) this.#changing.add(binding.name);
+	}
+
+	#fixedFromFacts(): Pick<ModuleCallReach, 'fixedFrom'> {
+		const fixedFrom: Record<string, NonNullable<ModuleCallReach['fixedFrom']>[string]> = {};
+		for (const [binding, from] of this.#fixedFrom) {
+			if (this.#changing.has(binding.name)) continue;
+			fixedFrom[binding.name] = [...from].map((source) =>
+				source.import
+					? { import: this.#staticImport(source.import.specifier), name: source.import.name ?? 'default' }
+					: { local: source.name },
+			);
+		}
+		return Object.keys(fixedFrom).length > 0 ? { fixedFrom } : {};
 	}
 
 	// A literal written into while its module loads holds what that code put there, so only handing on a primitive is
@@ -1004,6 +1116,15 @@ class ModuleReader {
 		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
 		if (!init) return false;
 		if (init.type === 'Literal') return !init.regex;
+		if (binding.scope.kind === 'module') {
+			// Read from other module values, it is fixed only while they are: see `#fixedPrimitive`.
+			if (this.#resolving.has(binding)) return false;
+			this.#resolving.add(binding);
+			const from = new Set<Binding>();
+			const fixed = this.#fixedPrimitive(init, from, false) && from.size === 0;
+			this.#resolving.delete(binding);
+			return fixed;
+		}
 		if (isNumberExpression(this.#module, init)) return true;
 		if (init.type === 'TemplateLiteral') return (init.expressions as unknown[]).length === 0;
 		return init.type === 'UnaryExpression' && unwrap(init.argument as Ast).type === 'Literal';

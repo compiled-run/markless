@@ -2,7 +2,6 @@ import type { AnalyzedModule } from '../../js-ast.ts';
 import { CLASSES, FUNCTIONS, childrenOf, isGlobal, keyName, type Ast } from './call-reach-ast.ts';
 import type { PlainShape } from './call-reach-types.ts';
 import type { HeldValueUse } from './held-uses.ts';
-import { isNumberExpression } from './number-expressions.ts';
 
 const WRAPPERS = new Set([
 	'ParenthesizedExpression',
@@ -41,7 +40,7 @@ export function holdsOnlyNumbers(shape: PlainShape | null): boolean {
 export function plainShapeOf(
 	module: AnalyzedModule,
 	node: Ast,
-	holdsPrimitive: (name: Ast) => boolean,
+	fixedPrimitive: (expression: Ast) => boolean,
 ): PlainShape | undefined {
 	let value = node;
 	while (WRAPPERS.has(value.type)) value = value.expression as Ast;
@@ -51,21 +50,10 @@ export function plainShapeOf(
 			if (!regex) return 0;
 			return regex.flags.includes('g') || regex.flags.includes('y') ? undefined : 'r';
 		}
-		case 'TemplateLiteral':
-			return (value.expressions as Ast[]).every(
-				(expression) => plainShapeOf(module, expression, holdsPrimitive) === 0,
-			)
-				? 0
-				: undefined;
-		case 'UnaryExpression':
-			return value.operator !== 'delete' &&
-				plainShapeOf(module, value.argument as Ast, holdsPrimitive) === 0
-				? 0
-				: undefined;
 		case 'Identifier':
 			return PRIMITIVE_GLOBALS.has(String(value.name)) && isGlobal(module, value, String(value.name))
 				? 0
-				: holdsPrimitive(value)
+				: fixedPrimitive(value)
 					? 0
 					: undefined;
 		case 'ArrowFunctionExpression':
@@ -77,7 +65,7 @@ export function plainShapeOf(
 			const elements = value.elements as (Ast | null)[];
 			for (const [index, element] of elements.entries()) {
 				if (!element || element.type === 'SpreadElement') return undefined;
-				const inner = plainShapeOf(module, element, holdsPrimitive);
+				const inner = plainShapeOf(module, element, fixedPrimitive);
 				if (inner === undefined) return undefined;
 				shape[index] = inner;
 			}
@@ -94,7 +82,7 @@ export function plainShapeOf(
 						: null
 					: keyName(property.key as Ast);
 				if (key === null || key === '__proto__') return undefined;
-				const inner = plainShapeOf(module, property.value as Ast, holdsPrimitive);
+				const inner = plainShapeOf(module, property.value as Ast, fixedPrimitive);
 				if (inner === undefined) return undefined;
 				shape[key] = inner;
 			}
@@ -107,7 +95,7 @@ export function plainShapeOf(
 				TYPED_ARRAYS.has(String(callee.name)) &&
 				isGlobal(module, callee, String(callee.name)) &&
 				args.length <= 1 &&
-				args.every((arg) => isNumberExpression(module, arg))
+				args.every((arg) => fixedPrimitive(arg))
 				? TYPED_ARRAY
 				: undefined;
 		}
@@ -121,11 +109,11 @@ export function plainShapeOf(
 				isGlobal(module, callee.object as Ast, 'Object') &&
 				args.length === 1
 			)
-				return plainShapeOf(module, args[0]!, holdsPrimitive);
-			return undefined;
+				return plainShapeOf(module, args[0]!, fixedPrimitive);
+			return fixedPrimitive(value) ? 0 : undefined;
 		}
 		default:
-			return isNumberExpression(module, value) ? 0 : undefined;
+			return fixedPrimitive(value) ? 0 : undefined;
 	}
 }
 

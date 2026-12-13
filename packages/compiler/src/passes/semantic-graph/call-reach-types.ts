@@ -191,6 +191,13 @@ export type ModuleCallReach = {
 	 * they change only if an importer does, which the whole app's uses (`importUses`) decide. By local name.
 	 */
 	readonly plainExports?: Readonly<Record<string, { readonly local: string; readonly shape: PlainShape | null }>>;
+	/**
+	 * Module values computed while the module loads from other module values (`const N = TABLE.size + 1`), by local
+	 * name: each is fixed after load only while the values it read are, its own module's by local name, imports by export.
+	 */
+	readonly fixedFrom?: Readonly<
+		Record<string, ReadonlyArray<{ readonly local: string } | { readonly import: number; readonly name: string }>>
+	>;
 	/** How the module uses what it imports, where that may write into it, hand it on or call into it. */
 	readonly importUses?: ReadonlyArray<CallReachImportUse>;
 	/** Where the module reaches modules no specifier names (`import(name)`, `import.meta.glob`, `require`). */

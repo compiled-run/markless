@@ -280,7 +280,8 @@ class CallReachLinker {
 		// A data module hands each importer the same object under every name it exports.
 		const plainName = facts.data ? 'default' : target.name;
 		if (facts.plainExports && Object.hasOwn(facts.plainExports, plainName)) {
-			const writer = this.#exportWriter(next, facts, plainName);
+			const exported = this.#exportWriter(next, facts, plainName);
+			const writer = exported === null ? this.#fixedFromWriter(next, facts.plainExports[plainName]!.local, depth) : exported;
 			return writer === null ? null : { name: target.name, ...(writer ? { writer } : {}) };
 		}
 		const own = facts.exports[target.name];
@@ -319,12 +320,30 @@ class CallReachLinker {
 	}
 
 	// A literal the module exports, read by its own functions, changes when an importer writes into it.
-	#writtenLocal(module: string, local: string): ExportWriter | null | undefined {
+	#writtenLocal(module: string, local: string, depth = 0): ExportWriter | null | undefined {
 		const facts = this.#factsByModule.get(module)!;
 		for (const [name, plain] of Object.entries(facts.plainExports ?? {})) {
 			if (plain.local !== local) continue;
 			const writer = this.#exportWriter(module, facts, name);
 			if (writer !== null) return writer;
+		}
+		return this.#fixedFromWriter(module, local, depth);
+	}
+
+	// A value computed at load from other module values is as fixed as they are.
+	#fixedFromWriter(module: string, local: string, depth: number): ExportWriter | null | undefined {
+		const sources = this.#factsByModule.get(module)?.fixedFrom?.[local];
+		if (!sources) return null;
+		if (depth > LONGEST_CHAIN) return undefined;
+		for (const source of sources) {
+			if ('local' in source) {
+				if (this.#factsByModule.get(module)!.changing.includes(source.local)) return undefined;
+				const writer = this.#writtenLocal(module, source.local, depth + 1);
+				if (writer !== null) return writer;
+				continue;
+			}
+			const changing = this.#changingImport(module, { import: source.import, name: source.name }, depth + 1);
+			if (changing) return changing.writer;
 		}
 		return null;
 	}
