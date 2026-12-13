@@ -34,6 +34,7 @@ import type {
 import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
 import { HeldUsesAnalysis, type HeldValueUse } from './held-uses.ts';
+import { functionOfBinding } from './parameter-writes.ts';
 import { holdsOnlyNumbers, plainShapeAt, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
 import { workerMessageFacts } from './worker-messages.ts';
 
@@ -147,7 +148,9 @@ class ModuleReader {
 	readonly #plain = new Map<Binding, PlainShape | null>();
 	// Module values a literal or a primitive above was computed from while the module loaded.
 	readonly #fixedFrom = new Map<Binding, Set<Binding>>();
-	readonly #resolving = new Set<Binding>();
+	readonly #fixedConstants = new Map<Binding, boolean>();
+	// Literals handed to imported functions, whose uses of them are judged where those functions are known.
+	readonly #passes = new Map<Binding, HeldValueUse[]>();
 	readonly #importUses: CallReachImportUse[] = [];
 	readonly #opaqueImports: number[] = [];
 	readonly #heldUses = new Map<Binding, readonly HeldValueUse[]>();
@@ -182,6 +185,7 @@ class ModuleReader {
 			changingExports,
 			...(Object.keys(plainExports).length > 0 ? { plainExports } : {}),
 			...this.#fixedFromFacts(),
+			...this.#passFacts(held),
 			...(this.#importUses.length > 0 ? { importUses: this.#importUses } : {}),
 			...(this.#opaqueImports.length > 0 ? { opaqueImports: this.#opaqueImports } : {}),
 			...(workerStarts.length > 0 ? { workerStarts } : {}),
@@ -302,6 +306,23 @@ class ModuleReader {
 			if ([...from].some((source) => !source.import && this.#changing.has(source.name))) this.#changing.add(binding.name);
 	}
 
+	#passFacts(held: HeldUsesAnalysis): Pick<ModuleCallReach, 'plainPasses' | 'parameterUses'> {
+		const plainPasses: Record<string, { shape: PlainShape | null; uses: HeldValueUse[] }> = {};
+		for (const [binding, uses] of this.#passes)
+			if (!this.#changing.has(binding.name)) plainPasses[binding.name] = { shape: this.#plain.get(binding)!, uses };
+		const parameterUses: Record<string, (HeldValueUse[] | null)[]> = {};
+		for (const record of this.#module.exports) {
+			if (record.typeOnly || !record.name || !record.local) continue;
+			const fn = functionOfBinding(record.local, this.#module);
+			const uses = fn ? held.parameterUses(fn) : null;
+			if (uses) parameterUses[record.name] = uses;
+		}
+		return {
+			...(Object.keys(plainPasses).length > 0 ? { plainPasses } : {}),
+			...(Object.keys(parameterUses).length > 0 ? { parameterUses } : {}),
+		};
+	}
+
 	#fixedFromFacts(): Pick<ModuleCallReach, 'fixedFrom'> {
 		const fixedFrom: Record<string, NonNullable<ModuleCallReach['fixedFrom']>[string]> = {};
 		for (const [binding, from] of this.#fixedFrom) {
@@ -326,12 +347,11 @@ class ModuleReader {
 			);
 			const shape = atLoad && !holdsOnlyNumbers(written) ? null : written;
 			this.#plain.set(binding, shape);
-			if (
-				uses.some(
-					(use) => !useKeepsLiteral(shape, use) && (use.how !== 'write' || this.#inFunction(use.offset)),
-				)
-			)
+			const kept = (use: HeldValueUse) => useKeepsLiteral(shape, use);
+			if (uses.some((use) => !use.into && !kept(use) && (use.how !== 'write' || this.#inFunction(use.offset))))
 				this.#changing.add(binding.name);
+			const passes = uses.filter((use) => use.into && !kept(use));
+			if (passes.length > 0) this.#passes.set(binding, passes);
 		}
 	}
 
@@ -1118,11 +1138,12 @@ class ModuleReader {
 		if (init.type === 'Literal') return !init.regex;
 		if (binding.scope.kind === 'module') {
 			// Read from other module values, it is fixed only while they are: see `#fixedPrimitive`.
-			if (this.#resolving.has(binding)) return false;
-			this.#resolving.add(binding);
+			const known = this.#fixedConstants.get(binding);
+			if (known !== undefined) return known;
+			this.#fixedConstants.set(binding, false);
 			const from = new Set<Binding>();
 			const fixed = this.#fixedPrimitive(init, from, false) && from.size === 0;
-			this.#resolving.delete(binding);
+			this.#fixedConstants.set(binding, fixed);
 			return fixed;
 		}
 		if (isNumberExpression(this.#module, init)) return true;

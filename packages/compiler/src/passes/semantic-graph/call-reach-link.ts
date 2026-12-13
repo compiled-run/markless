@@ -13,7 +13,7 @@ import type {
 	ModuleCallReach,
 } from './call-reach-types.ts';
 import { closureKey } from './call-reach-ast.ts';
-import { useKeepsLiteral } from './plain-values.ts';
+import { useKeepsLiteral, useKeepsLiteralThrough, type ParameterUsesOf } from './plain-values.ts';
 
 type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
@@ -313,6 +313,26 @@ class CallReachLinker {
 		);
 	}
 
+	readonly #parameterUsesOf: ParameterUsesOf = (module, into) => {
+		const facts = this.#factsByModule.get(module);
+		const index = facts?.imports.findIndex((record) => record.specifier === into.specifier && !record.dynamic) ?? -1;
+		let next = this.#importTargets.get(module)?.get(index);
+		let name = into.name;
+		for (let depth = 0; next && depth <= LONGEST_CHAIN; depth++) {
+			const target = this.#factsByModule.get(next);
+			const params = target?.parameterUses?.[name];
+			if (params) {
+				const uses = into.arg < params.length ? params[into.arg] : params.at(-1) === null ? null : [];
+				return uses ? { module: next, uses } : null;
+			}
+			const own = target?.exports[name];
+			if (!own || !('import' in own) || own.name === '*') return null;
+			next = this.#importTargets.get(next)?.get(own.import);
+			name = own.name;
+		}
+		return null;
+	};
+
 	// Null when no module writes into the export; undefined when it may change and nothing names where.
 	#exportWriter(module: string, facts: ModuleCallReach, name: string): ExportWriter | null | undefined {
 		if (!this.#graph.exportWriter) return facts.data ? null : undefined;
@@ -330,8 +350,13 @@ class CallReachLinker {
 		return this.#fixedFromWriter(module, local, depth);
 	}
 
-	// A value computed at load from other module values is as fixed as they are.
+	// A value computed at load from other module values is as fixed as they are; one handed to imported functions as
+	// fixed as they leave it.
 	#fixedFromWriter(module: string, local: string, depth: number): ExportWriter | null | undefined {
+		const passes = this.#factsByModule.get(module)?.plainPasses?.[local];
+		for (const use of passes?.uses ?? [])
+			if (!useKeepsLiteralThrough(passes!.shape, use, module, this.#parameterUsesOf))
+				return { module, offset: use.offset, how: 'escape' };
 		const sources = this.#factsByModule.get(module)?.fixedFrom?.[local];
 		if (!sources) return null;
 		if (depth > LONGEST_CHAIN) return undefined;

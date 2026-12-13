@@ -160,3 +160,33 @@ export function useKeepsLiteral(shape: PlainShape | null, use: HeldValueUse): bo
 	}
 	return value === 0;
 }
+
+/** What an imported function does with the value at an argument position, as uses relative to that value, and its module. */
+export type ParameterUsesOf = (
+	module: string,
+	into: NonNullable<HeldValueUse['into']>,
+) => { readonly module: string; readonly uses: readonly HeldValueUse[] } | null;
+
+/** `useKeepsLiteral`, following a value handed to an imported function into what that function does with it. */
+export function useKeepsLiteralThrough(
+	shape: PlainShape | null,
+	use: HeldValueUse,
+	module: string,
+	parameterUsesOf: ParameterUsesOf,
+	depth = 0,
+): boolean {
+	if (!use.into || useKeepsLiteral(shape, use)) return useKeepsLiteral(shape, use);
+	const callee = depth > 16 ? null : parameterUsesOf(module, use.into);
+	if (!callee) return false;
+	return callee.uses.every(
+		(inner) =>
+			(use.exact || inner.how !== 'call') &&
+			useKeepsLiteralThrough(
+				shape,
+				{ ...inner, path: use.exact ? [...use.path, ...inner.path] : use.path, exact: use.exact && inner.exact },
+				callee.module,
+				parameterUsesOf,
+				depth + 1,
+			),
+	);
+}

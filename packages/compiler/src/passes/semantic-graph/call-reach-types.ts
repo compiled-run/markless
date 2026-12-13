@@ -198,6 +198,12 @@ export type ModuleCallReach = {
 	readonly fixedFrom?: Readonly<
 		Record<string, ReadonlyArray<{ readonly local: string } | { readonly import: number; readonly name: string }>>
 	>;
+	/** Literals of the module handed to imported functions, by local name: they change if those functions change them. */
+	readonly plainPasses?: Readonly<
+		Record<string, { readonly shape: PlainShape | null; readonly uses: ReadonlyArray<HeldValueUse> }>
+	>;
+	/** For each exported function, what it does with each value it is handed (see `HeldUsesAnalysis.parameterUses`). */
+	readonly parameterUses?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<HeldValueUse> | null>>>;
 	/** How the module uses what it imports, where that may write into it, hand it on or call into it. */
 	readonly importUses?: ReadonlyArray<CallReachImportUse>;
 	/** Where the module reaches modules no specifier names (`import(name)`, `import.meta.glob`, `require`). */

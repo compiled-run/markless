@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import {
-	useKeepsLiteral,
+	useKeepsLiteralThrough,
 	type CallReachImportUse,
+	type ParameterUsesOf,
 	type ExportWriter,
 	type ModuleCallReach,
 	type PlainShape,
@@ -21,6 +22,8 @@ export type AppGraphContext = LinkResolveContext & {
 		readonly dynamicallyImportedIds: readonly string[];
 	} | null>;
 };
+
+type Into = NonNullable<CallReachImportUse['into']>;
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const LONGEST_CHAIN = 64;
@@ -83,6 +86,34 @@ export async function exportWritersOf(
 		return [];
 	};
 
+	// What an imported function does with a value it is handed, resolved before the uses are judged.
+	const handedTo = new Map<string, ReturnType<ParameterUsesOf>>();
+	const handedKey = (module: string, into: Into) =>
+		`${module}\n${into.specifier}\n${into.name}\n${into.arg}`;
+	const resolveHanded = async (module: string, into: Into, depth: number) => {
+		const key = handedKey(module, into);
+		if (handedTo.has(key) || depth > LONGEST_CHAIN) return;
+		handedTo.set(key, null);
+		if (isNodeBuiltinSpecifier(into.specifier)) return;
+		let next = await resolveImport(context, module, into.specifier);
+		let name = into.name;
+		for (let hops = 0; next && hops <= LONGEST_CHAIN; hops++) {
+			const facts = moduleCallReachOf(next);
+			const params = facts?.parameterUses?.[name];
+			if (params) {
+				const uses = into.arg < params.length ? params[into.arg] : params.at(-1) === null ? null : [];
+				if (!uses) return;
+				handedTo.set(key, { module: next, uses });
+				for (const use of uses) if (use.into) await resolveHanded(next, use.into, depth + 1);
+				return;
+			}
+			const own = facts?.exports[name];
+			if (!facts || !own || !('import' in own) || own.name === '*') return;
+			next = await resolveImport(context, next, facts.imports[own.import]!.specifier);
+			name = own.name;
+		}
+	};
+
 	const judge = async (importer: string, facts: ModuleCallReach, use: CallReachImportUse) => {
 		const specifier = facts.imports[use.import]!.specifier;
 		// A Node built-in is no module of the app, and resolving one from a Node-only script would look like page code.
@@ -93,7 +124,9 @@ export async function exportWritersOf(
 			const shape = origin.facts.data ? dataShape(origin.module) : origin.facts.plainExports![origin.name]!.shape;
 			const path = origin.facts.data && origin.name !== 'default' && use.name !== '*' ? [origin.name, ...use.path] : use.path;
 			const whole = use.name === '*' && !origin.facts.data;
-			if (!whole && useKeepsLiteral(shape, { ...use, path })) continue;
+			if (use.into) await resolveHanded(importer, use.into, 0);
+			const handed = (module: string, into: Into) => handedTo.get(handedKey(module, into)) ?? null;
+			if (!whole && useKeepsLiteralThrough(shape, { ...use, path }, importer, handed)) continue;
 			record(origin.module, origin.local, { module: importer, offset: use.offset, how: use.how });
 		}
 	};

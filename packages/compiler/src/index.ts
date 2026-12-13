@@ -151,7 +151,7 @@ export type {
 	ModuleCallReach,
 	PlainShape,
 } from './passes/semantic-graph/call-reach-types.ts';
-export { useKeepsLiteral } from './passes/semantic-graph/plain-values.ts';
+export { useKeepsLiteral, useKeepsLiteralThrough, type ParameterUsesOf } from './passes/semantic-graph/plain-values.ts';
 export { lowerStateAccess } from './passes/state-lowering.ts';
 export { emitSymbolModules } from './passes/symbol-modules.ts';
 export {

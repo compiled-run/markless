@@ -39,7 +39,11 @@ export type HeldValueUse = {
 	readonly path: ReadonlyArray<string>;
 	readonly exact: boolean;
 	readonly offset: number;
+	/** For a value handed to an imported function: that function and the argument position, decided where it is known. */
+	readonly into?: HeldInto;
 };
+
+export type HeldInto = { readonly specifier: string; readonly name: string; readonly arg: number };
 
 type Site = Omit<HeldValueUse, 'path'>;
 const at = (how: Site['how'], exact: boolean, node: AnyNode): Site => ({
@@ -78,6 +82,24 @@ export class HeldUsesAnalysis {
 		this.#track(binding, [], true, out, new Set(), undefined, true);
 		this.#heldPaths = null;
 		return out.uses;
+	}
+
+	/**
+	 * What a function does with each value it is handed, as uses relative to that value; a rest parameter is null.
+	 * Null when it reads `arguments`.
+	 */
+	parameterUses(fn: AnyNode): (HeldValueUse[] | null)[] | null {
+		if (usesArguments(fn, this.#module)) return null;
+		return ((fn.params as AnyNode[] | undefined) ?? []).map((param) => {
+			if (param.type === 'RestElement') return null;
+			const target = param.type === 'AssignmentPattern' ? (param.left as AnyNode) : param;
+			if (isPrimitiveType(target.typeAnnotation as AnyNode | undefined)) return [];
+			const out = new HeldSet();
+			this.#heldPaths = new Map();
+			this.#trackPattern(target, [], true, out, new Set());
+			this.#heldPaths = null;
+			return out.uses;
+		});
 	}
 
 	ofBinding(binding: Binding): FunctionParameterWrites | null {
@@ -306,15 +328,15 @@ export class HeldUsesAnalysis {
 					return;
 				}
 				if ((parent.arguments as AnyNode[]).includes(top)) {
-					this.#argument(
+					const into = this.#argument(
 						parent,
 						(parent.arguments as AnyNode[]).indexOf(top),
 						path,
 						exact,
 						out,
 					);
-					// What the call returns may hold the value it was handed.
-					const returned = this.#returned(parent, path);
+					// What the call returns may hold the value it was handed; an imported function's return is its use.
+					const returned = into ? null : this.#returned(parent, path);
 					if (returned) this.#use(parent, returned, false, out, seen);
 				}
 				return;
@@ -400,7 +422,8 @@ export class HeldUsesAnalysis {
 				out.add(receiver, write.assumed === true, at(write.assumed ? 'escape' : 'write', false, call));
 	}
 
-	#argument(call: AnyNode, index: number, path: Path, exact: boolean, out: HeldSet): void {
+	// True when the value goes to an imported function, whose use of it is judged where that function is known.
+	#argument(call: AnyNode, index: number, path: Path, exact: boolean, out: HeldSet): boolean {
 		const callee = unwrap(call.callee as AnyNode);
 		// A spread before the value moves it to a parameter position no fact names.
 		if (
@@ -409,11 +432,17 @@ export class HeldUsesAnalysis {
 				.some((arg) => arg.type === 'SpreadElement')
 		) {
 			out.add(path, true, at('escape', exact, call));
-			return;
+			return false;
 		}
 		if (callee.type === 'Identifier') {
 			const binding = this.#module.referenceOf(callee as never)?.binding ?? null;
-			if (!binding && READING_GLOBAL_CALLS.has(String(callee.name))) return;
+			if (!binding && READING_GLOBAL_CALLS.has(String(callee.name))) return false;
+			const record = binding?.import;
+			if (record && !record.typeOnly && record.kind !== 'namespace' && record.kind !== 'dynamic' && record.kind !== 'augmentation') {
+				const into = { specifier: record.specifier, name: record.name ?? 'default', arg: index };
+				out.add(path, true, { ...at('escape', exact, call), into });
+				return true;
+			}
 			const facts = binding ? this.ofBinding(binding) : null;
 			if (facts) {
 				for (const write of argumentWrites(facts, index))
@@ -422,14 +451,15 @@ export class HeldUsesAnalysis {
 						write.assumed === true,
 						at(write.assumed ? 'escape' : 'write', exact, call),
 					);
-				return;
+				return false;
 			}
 		} else if (callee.type === 'MemberExpression' && readsItsArguments(staticKey(callee))) {
-			return;
+			return false;
 		} else if (callee.type === 'MemberExpression' && isGlobalReadingCall(callee, this.#module)) {
-			return;
+			return false;
 		}
 		out.add(path, true, at('escape', exact, call));
+		return false;
 	}
 
 	// An arrow whose result an array method only tests for truth (`list.filter((x) => TABLE[x])`) hands nothing on.

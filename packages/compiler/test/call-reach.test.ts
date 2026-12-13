@@ -427,6 +427,39 @@ export function survey() { return WATER.creek * 2; }
 	]);
 });
 
+test('a literal handed to an imported function is as fixed as that function leaves it', () => {
+	const files: Record<string, string> = {
+		'/app/seat.ts': `export function settle(b: number[], x: number) { return b[0] + b[3] * x; }
+export function widen(b: number[]) { b[0] -= 1; return b[0]; }
+export function keep(b: number[]) { return b; }
+export { settle as seat };
+`,
+		'/app/rocks.ts': `import { keep, seat, widen } from './seat.ts';
+const BOUNDS = { cliff: [-8, -2, -6, 7, 3, 0] };
+const SPARE = { cliff: [-1, 0, -1, 1, 1, 1] };
+const KEPT = { cliff: [0, 0, 0, 1, 1, 1] };
+export function place(x: number) { return seat(BOUNDS.cliff, x); }
+export function stretch() { return widen(SPARE.cliff); }
+export function held() { return keep(KEPT.cliff)[0]; }
+`,
+	};
+	const facts = (id: string) => analyzeModuleCallReach({ filename: id, source: files[id]! });
+	expect(facts('/app/rocks.ts').changing).toEqual([]);
+	const reads = (name: string) =>
+		linkCallReach(
+			{
+				moduleReach: (id) => (id in files ? facts(id) : undefined),
+				resolve: (specifier) => (specifier === './seat.ts' ? '/app/seat.ts' : null),
+				exportWriter: () => null,
+			},
+			'/app/rocks.ts',
+			name,
+		).changingReads.map((read) => `${read.name}${read.writer ? ` by ${read.writer.how}` : ''}`);
+	expect(reads('place')).toEqual([]);
+	expect(reads('stretch')).toEqual(['SPARE by escape']);
+	expect(reads('held')).toEqual(['KEPT by escape']);
+});
+
 test('a value computed while its module loads from other module values is as fixed as they are', () => {
 	const files: Record<string, string> = {
 		'/app/channel.ts': `export const BED = { sub: 8, depth: 0.2 };
