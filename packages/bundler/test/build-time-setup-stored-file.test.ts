@@ -36,7 +36,7 @@ describe('a stored file', () => {
 
 	test('unpacks to the exact value, every bit of every typed array', async () => {
 		const back = await decodeStoredFile(asBuffer(file));
-		expect(Buffer.from(packStoredValue(back))).toEqual(Buffer.from(packed));
+		expect(Buffer.from(packStoredValue(back)).equals(packed)).toBe(true);
 		const odd = (back as typeof value).odd;
 		expect(Object.is(odd[1], -0)).toBe(true);
 		expect(Number.isNaN(odd[0])).toBe(true);
@@ -45,7 +45,7 @@ describe('a stored file', () => {
 	});
 
 	test('is the same bytes in every build of one value', () => {
-		expect(Buffer.from(encodeStoredFile(packed))).toEqual(Buffer.from(file));
+		expect(Buffer.from(encodeStoredFile(packed)).equals(file)).toBe(true);
 	});
 
 	test('picks for each array the exact form that compresses best, and is smaller than the gzipped value', () => {
