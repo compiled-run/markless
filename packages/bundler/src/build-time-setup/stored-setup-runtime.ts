@@ -356,22 +356,93 @@ function fetchWithin(url: string, integrity: string, ms: number) {
 	};
 }
 
+/** What the build knows of a sync result read when ready: its file, unpacking, its work, and the head start it gets. */
+export type StoredWhenReady = Omit<StoredOrComputed, 'inputBytes'> & {
+	/** The bytes the call whose result it takes waits on, during which its file can arrive. */
+	readonly aheadBytes: number;
+};
+
+/**
+ * Whether to fetch a result read when ready on this link: its bytes and unpacking must take less than the work and fit
+ * in the earlier call's wait, which the file lengthens by its own bytes while they share the link.
+ */
+export function fetchedWhenReady(known: StoredWhenReady, link: Link): boolean {
+	const fileMs = known.resultBytes / link.bytesPerMs;
+	return fileMs + known.decodeMs < known.computeMs && fileMs + known.decodeMs <= known.aheadBytes / link.bytesPerMs;
+}
+
+/**
+ * A sync call's result too large to carry inline, fetched and unpacked from the moment its combination is known. At the
+ * call the page uses it if it is unpacked by then, and otherwise drops the fetch and runs the call: it never waits.
+ */
+export function storedWhenReady(
+	url: string,
+	integrity: string,
+	known: StoredWhenReady,
+	link: () => Promise<PageLink | undefined> = pageLink,
+): (compute: () => unknown) => unknown {
+	const controller = new AbortController();
+	let state: 'deciding' | 'fetching' | 'dropped' = 'deciding';
+	let bytes: ArrayBuffer | undefined;
+	let ready: { readonly value: unknown } | undefined;
+	const unpack = (file: ArrayBuffer) =>
+		decodeStoredFile(file).then(
+			(value) => void (ready = { value }),
+			() => undefined,
+		);
+	void link().then((page) => {
+		if (state !== 'deciding') return;
+		if (!page?.link || !fetchedWhenReady(known, page.link)) return void (state = 'dropped');
+		state = 'fetching';
+		return fetch(url, { integrity, signal: controller.signal })
+			.then((response) => (response.ok ? response.arrayBuffer() : undefined))
+			.then((file) => file && unpack((bytes = file)))
+			.catch(() => undefined);
+	});
+	return (compute) => {
+		if (ready) {
+			const { value } = ready;
+			// Each call gets its own value, as each call made one: the next is unpacked from the kept bytes.
+			ready = undefined;
+			void unpack(bytes!);
+			return value;
+		}
+		if (!bytes) {
+			state = 'dropped';
+			controller.abort();
+		}
+		return compute();
+	};
+}
+
+/** The same reader in a Web Worker, which asks the page that started it for its link. */
+export function storedWhenReadyInWorker(url: string, integrity: string, known: StoredWhenReady) {
+	return storedWhenReady(url, integrity, known, async () => (await askPage()) ?? { link: measuredLink(pageEntries()), pageBytes: 0 });
+}
+
+const pageLink = async (): Promise<PageLink> => ({ link: measuredLink(pageEntries()), pageBytes: 0 });
+
 type Reader = ((compute: () => unknown) => unknown) | (() => unknown);
 
 /**
  * The stored results of one call whose arguments come from fixed sets, picked by the page's own values of those
  * arguments, after the values of the `const`s that picked the results it takes (`keys`). Each combination's reader is
  * made, and its file fetched, only when the page picks it; a combination the build did not store runs the call as written.
+ * Picking a combination also starts the readers, read when ready, of later calls that take this one's result (`ahead`).
  */
 export function storedByValues(
 	indices: readonly number[],
-	entries: readonly (readonly [values: string, make: () => Reader, computable: boolean])[],
+	entries: readonly (readonly [values: string, make: (() => Reader) | null, computable: boolean])[],
+	ahead: readonly (readonly [values: string, makes: readonly (() => unknown)[]])[] = [],
 ): <A extends unknown[], R>(call: (...args: A) => R, ...keys: unknown[]) => (...args: A) => R {
 	const byValues = new Map(entries.map(([values, make, computable]) => [values, { make, computable, read: undefined as Reader | undefined }]));
+	const later = new Map(ahead);
 	return (call, ...keys) =>
 		(...args) => {
-			const stored = byValues.get(JSON.stringify([...keys, ...indices.map((index) => args[index])]));
-			if (!stored) return call(...args);
+			const values = JSON.stringify([...keys, ...indices.map((index) => args[index])]);
+			for (const make of later.get(values) ?? []) make();
+			const stored = byValues.get(values);
+			if (!stored?.make) return call(...args);
 			const read = (stored.read ??= stored.make());
 			return (stored.computable ? read(() => call(...args)) : (read as () => unknown)()) as ReturnType<typeof call>;
 		};

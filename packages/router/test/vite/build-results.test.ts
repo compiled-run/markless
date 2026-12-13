@@ -722,6 +722,62 @@ async function pairedExpected(look: string, detail: boolean, night: boolean) {
 	}
 }
 
+// A sync call whose result is too large to carry inline, taking the result of an async call that waits on an app file:
+// its file is fetched from the moment the land's combination is picked and used at the call only if it is there.
+const readyHeights = async function heights(look: string) {
+	const bytes = new Uint8Array(await (await fetch('/warm.bin')).arrayBuffer());
+	const cells = new Float64Array(bytes.length);
+	for (let index = 0; index < cells.length; index++) cells[index] = (bytes[index]! + (look === 'b' ? 1 : 0)) / 257;
+	return { look, cells };
+};
+
+const readyDress = function dress(land: { cells: Float64Array }, look: string) {
+	const out = new Float32Array(18_000);
+	const passes = look === 'b' ? 1_100 : 1_000;
+	for (let index = 0; index < out.length; index++) {
+		let sum = 0;
+		for (let pass = 0; pass < passes; pass++) sum += land.cells[(index * 7 + pass * 13) % land.cells.length]!;
+		out[index] = sum / passes;
+	}
+	return out;
+};
+
+const READY_FILES: Record<string, string> = {
+	'lib/ready/land.ts': `export ${readyHeights.toString()}\nexport ${readyDress.toString()}\n`,
+	'lib/ready/open.ts': [
+		'import { heights, dress } from "./land.ts";',
+		'const LOOKS = ["a", "b"];',
+		`export ${pairedDigest.toString()}`,
+		'export async function openReady(search: string) {',
+		'\tconst asked = new URLSearchParams(search).get("look");',
+		'\tconst look = LOOKS.includes(asked as never) ? asked : "a";',
+		'\tconst land = await heights(look);',
+		'\treturn dress(land, look);',
+		'}',
+	].join('\n'),
+	'pages/ready.tsrx': [
+		'import { state } from "@markless/core";',
+		'import { digest, openReady } from "../lib/ready/open.ts";',
+		'export default function Ready() @{',
+		'\tlet shown = state("");',
+		'\t<main>',
+		'\t\t<img src="/cover.png" alt="" width="300" height="300" />',
+		'\t\t<button id="open" type="button" onClick={async () => { shown = String(digest(await openReady(location.search))); }}>Open</button>',
+		'\t\t<output id="ready">{shown}</output>',
+		'\t</main>',
+		'}',
+	].join('\n'),
+};
+
+async function readyExpected(look: string) {
+	vi.stubGlobal('fetch', async () => new Response(WARM_BYTES));
+	try {
+		return String(pairedDigest(readyDress(await readyHeights(look), look)));
+	} finally {
+		vi.unstubAllGlobals();
+	}
+}
+
 // A call whose argument is another call's result: the small result that costs much work is stored, and the big one
 // that costs little is still made by the page. Two unrelated chains: heights then a shade table; a link list then
 // reach counts.
@@ -967,6 +1023,7 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 			...VALUES_FILES,
 			...LINK_FILES,
 			...PAIRED_FILES,
+			...READY_FILES,
 			...CHAIN_FILES,
 			...IMPORTED_FILES,
 		});
@@ -1230,6 +1287,54 @@ describe('stored results a page reads, fetches or computes, every case in one ap
 						.toBe(await pairedExpected(look, detail, night));
 					expect(requests).toContain('/paired/seed.txt');
 					expect(requests.filter((path) => path.endsWith('.bin'))).toEqual([]);
+				} finally {
+					await context.close();
+				}
+			});
+	});
+
+	describe('a sync result too large to carry inline, read when ready', () => {
+		test('each combination is stored as a file the land\'s pick starts fetching; the land itself is left to the page', () => {
+			const ready = callsIn(report, 'lib/ready/');
+			expect(Object.fromEntries(ready.map(({ call, chosen }) => [label(call), chosen]))).toEqual({
+				'heights("a")': false,
+				'heights("b")': false,
+				'dress(the result of heights for look = "a", "a")': 'file',
+				'dress(the result of heights for look = "b", "b")': 'file',
+			});
+			for (const { chosen, reasons } of ready.filter(({ chosen }) => chosen))
+				expect(chosen && reasons.some(({ text }) => text.startsWith('read when ready:'))).toBe(true);
+		});
+
+		// The link's bytes per ms, and whether the page fetches the dressing (and uses it, so the fetch is never dropped).
+		const links: ReadonlyArray<readonly [string, number, boolean]> = [
+			['on a link where the file beats the work and arrives while the land waits, the page uses it', 5_000, true],
+			['on a link too slow for the file to beat the work, the page computes and fetches nothing', 500, false],
+		];
+		for (const [name, bytesPerMs, fetches] of links)
+			test(name, async () => {
+				const context = await browser!.newContext();
+				try {
+					const tab = await context.newPage();
+					const cdp = await context.newCDPSession(tab);
+					await cdp.send('Network.enable');
+					await cdp.send('Network.emulateNetworkConditions', {
+						offline: false,
+						latency: 5,
+						downloadThroughput: bytesPerMs * 1000,
+						uploadThroughput: bytesPerMs * 1000,
+					});
+					const finished: string[] = [];
+					const failed: string[] = [];
+					tab.on('requestfinished', (request) => finished.push(new URL(request.url()).pathname));
+					tab.on('requestfailed', (request) => failed.push(new URL(request.url()).pathname));
+					await tab.goto(`${server!.origin}/ready?look=b`, { waitUntil: 'load' });
+					await tab.waitForFunction(() => document.querySelector('img')?.complete === true);
+					await tab.click('#open');
+					await expect.poll(() => tab.locator('#ready').textContent(), { timeout: 60_000 }).toBe(await readyExpected('b'));
+					expect(finished).toContain('/warm.bin');
+					expect(finished.filter((path) => path.endsWith('.bin') && path !== '/warm.bin')).toHaveLength(fetches ? 1 : 0);
+					expect(failed).toEqual([]);
 				} finally {
 					await context.close();
 				}

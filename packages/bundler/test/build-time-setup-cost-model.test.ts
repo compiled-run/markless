@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
 	FASTEST_NS_PER_WORK_UNIT,
 	SETUP_WORK_MIN,
+	storingReadyPays,
 	storingSetupPays,
 	workNeeded,
 } from '../src/build-time-setup/cost-model.ts';
@@ -75,4 +76,16 @@ test('a link choice needs a fetchable result and counted work at the floor', () 
 test('a result that already pays at the slowest link is stored outright, never left to a link choice', () => {
 	expect(storingSetupPays({ ...dressing, fetchable: true }).pays).toBe('work');
 	expect(storingSetupPays({ resultGzipBytes: 1_068, inputGzipBytes: 5_616_524, fetchable: true }).pays).toBe('bytes');
+});
+
+test("a sync result over the inline limit is read when ready only where its file beats the work and fits in the earlier call's wait", () => {
+	// The 3D app's dressing (13 December): 146,571,067 units, a 2,106,808 B value packed to 1,677,904 B, after a land
+	// that waits on about 6.1 MB of height maps.
+	const dressing = { resultGzipBytes: 1_677_904, resultBytes: 2_106_808, inputGzipBytes: 0, work: 146_571_067 };
+	const priced = storingReadyPays({ ...dressing, aheadBytes: 6_100_000 });
+	expect(priced).toMatchObject({ store: true, pays: 'ready', computeMs: 396, decodeMs: 7, fetchAboveBytesPerMs: 4_317 });
+	expect(priced.fetchBelowBytesPerMs).toBe(631_728);
+	// With no head start bigger than the file, it could never arrive in time.
+	expect(storingReadyPays({ ...dressing, aheadBytes: 1_600_000 }).store).toBe(false);
+	expect(storingReadyPays({ ...dressing, work: SETUP_WORK_MIN - 1, aheadBytes: 6_100_000 }).store).toBe(false);
 });

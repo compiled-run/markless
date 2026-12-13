@@ -279,7 +279,32 @@ without running. A wrong bound could only decline a call, never store one: stori
 result over the inline limit below is still declined, whatever its count.
 
 An async call's result is a file fetched when the call runs. A sync call's result travels inside its module,
-only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined.
+only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined unless it can be read when ready.
+
+**Read when ready (checked).** A sync call cannot wait for a file, but it can find one already there. When a sync
+call's result is over the inline limit and the call awaits exactly one other candidate's async result (spec "Arguments
+that are other calls' results"), the build knows the result's file can be asked for before the call runs: from the
+moment that earlier call's combination is picked, or, when neither call has listed values, from when their module
+loads. The page then starts fetching and unpacking the file, and at the call it uses the unpacked value if it is there
+and otherwise drops the fetch and runs the call as written. It never waits, so it can never delay a press.
+
+- The head start is the bytes the earlier call waits on: the app files its run read, or its stored file when that is
+  fetched and smaller. A file can only be unpacked while the page is not busy running code, so only waiting counts.
+- The file shares the link with those bytes and delays them by its own size, so fetching pays when its bytes and
+  unpacking take less than the call's work (`file / rate + unpack < work`), and both streams sharing the link, it is
+  unpacked within the wait when `file / rate + unpack <= head start / rate`. The build stores the result only when some
+  link satisfies both, and writes the file's bytes, the unpack time, the work time and the head start into the reader;
+  the page checks both on its own link (as above: its requests, or the page's link in a linked worker) and fetches
+  only then. Without a measurement it computes.
+- When several combinations of the call take one combination of the earlier call, or the call has listed values the
+  earlier call does not pick, which file to fetch is known only at the call: declined, with the reason.
+- Each call gets its own value: after a read, the next value is unpacked from the kept bytes.
+- The reason reads `read when ready` and gives both link rates. In a `.tsrx` module it is refused, as for a result left
+  computable. A page with no such call imports nothing of it.
+
+With the 3D app's figures from 13 December 2026, its dressing step (146,571,067 units, a 2.1 MB value packed to 1.68 MB),
+taking a land that waits on about 6.1 MB of height maps, is read when ready on a link of at least 4,317 bytes per ms
+(about 35 Mbit/s).
 
 Measured on 11 December 2026 through the size rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
 search index (120 KB gzip from 1.5 MB gzip of notes) are stored by the build. A 3D app's whole prepared land and its

@@ -19,7 +19,7 @@ import {
 	type SetupCall,
 } from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
-import type { StoredOrComputed } from './stored-setup-runtime.ts';
+import type { StoredOrComputed, StoredWhenReady } from './stored-setup-runtime.ts';
 
 const APP_SCRIPT = /\.[cm]?[jt]sx?$/;
 const RUNTIME_SPECIFIER = '\0markless:stored-setup';
@@ -64,6 +64,7 @@ type StoredResult = {
 	readonly chosen: 'file' | 'inline';
 	readonly bytes: Uint8Array;
 	readonly link?: StoredOrComputed;
+	readonly ready?: StoredWhenReady;
 };
 type Span = { readonly start: number; readonly end: number };
 /** A module's chosen calls, and the starts of the workers it must link because they ask the page for its link. */
@@ -141,6 +142,8 @@ export function buildTimeSetup(
 		};
 		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
+		// The later calls read when ready whose files a call's picked combination starts fetching, by that call.
+		const ahead = new Map<number, string[]>();
 		for (const [index, made] of decided.entries()) {
 			const call = calls[index]!;
 			const decision = APP_SCRIPT.test(file) ? made : withoutLinkChoice(made);
@@ -156,15 +159,23 @@ export function buildTimeSetup(
 								decodeMs: cost.decodeMs ?? 0,
 							}
 					: undefined;
+			const ready: StoredWhenReady | undefined =
+				cost?.pays === 'ready' && decision.headStart !== undefined
+					? { resultBytes: cost.resultGzipBytes, computeMs: cost.computeMs!, decodeMs: cost.decodeMs!, aheadBytes: cost.aheadBytes! }
+					: undefined;
 			storedByKey.set(decision.key, {
 				chosen: decision.chosen,
 				bytes: decision.stored,
 				...(link ? { link } : {}),
+				...(ready ? { ready } : {}),
 			});
-			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}`, computable: link !== undefined });
+			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}`, computable: link !== undefined || ready !== undefined });
+			if (ready && call.finite)
+				ahead.set(decision.headStart!, [...(ahead.get(decision.headStart!) ?? []), `${MAKER_SPECIFIER}${decision.key}`]);
 		}
 		if (asWorker && chosen.some(({ computable }) => computable)) linkedWorkers.add(file);
-		return { calls: byValues(chosen), linkedStarts };
+		const starts = [...ahead].map(([index, makers]) => ({ call: calls[index]!, makers }));
+		return { calls: byValues(chosen, starts), linkedStarts };
 	};
 
 	const computableByValues = (specifier: string) =>
@@ -187,27 +198,38 @@ export function buildTimeSetup(
 		return linked;
 	};
 
-	// The chosen combinations of one call whose arguments come from fixed sets become one call that picks by value.
-	const byValues = (chosen: readonly ChosenCall[]): ChosenCall[] => {
-		const sets = new Map<number, ChosenCall[]>();
+	// The chosen combinations of one call whose arguments come from fixed sets become one call that picks by value. A
+	// combination that starts later calls' fetches (`starts`) is picked by value too, even when it is not stored itself.
+	const byValues = (
+		chosen: readonly ChosenCall[],
+		starts: readonly { readonly call: SetupCall; readonly makers: readonly string[] }[],
+	): ChosenCall[] => {
+		type ValueSet = { call: SetupCall; chosen: ChosenCall[]; starts: (typeof starts)[number][] };
+		const sets = new Map<number, ValueSet>();
 		const single: ChosenCall[] = [];
+		const setOf = (call: SetupCall) => {
+			let set = sets.get(call.start);
+			if (!set) sets.set(call.start, (set = { call, chosen: [], starts: [] }));
+			return set;
+		};
 		for (const made of chosen) {
 			if (!made.call.finite) single.push(made);
-			else sets.set(made.call.start, [...(sets.get(made.call.start) ?? []), made]);
+			else setOf(made.call).chosen.push(made);
 		}
-		for (const variants of sets.values()) {
-			const { call } = variants[0]!;
+		for (const start of starts) setOf(start.call).starts.push(start);
+		const valuesOf = (variant: SetupCall, indices: readonly number[]) =>
+			JSON.stringify([...(variant.keyValues ?? []), ...indices.map((index) => variant.args[index])]);
+		for (const { call, chosen: variants, starts: picked } of sets.values()) {
 			const indices = call.finite!.indices;
 			const entries = variants.map(
 				({ call: variant, specifier, computable }) =>
-					[
-						JSON.stringify([...(variant.keyValues ?? []), ...indices.map((index) => variant.args[index])]),
-						specifier.replace(READER_SPECIFIER, MAKER_SPECIFIER),
-						computable,
-					] as const,
+					[valuesOf(variant, indices), specifier.replace(READER_SPECIFIER, MAKER_SPECIFIER), computable] as const,
 			);
-			const key = sha256(JSON.stringify([indices, entries])).toString('hex').slice(0, 16);
-			byValuesByKey.set(key, { indices, entries });
+			const ahead = picked.map(({ call: variant, makers }) => [valuesOf(variant, indices), makers] as const);
+			const key = sha256(JSON.stringify(ahead.length > 0 ? [indices, entries, ahead] : [indices, entries]))
+				.toString('hex')
+				.slice(0, 16);
+			byValuesByKey.set(key, { indices, entries, ahead });
 			single.push({ call, specifier: `${VALUES_SPECIFIER}${key}`, computable: false });
 		}
 		return single.toSorted((a, b) => a.call.start - b.call.start);
@@ -276,10 +298,12 @@ export function buildTimeSetup(
 			const stored = storedByKey.get(key);
 			if (!stored) return null;
 			// A worker's bundle has no file modules, and a file module would be fetched before the page decides.
-			if (maker || stored.link || !page) {
+			if (maker || stored.link || stored.ready || !page) {
 				const read = emittedReader(stored, !page, () =>
 					this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes }),
 				);
+				// A result read when ready is one reader that the call it takes a result from starts, and the call itself reads.
+				if (maker && stored.ready) return `${read.imports}let read;\nexport default () => (read ??= ${read.expression});\n`;
 				return `${read.imports}export default ${maker ? `() => ${read.expression}` : read.expression};\n`;
 			}
 			return readerModule(join(decideOptions().workDir, 'results'), key, stored);
@@ -402,7 +426,7 @@ function mergedFields(before: MessageFields | null, fields: MessageFields | null
 
 // The compiler writes a .tsrx page's reads without the call beside them, so there the call stays in the browser.
 function withoutLinkChoice(decision: SetupDecision): SetupDecision {
-	if (decision.cost?.pays !== 'link') return decision;
+	if (decision.cost?.pays !== 'link' && decision.cost?.pays !== 'ready') return decision;
 	const { stored: _stored, ...declined } = decision;
 	return {
 		...declined,
@@ -433,10 +457,19 @@ function emittedReader(
 		};
 	const url = `import.meta.ROLLUP_FILE_URL_${emit()}`;
 	const integrity = JSON.stringify(`sha256-${sha256(stored.bytes).toString('base64')}`);
-	const reader = !stored.link ? 'storedSetupFile' : inWorker ? 'storedOrComputedInWorker' : 'storedOrComputed';
+	const known = stored.link ?? stored.ready;
+	const reader = stored.ready
+		? inWorker
+			? 'storedWhenReadyInWorker'
+			: 'storedWhenReady'
+		: !stored.link
+			? 'storedSetupFile'
+			: inWorker
+				? 'storedOrComputedInWorker'
+				: 'storedOrComputed';
 	return {
 		imports: `import { ${reader} } from ${runtime};\n`,
-		expression: `${reader}(${url}, ${integrity}${stored.link ? `, ${JSON.stringify(stored.link)}` : ''})`,
+		expression: `${reader}(${url}, ${integrity}${known ? `, ${JSON.stringify(known)}` : ''})`,
 	};
 }
 
@@ -444,12 +477,18 @@ type ByValues = {
 	readonly indices: readonly number[];
 	/** Each stored combination: its values as JSON, its reader, and whether that reader keeps the call beside it. */
 	readonly entries: readonly (readonly [string, string, boolean])[];
+	/** Each combination that starts later calls' readers, read when ready: its values as JSON and their makers. */
+	readonly ahead: readonly (readonly [string, readonly string[]])[];
 };
 
-function byValuesModule({ indices, entries }: ByValues): string {
+function byValuesModule({ indices, entries, ahead }: ByValues): string {
 	const imports = entries.map(([, specifier], index) => `import r${index} from ${JSON.stringify(specifier)};\n`);
 	const table = entries.map(([values, , computable], index) => `[${JSON.stringify(values)}, r${index}, ${computable}]`);
-	return `${imports.join('')}import { storedByValues } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedByValues(${JSON.stringify(indices)}, [${table.join(', ')}]);\n`;
+	const later = ahead.flatMap(([, makers]) => makers);
+	const laterImports = later.map((specifier, index) => `import a${index} from ${JSON.stringify(specifier)};\n`);
+	let next = 0;
+	const starts = ahead.map(([values, makers]) => `[${JSON.stringify(values)}, [${makers.map(() => `a${next++}`).join(', ')}]]`);
+	return `${imports.join('')}${laterImports.join('')}import { storedByValues } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedByValues(${JSON.stringify(indices)}, [${table.join(', ')}]${starts.length > 0 ? `, [${starts.join(', ')}]` : ''});\n`;
 }
 
 // A reason can quote an error that names a file by its path on this machine; the report names it from the app root.
@@ -463,14 +502,14 @@ function rootRelative(report: string, root: string): string {
 // What the report keeps: no result bytes, no measured times and no reuse of an earlier build's runs, which vary
 // between builds of one tree.
 function reportedDecision(
-	{ stored: _stored, cost: _cost, runsReused: _reused, ...reported }: SetupDecision,
+	{ stored: _stored, cost: _cost, runsReused: _reused, headStart: _headStart, ...reported }: SetupDecision,
 	file: string,
 	start: number,
 ): ReportedDecision {
 	return { ...reported, file, start };
 }
 
-type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused'> & {
+type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused' | 'headStart'> & {
 	readonly file: string;
 	readonly start: number;
 };

@@ -9,6 +9,7 @@ import type { ExportWriters } from '../hooks/export-writers.ts';
 import {
 	INLINE_SETUP_MAX_BYTES,
 	SETUP_WORK_MIN,
+	storingReadyPays,
 	storingSetupPays,
 	workNeeded,
 	type SetupCostDecision,
@@ -28,6 +29,8 @@ export type SetupDecision = {
 	readonly stored?: Uint8Array;
 	/** No module in the call's reach and no file it read changed since the build that ran it. */
 	readonly runsReused?: true;
+	/** Read when ready: the module's call whose start begins fetching this result's file. */
+	readonly headStart?: number;
 	/** Modules the call's import graph evaluates and app files it read: what the key covers. */
 	readonly inputs?: { readonly modules: readonly string[]; readonly files: readonly string[] };
 };
@@ -98,40 +101,87 @@ export async function decideSetupCalls(
 			const made = isDecision(runs) ? undefined : runs.get(plan.codeKey)!;
 			if (!decisions.has(index))
 				decisions.set(index, made ? decidedSafely(plan, made, options) : { ...(runs as SetupDecision), call: plan.label });
-			results.set(index, made ? passedResult(plan, made, options) : NOT_RUN);
+			results.set(index, made ? passedResult(plan, made, options, decisions.get(index)!) : NOT_RUN);
 		}
 	}
-	return calls.map(
-		(_, index) =>
-			decisions.get(index) ?? {
-				call: labels[index]!,
-				chosen: false,
-				reasons: [{ basis: 'proven', text: 'its arguments wait on each other' }],
-			},
+	return withReadyStarts(
+		calls,
+		calls.map(
+			(_, index) =>
+				decisions.get(index) ?? {
+					call: labels[index]!,
+					chosen: false,
+					reasons: [{ basis: 'proven', text: 'its arguments wait on each other' }],
+				},
+		),
 	);
 }
 
-/** What a call's runs give another call as an argument: its first run's result file and that result's key. */
-type PassedResult = { readonly file: string; readonly key: string; readonly isPromise: boolean };
+// A result read when ready is fetched when the call it takes a result from picks its combination, so that pick must name
+// exactly one of its own.
+function withReadyStarts(calls: readonly SetupCall[], decided: readonly SetupDecision[]): SetupDecision[] {
+	const startedBy = (index: number) => {
+		const { headStart } = decided[index]!;
+		return headStart === undefined ? undefined : `${calls[index]!.start}:${headStart}`;
+	};
+	const shared = new Map<string, number>();
+	for (const index of decided.keys()) {
+		const started = startedBy(index);
+		if (started) shared.set(started, (shared.get(started) ?? 0) + 1);
+	}
+	return decided.map((decision, index) => {
+		const { headStart } = decision;
+		if (headStart === undefined) return decision;
+		const text =
+			calls[index]!.finite && !calls[headStart]!.finite
+				? `its own values are known only at the call, and ${setupCallName(calls[headStart]!)}, whose result it takes, picks none of them`
+				: shared.get(startedBy(index)!)! > 1
+					? `several of its combinations take the same result of ${setupCallName(calls[headStart]!)}, so which file to fetch is known only at the call`
+					: undefined;
+		if (!text) return decision;
+		const { stored: _stored, headStart: _start, ...declined } = decision;
+		return { ...declined, chosen: false, reasons: [...decision.reasons, { basis: 'proven', text }] };
+	});
+}
+
+const setupCallName = (call: SetupCall) => ('local' in call ? call.local.name : call.exportName);
+
+/**
+ * What a call's runs give another call as an argument: its first run's result file and that result's key, and the
+ * bytes the page waits on while it makes or fetches that result.
+ */
+type PassedResult = { readonly file: string; readonly key: string; readonly isPromise: boolean; readonly aheadBytes: number };
+
+/** A call whose file can be asked for when the one call whose result it awaits starts, with the bytes that call waits on. */
+type ReadyPlan = PlannedCall & { readonly headStart?: { readonly call: number; readonly bytes: number } };
 
 const NOT_RUN: SetupReason = { basis: 'checked', text: 'is not run at build time' };
 
 // The result passes on only when both runs agree, so the call taking it is checked against one value.
-function passedResult(plan: PlannedCall, { runs }: CallRuns, options: SetupDecideOptions): PassedResult | SetupReason {
+function passedResult(
+	plan: PlannedCall,
+	{ runs }: CallRuns,
+	options: SetupDecideOptions,
+	decision: SetupDecision,
+): PassedResult | SetupReason {
 	const [first, second] = runs as [SetupRunOutput, SetupRunOutput | undefined];
 	const refusal = firstRunRefusal(first);
 	if (refusal) return refusal;
 	if (!second?.ok || second.sha !== (first as Run).sha)
 		return { basis: 'checked', text: 'gives a different result in its second run' };
 	const file = runResultFiles(options.workDir, plan.codeKey)[0];
-	return { file, key: resultKey(plan, first as Run), isPromise: (first as Run).isPromise };
+	// The page waits on the files the call reads, or on its stored file when that is fetched and smaller.
+	const inputs = readGzipBytes(plan, first as Run);
+	const aheadBytes = decision.chosen === 'file' && decision.stored ? Math.min(inputs, decision.stored.length) : inputs;
+	return { file, key: resultKey(plan, first as Run), isPromise: (first as Run).isPromise, aheadBytes };
 }
 
 function withResults(
 	plan: PlannedCall,
 	results: ReadonlyMap<number, PassedResult | SetupReason>,
-): PlannedCall | SetupReason {
+): ReadyPlan | SetupReason {
 	const passed: { index: number; file: string; key: string }[] = [];
+	const awaited: { call: number; bytes: number }[] = [];
 	for (const result of plan.call.resultArgs ?? []) {
 		const from = results.get(result.call)!;
 		if (!('file' in from))
@@ -142,8 +192,11 @@ function withResults(
 				text: `argument ${result.index + 1} is the promise ${result.label} returns, which the page passes on without waiting for it`,
 			};
 		passed.push({ index: result.index, file: from.file, key: from.key });
+		if (from.isPromise) awaited.push({ call: result.call, bytes: from.aheadBytes });
 	}
-	return passed.length === 0 ? plan : withResultFiles(plan, passed);
+	if (passed.length === 0) return plan;
+	const filled = withResultFiles(plan, passed);
+	return awaited.length === 1 ? ({ ...filled, headStart: awaited[0]! } satisfies ReadyPlan) : filled;
 }
 
 export async function decideSetupCall(
@@ -228,7 +281,7 @@ function firstRunRefusal(first: SetupRunOutput): SetupReason | null {
 	return null;
 }
 
-function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Priced {
+function priced(plan: ReadyPlan, first: Run, options: SetupDecideOptions): Priced {
 	const stored = readFileSync(runResultFiles(options.workDir, plan.codeKey)[0]);
 	const files = first.reads.map((read) => read.file!);
 	const key = resultKey(plan, first).slice(0, 16);
@@ -236,8 +289,10 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 		modules: plan.reach.modules.map(options.display),
 		files: files.map(options.display),
 	};
-	const carried = first.isPromise ? 'file' : 'inline';
-	if (carried === 'inline' && stored.length > INLINE_SETUP_MAX_BYTES)
+	const overLimit = !first.isPromise && stored.length > INLINE_SETUP_MAX_BYTES;
+	// A sync call cannot wait for a file, but one the call it awaits gives a head start can be there by the time it runs.
+	const carried = first.isPromise || (overLimit && plan.headStart) ? 'file' : 'inline';
+	if (overLimit && carried === 'inline')
 		return {
 			stored,
 			shipped: stored,
@@ -249,19 +304,27 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 				text: `a sync call's result of ${stored.length} bytes is over the ${INLINE_SETUP_MAX_BYTES}-byte inline limit`,
 			},
 		};
-	// A data module other code still uses stays in the bundle, so storing saves none of its bytes.
-	const shared = new Set(plan.reach.sharedImports);
-	const read = [...files, ...plan.reach.modules.filter((module) => isDataModule(module) && !shared.has(module))];
 	const shipped = carried === 'file' ? storedFileOf(options.workDir, stored) : stored;
-	const cost = storingSetupPays({
+	const priceOf = {
 		// A host sends a stored file as it is, and compresses the module an inline result travels in.
 		resultGzipBytes: carried === 'file' ? shipped.length : gzipSync(stored).length,
 		resultBytes: stored.length,
-		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
+		inputGzipBytes: readGzipBytes(plan, first),
 		...(first.work === undefined ? {} : { work: first.work }),
 		fetchable: carried === 'file',
-	});
+	};
+	const cost = overLimit ? storingReadyPays({ ...priceOf, aheadBytes: plan.headStart!.bytes }) : storingSetupPays(priceOf);
 	return { stored, shipped, key, inputs, carried, cost };
+}
+
+// The gzip bytes of the app files a call reads; a data module other code still uses stays in the bundle, so it saves none.
+function readGzipBytes(plan: PlannedCall, first: Run): number {
+	const shared = new Set(plan.reach.sharedImports);
+	const read = [
+		...first.reads.map((read) => read.file!),
+		...plan.reach.modules.filter((module) => isDataModule(module) && !shared.has(module)),
+	];
+	return read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0);
 }
 
 // Every module the call's import graph evaluates, its arguments, and the bytes of every file its run read.
@@ -278,7 +341,7 @@ export function worthSecondRun(plan: PlannedCall, first: SetupRunOutput, options
 }
 
 // The first run's checks and the cost model, then the second run's check.
-function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDecideOptions): SetupDecision {
+function decided(plan: ReadyPlan, { runs, reused }: CallRuns, options: SetupDecideOptions): SetupDecision {
 	const declined = (
 		reasons: readonly SetupReason[],
 		extra: Partial<SetupDecision> = {},
@@ -336,6 +399,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 		stored: price.shipped,
 		inputs,
 		...(reused ? { runsReused: true as const } : {}),
+		...(cost!.pays === 'ready' ? { headStart: plan.headStart!.call } : {}),
 	};
 }
 
@@ -362,6 +426,13 @@ function costText(cost: SetupCostDecision, bytes: number): string {
 		return `stored: ${result}, smaller than the ${cost.inputGzipBytes} B gzip of app files the call reads`;
 	if (cost.pays === 'link')
 		return `stored and still computable: ${result}, and its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured against ${cost.decodeMs} ms to unpack it, so a page fetches it on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms and computes it otherwise`;
+	if (cost.aheadBytes !== undefined) {
+		const wait = `the call whose result it takes waits on ${cost.aheadBytes} B, so its file arrives within that wait on a link of at most ${cost.fetchBelowBytesPerMs} bytes per ms`;
+		const work = cost.work === undefined ? 'its work was not counted' : `its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured against ${cost.decodeMs} ms to unpack it`;
+		return cost.store
+			? `read when ready: ${result}, over the inline limit for a sync call; ${work}, so fetching saves time on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms, and ${wait}; the page uses the file if it is there at the call and computes otherwise`
+			: `declined: ${result}, over the inline limit for a sync call; ${work}, and ${wait}, so no link both saves time and brings the file in time`;
+	}
 	const files =
 		cost.inputGzipBytes === 0
 			? 'the call reads no app file'

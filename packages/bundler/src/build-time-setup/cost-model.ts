@@ -35,14 +35,36 @@ export type SetupCostDecision = SetupCost & {
 	 * What pays for storing: fewer bytes than the files the call reads, work the page no longer does, or, for a page whose
 	 * link is fast enough, work that takes longer than fetching the result's extra bytes.
 	 */
-	readonly pays?: 'bytes' | 'work' | 'link';
+	readonly pays?: 'bytes' | 'work' | 'link' | 'ready';
 	/** For `link`: fetching wins on a link that delivers at least this many bytes per millisecond. */
 	readonly fetchAboveBytesPerMs?: number;
 	/** For `link`: how long the work takes on the fastest machine measured, the longest a page waits on a late fetch. */
 	readonly computeMs?: number;
 	/** For `link`: how long unpacking the fetched file takes on the fastest machine measured. */
 	readonly decodeMs?: number;
+	/** For `ready`: the bytes the call whose result it takes waits on, the head start its file has to arrive in. */
+	readonly aheadBytes?: number;
+	/** For `ready`: on a faster link than this the file, sharing the link, no longer arrives while that call waits. */
+	readonly fetchBelowBytesPerMs?: number;
 };
+
+/**
+ * A sync call's result over the inline limit, read only if its file has arrived by the call (spec 16, "Read when
+ * ready"). The file shares the link with the earlier call's own bytes and delays them as long as it takes, so fetching
+ * wins when its bytes and unpacking take less than the work (`file / rate + decode < compute`), and at a fair share it
+ * arrives at `2 file / rate` while that call's wait ends at `(ahead + file) / rate`: unpacked within it when
+ * `file / rate + decode <= ahead / rate`.
+ */
+export function storingReadyPays(cost: SetupCost & { readonly aheadBytes: number }): SetupCostDecision {
+	if (cost.work === undefined || cost.work < SETUP_WORK_MIN) return { ...cost, store: false };
+	const computeMs = (cost.work * FASTEST_NS_PER_WORK_UNIT) / 1e6;
+	const decodeMs = Math.max(1, Math.ceil(((cost.resultBytes ?? 0) * FASTEST_NS_PER_UNPACKED_BYTE) / 1e6));
+	const fetchAbove = Math.ceil(cost.resultGzipBytes / (computeMs - decodeMs));
+	const fetchBelow = Math.floor((cost.aheadBytes - cost.resultGzipBytes) / decodeMs);
+	const priced = { ...cost, computeMs: Math.ceil(computeMs), decodeMs, fetchBelowBytesPerMs: fetchBelow };
+	if (decodeMs >= computeMs || fetchBelow <= fetchAbove) return { ...priced, store: false };
+	return { ...priced, store: true, pays: 'ready', fetchAboveBytesPerMs: fetchAbove };
+}
 
 /**
  * Whether shipping a call's result beats shipping the app files it reads, or beats doing its work in the page.
