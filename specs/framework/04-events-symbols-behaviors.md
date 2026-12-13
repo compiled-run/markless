@@ -382,6 +382,64 @@ Semantics:
 - **Not a lifecycle.** Like `onVisible`, it is not a reactive computation and
   not a mount hook: it needs an element, runs once, and reads current values.
 
+### `onBeforeUpdate`, `onAfterUpdate` and `onBeforeRemove` — the element around an update
+
+An update is Markless changing an element on screen to match new state. Three
+element props hand the element to a function around an update, so animation
+code can measure before and move after:
+
+```tsrx
+<ul onBeforeUpdate={measure} onAfterUpdate={move}>
+  @for (const card of cards; key card) {
+    <li onBeforeRemove={leave}>{card}</li>
+  }
+</ul>
+```
+
+Semantics:
+
+- `onBeforeUpdate(element)` runs once per graph pass in which Markless changes
+  what is rendered in the element or inside it (text, attributes, keyed rows,
+  which `@if` arm shows), before that pass lands anything. The state is already
+  new; the element still shows the old state. Its return value is the pass's
+  snapshot.
+- A pass that only changes the inputs of an `attach` behavior on or inside the
+  element calls neither `onBeforeUpdate` nor `onAfterUpdate`: Markless renders
+  nothing there, the behavior does.
+- `onAfterUpdate(element, snapshot)` runs once that pass has landed, in the
+  same task, before paint. `snapshot` is what `onBeforeUpdate` returned for the
+  same pass, or `undefined`.
+- `onBeforeRemove(element)` runs when a row of a keyed `@for` is about to be
+  removed, with the row still in its place. A returned promise keeps the row,
+  inert and in its own place on the page, until it settles; the rows that stay are
+  not moved for it. Anything else removes the row at once.
+- A handler is called with positional arguments, not a browser event object.
+  A function that declares more parameters than these is a type error.
+- A handler that throws does not stop the update; the error is reported as an
+  uncaught one would be.
+- **No state writes.** The three functions must not write state. A write the
+  analysis can see (in the inline function or a component-body function it
+  calls) is the build error `MARKLESS_UPDATE_MOMENT_WRITES_STATE`. A write it
+  cannot see (an imported function) is detected at runtime when the call
+  starts a pass no other write had started: the write lands once, an error is
+  reported, and no moment is called for that pass, so it cannot loop. The check
+  lives in `packages/web/src/fns/moment-writes.ts`, written so any other caller
+  at the same moment can share it.
+- **Pay per use.** The analyzer publishes `updateMoments` on the module graph
+  interface when a component has one of the props itself or renders a
+  component that does, through imports. Only a page whose analysis carries that
+  fact installs the moments after resume (the `web/fns/update-moments`
+  module) and wraps its row mint with the leaving part; such a page takes the
+  full resume path. A page without it gains no code and runs nothing. Its
+  files are byte-identical to a build without the props when no page of the
+  app uses them; when another page does, the bundler's automatic chunking can
+  still regroup modules both pages share (an open chunking defect, not part of
+  this feature).
+- Limits: `onBeforeRemove` covers only the top element of a keyed `@for` row,
+  not `@if`/`@else` arms or `@empty`; a text change inside a row's own content
+  does not call the list's moments; a promise that never settles keeps the row;
+  a page started with `render()` does not install the moments.
+
 ### `onDocument*` and `onWindow*` — page-wide events an element owns
 
 A listener on the document or the window is written on an ordinary element, as

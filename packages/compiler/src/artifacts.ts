@@ -708,6 +708,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly overlayRecords?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
+	readonly updateMoments?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	readonly render: {
@@ -750,6 +752,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
+			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
@@ -2448,6 +2452,7 @@ export type StateLoweringInput = {
 export type StateLoweringDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_STATE_UNRESOLVED_WRITE'
+		| 'MARKLESS_UPDATE_MOMENT_WRITES_STATE'
 		| 'MARKLESS_STATE_LOCAL_WRITE_UNTRACKED'
 		| 'MARKLESS_STATE_DYNAMIC_PATH_READ'
 		| 'MARKLESS_STATE_DYNAMIC_PATH_WRITE'

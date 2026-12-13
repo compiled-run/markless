@@ -4027,6 +4027,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_UI_IMPORT_SHAPE.ts'),
 	},
+	MARKLESS_UPDATE_MOMENT_WRITES_STATE: {
+		description:
+			'A function given to onBeforeUpdate, onAfterUpdate or onBeforeRemove writes to state.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: true,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_UPDATE_MOMENT_WRITES_STATE.ts'),
+	},
 	MARKLESS_WIDGET_INSTANCE_UNRESOLVED: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

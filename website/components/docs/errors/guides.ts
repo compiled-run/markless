@@ -289,6 +289,16 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'A `computed()` reads values and returns a result. This one also writes to state, and that write wakes the same computed again.',
 		how: 'Keep `computed()` free of writes. Move the write into an event handler.',
 	},
+	MARKLESS_UPDATE_MOMENT_WRITES_STATE: {
+		summary: 'A function given to onBeforeUpdate, onAfterUpdate or onBeforeRemove writes to state.',
+		what: 'These functions run while Markless changes an element on screen to match new state. A write there starts another change from inside this one, and that change can call the same function again.',
+		how: 'Write state in the event handler that started the change. Use these functions only to read and animate the element they are given.',
+		example: [
+			'let count = state(0);',
+			'<button onClick={() => (count = count + 1)}>Add</button>',
+			'<p onAfterUpdate={(paragraph) => paragraph.animate([{ opacity: 0.4 }, { opacity: 1 }], 200)}>{count}</p>',
+		],
+	},
 	MARKLESS_STATE_WRITE_IN_TEMPLATE: {
 		summary: 'An expression in the markup writes to state.',
 		what: 'Expressions in markup only read values. This one also writes to state, and the write wakes the same expression again.',

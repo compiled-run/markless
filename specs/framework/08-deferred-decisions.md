@@ -25,6 +25,12 @@ their prerequisites exist:
   (void-returning, no status reads), with the bump-a-state alias idiom as the
   documented interim.
 - Writable `computed()` (optimistic state).
+- Handing the update itself to `onBeforeUpdate` (an `applyUpdate` second
+  argument, for wrapping APIs and view transitions). Built as research and
+  removed before landing; the work is on the local branch
+  `research/anim-apply-update`. Also deferred: a fixed order between attach's
+  `update()` and `onAfterUpdate` when both are due in one pass (proposed: attach
+  first), and watching text inside a keyed row under a moment element.
 - Explicit sibling reveal ordering beyond independent async boundary streaming.
   The deferred coordination direction is documented below; default streaming
   boundary behavior is specified in [12-arm-rendering.md](./12-arm-rendering.md).

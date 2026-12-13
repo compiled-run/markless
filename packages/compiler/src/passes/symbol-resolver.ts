@@ -1,4 +1,5 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
+import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
 	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
@@ -9,6 +10,7 @@ import type {
 	LoweredStateRead,
 	LoweredStateWrite,
 	PlannedSymbol,
+	StateLoweringDiagnostic,
 	PlannedSymbolCrossModuleInline,
 	SemanticGraphAlias,
 	SemanticGraphBinding,
@@ -108,6 +110,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			? [...resets, [runner, ...resets.map(([id]) => id!)]]
 			: resets;
 	};
+	const momentWrites: StateLoweringDiagnostic[] = [];
 	for (const event of input.payloadArena.view.events) {
 		if (event.handlerSource === undefined) continue;
 
@@ -138,6 +141,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			...inlined.spans,
 			...(event.handlerDefinitionSpans ?? []),
 		]);
+		momentWrites.push(...updateMomentWriteDiagnostics(event.eventName, writes, sourceSpan));
 		const shownReads = handlerShownReads(reads, writes, input.semanticGraph);
 		const entryMarks = entryMarksOf(ownTurnWrites(source, writes, semanticsReader));
 		const catchRunnerGraphNodeId = catchRunnerFor(event.handlerCatchBoundaryId);
@@ -431,7 +435,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				eventName: event.eventName,
 				syncPolicy: event.syncPolicy,
 			})),
-		diagnostics: input.payloadArena.diagnostics,
+		diagnostics: momentWrites.length ? [...input.payloadArena.diagnostics, ...momentWrites] : input.payloadArena.diagnostics,
 	};
 }
 

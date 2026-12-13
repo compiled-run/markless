@@ -568,6 +568,9 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						keyedRepeats: (inputs.semanticGraph as SemanticGraphArtifact).keyedRepeats,
 						events: (inputs.semanticGraph as SemanticGraphArtifact).events,
 						behaviors: (inputs.semanticGraph as SemanticGraphArtifact).behaviors,
+						rendersUpdateMoments:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.updateMoments === true,
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),

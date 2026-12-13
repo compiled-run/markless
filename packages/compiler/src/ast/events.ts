@@ -1,12 +1,12 @@
 import { protocolGlobalEventName, type ProtocolGlobalEventTarget } from '@markless/serializer/protocol-global-events';
 import { DOCUMENT_EVENT_TYPES, WINDOW_EVENT_TYPES } from './global-event-types.generated.ts';
+import { EXIT_ATTRIBUTE_NAME, EXIT_EVENT_NAME } from '@markless/web/fns/update-moment-names';
 
-/** Whether a JSX attribute names an event handler: `on` followed by an upper-case letter, as in `onClick`. */
+/** Whether a JSX attribute names an event handler: `on` followed by an upper-case letter, as in `onClick` or `onBeforeRemove`. */
 export function isEventAttribute(attribute: string): boolean {
 	return (
-		attribute.startsWith('on') &&
-		attribute.length > 2 &&
-		attribute[2] === attribute[2]!.toUpperCase()
+		attribute === EXIT_ATTRIBUTE_NAME ||
+		(attribute.startsWith('on') && attribute.length > 2 && attribute[2] === attribute[2]!.toUpperCase())
 	);
 }
 
@@ -77,6 +77,7 @@ export function globalEventAlternative(
 
 /** The event an `on*` attribute listens to: `onPointerDownCapture` is `pointerdown`, `onDocumentKeyDown` is `document.keydown`. */
 export function normalizeEventName(attribute: string): string {
+	if (attribute === EXIT_ATTRIBUTE_NAME) return EXIT_EVENT_NAME;
 	const global = globalEventAttribute(attribute);
 	if (global) return protocolGlobalEventName(global.target, global.type);
 	return elementEventType(attribute.slice(2));

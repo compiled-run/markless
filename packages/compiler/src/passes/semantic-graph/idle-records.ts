@@ -1,4 +1,5 @@
 import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 
@@ -60,6 +61,21 @@ export function componentsWithBehaviors(
 		],
 		importedModuleInterfaces,
 		(component) => component.behaviorRecords === true,
+	);
+}
+
+/** Components that have an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove themselves, or render a component that does. */
+export function componentsWithUpdateMoments(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.events.flatMap((event) =>
+			event.componentName && isUpdateMomentEvent(event.eventName) ? [event.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.updateMoments === true,
 	);
 }
 

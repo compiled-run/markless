@@ -1,0 +1,102 @@
+import PageMeta from '../../components/page-meta.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsrx';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
+import Sidebar from '../../components/docs/sidebar.tsrx';
+
+<SiteNavbar />
+<Sidebar />
+
+# Animation
+
+<PageMeta time="3 min" assumes="state, lists" />
+
+<Subtitle text="An update is Markless changing an element on screen to match new state. Three props hand you the element around an update, so an animation library can move it." />
+
+| Prop | Called | Gets | Returns |
+| --- | --- | --- | --- |
+| `onBeforeUpdate` | just before Markless changes what is rendered in the element or inside it | the element | anything; it is handed to `onAfterUpdate` |
+| `onAfterUpdate` | right after the change, before the browser paints | the element, and what `onBeforeUpdate` returned | nothing |
+| `onBeforeRemove` | just before a row of a keyed `@for` is removed | the row's element | a promise to keep the row until it settles |
+
+When `onBeforeUpdate` runs, the state is already new. The element still shows the old state, so this is the moment to measure where things are.
+
+What counts as a change is what Markless renders: text, attributes, the rows of a `@for`, and which branch of an `@if` shows, in the element or inside it (see Limits for text inside a row). A change to the inputs of an `attach` behavior alone does not call `onBeforeUpdate` or `onAfterUpdate`, because Markless renders nothing there; the behavior does.
+
+## A list that moves
+
+The list below records where its cards are before an update and animates them to their new places after it. A removed card fades out before it goes. The animation code uses GSAP's Flip plugin and lives in its own module.
+
+```ts title="card-motion.ts"
+import { gsap } from 'gsap';
+import { Flip } from 'gsap/Flip';
+
+gsap.registerPlugin(Flip);
+const leaving = new Map<Element, () => void>();
+
+export function measure(list: HTMLElement): Flip.FlipState {
+	return Flip.getState([list, ...list.children]);
+}
+
+export function leave(card: HTMLElement): Promise<void> {
+	card.style.display = 'none';
+	return new Promise((done) => leaving.set(card, done));
+}
+
+export function move(list: HTMLElement, before: Flip.FlipState): void {
+	const finished = [...leaving.values()];
+	leaving.clear();
+	Flip.from(before, {
+		duration: 0.35,
+		nested: true,
+		absoluteOnLeave: true,
+		onEnter: (cards) => gsap.fromTo(cards, { opacity: 0 }, { opacity: 1, duration: 0.35 }),
+		onLeave: (cards) => gsap.to(cards, { opacity: 0, duration: 0.35 }),
+		onComplete: () => finished.forEach((done) => done()),
+	});
+}
+```
+
+```tsrx title="card-list.tsrx"
+import { state } from '@markless/core';
+import { leave, measure, move } from './card-motion.ts';
+
+export default function CardList() @{
+	let cards = state([1, 2, 3, 4]);
+	let next = state(5);
+
+	<section>
+		<button onClick={() => { cards = [next, ...cards]; next = next + 1; }}>Add</button>
+		<button onClick={() => (cards = [...cards].reverse())}>Reverse</button>
+		<ul onBeforeUpdate={measure} onAfterUpdate={move}>
+			@for (const card of cards; key card) {
+				<li onBeforeRemove={leave}>
+					{'Card ' + card}
+					<button onClick={() => (cards = cards.filter((each) => each !== card))}>Remove</button>
+				</li>
+			}
+		</ul>
+	</section>
+}
+```
+
+- `measure` runs before every update that changes the list, and its answer reaches `move`.
+- `leave` hides the removed card, and Flip fades it out from where it stood. The promise settles when Flip is done, and then Markless removes the card.
+- Each card has a `key`, so Markless moves the same element when the order changes. That is what lets Flip follow it.
+
+## These functions must not change state
+
+They run while Markless updates the page. A write there would start another update from inside this one.
+
+- When the build can see the write, in an inline function or a function from the component body, it stops with [`MARKLESS_UPDATE_MOMENT_WRITES_STATE`](/errors/MARKLESS_UPDATE_MOMENT_WRITES_STATE).
+- When it cannot, for example in an imported function, the write still happens once and Markless reports an error. The functions are not called again for that write.
+
+Change state in the event handler that started the update instead.
+
+## Limits
+
+- `onBeforeRemove` works on the top element of a row in a keyed `@for`. Elements that leave through `@if`, `@else` or `@empty` are removed at once.
+- A change to the text inside a row does not call the list's `onBeforeUpdate` and `onAfterUpdate`. Adding, removing and moving rows does.
+- A promise from `onBeforeRemove` that never settles keeps the row on the page.
+- A plugin is registered in an imported module, as `card-motion.ts` does, not at the top of a `.tsrx` file.
+
+[Lists](/concepts/lists) explains keys.
