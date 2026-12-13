@@ -97,7 +97,9 @@ describe('the workers a module starts', () => {
 		const { starts } = facts(
 			["const shared = new SharedWorker(new URL('./s.ts', import.meta.url));", 'shared.port.postMessage(1);'].join('\n'),
 		);
-		expect(starts.map(({ specifier, posted }) => ({ specifier, posted }))).toEqual([{ specifier: './s.ts', posted: null }]);
+		expect(starts.map(({ specifier, posted, shared }) => ({ specifier, posted, shared }))).toEqual([
+			{ specifier: './s.ts', posted: null, shared: true },
+		]);
 	});
 });
 

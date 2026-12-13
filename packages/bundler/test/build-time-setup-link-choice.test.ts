@@ -3,8 +3,10 @@ import {
 	measuredLink,
 	packStoredValue,
 	FIRST_LOAD_BYTES_META,
+	linkWorker,
 	pathTimes,
 	storedOrComputed,
+	storedOrComputedAskingPage,
 } from '../src/build-time-setup/stored-setup-runtime.ts';
 
 // A stored result left computable: the page reads its link from requests it already made and fetches the result only
@@ -141,4 +143,32 @@ test('a page whose head says it loads 2 MB before its first input computes where
 	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(500_000, 0, 50)]);
 	expect(await read(async () => computed)).toBe(computed);
 	expect(fetchCalls).toEqual([]);
+});
+
+test("a worker asks the page for its link at the call: the page's link and first-load bytes decide", async () => {
+	const fetchCalls = stubFetch(5);
+	const fast = { link: { bytesPerMs: 10_000, roundTripMs: 10 }, pageBytes: 0 };
+	const read = storedOrComputedAskingPage('/r.bin', 'sha256-x', known, async () => fast);
+	expect(((await read(async () => computed)) as typeof stored).name).toBe('stored');
+	expect(fetchCalls).toEqual(['/r.bin']);
+	for (const answer of [{ link: undefined, pageBytes: 0 }, { ...fast, pageBytes: 2_000_000 }]) {
+		const compute = storedOrComputedAskingPage('/r.bin', 'sha256-x', known, async () => answer);
+		expect(await compute(async () => computed)).toBe(computed);
+	}
+	expect(fetchCalls).toEqual(['/r.bin']);
+});
+
+test("the page answers a linked worker's ask over the port it hands, and app listeners never see the ask", async () => {
+	vi.stubGlobal('performance', {
+		getEntriesByType: (type: string) => (type === 'resource' ? [entry(500_000, 0, 50)] : []),
+	});
+	const worker = linkWorker(new EventTarget() as Worker);
+	const seen: unknown[] = [];
+	worker.addEventListener('message', (event) => seen.push((event as MessageEvent).data));
+	const { port1, port2 } = new MessageChannel();
+	const answer = new Promise((done) => (port1.onmessage = (event) => (port1.close(), done(event.data))));
+	worker.dispatchEvent(new MessageEvent('message', { data: { marklessLinkAsk: true }, ports: [port2] }));
+	worker.dispatchEvent(new MessageEvent('message', { data: { total: 3 } }));
+	expect(await answer).toEqual({ link: { bytesPerMs: 10_000, roundTripMs: 10 }, pageBytes: 0 });
+	expect(seen).toEqual([{ total: 3 }]);
 });

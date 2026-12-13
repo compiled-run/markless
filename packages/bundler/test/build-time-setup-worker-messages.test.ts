@@ -39,9 +39,10 @@ const calls = (found: ReturnType<typeof setupCalls>) =>
 
 test("the page's messages list each field from constants, listed values and a parameter's call sites", () => {
 	const { posted } = setupCalls(page, '/app/page.ts', { './looks.ts': { LOOKS: ['a', 'b'] } });
-	expect(posted).toEqual([
+	expect(posted.map(({ start: _start, ...rest }) => rest)).toEqual([
 		{ specifier: './land-worker.ts', fields: { name: ['valley'], look: ['a', 'b'], detail: [true, false] } },
 	]);
+	expect(page.slice(posted[0]!.start!.start, posted[0]!.start!.end)).toMatch(/^new Worker\(new URL\('\.\/land-worker\.ts', import\.meta\.url\)[^;]*\)$/);
 });
 
 test('a call in the handler taking those fields is one candidate per combination', () => {
@@ -68,7 +69,7 @@ test('without the messages, or with a field the pages do not list, the call is r
 });
 
 test('a field a page cannot list, a worker handed elsewhere and an exported function keep the messages unknown', () => {
-	const posted = (source: string) => setupCalls(source, '/app/page.ts').posted;
+	const posted = (source: string) => setupCalls(source, '/app/page.ts').posted.map(({ start: _start, ...rest }) => rest);
 	expect(
 		posted(
 			[

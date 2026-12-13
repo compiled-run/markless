@@ -101,6 +101,17 @@ stores would depend on that order: the build fails and names both modules. The r
 yet; storing a whole round trip ("start, post, take the reply" as one call) is a follow-up. Parameters' call-site
 values are used for posted messages only for now, so no other call changes.
 
+**A worker asks the page for its link.** A worker's Resource Timing sees none of the page's requests, so a result left
+computable (below) read in a worker would always compute. When a script module starts a dedicated worker, the pass
+decides the worker there first, from its file and the values posted to it (the worker's own bundle then finds that
+decision); if the worker will read such a result, the start is wrapped, `linkWorker(new Worker(...))`, imported from a
+module only such pages import. At the call, the worker's reader posts the page an ask carrying a `MessagePort`; the
+page's listener, added before app code can add one, keeps the ask from app listeners and answers over the port with
+its measured link and its route's first-load bytes. No network probe: one message round trip to the page per call. A
+worker started from a `.tsrx` module or as a `SharedWorker` keeps to its own requests; if such a start joins a worker
+already decided to ask, the build fails and names the modules. A worker that reads no such result gets no wrap and no
+import, so its pages' bytes are those of a build without it.
+
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
 - nothing unfollowable: no code from text, `with`, `Proxy`, `Reflect`, code-running property descriptors, computed
@@ -230,7 +241,8 @@ holds, the build stores the result and leaves the call in the page beside it. Th
   `round trip + (page bytes + result bytes) / rate`, while the call can run beside them,
   `max(page bytes / rate, computing time)`, which is also the abort deadline below. A fragment navigation swaps the
   head, so the destination's number (or none) replaces the leaving page's. A client-rendered navigation keeps the
-  landing document's head, a worker has no document, and a client-only build has no server: those price with whatever
+  landing document's head, a worker not started through `linkWorker` has no document, and a client-only build has no
+  server: those price with whatever
   number the document carries, or as if the link were free.
 - A slower device only makes fetching win by more, so a device slower than the fastest measured never turns a fetch
   into a loss; it can only miss a fetch that would have won, which is no slower than the call as written.

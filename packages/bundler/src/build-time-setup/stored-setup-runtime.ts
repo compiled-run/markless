@@ -194,6 +194,8 @@ const pageEntries = (): Timed[] => [
 	...(performance.getEntriesByType('resource') as PerformanceResourceTiming[]),
 ];
 
+type PageLink = { readonly link: Link | undefined; readonly pageBytes: number };
+
 /**
  * A stored result the page fetches only when, on its own link, fetching beats running the call on the fastest machine
  * measured; otherwise the call runs as written. The page decides when the reader loads, and again at a call if it had
@@ -206,22 +208,66 @@ export function storedOrComputed(
 	entries: () => readonly Timed[] = pageEntries,
 	pageBytes: () => number = documentFirstLoadBytes,
 ): (compute: () => Promise<unknown>) => Promise<unknown> {
-	const decide = () => {
-		const link = measuredLink(entries());
-		if (!link) return undefined;
-		const times = pathTimes(known, link, pageBytes());
-		return times.fetchMs < times.computeMs ? fetchWithin(url, integrity, times.computeMs) : undefined;
-	};
+	const decide = () => fetchedIfQuicker(url, integrity, known, { link: measuredLink(entries()), pageBytes: pageBytes() });
 	let fetched = decide();
+	return readFetchedOr(async () => (fetched ??= decide()));
+}
+
+/**
+ * The same choice in a Web Worker the page started, which cannot time the page's requests: at the call, it asks the page
+ * for its link and first-load bytes. Only workers every page starts through `linkWorker` read their results this way.
+ */
+export function storedOrComputedAskingPage(
+	url: string,
+	integrity: string,
+	known: StoredOrComputed,
+	ask: () => Promise<PageLink> = askPage,
+): (compute: () => Promise<unknown>) => Promise<unknown> {
+	let fetched: ReturnType<typeof fetchedIfQuicker>;
+	return readFetchedOr(async () => (fetched ??= fetchedIfQuicker(url, integrity, known, await ask())));
+}
+
+function fetchedIfQuicker(url: string, integrity: string, known: StoredOrComputed, { link, pageBytes }: PageLink) {
+	if (!link) return undefined;
+	const times = pathTimes(known, link, pageBytes);
+	return times.fetchMs < times.computeMs ? fetchWithin(url, integrity, times.computeMs) : undefined;
+}
+
+function readFetchedOr(
+	fetched: () => Promise<(() => Promise<ArrayBuffer | undefined>) | undefined>,
+): (compute: () => Promise<unknown>) => Promise<unknown> {
 	let viewedInPlace = false;
 	return async (compute) => {
-		fetched ??= decide();
-		const buffer = await fetched?.();
+		const buffer = await (await fetched())?.();
 		if (!buffer) return compute();
 		const own = viewedInPlace ? buffer.slice(0) : buffer;
 		viewedInPlace = true;
 		return unpackStoredValue(own);
 	};
+}
+
+// The field a worker's ask carries; the page's answer comes back over the port the ask hands it.
+const LINK_ASK = 'marklessLinkAsk';
+
+/** The page side of a worker that reads a result left computable: answers its asks for the page's link, unseen by app code. */
+export function linkWorker<W extends Worker>(worker: W): W {
+	worker.addEventListener('message', (event) => {
+		if ((event.data as Record<string, unknown> | null | undefined)?.[LINK_ASK] !== true) return;
+		event.stopImmediatePropagation();
+		event.ports[0]?.postMessage({ link: measuredLink(pageEntries()), pageBytes: documentFirstLoadBytes() } satisfies PageLink);
+	});
+	return worker;
+}
+
+function askPage(): Promise<PageLink> {
+	const { port1, port2 } = new MessageChannel();
+	return new Promise((answered) => {
+		port1.onmessage = (event) => {
+			port1.close();
+			answered(event.data as PageLink);
+		};
+		(globalThis as unknown as Worker).postMessage({ [LINK_ASK]: true }, [port2]);
+	});
 }
 
 function fetchWithin(url: string, integrity: string, ms: number) {

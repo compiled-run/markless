@@ -91,7 +91,12 @@ export type ImportedConstants = Readonly<Record<string, Readonly<Record<string, 
 export type MessageFields = Readonly<Record<string, readonly unknown[] | null>>;
 
 /** What a module posts to a worker it starts: the worker's module as written, and its messages' fields (null: unknown). */
-export type PostedMessages = { readonly specifier: string; readonly fields: MessageFields | null };
+export type PostedMessages = {
+	readonly specifier: string;
+	readonly fields: MessageFields | null;
+	/** Where the expression that starts the worker sits; absent for a `SharedWorker`. */
+	readonly start?: { readonly start: number; readonly end: number };
+};
 
 export function setupCalls(
 	source: string,
@@ -151,9 +156,10 @@ export function setupCalls(
 		if (typeof found === 'string' && callee)
 			refused.push({ start: node.start, callee: calleeName(callee), reason: found });
 	}
-	const posted = scan.workers.starts.map(({ specifier, posted: messages }) => ({
+	const posted = scan.workers.starts.map(({ specifier, posted: messages, node, shared }) => ({
 		specifier,
 		fields: messages && postedFields(scan, messages as readonly Ast[]),
+		...(shared ? {} : { start: { start: node.start, end: node.end } }),
 	}));
 	return { calls, refused, importedConstants: [...scan.constants.requested], posted };
 }

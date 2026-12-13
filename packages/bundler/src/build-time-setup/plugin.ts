@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RolldownMagicString } from 'rolldown';
@@ -37,6 +38,10 @@ const VALUES_ID = `\0${VALUES_SPECIFIER}`;
 const MAKER_SPECIFIER = 'markless:build-result-maker/';
 const MAKER_ID = `\0${MAKER_SPECIFIER}`;
 const READER_NAME = '__marklessBuildResult';
+// What a page imports to start a worker that asks it for its link: only pages that start such a worker.
+const WORKER_LINK_SPECIFIER = 'markless:worker-link';
+const WORKER_LINK_ID = `\0${WORKER_LINK_SPECIFIER}`;
+const WORKER_LINK_NAME = '__marklessLinkWorker';
 
 /** The calls in a browser module the build ran ahead of time, by where each starts, with the module that reads its result. */
 export type BuildResultsFor = (
@@ -55,7 +60,12 @@ type StoredResult = {
 	readonly chosen: 'file' | 'inline';
 	readonly bytes: Uint8Array;
 	readonly link?: StoredOrComputed;
+	/** Read in a worker whose every start is linked: it asks the page for its link. */
+	readonly askPage?: true;
 };
+type Span = { readonly start: number; readonly end: number };
+/** A module's chosen calls, and the starts of the workers it must link because they ask the page for its link. */
+type ModuleChoice = { readonly calls: ChosenCall[]; readonly linkedStarts: readonly Span[] };
 
 /**
  * Runs, at build time, calls whose inputs the build knows and whose reach reads nothing of the page, and has each
@@ -75,7 +85,7 @@ export function buildTimeSetup(
 	};
 } {
 	let config: ResolvedConfig;
-	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom } = shared;
+	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom, unlinkedStarts, linkedWorkers } = shared;
 	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
 	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
@@ -92,12 +102,12 @@ export function buildTimeSetup(
 	});
 
 	// Each module is decided once per source, however many times and environments transform it.
-	const chosenCalls = (context: LinkResolveContext, file: string, source: string) => {
+	const chosenCalls = (context: LinkResolveContext, file: string, source: string, asWorker = !page) => {
 		// A worker's module is decided with the messages the pages that start it post, which a page's own copy lacks.
-		const messages = page ? undefined : receivedMessages(postedToWorker.get(file));
+		const messages = asWorker ? receivedMessages(postedToWorker.get(file)) : undefined;
 		const memo = `${file}\n${sha256(source)}${messages ? `\n${JSON.stringify(messages)}` : ''}`;
 		let chosen = chosenByModule.get(memo);
-		if (!chosen) chosenByModule.set(memo, (chosen = decideModule(context, file, source, messages)));
+		if (!chosen) chosenByModule.set(memo, (chosen = decideModule(context, file, source, messages, asWorker)));
 		return chosen;
 	};
 
@@ -106,7 +116,8 @@ export function buildTimeSetup(
 		file: string,
 		source: string,
 		messages: MessageFields | undefined,
-	) => {
+		asWorker: boolean,
+	): Promise<ModuleChoice> => {
 		// Each pass reads further into the arguments, so it may name another module's constants.
 		let imported: ImportedConstants = {};
 		let found = setupCalls(source, file, imported, messages);
@@ -114,11 +125,13 @@ export function buildTimeSetup(
 			imported = { ...imported, ...(await importedModuleConstants(context, file, found.importedConstants)) };
 			found = setupCalls(source, file, imported, messages);
 		}
-		await recordPosted(context, file, found.posted);
+		const linkedStarts = await linkedWorkerStarts(context, file, await recordPosted(context, file, found.posted));
 		const { calls } = found;
 		if (messages && calls.some((call) => call.finite))
 			workerDecidedFrom.set(file, (workerDecidedFrom.get(file) ?? new Set()).add(JSON.stringify(messages)));
-		if (calls.length === 0) return [];
+		if (calls.length === 0) return { calls: [], linkedStarts };
+		// A worker the page cannot be asked by keeps to its own requests, which are not the page's.
+		const asksPage = asWorker && postedToWorker.has(file) && !unlinkedStarts.has(file);
 		const options = decideOptions();
 		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
@@ -132,10 +145,31 @@ export function buildTimeSetup(
 				cost?.pays === 'link' && cost.computeMs !== undefined
 					? { resultBytes: cost.resultGzipBytes, inputBytes: cost.inputGzipBytes, computeMs: cost.computeMs }
 					: undefined;
-			storedByKey.set(decision.key, { chosen: decision.chosen, bytes: decision.stored, ...(link ? { link } : {}) });
+			storedByKey.set(decision.key, {
+				chosen: decision.chosen,
+				bytes: decision.stored,
+				...(link ? { link, ...(asksPage ? { askPage: true as const } : {}) } : {}),
+			});
 			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}`, computable: link !== undefined });
 		}
-		return byValues(chosen);
+		if (asksPage && chosen.some(({ computable }) => computable)) linkedWorkers.add(file);
+		return { calls: byValues(chosen), linkedStarts };
+	};
+
+	// Vite bundles a worker inside the transform of the module that starts it, after this pass: so the worker is decided
+	// here first, from its file, and its start is linked when it will ask the page. Its own bundle then finds the decision.
+	const linkedWorkerStarts = async (
+		context: LinkResolveContext,
+		file: string,
+		started: readonly (readonly [worker: string, start: Span | undefined])[],
+	): Promise<Span[]> => {
+		const linked: Span[] = [];
+		for (const [worker, start] of started) {
+			if (!start || !APP_SCRIPT.test(file) || unlinkedStarts.has(worker)) continue;
+			await chosenCalls(context, worker, await readFile(worker, 'utf8'), true);
+			if (linkedWorkers.has(worker)) linked.push(start);
+		}
+		return linked;
 	};
 
 	// The chosen combinations of one call whose arguments come from fixed sets become one call that picks by value.
@@ -166,19 +200,25 @@ export function buildTimeSetup(
 
 	// Vite bundles a worker when it transforms the module that starts it, after this pass has read that module.
 	const recordPosted = async (context: LinkResolveContext, file: string, posted: readonly PostedMessages[]) => {
-		for (const { specifier, fields } of posted) {
+		const started: [string, Span | undefined][] = [];
+		for (const { specifier, fields, start } of posted) {
 			const resolved = await context.resolve(specifier, file, { skipSelf: true });
 			const id = typeof resolved === 'string' ? resolved : resolved?.id;
 			if (!id) continue;
 			let starters = postedToWorker.get(id);
 			if (!starters) postedToWorker.set(id, (starters = new Map()));
 			starters.set(file, starters.has(file) ? mergedFields(starters.get(file)!, fields) : fields);
+			// Only a plain script's start is wrapped; a .tsrx page's goes through the compiler, which cannot yet wrap it.
+			if (!start || !APP_SCRIPT.test(file) || !isAppModule(file))
+				unlinkedStarts.set(id, [...(unlinkedStarts.get(id) ?? []), file]);
+			started.push([id, start]);
 		}
+		return started;
 	};
 
 	const buildResultsFor: BuildResultsFor = async (context, file, source) => {
 		if (!config || !isAppModule(file)) return undefined;
-		const chosen = await chosenCalls(context, file, source);
+		const { calls: chosen } = await chosenCalls(context, file, source);
 		if (chosen.length === 0) return undefined;
 		return Object.fromEntries(chosen.map(({ call, specifier }) => [call.start, specifier]));
 	};
@@ -191,6 +231,7 @@ export function buildTimeSetup(
 		api: {
 			buildResultsFor,
 			readsStoredOrComputed: (moduleId) => {
+				if (moduleId === WORKER_LINK_ID) return true;
 				const prefix = [READER_ID, MAKER_ID].find((reader) => moduleId.startsWith(reader));
 				return prefix !== undefined && storedByKey.get(moduleId.slice(prefix.length))?.link !== undefined;
 			},
@@ -201,11 +242,13 @@ export function buildTimeSetup(
 		},
 		resolveId(source) {
 			if (source === RUNTIME_SPECIFIER) return RUNTIME_FILE;
+			if (source === WORKER_LINK_SPECIFIER) return WORKER_LINK_ID;
 			return [READER_SPECIFIER, VALUES_SPECIFIER, MAKER_SPECIFIER].some((prefix) => source.startsWith(prefix))
 				? `\0${source}`
 				: null;
 		},
 		load(id) {
+			if (id === WORKER_LINK_ID) return `export { linkWorker as default } from ${JSON.stringify(RUNTIME_SPECIFIER)};\n`;
 			if (id.startsWith(VALUES_ID)) {
 				const set = byValuesByKey.get(id.slice(VALUES_ID.length));
 				return set ? byValuesModule(set) : null;
@@ -217,7 +260,7 @@ export function buildTimeSetup(
 			if (!stored) return null;
 			// A worker's bundle has no file modules, and a file module would be fetched before the page decides.
 			if (maker || stored.link || !page) {
-				const read = emittedReader(stored, () =>
+				const read = emittedReader(stored, !page, () =>
 					this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes }),
 				);
 				return `${read.imports}export default ${maker ? `() => ${read.expression}` : read.expression};\n`;
@@ -228,9 +271,13 @@ export function buildTimeSetup(
 			filter: { id: { include: APP_SCRIPT, exclude: [/node_modules/, /\?/, /^\0/] } },
 			async handler(code, id) {
 				if (!isAppModule(id)) return null;
-				const chosen = await chosenCalls(this as unknown as LinkResolveContext, id, code);
-				if (chosen.length === 0) return null;
+				const { calls: chosen, linkedStarts } = await chosenCalls(this as unknown as LinkResolveContext, id, code);
+				if (chosen.length === 0 && linkedStarts.length === 0) return null;
 				const output = new RolldownMagicString(code);
+				for (const { start, end } of linkedStarts) {
+					output.appendLeft(start, `${WORKER_LINK_NAME}(`);
+					output.prependRight(end, ')');
+				}
 				// A call inside another call's arguments goes with it when that call reads its result instead.
 				const replaced = chosen.filter(({ call, computable }) => !computable && !call.finite).map(({ call }) => call);
 				const imports = chosen.map(({ call, specifier, computable }, index) => {
@@ -246,7 +293,9 @@ export function buildTimeSetup(
 					} else output.overwrite(call.start, call.end, `${READER_NAME}${index}()`);
 					return `import ${READER_NAME}${index} from ${JSON.stringify(specifier)};\n`;
 				});
-				output.prepend(imports.join(''));
+				output.prepend(
+					`${linkedStarts.length > 0 ? `import ${WORKER_LINK_NAME} from ${JSON.stringify(WORKER_LINK_SPECIFIER)};\n` : ''}${imports.join('')}`,
+				);
 				return {
 					code: output.toString(),
 					map: output.generateMap({ hires: true }).toString(),
@@ -255,6 +304,11 @@ export function buildTimeSetup(
 		},
 		generateBundle() {
 			if (!page) return;
+			for (const worker of linkedWorkers)
+				if (unlinkedStarts.has(worker))
+					this.error(
+						`${moduleIdFor(worker, config.root)} reads a result it may fetch or compute, so it asks the page that started it for its link, but ${[...new Set(unlinkedStarts.get(worker))].map((file) => moduleIdFor(file, config.root)).toSorted().join(', ')} start it where the build cannot answer for the page (a .tsrx module or a SharedWorker): start it from a script module.`,
+					);
 			for (const [worker, decidedFrom] of workerDecidedFrom) {
 				const starters = postedToWorker.get(worker)!;
 				const received = JSON.stringify(receivedMessages(starters));
@@ -284,13 +338,17 @@ export function buildTimeSetup(
 
 type BuildDecisions = {
 	readonly decisions: ReportedDecision[];
-	readonly chosenByModule: Map<string, Promise<ChosenCall[]>>;
+	readonly chosenByModule: Map<string, Promise<ModuleChoice>>;
 	readonly storedByKey: Map<string, StoredResult>;
 	readonly byValuesByKey: Map<string, ByValues>;
 	/** The fields of the messages each module that starts a worker posts it, by the worker module's resolved id. */
 	readonly postedToWorker: Map<string, Map<string, MessageFields | null>>;
 	/** The messages each worker module that stores a result per message value was decided with. */
 	readonly workerDecidedFrom: Map<string, Set<string>>;
+	/** The modules that start a worker where the build cannot link it to the page, by the worker module's id. */
+	readonly unlinkedStarts: Map<string, string[]>;
+	/** The worker modules that ask the page that started them for its link. */
+	readonly linkedWorkers: Set<string>;
 };
 
 const newBuildDecisions = (): BuildDecisions => ({
@@ -300,6 +358,8 @@ const newBuildDecisions = (): BuildDecisions => ({
 	byValuesByKey: new Map(),
 	postedToWorker: new Map(),
 	workerDecidedFrom: new Map(),
+	unlinkedStarts: new Map(),
+	linkedWorkers: new Set(),
 });
 
 // The messages a worker receives from every module seen to start it, merged in one order whatever order they came in.
@@ -341,7 +401,11 @@ function withoutLinkChoice(decision: SetupDecision): SetupDecision {
 const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest();
 
 // A stored result read from an emitted file, or carried inline: the reader's imports and the expression it exports.
-function emittedReader(stored: StoredResult, emit: () => string): { imports: string; expression: string } {
+function emittedReader(
+	stored: StoredResult,
+	inWorker: boolean,
+	emit: () => string,
+): { imports: string; expression: string } {
 	const runtime = JSON.stringify(RUNTIME_SPECIFIER);
 	if (stored.chosen === 'inline')
 		return {
@@ -350,12 +414,10 @@ function emittedReader(stored: StoredResult, emit: () => string): { imports: str
 		};
 	const url = `import.meta.ROLLUP_FILE_URL_${emit()}`;
 	const integrity = JSON.stringify(`sha256-${sha256(stored.bytes).toString('base64')}`);
-	const reader = stored.link ? 'storedOrComputed' : 'storedSetupFile';
+	const reader = !stored.link ? 'storedSetupFile' : inWorker && stored.askPage ? 'storedOrComputedAskingPage' : 'storedOrComputed';
 	return {
 		imports: `import { ${reader} } from ${runtime};\n`,
-		expression: stored.link
-			? `storedOrComputed(${url}, ${integrity}, ${JSON.stringify(stored.link)})`
-			: `storedSetupFile(${url}, ${integrity})`,
+		expression: `${reader}(${url}, ${integrity}${stored.link ? `, ${JSON.stringify(stored.link)}` : ''})`,
 	};
 }
 

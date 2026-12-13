@@ -12,6 +12,8 @@ export type WorkerStart = {
 	readonly posted: readonly Node[] | null;
 	/** The functions this module runs for the worker's replies (`onmessage`, `addEventListener('message', ...)`). */
 	readonly replyHandlers: readonly Node[];
+	/** A `SharedWorker`, which talks through ports rather than the object the module holds. */
+	readonly shared: boolean;
 };
 
 /** The message flow of one module: the workers it starts, and, when it runs as a worker, what it receives and replies. */
@@ -37,7 +39,7 @@ export function workerMessageFacts(module: AnalyzedModule): WorkerMessageFacts {
 		if (specifier === null) continue;
 		const uses = workerUses(module, node);
 		const shared = isGlobal(module, unwrapped(node.callee as Ast), 'SharedWorker');
-		starts.push({ specifier, node, posted: shared ? null : uses.posted, replyHandlers: uses.replyHandlers });
+		starts.push({ specifier, node, posted: shared ? null : uses.posted, replyHandlers: uses.replyHandlers, shared });
 	}
 	const messageHandlers: Node[] = [];
 	const replies: Node[] = [];

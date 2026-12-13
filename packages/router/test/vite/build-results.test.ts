@@ -543,3 +543,111 @@ describe('calls in a Web Worker, taking the fields of the messages the page post
 		}
 	});
 });
+
+// A worker whose result the page may fetch or compute: the worker cannot time the page's requests, so it asks the page.
+// The page first fetches a large file of its own, which is how it learns its link.
+const WARM_BYTES = (() => {
+	const bytes = new Uint8Array(300_000);
+	let seed = 1;
+	for (let index = 0; index < bytes.length; index++) bytes[index] = (seed = Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 24;
+	return bytes;
+})();
+
+const LINKED_WORKER_FILES: Record<string, string> = {
+	'lib/roads.ts': `export ${travelTimes.toString()}\n`,
+	'workers/roads.ts': [
+		'import { travelTimes } from "../lib/roads.ts";',
+		'self.onmessage = async (event: MessageEvent<{ unit: string }>) => {',
+		'\tconst { times } = await travelTimes(event.data.unit);',
+		"\tself.postMessage(Array.from(times.subarray(480, 488)).join(','));",
+		'};',
+	].join('\n'),
+	'lib/start-roads.ts': [
+		'export async function roadsRow(): Promise<string> {',
+		"\tawait (await fetch('/warm.bin')).arrayBuffer();",
+		"\tconst worker = new Worker(new URL('../workers/roads.ts', import.meta.url), { type: 'module' });",
+		'\treturn new Promise((done) => {',
+		'\t\tworker.onmessage = (event) => (worker.terminate(), done(event.data));',
+		"\t\tworker.postMessage({ unit: 'minutes' });",
+		'\t});',
+		'}',
+	].join('\n'),
+	'pages/index.tsrx': FILES['pages/index.tsrx']!,
+	'pages/roads.tsrx': [
+		'import { state } from "@markless/core";',
+		'import { roadsRow } from "../lib/start-roads.ts";',
+		'export default function Roads() @{',
+		"\tlet shown = state('');",
+		'\t<main><button id="open" type="button" onClick={async () => (shown = await roadsRow())}>Open</button><output>{shown}</output></main>',
+		'}',
+	].join('\n'),
+};
+
+describe("a worker's result the page may fetch or compute, picked by the page's link", () => {
+	let root: string | undefined;
+	let server: BuiltServer | undefined;
+	let browser: Browser | undefined;
+	let expectedRow = '';
+	beforeAll(async () => {
+		root = await writeWorkerApp(LINKED_WORKER_FILES);
+		await mkdir(join(root, 'public'));
+		await writeFile(join(root, 'public/roads.json'), JSON.stringify(ROADS));
+		await writeFile(join(root, 'public/warm.bin'), WARM_BYTES);
+		await buildFixture({ root });
+		browser = await launchBrowser(chromium);
+		server = await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root });
+		vi.stubGlobal('fetch', async () => new Response(JSON.stringify(ROADS)));
+		try {
+			expectedRow = Array.from((await travelTimes('minutes')).times.subarray(480, 488)).join(',');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+	afterAll(async () => {
+		await browser?.close();
+		await server?.close();
+		if (root) await rm(root, { recursive: true, force: true });
+	});
+
+	const openOn = async (bytesPerSecond: number) => {
+		const context = await browser!.newContext();
+		try {
+			const tab = await context.newPage();
+			const results: string[] = [];
+			context.on('request', (request) => {
+				const path = new URL(request.url()).pathname;
+				if (path.endsWith('.bin') && path !== '/warm.bin') results.push(path);
+			});
+			const cdp = await context.newCDPSession(tab);
+			await cdp.send('Network.enable');
+			await cdp.send('Network.emulateNetworkConditions', {
+				offline: false,
+				latency: 2,
+				downloadThroughput: bytesPerSecond,
+				uploadThroughput: -1,
+			});
+			await tab.goto(`${server!.origin}/roads`, { waitUntil: 'load' });
+			await tab.locator('#open').click({ force: true });
+			await expect.poll(() => tab.locator('output').textContent(), { timeout: 30_000 }).toBe(expectedRow);
+			return results;
+		} finally {
+			await context.close();
+		}
+	};
+
+	test('on a fast link the worker fetches the stored result; on a slow one it computes; both show one value', async () => {
+		expect(await openOn(25_000_000)).toHaveLength(1);
+		expect(await openOn(500_000)).toEqual([]);
+	});
+
+	test('only the page that starts that worker carries the code that answers it', async () => {
+		const scripts = async (path: string) => {
+			const html = await (await fetch(`${server!.origin}${path}`)).text();
+			return Promise.all(
+				[...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map(async ([, src]) => (await fetch(`${server!.origin}${src}`)).text()),
+			);
+		};
+		expect((await scripts('/roads')).some((code) => code.includes('marklessLinkAsk'))).toBe(true);
+		expect((await scripts('/')).some((code) => code.includes('marklessLinkAsk'))).toBe(false);
+	});
+});
