@@ -165,8 +165,6 @@ export function buildTimeSetup(
 				return prefix !== undefined && storedByKey.get(moduleId.slice(prefix.length))?.link !== undefined;
 			},
 		},
-		// A module loaded as a Web Worker is bundled on its own; its calls are decided like the page's.
-		config: page ? () => ({ worker: { plugins: () => [buildTimeSetup(shared, false)] } }) : undefined,
 		configResolved(resolved) {
 			config = resolved;
 		},

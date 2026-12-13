@@ -80,14 +80,13 @@ strings, booleans, `null` and finite numbers, the page's own values are matched 
 - Refused in a `.tsrx` module, with a reason.
 - A route parameter whose values the router knows (prerendered paths) is the same fact; not covered yet.
 
-**Modules loaded as Web Workers (checked).** Vite bundles a module the page starts with `new Worker(new URL(...,
-import.meta.url))` on its own. The build gives that bundle the same decisions as the page's: its calls are candidates
-by the rules above and are decided once per module, into the page's one report. A stored result there is an emitted
-file the worker fetches from the moment the module runs (a worker's bundle has no tracked files), and a result left
-computable reads the worker's own Resource Timing, which sees only the worker's requests. Not covered yet, and
-needed before "start a worker, post it a value, take its reply" can be one call: the module a worker loads as an edge
-of the module graph (`import.meta` is unfollowable today), what the page posts to it (so a call's arguments may come
-from `event.data`), and what the worker posts back.
+**Modules loaded as Web Workers (not covered yet).** Vite bundles a module the page starts with `new Worker(new
+URL(..., import.meta.url))` on its own, with only the Node-built-in guard among Markless's plugins, so no call in a
+worker's bundle is a candidate. Running this pass there changed the bytes of worker bundles that store nothing (the
+resolves the decisions make reach the worker's own graph), which a build that does not use the feature must never
+pay; it comes back once a worker it stores nothing for is byte-identical. Also needed before "start a worker, post it
+a value, take its reply" can be one call: the module a worker loads as an edge of the module graph, what the page
+posts to it (so a call's arguments may come from `event.data`), and what the worker posts back.
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
