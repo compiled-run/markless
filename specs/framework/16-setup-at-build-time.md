@@ -58,6 +58,20 @@ is computed by the page.
   from the build's in the last bits (see Engines), the stored result still counts, as for every stored result.
 - In a `.tsrx` module this is refused for now, with a reason: the compiler writes stored reads by position only.
 
+**Arguments from a fixed set of values (proven).** An argument the page supplies at run time (its address, a flag)
+still lets the call be a candidate when the build can list every value it can take: a comparison or `!` (true or
+false), a conditional whose two sides it can list, `list.includes(x) ? x : other` where `list` is a constant array and
+`x` is the same `const` or never-reassigned parameter read twice, or a `const` holding one of these. Values are
+strings, booleans, `null` and finite numbers, the page's own values are matched by their JSON text.
+
+- The call then stands for one candidate per combination of values, each decided on its own, at most
+  `FINITE_ARGUMENT_COMBINATIONS_MAX` (16) combinations; more is refused with the count.
+- The page wraps the function, not the call: `f(look, detail)` becomes `read(f)(look, detail)`, so the arguments are
+  evaluated once, as written. The page's values pick the stored result; a combination the build declined runs the
+  call. A combination's reader is made, and its file fetched, only when the page picks it.
+- Not combined yet with result arguments in one call, and refused in a `.tsrx` module, both with a reason.
+- A route parameter whose values the router knows (prerendered paths) is the same fact; not covered yet.
+
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
 - nothing unfollowable: no code from text, `with`, `Proxy`, `Reflect`, code-running property descriptors, computed

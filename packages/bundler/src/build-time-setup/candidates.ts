@@ -30,10 +30,22 @@ export type ResultArgument = {
 	readonly label: string;
 };
 
+/**
+ * Arguments drawn from a set of values the build can list (spec 16, "Arguments from a fixed set of values"): the call
+ * stands for one candidate per combination, each with those values in `args`, and the page picks by its own values.
+ */
+export type FiniteArguments = {
+	/** Argument places whose values the page supplies. */
+	readonly indices: readonly number[];
+	/** Where the callee's name ends, so the page can wrap the function and keep its arguments as written. */
+	readonly calleeEnd: number;
+};
+
 /** A call to an imported function. */
 export type ImportedSetupCall = {
 	readonly start: number;
 	readonly end: number;
+	readonly finite?: FiniteArguments;
 	readonly specifier: string;
 	readonly exportName: string;
 	readonly args: readonly unknown[];
@@ -47,6 +59,7 @@ export type LocalSetupCall = {
 	readonly local: { readonly name: string; readonly module: string };
 	readonly args: readonly unknown[];
 	readonly resultArgs?: readonly ResultArgument[];
+	readonly finite?: FiniteArguments;
 };
 
 /** A call that looks like setup but is not a candidate, and why. */
@@ -81,10 +94,12 @@ export function setupCalls(
 	};
 	for (const node of nodes) foundAt(scan, node);
 	withoutUnsharedResults(scan);
-	const kept = nodes.filter((node) => isFound(scan.found.get(node)));
-	const placeOf = new Map(kept.map((node, place) => [scan.found.get(node) as Found, place]));
-	const calls = kept.map((node) => {
-		const { call, inner } = scan.found.get(node) as Found;
+	const kept = nodes.flatMap((node) => {
+		const found = scan.found.get(node);
+		return isFound(found) ? variants(found).map((call) => ({ found, call })) : [];
+	});
+	const placeOf = new Map(kept.map(({ found }, place) => [found, place]));
+	const calls = kept.map(({ found: { inner }, call }) => {
 		if (inner.length === 0) return call;
 		const resultArgs = inner.map(({ index, from, awaited }) => ({
 			index,
@@ -127,7 +142,23 @@ type Found = {
 	readonly call: SetupCall;
 	readonly label: string;
 	readonly inner: readonly InnerResult[];
+	/** Each finite argument's values, by its place. */
+	readonly finite: readonly { readonly index: number; readonly values: readonly unknown[] }[];
 };
+
+/** At most this many results are stored for one call whose arguments come from fixed sets: one per combination. */
+export const FINITE_ARGUMENT_COMBINATIONS_MAX = 16;
+
+// One candidate per combination of the finite arguments' values.
+function variants({ call, finite }: Found): SetupCall[] {
+	if (finite.length === 0) return [call];
+	let combinations: unknown[][] = [[...call.args]];
+	for (const { index, values } of finite)
+		combinations = combinations.flatMap((args) =>
+			values.map((value) => args.map((arg, at) => (at === index ? value : arg))),
+		);
+	return combinations.map((args) => ({ ...call, args }));
+}
 
 const isFound = (entry: Found | string | null | undefined): entry is Found =>
 	typeof entry === 'object' && entry !== null;
@@ -147,12 +178,18 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): Found | strin
 		return 'it sits outside a component, in code the browser copies as written';
 	const known = knownArguments(scan, node);
 	if (typeof known === 'string') return known;
-	const { args, inner } = known;
+	const { args, inner, finite } = known;
 	if ((scan.calleesByText.get(scan.source.slice(node.start, node.end))?.size ?? 0) > 1)
 		return 'the same call text names another function elsewhere in this module';
 	const label = calleeName(callee);
-	if ('exportName' in callee)
-		return { node, call: { start: node.start, end: node.end, ...callee, args }, label, inner };
+	const where = {
+		start: node.start,
+		end: node.end,
+		...(finite.length > 0
+			? { finite: { indices: finite.map(({ index }) => index), calleeEnd: (node.callee as Ast).end } }
+			: {}),
+	};
+	if ('exportName' in callee) return { node, call: { ...where, ...callee, args }, label, inner, finite };
 	const site = { start: node.start, end: node.end, atLoad: !insideFunction(scan.module, node) };
 	const moved = localFunctionModule(
 		scan.module,
@@ -164,9 +201,10 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): Found | strin
 	if ('refusal' in moved) return moved.refusal;
 	return {
 		node,
-		call: { start: node.start, end: node.end, local: { name: callee.local.name, module: moved.source }, args },
+		call: { ...where, local: { name: callee.local.name, module: moved.source }, args },
 		label,
 		inner,
+		finite,
 	};
 }
 
@@ -174,9 +212,10 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): Found | strin
 function knownArguments(
 	scan: ModuleScan,
 	call: Ast,
-): { args: unknown[]; inner: InnerResult[] } | string {
+): { args: unknown[]; inner: InnerResult[]; finite: Found['finite'][number][] } | string {
 	const args: unknown[] = [];
 	const inner: InnerResult[] = [];
+	const finite: Found['finite'][number][] = [];
 	for (const [index, argument] of (call.arguments as Ast[]).entries()) {
 		if (argument.type === 'SpreadElement') return 'an argument is not known at build time';
 		const value = argumentValue(argument, scan.constants);
@@ -184,15 +223,27 @@ function knownArguments(
 			args.push(value.value);
 			continue;
 		}
+		args.push(null);
 		const result = resultArgument(scan, argument, index);
 		if (typeof result === 'string') return result;
-		if (!result) return unknownArgumentReason(scan.module, argument);
-		args.push(null);
-		inner.push(result);
+		if (result) {
+			inner.push(result);
+			continue;
+		}
+		const values = finiteValues(scan, argument, new Set());
+		if (!values) return unknownArgumentReason(scan.module, argument);
+		finite.push({ index, values });
 	}
 	if (inner.length > 0 && scan.componentModule)
 		return 'an argument is the result of another call, which the build passes on in plain modules only';
-	return { args, inner };
+	if (finite.length > 0 && scan.componentModule)
+		return 'an argument comes from a fixed set of values, which the build stores one result each for in plain modules only';
+	if (finite.length > 0 && inner.length > 0)
+		return "an argument comes from a fixed set of values and another is another call's result, which the build does not combine yet";
+	const combinations = finite.reduce((total, { values }) => total * values.length, 1);
+	if (combinations > FINITE_ARGUMENT_COMBINATIONS_MAX)
+		return `its arguments can take ${combinations} combinations of values, over the ${FINITE_ARGUMENT_COMBINATIONS_MAX} the build stores a result each for`;
+	return { args, inner, finite };
 }
 
 // `f(g(x))`, `f(await g(x))`, or a `const` holding either that only candidate calls are handed.
@@ -200,6 +251,7 @@ function resultArgument(scan: ModuleScan, argument: Ast, index: number): InnerRe
 	const direct = innerCall(unwrapped(argument));
 	if (direct) {
 		const from = foundAt(scan, direct.call);
+		if (isFound(from) && from.finite.length > 0) return null;
 		return isFound(from) ? { index, from, awaited: direct.awaited } : null;
 	}
 	if (argument.type !== 'Identifier') return null;
@@ -207,6 +259,7 @@ function resultArgument(scan: ModuleScan, argument: Ast, index: number): InnerRe
 	const declared = binding ? constCall(scan.module, binding) : null;
 	if (!binding || !declared) return null;
 	const from = foundAt(scan, declared.call);
+	if (isFound(from) && from.finite.length > 0) return null;
 	return isFound(from) ? { index, from, awaited: declared.awaited, binding } : null;
 }
 
@@ -386,6 +439,71 @@ function isComponentProp(module: AnalyzedModule, binding: Binding): boolean {
 	}
 	return false;
 }
+
+const TYPE_WRAPPERS = new Set([
+	'ParenthesizedExpression',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+	'TSNonNullExpression',
+	'TSTypeAssertion',
+]);
+const BOOLEAN_OPERATORS = new Set(['===', '!==', '==', '!=', '<', '<=', '>', '>=', 'instanceof', 'in']);
+
+// The values an argument can take, when the build can list them: a comparison or `!` (true or false), a conditional
+// over listed values, `list.includes(x) ? x : other` over a constant list, or a `const` holding one of these.
+function finiteValues(scan: ModuleScan, node: Ast, visiting: Set<Binding>): readonly unknown[] | null {
+	const value = argumentValue(node, scan.constants);
+	if (value.ok) return isListable(value.value) ? [value.value] : null;
+	if (TYPE_WRAPPERS.has(node.type)) return finiteValues(scan, node.expression as Ast, visiting);
+	if (node.type === 'BinaryExpression' && BOOLEAN_OPERATORS.has(String(node.operator))) return [true, false];
+	if (node.type === 'UnaryExpression' && node.operator === '!') return [true, false];
+	if (node.type === 'ConditionalExpression') {
+		const consequent =
+			listedBy(scan, node.test as Ast, node.consequent as Ast) ??
+			finiteValues(scan, node.consequent as Ast, visiting);
+		const alternate = finiteValues(scan, node.alternate as Ast, visiting);
+		return consequent && alternate ? [...new Set([...consequent, ...alternate])] : null;
+	}
+	if (node.type !== 'Identifier') return null;
+	const binding = scan.module.referenceOf(node as never)?.binding;
+	if (!binding || visiting.has(binding)) return null;
+	const [name, ...others] = binding.declarations;
+	const declarator = name && others.length === 0 ? (scan.module.parentOf(name) as Ast | null) : null;
+	if (declarator?.type !== 'VariableDeclarator' || (declarator.id as Ast) !== (name as unknown as Ast)) return null;
+	const statement = scan.module.parentOf(declarator as never) as Ast | null;
+	if (statement?.type !== 'VariableDeclaration' || statement.kind !== 'const' || !declarator.init) return null;
+	return finiteValues(scan, declarator.init as Ast, new Set(visiting).add(binding));
+}
+
+// In `list.includes(x) ? x : ...`, `x` is one of the constant list's values: the same `const` or parameter, read twice.
+function listedBy(scan: ModuleScan, test: Ast, consequent: Ast): readonly unknown[] | null {
+	const call = unwrappedTypes(test);
+	if (call.type !== 'CallExpression' || (call.arguments as Ast[]).length !== 1) return null;
+	const callee = call.callee as Ast;
+	if (callee.type !== 'MemberExpression' || callee.computed || (callee.property as Ast).name !== 'includes')
+		return null;
+	const list = argumentValue(callee.object as Ast, scan.constants);
+	if (!list.ok || !Array.isArray(list.value) || !list.value.every(isListable)) return null;
+	const tested = unwrappedTypes((call.arguments as Ast[])[0]!);
+	const read = unwrappedTypes(consequent);
+	if (tested.type !== 'Identifier' || read.type !== 'Identifier') return null;
+	const binding = scan.module.referenceOf(tested as never)?.binding;
+	if (!binding || binding !== scan.module.referenceOf(read as never)?.binding) return null;
+	return binding.references.some((reference) => reference.isWrite) ? null : list.value;
+}
+
+function unwrappedTypes(node: Ast): Ast {
+	let current = node;
+	while (TYPE_WRAPPERS.has(current.type)) current = current.expression as Ast;
+	return current;
+}
+
+// Values the page's own value is matched against by its JSON text.
+const isListable = (value: unknown) =>
+	typeof value === 'string' ||
+	typeof value === 'boolean' ||
+	value === null ||
+	(typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0));
 
 type ModuleConstants = {
 	readonly module: AnalyzedModule;

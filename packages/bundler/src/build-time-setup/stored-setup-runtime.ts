@@ -229,3 +229,24 @@ function fetchWithin(url: string, integrity: string, ms: number) {
 		return Promise.race([bytes, late]).finally(() => clearTimeout(timer));
 	};
 }
+
+type Reader = ((compute: () => unknown) => unknown) | (() => unknown);
+
+/**
+ * The stored results of one call whose arguments come from fixed sets, picked by the page's own values of those
+ * arguments. Each combination's reader is made, and its file fetched, only when the page picks it; a combination the
+ * build did not store runs the call as written.
+ */
+export function storedByValues(
+	indices: readonly number[],
+	entries: readonly (readonly [values: string, make: () => Reader, computable: boolean])[],
+): <A extends unknown[], R>(call: (...args: A) => R) => (...args: A) => R {
+	const byValues = new Map(entries.map(([values, make, computable]) => [values, { make, computable, read: undefined as Reader | undefined }]));
+	return (call) =>
+		(...args) => {
+			const stored = byValues.get(JSON.stringify(indices.map((index) => args[index])));
+			if (!stored) return call(...args);
+			const read = (stored.read ??= stored.make());
+			return (stored.computable ? read(() => call(...args)) : (read as () => unknown)()) as ReturnType<typeof call>;
+		};
+}

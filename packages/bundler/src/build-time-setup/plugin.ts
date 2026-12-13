@@ -23,6 +23,12 @@ const RUNTIME_FILE = fileURLToPath(
 // What emitted code imports to read one stored result; each names the result by its key.
 const READER_SPECIFIER = 'markless:build-result/';
 const READER_ID = `\0${READER_SPECIFIER}`;
+// What emitted code imports for a call whose arguments come from fixed sets: it picks a stored result by their values.
+const VALUES_SPECIFIER = 'markless:build-results-by-values/';
+const VALUES_ID = `\0${VALUES_SPECIFIER}`;
+// One stored combination's reader, made only when the page picks it, so other combinations are never fetched.
+const MAKER_SPECIFIER = 'markless:build-result-maker/';
+const MAKER_ID = `\0${MAKER_SPECIFIER}`;
 const READER_NAME = '__marklessBuildResult';
 
 /** The calls in a browser module the build ran ahead of time, by where each starts, with the module that reads its result. */
@@ -58,6 +64,7 @@ export function buildTimeSetup(): Plugin & {
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
 	const chosenByModule = new Map<string, Promise<ChosenCall[]>>();
 	const storedByKey = new Map<string, StoredResult>();
+	const byValuesByKey = new Map<string, ByValues>();
 
 	const isAppModule = (file: string) =>
 		file.startsWith(`${config.root}/`) && !file.includes('/node_modules/');
@@ -97,7 +104,33 @@ export function buildTimeSetup(): Plugin & {
 			storedByKey.set(decision.key, { chosen: decision.chosen, bytes: decision.stored, ...(link ? { link } : {}) });
 			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}`, computable: link !== undefined });
 		}
-		return chosen;
+		return byValues(chosen);
+	};
+
+	// The chosen combinations of one call whose arguments come from fixed sets become one call that picks by value.
+	const byValues = (chosen: readonly ChosenCall[]): ChosenCall[] => {
+		const sets = new Map<number, ChosenCall[]>();
+		const single: ChosenCall[] = [];
+		for (const made of chosen) {
+			if (!made.call.finite) single.push(made);
+			else sets.set(made.call.start, [...(sets.get(made.call.start) ?? []), made]);
+		}
+		for (const variants of sets.values()) {
+			const { call } = variants[0]!;
+			const indices = call.finite!.indices;
+			const entries = variants.map(
+				({ call: variant, specifier, computable }) =>
+					[
+						JSON.stringify(indices.map((index) => variant.args[index])),
+						specifier.replace(READER_SPECIFIER, MAKER_SPECIFIER),
+						computable,
+					] as const,
+			);
+			const key = sha256(JSON.stringify([indices, entries])).toString('hex').slice(0, 16);
+			byValuesByKey.set(key, { indices, entries });
+			single.push({ call, specifier: `${VALUES_SPECIFIER}${key}`, computable: false });
+		}
+		return single.toSorted((a, b) => a.call.start - b.call.start);
 	};
 
 	const buildResultsFor: BuildResultsFor = async (context, file, source) => {
@@ -118,9 +151,29 @@ export function buildTimeSetup(): Plugin & {
 		},
 		resolveId(source) {
 			if (source === RUNTIME_SPECIFIER) return RUNTIME_FILE;
-			return source.startsWith(READER_SPECIFIER) ? `\0${source}` : null;
+			return [READER_SPECIFIER, VALUES_SPECIFIER, MAKER_SPECIFIER].some((prefix) => source.startsWith(prefix))
+				? `\0${source}`
+				: null;
 		},
 		load(id) {
+			if (id.startsWith(VALUES_ID)) {
+				const set = byValuesByKey.get(id.slice(VALUES_ID.length));
+				return set ? byValuesModule(set) : null;
+			}
+			if (id.startsWith(MAKER_ID)) {
+				const key = id.slice(MAKER_ID.length);
+				const stored = storedByKey.get(key);
+				if (!stored) return null;
+				const runtime = JSON.stringify(RUNTIME_SPECIFIER);
+				if (stored.chosen === 'inline')
+					return `import { inlineSetup } from ${runtime};\nexport default () => () => inlineSetup(${JSON.stringify(Buffer.from(stored.bytes).toString('base64'))});\n`;
+				const ref = this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes });
+				const integrity = JSON.stringify(`sha256-${sha256(stored.bytes).toString('base64')}`);
+				const make = stored.link
+					? `storedOrComputed(import.meta.ROLLUP_FILE_URL_${ref}, ${integrity}, ${JSON.stringify(stored.link)})`
+					: `storedSetupFile(import.meta.ROLLUP_FILE_URL_${ref}, ${integrity})`;
+				return `import { ${stored.link ? 'storedOrComputed' : 'storedSetupFile'} } from ${runtime};\nexport default () => ${make};\n`;
+			}
 			if (!id.startsWith(READER_ID)) return null;
 			const key = id.slice(READER_ID.length);
 			const stored = storedByKey.get(key);
@@ -145,7 +198,11 @@ export function buildTimeSetup(): Plugin & {
 				const imports = chosen.map(({ call, specifier, computable }, index) => {
 					if (replaced.some((outer) => outer !== call && outer.start <= call.start && call.end <= outer.end))
 						return '';
-					if (computable) {
+					if (call.finite) {
+						// The page's own argument values pick the result, so the call keeps its arguments as written.
+						output.appendLeft(call.start, `${READER_NAME}${index}(`);
+						output.prependRight(call.finite.calleeEnd, ')');
+					} else if (computable) {
 						output.appendLeft(call.start, `${READER_NAME}${index}(() => `);
 						output.prependRight(call.end, ')');
 					} else output.overwrite(call.start, call.end, `${READER_NAME}${index}()`);
@@ -196,6 +253,18 @@ function withoutLinkChoice(decision: SetupDecision): SetupDecision {
 }
 
 const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest();
+
+type ByValues = {
+	readonly indices: readonly number[];
+	/** Each stored combination: its values as JSON, its reader, and whether that reader keeps the call beside it. */
+	readonly entries: readonly (readonly [string, string, boolean])[];
+};
+
+function byValuesModule({ indices, entries }: ByValues): string {
+	const imports = entries.map(([, specifier], index) => `import r${index} from ${JSON.stringify(specifier)};\n`);
+	const table = entries.map(([values, , computable], index) => `[${JSON.stringify(values)}, r${index}, ${computable}]`);
+	return `${imports.join('')}import { storedByValues } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedByValues(${JSON.stringify(indices)}, [${table.join(', ')}]);\n`;
+}
 
 // A reason can quote an error that names a file by its path on this machine; the report names it from the app root.
 function rootRelative(report: string, root: string): string {
