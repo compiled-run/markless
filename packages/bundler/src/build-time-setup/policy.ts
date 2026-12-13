@@ -5,6 +5,13 @@ import { isNodeBuiltinSpecifier } from '../vite/browser-node-guard.ts';
 export type SetupReason = { readonly basis: 'proven' | 'checked'; readonly text: string };
 
 const PAGE_ONLY_KINDS = new Set(['page', 'gpu', 'worker', 'locale', 'memory', 'code']);
+const WRITER_HOW: Record<NonNullable<CallReachResult['changingReads'][number]['writer']>['how'], string> = {
+	write: 'may write into it',
+	escape: 'hands it to code the analysis does not follow',
+	call: 'calls a method of it',
+	'opaque-import': 'imports modules by a name the analysis cannot read',
+	dependency: 'belongs to a dependency, whose other modules are not analysed',
+};
 
 type Display = (path: string) => string;
 
@@ -72,9 +79,10 @@ export function provenRefusals(
 		});
 	}
 	for (const read of reach.changingReads) {
+		const writer = read.writer ? ` (${place(read.writer)} ${WRITER_HOW[read.writer.how]})` : '';
 		reasons.push({
 			basis: 'proven',
-			text: `reads ${read.name} at ${place(read)}, which can change ${read.closure === undefined ? 'after its module loads' : 'between calls'}: the page could get another result than the build`,
+			text: `reads ${read.name} at ${place(read)}, which can change ${read.closure === undefined ? 'after its module loads' : 'between calls'}${writer}: the page could get another result than the build`,
 		});
 	}
 	return [...new Map(reasons.map((reason) => [reason.text, reason])).values()];

@@ -5,6 +5,7 @@ import { planCall, setupCallLabel, sha256, withResultFiles, type PlannedCall } f
 import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
 import type { SetupCall } from './candidates.ts';
 import { isDataModule } from '../hooks/call-reach.ts';
+import type { ExportWriters } from '../hooks/export-writers.ts';
 import {
 	INLINE_SETUP_MAX_BYTES,
 	SETUP_WORK_MIN,
@@ -30,7 +31,11 @@ export type SetupDecision = {
 	readonly inputs?: { readonly modules: readonly string[]; readonly files: readonly string[] };
 };
 
-export type SetupDecideOptions = CallRunsOptions & { readonly display: (path: string) => string };
+export type SetupDecideOptions = CallRunsOptions & {
+	readonly display: (path: string) => string;
+	/** The whole app's writes into exported literals, built the first time a call needs them. */
+	readonly exportWriters?: () => Promise<ExportWriters>;
+};
 
 /**
  * Decides each call of one module on its own: the analysis first, then two runs, then the cost model. Anything that
@@ -45,7 +50,9 @@ export async function decideSetupCalls(
 	const labels = calls.map((call) => setupCallLabel(call, options.display(importer)));
 	const plans = await Promise.all(
 		calls.map((call, index) =>
-			safely(labels[index]!, () => planCall(context, importer, call, options.display)),
+			safely(labels[index]!, () =>
+				planCall(context, importer, call, options.display, options.exportWriters),
+			),
 		),
 	);
 	const feeds = new Set(calls.flatMap((call) => (call.resultArgs ?? []).map((result) => result.call)));

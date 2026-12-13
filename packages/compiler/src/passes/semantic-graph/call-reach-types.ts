@@ -1,3 +1,5 @@
+import type { HeldValueUse } from './parameter-writes.ts';
+
 /**
  * What reaching code reads of the place it runs in, beyond its arguments and ECMAScript's own built-ins:
  * `page` (the document, the window, and any other host global), `gpu`, `clock`, `timer` (work scheduled for later:
@@ -157,6 +159,20 @@ export type CallReachWork = {
 	}>;
 };
 
+/**
+ * A value written out as a literal: `0` a primitive, `'f'` a function that cannot reach its holder through `this` (an
+ * arrow, or a function that never reads `this`), otherwise an object or array by its own keys (an array's `length`
+ * included). `null` when code at the module's top level writes into it, so what it holds once loaded is not the literal.
+ */
+export type PlainShape = 0 | 'f' | { readonly [key: string]: PlainShape };
+
+/** A use of an imported value that may write into it, hand it on, or call a function stored in it. */
+export type CallReachImportUse = HeldValueUse & {
+	readonly import: number;
+	/** The export used; `*` when a namespace object itself is handed on. */
+	readonly name: string;
+};
+
 /** One module's call-reach facts, read from its own source: what callers link across the module graph. */
 export type ModuleCallReach = {
 	readonly units: ReadonlyArray<CallReachUnit>;
@@ -167,6 +183,15 @@ export type ModuleCallReach = {
 	readonly changing: ReadonlyArray<string>;
 	/** Export names whose value is among `changing`. */
 	readonly changingExports: ReadonlyArray<string>;
+	/**
+	 * Exports holding a literal (see `PlainShape`) the module itself never writes into after it loads nor hands on:
+	 * they change only if an importer does, which the whole app's uses (`importUses`) decide. By local name.
+	 */
+	readonly plainExports?: Readonly<Record<string, { readonly local: string; readonly shape: PlainShape | null }>>;
+	/** How the module uses what it imports, where that may write into it, hand it on or call into it. */
+	readonly importUses?: ReadonlyArray<CallReachImportUse>;
+	/** Where the module reaches modules no specifier names (`import(name)`, `import.meta.glob`, `require`). */
+	readonly opaqueImports?: ReadonlyArray<number>;
 	/** Function bodies entered, loop iterations and objects made, in source order, outer sites before inner ones. */
 	readonly workSites: ReadonlyArray<CallReachWorkSite>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */
@@ -181,6 +206,8 @@ export type ModuleCallReach = {
 	readonly members: ReadonlyArray<CallReachMember>;
 	/** The source did not parse: nothing it does can be followed. */
 	readonly unparsed?: true;
+	/** A data module (`.json`): importing it runs nothing and hands every importer the same object. */
+	readonly data?: true;
 };
 
 export type CallReachStep = {
@@ -215,7 +242,7 @@ export type CallReachResult = {
 	>;
 	readonly moduleWrites: ReadonlyArray<CallReachSite<CallReachModuleWrite>>;
 	/** Reads by reached functions of module values that can change after their module loads. */
-	readonly changingReads: ReadonlyArray<CallReachSite<CallReachModuleRead>>;
+	readonly changingReads: ReadonlyArray<CallReachSite<CallReachModuleRead & { readonly writer?: ExportWriter }>>;
 	readonly engineMath: number;
 	/**
 	 * The most units of work (see `CallReachWorkSite`) one call can count, when its reach has no loop, no recursion,
@@ -232,9 +259,21 @@ export type CallReachResult = {
 	>;
 };
 
+/** Where some module of the app may write into an export, or hands it to code that may. */
+export type ExportWriter = {
+	readonly module: string;
+	readonly offset: number;
+	readonly how: HeldValueUse['how'] | 'opaque-import' | 'dependency';
+};
+
 export type CallReachGraph = {
 	/** The module's facts; undefined when the module cannot be read. */
 	readonly moduleReach: (moduleId: string) => ModuleCallReach | undefined;
 	/** The module an import resolves to; null when it does not resolve. */
 	readonly resolve: (specifier: string, importer: string) => string | null;
+	/**
+	 * From the whole app's import uses: where some module may write into this export of a literal, or null when none
+	 * does. Without it every exported object counts as changeable, and a data module as never changed.
+	 */
+	readonly exportWriter?: (moduleId: string, exportName: string) => ExportWriter | null;
 };

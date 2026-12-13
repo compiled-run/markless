@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RolldownMagicString } from 'rolldown';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { MARKLESS_BUILD_TIME_SETUP_REPORT } from '../build/chunking.ts';
 import { machinePathRoots } from '../build/machine-paths.ts';
+import { exportWritersOf, type ExportWriters } from '../hooks/export-writers.ts';
 import { importedModuleConstants } from '../hooks/module-constants.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
@@ -131,7 +132,15 @@ export function buildTimeSetup(
 		if (messages && calls.some((call) => call.finite))
 			workerDecidedFrom.set(file, (workerDecidedFrom.get(file) ?? new Set()).add(JSON.stringify(messages)));
 		if (calls.length === 0) return { calls: [], linkedStarts };
-		const options = decideOptions();
+		const options = {
+			...decideOptions(),
+			exportWriters: () =>
+				(shared.exportWriters.index ??= exportWritersOf(context, config.root, [
+					resolve(config.root, config.build.outDir),
+					config.cacheDir,
+					...(config.publicDir ? [config.publicDir] : []),
+				])),
+		};
 		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
 		for (const [index, made] of decided.entries()) {
@@ -346,6 +355,8 @@ type BuildDecisions = {
 	readonly workerDecidedFrom: Map<string, Set<string>>;
 	/** The worker modules that read a result they may fetch or compute, so their script starts are linked to the page. */
 	readonly linkedWorkers: Set<string>;
+	/** The whole app's writes into exported literals, read once the first call is planned. */
+	readonly exportWriters: { index?: Promise<ExportWriters> };
 };
 
 const newBuildDecisions = (): BuildDecisions => ({
@@ -356,6 +367,7 @@ const newBuildDecisions = (): BuildDecisions => ({
 	postedToWorker: new Map(),
 	workerDecidedFrom: new Map(),
 	linkedWorkers: new Set(),
+	exportWriters: {},
 });
 
 // The messages a worker receives from every module seen to start it, merged in one order whatever order they came in.

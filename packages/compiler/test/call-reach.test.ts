@@ -240,8 +240,145 @@ export function big() { return box.size > LIMIT; }
 export function share() { return handed; }
 `,
 	});
-	expect(facts.changing).toEqual(['Count', 'config', 'flag', 'handed', 'queue']);
-	expect(facts.changingExports).toEqual(['Count', 'config']);
+	expect(facts.changing).toEqual(['Count', 'flag', 'handed', 'queue']);
+	expect(facts.changingExports).toEqual(['Count']);
+	// An exported literal the module neither writes into after load nor hands on changes only if an importer does.
+	expect(facts.plainExports).toEqual({ config: { local: 'config', shape: { scale: 0 } } });
+});
+
+test('a literal changes after load only if code writes into it from a function or hands on more than a primitive', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/rules.ts',
+		source: `export const WATER = { creek: 22_000, half: (area: number) => Math.min(6, area / 1e4), bank: [3, 4] as const };
+export const SLOPE = Object.freeze({ climb: 38, easy: 15 });
+const TABLE: number[] = [];
+for (let i = 0; i < 4; i++) TABLE.push(i * i);
+export const NAMES = ['moss', 'fern'];
+export const KEPT = { list: [1] };
+export const SHARED = { size: 2 };
+export const TUNED = { gain: 1 };
+export function depth(half: number) { return WATER.half(half) + Math.max(WATER.bank[0], SLOPE.climb); }
+export function squares(i: number) { return TABLE[i]; }
+export function names() { return NAMES.map((name) => name.toUpperCase()); }
+export function keep(list: number[]) { return KEPT.list; }
+export function share(f: (box: object) => void) { f(SHARED); }
+export function tune() { TUNED.gain = 2; }
+`,
+	});
+	// TABLE holds what its module pushed while loading, so handing out an element may hand out more than a primitive.
+	expect(facts.changing).toEqual(['KEPT', 'SHARED', 'TABLE', 'TUNED']);
+	expect(Object.keys(facts.plainExports ?? {})).toEqual(['WATER', 'SLOPE', 'NAMES']);
+	expect(facts.plainExports?.WATER?.shape).toEqual({
+		creek: 0,
+		half: 'f',
+		bank: { 0: 0, 1: 0, length: 0 },
+	});
+});
+
+test("an importer's writes into what it imports, through aliases, destructuring and namespaces, are its import uses", () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/use.ts',
+		source: `import { WATER, SLOPE as slope } from './rules.ts';
+import * as rules from './rules.ts';
+import table from './table.json';
+const w = WATER;
+w.creek = 1;
+export function grow() { const { bank } = slope; bank.push(2); }
+export function read() { return Math.max(WATER.creek, rules.NAMES.length); }
+export function hand(f: (x: unknown) => void) { f(rules.KEPT.list); f(table.rows[0]); }
+export function call() { return WATER.half(4); }
+export function load(name: string) { return import(name); }
+`,
+	});
+	const uses = (facts.importUses ?? []).map(
+		(use) => `${use.how} ${use.name}${use.path.map((key) => `.${key}`).join('')}${use.exact ? '' : ' (at or below)'}`,
+	);
+	expect(uses.sort()).toEqual([
+		'call WATER.half',
+		'escape KEPT.list',
+		'escape NAMES.length',
+		'escape NAMES.length (at or below)',
+		'escape WATER.creek',
+		'escape WATER.creek (at or below)',
+		'escape default.rows.0',
+		'write SLOPE.bank',
+		'write WATER.creek',
+	]);
+	expect(facts.opaqueImports).toHaveLength(1);
+});
+
+test('a glob of literal paths hands out those modules; a raw one none; a wildcard may reach any', () => {
+	const facts = (source: string) => analyzeModuleCallReach({ filename: '/app/load.ts', source });
+	const named = facts(`export const grounds = import.meta.glob('../scenes/ground.ts');\nexport const text = import.meta.glob(['./a.ts'], { query: '?raw', import: 'default' });\n`);
+	expect(named.importUses?.map((use) => `${use.how} ${named.imports[use.import]!.specifier} ${use.name}`)).toEqual([
+		'escape ../scenes/ground.ts *',
+	]);
+	expect(named.opaqueImports).toBeUndefined();
+	expect(facts(`export const all = import.meta.glob('./*.ts');\n`).opaqueImports).toHaveLength(1);
+});
+
+test('a computed key reads one element of a table, so handing on an element of a table of numbers keeps it', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/noise.ts',
+		source: `const HJ = [0, 1, -1, 2];
+const BOUNDS: Record<string, [number, number]> = { gorge: [1, 2], ledge: [3, 4] };
+const ROWS = [{ x: 1 }, { x: 2 }];
+export function step(i: number, name: string) { return Math.max(HJ[i & 3], BOUNDS[name][1]); }
+export function row(i: number) { return ROWS[i]; }
+`,
+	});
+	expect(facts.changing).toEqual(['ROWS']);
+});
+
+test('a typed array filled while its module loads holds numbers; one written by a function changes', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/noise.ts',
+		source: `const GRAD = new Float32Array(256);
+for (let i = 0; i < 256; i++) GRAD[i] = Math.cos(i);
+const SEEN = new Uint8Array(8);
+export function gradient(i: number) { return Math.abs(GRAD[i & 255]); }
+export function mark(i: number) { SEEN[i] = 1; return SEEN[0]; }
+`,
+	});
+	expect(facts.changing).toEqual(['SEEN']);
+});
+
+test('a read of an exported literal is refused only where some module of the app writes into it', () => {
+	const files = {
+		'/app/rules.ts': `export const WATER = { creek: 22_000 };
+export function creekArea() { return WATER.creek; }
+`,
+		'/app/survey.ts': `import { WATER } from './rules.ts';
+export function survey() { return WATER.creek * 2; }
+`,
+	};
+	const linked = (exportWriter?: Parameters<typeof linkCallReach>[0]['exportWriter']) =>
+		[
+			linkCallReach(
+				{
+					moduleReach: (id) => (id in files ? analyzeModuleCallReach({ filename: id, source: files[id as keyof typeof files] }) : undefined),
+					resolve: (specifier) => (specifier === './rules.ts' ? '/app/rules.ts' : null),
+					...(exportWriter ? { exportWriter } : {}),
+				},
+				'/app/survey.ts',
+				'survey',
+			),
+			linkCallReach(
+				{
+					moduleReach: (id) => (id in files ? analyzeModuleCallReach({ filename: id, source: files[id as keyof typeof files] }) : undefined),
+					resolve: () => null,
+					...(exportWriter ? { exportWriter } : {}),
+				},
+				'/app/rules.ts',
+				'creekArea',
+			),
+		].map((result) => result.changingReads.map((read) => `${read.name}${read.writer ? ` by ${read.writer.module}@${read.writer.offset}` : ''}`));
+	expect(linked()).toEqual([['WATER'], ['WATER']]);
+	expect(linked(() => null)).toEqual([[], []]);
+	expect(linked(() => ({ module: '/app/tune.ts', offset: 40, how: 'write' }))).toEqual([
+		['WATER by /app/tune.ts@40'],
+		['WATER by /app/tune.ts@40'],
+	]);
 });
 
 test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {
@@ -282,4 +419,15 @@ test('imports other code of the reached modules also uses: their top level, or f
 	);
 	expect(result.modules).toEqual(['/app/words.js', '/app/title.js', '/app/labels.js', '/app/sizes.js']);
 	expect(result.sharedImports).toEqual(['/app/title.js', '/app/labels.js']);
+});
+
+test('a name that walks down a literal holds something below it, whose path is no longer known', () => {
+	const facts = analyzeModuleCallReach({
+		filename: '/app/tree.ts',
+		source: `const TREE = { next: { next: { next: null, size: 3 }, size: 2 }, size: 1 };
+export function walk(keep: (node: object) => void) { let node: any = TREE; while (node.next) node = node.next; keep(node); }
+export function total() { let node: any = TREE; let sum = 0; while (node) { sum += node.size; node = node.next; } return sum; }
+`,
+	});
+	expect(facts.changing).toEqual(['TREE']);
 });

@@ -4,6 +4,7 @@ import { isAbsolute } from 'pathe';
 import {
 	analyzeModuleCallReach,
 	linkCallReach,
+	type CallReachGraph,
 	type CallReachResult,
 	type ModuleCallReach,
 } from '@markless/compiler';
@@ -45,6 +46,12 @@ const FILE_MODULE: ModuleCallReach = {
 	members: [],
 };
 
+const DATA_MODULE: ModuleCallReach = {
+	...FILE_MODULE,
+	data: true,
+	plainExports: { default: { local: 'default', shape: null } },
+};
+
 const factsByFile = new Map<
 	string,
 	{ readonly mtimeMs: number; readonly size: number; readonly facts: ModuleCallReach }
@@ -75,6 +82,7 @@ export function isDataModule(file: string): boolean {
 export function moduleCallReachOf(file: string): ModuleCallReach | undefined {
 	const stat = statSync(file, { throwIfNoEntry: false });
 	if (!stat?.isFile()) return undefined;
+	if (isDataModule(file)) return DATA_MODULE;
 	if (!TSRX_SOURCE_FILE.test(file) && !SCRIPT_FILE.test(file)) return FILE_MODULE;
 	const cached = factsByFile.get(file);
 	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.facts;
@@ -103,6 +111,7 @@ export async function callReachWithFacts(
 	exportName: string,
 	virtualSources: ReadonlyMap<string, string> = new Map(),
 	args?: readonly unknown[],
+	exportWriter?: CallReachGraph['exportWriter'],
 ): Promise<{
 	readonly reach: CallReachResult;
 	readonly factsOf: (module: string) => ModuleCallReach | undefined;
@@ -114,6 +123,7 @@ export async function callReachWithFacts(
 		{
 			moduleReach: factsOf,
 			resolve: (specifier, importer) => fileByImport.get(importer)?.get(specifier) ?? null,
+			...(exportWriter ? { exportWriter } : {}),
 		},
 		entry,
 		exportName,
@@ -159,7 +169,8 @@ async function collectFacts(
 	return { factsByModule, fileByImport };
 }
 
-function resolveImport(
+/** Where an import leads, resolved once per build. */
+export function resolveImport(
 	context: LinkResolveContext,
 	importer: string,
 	specifier: string,

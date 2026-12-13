@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { CallReachResult } from '@markless/compiler';
 import { callReachWithFacts, fileHashOf } from '../hooks/call-reach.ts';
+import type { ExportWriters } from '../hooks/export-writers.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
 import type { SetupCall } from './candidates.ts';
@@ -57,6 +58,7 @@ export async function planCall(
 	importer: string,
 	call: SetupCall,
 	display: (path: string) => string,
+	exportWriters?: () => Promise<ExportWriters>,
 ): Promise<PlannedCall | readonly SetupReason[]> {
 	const target = await callTarget(context, importer, call);
 	if ('unresolved' in target)
@@ -67,6 +69,7 @@ export async function planCall(
 		target.exportName,
 		target.virtualSources,
 		call.args,
+		exportWriters ? await exportWriters() : undefined,
 	);
 	const refusals = [
 		...provenRefusals(reach, factsOf, display),

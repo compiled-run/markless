@@ -3,6 +3,7 @@ import {
 	CLASSES,
 	closureKey,
 	FUNCTIONS,
+	isGlobal,
 	MEMBER_HOLDERS,
 	childrenOf,
 	globalMethodOf,
@@ -15,6 +16,7 @@ import {
 import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
+	CallReachImportUse,
 	CallReachMember,
 	CallReachModuleRead,
 	CallReachModuleWrite,
@@ -27,9 +29,12 @@ import type {
 	CallReachWork,
 	CallReachWorkSite,
 	ModuleCallReach,
+	PlainShape,
 } from './call-reach-types.ts';
 import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
+import { FunctionWritesAnalysis } from './parameter-writes.ts';
+import { holdsOnlyNumbers, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
 
 const UNPARSED: ModuleCallReach = {
 	units: [],
@@ -119,6 +124,8 @@ const VALUE_WRAPPERS = new Set([
 	'TSTypeAssertion',
 	'TSNonNullExpression',
 ]);
+// A glob pattern holding one of these matches files by wildcard.
+const GLOB_CHARS = new Set(['*', '?', '[', ']', '{', '}', '!']);
 // A computed read off one of these can reach any global.
 const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'global']);
 
@@ -135,6 +142,10 @@ class ModuleReader {
 	readonly #imports: ImportRecord[] = [];
 	readonly #staticImportBySpecifier = new Map<string, number>();
 	readonly #dynamicImportsByUnit = new Map<number, Map<string, number>>();
+	// Module `const`s holding a literal: whether they change is decided from every use of them at once.
+	readonly #plain = new Map<Binding, PlainShape | null>();
+	readonly #importUses: CallReachImportUse[] = [];
+	readonly #opaqueImports: number[] = [];
 
 	constructor(module: AnalyzedModule) {
 		this.#module = module;
@@ -144,22 +155,98 @@ class ModuleReader {
 		const program = this.#module.program as unknown as Ast;
 		this.#unit(program, 'module', '(top level)');
 		this.#registerStaticImports();
+		this.#findPlainValues();
 		this.#visit(program, TOP_LEVEL, []);
 		const { exports, starExports } = this.#exports();
 		const flags = this.#module.moduleFlags;
 		if (flags.usesExports || flags.usesModule)
 			this.#units[TOP_LEVEL]!.unfollowable.push({ reason: 'commonjs-exports', offset: 0 });
+		const held = new FunctionWritesAnalysis(this.#module, { held: true });
+		this.#judgePlainValues(held);
+		this.#readImportUses(held);
 		const changingExports = this.#changingExports();
+		const plainExports = this.#plainExports();
 		return {
 			units: this.#units.map(finishUnit),
 			changing: [...this.#changing].sort(),
 			changingExports,
+			...(Object.keys(plainExports).length > 0 ? { plainExports } : {}),
+			...(this.#importUses.length > 0 ? { importUses: this.#importUses } : {}),
+			...(this.#opaqueImports.length > 0 ? { opaqueImports: this.#opaqueImports } : {}),
 			workSites: this.#workSites,
 			imports: this.#imports,
 			exports,
 			starExports,
 			members: this.#members,
 		};
+	}
+
+	#findPlainValues() {
+		for (const binding of this.#module.bindings) {
+			if (binding.import || binding.scope.kind !== 'module' || binding.declarations.length !== 1) continue;
+			const declarator = parentOf(this.#module, binding.declarations[0] as unknown as Ast);
+			const statement = declarator ? parentOf(this.#module, declarator) : null;
+			if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const' || !declarator.init) continue;
+			if ((declarator.id as Ast).type !== 'Identifier' || this.#holdsPrimitive(binding)) continue;
+			const shape = plainShapeOf(this.#module, declarator.init as Ast, (name) => {
+				const named = this.#module.referenceOf(name as never)?.binding;
+				return Boolean(named && !named.import && named.scope.kind === 'module' && this.#holdsPrimitive(named));
+			});
+			if (shape !== undefined && shape !== 0) this.#plain.set(binding, shape);
+		}
+	}
+
+	// A literal written into while its module loads holds what that code put there, so only handing on a primitive is
+	// known to keep it; a write from a function, or handing on more than a primitive, lets it change after load.
+	#judgePlainValues(held: FunctionWritesAnalysis) {
+		for (const [binding, written] of this.#plain) {
+			const uses = held.heldUses(binding);
+			const atLoad = uses.some((use) => use.how === 'write' && !this.#inFunction(use.offset));
+			const shape = atLoad && !holdsOnlyNumbers(written) ? null : written;
+			this.#plain.set(binding, shape);
+			if (
+				uses.some((use) =>
+					use.how === 'write' ? this.#inFunction(use.offset) : !useKeepsLiteral(shape, use),
+				)
+			)
+				this.#changing.add(binding.name);
+		}
+	}
+
+	#inFunction(offset: number): boolean {
+		return this.#units.some((unit, index) => index !== TOP_LEVEL && unit.offset <= offset && offset < unit.end);
+	}
+
+	#readImportUses(held: FunctionWritesAnalysis) {
+		for (const binding of this.#module.bindings) {
+			const record = binding.import;
+			if (!record || record.typeOnly || record.kind === 'augmentation' || record.kind === 'dynamic') continue;
+			const index = this.#staticImport(record.specifier);
+			const namespace = record.kind === 'namespace';
+			for (const use of held.heldUses(binding)) {
+				if (!namespace) {
+					this.#importUses.push({ ...use, import: index, name: record.name ?? 'default' });
+					continue;
+				}
+				const [name, ...path] = use.path;
+				this.#importUses.push(
+					name === undefined
+						? { ...use, import: index, name: '*' }
+						: { ...use, path, exact: use.exact, import: index, name },
+				);
+			}
+		}
+	}
+
+	#plainExports(): NonNullable<ModuleCallReach['plainExports']> {
+		const plain: Record<string, { local: string; shape: PlainShape | null }> = {};
+		for (const record of this.#module.exports) {
+			if (record.typeOnly || !record.name || !record.local) continue;
+			const binding = record.local;
+			if (!this.#plain.has(binding) || this.#changing.has(binding.name)) continue;
+			plain[record.name] = { local: binding.name, shape: this.#plain.get(binding)! };
+		}
+		return plain;
 	}
 
 	#registerStaticImports() {
@@ -631,8 +718,11 @@ class ModuleReader {
 		const facts = this.#units[unit]!;
 		switch (node.type) {
 			case 'MetaProperty':
-				if ((node.meta as Ast).name === 'import')
+				if ((node.meta as Ast).name === 'import') {
 					facts.unfollowable.push({ reason: 'import-meta', offset: node.start });
+					if (parent?.type === 'MemberExpression' && parent.object === node && !parent.computed && (keyName(parent.property as Ast) ?? '').startsWith('glob'))
+						this.#readGlob(parent, unit);
+				}
 				return;
 			case 'WithStatement':
 				facts.unfollowable.push({ reason: 'with', offset: node.start });
@@ -670,22 +760,61 @@ class ModuleReader {
 
 	#readDynamicImport(node: Ast, unit: number) {
 		const source = unwrap(node.source as Ast);
-		if (source.type === 'Literal' && typeof source.value === 'string')
-			return this.#dynamicImport(source.value, unit);
 		const quasis =
 			source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
 				? (source.quasis as Ast[])
 				: null;
-		if (quasis)
-			return this.#dynamicImport(
-				String((quasis[0]!.value as { cooked: string }).cooked),
-				unit,
-			);
-		this.#units[unit]!.unfollowable.push({ reason: 'dynamic-import', offset: node.start });
+		const specifier =
+			source.type === 'Literal' && typeof source.value === 'string'
+				? source.value
+				: quasis
+					? String((quasis[0]!.value as { cooked: string }).cooked)
+					: null;
+		if (specifier === null) {
+			this.#opaqueImports.push(node.start);
+			this.#units[unit]!.unfollowable.push({ reason: 'dynamic-import', offset: node.start });
+			return;
+		}
+		this.#dynamicImport(specifier, unit);
+		// The namespace object it resolves to goes wherever the promise goes.
+		const index = this.#dynamicImportsByUnit.get(unit)!.get(specifier)!;
+		this.#importUses.push({ how: 'escape', path: [], exact: true, offset: node.start, import: index, name: '*' });
+	}
+
+	// `import.meta.glob('./a.ts')`: literal paths with no wildcard name their modules, whose namespaces it hands out; a
+	// raw or URL query imports no module. Anything else may reach any module.
+	#readGlob(member: Ast, unit: number) {
+		const call = parentOf(this.#module, member);
+		const [first, options] = (call?.type === 'CallExpression' && call.callee === member ? call.arguments : []) as Ast[];
+		const listed = first ? unwrap(first) : null;
+		const patterns = (listed?.type === 'ArrayExpression' ? (listed.elements as Ast[]) : listed ? [listed] : []).map(
+			(element) => (element?.type === 'Literal' && typeof element.value === 'string' ? element.value : null),
+		);
+		if (patterns.length === 0 || patterns.some((pattern) => pattern === null || [...pattern].some((char) => GLOB_CHARS.has(char)))) {
+			this.#opaqueImports.push(member.start);
+			return;
+		}
+		const option = (name: string) => {
+			const object = options ? unwrap(options) : null;
+			const found = object?.type === 'ObjectExpression'
+				? (object.properties as Ast[]).find((property) => property.type === 'Property' && keyName(property.key as Ast) === name)
+				: undefined;
+			const value = found ? unwrap(found.value as Ast) : null;
+			return value?.type === 'Literal' ? value.value : found ? undefined : null;
+		};
+		const query = option('query');
+		if (query === '?raw' || query === '?url' || option('as') === 'raw' || option('as') === 'url') return;
+		for (const pattern of patterns as string[]) {
+			this.#dynamicImport(pattern, unit);
+			const index = this.#dynamicImportsByUnit.get(unit)!.get(pattern)!;
+			this.#importUses.push({ how: 'escape', path: [], exact: true, offset: member.start, import: index, name: '*' });
+		}
 	}
 
 	#readCall(node: Ast, unit: number) {
 		const facts = this.#units[unit]!;
+		if (node.type === 'CallExpression' && isGlobal(this.#module, unwrap(node.callee as Ast), 'require'))
+			this.#opaqueImports.push(node.start);
 		const reason = unfollowableCall(this.#module, node);
 		if (reason) facts.unfollowable.push({ reason, offset: node.start });
 		const method = globalMethodOf(this.#module, unwrap(node.callee as Ast));
@@ -714,7 +843,7 @@ class ModuleReader {
 		if (root) this.#closureWrite(root, unit, 'method-call', node.start);
 		if (root && this.#isModuleValue(root)) {
 			facts.moduleWrites.push({ name: root.name, how: 'method-call', offset: node.start });
-			this.#changes(root);
+			if (!this.#plain.has(root)) this.#changes(root);
 		}
 	}
 
@@ -784,7 +913,8 @@ class ModuleReader {
 		const staticMember = parent?.type === 'MemberExpression' && parent.object === node;
 		if (!value && !staticMember) return;
 		if (unit !== TOP_LEVEL) this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start });
-		if (value && !this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding)) this.#changes(binding);
+		if (value && !this.#plain.has(binding) && !this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding))
+			this.#changes(binding);
 	}
 
 	// `table.rows[i].x < 3`: a member chain off the value, consumed where no object can be kept or changed.
@@ -887,7 +1017,7 @@ class ModuleReader {
 		if (!binding.import && binding.scope.kind === 'module') this.#changing.add(binding.name);
 	}
 
-	// Importers can change an exported object too, so only an exported literal `const` is known not to change.
+	// Importers can change an exported object too: only a literal's importers are judged, across the whole app.
 	#changingExports(): string[] {
 		const names: string[] = [];
 		for (const record of this.#module.exports) {
@@ -895,7 +1025,7 @@ class ModuleReader {
 			const binding = record.local;
 			const changes =
 				this.#changing.has(binding.name) ||
-				(this.#isModuleValue(binding) && !this.#holdsPrimitive(binding));
+				(this.#isModuleValue(binding) && !this.#holdsPrimitive(binding) && !this.#plain.has(binding));
 			if (changes) {
 				this.#changes(binding);
 				names.push(record.name);

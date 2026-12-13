@@ -7,6 +7,7 @@ import type {
 	CallReachTarget,
 	CallReachTripValue,
 	CallReachWork,
+	ExportWriter,
 	LinkUnfollowableReason,
 	ModuleCallReach,
 } from './call-reach-types.ts';
@@ -262,17 +263,50 @@ class CallReachLinker {
 		}
 	}
 
-	// An imported value its own module can change after it loads.
-	#changingImport(module: string, target: CallReachTarget, depth = 0): string | null {
+	// An imported value that can change after it loads: its own module changes it, or, for a literal, some module of
+	// the app may write into it (without the app's uses, any module may).
+	#changingImport(
+		module: string,
+		target: CallReachTarget,
+		depth = 0,
+	): { readonly name: string; readonly writer?: ExportWriter } | null {
 		if (!('import' in target) || target.name === '*' || depth > LONGEST_CHAIN) return null;
 		const next = this.#importTargets.get(module)?.get(target.import);
 		const facts = next ? this.#factsByModule.get(next) : undefined;
 		if (!next || !facts) return null;
-		if (facts.changingExports.includes(target.name)) return target.name;
+		if (facts.changingExports.includes(target.name)) return { name: target.name };
+		// A data module hands each importer the same object under every name it exports.
+		const plainName = facts.data ? 'default' : target.name;
+		if (facts.plainExports && Object.hasOwn(facts.plainExports, plainName)) {
+			const writer = this.#exportWriter(next, facts, plainName);
+			return writer === null ? null : { name: target.name, ...(writer ? { writer } : {}) };
+		}
 		const own = facts.exports[target.name];
-		if (own) return this.#changingImport(next, own, depth + 1) && target.name;
-		for (const star of facts.starExports)
-			if (this.#changingImport(next, { import: star, name: target.name }, depth + 1)) return target.name;
+		if (own) {
+			const changing = this.#changingImport(next, own, depth + 1);
+			return changing && { ...changing, name: target.name };
+		}
+		for (const star of facts.starExports) {
+			const changing = this.#changingImport(next, { import: star, name: target.name }, depth + 1);
+			if (changing) return { ...changing, name: target.name };
+		}
+		return null;
+	}
+
+	// Null when no module writes into the export; undefined when it may change and nothing names where.
+	#exportWriter(module: string, facts: ModuleCallReach, name: string): ExportWriter | null | undefined {
+		if (!this.#graph.exportWriter) return facts.data ? null : undefined;
+		return this.#graph.exportWriter(module, name);
+	}
+
+	// A literal the module exports, read by its own functions, changes when an importer writes into it.
+	#writtenLocal(module: string, local: string): ExportWriter | null | undefined {
+		const facts = this.#factsByModule.get(module)!;
+		for (const [name, plain] of Object.entries(facts.plainExports ?? {})) {
+			if (plain.local !== local) continue;
+			const writer = this.#exportWriter(module, facts, name);
+			if (writer !== null) return writer;
+		}
 		return null;
 	}
 
@@ -320,11 +354,16 @@ class CallReachLinker {
 				const changing = new Set(this.#factsByModule.get(ref.module)!.changing);
 				for (const read of unit.moduleReads) {
 					const key = read.closure === undefined ? read.name : closureKey(read.name, read.closure);
-					if (changing.has(key) && !fresh(ref.module, read.closure)) changingReads.push({ ...read, ...site });
+					if (changing.has(key) && !fresh(ref.module, read.closure)) {
+						changingReads.push({ ...read, ...site });
+						continue;
+					}
+					const writer = read.closure === undefined ? this.#writtenLocal(ref.module, read.name) : null;
+					if (writer !== null) changingReads.push({ ...read, ...(writer ? { writer } : {}), ...site });
 				}
 				for (const use of unit.uses) {
-					const name = this.#changingImport(ref.module, use.target);
-					if (name) changingReads.push({ name, offset: unit.offset, ...site });
+					const changing = this.#changingImport(ref.module, use.target);
+					if (changing) changingReads.push({ ...changing, offset: unit.offset, ...site });
 				}
 			}
 			for (const entry of unit.unfollowable) unfollowable.push({ ...entry, ...site });

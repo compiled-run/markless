@@ -17,6 +17,28 @@ type Path = ReadonlyArray<string>;
 
 const WHOLE_ASSUMED: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
 
+/**
+ * One way code uses a value it holds: `write` changes it (or may), `escape` hands it to code the analysis does not
+ * follow, `call` calls the function stored at the path with its holder as `this`. An exact path is the value's own;
+ * otherwise the value is at or below it.
+ */
+export type HeldValueUse = {
+	readonly how: 'write' | 'escape' | 'call';
+	readonly path: ReadonlyArray<string>;
+	readonly exact: boolean;
+	readonly offset: number;
+};
+
+type Site = Omit<HeldValueUse, 'path'>;
+const at = (how: Site['how'], exact: boolean, node: AnyNode): Site => ({
+	how,
+	exact,
+	offset: node.start as number,
+});
+
+// Where a held value leaves for code its holder cannot see: a return, a throw, an arrow's expression body.
+const HANDING_PARENTS = new Set(['ReturnStatement', 'ThrowStatement', 'ArrowFunctionExpression']);
+
 // Methods that read their receiver and never change it.
 const READING_METHODS = new Set([
 	...ELEMENT_CALLBACK_METHODS,
@@ -154,9 +176,46 @@ export class FunctionWritesAnalysis {
 	readonly #module: ModuleSemantics;
 	readonly #memo = new Map<object, FunctionParameterWrites>();
 	readonly #visiting = new Set<object>();
+	// Held mode asks whether a value is ever changed, not only during one call: handing it on counts.
+	readonly #held: boolean;
+	readonly #exported: ReadonlySet<Binding>;
 
-	constructor(module: ModuleSemantics) {
+	constructor(module: ModuleSemantics, options: { readonly held?: boolean } = {}) {
 		this.#module = module;
+		this.#held = options.held === true;
+		this.#exported = new Set(
+			this.#held ? module.exports.flatMap((record) => (record.local ? [record.local] : [])) : [],
+		);
+	}
+
+	/** Every use, anywhere in the module, that writes, hands on or calls into the value `binding` holds. */
+	heldUses(binding: Binding): HeldValueUse[] {
+		const out = new WriteSet(true);
+		this.#heldPaths = new Map();
+		this.#track(binding, [], true, out, new Set(), undefined, true);
+		this.#heldPaths = null;
+		return out.uses!;
+	}
+
+	// The path each name was tracked at: a name holding values at two paths (`node = node.next`) holds something at or
+	// below their common prefix, so it is tracked again there with the path no longer known.
+	#heldPaths: Map<number, { readonly path: Path; readonly exact: boolean }> | null = null;
+
+	#heldPath(binding: Binding, base: Path, exact: boolean): { path: Path; exact: boolean } | null {
+		const prior = this.#heldPaths?.get(binding.id);
+		if (!this.#heldPaths) return { path: base, exact };
+		if (!prior) {
+			this.#heldPaths.set(binding.id, { path: base, exact });
+			return { path: base, exact };
+		}
+		if (prior.exact === exact && JSON.stringify(prior.path) === JSON.stringify(base)) return null;
+		let common = 0;
+		while (common < prior.path.length && common < base.length && prior.path[common] === base[common] && base[common] !== '*')
+			common++;
+		const path = base.slice(0, common);
+		if (!prior.exact && !prior.path.includes('*') && prior.path.length <= path.length) return null;
+		this.#heldPaths.set(binding.id, { path, exact: false });
+		return { path, exact: false };
 	}
 
 	/** Facts for a binding that names a function declared once and never reassigned; `null` otherwise. */
@@ -187,7 +246,7 @@ export class FunctionWritesAnalysis {
 		const parameters: ParameterWrite[][] = [];
 		let rest: ParameterWrite[] | undefined;
 		for (const param of params) {
-			const out = new WriteSet();
+			const out = new WriteSet(this.#held);
 			if (param.type === 'RestElement') {
 				for (const binding of patternBindings(param.argument as AnyNode, this.#module))
 					this.#track(binding, [], false, out, new Set());
@@ -214,13 +273,18 @@ export class FunctionWritesAnalysis {
 		out: WriteSet,
 		seen: Set<string>,
 		skip?: object,
+		root = false,
 	): void {
-		const key = `${binding.id}:${exact}:${JSON.stringify(base)}`;
+		const held = this.#heldPath(binding, base, exact);
+		if (!held) return;
+		const key = `${binding.id}:${held.exact}:${JSON.stringify(held.path)}`;
 		if (seen.has(key)) return;
 		seen.add(key);
+		const node = binding.declarations[0] as unknown as AnyNode | undefined;
+		if (!root && this.#exported.has(binding) && node) out.add(held.path, true, at('escape', held.exact, node));
 		for (const reference of binding.references) {
 			if (reference.inTypePosition || reference.isWrite || reference.node === skip) continue;
-			this.#use(reference.node as unknown as AnyNode, base, exact, out, seen);
+			this.#use(reference.node as unknown as AnyNode, held.path, held.exact, out, seen);
 		}
 	}
 
@@ -247,7 +311,11 @@ export class FunctionWritesAnalysis {
 				receiver = path.slice();
 				method = staticKey(parent);
 				if (exact && method !== null) path.push(method);
-				else exact = false;
+				// In held mode a computed key is any one key (`*`), and the keys after it stay known.
+				else if (this.#held && (exact || path.includes('*'))) {
+					path.push(method ?? '*');
+					exact = false;
+				} else exact = false;
 				member = true;
 				top = parent;
 				continue;
@@ -297,25 +365,28 @@ export class FunctionWritesAnalysis {
 		seen: Set<string>,
 	): void {
 		const { path, exact, receiver, method, member } = use;
+		// Exporting it hands it to importers, whose uses are their own.
+		if (this.#held && parent.type === 'ExportSpecifier') return;
 		switch (parent.type) {
 			case 'AssignmentExpression':
 				if (parent.left === top) {
-					if (member) out.add(path);
+					if (member) out.add(path, false, at('write', exact, parent));
 					return;
 				}
 				// Storing changes nothing; whatever it is stored in is followed, or assumed written when unnamed.
 				this.#store(parent.left as AnyNode, path, out, seen);
 				return;
 			case 'UpdateExpression':
-				if (member) out.add(path);
+				if (member) out.add(path, false, at('write', exact, parent));
 				return;
 			case 'UnaryExpression':
-				if (parent.operator === 'delete' && member) out.add(path);
+				if (parent.operator === 'delete' && member) out.add(path, false, at('write', exact, parent));
 				return;
 			case 'ConditionalExpression':
 				return;
 			case 'VariableDeclarator':
 				if (parent.init !== top) return;
+				if (this.#held) return this.#trackPattern(parent.id as AnyNode, path, exact, out, seen);
 				for (const alias of patternBindings(parent.id as AnyNode, this.#module))
 					this.#track(
 						alias,
@@ -339,16 +410,16 @@ export class FunctionWritesAnalysis {
 			case 'ForOfStatement':
 			case 'ForInStatement':
 				if (parent.left === top) {
-					if (member) out.add(path);
+					if (member) out.add(path, false, at('write', exact, parent));
 					return;
 				}
 				if (parent.type === 'ForInStatement' || parent.right !== top) return;
 				for (const alias of declaredBindings(parent.left as AnyNode, this.#module))
-					this.#track(alias, path, false, out, seen);
+					this.#track(alias, this.#elements(path), false, out, seen);
 				return;
 			case 'CallExpression':
 				if (parent.callee === top) {
-					if (member) this.#methodCall(parent, receiver, method, out, seen);
+					if (member) this.#methodCall(parent, receiver, method, exact, out, seen);
 					return;
 				}
 				if ((parent.arguments as AnyNode[]).includes(top)) {
@@ -368,10 +439,14 @@ export class FunctionWritesAnalysis {
 				if (parent.type === 'MemberExpression' && parent.property === top) return;
 				if (parent.type === 'Property' && parent.key === top && parent.computed === true)
 					return;
-				out.add(path, true);
+				out.add(path, true, at('escape', exact, top));
 				return;
 			default:
-				if (!READING_PARENTS.has(parent.type ?? '')) out.add(path, true);
+				if (
+					!READING_PARENTS.has(parent.type ?? '') ||
+					(this.#held && HANDING_PARENTS.has(parent.type ?? ''))
+				)
+					out.add(path, true, at('escape', exact, top));
 		}
 	}
 
@@ -381,6 +456,10 @@ export class FunctionWritesAnalysis {
 				this.#track(alias, path, false, out, seen);
 			return;
 		}
+		if (this.#held) {
+			out.add(path, true, at('escape', false, target));
+			return;
+		}
 		let root = unwrap(target);
 		while (root.type === 'MemberExpression') root = unwrap(root.object as AnyNode);
 		const binding =
@@ -388,32 +467,34 @@ export class FunctionWritesAnalysis {
 				? (this.#module.referenceOf(root as never)?.binding ?? null)
 				: null;
 		if (!binding) {
-			out.add(path, true);
+			out.add(path, true, at('escape', false, target));
 			return;
 		}
 		// A write through the holder may or may not reach the stored value.
 		const through = new WriteSet();
 		this.#track(binding, path, false, through, seen, root);
-		for (const write of through.list()) out.add(write.path, true);
+		for (const write of through.list()) out.add(write.path, true, at('escape', false, target));
 	}
 
 	#methodCall(
 		call: AnyNode,
 		receiver: Path,
 		method: string | null,
+		exact: boolean,
 		out: WriteSet,
 		seen: Set<string>,
 	): void {
 		if (method === null) {
-			out.add(receiver, true);
+			out.add(receiver, true, at('write', false, call));
 			return;
 		}
 		if (isMutatingCollectionMethod(method)) {
-			out.add(receiver);
+			out.add(receiver, false, at('write', exact, call));
 			return;
 		}
 		if (!READING_METHODS.has(method)) {
-			out.add(receiver, true);
+			if (this.#held) out.add([...receiver, method], true, at('call', exact, call));
+			else out.add(receiver, true, at('call', exact, call));
 			return;
 		}
 		const args = (call.arguments as AnyNode[] | undefined) ?? [];
@@ -424,7 +505,7 @@ export class FunctionWritesAnalysis {
 			if (args.length > 0) this.#callback(call, receiver, [0, 1], out, seen);
 		} else if (ELEMENT_CALLBACK_METHODS.has(method))
 			this.#callback(call, receiver, [0, 2], out, seen);
-		if (ELEMENT_RESULT_METHODS.has(method)) this.#use(call, receiver, false, out, seen);
+		if (ELEMENT_RESULT_METHODS.has(method)) this.#use(call, this.#elements(receiver), false, out, seen);
 	}
 
 	// `indexes` are the callback parameters handed an element or the array itself.
@@ -439,9 +520,10 @@ export class FunctionWritesAnalysis {
 		const callback = unwrap((args[0] ?? call) as AnyNode);
 		if (isFunctionNode(callback)) {
 			const params = (callback.params as AnyNode[]) ?? [];
+			// The last parameter listed is handed the array itself; the others its elements.
 			for (const index of indexes)
 				for (const alias of patternBindings(params[index], this.#module))
-					this.#track(alias, receiver, false, out, seen);
+					this.#track(alias, index === indexes.at(-1) ? receiver : this.#elements(receiver), false, out, seen);
 			return;
 		}
 		const binding =
@@ -450,11 +532,12 @@ export class FunctionWritesAnalysis {
 				: null;
 		const facts = binding ? this.ofBinding(binding) : null;
 		if (!facts) {
-			out.add(receiver, true);
+			out.add(receiver, true, at('escape', false, call));
 			return;
 		}
 		for (const index of indexes)
-			for (const write of argumentWrites(facts, index)) out.add(receiver, write.assumed);
+			for (const write of argumentWrites(facts, index))
+				out.add(receiver, write.assumed === true, at(write.assumed ? 'escape' : 'write', false, call));
 	}
 
 	#argument(call: AnyNode, index: number, path: Path, exact: boolean, out: WriteSet): void {
@@ -465,7 +548,7 @@ export class FunctionWritesAnalysis {
 				.slice(0, index)
 				.some((arg) => arg.type === 'SpreadElement')
 		) {
-			out.add(path, true);
+			out.add(path, true, at('escape', exact, call));
 			return;
 		}
 		if (callee.type === 'Identifier') {
@@ -474,7 +557,11 @@ export class FunctionWritesAnalysis {
 			const facts = binding ? this.ofBinding(binding) : null;
 			if (facts) {
 				for (const write of argumentWrites(facts, index))
-					out.add(exact ? [...path, ...write.path] : path, write.assumed);
+					out.add(
+						exact ? [...path, ...write.path] : path,
+						write.assumed === true,
+						at(write.assumed ? 'escape' : 'write', exact, call),
+					);
 				return;
 			}
 		} else if (callee.type === 'MemberExpression' && readsItsArguments(staticKey(callee))) {
@@ -485,8 +572,66 @@ export class FunctionWritesAnalysis {
 		) {
 			return;
 		}
-		out.add(path, true);
+		out.add(path, true, at('escape', exact, call));
 	}
+
+	// In held mode an element of the value at `path` is below it: `*` stands for any one key.
+	#elements(path: Path): Path {
+		return this.#held ? [...path, '*'] : path;
+	}
+
+	// `const { a, b: [c] } = value`: each name holds the value at its key path, exactly while the keys are static.
+	#trackPattern(pattern: AnyNode, path: Path, exact: boolean, out: WriteSet, seen: Set<string>): void {
+		switch (pattern.type) {
+			case 'Identifier': {
+				const binding = this.#module.bindingOf(pattern as never);
+				if (binding) this.#track(binding, path, exact, out, seen);
+				return;
+			}
+			case 'AssignmentPattern':
+				return this.#trackPattern(pattern.left as AnyNode, path, exact, out, seen);
+			case 'ObjectPattern':
+				for (const property of (pattern.properties as AnyNode[]) ?? []) {
+					if (property.type === 'RestElement') {
+						this.#trackPattern(property.argument as AnyNode, path, false, out, seen);
+						continue;
+					}
+					const key = property.computed === true ? null : keyOf(property.key as AnyNode);
+					this.#trackPattern(
+						property.value as AnyNode,
+						key === null ? path : [...path, key],
+						exact && key !== null,
+						out,
+						seen,
+					);
+				}
+				return;
+			case 'ArrayPattern':
+				((pattern.elements as Array<AnyNode | null>) ?? []).forEach((element, index) => {
+					if (!element) return;
+					const rest = element.type === 'RestElement';
+					this.#trackPattern(
+						rest ? (element.argument as AnyNode) : element,
+						rest ? path : [...path, String(index)],
+						exact && !rest,
+						out,
+						seen,
+					);
+				});
+				return;
+			default:
+				for (const binding of patternBindings(pattern, this.#module))
+					this.#track(binding, path, false, out, seen);
+		}
+	}
+}
+
+function keyOf(key: AnyNode | undefined): string | null {
+	if (!key) return null;
+	if (key.type === 'Identifier') return String(key.name);
+	return key.type === 'Literal' && (typeof key.value === 'string' || typeof key.value === 'number')
+		? String(key.value)
+		: null;
 }
 
 /** What a function with these facts writes below the value passed at `index`. */
@@ -499,8 +644,14 @@ export function argumentWrites(
 
 class WriteSet {
 	readonly #writes = new Map<string, ParameterWrite>();
+	readonly uses: HeldValueUse[] | null;
 
-	add(path: Path, assumed?: true | boolean): void {
+	constructor(held = false) {
+		this.uses = held ? [] : null;
+	}
+
+	add(path: Path, assumed: boolean, site: Site): void {
+		this.uses?.push({ ...site, path: [...path] });
 		const key = JSON.stringify(path);
 		const known = this.#writes.get(key);
 		if (known && (known.assumed || !assumed)) return;

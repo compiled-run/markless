@@ -144,10 +144,14 @@ export {
 export type {
 	CallReachGraph,
 	CallReachHostRead,
+	CallReachImportUse,
 	CallReachResult,
+	ExportWriter,
 	HostReadKind,
 	ModuleCallReach,
+	PlainShape,
 } from './passes/semantic-graph/call-reach-types.ts';
+export { useKeepsLiteral } from './passes/semantic-graph/plain-values.ts';
 export { lowerStateAccess } from './passes/state-lowering.ts';
 export { emitSymbolModules } from './passes/symbol-modules.ts';
 export {
