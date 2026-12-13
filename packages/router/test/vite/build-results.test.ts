@@ -647,7 +647,7 @@ describe("a worker's result the page may fetch or compute, picked by the page's 
 				[...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map(async ([, src]) => (await fetch(`${server!.origin}${src}`)).text()),
 			);
 		};
-		expect((await scripts('/roads')).some((code) => code.includes('marklessLinkAsk'))).toBe(true);
-		expect((await scripts('/')).some((code) => code.includes('marklessLinkAsk'))).toBe(false);
+		expect((await scripts('/roads')).some((code) => code.includes('marklessLink'))).toBe(true);
+		expect((await scripts('/')).some((code) => code.includes('marklessLink'))).toBe(false);
 	});
 });

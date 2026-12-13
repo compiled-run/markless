@@ -214,17 +214,21 @@ export function storedOrComputed(
 }
 
 /**
- * The same choice in a Web Worker the page started, which cannot time the page's requests: at the call, it asks the page
- * for its link and first-load bytes. Only workers every page starts through `linkWorker` read their results this way.
+ * The same choice in a Web Worker, which cannot time the page's requests: at the call it asks the page that started it,
+ * through `linkWorker`, for its link and first-load bytes. A worker no page linked decides by its own requests.
  */
-export function storedOrComputedAskingPage(
+export function storedOrComputedInWorker(
 	url: string,
 	integrity: string,
 	known: StoredOrComputed,
-	ask: () => Promise<PageLink> = askPage,
+	ask: () => Promise<PageLink | undefined> = askPage,
+	entries: () => readonly Timed[] = pageEntries,
 ): (compute: () => Promise<unknown>) => Promise<unknown> {
 	let fetched: ReturnType<typeof fetchedIfQuicker>;
-	return readFetchedOr(async () => (fetched ??= fetchedIfQuicker(url, integrity, known, await ask())));
+	return readFetchedOr(
+		async () =>
+			(fetched ??= fetchedIfQuicker(url, integrity, known, (await ask()) ?? { link: measuredLink(entries()), pageBytes: 0 })),
+	);
 }
 
 function fetchedIfQuicker(url: string, integrity: string, known: StoredOrComputed, { link, pageBytes }: PageLink) {
@@ -246,27 +250,39 @@ function readFetchedOr(
 	};
 }
 
-// The field a worker's ask carries; the page's answer comes back over the port the ask hands it.
-const LINK_ASK = 'marklessLinkAsk';
+// The field of the first message a linked worker receives, carrying the port it asks the page through.
+const LINK = 'marklessLink';
+let pagePort: MessagePort | undefined;
 
-/** The page side of a worker that reads a result left computable: answers its asks for the page's link, unseen by app code. */
+/** The page side of a worker that reads a result left computable: hands it, before any app message, a port to ask on. */
 export function linkWorker<W extends Worker>(worker: W): W {
-	worker.addEventListener('message', (event) => {
-		if ((event.data as Record<string, unknown> | null | undefined)?.[LINK_ASK] !== true) return;
-		event.stopImmediatePropagation();
+	const { port1, port2 } = new MessageChannel();
+	port1.onmessage = (event) =>
 		event.ports[0]?.postMessage({ link: measuredLink(pageEntries()), pageBytes: documentFirstLoadBytes() } satisfies PageLink);
-	});
+	worker.postMessage({ [LINK]: true }, [port2]);
 	return worker;
 }
 
-function askPage(): Promise<PageLink> {
+/** In a worker, before app code listens: keeps the port a linking page sends first, unseen by app listeners. */
+export function listenForPage(target: EventTarget = globalThis): void {
+	target.addEventListener('message', (event) => {
+		const { data, ports } = event as MessageEvent;
+		if (pagePort || (data as Record<string, unknown> | null | undefined)?.[LINK] !== true || !ports[0]) return;
+		event.stopImmediatePropagation();
+		pagePort = ports[0];
+	});
+}
+
+function askPage(): Promise<PageLink | undefined> {
+	const page = pagePort;
+	if (!page) return Promise.resolve(undefined);
 	const { port1, port2 } = new MessageChannel();
 	return new Promise((answered) => {
 		port1.onmessage = (event) => {
 			port1.close();
 			answered(event.data as PageLink);
 		};
-		(globalThis as unknown as Worker).postMessage({ [LINK_ASK]: true }, [port2]);
+		page.postMessage(null, [port2]);
 	});
 }
 

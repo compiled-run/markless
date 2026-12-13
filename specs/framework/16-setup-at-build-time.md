@@ -105,12 +105,14 @@ values are used for posted messages only for now, so no other call changes.
 computable (below) read in a worker would always compute. When a script module starts a dedicated worker, the pass
 decides the worker there first, from its file and the values posted to it (the worker's own bundle then finds that
 decision); if the worker will read such a result, the start is wrapped, `linkWorker(new Worker(...))`, imported from a
-module only such pages import. At the call, the worker's reader posts the page an ask carrying a `MessagePort`; the
-page's listener, added before app code can add one, keeps the ask from app listeners and answers over the port with
-its measured link and its route's first-load bytes. No network probe: one message round trip to the page per call. A
-worker started from a `.tsrx` module or as a `SharedWorker` keeps to its own requests; if such a start joins a worker
-already decided to ask, the build fails and names the modules. A worker that reads no such result gets no wrap and no
-import, so its pages' bytes are those of a build without it.
+module only such pages import. The wrap posts the worker a `MessagePort` before any app message. The worker module
+with the call imports, before anything else, a listener that keeps that first message from app listeners and holds
+the port. At the call, the reader asks over the port and the page answers with its measured link and its route's
+first-load bytes: no network probe, one message round trip to the page per call. A worker no page linked (started
+from a `.tsrx` module, as a `SharedWorker`, or by a start the build did not see) has no port and decides by its own
+requests, as before. A worker that reads no such result gets no wrap and no import, so its pages' bytes are those of a
+build without it. If the modules that start one worker post different values, the build fails whatever order it saw
+them in.
 
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 

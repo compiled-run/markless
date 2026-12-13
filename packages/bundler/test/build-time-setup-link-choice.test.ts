@@ -4,9 +4,10 @@ import {
 	packStoredValue,
 	FIRST_LOAD_BYTES_META,
 	linkWorker,
+	listenForPage,
 	pathTimes,
 	storedOrComputed,
-	storedOrComputedAskingPage,
+	storedOrComputedInWorker,
 } from '../src/build-time-setup/stored-setup-runtime.ts';
 
 // A stored result left computable: the page reads its link from requests it already made and fetches the result only
@@ -148,27 +149,41 @@ test('a page whose head says it loads 2 MB before its first input computes where
 test("a worker asks the page for its link at the call: the page's link and first-load bytes decide", async () => {
 	const fetchCalls = stubFetch(5);
 	const fast = { link: { bytesPerMs: 10_000, roundTripMs: 10 }, pageBytes: 0 };
-	const read = storedOrComputedAskingPage('/r.bin', 'sha256-x', known, async () => fast);
+	const read = storedOrComputedInWorker('/r.bin', 'sha256-x', known, async () => fast);
 	expect(((await read(async () => computed)) as typeof stored).name).toBe('stored');
 	expect(fetchCalls).toEqual(['/r.bin']);
 	for (const answer of [{ link: undefined, pageBytes: 0 }, { ...fast, pageBytes: 2_000_000 }]) {
-		const compute = storedOrComputedAskingPage('/r.bin', 'sha256-x', known, async () => answer);
+		const compute = storedOrComputedInWorker('/r.bin', 'sha256-x', known, async () => answer);
 		expect(await compute(async () => computed)).toBe(computed);
 	}
 	expect(fetchCalls).toEqual(['/r.bin']);
 });
 
-test("the page answers a linked worker's ask over the port it hands, and app listeners never see the ask", async () => {
+test('a worker no page linked decides by its own requests, as it would without the link', async () => {
+	const fetchCalls = stubFetch(5);
+	const own = storedOrComputedInWorker('/r.bin', 'sha256-x', known, async () => undefined, () => [entry(500_000, 0, 50)]);
+	expect(((await own(async () => computed)) as typeof stored).name).toBe('stored');
+	const none = storedOrComputedInWorker('/r.bin', 'sha256-x', known, async () => undefined, () => []);
+	expect(await none(async () => computed)).toBe(computed);
+	expect(fetchCalls).toEqual(['/r.bin']);
+});
+
+test("a linked worker's first message is the page's port, kept from app listeners; asks over it get the page's link", async () => {
 	vi.stubGlobal('performance', {
 		getEntriesByType: (type: string) => (type === 'resource' ? [entry(500_000, 0, 50)] : []),
 	});
-	const worker = linkWorker(new EventTarget() as Worker);
+	const posted: { data: unknown; ports: MessagePort[] }[] = [];
+	linkWorker({ postMessage: (data: unknown, ports: MessagePort[]) => posted.push({ data, ports }) } as unknown as Worker);
+	const worker = new EventTarget();
+	listenForPage(worker);
 	const seen: unknown[] = [];
 	worker.addEventListener('message', (event) => seen.push((event as MessageEvent).data));
-	const { port1, port2 } = new MessageChannel();
-	const answer = new Promise((done) => (port1.onmessage = (event) => (port1.close(), done(event.data))));
-	worker.dispatchEvent(new MessageEvent('message', { data: { marklessLinkAsk: true }, ports: [port2] }));
-	worker.dispatchEvent(new MessageEvent('message', { data: { total: 3 } }));
-	expect(await answer).toEqual({ link: { bytesPerMs: 10_000, roundTripMs: 10 }, pageBytes: 0 });
-	expect(seen).toEqual([{ total: 3 }]);
+	worker.dispatchEvent(new MessageEvent('message', { data: posted[0]!.data, ports: posted[0]!.ports }));
+	worker.dispatchEvent(new MessageEvent('message', { data: { unit: 'minutes' } }));
+	expect(seen).toEqual([{ unit: 'minutes' }]);
+	const fetchCalls = stubFetch(5);
+	const read = storedOrComputedInWorker('/r.bin', 'sha256-x', known, undefined, () => []);
+	expect(((await read(async () => computed)) as typeof stored).name).toBe('stored');
+	expect(fetchCalls).toEqual(['/r.bin']);
+	posted[0]!.ports[0]!.close();
 });

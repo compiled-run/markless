@@ -42,6 +42,9 @@ const READER_NAME = '__marklessBuildResult';
 const WORKER_LINK_SPECIFIER = 'markless:worker-link';
 const WORKER_LINK_ID = `\0${WORKER_LINK_SPECIFIER}`;
 const WORKER_LINK_NAME = '__marklessLinkWorker';
+// What a worker module that reads such a result imports first, so it takes the page's port before app code listens.
+const WORKER_LISTEN_SPECIFIER = 'markless:worker-listen';
+const WORKER_LISTEN_ID = `\0${WORKER_LISTEN_SPECIFIER}`;
 
 /** The calls in a browser module the build ran ahead of time, by where each starts, with the module that reads its result. */
 export type BuildResultsFor = (
@@ -60,8 +63,6 @@ type StoredResult = {
 	readonly chosen: 'file' | 'inline';
 	readonly bytes: Uint8Array;
 	readonly link?: StoredOrComputed;
-	/** Read in a worker whose every start is linked: it asks the page for its link. */
-	readonly askPage?: true;
 };
 type Span = { readonly start: number; readonly end: number };
 /** A module's chosen calls, and the starts of the workers it must link because they ask the page for its link. */
@@ -85,7 +86,7 @@ export function buildTimeSetup(
 	};
 } {
 	let config: ResolvedConfig;
-	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom, unlinkedStarts, linkedWorkers } = shared;
+	const { decisions, chosenByModule, storedByKey, byValuesByKey, postedToWorker, workerDecidedFrom, linkedWorkers } = shared;
 	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
 	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
@@ -130,8 +131,6 @@ export function buildTimeSetup(
 		if (messages && calls.some((call) => call.finite))
 			workerDecidedFrom.set(file, (workerDecidedFrom.get(file) ?? new Set()).add(JSON.stringify(messages)));
 		if (calls.length === 0) return { calls: [], linkedStarts };
-		// A worker the page cannot be asked by keeps to its own requests, which are not the page's.
-		const asksPage = asWorker && postedToWorker.has(file) && !unlinkedStarts.has(file);
 		const options = decideOptions();
 		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
@@ -148,13 +147,17 @@ export function buildTimeSetup(
 			storedByKey.set(decision.key, {
 				chosen: decision.chosen,
 				bytes: decision.stored,
-				...(link ? { link, ...(asksPage ? { askPage: true as const } : {}) } : {}),
+				...(link ? { link } : {}),
 			});
 			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}`, computable: link !== undefined });
 		}
-		if (asksPage && chosen.some(({ computable }) => computable)) linkedWorkers.add(file);
+		if (asWorker && chosen.some(({ computable }) => computable)) linkedWorkers.add(file);
 		return { calls: byValues(chosen), linkedStarts };
 	};
+
+	const computableByValues = (specifier: string) =>
+		specifier.startsWith(VALUES_SPECIFIER) &&
+		byValuesByKey.get(specifier.slice(VALUES_SPECIFIER.length))!.entries.some(([, , computable]) => computable);
 
 	// Vite bundles a worker inside the transform of the module that starts it, after this pass: so the worker is decided
 	// here first, from its file, and its start is linked when it will ask the page. Its own bundle then finds the decision.
@@ -165,7 +168,7 @@ export function buildTimeSetup(
 	): Promise<Span[]> => {
 		const linked: Span[] = [];
 		for (const [worker, start] of started) {
-			if (!start || !APP_SCRIPT.test(file) || unlinkedStarts.has(worker)) continue;
+			if (!start || !APP_SCRIPT.test(file)) continue;
 			await chosenCalls(context, worker, await readFile(worker, 'utf8'), true);
 			if (linkedWorkers.has(worker)) linked.push(start);
 		}
@@ -208,9 +211,6 @@ export function buildTimeSetup(
 			let starters = postedToWorker.get(id);
 			if (!starters) postedToWorker.set(id, (starters = new Map()));
 			starters.set(file, starters.has(file) ? mergedFields(starters.get(file)!, fields) : fields);
-			// Only a plain script's start is wrapped; a .tsrx page's goes through the compiler, which cannot yet wrap it.
-			if (!start || !APP_SCRIPT.test(file) || !isAppModule(file))
-				unlinkedStarts.set(id, [...(unlinkedStarts.get(id) ?? []), file]);
 			started.push([id, start]);
 		}
 		return started;
@@ -243,12 +243,14 @@ export function buildTimeSetup(
 		resolveId(source) {
 			if (source === RUNTIME_SPECIFIER) return RUNTIME_FILE;
 			if (source === WORKER_LINK_SPECIFIER) return WORKER_LINK_ID;
+			if (source === WORKER_LISTEN_SPECIFIER) return WORKER_LISTEN_ID;
 			return [READER_SPECIFIER, VALUES_SPECIFIER, MAKER_SPECIFIER].some((prefix) => source.startsWith(prefix))
 				? `\0${source}`
 				: null;
 		},
 		load(id) {
 			if (id === WORKER_LINK_ID) return `export { linkWorker as default } from ${JSON.stringify(RUNTIME_SPECIFIER)};\n`;
+			if (id === WORKER_LISTEN_ID) return `import { listenForPage } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nlistenForPage();\n`;
 			if (id.startsWith(VALUES_ID)) {
 				const set = byValuesByKey.get(id.slice(VALUES_ID.length));
 				return set ? byValuesModule(set) : null;
@@ -294,7 +296,7 @@ export function buildTimeSetup(
 					return `import ${READER_NAME}${index} from ${JSON.stringify(specifier)};\n`;
 				});
 				output.prepend(
-					`${linkedStarts.length > 0 ? `import ${WORKER_LINK_NAME} from ${JSON.stringify(WORKER_LINK_SPECIFIER)};\n` : ''}${imports.join('')}`,
+					`${!page && chosen.some(({ computable, specifier }) => computable || computableByValues(specifier)) ? `import ${JSON.stringify(WORKER_LISTEN_SPECIFIER)};\n` : ''}${linkedStarts.length > 0 ? `import ${WORKER_LINK_NAME} from ${JSON.stringify(WORKER_LINK_SPECIFIER)};\n` : ''}${imports.join('')}`,
 				);
 				return {
 					code: output.toString(),
@@ -304,15 +306,12 @@ export function buildTimeSetup(
 		},
 		generateBundle() {
 			if (!page) return;
-			for (const worker of linkedWorkers)
-				if (unlinkedStarts.has(worker))
-					this.error(
-						`${moduleIdFor(worker, config.root)} reads a result it may fetch or compute, so it asks the page that started it for its link, but ${[...new Set(unlinkedStarts.get(worker))].map((file) => moduleIdFor(file, config.root)).toSorted().join(', ')} start it where the build cannot answer for the page (a .tsrx module or a SharedWorker): start it from a script module.`,
-					);
+			// Whether the build fails reads every start it saw, never the order it saw them in.
 			for (const [worker, decidedFrom] of workerDecidedFrom) {
 				const starters = postedToWorker.get(worker)!;
 				const received = JSON.stringify(receivedMessages(starters));
-				if ([...decidedFrom].some((messages) => messages !== received))
+				const posted = new Set([...starters.values()].map((fields) => JSON.stringify(fields)));
+				if (posted.size > 1 || [...decidedFrom].some((messages) => messages !== received))
 					this.error(
 						`${moduleIdFor(worker, config.root)} took its calls' values from the messages posted to it, but ${[...starters.keys()].map((file) => moduleIdFor(file, config.root)).toSorted().join(', ')} start it and post different values, and the build bundles a worker once, when it first reaches one of them: what it stores would depend on that order. Post the same listed values from each, or start it from one module.`,
 					);
@@ -345,9 +344,7 @@ type BuildDecisions = {
 	readonly postedToWorker: Map<string, Map<string, MessageFields | null>>;
 	/** The messages each worker module that stores a result per message value was decided with. */
 	readonly workerDecidedFrom: Map<string, Set<string>>;
-	/** The modules that start a worker where the build cannot link it to the page, by the worker module's id. */
-	readonly unlinkedStarts: Map<string, string[]>;
-	/** The worker modules that ask the page that started them for its link. */
+	/** The worker modules that read a result they may fetch or compute, so their script starts are linked to the page. */
 	readonly linkedWorkers: Set<string>;
 };
 
@@ -358,7 +355,6 @@ const newBuildDecisions = (): BuildDecisions => ({
 	byValuesByKey: new Map(),
 	postedToWorker: new Map(),
 	workerDecidedFrom: new Map(),
-	unlinkedStarts: new Map(),
 	linkedWorkers: new Set(),
 });
 
@@ -414,7 +410,7 @@ function emittedReader(
 		};
 	const url = `import.meta.ROLLUP_FILE_URL_${emit()}`;
 	const integrity = JSON.stringify(`sha256-${sha256(stored.bytes).toString('base64')}`);
-	const reader = !stored.link ? 'storedSetupFile' : inWorker && stored.askPage ? 'storedOrComputedAskingPage' : 'storedOrComputed';
+	const reader = !stored.link ? 'storedSetupFile' : inWorker ? 'storedOrComputedInWorker' : 'storedOrComputed';
 	return {
 		imports: `import { ${reader} } from ${runtime};\n`,
 		expression: `${reader}(${url}, ${integrity}${stored.link ? `, ${JSON.stringify(stored.link)}` : ''})`,
