@@ -13,6 +13,8 @@ type Limits = { readonly milliseconds: number; readonly megabytes: number };
 export type SetupRunCall = {
 	readonly exportName: string;
 	readonly args: readonly unknown[];
+	/** Arguments read from stored result files, each checked unchanged after the call. */
+	readonly resultArgs?: readonly { readonly index: number; readonly file: string }[];
 	readonly resultFile: string;
 	/** The call writes module state, so it runs on a fresh copy of the modules; other calls share one copy. */
 	readonly writesModuleState?: boolean;

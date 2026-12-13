@@ -21,8 +21,10 @@ export type PlannedCall = {
 	readonly target: CallTarget;
 	readonly reach: CallReachResult;
 	readonly reasons: readonly SetupReason[];
-	/** Every module the call's import graph evaluates, by content, with the call itself. */
+	/** Every module the call's import graph evaluates, by content, with the call itself and its result arguments' keys. */
 	readonly codeKey: string;
+	/** The files holding the results the runs pass as arguments, by argument place. */
+	readonly resultFiles?: readonly { readonly index: number; readonly file: string }[];
 };
 
 export const sha256 = (data: string | Uint8Array) =>
@@ -30,7 +32,23 @@ export const sha256 = (data: string | Uint8Array) =>
 
 export function setupCallLabel(call: SetupCall, place: string): string {
 	const name = 'local' in call ? call.local.name : call.exportName;
-	return `${name}(${call.args.map((arg) => JSON.stringify(arg)).join(', ')}) in ${place}@${call.start}`;
+	const results = new Map(call.resultArgs?.map((result) => [result.index, result.label]));
+	const args = call.args.map((arg, index) =>
+		results.has(index) ? `the result of ${results.get(index)}` : JSON.stringify(arg),
+	);
+	return `${name}(${args.join(', ')}) in ${place}@${call.start}`;
+}
+
+/** The plan with its result arguments filled from the files the other calls' runs wrote, keyed by those results. */
+export function withResultFiles(
+	plan: PlannedCall,
+	results: readonly { readonly index: number; readonly file: string; readonly key: string }[],
+): PlannedCall {
+	return {
+		...plan,
+		codeKey: sha256(JSON.stringify([plan.codeKey, results.map(({ index, key }) => [index, key])])),
+		resultFiles: results.map(({ index, file }) => ({ index, file })),
+	};
 }
 
 /** The analysis's answer for one call: a plan to run it, or the proven reasons it stays in the browser. */

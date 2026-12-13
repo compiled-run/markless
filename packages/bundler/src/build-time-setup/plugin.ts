@@ -140,7 +140,11 @@ export function buildTimeSetup(): Plugin & {
 				const chosen = await chosenCalls(this as unknown as LinkResolveContext, id, code);
 				if (chosen.length === 0) return null;
 				const output = new RolldownMagicString(code);
+				// A call inside another call's arguments goes with it when that call reads its result instead.
+				const replaced = chosen.filter(({ computable }) => !computable).map(({ call }) => call);
 				const imports = chosen.map(({ call, specifier, computable }, index) => {
+					if (replaced.some((outer) => outer !== call && outer.start <= call.start && call.end <= outer.end))
+						return '';
 					if (computable) {
 						output.appendLeft(call.start, `${READER_NAME}${index}(() => `);
 						output.prependRight(call.end, ')');

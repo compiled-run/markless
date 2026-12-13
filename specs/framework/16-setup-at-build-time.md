@@ -40,6 +40,24 @@ decided on its own: a large setup split into smaller calls gets each part stored
   Code inside a function can run before the call. Top-level code runs in order, so top-level code after a top-level
   call does not count. An exported object counts as changeable, since importers can change it (see the reach rules below).
 
+**Arguments that are other calls' results (proven, then checked).** An argument may also be the result of another
+candidate call of the same plain module: the call itself (`shade(heights(512))`), awaited (`shade(await
+heights(512))`), or a `const` declared once that holds either (`const field = await heights(512); shade(field)`).
+Each call is still decided on its own, so a costly small result is stored while the big, cheap result it is made from
+is computed by the page.
+
+- A `const` holding the result is passed on only when every use of it is an argument of a candidate call: any other
+  code could change the value before the call reads it. Refusing one call can refuse another that shares the `const`.
+- The build runs the calls in order, each layer after the calls whose results it takes. A result passes on only when
+  its call's two runs agree byte for byte; the taking call's runs get that value from the result file.
+- After each run of the taking call the build compares the value it was handed with the file, byte for byte. A call
+  that changed it is declined: the page's other uses of the value would see the change.
+- An async call's result passed on without `await` is a promise the page hands over, not the value: refused.
+- The taking call's key is its own key plus the key of each result it takes, so a change anywhere upstream reruns it.
+- The stored result is the build's value. When the page computes the result it is made from on an engine that differs
+  from the build's in the last bits (see Engines), the stored result still counts, as for every stored result.
+- In a `.tsrx` module this is refused for now, with a reason: the compiler writes stored reads by position only.
+
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
 - nothing unfollowable: no code from text, `with`, `Proxy`, `Reflect`, code-running property descriptors, computed

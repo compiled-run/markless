@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import type { LinkResolveContext } from '../link-driver.ts';
-import { planCall, setupCallLabel, sha256, type PlannedCall } from './call-plan.ts';
+import { planCall, setupCallLabel, sha256, withResultFiles, type PlannedCall } from './call-plan.ts';
 import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
 import type { SetupCall } from './candidates.ts';
 import { isDataModule } from '../hooks/call-reach.ts';
@@ -48,23 +48,94 @@ export async function decideSetupCalls(
 			safely(labels[index]!, () => planCall(context, importer, call, options.display)),
 		),
 	);
-	const runnable = plans.filter(isPlanned).filter((plan) => !boundedRefusal(plan));
-	const runs =
-		runnable.length === 0
-			? new Map<string, CallRuns>()
-			: await safely(labels[0]!, () =>
-					callRuns(context, importer, runnable, options, (plan, first) =>
-						worthSecondRun(plan, first, options),
-					),
-				);
-	return plans.map((plan, index): SetupDecision => {
-		if (isDecision(plan)) return plan;
-		if (!isPlanned(plan)) return { call: labels[index]!, chosen: false, reasons: [...plan] };
-		const bounded = boundedRefusal(plan);
-		if (bounded) return { call: plan.label, chosen: false, reasons: [...plan.reasons, bounded] };
-		if (isDecision(runs)) return { ...runs, call: plan.label };
-		return decidedSafely(plan, runs.get(plan.codeKey)!, options);
-	});
+	const feeds = new Set(calls.flatMap((call) => (call.resultArgs ?? []).map((result) => result.call)));
+	const decisions = new Map<number, SetupDecision>();
+	const results = new Map<number, PassedResult | SetupReason>();
+	const finalPlans = new Map<number, PlannedCall>();
+	// A call runs once every call whose result it takes has run: one layer of the module's calls at a time.
+	let waiting = calls.map((_, index) => index);
+	while (waiting.length > 0) {
+		const layer = waiting.filter((index) =>
+			(calls[index]!.resultArgs ?? []).every((result) => results.has(result.call)),
+		);
+		if (layer.length === 0) break;
+		waiting = waiting.filter((index) => !layer.includes(index));
+		const runnable: number[] = [];
+		for (const index of layer) {
+			const plan = plans[index]!;
+			if (isDecision(plan)) decisions.set(index, plan);
+			else if (!isPlanned(plan)) decisions.set(index, { call: labels[index]!, chosen: false, reasons: [...plan] });
+			else {
+				const filled = withResults(plan, results);
+				if (!isPlanned(filled)) decisions.set(index, { call: plan.label, chosen: false, reasons: [...plan.reasons, filled] });
+				else {
+					finalPlans.set(index, filled);
+					const bounded = boundedRefusal(filled);
+					if (bounded) decisions.set(index, { call: plan.label, chosen: false, reasons: [...plan.reasons, bounded] });
+					if (!bounded || feeds.has(index)) runnable.push(index);
+				}
+			}
+			if (!runnable.includes(index)) results.set(index, NOT_RUN);
+		}
+		if (runnable.length === 0) continue;
+		const layerPlans = runnable.map((index) => finalPlans.get(index)!);
+		const fed = new Set(runnable.filter((index) => feeds.has(index)).map((index) => finalPlans.get(index)!.codeKey));
+		const runs = await safely(labels[runnable[0]!]!, () =>
+			callRuns(context, importer, layerPlans, options, (plan, first) =>
+				fed.has(plan.codeKey) ? firstRunRefusal(first) === null : worthSecondRun(plan, first, options),
+			),
+		);
+		for (const index of runnable) {
+			const plan = finalPlans.get(index)!;
+			const made = isDecision(runs) ? undefined : runs.get(plan.codeKey)!;
+			if (!decisions.has(index))
+				decisions.set(index, made ? decidedSafely(plan, made, options) : { ...(runs as SetupDecision), call: plan.label });
+			results.set(index, made ? passedResult(plan, made, options) : NOT_RUN);
+		}
+	}
+	return calls.map(
+		(_, index) =>
+			decisions.get(index) ?? {
+				call: labels[index]!,
+				chosen: false,
+				reasons: [{ basis: 'proven', text: 'its arguments wait on each other' }],
+			},
+	);
+}
+
+/** What a call's runs give another call as an argument: its first run's result file and that result's key. */
+type PassedResult = { readonly file: string; readonly key: string; readonly isPromise: boolean };
+
+const NOT_RUN: SetupReason = { basis: 'checked', text: 'is not run at build time' };
+
+// The result passes on only when both runs agree, so the call taking it is checked against one value.
+function passedResult(plan: PlannedCall, { runs }: CallRuns, options: SetupDecideOptions): PassedResult | SetupReason {
+	const [first, second] = runs as [SetupRunOutput, SetupRunOutput | undefined];
+	const refusal = firstRunRefusal(first);
+	if (refusal) return refusal;
+	if (!second?.ok || second.sha !== (first as Run).sha)
+		return { basis: 'checked', text: 'gives a different result in its second run' };
+	const file = runResultFiles(options.workDir, plan.codeKey)[0];
+	return { file, key: resultKey(plan, first as Run), isPromise: (first as Run).isPromise };
+}
+
+function withResults(
+	plan: PlannedCall,
+	results: ReadonlyMap<number, PassedResult | SetupReason>,
+): PlannedCall | SetupReason {
+	const passed: { index: number; file: string; key: string }[] = [];
+	for (const result of plan.call.resultArgs ?? []) {
+		const from = results.get(result.call)!;
+		if (!('file' in from))
+			return { basis: 'checked', text: `argument ${result.index + 1}, the result of ${result.label}, ${from.text}` };
+		if (from.isPromise && !result.awaited)
+			return {
+				basis: 'proven',
+				text: `argument ${result.index + 1} is the promise ${result.label} returns, which the page passes on without waiting for it`,
+			};
+		passed.push({ index: result.index, file: from.file, key: from.key });
+	}
+	return passed.length === 0 ? plan : withResultFiles(plan, passed);
 }
 
 export async function decideSetupCall(
@@ -150,9 +221,7 @@ function firstRunRefusal(first: SetupRunOutput): SetupReason | null {
 function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Priced {
 	const stored = readFileSync(runResultFiles(options.workDir, plan.codeKey)[0]);
 	const files = first.reads.map((read) => read.file!);
-	const key = sha256(
-		JSON.stringify([plan.codeKey, files.map((path) => sha256(readFileSync(path)))]),
-	).slice(0, 16);
+	const key = resultKey(plan, first).slice(0, 16);
 	const inputs = {
 		modules: plan.reach.modules.map(options.display),
 		files: files.map(options.display),
@@ -177,6 +246,12 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 		fetchable: carried === 'file',
 	});
 	return { stored, key, inputs, carried, cost };
+}
+
+// Every module the call's import graph evaluates, its arguments, and the bytes of every file its run read.
+function resultKey(plan: PlannedCall, first: Run): string {
+	const files = first.reads.map((read) => read.file!);
+	return sha256(JSON.stringify([plan.codeKey, files.map((path) => sha256(readFileSync(path)))]));
 }
 
 /** A second run only checks a result the first run says is worth storing. */

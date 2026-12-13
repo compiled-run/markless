@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serializeGraphValue } from '../../../serializer/src/value.ts';
-import { packStoredValue } from './stored-setup-runtime.ts';
+import { packStoredValue, unpackStoredValue } from './stored-setup-runtime.ts';
 import type { SetupFileRead, SetupRunCall, SetupRunInput, SetupRunOutput } from './evaluate.ts';
 
 const input = JSON.parse(process.argv[2]!) as SetupRunInput;
@@ -20,6 +20,8 @@ function serveAppFile(url: string): Response {
 	reads.push({ path, file, bytes: bytes.length });
 	return new Response(bytes, { status: 200 });
 }
+
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 function seededRandom(seed: number) {
 	let state = seed >>> 0;
@@ -72,21 +74,30 @@ async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	const url = `${pathToFileURL(input.file).href}?${call.writesModuleState ? `call=${index}` : 'shared'}`;
 	const module = (await import(url)) as Record<string, unknown>;
 	for (const name of input.freeze ?? []) deepFreeze(module[name]);
+	const args = [...call.args];
+	const passed = (call.resultArgs ?? []).map(({ index, file }) => {
+		const bytes = readFileSync(file);
+		args[index] = unpackStoredValue(new Uint8Array(bytes).buffer);
+		return { index, sha: sha256(bytes) };
+	});
 	const counter = input.workCount ? (module[input.workCount] as { units: number }) : null;
 	if (counter) counter.units = 0;
-	const returned = (module[call.exportName] as (...args: unknown[]) => unknown)(...call.args);
+	const returned = (module[call.exportName] as (...args: unknown[]) => unknown)(...args);
 	const isPromise = returned instanceof Promise;
 	const value = isPromise ? await returned : returned;
 	const work = counter?.units;
+	const changed = passed.find(({ index, sha }) => sha256(packStoredValue(args[index])) !== sha);
+	if (changed)
+		return { ok: false, reason: `it changes its argument ${changed.index + 1}, another call's result`, reads };
 	const verdict = serializeGraphValue(withoutBuffers(value));
 	if (!verdict.ok) return { ok: false, reason: verdict.diagnostics[0]!.message, reads };
 	const bytes = packStoredValue(value);
 	writeFileSync(join(input.outDir, call.resultFile), bytes);
-	const sha = createHash('sha256').update(bytes).digest('hex');
+	const sha = sha256(bytes);
 	const firstReads = [...reads];
 	if (!input.repeat) return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, ...(work === undefined ? {} : { work }) };
-	const again = await (module[call.exportName] as (...args: unknown[]) => unknown)(...call.args);
-	const repeatSha = createHash('sha256').update(packStoredValue(again)).digest('hex');
+	const again = await (module[call.exportName] as (...args: unknown[]) => unknown)(...args);
+	const repeatSha = sha256(packStoredValue(again));
 	return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, repeatSha, ...(work === undefined ? {} : { work }) };
 }
 

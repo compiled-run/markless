@@ -42,7 +42,9 @@ export async function callRuns(
 	const fresh = new Map<string, PlannedCall>();
 	for (const plan of planned) {
 		const cached = cachedRuns(options.workDir, plan.codeKey);
-		if (cached) byKey.set(plan.codeKey, { runs: cached, reused: true });
+		// A build that wanted no second run kept one; this build may want it, for a result another call takes.
+		const complete = cached && (cached.length > 1 || !worthSecondRun(plan, cached[0]!));
+		if (complete) byKey.set(plan.codeKey, { runs: cached, reused: true });
 		else fresh.set(plan.codeKey, plan);
 	}
 	if (fresh.size === 0) return byKey;
@@ -112,6 +114,7 @@ async function runSide(
 			calls: calls.map(({ plan, index }) => ({
 				exportName: `${CALL_EXPORT}${index}`,
 				args: plan.call.args,
+				...(plan.resultFiles ? { resultArgs: plan.resultFiles } : {}),
 				resultFile: `${plan.codeKey}.bin`,
 				writesModuleState: plan.reach.moduleWrites.length > 0,
 			})),
