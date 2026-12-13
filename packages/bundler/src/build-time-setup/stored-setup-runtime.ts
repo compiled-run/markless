@@ -62,6 +62,8 @@ export function packStoredValue(value: unknown): Uint8Array {
 	return out;
 }
 
+const UNDEFINED = {};
+
 export function unpackStoredValue(buffer: ArrayBuffer): unknown {
 	const headLength = new DataView(buffer).getUint32(0, true);
 	const { spans, tree } = JSON.parse(
@@ -71,7 +73,7 @@ export function unpackStoredValue(buffer: ArrayBuffer): unknown {
 		tree: string;
 	};
 	const start = alignTo8(HEADER_BYTES + headLength);
-	return JSON.parse(tree, (_key, leaf: unknown) => {
+	const value = JSON.parse(tree, (_key, leaf: unknown) => {
 		if (!leaf || typeof leaf !== 'object') return leaf;
 		const tagged = leaf as Record<string, unknown>;
 		if (typeof tagged.$t === 'string') {
@@ -81,9 +83,12 @@ export function unpackStoredValue(buffer: ArrayBuffer): unknown {
 		if (tagged.$m) return new Map(tagged.$m as [unknown, unknown][]);
 		if (tagged.$s) return new Set(tagged.$s as unknown[]);
 		if (tagged.$n) return Number(tagged.$n);
-		if (tagged.$u) return undefined;
+		if (tagged.$u) return UNDEFINED;
+		// A reviver that returns undefined deletes the key, so a key holding undefined is set here, by its parent.
+		for (const key in tagged) if (tagged[key] === UNDEFINED) tagged[key] = undefined;
 		return leaf;
-	});
+	}) as unknown;
+	return value === UNDEFINED ? undefined : value;
 }
 
 /**

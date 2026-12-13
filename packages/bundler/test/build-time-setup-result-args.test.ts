@@ -30,6 +30,9 @@ export function histogram(field: { size: number; cells: Float64Array }, passes: 
 		for (let index = 0; index < field.cells.length; index++) bins[Math.floor(field.cells[index]! * 16)] += 1 / passes;
 	return { bins };
 }
+export async function noted(size: number) {
+	return { ...(await grid(size)), note: undefined };
+}
 export function scribble(field: { cells: Float64Array }) {
 	let total = 0;
 	for (let index = 0; index < field.cells.length; index++) total += field.cells[index]!;
@@ -127,6 +130,14 @@ test('a call that changes the result it is handed is declined by its run', async
 	expect(scribbled!.reasons.at(-1)!.text).toBe(
 		"the run failed: it changes its argument 1, another call's result",
 	);
+}, 60_000);
+
+test('a result holding undefined reaches the next call as the page has it, so a call that only reads it is stored', async () => {
+	const { found } = candidates(
+		`import { noted, histogram } from './chain.ts';\nexport async function open() {\n\tconst field = await noted(400);\n\treturn histogram(field, 40);\n}\n`,
+	);
+	const [, counted] = await decideSetupCalls(context, join(app, 'page.ts'), found, options);
+	expect(counted!.chosen).toBe('inline');
 }, 60_000);
 
 test('an unawaited promise passed on is refused, with why', async () => {
