@@ -174,6 +174,7 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 		resultGzipBytes: gzipSync(stored).length,
 		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
 		...(first.work === undefined ? {} : { work: first.work }),
+		fetchable: carried === 'file',
 	});
 	return { stored, key, inputs, carried, cost };
 }
@@ -215,7 +216,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 				text: 'made again in the same run, it gave a different result: it depends on what earlier calls left behind',
 			},
 		]);
-	if (cost!.pays === 'work' && second.work !== cost!.work)
+	if (cost!.pays !== 'bytes' && second.work !== cost!.work)
 		return declined([
 			finished,
 			{
@@ -232,7 +233,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 			{
 				basis: 'checked',
 				text:
-					cost!.pays === 'work'
+					cost!.pays !== 'bytes'
 						? 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance, and the same count of work'
 						: 'a second run, clock moved and randomness reseeded, gave byte-identical output, twice in the same module instance',
 			},
@@ -268,6 +269,8 @@ function costText(cost: SetupCostDecision, bytes: number): string {
 	const result = `a ${bytes}-byte result is ${cost.resultGzipBytes} B gzip`;
 	if (cost.pays === 'bytes')
 		return `stored: ${result}, smaller than the ${cost.inputGzipBytes} B gzip of app files the call reads`;
+	if (cost.pays === 'link')
+		return `stored and still computable: ${result}, and its ${cost.work} units of work take about ${cost.computeMs} ms on the fastest machine measured, so a page fetches it on a link of at least ${cost.fetchAboveBytesPerMs} bytes per ms and computes it otherwise`;
 	const files =
 		cost.inputGzipBytes === 0
 			? 'the call reads no app file'

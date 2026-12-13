@@ -10,6 +10,7 @@ import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
 import { setupCalls, type SetupCall } from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
+import type { StoredOrComputed } from './stored-setup-runtime.ts';
 
 const APP_SCRIPT = /\.[cm]?[jt]sx?$/;
 const RUNTIME_SPECIFIER = '\0markless:stored-setup';
@@ -31,8 +32,17 @@ export type BuildResultsFor = (
 	source: string,
 ) => Promise<Readonly<Record<string, string>> | undefined>;
 
-type ChosenCall = { readonly call: SetupCall; readonly specifier: string };
-type StoredResult = { readonly chosen: 'file' | 'inline'; readonly bytes: Uint8Array };
+type ChosenCall = {
+	readonly call: SetupCall;
+	readonly specifier: string;
+	/** The call stays in the page beside its stored result, and the page picks one by its link. */
+	readonly computable: boolean;
+};
+type StoredResult = {
+	readonly chosen: 'file' | 'inline';
+	readonly bytes: Uint8Array;
+	readonly link?: StoredOrComputed;
+};
 
 /**
  * Runs, at build time, calls whose inputs the build knows and whose reach reads nothing of the page, and has each
@@ -74,12 +84,18 @@ export function buildTimeSetup(): Plugin & {
 		const options = decideOptions();
 		const decided = await decideSetupCalls(context, file, calls, options);
 		const chosen: ChosenCall[] = [];
-		for (const [index, decision] of decided.entries()) {
+		for (const [index, made] of decided.entries()) {
 			const call = calls[index]!;
+			const decision = APP_SCRIPT.test(file) ? made : withoutLinkChoice(made);
 			decisions.push(reportedDecision(decision, options.display(file), call.start));
 			if (!decision.chosen || !decision.stored || !decision.key) continue;
-			storedByKey.set(decision.key, { chosen: decision.chosen, bytes: decision.stored });
-			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}` });
+			const cost = decision.cost;
+			const link: StoredOrComputed | undefined =
+				cost?.pays === 'link' && cost.computeMs !== undefined
+					? { resultBytes: cost.resultGzipBytes, inputBytes: cost.inputGzipBytes, computeMs: cost.computeMs }
+					: undefined;
+			storedByKey.set(decision.key, { chosen: decision.chosen, bytes: decision.stored, ...(link ? { link } : {}) });
+			chosen.push({ call, specifier: `${READER_SPECIFIER}${decision.key}`, computable: link !== undefined });
 		}
 		return chosen;
 	};
@@ -109,6 +125,12 @@ export function buildTimeSetup(): Plugin & {
 			const key = id.slice(READER_ID.length);
 			const stored = storedByKey.get(key);
 			if (!stored) return null;
+			// Not a file module: those are fetched ahead with the code that imports them, and this page decides first.
+			if (stored.link) {
+				const ref = this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes });
+				const integrity = `sha256-${sha256(stored.bytes).toString('base64')}`;
+				return `import { storedOrComputed } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedOrComputed(import.meta.ROLLUP_FILE_URL_${ref}, ${JSON.stringify(integrity)}, ${JSON.stringify(stored.link)});\n`;
+			}
 			return readerModule(join(decideOptions().workDir, 'results'), key, stored);
 		},
 		transform: {
@@ -118,8 +140,11 @@ export function buildTimeSetup(): Plugin & {
 				const chosen = await chosenCalls(this as unknown as LinkResolveContext, id, code);
 				if (chosen.length === 0) return null;
 				const output = new RolldownMagicString(code);
-				const imports = chosen.map(({ call, specifier }, index) => {
-					output.overwrite(call.start, call.end, `${READER_NAME}${index}()`);
+				const imports = chosen.map(({ call, specifier, computable }, index) => {
+					if (computable) {
+						output.appendLeft(call.start, `${READER_NAME}${index}(() => `);
+						output.prependRight(call.end, ')');
+					} else output.overwrite(call.start, call.end, `${READER_NAME}${index}()`);
 					return `import ${READER_NAME}${index} from ${JSON.stringify(specifier)};\n`;
 				});
 				output.prepend(imports.join(''));
@@ -146,6 +171,23 @@ export function buildTimeSetup(): Plugin & {
 				),
 			});
 		},
+	};
+}
+
+// The compiler writes a .tsrx page's reads without the call beside them, so there the call stays in the browser.
+function withoutLinkChoice(decision: SetupDecision): SetupDecision {
+	if (decision.cost?.pays !== 'link') return decision;
+	const { stored: _stored, ...declined } = decision;
+	return {
+		...declined,
+		chosen: false,
+		reasons: [
+			...decision.reasons,
+			{
+				basis: 'proven',
+				text: 'a .tsrx page cannot yet keep the call beside its stored result, so the call runs in the browser',
+			},
+		],
 	};
 }
 

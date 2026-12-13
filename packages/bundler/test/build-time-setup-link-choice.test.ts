@@ -1,0 +1,125 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+	measuredLink,
+	packStoredValue,
+	pathTimes,
+	storedOrComputed,
+} from '../src/build-time-setup/stored-setup-runtime.ts';
+
+// A stored result left computable: the page reads its link from requests it already made and fetches the result only
+// when that beats the work; a fetch still out when the work would have finished on the fastest machine is dropped.
+
+const entry = (bytes: number, start: number, end: number, transferSize = bytes + 300) => ({
+	transferSize,
+	encodedBodySize: bytes,
+	requestStart: start - 10,
+	responseStart: start,
+	responseEnd: end,
+});
+const rateOf = (entries: ReturnType<typeof entry>[]) => measuredLink(entries)?.bytesPerMs;
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
+
+test('the link rate is bytes over the time the link was busy, from large uncached bodies only', () => {
+	expect(rateOf([])).toBeUndefined();
+	expect(rateOf([entry(10_000, 20, 21)])).toBeUndefined();
+	expect(rateOf([entry(500_000, 20, 120, 0)])).toBeUndefined();
+	expect(rateOf([entry(500_000, 20, 120)])).toBe(5_000);
+	// Two bodies sharing the link for the same 100 ms delivered 1 MB in it.
+	expect(rateOf([entry(500_000, 20, 120), entry(500_000, 20, 120)])).toBe(10_000);
+	// An idle gap between two bodies is not link time.
+	expect(rateOf([entry(500_000, 20, 120), entry(500_000, 920, 1_020)])).toBe(5_000);
+});
+
+test('the round trip is the quickest first byte, small requests included', () => {
+	const small = { ...entry(2_000, 50, 51), requestStart: 46 };
+	expect(measuredLink([entry(500_000, 20, 120), small])?.roundTripMs).toBe(4);
+});
+
+test("a call that reads files over the same link pays the round trip too, so it cancels", () => {
+	const link = { bytesPerMs: 1_000, roundTripMs: 40 };
+	expect(pathTimes({ resultBytes: 100_000, inputBytes: 10_000, computeMs: 200 }, link)).toEqual({
+		computeMs: 250,
+		fetchMs: 140,
+	});
+	expect(pathTimes({ resultBytes: 100_000, inputBytes: 0, computeMs: 120 }, link)).toEqual({
+		computeMs: 120,
+		fetchMs: 140,
+	});
+});
+
+// Fetching wins on a link of 5,000 bytes per ms or more, once the 10 ms round trip of the entries below is paid.
+const known = { resultBytes: 200_000, inputBytes: 0, computeMs: 50 };
+const stored = { heights: new Float32Array([1.5, 2.5]), name: 'stored' };
+const computed = { heights: new Float32Array([1.5, 2.5]), name: 'computed' };
+
+function stubFetch(delayMs: number) {
+	const fetchCalls: string[] = [];
+	vi.stubGlobal('fetch', (url: string, init: { signal: AbortSignal }) => {
+		fetchCalls.push(url);
+		return new Promise((resolve, reject) => {
+			const timer = setTimeout(() => resolve(new Response(packStoredValue(stored))), delayMs);
+			init.signal.addEventListener('abort', () => {
+				clearTimeout(timer);
+				reject(new DOMException('aborted', 'AbortError'));
+			});
+		});
+	});
+	return fetchCalls;
+}
+
+test('a link under the threshold never fetches: the call runs as written', async () => {
+	const fetchCalls = stubFetch(0);
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(500_000, 0, 200)]);
+	expect(await read(async () => computed)).toBe(computed);
+	expect(fetchCalls).toEqual([]);
+});
+
+test('a page that has not yet timed a large request computes', async () => {
+	const fetchCalls = stubFetch(0);
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(9_000, 0, 1)]);
+	expect(await read(async () => computed)).toBe(computed);
+	expect(fetchCalls).toEqual([]);
+});
+
+test('a link over the threshold fetches the stored result and never runs the call', async () => {
+	const fetchCalls = stubFetch(5);
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(500_000, 0, 50)]);
+	const compute = vi.fn(async () => computed);
+	const value = (await read(compute)) as typeof stored;
+	expect(value.name).toBe('stored');
+	expect([...value.heights]).toEqual([1.5, 2.5]);
+	expect(compute).not.toHaveBeenCalled();
+	expect(fetchCalls).toEqual(['/r.bin']);
+	const again = (await read(compute)) as typeof stored;
+	expect(again.heights).not.toBe(value.heights);
+});
+
+test('a fetch still out when the work would have finished is dropped and the call runs', async () => {
+	vi.useFakeTimers();
+	stubFetch(10_000);
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(500_000, 0, 50)]);
+	const value = read(async () => computed);
+	await vi.advanceTimersByTimeAsync(50);
+	expect(await value).toBe(computed);
+});
+
+test('a failed or tampered fetch falls back to the call', async () => {
+	vi.stubGlobal('fetch', async () => {
+		throw new TypeError('integrity mismatch');
+	});
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => [entry(500_000, 0, 50)]);
+	expect(await read(async () => computed)).toBe(computed);
+});
+
+test('a reader that loaded before any large request decides again at the call', async () => {
+	const fetchCalls = stubFetch(1);
+	const seen: ReturnType<typeof entry>[] = [];
+	const read = storedOrComputed('/r.bin', 'sha256-x', known, () => seen);
+	expect(fetchCalls).toEqual([]);
+	seen.push(entry(500_000, 0, 50));
+	expect(((await read(async () => computed)) as typeof stored).name).toBe('stored');
+});

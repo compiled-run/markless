@@ -115,3 +115,117 @@ export function inlineSetup(base64: string): unknown {
 	for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
 	return unpackStoredValue(bytes.buffer);
 }
+
+// Smaller bodies arrive within a round trip or two, so their timing says more about latency than about the link.
+const LINK_SAMPLE_MIN_BYTES = 64 * 1024;
+const LINK_SAMPLE_RECENT = 64;
+
+type Timed = Pick<
+	PerformanceResourceTiming,
+	'transferSize' | 'encodedBodySize' | 'requestStart' | 'responseStart' | 'responseEnd'
+>;
+
+export type Link = {
+	/** Bytes per millisecond of time the link was busy with the page's own recent large requests. */
+	readonly bytesPerMs: number;
+	/** The quickest wait from asking to the first byte among those requests. */
+	readonly roundTripMs: number;
+};
+
+/**
+ * The link as the page's own recent requests saw it; undefined until one large enough has come over the network.
+ * Requests that share the link make each look slower, so the rate errs low.
+ */
+export function measuredLink(entries: readonly Timed[]): Link | undefined {
+	const spans: [number, number][] = [];
+	let bytes = 0;
+	let roundTripMs = Infinity;
+	for (let index = Math.max(0, entries.length - LINK_SAMPLE_RECENT); index < entries.length; index++) {
+		const entry = entries[index]!;
+		if (entry.transferSize === 0 || entry.requestStart === 0) continue;
+		roundTripMs = Math.min(roundTripMs, entry.responseStart - entry.requestStart);
+		if (entry.encodedBodySize < LINK_SAMPLE_MIN_BYTES || entry.responseEnd <= entry.responseStart) continue;
+		spans.push([entry.responseStart, entry.responseEnd]);
+		bytes += entry.encodedBodySize;
+	}
+	if (spans.length === 0) return undefined;
+	spans.sort((a, b) => a[0] - b[0]);
+	let busy = 0;
+	let [from, to] = spans[0]!;
+	for (const [start, end] of spans) {
+		if (start > to) {
+			busy += to - from;
+			from = start;
+			to = end;
+		} else if (end > to) to = end;
+	}
+	return { bytesPerMs: bytes / (busy + to - from), roundTripMs };
+}
+
+/** What the build knows of a stored result left computable: its bytes, the app files the call reads, and its work. */
+export type StoredOrComputed = {
+	readonly resultBytes: number;
+	readonly inputBytes: number;
+	/** The call's counted work timed at the fastest machine measured. */
+	readonly computeMs: number;
+};
+
+/** How long the call takes on this link, fetching its inputs first, and how long fetching its stored result takes. */
+export function pathTimes(known: StoredOrComputed, link: Link) {
+	const inputsMs = known.inputBytes > 0 ? link.roundTripMs + known.inputBytes / link.bytesPerMs : 0;
+	return {
+		computeMs: known.computeMs + inputsMs,
+		fetchMs: link.roundTripMs + known.resultBytes / link.bytesPerMs,
+	};
+}
+
+const pageEntries = (): Timed[] => [
+	...(performance.getEntriesByType('navigation') as PerformanceResourceTiming[]),
+	...(performance.getEntriesByType('resource') as PerformanceResourceTiming[]),
+];
+
+/**
+ * A stored result the page fetches only when, on its own link, fetching beats running the call on the fastest machine
+ * measured; otherwise the call runs as written. The page decides when the reader loads, and again at a call if it had
+ * not yet timed a large request. A fetch still out when the call would have finished is dropped and the call runs.
+ */
+export function storedOrComputed(
+	url: string,
+	integrity: string,
+	known: StoredOrComputed,
+	entries: () => readonly Timed[] = pageEntries,
+): (compute: () => Promise<unknown>) => Promise<unknown> {
+	const decide = () => {
+		const link = measuredLink(entries());
+		if (!link) return undefined;
+		const times = pathTimes(known, link);
+		return times.fetchMs < times.computeMs ? fetchWithin(url, integrity, times.computeMs) : undefined;
+	};
+	let fetched = decide();
+	let viewedInPlace = false;
+	return async (compute) => {
+		fetched ??= decide();
+		const buffer = await fetched?.();
+		if (!buffer) return compute();
+		const own = viewedInPlace ? buffer.slice(0) : buffer;
+		viewedInPlace = true;
+		return unpackStoredValue(own);
+	};
+}
+
+function fetchWithin(url: string, integrity: string, ms: number) {
+	const controller = new AbortController();
+	const bytes = fetch(url, { integrity, signal: controller.signal })
+		.then((response) => (response.ok ? response.arrayBuffer() : undefined))
+		.catch(() => undefined);
+	return () => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<undefined>((done) => {
+			timer = setTimeout(() => {
+				controller.abort();
+				done(undefined);
+			}, ms);
+		});
+		return Promise.race([bytes, late]).finally(() => clearTimeout(timer));
+	};
+}

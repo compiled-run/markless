@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	FASTEST_NS_PER_WORK_UNIT,
 	SETUP_WORK_MIN,
 	storingSetupPays,
 	workNeeded,
@@ -45,4 +46,33 @@ test('work that was not counted never pays', () => {
 test('the threshold sits hundreds of times away from both measured anchors', () => {
 	expect(workNeeded(bench.resultGzipBytes) / bench.work).toBeGreaterThan(900);
 	expect(dressing.work / SETUP_WORK_MIN).toBeGreaterThan(500);
+});
+
+// A result too big to pay at the slowest link can still pay on a fast one. The land's work here is estimated from its
+// measured 4.2 s at 3.3 ns a unit, not counted.
+test('a fetchable result whose work is large but does not pay at the slowest link is stored and left computable', () => {
+	const land = { resultGzipBytes: 43_840_936, inputGzipBytes: 6_105_256, work: 1_270_000_000, fetchable: true };
+	const decision = storingSetupPays(land);
+	expect(decision).toMatchObject({ store: true, pays: 'link', computeMs: 3429 });
+	const megabitsPerSecond = (decision.fetchAboveBytesPerMs! * 8) / 1000;
+	expect(megabitsPerSecond).toBeGreaterThan(80);
+	expect(megabitsPerSecond).toBeLessThan(100);
+});
+
+test('the link threshold is the extra bytes over the work timed at the fastest machine measured', () => {
+	const decision = storingSetupPays({ resultGzipBytes: 3_000_000, inputGzipBytes: 1_000_000, work: 100_000_000, fetchable: true });
+	const computeMs = (100_000_000 * FASTEST_NS_PER_WORK_UNIT) / 1e6;
+	expect(decision.fetchAboveBytesPerMs).toBe(Math.ceil(2_000_000 / computeMs));
+});
+
+test('a link choice needs a fetchable result and counted work at the floor', () => {
+	const big = { resultGzipBytes: 43_840_936, inputGzipBytes: 6_105_256, work: 1_270_000_000 };
+	expect(storingSetupPays(big).store).toBe(false);
+	expect(storingSetupPays({ ...big, work: SETUP_WORK_MIN - 1, fetchable: true }).store).toBe(false);
+	expect(storingSetupPays({ ...big, work: undefined, fetchable: true }).store).toBe(false);
+});
+
+test('a result that already pays at the slowest link is stored outright, never left to a link choice', () => {
+	expect(storingSetupPays({ ...dressing, fetchable: true }).pays).toBe('work');
+	expect(storingSetupPays({ resultGzipBytes: 1_068, inputGzipBytes: 5_616_524, fetchable: true }).pays).toBe('bytes');
 });

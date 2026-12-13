@@ -145,6 +145,30 @@ in tests CI runs on Linux x64):
   result arrives over 10 Mbit/s no later than a fast machine would finish the work; on a faster link or a slower
   machine it wins by more.
 
+**Stored and still computable (checked).** A result that neither rule stores can still beat the call on a fast link.
+When the result travels as a file (an async call), its work count is at least `SETUP_WORK_MIN`, and neither rule above
+holds, the build stores the result and leaves the call in the page beside it. The page then picks, per visitor:
+
+- The build writes three numbers into the reader: the result's gzip bytes, the gzip bytes of the app files the call
+  reads, and the call's work timed at `FASTEST_NS_PER_WORK_UNIT` (2.7 ns, the fastest per-unit time measured above).
+  These are bytes and counts, so two builds of one tree write the same reader.
+- The page reads its link from requests it already made (Resource Timing; no extra request): the rate is the bytes of
+  its recent bodies of at least 64 KB over the time the link was busy with them, and the round trip is the quickest
+  wait for a first byte. Requests sharing the link make each look slower, so the rate errs low.
+- Fetching takes a round trip plus the result's bytes at that rate; computing takes the timed work plus, when the call
+  reads app files, a round trip and their bytes. The page fetches only when fetching is quicker, and decides when the
+  reader loads, and again at the call when it had not yet timed a large request. With no measurement it computes.
+- A slower device only makes fetching win by more, so a device slower than the fastest measured never turns a fetch
+  into a loss; it can only miss a fetch that would have won, which is no slower than the call as written.
+- A wrong link estimate is bounded: a fetch still out when the call would have finished (the computing time above)
+  is aborted and the call runs, so the page is never slower than computing by more than that time. A failed or
+  tampered fetch also runs the call.
+- The result file is not a tracked file (`15-static-assets.md`): nothing preloads or fetches it ahead, since the page
+  decides first. A `.tsrx` page does not yet keep the call beside its read, so there such a call runs as written.
+
+Its reason reads `stored and still computable` and gives the link rate, in bytes per ms, above which a page whose
+round trips cancel out fetches it.
+
 A call that reads no app file is run so it can be counted, unless the analysis bounds its count first (proven): when
 its reach holds no loop, no recursion, no function handed to other code (a built-in that calls back, such as `map`)
 and no member the engine runs without a call (an accessor, `next`, `then`, `valueOf`), each run of a function counts
