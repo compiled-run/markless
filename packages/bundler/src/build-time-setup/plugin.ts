@@ -54,17 +54,18 @@ type StoredResult = {
  * Runs, at build time, calls whose inputs the build knows and whose reach reads nothing of the page, and has each
  * chosen call read its stored result instead. A module with no chosen call is left exactly as it was.
  */
-export function buildTimeSetup(): Plugin & {
+export function buildTimeSetup(
+	/** The page build's decisions, which a Web Worker's bundle adds to: one report, one decision per module. */
+	shared: BuildDecisions = newBuildDecisions(),
+	page = true,
+): Plugin & {
 	readonly api: { readonly buildResultsFor: BuildResultsFor };
 } {
 	let config: ResolvedConfig;
-	const decisions: ReportedDecision[] = [];
+	const { decisions, chosenByModule, storedByKey, byValuesByKey } = shared;
 	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
 	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
-	const chosenByModule = new Map<string, Promise<ChosenCall[]>>();
-	const storedByKey = new Map<string, StoredResult>();
-	const byValuesByKey = new Map<string, ByValues>();
 
 	const isAppModule = (file: string) =>
 		file.startsWith(`${config.root}/`) && !file.includes('/node_modules/');
@@ -146,6 +147,8 @@ export function buildTimeSetup(): Plugin & {
 		enforce: 'pre',
 		applyToEnvironment: (environment) => environment.config.consumer === 'client',
 		api: { buildResultsFor },
+		// A module loaded as a Web Worker is bundled on its own; its calls are decided like the page's.
+		config: page ? () => ({ worker: { plugins: () => [buildTimeSetup(shared, false)] } }) : undefined,
 		configResolved(resolved) {
 			config = resolved;
 		},
@@ -160,29 +163,17 @@ export function buildTimeSetup(): Plugin & {
 				const set = byValuesByKey.get(id.slice(VALUES_ID.length));
 				return set ? byValuesModule(set) : null;
 			}
-			if (id.startsWith(MAKER_ID)) {
-				const key = id.slice(MAKER_ID.length);
-				const stored = storedByKey.get(key);
-				if (!stored) return null;
-				const runtime = JSON.stringify(RUNTIME_SPECIFIER);
-				if (stored.chosen === 'inline')
-					return `import { inlineSetup } from ${runtime};\nexport default () => () => inlineSetup(${JSON.stringify(Buffer.from(stored.bytes).toString('base64'))});\n`;
-				const ref = this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes });
-				const integrity = JSON.stringify(`sha256-${sha256(stored.bytes).toString('base64')}`);
-				const make = stored.link
-					? `storedOrComputed(import.meta.ROLLUP_FILE_URL_${ref}, ${integrity}, ${JSON.stringify(stored.link)})`
-					: `storedSetupFile(import.meta.ROLLUP_FILE_URL_${ref}, ${integrity})`;
-				return `import { ${stored.link ? 'storedOrComputed' : 'storedSetupFile'} } from ${runtime};\nexport default () => ${make};\n`;
-			}
-			if (!id.startsWith(READER_ID)) return null;
-			const key = id.slice(READER_ID.length);
+			const maker = id.startsWith(MAKER_ID);
+			if (!maker && !id.startsWith(READER_ID)) return null;
+			const key = id.slice((maker ? MAKER_ID : READER_ID).length);
 			const stored = storedByKey.get(key);
 			if (!stored) return null;
-			// Not a file module: those are fetched ahead with the code that imports them, and this page decides first.
-			if (stored.link) {
-				const ref = this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes });
-				const integrity = `sha256-${sha256(stored.bytes).toString('base64')}`;
-				return `import { storedOrComputed } from ${JSON.stringify(RUNTIME_SPECIFIER)};\nexport default storedOrComputed(import.meta.ROLLUP_FILE_URL_${ref}, ${JSON.stringify(integrity)}, ${JSON.stringify(stored.link)});\n`;
+			// A worker's bundle has no file modules, and a file module would be fetched before the page decides.
+			if (maker || stored.link || !page) {
+				const read = emittedReader(stored, () =>
+					this.emitFile({ type: 'asset', name: `${key}.bin`, source: stored.bytes }),
+				);
+				return `${read.imports}export default ${maker ? `() => ${read.expression}` : read.expression};\n`;
 			}
 			return readerModule(join(decideOptions().workDir, 'results'), key, stored);
 		},
@@ -216,7 +207,7 @@ export function buildTimeSetup(): Plugin & {
 			},
 		},
 		generateBundle() {
-			if (decisions.length === 0) return;
+			if (!page || decisions.length === 0) return;
 			const calls = decisions.toSorted(byPlace).map(({ file: _file, start: _start, ...call }) => call);
 			const stored = calls.filter((decision) => decision.chosen);
 			if (stored.length > 0)
@@ -234,6 +225,20 @@ export function buildTimeSetup(): Plugin & {
 		},
 	};
 }
+
+type BuildDecisions = {
+	readonly decisions: ReportedDecision[];
+	readonly chosenByModule: Map<string, Promise<ChosenCall[]>>;
+	readonly storedByKey: Map<string, StoredResult>;
+	readonly byValuesByKey: Map<string, ByValues>;
+};
+
+const newBuildDecisions = (): BuildDecisions => ({
+	decisions: [],
+	chosenByModule: new Map(),
+	storedByKey: new Map(),
+	byValuesByKey: new Map(),
+});
 
 // The compiler writes a .tsrx page's reads without the call beside them, so there the call stays in the browser.
 function withoutLinkChoice(decision: SetupDecision): SetupDecision {
@@ -253,6 +258,25 @@ function withoutLinkChoice(decision: SetupDecision): SetupDecision {
 }
 
 const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest();
+
+// A stored result read from an emitted file, or carried inline: the reader's imports and the expression it exports.
+function emittedReader(stored: StoredResult, emit: () => string): { imports: string; expression: string } {
+	const runtime = JSON.stringify(RUNTIME_SPECIFIER);
+	if (stored.chosen === 'inline')
+		return {
+			imports: `import { inlineSetup } from ${runtime};\n`,
+			expression: `() => inlineSetup(${JSON.stringify(Buffer.from(stored.bytes).toString('base64'))})`,
+		};
+	const url = `import.meta.ROLLUP_FILE_URL_${emit()}`;
+	const integrity = JSON.stringify(`sha256-${sha256(stored.bytes).toString('base64')}`);
+	const reader = stored.link ? 'storedOrComputed' : 'storedSetupFile';
+	return {
+		imports: `import { ${reader} } from ${runtime};\n`,
+		expression: stored.link
+			? `storedOrComputed(${url}, ${integrity}, ${JSON.stringify(stored.link)})`
+			: `storedSetupFile(${url}, ${integrity})`,
+	};
+}
 
 type ByValues = {
 	readonly indices: readonly number[];

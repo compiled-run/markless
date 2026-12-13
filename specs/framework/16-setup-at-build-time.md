@@ -72,6 +72,15 @@ strings, booleans, `null` and finite numbers, the page's own values are matched 
 - Not combined yet with result arguments in one call, and refused in a `.tsrx` module, both with a reason.
 - A route parameter whose values the router knows (prerendered paths) is the same fact; not covered yet.
 
+**Modules loaded as Web Workers (checked).** Vite bundles a module the page starts with `new Worker(new URL(...,
+import.meta.url))` on its own. The build gives that bundle the same decisions as the page's: its calls are candidates
+by the rules above and are decided once per module, into the page's one report. A stored result there is an emitted
+file the worker fetches from the moment the module runs (a worker's bundle has no tracked files), and a result left
+computable reads the worker's own Resource Timing, which sees only the worker's requests. Not covered yet, and
+needed before "start a worker, post it a value, take its reply" can be one call: the module a worker loads as an edge
+of the module graph (`import.meta` is unfollowable today), what the page posts to it (so a call's arguments may come
+from `event.data`), and what the worker posts back.
+
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
 - nothing unfollowable: no code from text, `with`, `Proxy`, `Reflect`, code-running property descriptors, computed
