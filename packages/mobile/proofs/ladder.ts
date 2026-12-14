@@ -167,6 +167,12 @@ export type LadderStep = {
 	 * positions, flex `order`): the browser and the phones check it; the reference runtime, which has no layout, does not.
 	 */
 	readonly placed?: readonly string[];
+	/**
+	 * Texts, each also in `visible`, beside a Mac window's buttons: in their band at the window's top and under none of them, as
+	 * an app whose app.json asks for `mac.titlebar: "hiddenInset"` lays out. The Mac journey checks it; the phones and the web, which
+	 * have no window buttons, check the texts through `visible`.
+	 */
+	readonly clearOfWindowControls?: readonly string[];
 	/** Text fields, by accessible name, and the value each holds. */
 	readonly fields?: Readonly<Record<string, string>>;
 	/** The screen's title: the system navigation bar's on a phone, `document.title` on the web. */

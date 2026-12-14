@@ -1,0 +1,22 @@
+body {
+	margin: 0;
+	font-family: sans-serif;
+}
+
+.bar {
+	display: flex;
+	align-items: center;
+	min-height: env(titlebar-area-height, 44px);
+	padding-left: max(env(titlebar-area-x, 0px), 16px);
+	background: #f4f1ea;
+}
+
+.title {
+	font-size: 13px;
+	font-weight: 600;
+	color: #1d1b16;
+}
+
+.content {
+	padding: 16px;
+}

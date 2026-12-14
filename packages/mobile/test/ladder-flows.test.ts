@@ -347,6 +347,7 @@ test('the navigation ladder has one app folder per rung, in rung order', () => {
 		139,
 		140,
 		142,
+		175,
 		227,
 	]);
 	for (const folder of navRungFolders())

@@ -1,0 +1,6 @@
+{
+	"navigationBar": false,
+	"mac": {
+		"titlebar": "hiddenInset"
+	}
+}

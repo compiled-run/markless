@@ -199,6 +199,19 @@ enum MacJourney {
 				if fields.isEmpty { return "the text field \(JSON.quote(name)) is not on screen" }
 				return fields.contains(value) ? nil : "the text field \(JSON.quote(name)) holds \(fields.map(JSON.quote).joined(separator: ", ")), not \(JSON.quote(value))"
 			}
+			if let text = check.clearOfWindowControls {
+				guard let element = on(.whole(text)).first else { return "\(JSON.quote(text)) is not on screen" }
+				guard let buttons = RealPointer.windowButtons() else { return "the pointer library did not load, so the window buttons were not read" }
+				let seen = buttons.map { NSCoder.string(for: $0) }.joined(separator: ", ")
+				guard let band = buttons.reduce(nil, { (union: CGRect?, frame) in union?.union(frame) ?? frame }), band.minY >= 0 else {
+					return "the window buttons are not over the content (read: \(seen.isEmpty ? "none" : seen)), so the title bar is not hidden"
+				}
+				if element.frame.maxY <= band.minY || element.frame.minY >= band.maxY {
+					return "\(JSON.quote(text)) at \(NSCoder.string(for: element.frame)) is not beside the window buttons at \(seen)"
+				}
+				return buttons.contains(where: element.frame.intersects)
+					? "\(JSON.quote(text)) at \(NSCoder.string(for: element.frame)) is under the window buttons at \(seen)" : nil
+			}
 			if let id = check.label, let text = check.text {
 				let labels = shown.filter { $0.identifier == id }
 				if labels.isEmpty { return "the test label \(id) is not on screen" }
@@ -348,6 +361,7 @@ enum MacJourney {
 		let disabled: Text?
 		let below: Text?
 		let under: Text?
+		let clearOfWindowControls: String?
 		let field: String?
 		let value: String?
 		let label: String?

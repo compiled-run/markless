@@ -23,12 +23,16 @@ export type MacAction =
 	| { readonly submit: string }
 	| { readonly erase: string };
 
-/** One look: on screen or not, shown but not enabled, below another, a field's value, or a test label's text by its id. */
+/**
+ * One look: on screen or not, shown but not enabled, below another, beside the window buttons and under none, a field's value,
+ * or a test label's text by its id.
+ */
 export type MacCheck =
 	| { readonly visible: LadderText }
 	| { readonly absent: LadderText }
 	| { readonly disabled: LadderText }
 	| { readonly below: LadderText; readonly under: LadderText }
+	| { readonly clearOfWindowControls: string }
 	| { readonly field: string; readonly value: string }
 	| { readonly label: string; readonly text: string };
 
@@ -79,6 +83,7 @@ export function macSteps(
 			...[step.order ?? [], step.placed ?? []].flatMap((texts) =>
 				texts.slice(1).map((text, at) => ({ below: text, under: texts[at]! })),
 			),
+			...(step.clearOfWindowControls ?? []).map((text) => ({ clearOfWindowControls: text })),
 			...Object.entries(step.fields ?? {}).map(([field, value]) => ({ field, value })),
 			...(step.title === undefined || app.navigationBar === false ? [] : [{ visible: step.title }]),
 			...(step.invalid === undefined ? [] : [{ visible: step.invalid }]),

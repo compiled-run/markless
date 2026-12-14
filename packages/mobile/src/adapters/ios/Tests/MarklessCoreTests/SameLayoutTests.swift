@@ -107,3 +107,15 @@ private func answer(_ style: StyleExport, entry: Int, dx: Double) -> String {
 	#expect(throws: PayloadError.self) { try s49(sameLayout: "[0,2,0,1]") }
 	#expect(throws: PayloadError.self) { try s49(sameLayout: "[0,1,0,1.5]") }
 }
+
+@Test func aLayoutLineCarriesTheTitlebarAreaOnlyWhenThePageHasOne() throws {
+	let style = try s49()
+	var lines: [String] = []
+	let layout = { (_: SentPlan, line: String) -> String in lines.append(line); return answer(style, entry: 0, dx: 6) }
+	_ = try style.laidOut(width: 402, height: 778, scale: 3, layout: layout, entries: [0])
+	_ = try style.laidOut(width: 402, height: 778, scale: 3, titlebar: TitlebarArea(x: 78, y: 0, width: 324, height: 38), layout: layout, entries: [0])
+	let read = try lines.map { try #require(JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]) }
+	#expect(read.count == 2)
+	#expect(read[0]["titlebarArea"] == nil)
+	#expect(read[1]["titlebarArea"] as? [String: Double] == ["x": 78, "y": 0, "width": 324, "height": 38])
+}

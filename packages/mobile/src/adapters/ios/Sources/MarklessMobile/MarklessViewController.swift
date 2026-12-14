@@ -21,7 +21,9 @@ public final class MarklessViewController: UIViewController {
 	private let style: StyleExport?
 	/// The page area in points, the slot values, texts, natural sizes and row inputs the views were last laid out for by Dragon's
 	/// plan; nil until then.
-	private var laidOutFor: (size: CGSize, slots: [Double], texts: [String: String], naturals: [String: [Double]], rows: RowInputs?)?
+	private var laidOutFor: (
+		size: CGSize, titlebar: TitlebarArea?, slots: [Double], texts: [String: String], naturals: [String: [Double]], rows: RowInputs?
+	)?
 	/// Each img whose src the app sets: its loaded image's natural size in CSS px; absent while none has loaded.
 	private var naturals: [String: [Double]] = [:]
 	/// The planted fault `-markless-fault-follows-stale`: a new natural size does not lay the page out again.
@@ -526,6 +528,17 @@ public final class MarklessViewController: UIViewController {
 		}
 	}
 
+	/// The hidden title bar's free area as the page reads it, from the page's top left; nil when the host reads none or the page
+	/// starts below it.
+	private func pageTitlebar() -> TitlebarArea? {
+		guard let window = view.window, let area = TitlebarArea.reader?() else { return nil }
+		let origin = view.convert(view.safeAreaLayoutGuide.layoutFrame.origin, to: window)
+		let top = max(area.y - Double(origin.y), 0), bottom = area.y + area.height - Double(origin.y)
+		let left = max(area.x - Double(origin.x), 0), right = area.x + area.width - Double(origin.x)
+		guard bottom > top, right > left else { return nil }
+		return TitlebarArea(x: left, y: top, width: right - left, height: bottom - top)
+	}
+
 	/// With Dragon's plan, each styled sheet's content is laid out at every resting height: the entries it shows (and their band
 	/// twins), with the texts and rows it shows now when `again` (its rows moved) or first, else those it was last laid out with.
 	private func layOutSheets(again: Bool = false) {
@@ -618,7 +631,9 @@ public final class MarklessViewController: UIViewController {
 			let read = naturals.filter { reading.contains($0.key) }
 			// The rows are read from the runtime as it is now: a reselect mid-journal may already have laid them out.
 			let rowInputs = style.planRepeats.isEmpty ? nil : try RowInputs(runtime)
-			let same = size == laidOutFor?.size && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern) && texts == laidOutFor?.texts
+			let titlebar = pageTitlebar()
+			let same = size == laidOutFor?.size && titlebar == laidOutFor?.titlebar && slots.map(\.bitPattern) == laidOutFor?.slots.map(\.bitPattern)
+				&& texts == laidOutFor?.texts
 				&& (followsStale || read == laidOutFor?.naturals) && rowInputs == laidOutFor?.rows
 			if same && needed.isSubset(of: laidEntries) { return }
 			if !same {
@@ -636,7 +651,7 @@ public final class MarklessViewController: UIViewController {
 			let rows = try rowInputs.map { try style.shownRows(payload, inputs: $0) }
 			let layOnce = { (texts: [String: String]) in
 				try style.laidOut(
-					width: Double(size.width), height: Double(size.height), scale: scale, slots: slots, layout: dragonCall(Self.planLayout),
+					width: Double(size.width), height: Double(size.height), scale: scale, titlebar: titlebar, slots: slots, layout: dragonCall(Self.planLayout),
 					rows: rows, rowsLayout: dragonCall { DragonPlan.rowsLayout(Self.dragonPlan($0), $1, shape: shape) }, texts: texts, entries: entries, previous: self.laidExport,
 					naturals: self.naturals)
 			}
@@ -661,7 +676,7 @@ public final class MarklessViewController: UIViewController {
 			// An entry a touch or state can show next that lays out as one laid here is laid too: showing it lays nothing out.
 			laidEntries.formUnion(entries.union(relaid.laidAlike))
 			laidExport = relaid
-			laidOutFor = (size, slots, texts, read, rowInputs)
+			laidOutFor = (size, titlebar, slots, texts, read, rowInputs)
 			layingOut = true
 			defer { layingOut = false }
 			let followers = before(followersOf: now, in: tree)

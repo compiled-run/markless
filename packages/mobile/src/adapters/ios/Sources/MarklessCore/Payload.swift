@@ -1850,11 +1850,14 @@ public struct NativeAppPayload: Equatable, Sendable {
 	public let routes: [Route]
 	/// False when the app draws its own header: no system navigation bar, as the web shows none.
 	public var navigationBar = true
+	/// True for a Mac window with no title bar of its own (`titlebar: "hiddenInset"`): the content reaches the window's top and the
+	/// window buttons sit over it.
+	public var hiddenTitlebar = false
 
 	public static func decode(_ data: Data) throws -> NativeAppPayload { try decode(JSONValue.parse(data)) }
 
 	public static func decode(_ json: JSONValue) throws -> NativeAppPayload {
-		let fields = try Reader(json, at: "app").object(required: ["version", "routes"], optional: ["navigationBar"])
+		let fields = try Reader(json, at: "app").object(required: ["version", "routes"], optional: ["navigationBar", "titlebar"])
 		let version = try fields["version"].string()
 		guard version == nativeAppVersion else {
 			throw PayloadError(path: "app.version", reason: "unsupported version \"\(version)\", this host reads \(nativeAppVersion)")
@@ -1870,6 +1873,12 @@ public struct NativeAppPayload: Equatable, Sendable {
 			return Route(pattern: pattern, params: try field["params"].array().map { try $0.string() }, page: page)
 		})
 		app.navigationBar = !fields.has("navigationBar")
+		if fields.has("titlebar") {
+			guard try fields["titlebar"].string() == "hiddenInset" else {
+				throw PayloadError(path: "app.titlebar", reason: "is only ever \"hiddenInset\"; leave it out for the standard title bar")
+			}
+			app.hiddenTitlebar = true
+		}
 		return app
 	}
 

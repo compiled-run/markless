@@ -74,9 +74,12 @@ MARKLESS_DRAGON_DIR=<Dragon checkout> heavy pnpm --filter @markless/mobile mac o
   reading the accessibility elements on screen as a UI test does. A tap is a left click with the Mac's own mouse events; typing
   clicks the field and types into it as the keyboard does, a character at a time. It plays `tap`, `type`, `submit`, `erase` and
   `wait`, and checks `visible` (with iOS's `visibleOn`), `absent`, `offScreen`, `hidden`, `disabled`, `order`, `placed`,
-  `fields`, `title`, `invalid` and the test labels; any other action or look is refused by name before the build. A rung with
+  `fields`, `title`, `invalid`, `clearOfWindowControls` (a text beside the window buttons and under none, read with AppKit in
+  `shells/mac/WindowButtons.swift`) and the test labels; any other action or look is refused by name before the build. A rung with
   `server: "echo"` has the echo server meanwhile. It prints each step and exits 1 on the first that fails. Opening an app needs a
   logged-in screen.
+- An app whose `app.json` has `"mac": { "titlebar": "hiddenInset" }` hides the Mac window's title bar: the content reaches the
+  window's top and the window buttons sit over it. Phones ignore it; only the Mac build's payload carries it.
 - No CI job runs the Mac build.
 
 ## How a flow is checked
