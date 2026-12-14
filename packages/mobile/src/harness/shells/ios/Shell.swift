@@ -221,6 +221,9 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 	func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
 		guard let scene = scene as? UIWindowScene else { return }
+		#if targetEnvironment(macCatalyst)
+		TitlebarArea.reader = { MainActor.assumeIsolated { RealPointer.titlebarArea() } }
+		#endif
 		let window = UIWindow(windowScene: scene)
 		// `markless-proof://app/<path>` opens the app at a route; `markless-proof://device/...` sets a test device value.
 		window.rootViewController = Self.root(path: options.urlContexts.first { $0.url.host == "app" }.map { MarklessRoot.path(of: $0.url) })
@@ -365,6 +368,25 @@ enum RealPointer {
 		try? await Task.sleep(for: .milliseconds(80))
 		defer { released = .now }
 		return press(point.x, point.y, false)
+	}
+
+	/// The frames of the window's close, minimise and zoom buttons in window points; nil when the library did not load.
+	static func windowButtons() -> [CGRect]? {
+		typealias Read = @convention(c) (UnsafeMutablePointer<Double>) -> Int32
+		guard let library, let symbol = dlsym(library, "markless_window_buttons") else { return nil }
+		var frames = [Double](repeating: 0, count: 12)
+		let count = Int(unsafeBitCast(symbol, to: Read.self)(&frames))
+		return (0..<count).map { CGRect(x: frames[$0 * 4], y: frames[$0 * 4 + 1], width: frames[$0 * 4 + 2], height: frames[$0 * 4 + 3]) }
+	}
+
+	/// The part of a hidden title bar the window buttons leave free, in window points; nil when the title bar shows, in full screen,
+	/// or when the library did not load.
+	static func titlebarArea() -> TitlebarArea? {
+		typealias Read = @convention(c) (UnsafeMutablePointer<Double>) -> Bool
+		guard let library, let symbol = dlsym(library, "markless_titlebar_area") else { return nil }
+		var area = [Double](repeating: 0, count: 4)
+		guard unsafeBitCast(symbol, to: Read.self)(&area) else { return nil }
+		return TitlebarArea(x: area[0], y: area[1], width: area[2], height: area[3])
 	}
 }
 

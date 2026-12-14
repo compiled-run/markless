@@ -210,7 +210,7 @@ export async function buildIosShell(
 		]);
 		writeFileSync(join(contents, 'Info.plist'), mac ? macInfoPlist(deploymentTarget) : infoPlist(deploymentTarget));
 		if (mac) {
-			// The Mac's own mouse events, made with AppKit, which a Mac Catalyst binary cannot import: a macOS library it loads.
+			// The Mac's own mouse events and window buttons, through AppKit, which a Mac Catalyst binary cannot import: a macOS library it loads.
 			const pointer = join(contents, 'Frameworks', `${MAC_POINTER_LIBRARY}.dylib`);
 			mkdirSync(dirname(pointer), { recursive: true });
 			await exec('xcrun', [
@@ -266,7 +266,7 @@ const infoPlist = (minimumOs: string) => `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 /** Where an iOS shell app runs: the iOS simulator, or a Mac window as a Mac Catalyst app. */
-/** The macOS library in a Mac shell's `Contents/Frameworks` that sends the Mac's own mouse events (`shells/mac/Pointer.swift`). */
+/** The macOS library in a Mac shell's `Contents/Frameworks` that sends the Mac's own mouse events and reads its window buttons (`shells/mac`). */
 export const MAC_POINTER_LIBRARY = 'MarklessPointer';
 
 export type IosShellDestination = 'simulator' | 'mac';

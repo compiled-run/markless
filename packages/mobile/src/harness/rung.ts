@@ -85,6 +85,8 @@ export type AppConfig = {
 	readonly origin?: string;
 	/** `false` for an app that draws its own header: the phones show no system navigation bar, as the web shows none. */
 	readonly navigationBar?: boolean;
+	/** The Mac build's window: `titlebar: "hiddenInset"` for content that reaches the window's top under the window buttons. */
+	readonly mac?: { readonly titlebar?: 'hiddenInset' };
 };
 
 const COMPONENT_FILE = 'App.tsrx';
@@ -267,6 +269,7 @@ export async function compileRungApp(
 		readonly partial?: boolean;
 		readonly origin?: string;
 		readonly navigationBar?: boolean;
+		readonly titlebar?: 'hiddenInset';
 		readonly scriptEngine?: NativeScriptEngine;
 	} = {},
 ) {
@@ -523,6 +526,9 @@ export async function loadMacApp(
 	const name = basename(dir);
 	const config = readAppConfig(dir);
 	const appConfig = origin === undefined ? config : { ...config, origin };
+	const titlebar: unknown = appConfig.mac?.titlebar;
+	if (titlebar !== undefined && titlebar !== 'hiddenInset')
+		throw new Error(`${name}: app.json's mac.titlebar is ${JSON.stringify(titlebar)}; the one it takes is "hiddenInset"`);
 	const expectedPath = join(dir, 'expected.json');
 	const expected = existsSync(expectedPath)
 		? readProofExpected(JSON.parse(readFileSync(expectedPath, 'utf8')), expectedPath)
@@ -530,6 +536,8 @@ export async function loadMacApp(
 	const labels: Array<[string, Uint8Array]> =
 		expected && readsTestLabels(expected) ? [[PROOF_TEST_LABELS_PATH, new TextEncoder().encode('1')]] : [];
 	if (existsSync(join(dir, COMPONENT_FILE))) {
+		if (appConfig.mac?.titlebar !== undefined)
+			throw new Error(`${name}: app.json's mac.titlebar is for an app of pages/; ${COMPONENT_FILE} builds one screen`);
 		const build = await compileRungComponent(dir, expected?.route, appConfig, 'ios');
 		if (!build.payload)
 			throw new Error(
@@ -558,6 +566,7 @@ export async function loadMacApp(
 		...(appConfig.device ? { device: appConfig.device } : {}),
 		...(appConfig.origin !== undefined ? { origin: appConfig.origin } : {}),
 		...(appConfig.navigationBar !== undefined ? { navigationBar: appConfig.navigationBar } : {}),
+		...(appConfig.mac?.titlebar !== undefined ? { titlebar: appConfig.mac.titlebar } : {}),
 	});
 	if (!build.payload)
 		throw new Error(

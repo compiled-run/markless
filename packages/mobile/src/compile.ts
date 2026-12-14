@@ -595,6 +595,8 @@ export async function compileNativeApp(input: {
 	readonly origin?: string;
 	/** The app config's `navigationBar`: `false` when the app draws its own header. */
 	readonly navigationBar?: boolean;
+	/** The app config's `mac.titlebar`, for a Mac build. */
+	readonly titlebar?: 'hiddenInset';
 }): Promise<NativeAppBuild> {
 	const icons = sourceTransformOf(input.icons) ?? (false as const);
 	const manifest = buildRouteManifestFromFileIds(input.pages.map((page) => page.page));
@@ -734,6 +736,7 @@ export async function compileNativeApp(input: {
 				: {
 						version: NATIVE_APP_VERSION,
 						...(input.navigationBar === false ? { navigationBar: false as const } : {}),
+						...(input.titlebar === undefined ? {} : { titlebar: input.titlebar }),
 						routes,
 					},
 		styleInputs: refused && !input.partial ? [] : styleInputs,
