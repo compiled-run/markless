@@ -171,6 +171,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			environment?: MarklessEnvironment,
 			nextSource?: string,
 		) => marklessPlugin.api.invalidateGeneratedModules(parent, environment, nextSource),
+		preflightSource: (id: string, source: string) =>
+			marklessPlugin.api.preflightSourceEdit(id, source),
 		invalidatePrerenderSnapshots: undefined as
 			| ((renderDataIds: readonly string[]) => void)
 			| undefined,
@@ -203,6 +205,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			declareRouteModules: MarklessRolldownPluginApi['declareRouteModules'];
 			declarePackOwnership: MarklessRolldownPluginApi['declarePackOwnership'];
 			invalidateGeneratedModules: typeof hmrOptions.invalidateGeneratedModules;
+			preflightSourceEdit: MarklessRolldownPluginApi['preflightSourceEdit'];
 			runtimeDemandMaps: MarklessRolldownPluginApi['runtimeDemandMaps'];
 			clientBuildHandoff: MarklessRolldownPluginApi['clientBuildHandoff'];
 			adoptClientBuildHandoff: MarklessRolldownPluginApi['adoptClientBuildHandoff'];

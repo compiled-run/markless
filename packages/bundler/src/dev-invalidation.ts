@@ -9,7 +9,10 @@ import { MARKLESS_EXECUTION_LOG_MODULE_ID, normalizeExecutionLogMode } from './e
 import type { MarklessHookContext } from './hooks/hook-context.ts';
 import { moduleLinkArtifact } from './link-driver.ts';
 import { recordEmittedClaimOwnership } from './plugin-state.ts';
-import { transformTsrxModuleWithPrerenderWakeClosure } from './transform.ts';
+import {
+	preflightTsrxModuleDiagnostics,
+	transformTsrxModuleWithPrerenderWakeClosure,
+} from './transform.ts';
 import type { MarklessEnvironment, TransformTsrxModuleResult } from './types.ts';
 import { isRenderDataSourceRequest, pathname, resolveVirtualId } from './virtual-ids.ts';
 
@@ -45,6 +48,25 @@ function invalidateGeneratedModulesNow(
 	if (nextSource === undefined)
 		return invalidateAllGeneratedModules(ctx, parent, currentEnvironment);
 	return invalidateEditedGeneratedModules(ctx, parent, currentEnvironment, nextSource);
+}
+
+// Checked with the linked facts the source's last compiles used: alone, a call to another module's shared() helper is refused.
+export async function preflightSourceEdit(
+	ctx: MarklessHookContext,
+	parent: string,
+	nextSource: string,
+) {
+	const changedSource = pathname(parent);
+	const linkedInputs = [...ctx.state.linkedTransformCache.values()].flatMap((cached) =>
+		cached.source === changedSource ? [cached.input] : [],
+	);
+	if (linkedInputs.length === 0) {
+		await preflightTsrxModuleDiagnostics({ filename: changedSource, source: nextSource });
+		return;
+	}
+	await Promise.all(
+		linkedInputs.map((input) => preflightTsrxModuleDiagnostics({ ...input, source: nextSource })),
+	);
 }
 
 export function invalidateAllGeneratedModules(

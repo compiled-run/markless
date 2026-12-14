@@ -27,7 +27,7 @@ import {
 	nativePackingEnabled,
 } from './packing-option.ts';
 import { createMarklessDevGraph } from './dev.ts';
-import { invalidateSourceGeneratedModules } from './dev-invalidation.ts';
+import { invalidateSourceGeneratedModules, preflightSourceEdit } from './dev-invalidation.ts';
 import { generateBundleHook } from './hooks/generate-bundle.ts';
 import { machinePathLeaks, machinePathRoots } from './build/machine-paths.ts';
 import {
@@ -225,6 +225,9 @@ export function createMarklessRolldownPlugin(input: {
 					currentEnvironment,
 					nextSource,
 				);
+			},
+			preflightSourceEdit(parent: string, nextSource: string) {
+				return preflightSourceEdit(context, parent, nextSource);
 			},
 			runtimeDemandMaps,
 			runtimeDemandSources,

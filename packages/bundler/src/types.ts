@@ -291,6 +291,8 @@ export type MarklessRolldownPluginApi = {
 		environment?: MarklessEnvironment,
 		nextSource?: string,
 	) => string[] | Promise<string[]>;
+	/** Rejects an edited source's text with the compile errors it would have, judged with the same linked facts as its last compile. */
+	preflightSourceEdit: (parent: string, nextSource: string) => Promise<void>;
 	runtimeDemandMaps: () => Iterable<RuntimeDemandMapManifest | undefined>;
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
