@@ -49,7 +49,6 @@
 		"@markless/compiler": "workspace:*",
 		"@markless/serializer": "workspace:*",
 		"@markless/web": "workspace:*",
-		"@thi.ng/dgraph": "catalog:",
 		"pathe": "catalog:",
 		"ufo": "catalog:",
 		"yuku": "^0.30.0",

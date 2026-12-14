@@ -6,9 +6,6 @@ settings:
 
 catalogs:
   default:
-    '@thi.ng/dgraph':
-      specifier: ^2.1.213
-      version: 2.1.213
     csstype:
       specifier: ^3.2.3
       version: 3.2.3
@@ -612,9 +609,6 @@ importers:
       '@markless/web':
         specifier: workspace:*
         version: link:../web
-      '@thi.ng/dgraph':
-        specifier: 'catalog:'
-        version: 2.1.213
       pathe:
         specifier: 'catalog:'
         version: 2.0.3
@@ -2989,70 +2983,6 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
-
-  '@thi.ng/api@8.12.28':
-    resolution: {integrity: sha512-SbC2c2fULIXtAsgtT9Vz7Dviv1KaZD3oYrvqy3zV405xHuipaFMZN1VbVr6LzN8JCdIFp0oH4b6OdNHdojdzcA==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/arrays@2.14.26':
-    resolution: {integrity: sha512-sIzVJyXZRQC8KQQpRn7KZZlanRej2Q+bvmFsq9GhAh5kuzfCjaCGuXibTtJS2X5uEMfXvH2D6mi0auIBbZ+V9Q==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/associative@7.1.47':
-    resolution: {integrity: sha512-H1wIiIEdeDa/nCpRqP7I9DV+6hi4MODbpt0PGiv81utGoBZmz2RZsvB6XSzOCbhSm2L1baBeLnlX5gnC47tvtw==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/binary@3.6.17':
-    resolution: {integrity: sha512-eUzh3d1k4qPLUMwOTR/7YR55JoO1eIF4++qECdQpAcIf1mRcGnmXMss3azB2YOTGF+H7zoV9ldf36fx7murCRw==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/checks@3.11.1':
-    resolution: {integrity: sha512-S64V2nAPA0Y66VwpJdi3fdwv4xP9G7M13nvQWzp6YTERsnusI6FtihbxhENt/DQ/k+iP+aVSsy+LgtqwkFvvag==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/compare@2.5.16':
-    resolution: {integrity: sha512-NSqurH5cqjHjcyKANPoKofDEbfQRNkL2Ct+3W5o1QdY6y/iSDysccOVdwA4oc5A49+bMwmOIUhnTyiiRIlYkWQ==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/compose@3.0.65':
-    resolution: {integrity: sha512-XIBDrwYv/wlNq7N1aqj0xxZKUihuoxRtENFivtbZ20OEHQNNDaF6m58OxShb8ZK3NA0L+7qiVQzdik4tPw7ZDg==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/dcons@3.2.203':
-    resolution: {integrity: sha512-9roqnxwT/G3v/2/DiVoPCdFh51jQqqOvMHKXP1cL3Aq6l/wSn9xK/rGBGthBoI/FzKxzKchV3wTlWgYRZppkeQ==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/dgraph@2.1.213':
-    resolution: {integrity: sha512-08tv9tpZsucpcMcc7uyafZ/JKbUdkLmMU70Nd0Se5bWOuLMrY00s4EZS2NZMXETNrtBYSyT149+N1RKqcUw7TQ==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/equiv@2.1.117':
-    resolution: {integrity: sha512-HNZvfMsTMPMEh9TisOgasMVStG5kgEfLfKww+Am2RrOb2B1fQ6ZKJYRJCf+bMF8SOboaz74V9KewIDcMKTR8Qw==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/errors@2.6.17':
-    resolution: {integrity: sha512-momw7wo3EXes1wa6Smckr+l4BaJi/h+E67R3furYOBjQpciie1OgoTa43PXPb1POsuWxynkEF8OCnQgreE8twg==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/math@5.15.17':
-    resolution: {integrity: sha512-TmgzOOZ4whILWPfwHxY42Z8OSAnibXVMVY5YFGk0gEVNFhTRSGF/L04hZCEeD4++r45g/N4IZkmWqcu+WciQjQ==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/object-utils@1.3.21':
-    resolution: {integrity: sha512-hdyRkM4eRVF1jPWk11QbkpBQBymNAjZB0749WT0RTIXOeB/YpSiwUt86IkoWE8AliGTXDfYD9gQcW+LOsvssSg==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/random@4.1.54':
-    resolution: {integrity: sha512-h4sUHPlDd1abr78o3jmvFeAKMH97YHAbrcjCcb9YaQiAADLu64NvkR0hCA69kuAJSXCYJZ9k8e0EjmbuEhFuuQ==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/timestamp@1.1.47':
-    resolution: {integrity: sha512-JyLkhJIJm7QWYoHRr/aMYYhl8Y/Qc2hOdO0s5gYVVanPPdlLUhYu5+meySOwCmfRfUs/RTu778oNSC1kBzoZjg==}
-    engines: {node: '>=18'}
-
-  '@thi.ng/transducers@9.7.0':
-    resolution: {integrity: sha512-DRna7U5PcVZZTuORUi8ER8BKlgAbqzBX+FaNUGHC6KR+nc+B5ai9sPOHdSAeS5UyCVKYbSAM+oli3AAgunCRRw==}
-    engines: {node: '>=18'}
 
   '@tsrx/content-mapper@0.1.2':
     resolution: {integrity: sha512-rLKHpF/9WtOl2LAc1LpQtWb2rQhmpiVs2r2Mlp4RyQ1KJVVvn+ivZlHOt/krIZmPm9IJHxjTV8Dqf9gSfOfqJQ==}
@@ -6059,93 +5989,6 @@ snapshots:
   '@testing-library/user-event@14.6.8(@testing-library/dom@10.4.2)':
     dependencies:
       '@testing-library/dom': 10.4.2
-
-  '@thi.ng/api@8.12.28': {}
-
-  '@thi.ng/arrays@2.14.26':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/checks': 3.11.1
-      '@thi.ng/compare': 2.5.16
-      '@thi.ng/equiv': 2.1.117
-      '@thi.ng/errors': 2.6.17
-      '@thi.ng/random': 4.1.54
-
-  '@thi.ng/associative@7.1.47':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/arrays': 2.14.26
-      '@thi.ng/binary': 3.6.17
-      '@thi.ng/checks': 3.11.1
-      '@thi.ng/dcons': 3.2.203
-      '@thi.ng/equiv': 2.1.117
-      '@thi.ng/object-utils': 1.3.21
-      '@thi.ng/transducers': 9.7.0
-
-  '@thi.ng/binary@3.6.17':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-
-  '@thi.ng/checks@3.11.1': {}
-
-  '@thi.ng/compare@2.5.16':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-
-  '@thi.ng/compose@3.0.65':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/errors': 2.6.17
-
-  '@thi.ng/dcons@3.2.203':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/checks': 3.11.1
-      '@thi.ng/compare': 2.5.16
-      '@thi.ng/equiv': 2.1.117
-      '@thi.ng/errors': 2.6.17
-      '@thi.ng/random': 4.1.54
-      '@thi.ng/transducers': 9.7.0
-
-  '@thi.ng/dgraph@2.1.213':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/associative': 7.1.47
-      '@thi.ng/equiv': 2.1.117
-      '@thi.ng/errors': 2.6.17
-      '@thi.ng/transducers': 9.7.0
-
-  '@thi.ng/equiv@2.1.117': {}
-
-  '@thi.ng/errors@2.6.17': {}
-
-  '@thi.ng/math@5.15.17':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-
-  '@thi.ng/object-utils@1.3.21':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/checks': 3.11.1
-
-  '@thi.ng/random@4.1.54':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/errors': 2.6.17
-
-  '@thi.ng/timestamp@1.1.47': {}
-
-  '@thi.ng/transducers@9.7.0':
-    dependencies:
-      '@thi.ng/api': 8.12.28
-      '@thi.ng/arrays': 2.14.26
-      '@thi.ng/checks': 3.11.1
-      '@thi.ng/compare': 2.5.16
-      '@thi.ng/compose': 3.0.65
-      '@thi.ng/errors': 2.6.17
-      '@thi.ng/math': 5.15.17
-      '@thi.ng/random': 4.1.54
-      '@thi.ng/timestamp': 1.1.47
 
   '@tsrx/content-mapper@0.1.2':
     dependencies:
