@@ -45,6 +45,8 @@ interface ViteHmrOptions {
 		environment?: MarklessEnvironment,
 		nextSource?: string,
 	) => string[] | Promise<string[]>;
+	// Without it an edit is checked alone, so a call into another module it imports may be refused.
+	preflightSource?: (id: string, source: string) => Promise<void>;
 	invalidatePrerenderSnapshots?: (renderDataIds: readonly string[]) => void;
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
@@ -374,10 +376,17 @@ export function createViteHmr(options: ViteHmrOptions) {
 		updateSource(error.id, { type: 'failed', error });
 	}
 
+	function preflightSource(id: string, source: string) {
+		return (
+			options.preflightSource?.(id, source) ??
+			preflightTsrxModuleDiagnostics({ filename: id, source })
+		);
+	}
+
 	function startEdit(sourceId: string, source: string) {
 		const edit: SourceEdit = {
 			source,
-			verdict: preflightTsrxModuleDiagnostics({ filename: sourceId, source }).then(
+			verdict: preflightSource(sourceId, source).then(
 				() => undefined,
 				(error) => normalizeMarklessDevError(error, { id: sourceId }),
 			),
@@ -407,7 +416,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 				}
 
 				try {
-					await preflightTsrxModuleDiagnostics({ filename: id, source });
+					await preflightSource(id, source);
 				} catch {
 					continue;
 				}

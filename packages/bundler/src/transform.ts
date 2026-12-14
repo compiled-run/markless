@@ -1430,7 +1430,7 @@ async function prerenderDataModuleSource(
 }
 
 export async function preflightTsrxModuleDiagnostics(
-	input: Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'buildId'>,
+	input: CompiledTransformInput,
 ): Promise<void> {
 	const { blockingDiagnostics } = await compileWithBlockingDiagnostics(input);
 	throwIfBlocked(input, blockingDiagnostics);
