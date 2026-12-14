@@ -75,6 +75,7 @@ describe('markless chunking defaults', () => {
 			dir: 'dist/server',
 			chunkFileNames: 'chunk-[hash].js',
 			hoistTransitiveImports: false,
+			strictExecutionOrder: true,
 		});
 		expect(outputDefaults({ entryFileNames: '[name].js' }, 'lib')).toEqual({
 			entryFileNames: '[name].js',

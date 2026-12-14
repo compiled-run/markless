@@ -87,6 +87,7 @@
 		"packages/bundler/test/render-data-capabilities.test.ts",
 		"packages/bundler/test/rolldown.test.ts",
 		"packages/bundler/test/separate-client-build.test.ts",
+		"packages/bundler/test/server-chunk-order.test.ts",
 		"packages/bundler/test/server-chunk-size.test.ts",
 		"packages/bundler/test/slash-comment-build.test.ts",
 		"packages/bundler/test/ssr-action-scoped-lean-fixture.test.ts",
@@ -328,6 +329,10 @@
 			{
 				"test": "packages/bundler/test/separate-client-build.test.ts",
 				"why": "asserts which process each environment builds in, against this process's pid"
+			},
+			{
+				"test": "packages/bundler/test/server-chunk-order.test.ts",
+				"why": "builds fixture modules that a plugin written in the test supplies, and reads the output options a plugin written in the test sees"
 			},
 			{
 				"test": "packages/bundler/test/server-chunk-size.test.ts",

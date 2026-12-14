@@ -174,7 +174,12 @@ export function outputDefaults(
 		return output;
 	}
 
-	const next: OutputOptions = { ...output, hoistTransitiveImports: false };
+	// Rolldown splits an oversized group by module path, not import order, so its pieces can import each other.
+	const next: OutputOptions = {
+		...output,
+		hoistTransitiveImports: false,
+		strictExecutionOrder: true,
+	};
 	if (environment === 'server') {
 		next.entryFileNames ??= '[name].js';
 		next.chunkFileNames ??= 'chunk-[hash].js';
@@ -189,7 +194,6 @@ export function outputDefaults(
 	next.entryFileNames ??= `${MARKLESS_BUILD_PREFIX}chunk-[hash].js`;
 	next.chunkFileNames ??= `${MARKLESS_BUILD_PREFIX}chunk-[hash].js`;
 	next.minifyInternalExports = true;
-	next.strictExecutionOrder = true;
 	next.codeSplitting = marklessCodeSplitting(next.codeSplitting);
 	return next;
 }
