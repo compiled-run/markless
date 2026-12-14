@@ -104,11 +104,20 @@ export function componentEdgeInstanceSegment(
 export function componentPlacementChains(
 	componentName: string,
 	edges: ReadonlyArray<SemanticComponentEdge>,
-	seen: ReadonlySet<string> = new Set(),
+	parentsOnChain: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ReadonlyArray<SemanticComponentEdge>> {
 	return edges.flatMap((edge) => {
-		if (edge.importSource || edge.childComponentName !== componentName || seen.has(edge.id)) return [];
-		const above = componentPlacementChains(edge.parentComponentName, edges, new Set(seen).add(edge.id));
+		if (
+			edge.importSource ||
+			edge.childComponentName !== componentName ||
+			parentsOnChain.has(edge.parentComponentName)
+		)
+			return [];
+		const above = componentPlacementChains(
+			edge.parentComponentName,
+			edges,
+			new Set(parentsOnChain).add(edge.parentComponentName),
+		);
 		return above.length > 0 ? above.map((chain) => [...chain, edge]) : [[edge]];
 	});
 }
@@ -134,17 +143,18 @@ export function componentEdgePathsEndingAt(
 		readonly components: ReadonlyArray<SemanticComponent>;
 		readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	},
-	seen: ReadonlySet<string> = new Set(),
+	parentsOnPath: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ReadonlyArray<SemanticComponentEdge>> {
-	if (seen.has(edge.id)) return [];
-	const nextSeen = new Set(seen).add(edge.id);
+	// A cycle is walked once per component, not once per edge: sibling self edges would otherwise multiply into every ordering of them.
+	const parents = new Set(parentsOnPath).add(edge.parentComponentName);
 	const incoming = graph.componentEdges.filter(
 		(candidate) =>
-			candidate.childComponentName === edge.parentComponentName && !nextSeen.has(candidate.id),
+			candidate.childComponentName === edge.parentComponentName &&
+			!parents.has(candidate.parentComponentName),
 	);
 	if (incoming.length === 0) return [[edge]];
 	const placed = incoming.flatMap((parent) =>
-		componentEdgePathsEndingAt(parent, graph, nextSeen).map((path) => [...path, edge]),
+		componentEdgePathsEndingAt(parent, graph, parents).map((path) => [...path, edge]),
 	);
 	const entry = graph.components.some(
 		(component) => component.name === edge.parentComponentName && component.exportName !== undefined,
