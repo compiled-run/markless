@@ -230,7 +230,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const boundaryArmsById = renderBoundaryArms(input.renderData, asyncComputedNodeIds);
 	const sourceFileName = input.source?.filename ?? 'markless-module.tsrx';
 	const authoredSource = input.source?.source ?? '';
-	const timerGlobals = repeatingTimerGlobals(input.source);
+	const timerGlobals = quietTurnGlobals(input.source);
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -2583,7 +2583,7 @@ function emitSymbolModule(
 	renderData: SymbolModulesInput['renderData'],
 	omitAuthoredSource: boolean,
 	sourceFileName: string,
-	repeatingTimerGlobals: ReadonlySet<string>,
+	quietTurnGlobals: ReadonlySet<string>,
 ): GeneratedSymbolModule[] {
 	if (symbol.kind === 'sync-computed-derive') {
 		return [
@@ -2614,7 +2614,7 @@ function emitSymbolModule(
 		sourceFileName,
 		localNames,
 		usesArgumentVector,
-		repeatingTimerGlobals,
+		quietTurnGlobals,
 	});
 	if (!emitted) return [];
 
@@ -6483,8 +6483,8 @@ export type EventHandlerEmissionInput = {
 	readonly moduleImports?: readonly SemanticModuleImport[];
 	/** An attach behavior's parameter is its element, not an event. */
 	readonly parametersFrom?: 'element';
-	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through; omitted means none. */
-	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** `quietTurnGlobals`: names a `setInterval` call or a `new EventSource`/`new WebSocket` reaches the browser's global through; omitted means none. */
+	readonly quietTurnGlobals?: ReadonlySet<string>;
 	/** The calls in this handler the build ran ahead of time; omitted means none. */
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
@@ -6695,6 +6695,15 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: REPEATING_TIMER_FN,
 							source: '@markless/web/fns/repeating-timer',
+						}),
+					]
+				: []),
+			...(referenced.has(MESSAGE_SOURCE_FN)
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: MESSAGE_SOURCE_FN,
+							source: '@markless/web/fns/message-source',
 						}),
 					]
 				: []),
@@ -7267,7 +7276,7 @@ type EventHandlerRewrite = {
 	readonly claimedWrites: Set<LoweredStateWrite>;
 	readonly claimedHandleCalls: Set<EventElementHandleCall>;
 	readonly boundHandleNames: ReadonlySet<string>;
-	readonly repeatingTimerGlobals: ReadonlySet<string>;
+	readonly quietTurnGlobals: ReadonlySet<string>;
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
@@ -7313,7 +7322,7 @@ function eventHandlerRewrite(
 		claimedWrites: new Set(),
 		claimedHandleCalls: new Set(),
 		boundHandleNames: new Set(),
-		repeatingTimerGlobals: input.repeatingTimerGlobals ?? new Set(),
+		quietTurnGlobals: input.quietTurnGlobals ?? new Set(),
 		buildResultCalls: input.buildResultCalls,
 	};
 }
@@ -7476,6 +7485,9 @@ function rewriteEventHandlerNode(
 
 	const timer = repeatingTimerCallNode(node, rewrite);
 	if (timer) return carryEventHandlerComments(node, timer);
+
+	const messageSource = messageSourceNewNode(node, rewrite);
+	if (messageSource) return carryEventHandlerComments(node, messageSource);
 
 	if (node.type === 'ChainExpression' && isNode(node.expression)) {
 		return chainExpressionNode(node, rewriteEventHandlerNode(node.expression, node, rewrite));
@@ -8426,42 +8438,46 @@ const ELEMENT_PATH_FN = 'marklessElementPath';
 const CHANGED_FN = 'marklessChanged';
 const CATCH_RESET_FN = 'marklessCatchReset';
 const REPEATING_TIMER_FN = 'marklessRepeatingTimer';
-// The browser's `setInterval`, called bare or through one of these globals.
-const REPEATING_TIMER_ROOTS = ['setInterval', 'window', 'globalThis', 'self'] as const;
+const MESSAGE_SOURCE_FN = 'marklessMessageSource';
+// What the browser pushes without a person asking: what these sources' listeners write refreshes quietly, as a poll does.
+const MESSAGE_SOURCE_CONSTRUCTORS = ['EventSource', 'WebSocket'] as const;
+// The browser's `setInterval` and message sources, reached bare or through one of these globals.
+const GLOBAL_OBJECTS: readonly string[] = ['window', 'globalThis', 'self'];
+const QUIET_TURN_ROOTS = ['setInterval', ...MESSAGE_SOURCE_CONSTRUCTORS, ...GLOBAL_OBJECTS];
 
-/** The timer roots the authored module binds nowhere, so the analyzer resolves each use to the browser's global. */
-function repeatingTimerGlobals(source: SymbolModulesInput['source']): ReadonlySet<string> {
+/** The quiet-turn roots the authored module binds nowhere, so the analyzer resolves each use to the browser's global. */
+function quietTurnGlobals(source: SymbolModulesInput['source']): ReadonlySet<string> {
 	if (!source) return new Set();
 	try {
 		const bound = new Set(moduleSemantics(source.source, source.filename).bindings.map((binding) => binding.name));
-		return new Set(REPEATING_TIMER_ROOTS.filter((name) => !bound.has(name)));
+		return new Set(QUIET_TURN_ROOTS.filter((name) => !bound.has(name)));
 	} catch {
 		// The semantic pass owns parse diagnostics; an unreadable module wraps nothing.
 		return new Set();
 	}
 }
 
-function reachesRepeatingTimer(callee: AnyNode, rewrite: EventHandlerRewrite): boolean {
-	const global = (node: AnyNode, name?: string) => {
+function reachesBrowserGlobal(callee: AnyNode, rewrite: EventHandlerRewrite, name: string): boolean {
+	const global = (node: AnyNode, expected?: string) => {
 		const found = getIdentifierName(node);
 		return (
 			node.type === 'Identifier' &&
 			!!found &&
-			(name === undefined || found === name) &&
-			rewrite.repeatingTimerGlobals.has(found) &&
+			(expected === undefined || found === expected) &&
+			rewrite.quietTurnGlobals.has(found) &&
 			!rewrite.boundHandleNames.has(found) &&
 			!rewrite.localNames.has(found)
 		);
 	};
-	if (callee.type === 'Identifier') return global(callee, 'setInterval');
+	if (callee.type === 'Identifier') return global(callee, name);
 	return (
 		callee.type === 'MemberExpression' &&
 		callee.computed !== true &&
 		isNode(callee.object) &&
 		isNode(callee.property) &&
-		getIdentifierName(callee.property) === 'setInterval' &&
+		getIdentifierName(callee.property) === name &&
 		callee.object.type === 'Identifier' &&
-		getIdentifierName(callee.object) !== 'setInterval' &&
+		GLOBAL_OBJECTS.includes(getIdentifierName(callee.object) ?? '') &&
 		global(callee.object)
 	);
 }
@@ -8469,7 +8485,7 @@ function reachesRepeatingTimer(callee: AnyNode, rewrite: EventHandlerRewrite): b
 // `setInterval(tick, ms)` keeps its shape; the tick runs as a repeating timer's turn, so the poll it drives refreshes quietly.
 function repeatingTimerCallNode(node: AnyNode, rewrite: EventHandlerRewrite): EmissionNode | null {
 	if (node.type !== 'CallExpression' || node.optional === true || !isNode(node.callee)) return null;
-	if (!reachesRepeatingTimer(node.callee, rewrite)) return null;
+	if (!reachesBrowserGlobal(node.callee, rewrite, 'setInterval')) return null;
 	const [tick, ...rest] = asNodes(node.arguments);
 	if (!tick || tick.type === 'SpreadElement') return null;
 	const walk = (child: AnyNode) => rewriteEventHandlerNode(child, node, rewrite);
@@ -8481,6 +8497,22 @@ function repeatingTimerCallNode(node: AnyNode, rewrite: EventHandlerRewrite): Em
 			...rest.map(walk),
 		],
 	};
+}
+
+// `new EventSource(url)` keeps its shape inside a wrap that runs each listener added to it as a quiet turn.
+function messageSourceNewNode(node: AnyNode, rewrite: EventHandlerRewrite): EmissionNode | null {
+	if (node.type !== 'NewExpression' || !isNode(node.callee)) return null;
+	const callee = node.callee;
+	if (!MESSAGE_SOURCE_CONSTRUCTORS.some((name) => reachesBrowserGlobal(callee, rewrite, name))) return null;
+	const walk = (child: AnyNode) => rewriteEventHandlerNode(child, node, rewrite);
+	return callNode(identifierNode(MESSAGE_SOURCE_FN), [
+		identifierNode('context'),
+		{
+			...(node as unknown as EmissionNode),
+			callee: walk(callee),
+			arguments: asNodes(node.arguments).map(walk),
+		},
+	]);
 }
 const HANDLER_CATCH_FN = 'marklessHandlerCatch';
 const HANDLER_CATCH_RETURNED_FN = 'marklessHandlerCatchReturned';
@@ -9236,8 +9268,8 @@ export type SymbolModuleEmissionInput = {
 	readonly localNames?: ReadonlySet<string>;
 	/** Whether some other symbol binds this one as a callback route. */
 	readonly usesArgumentVector?: boolean;
-	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through. */
-	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** `quietTurnGlobals`: names a `setInterval` call or a `new EventSource`/`new WebSocket` reaches the browser's global through. */
+	readonly quietTurnGlobals?: ReadonlySet<string>;
 };
 
 /** The symbol kinds `buildSymbolModuleEmission` can print from nodes today. */
@@ -9339,7 +9371,7 @@ export function buildSymbolModuleEmission(
 				moduleDeclarations: input.moduleDeclarations,
 				moduleImports: input.moduleImports,
 				parametersFrom: 'element',
-				...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+				...(input.quietTurnGlobals ? { quietTurnGlobals: input.quietTurnGlobals } : {}),
 				buildResultCalls: callsWithin(symbol.graphAccess.sourceSpan, input.semanticGraph),
 			});
 		if (!canEmitBehaviorModule(symbol)) return null;
@@ -9379,7 +9411,7 @@ export function buildSymbolModuleEmission(
 			sourceFileName: input.sourceFileName,
 			moduleDeclarations: input.moduleDeclarations,
 			moduleImports: input.moduleImports,
-			...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+			...(input.quietTurnGlobals ? { quietTurnGlobals: input.quietTurnGlobals } : {}),
 			buildResultCalls: callsWithin(symbol.sourceSpan, input.semanticGraph),
 		});
 	}
