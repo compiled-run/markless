@@ -612,7 +612,10 @@ export function liftArmRenderLocalValue(
 }
 
 /** The enclosing arms' tests as one condition and the graph reads it makes; null outside an arm, in a row, or when a test cannot be read again there. */
-export function armShownGuard(state: WalkState): {
+export function armShownGuard(
+	state: WalkState,
+	shown: ReadonlyArray<SemanticGraphDependency> = [],
+): {
 	readonly source: string;
 	readonly reads: ReadonlyArray<SemanticGraphDependency>;
 	readonly definitions: ReadonlyArray<AnyNode>;
@@ -628,23 +631,30 @@ export function armShownGuard(state: WalkState): {
 	const reads = [...guard.nodes, ...guard.definitions].flatMap((node) =>
 		collectGraphDependencies(node, state),
 	);
-	if (reads.some((read) => readsAsyncValue(read.graphNodeId, state))) return null;
+	// A guard may not make a value wait on an async value it does not already read.
+	const shownAsync = asyncValuesRead(shown, state);
+	if ([...asyncValuesRead(reads, state)].some((graphNodeId) => !shownAsync.has(graphNodeId)))
+		return null;
 	return { source: guard.source, reads, definitions: guard.definitions };
 }
 
 // Async capability is settled after the walk, so a computed over an async one is found through its dependencies.
-function readsAsyncValue(graphNodeId: string, state: WalkState, seen = new Set<string>()): boolean {
-	if (seen.has(graphNodeId)) return false;
-	seen.add(graphNodeId);
-	const binding = state.graph.graphBindings.find((candidate) => candidate.id === graphNodeId);
-	return (
-		!!binding &&
-		(binding.async === true ||
-			binding.asyncCapable === true ||
-			(binding.dependencies ?? []).some((dependency) =>
-				readsAsyncValue(dependency.graphNodeId, state, seen),
-			))
-	);
+function asyncValuesRead(
+	reads: ReadonlyArray<SemanticGraphDependency>,
+	state: WalkState,
+): ReadonlySet<string> {
+	const found = new Set<string>();
+	const seen = new Set<string>();
+	const visit = (graphNodeId: string) => {
+		if (seen.has(graphNodeId)) return;
+		seen.add(graphNodeId);
+		const binding = state.graph.graphBindings.find((candidate) => candidate.id === graphNodeId);
+		if (!binding) return;
+		if (binding.async === true || binding.asyncCapable === true) found.add(graphNodeId);
+		for (const dependency of binding.dependencies ?? []) visit(dependency.graphNodeId);
+	};
+	for (const read of reads) visit(read.graphNodeId);
+	return found;
 }
 
 // A read of the same cell at a path prefix reads this one too: `props` covers `props.subject`.
