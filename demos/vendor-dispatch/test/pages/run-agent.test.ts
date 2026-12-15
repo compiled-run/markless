@@ -42,25 +42,20 @@ test('a job that is not quoting offers no agent run', async () => {
 	await expect(session.page.getByRole('button', { name: 'Run the agent' })).toHaveCount(0);
 });
 
-test('a refused agent run shows an error in place', async () => {
+test('a refused agent run says why, beside the button, and keeps focus there', async () => {
 	await seedJobs();
 	await session.open(await jobPath(quoting));
 	await refuseAgentRuns();
 
 	await session.page.getByRole('button', { name: 'Run the agent' }).click();
 
-	await expect(session.page.getByRole('alert')).toBeVisible();
+	const said = 'The agent did not run: The agent is busy.';
+	await expect(session.page.getByRole('status').filter({ hasText: 'did not run' })).toHaveText(
+		said,
+	);
+	await expect(session.page.getByRole('alert')).toHaveCount(0);
 	await expect(session.page.getByRole('heading', { name: quoting })).toBeVisible();
-});
-
-test.fails('a refused agent run shows the reason the API gave', async () => {
-	await seedJobs();
-	await session.open(await jobPath(quoting));
-	await refuseAgentRuns();
-
-	await session.page.getByRole('button', { name: 'Run the agent' }).click();
-
-	await expect(session.page.getByRole('alert')).toContainText('The agent is busy');
+	await expect(session.page.locator('.agent')).toBeFocused();
 });
 
 async function refuseAgentRuns() {

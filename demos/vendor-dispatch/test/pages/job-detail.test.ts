@@ -17,7 +17,7 @@ test('a job shows its site, trade, state and quotes with vendor, price and dista
 	const brightSparks = page.getByRole('listitem').filter({ hasText: 'Bright Sparks Electrical' });
 	await expect(brightSparks.first()).toContainText('£240.00');
 	await expect(brightSparks.first()).toContainText('4.6 km');
-	await expect(brightSparks.first()).toContainText('pending');
+	await expect(brightSparks.first()).toContainText('Pending');
 });
 
 test('the timeline is newest first, and an agent decision says why each candidate lost', async () => {

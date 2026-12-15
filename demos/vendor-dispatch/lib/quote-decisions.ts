@@ -4,19 +4,29 @@ import { readJson } from './read-json.ts';
 
 export type QuoteOutcome = Exclude<QuoteStatus, 'pending'>;
 
-const actor = 'user:dispatcher';
+export type QuoteDecision = {
+	readonly quoteId: number;
+	readonly outcome: QuoteOutcome;
+};
+
+export const actor = 'user:dispatcher';
 
 const routes = {
 	approved: { path: 'approve', answer: Assignment },
 	rejected: { path: 'reject', answer: Quote },
 } as const satisfies Record<QuoteOutcome, { path: string; answer: v.GenericSchema }>;
 
-export async function sendQuoteDecision(quoteId: number, outcome: QuoteOutcome): Promise<void> {
-	const route = routes[outcome];
-	const response = await fetch(`/api/quotes/${quoteId}/${route.path}`, {
+export function decisionPath(quoteId: number, outcome: QuoteOutcome): string {
+	return `/api/quotes/${quoteId}/${routes[outcome].path}`;
+}
+
+export async function sendQuoteDecision(decision: QuoteDecision): Promise<void> {
+	const response = await fetch(decisionPath(decision.quoteId, decision.outcome), {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ actor }),
+	}).catch(() => {
+		throw new Error('the server could not be reached');
 	});
-	await readJson(response, route.answer);
+	await readJson(response, routes[decision.outcome].answer);
 }

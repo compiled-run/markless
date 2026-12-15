@@ -21,5 +21,5 @@ async function errorMessage(response: Response): Promise<string> {
 	const body: unknown = await response.json().catch(() => null);
 	const parsed = v.safeParse(ErrorBody, body);
 	if (parsed.success) return parsed.output.error;
-	return `The server answered ${response.status} ${response.statusText}`;
+	return 'the server had a problem, so try again in a moment';
 }

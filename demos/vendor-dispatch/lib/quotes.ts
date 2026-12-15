@@ -62,5 +62,6 @@ export type QuoteStatus = v.InferOutput<typeof QuoteStatus>;
 export type Quote = v.InferOutput<typeof Quote>;
 export type QuoteOffer = v.InferOutput<typeof QuoteOffer>;
 export type Assignment = v.InferOutput<typeof Assignment>;
+export type AssignmentStatus = v.InferOutput<typeof AssignmentStatus>;
 export type CandidateEvidence = v.InferOutput<typeof CandidateEvidence>;
 export type Decision = v.InferOutput<typeof Decision>;

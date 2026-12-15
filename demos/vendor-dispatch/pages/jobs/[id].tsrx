@@ -1,10 +1,14 @@
 import { computed, state } from '@markless/core';
 import { Link, type PageProps } from '@markless/router';
 import JobHeading from '../../components/job-heading.tsrx';
+import JobLedger from '../../components/job-ledger.tsrx';
 import JobTimeline from '../../components/job-timeline.tsrx';
-import QuoteRow from '../../components/quote-row.tsrx';
+import LoadProblem from '../../components/load-problem.tsrx';
+import QuoteList from '../../components/quote-list.tsrx';
+import RunAgent from '../../components/run-agent.tsrx';
 import type { JobDetail } from '../../lib/jobs.ts';
 import { loadJobDetail } from '../../lib/load-job-detail.ts';
+import { loadLedger } from '../../lib/load-ledger.ts';
 
 export default function JobPage({ params }: PageProps<{ id: string }>) @{
 	let polls = state(0);
@@ -13,9 +17,13 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 		polls;
 		return await loadJobDetail(params.id, signal);
 	});
+	const ledger = computed(async ({ signal }) => {
+		polls;
+		return await loadLedger(params.id, signal);
+	});
 
 	<main
-		class="job-page"
+		class="page"
 		attach={() => {
 			const timer = setInterval(() => {
 				if (!document.hidden) polls++;
@@ -24,21 +32,6 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 		}}
 		onIdle={() => {}}
 	>
-		<style>
-			.job-page {
-				max-width: 60rem;
-				margin: 0 auto;
-				padding: 24px;
-			}
-			.quotes {
-				margin: 0;
-				padding: 0;
-				list-style: none;
-			}
-			.problem {
-				color: #a01818;
-			}
-		</style>
 		<Link href="/">All jobs</Link>
 		@try {
 			@if (detail === null) {
@@ -50,44 +43,35 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 				<article>
 					<JobHeading
 						title={detail.job.title}
+						description={detail.job.description}
+						priority={detail.job.priority}
 						siteName={detail.site.name}
 						trade={detail.job.trade}
 						state={detail.job.state}
 						assignedTo={assignedVendor(detail)}
+						assignmentStatus={detail.assignment?.status ?? null}
 					/>
-					<form
-						method="post"
-						action={`/api/jobs/${detail.job.id}/agent`}
-						hidden={detail.job.state !== 'quoting'}
-					>
-						<button type="submit">Run the agent</button>
-					</form>
-					<h2>Quotes</h2>
-					<ul class="quotes">
-						@for (const quote of detail.quotes; key quote.id) {
-							<QuoteRow
-								id={quote.id}
-								vendorName={quote.vendorName}
-								amountCents={quote.amountCents}
-								distanceKm={quote.distanceKm}
-								status={quote.status}
-								jobState={detail.job.state}
-							/>
-						} @empty {
-							<li>No quotes yet.</li>
-						}
-					</ul>
+					<RunAgent jobId={detail.job.id} jobState={detail.job.state} />
+					<QuoteList quotes={detail.quotes} jobState={detail.job.state} />
 					<h2>Timeline</h2>
 					<JobTimeline events={detail.events} />
+					@try {
+						<JobLedger
+							jobId={detail.job.id}
+							entries={ledger.entries}
+							balanceCents={ledger.balanceCents}
+						/>
+					} @pending {
+						<p>Loading the ledger</p>
+					} @catch (error, reset) {
+						<LoadProblem what="the ledger" retry={reset} />
+					}
 				</article>
 			}
 		} @pending {
 			<p>Loading the job</p>
 		} @catch (error, reset) {
-			<div class="problem" role="alert">
-				<p>{error.message}</p>
-				<button type="button" onClick={reset}>Try again</button>
-			</div>
+			<LoadProblem what="this job" retry={reset} />
 		}
 	</main>
 }

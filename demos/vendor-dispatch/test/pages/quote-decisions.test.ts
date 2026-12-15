@@ -5,92 +5,108 @@ import { holdNextRequest } from './support/held-requests.ts';
 import { awaitingApproval, jobPath, seedJobs } from './support/seeded-jobs.ts';
 
 const session = usePageSession();
+const chosen = 'Bright Sparks Electrical';
+const other = 'Lapsed Electrics';
 
 function quoteRow(page: Page, vendorName: string) {
 	return page.getByRole('listitem').filter({ hasText: vendorName }).first();
 }
 
+function statusOf(page: Page, vendorName: string) {
+	return quoteRow(page, vendorName).locator('[data-status]');
+}
+
 async function openAwaitingJob() {
 	await seedJobs();
 	await session.open(await jobPath(awaitingApproval));
-	await expect(quoteRow(session.page, 'Bright Sparks Electrical')).toContainText('pending');
+	await expect(statusOf(session.page, chosen)).toHaveText('Pending');
 }
 
-test('approve shows the new status at once, then the server assigns the job', async () => {
+test('each decision button names the vendor it decides', async () => {
 	await openAwaitingJob();
 	const page = session.page;
-	const row = quoteRow(page, 'Bright Sparks Electrical');
+
+	await expect(page.getByRole('button', { name: `Approve quote from ${chosen}` })).toBeVisible();
+	await expect(page.getByRole('button', { name: `Reject quote from ${other}` })).toBeVisible();
+});
+
+test('approve shows at once, then the server offers the job, and focus moves to the quotes', async () => {
+	await openAwaitingJob();
+	const page = session.page;
 	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
 
-	await row.getByRole('button', { name: 'Approve' }).click();
+	await page.getByRole('button', { name: `Approve quote from ${chosen}` }).click();
 	await approving.arrived;
-	await expect(row).toContainText('approved');
+	await expect(statusOf(page, chosen)).toHaveText('Approved');
 
 	await approving.pass();
-	await expect(page.getByText('Assigned to Bright Sparks Electrical')).toBeVisible();
-	await expect(quoteRow(page, 'Lapsed Electrics')).toContainText('rejected');
-	await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-});
-
-test('an approve refused with 409 rolls back and shows the error until dismissed', async () => {
-	await openAwaitingJob();
-	const page = session.page;
-	const row = quoteRow(page, 'Bright Sparks Electrical');
-	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
-
-	await row.getByRole('button', { name: 'Approve' }).click();
-	await approving.arrived;
-	await expect(row).toContainText('approved');
-
-	await approving.answer(409, { error: 'Quote 3 is no longer pending' });
-	await expect(row.getByRole('alert')).toContainText('Quote 3 is no longer pending');
-	await expect(row).toContainText('pending');
-
-	await row.getByRole('button', { name: 'Dismiss' }).click();
-	await expect(row.getByRole('alert')).toHaveCount(0);
-	await expect(row).toContainText('pending');
-});
-
-test('a reject pressed while an approve is out keeps its guess until its own answer', async () => {
-	await openAwaitingJob();
-	const page = session.page;
-	const row = quoteRow(page, 'Bright Sparks Electrical');
-	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
-	const rejecting = await holdNextRequest(page, '**/api/quotes/*/reject');
-
-	await row.getByRole('button', { name: 'Approve' }).click();
-	await approving.arrived;
-	await row.getByRole('button', { name: 'Reject' }).click();
-	await rejecting.arrived;
-	await expect(row).toContainText('rejected');
-
-	const approved = page.waitForResponse('**/api/quotes/*/approve');
-	await approving.pass();
-	await approved;
-	await nextPoll(page);
-	await expect(row.locator('[data-status]')).toHaveText('rejected');
-
-	await rejecting.pass();
-	await expect(row.getByRole('alert')).toContainText('not awaiting approval');
-	await expect(row.locator('[data-status]')).toHaveText('approved');
-	await expect(page.getByText('Assigned to Bright Sparks Electrical')).toBeVisible();
-});
-
-async function nextPoll(page: Page) {
-	await page.waitForResponse((response) => /\/api\/jobs\/\d+$/.test(response.url()));
-	await page.evaluate(
-		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+	await expect(page.getByText(`Offered to ${chosen}, waiting for their reply`)).toBeVisible();
+	await expect(statusOf(page, other)).toHaveText('Rejected');
+	await expect(page.getByRole('status').filter({ hasText: 'Approved the quote' })).toHaveText(
+		`Approved the quote from ${chosen}.`,
 	);
-}
+	await expect(page.getByRole('heading', { name: 'Quotes' })).toBeFocused();
+});
 
-test('a press that cannot reach the server rolls back and shows the error', async () => {
+test('a second press while a decision is sending sends nothing and keeps the first guess', async () => {
 	await openAwaitingJob();
 	const page = session.page;
-	const row = quoteRow(page, 'Bright Sparks Electrical');
+	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
+	const decisions: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/api/quotes/')) decisions.push(request.url());
+	});
+
+	await page.getByRole('button', { name: `Approve quote from ${chosen}` }).click();
+	await approving.arrived;
+	await page.getByRole('button', { name: `Reject quote from ${chosen}` }).click({ force: true });
+	await page.getByRole('button', { name: `Approve quote from ${other}` }).click({ force: true });
+
+	await expect(statusOf(page, chosen)).toHaveText('Approved');
+	await expect(statusOf(page, other)).toHaveText('Pending');
+	expect(decisions).toHaveLength(1);
+	await approving.pass();
+	await expect(page.getByText(`Offered to ${chosen}, waiting for their reply`)).toBeVisible();
+});
+
+test('a refused approve is undone, says which quote and why, and Dismiss keeps focus on the quotes', async () => {
+	await openAwaitingJob();
+	const page = session.page;
+	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
+
+	await page.getByRole('button', { name: `Approve quote from ${chosen}` }).click();
+	await approving.arrived;
+	await approving.answer(409, { error: 'Quote 3 is no longer pending' });
+
+	const said = `Could not approve the quote from ${chosen}, so it is pending again: Quote 3 is no longer pending.`;
+	await expect(page.getByRole('status').filter({ hasText: 'Could not' })).toHaveText(said);
+	await expect(quoteRow(page, chosen)).toContainText('Quote 3 is no longer pending');
+	await expect(page.getByRole('alert')).toHaveCount(0);
+
+	await quoteRow(page, chosen).getByRole('button', { name: 'Dismiss' }).click();
+	await expect(statusOf(page, chosen)).toHaveText('Pending');
+	await expect(page.getByRole('heading', { name: 'Quotes' })).toBeFocused();
+});
+
+test('a press that cannot reach the server is undone and says so in plain words', async () => {
+	await openAwaitingJob();
+	const page = session.page;
 	await page.route('**/api/quotes/*/reject', (route) => route.abort('internetdisconnected'));
 
-	await row.getByRole('button', { name: 'Reject' }).click();
+	await page.getByRole('button', { name: `Reject quote from ${chosen}` }).click();
 
-	await expect(row.getByRole('alert')).toBeVisible();
-	await expect(row.locator('[data-status]')).toHaveText('pending');
+	await expect(quoteRow(page, chosen)).toContainText('the server could not be reached');
+	await expect(page.getByRole('heading', { name: 'Quotes' })).toBeFocused();
+});
+
+test('Approve works as a plain form without JavaScript', async () => {
+	await seedJobs();
+	const path = await jobPath(awaitingApproval);
+	const page = await session.openWithoutScripts(path);
+
+	await page.getByRole('button', { name: `Approve quote from ${chosen}` }).click();
+
+	await expect(page).toHaveURL(new RegExp(`${path}$`));
+	await expect(page.getByText(`Offered to ${chosen}, waiting for their reply`)).toBeVisible();
+	await expect(statusOf(page, chosen)).toHaveText('Approved');
 });
