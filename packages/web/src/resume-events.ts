@@ -827,6 +827,7 @@ export function createEventWiring(input: {
 		try {
 			await input.prepareRuntimeShared();
 			const { rowScope, locals } = await prepare();
+			let callbacksInvoked = 0;
 			// A widget rooted inside this row files its handles under the row, which only the row-scoped qualifier reaches.
 			const runSymbol = async (
 				symbolId: string,
@@ -843,6 +844,7 @@ export function createEventWiring(input: {
 					if (quiet) graph.markQuietStart?.();
 					marklessControlEditsRead(event);
 					if (form && !held) sent ??= submitRecord(form);
+					const invokedBefore = callbacksInvoked;
 					// A write sent in this synchronous run is this dispatch's own.
 					const result = runAsDispatchOwn(userActionToken, () =>
 						marklessRunAtCurrentTarget(context.event, element, symbol, {
@@ -875,6 +877,8 @@ export function createEventWiring(input: {
 					}
 					// A body that returns a promise owns what follows, which may be the navigation it started.
 					marklessEventHandled(input.root, event);
+					// A run that called no callback prop has no callee code to load: the promise is the author's own work, as at an authored await.
+					if (callbacksInvoked === invokedBefore) options.releaseQueue?.();
 					return await Promise.resolve(result).catch(async (error: unknown) => {
 						if (!(await input.failEnclosingCatch?.(element, error))) throw error;
 					});
@@ -887,6 +891,7 @@ export function createEventWiring(input: {
 			// body no caller awaits, so its failure is reported here rather than
 			// escaping the dispatch as an unhandled rejection.
 			const invokeSymbol = async (symbolId: string, context: ResumeSymbolContext) => {
+				callbacksInvoked++;
 				// Decided when called, not when the callee's code arrives.
 				const calleeToken = context.userActionToken?.open ? { open: true } : undefined;
 				// The callback channel belongs to this dispatch, so a context that arrived without one runs on the dispatch's own graph.
