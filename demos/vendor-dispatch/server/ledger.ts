@@ -1,10 +1,27 @@
 import type { ISql } from 'postgres';
 import type { LedgerEntry, LedgerKind, NewLedgerEntry } from '../lib/ledger.ts';
+import { followUpUnpaidInvoice } from '../lib/tasks.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
+import { enqueue } from './queue.ts';
 
-export async function recordInvoice(clock: Clock, jobId: number, invoice: NewLedgerEntry) {
-	return await insertEntry(sql, clock, jobId, 'invoice', invoice);
+export const invoiceFollowUpDays = 14;
+
+const dayInMilliseconds = 24 * 60 * 60 * 1000;
+
+export async function recordInvoice(
+	clock: Clock,
+	jobId: number,
+	invoice: NewLedgerEntry,
+): Promise<LedgerEntry | 'no such job'> {
+	requireWholePositiveCents(invoice.amountCents);
+	return await sql.begin(async (transaction) => {
+		const created = await insertEntry(transaction, clock, jobId, 'invoice', invoice);
+		if (created === 'no such job') return created;
+		const followUpAt = new Date(clock.now().getTime() + invoiceFollowUpDays * dayInMilliseconds);
+		await enqueue(clock, followUpUnpaidInvoice, followUpAt, { jobId, invoiceId: created.id }, transaction);
+		return created;
+	});
 }
 
 export async function recordPayment(clock: Clock, jobId: number, payment: NewLedgerEntry) {

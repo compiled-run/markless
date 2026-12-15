@@ -1,19 +1,9 @@
 import type { ISql, TransactionSql } from 'postgres';
+import type { Task, TaskStatus } from '../lib/tasks.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 
-export type TaskStatus = 'pending' | 'done' | 'failed';
-
-export type Task = {
-	id: number;
-	type: string;
-	runAt: Date;
-	payload: Record<string, unknown>;
-	status: TaskStatus;
-	attempts: number;
-	lastError: string | null;
-	createdAt: Date;
-};
+export type { Task };
 
 export type TaskHandler = (transaction: TransactionSql, task: Task, clock: Clock) => Promise<void>;
 
