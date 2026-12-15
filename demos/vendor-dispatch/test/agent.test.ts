@@ -12,12 +12,30 @@ const licensedUntil = new Date('2027-01-01T00:00:00Z');
 
 async function jobWithQuotes(clock = testClock()) {
 	const site = await createSite({ name: 'Depot', lat: 52.48, lng: -1.9 });
-	const job = await createJob({ siteId: site.id, trade: 'glazing', title: 'Cracked window' }, clock);
+	const job = await createJob(
+		{ siteId: site.id, trade: 'glazing', title: 'Cracked window' },
+		clock,
+	);
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
 	const near = { lat: 52.49, lng: -1.9, serviceRadiusKm: 20 };
-	const cheapUnlicensed = await createVendor({ name: 'Cheap', ...near, active: true, trades: [] });
-	const winner = await createVendor({ name: 'Clear view', ...near, active: true, trades: [{ trade: 'glazing', licensedUntil }] });
-	const pricier = await createVendor({ name: 'Pane', ...near, active: true, trades: [{ trade: 'glazing', licensedUntil }] });
+	const cheapUnlicensed = await createVendor({
+		name: 'Cheap',
+		...near,
+		active: true,
+		trades: [],
+	});
+	const winner = await createVendor({
+		name: 'Clear view',
+		...near,
+		active: true,
+		trades: [{ trade: 'glazing', licensedUntil }],
+	});
+	const pricier = await createVendor({
+		name: 'Pane',
+		...near,
+		active: true,
+		trades: [{ trade: 'glazing', licensedUntil }],
+	});
 	await addQuote(job.id, { vendorId: cheapUnlicensed.id, amountCents: 10_000 }, clock);
 	await addQuote(job.id, { vendorId: winner.id, amountCents: 20_000 }, clock);
 	await addQuote(job.id, { vendorId: pricier.id, amountCents: 30_000 }, clock);
@@ -31,7 +49,12 @@ test('running the agent records its decision with every candidate and moves the 
 	expect((await getJob(job.id)).state).toBe('awaiting_approval');
 
 	const [, decided, moved] = await listEvents(job.id);
-	expect(decided).toMatchObject({ kind: 'agent_decision', actor: 'agent', fromState: null, toState: null });
+	expect(decided).toMatchObject({
+		kind: 'agent_decision',
+		actor: 'agent',
+		fromState: null,
+		toState: null,
+	});
 	expect(decided.evidence).toEqual({
 		vendorId: winner.id,
 		quoteId: decision.quoteId,
@@ -39,11 +62,16 @@ test('running the agent records its decision with every candidate and moves the 
 		candidates: decision.evidence.candidates,
 	});
 	expect(decision.evidence.candidates.map((candidate) => candidate.lostBecause)).toEqual([
-		'vendor does not do glazing',
 		null,
 		'higher price',
+		'vendor does not do glazing',
 	]);
-	expect(moved).toMatchObject({ kind: 'transition', fromState: 'quoting', toState: 'awaiting_approval', actor: 'agent' });
+	expect(moved).toMatchObject({
+		kind: 'transition',
+		fromState: 'quoting',
+		toState: 'awaiting_approval',
+		actor: 'agent',
+	});
 	expect(moved.evidence).toEqual({ quoteId: decision.quoteId });
 });
 
@@ -56,18 +84,27 @@ test('the agent picks the same vendor as the cheapest qualified vendor query', a
 test('with no qualified quote the decision is recorded and the job stays quoting', async () => {
 	const clock = testClock();
 	const site = await createSite({ name: 'Depot', lat: 52.48, lng: -1.9 });
-	const job = await createJob({ siteId: site.id, trade: 'glazing', title: 'Cracked window' }, clock);
+	const job = await createJob(
+		{ siteId: site.id, trade: 'glazing', title: 'Cracked window' },
+		clock,
+	);
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
 	const decision = await runAgent(job.id, clock);
 	expect(decision).toMatchObject({ vendorId: null, quoteId: null });
 	expect((await getJob(job.id)).state).toBe('quoting');
-	expect((await listEvents(job.id)).map((event) => event.kind)).toEqual(['transition', 'agent_decision']);
+	expect((await listEvents(job.id)).map((event) => event.kind)).toEqual([
+		'transition',
+		'agent_decision',
+	]);
 });
 
 test('the agent refuses a job that is not quoting and records nothing', async () => {
 	const clock = testClock();
 	const site = await createSite({ name: 'Depot', lat: 52.48, lng: -1.9 });
-	const job = await createJob({ siteId: site.id, trade: 'glazing', title: 'Cracked window' }, clock);
+	const job = await createJob(
+		{ siteId: site.id, trade: 'glazing', title: 'Cracked window' },
+		clock,
+	);
 	await expect(runAgent(job.id, clock)).rejects.toThrow(ConflictError);
 	expect(await listEvents(job.id)).toEqual([]);
 });

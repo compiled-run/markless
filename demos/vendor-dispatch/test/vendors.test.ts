@@ -5,7 +5,7 @@ import { sql } from '../server/db.ts';
 import { createJob, moveJob } from '../server/jobs.ts';
 import { addQuote } from '../server/quotes.ts';
 import { createSite } from '../server/sites.ts';
-import { cheapestQualifiedVendor, createVendor } from '../server/vendors.ts';
+import { cheapestQualifiedVendor, createVendor, quoteCandidates } from '../server/vendors.ts';
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -83,6 +83,30 @@ test('of the qualified vendors near the site, the cheapest wins, and a price tie
 		amountCents: 900,
 	});
 	expect(cheapest!.distanceKm).toBeCloseTo(1.0, 1);
+});
+
+test('every pending quote comes back ranked, each disqualified one naming the rule it failed', async () => {
+	const { clock, job } = await fixture();
+	const candidates = await quoteCandidates(job.id, clock);
+	expect(
+		candidates.map((candidate) => [candidate.vendorName, candidate.disqualifiedBecause]),
+	).toEqual([
+		['One km', null],
+		['Three km', null],
+		['Sparks', 'vendor does not do plumbing'],
+		['Lapsed', 'plumbing licence has expired'],
+		['Far', 'site is outside the vendor service radius'],
+		['Dormant', 'vendor is inactive'],
+	]);
+});
+
+test('a vendor exactly at the edge of its radius is near', async () => {
+	const clock = testClock();
+	const job = await quotingJob(clock);
+	const edge = await quotingVendor(clock, job.id, 900, { name: 'Edge', lat: 51.6 });
+	const [measured] = await quoteCandidates(job.id, clock);
+	await sql`update vendors set service_radius_km = ${measured.distanceKm} where id = ${edge.id}`;
+	expect((await cheapestQualifiedVendor(job.id, clock))?.vendorId).toBe(edge.id);
 });
 
 test('the cheapest vendor loses only because it lacks the trade', async () => {

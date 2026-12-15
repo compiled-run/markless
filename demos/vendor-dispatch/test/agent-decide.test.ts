@@ -16,10 +16,7 @@ function candidate(
 		vendorName: `Vendor ${vendorId}`,
 		amountCents,
 		distanceKm: 5,
-		serviceRadiusKm: 25,
-		active: true,
-		hasTrade: true,
-		licenceValid: true,
+		disqualifiedBecause: null,
 		...facts,
 	};
 }
@@ -31,8 +28,12 @@ function lostBecause(candidates: QuoteCandidate[]) {
 	]);
 }
 
-test('the cheapest qualified candidate is chosen, with its quote and a reason', () => {
-	const decision = decide(job, [candidate(1, 900), candidate(2, 700), candidate(3, 800)]);
+test('the first qualified row of the ranked query is chosen, with its quote and a reason', () => {
+	const decision = decide(job, [
+		candidate(2, 700),
+		candidate(3, 800),
+		candidate(1, 100, { disqualifiedBecause: 'vendor is inactive' }),
+	]);
 	expect(decision).toMatchObject({
 		vendorId: 2,
 		quoteId: 20,
@@ -40,20 +41,12 @@ test('the cheapest qualified candidate is chosen, with its quote and a reason', 
 	});
 });
 
-test('every candidate appears in the evidence with its price, distance and why it lost', () => {
+test('every candidate appears in the evidence in rank order, with its price, distance and why it lost', () => {
 	const decision = decide(job, [
-		candidate(1, 900, { distanceKm: 3 }),
 		candidate(2, 700, { distanceKm: 8 }),
+		candidate(1, 900, { distanceKm: 3 }),
 	]);
 	expect(decision.evidence.candidates).toEqual([
-		{
-			vendorId: 1,
-			vendorName: 'Vendor 1',
-			quoteId: 10,
-			amountCents: 900,
-			distanceKm: 3,
-			lostBecause: 'higher price',
-		},
 		{
 			vendorId: 2,
 			vendorName: 'Vendor 2',
@@ -62,43 +55,49 @@ test('every candidate appears in the evidence with its price, distance and why i
 			distanceKm: 8,
 			lostBecause: null,
 		},
+		{
+			vendorId: 1,
+			vendorName: 'Vendor 1',
+			quoteId: 10,
+			amountCents: 900,
+			distanceKm: 3,
+			lostBecause: 'higher price',
+		},
 	]);
 });
 
-test('each rule disqualifies a cheaper candidate and names itself', () => {
+test('a disqualified candidate keeps the reason the query gave it', () => {
 	expect(
 		lostBecause([
-			candidate(1, 100, { active: false }),
-			candidate(2, 200, { hasTrade: false, licenceValid: false }),
-			candidate(3, 300, { licenceValid: false }),
-			candidate(4, 400, { distanceKm: 30 }),
-			candidate(5, 500),
+			candidate(2, 500),
+			candidate(1, 100, { disqualifiedBecause: 'vendor does not do plumbing' }),
 		]),
 	).toEqual([
-		[1, 'vendor is inactive'],
-		[2, 'vendor does not do plumbing'],
-		[3, 'plumbing licence has expired'],
-		[4, 'site is outside the vendor service radius'],
-		[5, null],
-	]);
-});
-
-test('a price tie goes to the nearer candidate, then to the lower vendor id', () => {
-	expect(
-		lostBecause([candidate(1, 500, { distanceKm: 9 }), candidate(3, 500), candidate(2, 500)]),
-	).toEqual([
-		[1, 'same price, farther away'],
-		[3, 'same price and distance, higher vendor id'],
 		[2, null],
+		[1, 'vendor does not do plumbing'],
 	]);
 });
 
-test('a candidate exactly at the edge of its radius is in range', () => {
-	expect(decide(job, [candidate(1, 500, { distanceKm: 25 })]).vendorId).toBe(1);
+test('a qualified loser is told whether price, distance or vendor id ranked it lower', () => {
+	expect(
+		lostBecause([
+			candidate(2, 500),
+			candidate(3, 500),
+			candidate(1, 500, { distanceKm: 9 }),
+			candidate(4, 600),
+		]),
+	).toEqual([
+		[2, null],
+		[3, 'same price and distance, higher vendor id'],
+		[1, 'same price, farther away'],
+		[4, 'higher price'],
+	]);
 });
 
 test('with no qualified candidate there is no choice, and the evidence still lists everyone', () => {
-	const decision = decide(job, [candidate(1, 500, { active: false })]);
+	const decision = decide(job, [
+		candidate(1, 500, { disqualifiedBecause: 'vendor is inactive' }),
+	]);
 	expect(decision).toEqual({
 		vendorId: null,
 		quoteId: null,

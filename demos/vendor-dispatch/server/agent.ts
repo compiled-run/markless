@@ -21,46 +21,30 @@ export type Decision = {
 	evidence: { candidates: CandidateEvidence[] };
 };
 
-export function decide(job: Pick<Job, 'trade'>, candidates: QuoteCandidate[]): Decision {
-	const qualified = candidates
-		.filter((candidate) => disqualification(job, candidate) === null)
-		.sort(
-			(first, second) =>
-				first.amountCents - second.amountCents ||
-				first.distanceKm - second.distanceKm ||
-				first.vendorId - second.vendorId,
-		);
-	const winner = qualified.at(0);
-	const evidence = candidates.map((candidate) => ({
+export function decide(job: Pick<Job, 'trade'>, rankedCandidates: QuoteCandidate[]): Decision {
+	const winner = rankedCandidates.find((candidate) => candidate.disqualifiedBecause === null);
+	const candidates = rankedCandidates.map((candidate) => ({
 		vendorId: candidate.vendorId,
 		vendorName: candidate.vendorName,
 		quoteId: candidate.quoteId,
 		amountCents: candidate.amountCents,
 		distanceKm: candidate.distanceKm,
-		lostBecause: disqualification(job, candidate) ?? (winner ? lostTo(winner, candidate) : null),
+		lostBecause: candidate.disqualifiedBecause ?? lostTo(winner, candidate),
 	}));
 	if (!winner) {
 		const reason = `No qualified ${job.trade} vendor in range has quoted`;
-		return { vendorId: null, quoteId: null, reason, evidence: { candidates: evidence } };
+		return { vendorId: null, quoteId: null, reason, evidence: { candidates } };
 	}
 	return {
 		vendorId: winner.vendorId,
 		quoteId: winner.quoteId,
 		reason: `${winner.vendorName} is the cheapest qualified ${job.trade} vendor in range`,
-		evidence: { candidates: evidence },
+		evidence: { candidates },
 	};
 }
 
-function disqualification(job: Pick<Job, 'trade'>, candidate: QuoteCandidate): string | null {
-	if (!candidate.active) return 'vendor is inactive';
-	if (!candidate.hasTrade) return `vendor does not do ${job.trade}`;
-	if (!candidate.licenceValid) return `${job.trade} licence has expired`;
-	if (candidate.distanceKm > candidate.serviceRadiusKm) return 'site is outside the vendor service radius';
-	return null;
-}
-
-function lostTo(winner: QuoteCandidate, candidate: QuoteCandidate): string | null {
-	if (candidate.quoteId === winner.quoteId) return null;
+function lostTo(winner: QuoteCandidate | undefined, candidate: QuoteCandidate): string | null {
+	if (!winner || candidate.quoteId === winner.quoteId) return null;
 	if (candidate.amountCents > winner.amountCents) return 'higher price';
 	if (candidate.distanceKm > winner.distanceKm) return 'same price, farther away';
 	return 'same price and distance, higher vendor id';
@@ -68,7 +52,10 @@ function lostTo(winner: QuoteCandidate, candidate: QuoteCandidate): string | nul
 
 export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
 	const job = await getJob(jobId);
-	if (!hasState(job, 'quoting')) throw new ConflictError(`Job ${jobId} is ${job.state}; the agent only decides quoting jobs`);
+	if (!hasState(job, 'quoting'))
+		throw new ConflictError(
+			`Job ${jobId} is ${job.state}; the agent only decides quoting jobs`,
+		);
 	const decision = decide(job, await quoteCandidates(jobId, clock));
 	const { vendorId, quoteId, reason, evidence } = decision;
 	return await sql.begin(async (transaction) => {
@@ -85,7 +72,9 @@ export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
 			clock,
 		);
 		if (decision.quoteId !== null) {
-			await transition(transaction, job, 'awaiting_approval', 'agent', clock, { quoteId: decision.quoteId });
+			await transition(transaction, job, 'awaiting_approval', 'agent', clock, {
+				quoteId: decision.quoteId,
+			});
 		}
 		return decision;
 	});

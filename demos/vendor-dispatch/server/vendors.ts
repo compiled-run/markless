@@ -13,19 +13,13 @@ export type Vendor = {
 
 export type NewVendor = Omit<Vendor, 'id'> & { trades: { trade: Trade; licensedUntil: Date }[] };
 
-export type CheapestQuote = {
+export type QuoteCandidate = {
 	quoteId: number;
 	vendorId: number;
 	vendorName: string;
 	amountCents: number;
 	distanceKm: number;
-};
-
-export type QuoteCandidate = CheapestQuote & {
-	serviceRadiusKm: number;
-	active: boolean;
-	hasTrade: boolean;
-	licenceValid: boolean;
+	disqualifiedBecause: string | null;
 };
 
 export async function createVendor(vendor: NewVendor): Promise<Vendor> {
@@ -48,43 +42,39 @@ export async function createVendor(vendor: NewVendor): Promise<Vendor> {
 export async function cheapestQualifiedVendor(
 	jobId: number,
 	clock: Clock,
-): Promise<CheapestQuote | undefined> {
-	const [cheapest] = await sql<CheapestQuote[]>`
-		select quotes.id as quote_id, vendors.id as vendor_id, vendors.name as vendor_name, quotes.amount_cents,
-		       great_circle_km(sites.lat, sites.lng, vendors.lat, vendors.lng) as distance_km
-		from quotes
-		join jobs on jobs.id = quotes.job_id
-		join sites on sites.id = jobs.site_id
-		join vendors on vendors.id = quotes.vendor_id
-		where quotes.job_id = ${jobId}
-		  and quotes.status = 'pending'
-		  and vendors.active
-		  and exists (
-		    select 1 from vendor_trades
-		    where vendor_trades.vendor_id = vendors.id
-		      and vendor_trades.trade = jobs.trade
-		      and vendor_trades.licensed_until > ${clock.now()}
-		  )
-		  and great_circle_km(sites.lat, sites.lng, vendors.lat, vendors.lng) <= vendors.service_radius_km
-		order by quotes.amount_cents, distance_km, vendors.id
-		limit 1
-	`;
-	return cheapest;
+): Promise<QuoteCandidate | undefined> {
+	const [first] = await quoteCandidates(jobId, clock);
+	if (!first || first.disqualifiedBecause !== null) return undefined;
+	return first;
 }
 
 export async function quoteCandidates(jobId: number, clock: Clock): Promise<QuoteCandidate[]> {
 	return await sql<QuoteCandidate[]>`
-		select quotes.id as quote_id, vendors.id as vendor_id, vendors.name as vendor_name, quotes.amount_cents,
-		       great_circle_km(sites.lat, sites.lng, vendors.lat, vendors.lng) as distance_km,
-		       vendors.service_radius_km, vendors.active,
-		       vendor_trades.vendor_id is not null as has_trade,
-		       coalesce(vendor_trades.licensed_until > ${clock.now()}, false) as licence_valid
+		select
+			quotes.id as quote_id,
+			vendors.id as vendor_id,
+			vendors.name as vendor_name,
+			quotes.amount_cents,
+			distance.km as distance_km,
+			disqualified.reason as disqualified_because
 		from quotes
 		join jobs on jobs.id = quotes.job_id
 		join sites on sites.id = jobs.site_id
 		join vendors on vendors.id = quotes.vendor_id
-		left join vendor_trades on vendor_trades.vendor_id = vendors.id and vendor_trades.trade = jobs.trade
+		left join vendor_trades
+			on vendor_trades.vendor_id = vendors.id and vendor_trades.trade = jobs.trade
+		cross join lateral (
+			select great_circle_km(sites.lat, sites.lng, vendors.lat, vendors.lng) as km
+		) as distance
+		cross join lateral (
+			select case
+				when not vendors.active then 'vendor is inactive'
+				when vendor_trades.vendor_id is null then 'vendor does not do ' || jobs.trade
+				when vendor_trades.licensed_until <= ${clock.now()} then jobs.trade || ' licence has expired'
+				when distance.km > vendors.service_radius_km then 'site is outside the vendor service radius'
+			end as reason
+		) as disqualified
 		where quotes.job_id = ${jobId} and quotes.status = 'pending'
-		order by quotes.id
+		order by disqualified.reason is not null, quotes.amount_cents, distance.km, vendors.id
 	`;
 }
