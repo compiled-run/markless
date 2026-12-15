@@ -48,10 +48,13 @@ export const Id = v.pipe(
 	v.minValue(1, 'Enter a whole number above 0'),
 );
 
+export const largestCents = 1_000_000_000;
+
 export const Cents = v.pipe(
 	v.number('Enter an amount in cents'),
 	v.safeInteger('Enter whole cents'),
 	v.minValue(1, 'Enter an amount above zero'),
+	v.maxValue(largestCents, 'Enter an amount no larger than £10,000,000.00'),
 );
 
 export function Text(largest: number, emptyMessage: string) {
