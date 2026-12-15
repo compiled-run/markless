@@ -6,6 +6,8 @@ export const FIXTURE_DEV_READY = 'markless fixture dev server at';
 
 export type FixtureDevServer = {
 	readonly origin: string;
+	/** Everything the dev server printed so far, for a failure message. */
+	output(): string;
 	close(): Promise<void>;
 };
 
@@ -39,13 +41,16 @@ export async function startFixtureDev(
 	const exited = new Promise<void>((done) => proc.once('exit', () => done()));
 	let output = '';
 	return new Promise((done, fail) => {
+		let ready = false;
 		const read = (chunk: Buffer) => {
 			output += chunk;
+			if (ready) return;
 			const line = output.split('\n').find((text) => text.startsWith(FIXTURE_DEV_READY));
 			if (!line) return;
-			proc.stdout.off('data', read);
+			ready = true;
 			done({
 				origin: line.slice(FIXTURE_DEV_READY.length + 1).trim(),
+				output: () => output,
 				close: async () => {
 					proc.stdin.end();
 					await exited;

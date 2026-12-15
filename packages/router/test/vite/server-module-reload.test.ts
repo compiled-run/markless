@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, describe, expect, test, vi } from 'vitest';
-import { startFixtureDev } from '../support/fixture-dev.ts';
+import { type FixtureDevServer, startFixtureDev } from '../support/fixture-dev.ts';
 
 // server/resource.ts opens a fake resource at module top level and closes it from import.meta.hot.dispose; the ledger on globalThis counts opens and closes.
 
@@ -45,8 +45,21 @@ afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-const resource = async (origin: string) =>
-	(await (await fetch(`${origin}/api/resource`)).json()) as ResourceAnswer;
+let slowestRequestMs = 0;
+const resource = async (origin: string) => {
+	const started = performance.now();
+	const answer = (await (await fetch(`${origin}/api/resource`)).json()) as ResourceAnswer;
+	slowestRequestMs = Math.max(slowestRequestMs, performance.now() - started);
+	return answer;
+};
+
+function withServerOutput(server: FixtureDevServer, error: unknown): Error {
+	const message = error instanceof Error ? error.message : String(error);
+	return new Error(
+		`${message}\nslowest /api/resource request: ${Math.round(slowestRequestMs)} ms\ndev server output:\n${server.output()}`,
+		{ cause: error },
+	);
+}
 const page = async (origin: string) => (await fetch(`${origin}/`)).text();
 const shown = (answer: ResourceAnswer) => `<p data-resource="">${answer.name} ${answer.id}</p>`;
 
@@ -88,6 +101,8 @@ describe('a server module value across dev edits', () => {
 				expectOneLiveInstance(answer);
 				previous = answer.id;
 			}
+		} catch (error) {
+			throw withServerOutput(server, error);
 		} finally {
 			await server.close();
 		}
@@ -104,6 +119,8 @@ describe('a server module value across dev edits', () => {
 				.poll(async () => (await resource(origin)).name, { timeout: 20_000 })
 				.toBe('quotes');
 			expectOneLiveInstance(await resource(origin));
+		} catch (error) {
+			throw withServerOutput(server, error);
 		} finally {
 			await server.close();
 		}
@@ -122,6 +139,8 @@ describe('a server module value across dev edits', () => {
 				.toContain('data-edited');
 			expect((await resource(origin)).ledger).toEqual(before.ledger);
 			expect(await page(origin)).toContain(shown(before));
+		} catch (error) {
+			throw withServerOutput(server, error);
 		} finally {
 			await server.close();
 		}
