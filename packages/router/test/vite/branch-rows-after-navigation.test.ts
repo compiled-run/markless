@@ -293,7 +293,7 @@ for (const [name, arrival] of Object.entries(arrivals))
 		});
 	});
 
-test.fails('a list whose new row throws while it is built does not stay busy', async () => {
+test('a list whose new row throws while it is built does not stay busy', async () => {
 	const context = await browser.newContext({ baseURL: server.origin });
 	try {
 		const page = await context.newPage();
