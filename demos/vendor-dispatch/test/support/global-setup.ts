@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import postgres from 'postgres';
 import type { TestProject } from 'vitest/node';
 import { testClock } from '../../server/clock.ts';
@@ -21,6 +22,7 @@ export default async function setup(project: TestProject) {
 		if (dropped.length > 0) console.log(`Dropped test databases left by a crashed run: ${dropped.join(', ')}`);
 		const template = await createDatabase(admin, 'template0', process.pid);
 		const templatePool = postgres(`${serverUrl}/${template}`, { max: 1, onnotice: false });
+		await templatePool.file(join(import.meta.dirname, '..', 'fixtures', 'jobs-until-merged.sql'));
 		await migrate(templatePool, testClock());
 		await templatePool.end();
 		project.provide('postgres', { serverUrl, template, ownerPid: process.pid });
