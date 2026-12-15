@@ -113,7 +113,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
 
-	test.skipIf(!caseInsensitiveFiles).fails(
+	test.skipIf(!caseInsensitiveFiles)(
 		'a server/ module spelled with other letter case stops the build',
 		async () => {
 			const message = await buildError(await app('server-case'));
