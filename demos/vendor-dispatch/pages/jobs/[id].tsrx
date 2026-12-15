@@ -55,6 +55,13 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 						state={detail.job.state}
 						assignedTo={assignedVendor(detail)}
 					/>
+					<form
+						method="post"
+						action={`/api/jobs/${detail.job.id}/agent`}
+						hidden={detail.job.state !== 'quoting'}
+					>
+						<button type="submit">Run the agent</button>
+					</form>
 					<h2>Quotes</h2>
 					<ul class="quotes">
 						@for (const quote of detail.quotes; key quote.id) {
