@@ -77,3 +77,79 @@ export function Profile() @{
 				.map((dependency) => dependency.source),
 		).toEqual(binding.functionSource?.includes('view') ? ['person', 'view'] : ['person']);
 });
+
+const asyncArm = (arms: string) => `
+import { computed } from '@markless/core';
+
+type Found = { readonly name: string; readonly tags: ReadonlyArray<string> };
+async function find(): Promise<Found | null> {
+	return null;
+}
+function label(found: Found): string {
+	return found.name.toUpperCase();
+}
+function Name({ name }: { readonly name: string }) @{
+	<b>{name}</b>
+}
+function Box({ children }: { readonly children?: unknown }) @{
+	<div>{children}</div>
+}
+
+export default function Page() @{
+	const found = computed(async () => await find());
+	<main>
+		@try {
+			${arms}
+		} @catch (error) {
+			<p>{error.message}</p>
+		}
+	</main>
+}`;
+
+const NONE = '@if (found === null) { <p>none</p> } @else { ';
+test.fails.each([
+	['a component prop', `${NONE}<Name name={label(found)} /> }`, '!(found === null)'],
+	['an attribute', `${NONE}<p title={label(found)}>x</p> }`, '!(found === null)'],
+	['a text', `${NONE}<p>{label(found)}</p> }`, '!(found === null)'],
+	['a nested component child', `${NONE}<Box><i>{label(found)}</i></Box> }`, '!(found === null)'],
+	[
+		'a @switch case',
+		`@switch (found === null ? 'none' : 'some') { @case 'none': { <p>none</p> } @default: { <p>{label(found)}</p> } }`,
+		"!((found === null ? 'none' : 'some') === ('none'))",
+	],
+	['the first @if arm', `@if (found !== null) { <p>{label(found)}</p> }`, '(found !== null)'],
+	[
+		'a @for collection',
+		`${NONE}<ul>@for (const tag of found.tags.map((tag) => tag.toUpperCase()); key tag) { <li>{tag}</li> }</ul> }`,
+		'!(found === null)',
+	],
+])('a call over an async value in %s is only computed while its arm test holds', async (_, arms, test) => {
+	const bindings = await lifted(asyncArm(arms));
+	const shown = bindings.filter((binding) => !binding.functionSource?.startsWith(`() => found`));
+	expect(shown.length).toBeGreaterThan(0);
+	for (const binding of shown) expect(binding.functionSource).toMatch(`() => (${test}) ? `);
+});
+
+test.fails('a call passed as a component prop in an @else arm carries the arm test', async () => {
+	const bindings = await lifted(`
+import { state } from '@markless/core';
+
+function Name({ name }: { readonly name: string }) @{
+	<b>{name}</b>
+}
+
+export default function Page() @{
+	let person = state<{ name: string } | null>(null);
+	<main>
+		@if (person === null) {
+			<p>none</p>
+		} @else {
+			<Name name={person.name.toUpperCase()} />
+		}
+	</main>
+}`);
+	expect(bindings.map((binding) => binding.functionSource)).toEqual([
+		'() => person === null',
+		'() => (!(person === null)) ? person.name.toUpperCase() : undefined',
+	]);
+});
