@@ -1,0 +1,18 @@
+{
+	"tsrx": {
+		"compiler": "@markless/compiler/editor"
+	},
+	"compilerOptions": {
+		"target": "ES2023",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"jsx": "preserve",
+		"strict": true,
+		"types": ["vite/client", "node"],
+		"plugins": [{ "name": "@markless/typescript-plugin" }, { "name": "@markless/router/typescript-plugin" }],
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true,
+		"noEmit": true
+	},
+	"include": ["markless-router-env.d.ts", "document.tsrx", "pages", "scripts", "vite.config.ts"]
+}
