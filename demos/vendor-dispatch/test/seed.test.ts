@@ -37,10 +37,26 @@ test('the seed fills sites, vendors with phones, quotes, assignments and ledger 
 		sites: 4,
 		vendors: 5,
 		vendorPhones: 5,
-		quotes: 9,
-		assignments: 3,
+		quotes: 11,
+		assignments: 4,
 		ledgerEntries: 3,
 	});
+});
+
+test('the seed has offers confirmed by SMS, one declined and one still waiting', async () => {
+	await seed(testClock());
+	const assignments = await sql<{ title: string; status: string }[]>`
+		select jobs.title, assignments.status
+		from assignments
+		join jobs on jobs.id = assignments.job_id
+		order by assignments.id
+	`;
+	expect(assignments).toEqual([
+		{ title: 'Leak under the sinks', status: 'confirmed' },
+		{ title: 'Radiator valve replaced', status: 'confirmed' },
+		{ title: 'Shower runs cold', status: 'declined' },
+		{ title: 'Boiler pressure keeps dropping', status: 'offered' },
+	]);
 });
 
 test('the seed leaves one follow-up due now and one in the future', async () => {

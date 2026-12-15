@@ -2,6 +2,14 @@ import type { Trade } from '../lib/trades.ts';
 import { type Clock, daysFrom } from './clock.ts';
 import { addVendorPhone, createVendor, type Vendor } from './vendors.ts';
 
+export const seedPhones = {
+	flowRight: '+447700900101',
+	pipeline: '+447700900102',
+	brightSparks: '+447700900103',
+	lapsed: '+447700900104',
+	faraway: '+447700900105',
+};
+
 export type SeededVendors = {
 	flowRight: Vendor;
 	pipeline: Vendor;
@@ -28,7 +36,7 @@ export async function seedVendors(clock: Clock): Promise<SeededVendors> {
 		lng: -0.05,
 		trades: ['plumbing'],
 		licensedUntil: nextYear,
-		phone: '+447700900101',
+		phone: seedPhones.flowRight,
 	});
 	const pipeline = await seedVendor({
 		name: 'Pipeline and Sons',
@@ -36,7 +44,7 @@ export async function seedVendors(clock: Clock): Promise<SeededVendors> {
 		lng: -0.1,
 		trades: ['plumbing', 'heating'],
 		licensedUntil: nextYear,
-		phone: '+447700900102',
+		phone: seedPhones.pipeline,
 	});
 	const brightSparks = await seedVendor({
 		name: 'Bright Sparks Electrical',
@@ -44,7 +52,7 @@ export async function seedVendors(clock: Clock): Promise<SeededVendors> {
 		lng: -0.08,
 		trades: ['electrical'],
 		licensedUntil: nextYear,
-		phone: '+447700900103',
+		phone: seedPhones.brightSparks,
 	});
 	const lapsed = await seedVendor({
 		name: 'Lapsed Electrics',
@@ -52,7 +60,7 @@ export async function seedVendors(clock: Clock): Promise<SeededVendors> {
 		lng: -0.09,
 		trades: ['electrical'],
 		licensedUntil: lastYear,
-		phone: '+447700900104',
+		phone: seedPhones.lapsed,
 	});
 	await seedVendor({
 		name: 'Faraway Roofing',
@@ -60,7 +68,7 @@ export async function seedVendors(clock: Clock): Promise<SeededVendors> {
 		lng: 0.12,
 		trades: ['roofing'],
 		licensedUntil: nextYear,
-		phone: '+447700900105',
+		phone: seedPhones.faraway,
 	});
 
 	return { flowRight, pipeline, brightSparks, lapsed };

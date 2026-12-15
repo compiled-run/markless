@@ -1,11 +1,13 @@
 import type { NewJob } from '../lib/jobs.ts';
+import type { SmsReply } from '../lib/sms.ts';
 import { runAgent } from './agent.ts';
 import { approveQuote } from './approvals.ts';
 import type { Clock } from './clock.ts';
 import { createJob, moveJob } from './jobs.ts';
 import { addQuote } from './quotes.ts';
-import type { SeededVendors } from './seed-vendors.ts';
+import { type SeededVendors, seedPhones } from './seed-vendors.ts';
 import { createSite } from './sites.ts';
+import { receiveSmsReply } from './sms-replies.ts';
 import type { Vendor } from './vendors.ts';
 
 export type SeededJobs = { inProgressJobId: number; completedJobId: number };
@@ -49,16 +51,9 @@ export async function seedJobs(vendors: SeededVendors, clock: Clock): Promise<Se
 		[flowRight, 31_000],
 		[pipeline, 27_500],
 	];
-	const boiler: NewJob = {
-		siteId: warehouse.id,
-		trade: 'plumbing',
-		title: 'Boiler pressure keeps dropping',
-	};
-	await assignedJob(boiler, plumbingQuotes, clock);
-
 	const leak: NewJob = { siteId: warehouse.id, trade: 'plumbing', title: 'Leak under the sinks' };
 	const inProgress = await assignedJob(leak, plumbingQuotes, clock);
-	await moveJob(inProgress, 'in_progress', actor, clock);
+	await pipelineReplies('seed-sms-1', 'YES', clock);
 
 	const valve: NewJob = {
 		siteId: warehouse.id,
@@ -66,8 +61,19 @@ export async function seedJobs(vendors: SeededVendors, clock: Clock): Promise<Se
 		title: 'Radiator valve replaced',
 	};
 	const completed = await assignedJob(valve, plumbingQuotes, clock);
-	await moveJob(completed, 'in_progress', actor, clock);
+	await pipelineReplies('seed-sms-2', 'YES', clock);
 	await moveJob(completed, 'completed', actor, clock);
+
+	const shower: NewJob = { siteId: office.id, trade: 'plumbing', title: 'Shower runs cold' };
+	await assignedJob(shower, plumbingQuotes, clock);
+	await pipelineReplies('seed-sms-3', 'NO', clock);
+
+	const boiler: NewJob = {
+		siteId: warehouse.id,
+		trade: 'plumbing',
+		title: 'Boiler pressure keeps dropping',
+	};
+	await assignedJob(boiler, plumbingQuotes, clock);
 
 	const socket: NewJob = {
 		siteId: office.id,
@@ -97,4 +103,12 @@ async function assignedJob(job: NewJob, quotes: Quotes, clock: Clock): Promise<n
 	}
 	await approveQuote(decision.quoteId, actor, clock);
 	return jobId;
+}
+
+async function pipelineReplies(messageId: string, text: string, clock: Clock): Promise<void> {
+	const reply: SmsReply = {
+		type: 'message.received',
+		data: { id: messageId, from: seedPhones.pipeline, text },
+	};
+	await receiveSmsReply(reply, clock);
 }
