@@ -441,7 +441,8 @@ const orders = computed(async () => {
 ```
 
 - **A change made in a `setInterval` callback** refreshes quietly: no busy mark, no message. The new answer still swaps in when it lands. That covers a `setInterval` written in a handler or in `attach`, and a function the callback calls.
-- **Every other change** marks the block busy and says "Updating…". That means a handler, a change made after an `await` in it, the [reload after a save](#load-it-again-after-a-save), a socket or `EventSource` message, a listener on `window` such as a keyboard shortcut, a one-off `setTimeout` such as a search that waits for typing to stop, and a change `attach` makes.
+- **A change made by a listener on an `EventSource` or `WebSocket`** refreshes quietly too, because the server sent it and nobody pressed anything. That covers `onmessage` and every `addEventListener` on one you create with `new` in a handler or in `attach`, including named events.
+- **Every other change** marks the block busy and says "Updating…". That means a handler, a change made after an `await` in it, the [reload after a save](#load-it-again-after-a-save), a listener on `window` such as a keyboard shortcut, a one-off `setTimeout` such as a search that waits for typing to stop, and a change `attach` makes.
 
 A save made while a poll runs is still marked busy and announced, the same as at any other time.
 
@@ -451,7 +452,7 @@ The first load is never marked or announced, whatever started it, because there 
 
 Three limits are known:
 
-- Markless finds `setInterval` when it builds your `.tsrx` files. A `setInterval` inside a plain `.ts` file or a library isn't found, so that poll is marked busy like any other change.
+- Markless finds `setInterval`, `new EventSource` and `new WebSocket` when it builds your `.tsrx` files. One inside a plain `.ts` file or a library isn't found, so its changes are marked busy like any other change.
 - A poll built from one `setTimeout` after another is marked busy, because each `setTimeout` runs only once.
 - Only the part of the callback that runs before its first `await` is quiet. A callback that changes state after an `await` is marked busy like any other change. The poll that stays quiet changes state directly, as `poll = poll + 1` does above, and lets the async value do the fetch. [Check for new data on a timer](#check-for-new-data-on-a-timer) is a full example.
 

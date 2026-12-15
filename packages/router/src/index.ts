@@ -237,6 +237,33 @@ export function __marklessAnswerInPlace(event: RuntimeHttpEvent, answer: unknown
 	return new Response(null, { status: 200, headers });
 }
 
+const UNCACHED_STREAM_HEADER = 'x-markless-uncached-stream';
+const uncachedStreams = new WeakMap<object, Response>();
+
+/** In a cached api/ route, sets an event stream aside for its request: the cache reads a whole body before it answers, and a stream never ends. */
+export async function __marklessSetAsideStream(event: object, answer: unknown): Promise<unknown> {
+	const settled = await answer;
+	if (!(settled instanceof Response)) return settled;
+	const type = settled.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase();
+	if (type !== 'text/event-stream') return settled;
+	uncachedStreams.set(event, settled);
+	return new Response(null, { headers: { 'cache-control': 'no-store', [UNCACHED_STREAM_HEADER]: '1' } });
+}
+
+/** The cached route's answer: its own stream set aside, or a fresh run when it shared another request's stream run. */
+export function __marklessTakeSetAsideStream(
+	event: object,
+	cached: unknown,
+	run: () => unknown,
+): unknown {
+	const stream = uncachedStreams.get(event);
+	if (stream) {
+		uncachedStreams.delete(event);
+		return stream;
+	}
+	return cached instanceof Response && cached.headers.has(UNCACHED_STREAM_HEADER) ? run() : cached;
+}
+
 export const Html = Object.assign(
 	function Html(props: HtmlAttributes & { readonly children?: JsxChild }): unknown {
 		return props.children;
