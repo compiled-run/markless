@@ -37,7 +37,7 @@ export default function OrderPage({ params, http }: { params: { id: string }; ht
 	</main>
 }`;
 
-test.fails('a page-body statement that reads an async value and writes the server-only prop is a response statement', async () => {
+test('a page-body statement that reads an async value and writes the server-only prop is a response statement', async () => {
 	const { compiled, errors } = await compile(statusFromLookup);
 
 	expect(errors).toEqual([]);
@@ -83,7 +83,7 @@ export default function OrderPage({ params, http }: { params: { id: string }; ht
 	expect(ssr).not.toContain('marklessSsrSettledValues');
 });
 
-test.fails.each([
+test.each([
 	[
 		'a page-body statement that reads an async value but never touches the server-only prop',
 		`import { computed } from '@markless/core';

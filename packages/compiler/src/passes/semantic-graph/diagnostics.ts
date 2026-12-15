@@ -933,6 +933,37 @@ export function asyncBoundaryRequiredDiagnostic(
 	};
 }
 
+export function asyncBodyStatementReadDiagnostic(
+	read: {
+		readonly source: string;
+		readonly sourceSpan: SourceSpan;
+		readonly serverOnlyPropName?: string;
+	},
+	binding: SemanticGraphBinding,
+): SemanticGraphDiagnostic {
+	const computedLabel = binding.async === true ? 'async computed' : 'async-capable computed';
+	const responseUse = read.serverOnlyPropName
+		? ` A statement that also sets "${read.serverOnlyPropName}" (such as its response status) is the one exception: the server runs it once "${binding.name}" has arrived, before the response starts.`
+		: '';
+	return {
+		code: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'Async computed reads need an async boundary',
+		message: `A component body statement reads ${computedLabel} "${binding.name}": \`${read.source}\`. The body runs once, before "${binding.name}" has a value, so read it inside @try instead.${responseUse}`,
+		why: 'An async value is pending while the component body runs. Only an async boundary waits for it and shows pending and error content.',
+		primarySpan: read.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{
+				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+	};
+}
+
 export function graphDestructureDefaultUnsupportedDiagnostic(input: {
 	readonly localName: string;
 	readonly target: string;
