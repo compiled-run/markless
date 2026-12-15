@@ -1518,9 +1518,9 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 				diagnostic.suppressed !== true &&
 				// A build fails at bundle time on a caller that can change these props, so what it ships is proven fixed.
 				!(diagnostic.decidedByProps &&
-					(input.dev !== true ||
-						diagnostic.decidedByProps.props.length === 0 ||
-						routerRendered(input, compiled, diagnostic.decidedByProps.componentName))),
+					(routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
+						(!diagnostic.decidedByProps.readsGlobals &&
+							(input.dev !== true || diagnostic.decidedByProps.props.length === 0)))),
 		),
 		blockingDiagnostics: moduleDiagnostics(compiled).filter(
 			(diagnostic) => diagnostic.severity === 'error',
@@ -1528,14 +1528,14 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 	};
 }
 
-// The router renders a page anew rather than changing its props, so its default export's props never change.
+// The router renders a page anew rather than changing its props; only a build knows no module renders it as a child.
 function routerRendered(
 	input: CompiledTransformInput,
 	compiled: Awaited<ReturnType<typeof compileTsrxModule>>,
 	componentName: string,
 ): boolean {
 	return (
-		input.routeModule === true &&
+		(input.dev === true ? input.routeModule : input.routeRoot) === true &&
 		compiled.semanticGraph.components?.some(
 			(component) => component.name === componentName && component.exportName === 'default',
 		) === true

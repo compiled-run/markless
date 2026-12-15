@@ -744,10 +744,12 @@ export function staticTemplateReadDiagnostic(
 				}
 			: {}),
 	});
-	const props = read.componentName
-		? propsOnlyReads(read.readNames ?? [], lookup, semanticGraph.moduleImports)
+	const decided = read.componentName
+		? propsOnlyReads(read, lookup, semanticGraph.moduleImports)
 		: null;
-	return props ? { ...diagnostic, decidedByProps: { componentName: read.componentName!, props } } : diagnostic;
+	return decided
+		? { ...diagnostic, decidedByProps: { componentName: read.componentName!, ...decided } }
+		: diagnostic;
 }
 
 // The read holds a prop call the semantic graph already refused, so its staleness is beside the point.
@@ -767,14 +769,19 @@ function callsPropInRender(
 	);
 }
 
-// Every name the expression reads is a prop or an import: anything else, a body local included, keeps the warning unsettled.
+// Every name the expression reads is a prop, an import or a global: anything else, a body local included, keeps the warning unsettled.
 function propsOnlyReads(
-	names: ReadonlyArray<string>,
+	read: StateLoweringInput['semanticGraph']['templateReads'][number],
 	lookup: GraphLookup,
 	imports: StateLoweringInput['semanticGraph']['moduleImports'],
-): ReadonlyArray<string> | null {
+): { readonly props: ReadonlyArray<string>; readonly readsGlobals?: true } | null {
 	const props = new Set<string>();
-	for (const name of names) {
+	let readsGlobals = false;
+	for (const name of read.readNames ?? []) {
+		if (read.globalReadNames?.includes(name)) {
+			readsGlobals = true;
+			continue;
+		}
 		const resolved = resolveGraphPath(name, lookup.bindings, lookup.aliases);
 		if (!resolved && imports.some((imported) => imported.localName === name && !imported.typeOnly))
 			continue;
@@ -786,7 +793,8 @@ function propsOnlyReads(
 		if (prop === undefined) return null;
 		props.add(prop);
 	}
-	return props.size > 0 ? [...props] : null;
+	if (props.size === 0) return null;
+	return { props: [...props], ...(readsGlobals ? { readsGlobals: true as const } : {}) };
 }
 
 function listed(items: ReadonlyArray<string>, joiner = 'and'): string {

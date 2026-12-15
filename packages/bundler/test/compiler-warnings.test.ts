@@ -289,7 +289,7 @@ const routePlugins = () => {
 	return plugins;
 };
 
-test.fails('a page calling a global on its own props gets no stale-read warning from the dev server or a build, and a component still does', async () => {
+test('a page calling a global on its own props gets no stale-read warning from the dev server or a build, and a component still does', async () => {
 	const root = await createFixture();
 	await mkdir(join(root, 'src/pages'), { recursive: true });
 	await writeFile(join(root, 'src/pages/next.tsrx'), PAGE_CALLING_GLOBALS('Next'));
