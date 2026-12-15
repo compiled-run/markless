@@ -230,6 +230,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	if (options.nitro === false) {
 		return [
 			pageServerOnlyPropsPlugin(),
+			serverOnlyFoldersPlugin(),
 			mdxTransformPlugin(),
 			requestFileTransformPlugin(),
 			routeTypegenPlugin(),
@@ -268,6 +269,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		devProxyPrecedencePlugin(),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
+		serverOnlyFoldersPlugin(),
 		mdxTransformPlugin(),
 		requestFileTransformPlugin(),
 		routeTypegenPlugin(),
@@ -330,6 +332,33 @@ function pageServerOnlyPropsPlugin(): Plugin {
 			markless?.api.declareElementOnlyAttributes?.([
 				{ name: PREFETCH_ATTRIBUTE, tagName: 'a', authored: 'prefetch={false}' },
 			]);
+		},
+	};
+}
+
+// Code in these folders runs only on the server; a browser build that reaches one stops.
+const SERVER_ONLY_FOLDERS = ['server/', 'api/', 'middleware/'];
+
+function isServerOnlyModule(root: string, id: string): boolean {
+	if (id.startsWith('\0')) return false;
+	const pathname = decodePath(parseURL(id).pathname);
+	if (!isAbsolute(pathname)) return false;
+	const file = withoutLeadingSlash(normalize(relative(root, pathname)));
+	return SERVER_ONLY_FOLDERS.some((folder) => file.startsWith(folder));
+}
+
+function serverOnlyFoldersPlugin(): Plugin {
+	return {
+		name: 'markless-router:server-only-folders',
+		configResolved(config) {
+			const guard = config.plugins.find(
+				(plugin) =>
+					typeof (plugin as { api?: { declareServerOnlyModules?: unknown } }).api
+						?.declareServerOnlyModules === 'function',
+			) as
+				| { api: { declareServerOnlyModules(isServerOnly: (id: string) => boolean): void } }
+				| undefined;
+			guard?.api.declareServerOnlyModules((id) => isServerOnlyModule(config.root, id));
 		},
 	};
 }

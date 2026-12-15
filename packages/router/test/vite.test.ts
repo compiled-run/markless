@@ -80,6 +80,7 @@ test('can disable Nitro for route-only fixtures and apps', () => {
 
 	expect(names).toEqual([
 		'markless-router:page-server-only-props',
+		'markless-router:server-only-folders',
 		'markless-router:mdx',
 		'markless-router:request-files',
 		'markless-router:typegen',
@@ -112,6 +113,29 @@ test.each([[{}], [{ nitro: false }]] as const)(
 		]);
 		expect(resolve?.('src/nav.tsrx')).toBeUndefined();
 		expect(resolve?.('components/pages/card.tsrx')).toBeUndefined();
+	},
+);
+
+test.each([[{}], [{ nitro: false }]] as const)(
+	'declares the top-level server/, api/ and middleware/ folders server-only (%o)',
+	(options) => {
+		const plugin = flattenPlugins([router(options)]).find(
+			(candidate) => candidate.name === 'markless-router:server-only-folders',
+		);
+		let isServerOnly: ((id: string) => boolean) | undefined;
+		const guard = {
+			name: 'markless:browser-node-guard',
+			api: { declareServerOnlyModules: (next: typeof isServerOnly) => (isServerOnly = next) },
+		};
+		(plugin!.configResolved as (config: unknown) => void)({ root: '/app', plugins: [guard] });
+
+		expect(isServerOnly?.('/app/server/db.ts')).toBe(true);
+		expect(isServerOnly?.('/app/api/jobs/[id].get.ts')).toBe(true);
+		expect(isServerOnly?.('/app/middleware/session.ts?v=1')).toBe(true);
+		expect(isServerOnly?.('/app/pages/server/index.tsrx')).toBe(false);
+		expect(isServerOnly?.('/app/lib/api/client.ts')).toBe(false);
+		expect(isServerOnly?.('/app/servers.ts')).toBe(false);
+		expect(isServerOnly?.('\0virtual:markless-router/routes')).toBe(false);
 	},
 );
 

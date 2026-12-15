@@ -15,6 +15,8 @@ import {
 	importChain,
 	isNodeBuiltinSpecifier,
 	nodeGlobalUses,
+	SERVER_IN_BROWSER_ERROR,
+	serverEnvReads,
 } from '../src/vite/browser-node-guard.ts';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -469,4 +471,75 @@ test('built-in specifiers come from Node, so a package that shares a prefix is n
 		true,
 	);
 	expect(['fsevents', 'os-utils', 'pathe', './fs'].some(isNodeBuiltinSpecifier)).toBe(false);
+});
+
+describe('server env reads', () => {
+	test.each([
+		['export const key = process.env.API_KEY;', ['API_KEY']],
+		['export const all = process.env;', ['process.env']],
+		["export const one = process.env['API_KEY'];", ['process.env']],
+		['export const key = () => process.env.API_KEY?.trim();', ['API_KEY']],
+	])('%s reads %j', (code, names) => {
+		expect(serverEnvReads(code).map((read) => read.name)).toEqual(names);
+	});
+
+	test.each([
+		'export const mode = process.env.NODE_ENV;',
+		"export const key = typeof process !== 'undefined' ? process.env.API_KEY : undefined;",
+		"process.env.API_KEY = 'set';",
+		'export function own(process) { return process.env.API_KEY; }',
+	])('%s is not a read', (code) => {
+		expect(serverEnvReads(code)).toEqual([]);
+	});
+});
+
+describe('a browser build that keeps server code or a server env read', () => {
+	async function guardedBuild(root: string, serverOnly?: (id: string) => boolean): Promise<string> {
+		const guard = browserNodeGuard();
+		if (serverOnly) guard.api.declareServerOnlyModules(serverOnly);
+		try {
+			await build({ root, configFile: false, logLevel: 'silent', build: { write: false }, plugins: [guard] });
+		} catch (error) {
+			return (error as Error).message;
+		}
+		return '';
+	}
+
+	test('an env read the page keeps fails with the chain and the variable', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': "import { key } from './key.ts';\nconsole.log(key());",
+			'key.ts': 'export const key = () => process.env.API_KEY;',
+		});
+		const message = await guardedBuild(root);
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(message).toContain('  → key.ts\n      reads process.env.API_KEY, which the browser gets as undefined');
+	});
+
+	test('an env read only under import.meta.env.SSR, or in a package, builds', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': [
+				"import { debug } from 'logger';",
+				'export const key = () => (import.meta.env.SSR ? process.env.API_KEY : undefined);',
+				'console.log(key(), debug);',
+			].join('\n'),
+			'node_modules/logger/package.json': '{ "name": "logger", "type": "module", "main": "index.js" }',
+			'node_modules/logger/index.js': 'export const debug = process.env.LOG_LEVEL;',
+		});
+		expect(await guardedBuild(root)).toBe('');
+	});
+
+	test('a module the host declares server-only fails at the first one on the path', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': "import { total } from './server/total.ts';\nconsole.log(total());",
+			'server/total.ts': "import { rows } from './rows.ts';\nexport const total = () => rows.length;",
+			'server/rows.ts': 'export const rows = [1, 2];',
+		});
+		const message = await guardedBuild(root, (id) => id.startsWith(join(root, 'server/')));
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(message).toContain('  → server/total.ts\n      is server-only');
+		expect(message).not.toContain('server/rows.ts');
+	});
 });
