@@ -543,7 +543,7 @@ describe('a browser build that keeps server code or a server env read', () => {
 		expect(message).not.toContain('server/rows.ts');
 	});
 
-	test.fails.each(['raw', 'url'])(
+	test.each(['raw', 'url'])(
 		'an env file imported with ?%s fails and its text ships nowhere',
 		async (query) => {
 			const root = await app({
@@ -558,7 +558,7 @@ describe('a browser build that keeps server code or a server env read', () => {
 		},
 	);
 
-	test.fails('a web worker bundle that reaches a server-only module fails', async () => {
+	test('a web worker bundle that reaches a server-only module fails', async () => {
 		const root = await app({
 			'index.html': html,
 			'main.ts':
@@ -603,7 +603,7 @@ describe('the dev server', () => {
 		return { server, origin: `http://127.0.0.1:${port}` };
 	}
 
-	test.fails('refuses server-only files and env files to every request, naming the chain a browser module took', async () => {
+	test('refuses server-only files and env files to every request, naming the chain a browser module took', async () => {
 		const root = await app({
 			'main.ts': "import { total } from './server/total.ts';\nconsole.log(total());",
 			'server/total.ts': "export const total = () => 'server-total-source-77c1'.length;",
@@ -630,7 +630,7 @@ describe('the dev server', () => {
 		}
 	});
 
-	test.fails('a server env read throws the boundary error when browser code performs it, and not before', async () => {
+	test('a server env read throws the boundary error when browser code performs it, and not before', async () => {
 		const root = await app({
 			'main.ts': "import { key, ssrKey } from './key.ts';\nconsole.log(ssrKey(), key());",
 			'key.ts': [

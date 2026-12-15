@@ -168,7 +168,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 		}
 	});
 
-	test.fails('the dev server serves pages and endpoints but no server-only source, however it is spelled', async () => {
+	test('the dev server serves pages and endpoints but no server-only source, however it is spelled', async () => {
 		const root = await app();
 		await symlink(join(root, 'server'), join(root, 'vendor-code'), 'dir');
 		const server = await startFixtureDev(root);
