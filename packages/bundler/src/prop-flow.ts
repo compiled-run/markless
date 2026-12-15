@@ -92,7 +92,7 @@ export function modulePropFlow(
 			...(component.exportName ? { exportName: component.exportName } : {}),
 		})),
 		decided: diagnostics.flatMap((diagnostic) =>
-			diagnostic.decidedByProps && diagnostic.suppressed !== true
+			diagnostic.decidedByProps && !diagnostic.decidedByProps.readsGlobals && diagnostic.suppressed !== true
 				? [
 						{
 							code: diagnostic.code,

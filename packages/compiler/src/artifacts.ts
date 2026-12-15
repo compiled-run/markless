@@ -1844,6 +1844,8 @@ export type SemanticTemplateRead = {
 	readonly readNames?: ReadonlyArray<string>;
 	// The reads into a prop's members that kept the composite from a computed, such as `label.length`.
 	readonly propMemberReads?: ReadonlyArray<string>;
+	// The names in `readNames` no binding in this file declares, such as `String`: never graph state or a prop.
+	readonly globalReadNames?: ReadonlyArray<string>;
 	// The expression as written, when `source` carries a body function spliced into its call.
 	readonly authoredSource?: string;
 	// The graph path a plain read names when written through `?.` or `!`: `data.name` for `data?.name`.

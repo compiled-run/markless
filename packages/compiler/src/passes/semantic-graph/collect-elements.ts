@@ -76,6 +76,7 @@ import {
 } from './composite-reads.ts';
 import {
 	collectExpressionReads,
+	expressionGlobalNames,
 	expressionReadNames,
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
@@ -364,7 +365,7 @@ function unroutedReadNames(
 	expression: AnyNode,
 	composite: { readonly graphNodeId: string } | null | undefined,
 	state: WalkState,
-): { readonly readNames?: ReadonlyArray<string>; readonly propMemberReads?: ReadonlyArray<string> } {
+): Pick<SemanticTemplateRead, 'readNames' | 'propMemberReads' | 'globalReadNames'> {
 	if (composite) return {};
 	const unwrapped =
 		expression.type === 'ChainExpression' ? (expression.expression as AnyNode) : expression;
@@ -372,7 +373,12 @@ function unroutedReadNames(
 	const names = expressionReadNames(expression, state);
 	if (names.length === 0) return {};
 	const members = refusedPropMemberReads(expression, state, TEMPLATE_READ_OPTIONS);
-	return { readNames: names, ...(members.length > 0 ? { propMemberReads: members } : {}) };
+	const globals = expressionGlobalNames(expression, state);
+	return {
+		readNames: names,
+		...(members.length > 0 ? { propMemberReads: members } : {}),
+		...(globals.length > 0 ? { globalReadNames: globals } : {}),
+	};
 }
 
 function templateReadSource(

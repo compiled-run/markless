@@ -1048,12 +1048,7 @@ function valueReferences(semantic: ModuleSemantics): ReadonlyArray<ValueReferenc
 	return references;
 }
 
-/**
- * The names an expression reads, in source order, as scope analysis resolves them:
- * a property name or object key is not a read, and a name declared inside the
- * expression or bound by an enclosing row is not the outer binding it shadows.
- */
-export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+function referencesWithin(node: AnyNode, state: WalkState): ReadonlyArray<ValueReference> {
 	if (typeof node.start !== 'number' || typeof node.end !== 'number') return [];
 	const { start, end } = node;
 	const references = valueReferences(state.semantic());
@@ -1064,13 +1059,31 @@ export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyAr
 		if (references[middle]!.start < start) low = middle + 1;
 		else high = middle;
 	}
+	let stop = low;
+	while (stop < references.length && references[stop]!.start < end) stop += 1;
+	return references.slice(low, stop);
+}
+
+/**
+ * The names an expression reads, in source order, as scope analysis resolves them:
+ * a property name or object key is not a read, and a name declared inside the
+ * expression or bound by an enclosing row is not the outer binding it shadows.
+ */
+export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
 	const names = new Set<string>();
-	for (let index = low; index < references.length && references[index]!.start < end; index += 1) {
-		const { name, declaredIn } = references[index]!;
-		if (declaredIn && declaredIn.start >= start && declaredIn.end <= end) continue;
+	for (const { name, declaredIn } of referencesWithin(node, state)) {
+		if (declaredIn && declaredIn.start >= node.start! && declaredIn.end <= node.end!) continue;
 		if (name === 'undefined' || repeatRowBindsName(name, state)) continue;
 		names.add(name);
 	}
+	return [...names];
+}
+
+/** The names an expression reads that nothing in this file declares, so they come from the global scope. */
+export function expressionGlobalNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+	const names = new Set<string>();
+	for (const { name, declaredIn } of referencesWithin(node, state))
+		if (!declaredIn && name !== 'undefined') names.add(name);
 	return [...names];
 }
 

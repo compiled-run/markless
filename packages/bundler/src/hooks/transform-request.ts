@@ -121,6 +121,7 @@ export function planTransformHookRequest(
 		deviceTargetFacts: internalOptions.deviceTargetFacts,
 		routeRoot:
 			internalOptions.unimportedRouteModule?.(moduleIdFor(source, ctx.getRoot())) === true,
+		routeModule: internalOptions.routeModules?.(moduleIdFor(source, ctx.getRoot())) === true,
 		dev: plan.dev,
 		buildId: internalOptions.buildId,
 		executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
