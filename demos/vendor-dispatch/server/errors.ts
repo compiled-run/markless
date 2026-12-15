@@ -8,6 +8,7 @@ export class ConflictError extends Error {}
 type Explained = { status: number; message: string };
 
 const unreachable = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'CONNECT_TIMEOUT'];
+const busyStates = ['55P03', '57014'];
 
 export async function respond(work: () => Promise<Response>): Promise<Response> {
 	try {
@@ -38,7 +39,14 @@ function explain(error: unknown): Explained {
 	if (isDatabaseUnavailable(error)) {
 		return { status: 503, message: 'The database is not answering. Try again in a moment.' };
 	}
+	if (isDatabaseBusy(error)) {
+		return { status: 503, message: 'The database is busy. Try again in a moment.' };
+	}
 	return { status: 500, message: 'Something went wrong on the server. Try again.' };
+}
+
+function isDatabaseBusy(error: unknown): boolean {
+	return error instanceof PostgresError && busyStates.includes(error.code);
 }
 
 function isDatabaseUnavailable(error: unknown): boolean {

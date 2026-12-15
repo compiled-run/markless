@@ -1,14 +1,17 @@
 import postgres from 'postgres';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, expect, test, vi } from 'vitest';
 import listSites from '../api/sites.get.ts';
 import { sql } from '../server/db.ts';
 import { plainly, respond } from '../server/errors.ts';
 import { listSites as readSites } from '../server/sites.ts';
+import { openOtherConnections } from './fixtures/connections.ts';
 import { apiContext } from './support/api.ts';
 
 const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+const lockHolder = openOtherConnections(1);
 
 afterEach(() => logged.mockClear());
+afterAll(() => lockHolder.end());
 
 async function withSitesTableGone(work: () => Promise<void>) {
 	await sql`alter table sites rename to sites_gone`;
@@ -45,6 +48,27 @@ test('a database that cannot be reached is a 503 with a plain message', async ()
 	} finally {
 		await unreachable.end();
 	}
+});
+
+test('a lock wait that runs out is a 503 saying the database is busy', async () => {
+	const [site] = await sql<{ id: number }[]>`
+		insert into sites (name, lat, lng) values ('Held', 0, 0) returning id
+	`;
+	await lockHolder.begin(async (holding) => {
+		await holding`select id from sites where id = ${site.id} for update`;
+		const response = await respond(async () => {
+			await sql.begin(async (transaction) => {
+				await transaction`set local lock_timeout = 1`;
+				await transaction`select id from sites where id = ${site.id} for update`;
+			});
+			return Response.json({});
+		});
+
+		expect(response.status).toBe(503);
+		expect(await response.json()).toEqual({
+			message: 'The database is busy. Try again in a moment.',
+		});
+	});
 });
 
 test('a page read that fails gets the same plain message, never the database text', async () => {
