@@ -2,7 +2,7 @@
 export const IN_PLACE_NAVIGATION = '__mGo';
 
 /**
- * The address a same-origin GET submit in this tab would load, with the fields whose value is empty left out; otherwise
+ * The address a same-origin GET submit in this tab would load (a submit event a script dispatched loads nothing, so it is left alone), with the fields whose value is empty left out; otherwise
  * undefined. With `later`, it waits until the event has passed every listener and, if none cancelled it, keeps the
  * submit from the browser and clicks a link to that address, which the router takes as it takes any link. The inline
  * boot embeds this function's source, so it reads only the event and the document, and names only itself; comments stay
@@ -39,6 +39,7 @@ export function inPlaceNavigation(event: SubmitEvent, later?: boolean): string |
 		chosen('target', 'formTarget') || document.querySelector('base[target]')?.getAttribute('target');
 	const address = new URL(chosen('action', 'formAction'));
 	if (
+		!event.isTrusted ||
 		event.defaultPrevented ||
 		chosen('method', 'formMethod') != 'get' ||
 		(target && target.toLowerCase() != '_self') ||

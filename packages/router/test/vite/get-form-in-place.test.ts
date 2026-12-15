@@ -154,6 +154,20 @@ describe('with JavaScript on, a GET form navigates in place', () => {
 		await close();
 	});
 
+	test('a submit event a script dispatches is left alone, as the browser leaves it', async () => {
+		const { page, documents, close } = await open(true);
+		const prevented = await page.evaluate(() => {
+			const event = new SubmitEvent('submit', { bubbles: true, cancelable: true });
+			document.querySelector('[data-filters]')!.dispatchEvent(event);
+			return event.defaultPrevented;
+		});
+		expect(prevented).toBe(false);
+		await page.waitForTimeout(300);
+		expect(await address(page)).toBe('/jobs');
+		expect(documents).toEqual(['/jobs']);
+		await close();
+	});
+
 	test('a button with formmethod="get" on a POST form navigates in place to the address it names', async () => {
 		const { page, documents, close } = await open(true);
 		await page.click('[data-find]');
