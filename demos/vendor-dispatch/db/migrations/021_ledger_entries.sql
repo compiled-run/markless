@@ -1,11 +1,11 @@
 -- Money for a job in integer cents; rows are never changed, a mistake is corrected by a new row.
 create table ledger_entries (
-  id           bigint generated always as identity primary key,
-  job_id       bigint not null,
-  kind         text   not null check (kind in ('invoice','payment','refund')),
+  id bigint generated always as identity primary key,
+  job_id bigint not null,
+  kind text not null check (kind in ('invoice', 'payment', 'refund')),
   amount_cents bigint not null check (amount_cents > 0),
-  memo         text,
-  created_at   timestamptz not null
+  memo text,
+  created_at timestamptz not null
 );
 
 create index ledger_entries_job on ledger_entries (job_id);

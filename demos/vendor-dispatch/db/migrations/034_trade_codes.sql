@@ -1,6 +1,6 @@
 -- The trade name each external trade code stands for; a missing code is fixed by adding a row, then remapping.
 create table trade_codes (
-  code  text primary key,
+  code text primary key,
   trade text not null
 );
 

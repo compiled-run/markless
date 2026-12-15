@@ -1,12 +1,12 @@
 -- Append-only history of a job: every transition, agent decision and note.
 create table job_events (
-  id         bigint generated always as identity primary key,
-  job_id     bigint not null references jobs(id),
-  kind       text   not null check (kind in ('transition', 'agent_decision', 'note')),
+  id bigint generated always as identity primary key,
+  job_id bigint not null references jobs(id),
+  kind text not null check (kind in ('transition', 'agent_decision', 'note')),
   from_state text,
-  to_state   text,
-  actor      text   not null,
-  evidence   jsonb  not null default '{}',
+  to_state text,
+  actor text not null,
+  evidence jsonb not null default '{}',
   created_at timestamptz not null
 );
 

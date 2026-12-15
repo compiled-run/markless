@@ -20,12 +20,15 @@ export async function migrate(
 			await transaction`set local client_min_messages = warning`;
 			await transaction`
 				create table if not exists schema_migrations (
-					version    text primary key,
+					version text primary key,
 					applied_at timestamptz not null
 				)
 			`;
-			const done =
-				await transaction`select 1 from schema_migrations where version = ${version}`;
+			const done = await transaction`
+				select 1
+				from schema_migrations
+				where version = ${version}
+			`;
 			if (done.length > 0) return;
 			await transaction.file(join(directory, file));
 			await transaction`
