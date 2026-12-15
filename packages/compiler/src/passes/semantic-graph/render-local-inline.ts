@@ -858,7 +858,7 @@ function callsFrameworkApi(node: AnyNode, state: WalkState): boolean {
 	);
 }
 
-function readsServerOnlyProp(
+export function readsServerOnlyProp(
 	dependency: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
 	state: WalkState,
 ): boolean {

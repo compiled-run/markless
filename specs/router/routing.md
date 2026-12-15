@@ -169,6 +169,15 @@ export default function Invoice({ params, http }: PageProps<{ id: string }>) @{
 
 Rules:
 
+- A page-body statement may read an async value only if it also reads
+  `http`; the compiler records it (`semanticGraph.responseStatements`) and
+  the server render runs it once those values settle, awaited as a `@try`
+  without `@pending` awaits, so its status and header writes always precede
+  the first byte. On that first load the value's `@pending` arm is not sent.
+  If a value it reads fails, the render fails and the router answers 500.
+  Any other component-body statement that reads an async value is refused
+  with `MARKLESS_ASYNC_BOUNDARY_REQUIRED`. A page with no such statement
+  emits no wait.
 - `http` exists only while the page renders on the server. Pages rendered in
   the browser (`mode: 'hash'` routing, client-rendered route changes) receive
   no `http`.

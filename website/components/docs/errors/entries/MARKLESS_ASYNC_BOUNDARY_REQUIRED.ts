@@ -8,7 +8,8 @@ export const entry: ErrorEntry = {
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'The markup reads an async computed() outside an @try block.',
+	description:
+		'The markup or a component body statement reads an async computed() outside an @try block.',
 	printed: [
 		'MARKLESS_ASYNC_BOUNDARY_REQUIRED: Cannot read <computedLabel> "<source>" outside @try/@pending/@catch. Wrap the read in an async boundary.',
 		'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSRX async boundary to render pending and error UI.',
@@ -20,7 +21,8 @@ export const entry: ErrorEntry = {
 	suggestion:
 		'Wrap this template read in @try with @pending and @catch branches, or read a sync computed that is already guarded by an async boundary.',
 	guide: {
-		summary: 'The markup reads an async computed() outside an @try block.',
+		summary:
+			'The markup or a component body statement reads an async computed() outside an @try block.',
 		what: [
 			{
 				id: 's0',
@@ -33,7 +35,16 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's2',
-				text: ' can still be loading, or it can fail. The page needs to know what to show in both cases.',
+				text: ' can still be loading, or it can fail. The page needs to know what to show in both cases. A statement in the component body runs once, before the value arrives. The one exception is a page body statement that also sets ',
+			},
+			{
+				id: 's3',
+				text: 'http.response',
+				code: true,
+			},
+			{
+				id: 's4',
+				text: ': the server runs it once the value has arrived, before the response starts.',
 			},
 		],
 		how: [

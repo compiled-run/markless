@@ -154,7 +154,7 @@ gracefully: a buffering proxy delivers one complete document whose inert
 templates commit on parse — early paint is lost, correctness never. With
 scripting disabled no template commits: a boundary still pending at the first
 flush keeps its @pending arm for good, and only boundaries in the shell show
-(those without @pending, item 2, and those settled by the deadline, item 3).
+(those whose value item 2 holds, and those settled by the deadline, item 3).
 This is a documented limit, not a defect (owner ruling 2026-12-15).
 
 Three-layer opt-in semantics (no configuration creep — structure and timing
@@ -163,7 +163,9 @@ decide):
 1. Entry: streaming default; `render: 'blocking'`-style option opts out.
 2. Boundary: an authored @pending arm IS the boundary's streaming declaration
    (it is the waiting UI). A @try without @pending (if the grammar permits one)
-   HOLDS the stream — the structural deferStream equivalent.
+   HOLDS the stream — the structural deferStream equivalent. A value a page-body
+   statement sets the response from also HOLDS the stream, whatever arms read
+   it (specs/router/routing.md, page `http`).
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.

@@ -165,7 +165,10 @@ const resumeOnDemandEntries = [
 // 2026-12-09: attach on a keyed row on the resume renderer (#1499): 38,105 -> 39,366 raw source, all of it hooks behind
 // __MARKLESS_ROW_BEHAVIORS__ in resume-keyed-repeats.ts, which a build with no attach in a @for row compiles out, so such a
 // build ships the same bytes as before (fixture-builds and perf-guards measure the shipped side).
-const sourceByteLimit = 39366;
+// 2026-12-15: a page the router swaps in keeps the row parts (a row's @if, a live @empty arm, leaving rows) that an earlier
+// page registered, where the first page's loader used to win: 39,366 -> 39,553 raw, mostly the leaving part's type and its
+// own call beside dropRow in resume-keyed-repeats.ts; the shipped module grew 53 B rendered (fixture-builds).
+const sourceByteLimit = 39553;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',

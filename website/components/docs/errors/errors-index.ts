@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 362,
+	total: 364,
 	guided: 69,
 	groups: [
 		{
@@ -1033,7 +1033,7 @@ export const errorIndex: ErrorIndex = {
 					chip: 'error',
 					kind: 'compile error',
 					guided: true,
-					words: 'an async value is read outside @try markless_async_boundary_required the markup reads an async computed() outside an @try block.',
+					words: 'an async value is read outside @try markless_async_boundary_required the markup or a component body statement reads an async computed() outside an @try block.',
 				},
 				{
 					code: 'MARKLESS_ASYNC_POST_AWAIT_READ',
@@ -2060,6 +2060,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a page reads an async value no compiled code set up markless_async_plane_missing a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_SSR_RESPONSE_VALUE_MISSING',
+					title: 'A page sets its response from a value the server cannot load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page sets its response from a value the server cannot load markless_ssr_response_value_missing a markless runtime error from @markless/web.',
+				},
+				{
 					code: 'MARKLESS_SYMBOL_UNKNOWN',
 					title: 'A piece of code is unknown',
 					chip: 'error',
@@ -2274,6 +2282,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a text update has no record markless_text_update_record_missing a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_SSR_RESPONSE_VALUE_REJECTED',
+					title: 'A value a page sets its response from failed to load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a value a page sets its response from failed to load markless_ssr_response_value_rejected a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_COMPOSED_GRAPH_NODE_UNCLASSIFIED',

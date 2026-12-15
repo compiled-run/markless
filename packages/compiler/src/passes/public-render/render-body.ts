@@ -92,8 +92,15 @@ export function renderBodyLines(
 	const rootStatements = childNodes(body).filter((statement) =>
 		isRootStatement(rootInfo.component, rootInfo.root, statement),
 	);
+	// The render runs these once their async values settle, after the async registry exists.
+	const responseStatementStarts = new Set(
+		(input.semanticGraph.responseStatements ?? []).flatMap((statement) =>
+			statement.componentName === rootInfo.componentName ? [statement.sourceSpan.start] : [],
+		),
+	);
 	for (const statement of childNodes(body)) {
 		if (isIgnorableTextNode(statement)) continue;
+		if (responseStatementStarts.has(statement.start as number)) continue;
 		if (rootStatements.includes(statement)) {
 			if (statement !== rootStatements.at(-1)) continue;
 			if (!derivedSharedComputed) {
