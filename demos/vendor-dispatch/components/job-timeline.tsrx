@@ -73,6 +73,8 @@ export default function JobTimeline({ jobId, events, olderEventsBefore }: JobTim
 						}
 					}
 				</li>
+			} @empty {
+				<li class="event">Nothing has happened to this job yet.</li>
 			}
 		</ol>
 		@if (nextOlder !== null) {
