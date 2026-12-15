@@ -1,5 +1,5 @@
 import { parse } from '@tsrx/yuku';
-import { walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
+import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 
 export type Program = SourceFile['program'];
@@ -295,6 +295,40 @@ export function isReExportOnlyModule(source: string, filename = 'module.js'): bo
 	if (reExportOnlyCache.size > RE_EXPORT_ONLY_CACHE_LIMIT)
 		reExportOnlyCache.delete(reExportOnlyCache.keys().next().value!);
 	return answer;
+}
+
+export type SourceSpan = { readonly start: number; readonly end: number };
+
+/** The `.` and `?.` tokens the parser stopped on because no property name followed: a member access still being typed. */
+export function unfinishedMemberAccesses(source: string, filename = 'module.tsrx'): SourceSpan[] {
+	const file = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
+	const tokens = file.tokens;
+	const found: SourceSpan[] = [];
+	for (const diagnostic of file.diagnostics) {
+		if (diagnostic.severity !== 'error') continue;
+		const index = lastTokenEndingBy(tokens, diagnostic.start);
+		if (index < 0) continue;
+		const kind = tokens.kind(index);
+		if (kind !== TokenKind.Dot && kind !== TokenKind.OptionalChaining) continue;
+		if (index + 1 < tokens.length && tokens.start(index + 1) !== diagnostic.start) continue;
+		const start = tokens.start(index);
+		if (!found.some((span) => span.start === start)) found.push({ start, end: tokens.end(index) });
+	}
+	return found;
+}
+
+function lastTokenEndingBy(tokens: SourceFile['tokens'], offset: number): number {
+	let low = 0;
+	let high = tokens.length - 1;
+	let found = -1;
+	while (low <= high) {
+		const middle = (low + high) >> 1;
+		if (tokens.end(middle) <= offset) {
+			found = middle;
+			low = middle + 1;
+		} else high = middle - 1;
+	}
+	return found;
 }
 
 // Redeclarations come from the parser's scope pass and leave a usable tree, so they are usage errors, not fatal ones.

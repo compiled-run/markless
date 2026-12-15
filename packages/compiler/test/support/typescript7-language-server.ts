@@ -92,7 +92,9 @@ export class TypeScript7LanguageServer {
 			processId: process.pid,
 			rootUri,
 			workspaceFolders: [{ uri: rootUri, name: 'project' }],
-			capabilities: { textDocument: { completion: { completionItem: { snippetSupport: true } } } },
+			capabilities: {
+				textDocument: { completion: { completionItem: { snippetSupport: true } } },
+			},
 			initializationOptions: { runExternalCode: true },
 		});
 		server.#notify('initialized', {});

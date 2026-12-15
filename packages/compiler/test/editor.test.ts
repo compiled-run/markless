@@ -258,7 +258,7 @@ test('a member dot with nothing after it keeps the file compiling and stays type
 	).toBe('.');
 });
 
-test.fails.each([
+test.each([
 	['a markup expression', '<p>{job.§}</p>'],
 	['an attribute value', '<input value={job.§} />'],
 	['a call argument', '<p>{String(job.§)}</p>'],

@@ -4,6 +4,7 @@ import {
 	type TsrxCodeMapping,
 	type TsrxTypeServiceOptions,
 } from './type-service.ts';
+import { unfinishedMemberAccesses } from './js-ast.ts';
 
 /**
  * Compile Markless TSRX into the TSX and mappings consumed by Volar language tools.
@@ -122,7 +123,7 @@ export function compileEditorSource(
 		inferImmediatelyTerminatedClosingTag,
 	] as const;
 	for (const transform of transformations) {
-		candidate = transform(candidate, source);
+		candidate = transform(candidate, source, fileName);
 		if (attemptedSources.has(candidate.source)) continue;
 		attemptedSources.add(candidate.source);
 		try {
@@ -131,8 +132,9 @@ export function compileEditorSource(
 			removeInferredClosingTagsFromGenerated(compiled, candidate.edits);
 			repairSelectedSourceMappings(compiled, candidate.edits);
 			for (const edit of candidate.edits) {
-				if (edit.deletedText === '.') restoreTypedDot(compiled, edit.offset, source);
-				else if (edit.deletedText === '@' && edit.replacement.trim() === '') {
+				if (isMemberAccessToken(edit.deletedText)) {
+					restoreTypedMemberAccess(compiled, edit.offset, edit.deletedText, source);
+				} else if (edit.deletedText === '@' && edit.replacement.trim() === '') {
 					mapRemovedConstructStart(compiled, edit.offset);
 				}
 			}
@@ -254,7 +256,7 @@ function addImportClauseInteriorMappings(
  * A `<` that cannot open a tag is literal text in TSRX markup, but TSX has no such
  * rule and reads it as a malformed tag, so the emitted document would not parse.
  * Rewrite each one to the `&lt;` entity and move the mappings that follow along by
- * the three characters it adds - the same generated-code edit `restoreTypedDot`
+ * the three characters it adds - the same generated-code edit `restoreTypedMemberAccess`
  * makes for a dot.
  */
 function escapeMarkupTextLessThan(
@@ -337,16 +339,35 @@ type RecoveryCandidate = {
 	readonly edits: readonly RecoveryEdit[];
 };
 
+const isMemberAccessToken = (text: string): boolean => text === '.' || text === '?.';
+
+// The parser reports one stop at a time, so each removal is reparsed until no member access stops it.
+const unfinishedMemberAccessLimit = 16;
+
 function removeDanglingMemberDots(
 	candidate: RecoveryCandidate,
 	originalSource: string,
+	fileName: string,
 ): RecoveryCandidate {
-	const edits = danglingMemberDotPositions(candidate.source).map((offset) => ({
-		offset: selectedOffsetToOriginal(offset, candidate.edits),
-		deletedText: '.',
-		replacement: '',
-	}));
-	return withRecoveryEdits(candidate, originalSource, edits);
+	let recovered = withRecoveryEdits(
+		candidate,
+		originalSource,
+		danglingMemberDotPositions(candidate.source).map((offset) => ({
+			offset: selectedOffsetToOriginal(offset, candidate.edits),
+			deletedText: '.',
+			replacement: '',
+		})),
+	);
+	for (let round = 0; round < unfinishedMemberAccessLimit; round++) {
+		const edits = unfinishedMemberAccesses(recovered.source, fileName).map((span) => ({
+			offset: selectedOffsetToOriginal(span.start, recovered.edits),
+			deletedText: recovered.source.slice(span.start, span.end),
+			replacement: '',
+		}));
+		if (edits.length === 0) break;
+		recovered = withRecoveryEdits(recovered, originalSource, edits);
+	}
+	return recovered;
 }
 
 function replaceIncompleteConstructs(
@@ -691,9 +712,10 @@ function mapRemovedConstructStart(compiled: MarklessTsrxTypeServiceResult, atOff
 	});
 }
 
-function restoreTypedDot(
+function restoreTypedMemberAccess(
 	compiled: MarklessTsrxTypeServiceResult,
 	dotPosition: number,
+	token: string,
 	source: string,
 ): void {
 	const dotMapping = compiled.mappings.find((mapping) => {
@@ -709,19 +731,21 @@ function restoreTypedDot(
 	if (!dotMapping) return;
 
 	const generatedPosition = dotMapping.generatedOffsets[0] + dotMapping.generatedLengths[0];
-	compiled.code = `${compiled.code.slice(0, generatedPosition)}.${compiled.code.slice(generatedPosition)}`;
+	compiled.code = `${compiled.code.slice(0, generatedPosition)}${token}${compiled.code.slice(generatedPosition)}`;
 	const dotMappingIndex = compiled.mappings.indexOf(dotMapping);
 	const insertedMapping: TsrxCodeMapping = {
 		sourceOffsets: [dotPosition],
 		generatedOffsets: [generatedPosition],
-		lengths: [1],
-		generatedLengths: [1],
+		lengths: [token.length],
+		generatedLengths: [token.length],
 		data: { ...dotMapping.data },
 	};
 	compiled.mappings.splice(dotMappingIndex + 1, 0, insertedMapping);
 
-	for (const mapping of compiled.mappings) {
+	for (const mapping of [...compiled.mappings, ...compiled.cssMappings]) {
 		if (mapping === dotMapping || mapping === insertedMapping) continue;
-		if (mapping.generatedOffsets[0] >= generatedPosition) mapping.generatedOffsets[0] += 1;
+		if (mapping.generatedOffsets[0] >= generatedPosition) {
+			mapping.generatedOffsets[0] += token.length;
+		}
 	}
 }

@@ -22,23 +22,26 @@ afterAll(async () => {
 
 const job = '{ id: number; title: string; tags: string[] }';
 
-test.fails.each([
+test.each([
 	['a markup expression', `<p>{job.§}</p>`],
 	['an attribute value', `<input value={job.§} />`],
 	['a call argument', `<p>{String(job.§)}</p>`],
 	['an @if condition', `@if (job.§) {\n\t\t\t<b>set</b>\n\t\t}`],
 	['an @for source', `@for (const tag of job.§) {\n\t\t\t<i>{tag}</i>\n\t\t}`],
 	['an optional chain', `<p>{job?.§}</p>`],
-])('TypeScript 7.1 completes members right after a dot typed at the end of %s', async (_, markup) => {
-	const file = join(project, 'member-dot.tsrx');
-	const { text, position } = cursorAt(`export function Row({ job }: { job?: ${job} }) @{
+])(
+	'TypeScript 7.1 completes members right after a dot typed at the end of %s',
+	async (_, markup) => {
+		const file = join(project, 'member-dot.tsrx');
+		const { text, position } = cursorAt(`export function Row({ job }: { job?: ${job} }) @{
 	<section>
 		${markup}
 	</section>
 }
 `);
-	server.show(file, text);
-	expect(await server.completionLabels(file, position, '.')).toEqual(
-		expect.arrayContaining(['id', 'title', 'tags']),
-	);
-});
+		server.show(file, text);
+		expect(await server.completionLabels(file, position, '.')).toEqual(
+			expect.arrayContaining(['id', 'title', 'tags']),
+		);
+	},
+);
