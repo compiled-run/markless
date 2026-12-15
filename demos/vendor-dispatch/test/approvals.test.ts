@@ -101,7 +101,7 @@ test('rejecting a quote marks it rejected and moves the job back to quoting', as
 	});
 });
 
-test('the agent records the quote it proposed, and leaving awaiting approval clears it', async () => {
+test('the agent records its proposed quote, and leaving awaiting approval clears it', async () => {
 	const { clock, job, cheap } = await jobAwaitingApproval();
 	expect((await getJob(job.id)).proposedQuoteId).toBe(cheap.id);
 
@@ -109,7 +109,7 @@ test('the agent records the quote it proposed, and leaving awaiting approval cle
 	expect((await getJob(job.id)).proposedQuoteId).toBeNull();
 });
 
-test('rejecting a quote the agent did not propose marks only that quote and keeps the proposal', async () => {
+test('rejecting a quote the agent did not propose marks only that quote', async () => {
 	const { clock, job, cheap, dear } = await jobAwaitingApproval();
 	const eventsBefore = await listEvents(job.id);
 

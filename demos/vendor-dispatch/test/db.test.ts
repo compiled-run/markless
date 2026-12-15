@@ -27,7 +27,8 @@ test('a connection waits at most 5 s for a lock and 15 s for a statement', async
 });
 
 test('a process that used the pool can exit once its connections go idle', async () => {
-	const script = `const { sql } = await import(${JSON.stringify(dbModule)}); await sql\`select 1\`;`;
+	const imported = `const { sql } = await import(${JSON.stringify(dbModule)});`;
+	const script = `${imported} await sql\`select 1\`;`;
 	const child = spawn(process.execPath, ['--input-type=module', '--eval', script], {
 		env: { ...process.env },
 		stdio: 'inherit',

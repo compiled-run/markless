@@ -31,7 +31,7 @@ async function awaitingApproval() {
 	return { jobId, quoteId: quote.id };
 }
 
-test('an approval committed while the detail is being read never shows up in half of it', async () => {
+test('an approval committed mid-read never shows up in half of the detail', async () => {
 	for (let round = 0; round < 50; round += 1) {
 		const { jobId, quoteId } = await awaitingApproval();
 

@@ -67,6 +67,8 @@ export function Text(largest: number, emptyMessage: string) {
 	);
 }
 
+export const LinesOfText = v.regex(linesOfText, 'Remove the control characters');
+
 export function LongText(largest: number, emptyMessage: string) {
 	return v.pipe(
 		v.string(emptyMessage),
@@ -77,9 +79,7 @@ export function LongText(largest: number, emptyMessage: string) {
 	);
 }
 
-export const LinesOfText = v.regex(linesOfText, 'Remove the control characters');
-
-export const notStorable = `Keep the payload under ${largestPayload} characters, with no NUL characters`;
+export const notStorable = `Keep the payload under ${largestPayload} characters, without NUL`;
 
 export const JsonPayload = v.pipe(
 	v.record(v.string(), v.unknown()),

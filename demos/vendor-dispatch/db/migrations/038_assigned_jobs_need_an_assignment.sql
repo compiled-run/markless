@@ -1,5 +1,6 @@
--- A job that is assigned, in progress or completed has a live assignment, checked when the transaction commits.
-create function check_job_has_live_assignment(checked_job_id bigint) returns void language plpgsql as $$
+-- An assigned, in progress or completed job has a live assignment, checked at commit.
+create function check_job_has_live_assignment(checked_job_id bigint)
+returns void language plpgsql as $$
 begin
   if exists (
     select 1

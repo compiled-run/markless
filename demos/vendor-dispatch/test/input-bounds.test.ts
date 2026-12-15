@@ -39,7 +39,7 @@ test('a title over 200 characters is refused with a field message', async () => 
 	expect((await postJob({ title: 'x'.repeat(200) })).status).toBe(201);
 });
 
-test('NUL and other control characters are refused in text, but a description keeps its line breaks', async () => {
+test('control characters are refused, but a description keeps its line breaks', async () => {
 	expect((await postJob({ title: 'Leak\u0000' })).body.fields).toEqual({
 		title: ['Remove the control characters'],
 	});
@@ -58,7 +58,7 @@ test('a trade must be one of the known trades', async () => {
 	});
 });
 
-test('ids and amounts beyond the largest exact integer are refused before the database sees them', async () => {
+test('ids past the largest exact integer are refused before the database sees them', async () => {
 	const tooLarge = `Enter a whole number no larger than ${Number.MAX_SAFE_INTEGER}`;
 	expect((await send(jobDetail, `/api/jobs/${tooLargeId}`, undefined, tooLargeId)).body).toEqual({
 		message: 'Some fields need correcting',
@@ -98,7 +98,7 @@ test('unknown and repeated query keys are refused by name', async () => {
 	expect((await send(listJobs, '/api/jobs?trade=%00')).status).toBe(400);
 });
 
-test('a body that is not a JSON object is refused as a whole, and a missing field by its own message', async () => {
+test('a body that is not an object is refused whole; a missing field by name', async () => {
 	const whole = { message: 'Send the body as a JSON object', fields: {} };
 	expect((await send(createJob, '/api/jobs', 'not json')).body).toEqual(whole);
 	expect((await send(createJob, '/api/jobs', '[1, 2]')).body).toEqual(whole);

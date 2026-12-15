@@ -22,7 +22,7 @@ async function withSitesTableGone(work: () => Promise<void>) {
 	}
 }
 
-test('an unexpected database error is a 500 with a plain message, and the real error is logged', async () => {
+test('an unexpected database error is a plain 500, and the real error is logged', async () => {
 	await withSitesTableGone(async () => {
 		const response = await listSites(apiContext(new Request('http://localhost/api/sites'), {}));
 

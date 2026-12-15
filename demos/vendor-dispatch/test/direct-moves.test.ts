@@ -53,11 +53,10 @@ test('a person may open quoting, cancel, and complete work in progress', async (
 
 test('the route refuses each move that belongs to a flow and names the action to use', async () => {
 	const quoting = await quotingJob();
+	const toAwaiting = `Job ${quoting} cannot be moved to awaiting approval directly.`;
 	expect(await move(quoting, 'awaiting_approval')).toEqual({
 		status: 409,
-		body: {
-			message: `Job ${quoting} cannot be moved to awaiting approval directly. Run the agent, which proposes a quote.`,
-		},
+		body: { message: `${toAwaiting} Run the agent, which proposes a quote.` },
 	});
 
 	const awaiting = await awaitingApprovalJob();
@@ -65,7 +64,8 @@ test('the route refuses each move that belongs to a flow and names the action to
 		`Job ${awaiting} cannot be moved to assigned directly. Approve a quote to assign the job.`,
 	);
 	expect((await move(awaiting, 'quoting')).body.message).toBe(
-		`Job ${awaiting} cannot be moved to quoting directly. Reject the proposed quote to reopen quoting.`,
+		`Job ${awaiting} cannot be moved to quoting directly. ` +
+			'Reject the proposed quote to reopen quoting.',
 	);
 
 	const { jobId: assigned } = await assignedJob(clock, '+447700900002');
@@ -76,7 +76,7 @@ test('the route refuses each move that belongs to a flow and names the action to
 	expect((await getJob(assigned)).state).toBe('assigned');
 });
 
-test('the database refuses an assigned, in progress or completed job with no live assignment', async () => {
+test('the database refuses an assigned job without a live assignment', async () => {
 	const jobId = await quotingJob();
 	for (const state of ['assigned', 'in_progress', 'completed']) {
 		await expect(

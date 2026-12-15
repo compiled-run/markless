@@ -18,7 +18,7 @@ test('sites are listed in the order they were created', async () => {
 	expect(sites.map((site) => site.id)).toEqual([first.id, second.id]);
 });
 
-test('sites are listed a page at a time, the next page starting after the last id shown', async () => {
+test('sites are listed a page at a time, each page after the last id shown', async () => {
 	const created = [];
 	for (const name of ['Dock', 'Mill', 'Yard']) {
 		created.push(await createSite({ name, lat: 52, lng: 1 }));

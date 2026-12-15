@@ -29,7 +29,7 @@ async function decisionCount(jobId: number) {
 	return events.filter((event) => event.kind === 'agent_decision').length;
 }
 
-test('a run that finds no winner and repeats the latest decision records nothing and says so', async () => {
+test('a run that repeats the latest decision records nothing and says so', async () => {
 	const jobId = await quotingJobNobodyQualifiesFor();
 
 	expect((await runAgent(jobId, clock)).recorded).toBe(true);

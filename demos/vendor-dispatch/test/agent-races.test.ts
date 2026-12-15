@@ -62,7 +62,7 @@ test('a quote that is being added when the agent runs is part of the decision', 
 	}
 });
 
-test('a quote that arrives after the agent decided is refused, because the job is no longer quoting', async () => {
+test('a quote arriving after the decision is refused: the job is no longer quoting', async () => {
 	for (let round = 0; round < 50; round += 1) {
 		const { jobId, dear, cheapVendorId } = await quotingJobWithDearQuote();
 		const cheap = { vendorId: cheapVendorId, amountCents: 5_000 };
