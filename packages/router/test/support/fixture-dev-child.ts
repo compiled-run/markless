@@ -9,7 +9,7 @@ const port = Number(process.argv[3]);
 const server = await createServer({
 	root,
 	configFile: false,
-	logLevel: 'warn',
+	logLevel: process.env.MARKLESS_FIXTURE_DEV_LOG_LEVEL === 'info' ? 'info' : 'warn',
 	plugins: [markless(), router()],
 	// The fixture is copied outside the workspace; Nitro's dev entry and the packages stay inside it.
 	server: {

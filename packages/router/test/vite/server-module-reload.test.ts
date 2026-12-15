@@ -45,7 +45,11 @@ afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
+// The dev server's info log says which edits Vite saw; a failure prints it.
+process.env.MARKLESS_FIXTURE_DEV_LOG_LEVEL = 'info';
+
 let slowestRequestMs = 0;
+const trail: string[] = [];
 const resource = async (origin: string) => {
 	const started = performance.now();
 	const answer = (await (await fetch(`${origin}/api/resource`)).json()) as ResourceAnswer;
@@ -56,7 +60,7 @@ const resource = async (origin: string) => {
 function withServerOutput(server: FixtureDevServer, error: unknown): Error {
 	const message = error instanceof Error ? error.message : String(error);
 	return new Error(
-		`${message}\nslowest /api/resource request: ${Math.round(slowestRequestMs)} ms\ndev server output:\n${server.output()}`,
+		`${message}\nslowest /api/resource request: ${Math.round(slowestRequestMs)} ms\ninstances: ${trail.join(' | ')}\ndev server output:\n${server.output()}`,
 		{ cause: error },
 	);
 }
@@ -82,9 +86,11 @@ describe('a server module value across dev edits', () => {
 			const { origin } = server;
 			const first = await resource(origin);
 			expect(first.ledger).toEqual({ opened: 1, closed: 0, live: [first.id] });
+			trail.push(`start ${JSON.stringify(first.ledger)}`);
 			let previous = first.id;
 			for (const edition of [1, 2, 3]) {
 				await appendFile(join(root, 'server/resource.ts'), `// edit ${edition}\n`);
+				trail.push(`edit ${edition} written`);
 				await expect
 					.poll(async () => (await resource(origin)).id, { timeout: 20_000 })
 					.not.toBe(previous);
@@ -98,6 +104,7 @@ describe('a server module value across dev edits', () => {
 					)
 					.toBe(true);
 				const answer = await resource(origin);
+				trail.push(`edit ${edition} ${JSON.stringify(answer.ledger)}`);
 				expectOneLiveInstance(answer);
 				previous = answer.id;
 			}
