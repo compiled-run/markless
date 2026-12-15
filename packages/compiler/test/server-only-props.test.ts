@@ -209,3 +209,65 @@ export default function Admin({ http }: { http: { locals: { forbidden?: boolean;
 `);
 	expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
 });
+
+async function propReads(body: string, params = '{ http }: { http: any }') {
+	const { compiled } = await serverOnlyDiagnostics(`
+import { computed } from '@markless/core';
+import { helper } from './helper.ts';
+
+export default function Invoice(${params}) @{
+${body}
+}
+`);
+	return compiled.semanticGraph.serverOnlyProps?.find((prop) => prop.propName === 'http');
+}
+
+test.fails.each([
+	['a member read in the body', `\tconst id = http.locals.id;\n\t<p>{id}</p>`, ['locals']],
+	[
+		'a header read',
+		`\tconst lang = http.request.headers.get('accept-language');\n\t<p>{lang}</p>`,
+		['request'],
+	],
+	[
+		'the url and a response write',
+		`\tif (http.url.search) http.response.status = 404;\n\t<p>{http.url.pathname}</p>`,
+		['response', 'url'],
+	],
+	['a destructured member', `\tconst { url } = http;\n\t<p>{url.pathname}</p>`, ['url']],
+	[
+		'a read in an @try arm',
+		`\tconst later = computed(async () => helper());\n\t@try {\n\t\t<div><p>{http.locals.id}</p><p>{later}</p></div>\n\t} @pending {\n\t\t<p>wait</p>\n\t}`,
+		['locals'],
+	],
+])('the server render records %s of a server-only prop', async (_shape, body, reads) => {
+	expect(await propReads(body)).toMatchObject({ componentName: 'Invoice', reads });
+	expect((await propReads(body))?.wholeRead).toBeUndefined();
+});
+
+test.fails('a read through the whole props object and a nested destructure are recorded by member', async () => {
+	expect(
+		await propReads(
+			`\tconst id = props.http.locals.id;\n\t<p>{id}</p>`,
+			'props: { http: any }',
+		),
+	).toMatchObject({
+		reads: ['locals'],
+	});
+	expect(
+		await propReads(`\t<p>{locals.id}</p>`, '{ http: { locals } }: { http: any }'),
+	).toMatchObject({ reads: ['locals'] });
+});
+
+test.fails.each([
+	['handed to a function', `\tconst user = helper(http);\n\t<p>{user}</p>`],
+	['spread into an object', `\tconst copy = { ...http };\n\t<p>{copy.url.pathname}</p>`],
+	['read by a computed key', `\tconst key = 'locals';\n\t<p>{http[key].id}</p>`],
+])('a server-only prop %s is recorded as a whole read', async (_shape, body) => {
+	expect(await propReads(body)).toMatchObject({ wholeRead: true });
+});
+
+test.fails('a component that never names the prop records no reads', async () => {
+	expect(await propReads(`\t<p>plain</p>`)).toMatchObject({ reads: [] });
+	expect((await propReads(`\t<p>plain</p>`))?.wholeRead).toBeUndefined();
+});

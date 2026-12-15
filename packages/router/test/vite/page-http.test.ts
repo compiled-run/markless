@@ -171,6 +171,75 @@ test('a branch decided by http serves its arm from the server and ships none of 
 	expect(refusedHtml).not.toContain('Signed in as');
 });
 
+// The built server adds accept-encoding itself when it compresses.
+const varies = (response: Response) => response.headers.get('vary')?.split(/,\s*/) ?? [];
+
+// A page, its in-app navigation fetch, and the same fetch made ahead of a press.
+async function visitorResponses(path: string): Promise<Response[]> {
+	const init = { headers: { cookie: 'session=visitor-a', 'accept-language': 'fr' } };
+	return Promise.all([
+		fetch(`${origin}${path}`, init),
+		fetch(fragmentRequestUrl(`${origin}${path}`), init),
+		fetch(fragmentRequestUrl(`${origin}${path}`), {
+			headers: { ...init.headers, purpose: 'prefetch' },
+		}),
+	]);
+}
+
+test.each([
+	['a cookie', '/visitor/cookie', 'Welcome back'],
+	['a request header', '/visitor/header', '<p>fr</p>'],
+	['middleware locals', '/visitor/locals', '<p>mw-1</p>'],
+	['storage()', '/visitor/storage', 'light'],
+])(
+	'a page that reads %s is private to the visitor, as are its navigation and prefetch',
+	async (_read, path, shown) => {
+		for (const response of await visitorResponses(path)) {
+			expect(response.status).toBe(200);
+			expect(await response.text()).toContain(shown);
+			expect(response.headers.get('cache-control')).toBe('private');
+			expect(varies(response)).toContain('cookie');
+		}
+	},
+);
+
+test('a page that reads nothing about the visitor keeps the headers it had', async () => {
+	for (const response of await visitorResponses('/visitor/nothing')) {
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain('/visitor/nothing');
+		expect(response.headers.get('cache-control')).toBeNull();
+		expect(varies(response)).not.toContain('cookie');
+		expect(response.headers.get('x-nothing')).toBe('read');
+	}
+});
+
+test("a page's own Cache-Control wins over the private default", async () => {
+	for (const response of await visitorResponses('/visitor/chosen')) {
+		expect(await response.text()).toContain('<p>mw-1</p>');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=60');
+	}
+});
+
+test('a read of middleware locals in an arm that settles after the headers went out still marks the page private', async () => {
+	const response = await fetch(`${origin}/visitor/late`);
+	expect(response.headers.get('cache-control')).toBe('private');
+	expect(varies(response)).toContain('cookie');
+	const reader = response.body!.getReader();
+	const decoder = new TextDecoder();
+	let html = '';
+	while (!html.includes('data-pending')) {
+		const chunk = await reader.read();
+		expect(chunk.done).toBe(false);
+		html += decoder.decode(chunk.value, { stream: true });
+	}
+	expect(await (await fetch(`${origin}/api/release-visitor-arm`)).json()).toEqual({
+		released: true,
+	});
+	for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+		html += decoder.decode(chunk.value, { stream: true });
+	expect(html).toContain('<p>mw-1</p><p>yes</p>');
+});
+
 test('a page whose browser code reads http does not build', async () => {
 	const root = await fixtureCopy();
 	await writeFile(
