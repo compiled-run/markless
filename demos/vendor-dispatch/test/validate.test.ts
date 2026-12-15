@@ -40,7 +40,7 @@ test('a body that is not JSON answers 400 with a message for the whole body', as
 	if (result.success) throw new Error('expected the body to be rejected');
 	const body = await badRequest(result.issues).json();
 	expect(body.fields).toEqual({});
-	expect(body.message).toMatch(/Object/);
+	expect(body.message).toBe('Send the body as a JSON object');
 });
 
 test('reply validates what it sends and sets the status', async () => {

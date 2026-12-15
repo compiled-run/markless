@@ -1,9 +1,9 @@
 import * as v from 'valibot';
-import { Cents, Timestamp } from './fields.ts';
+import { Cents, Text, Timestamp } from './fields.ts';
 
 export const CreateLedgerEntryRequest = v.object({
 	amountCents: Cents,
-	memo: v.optional(v.pipe(v.string(), v.trim())),
+	memo: v.optional(Text(500, 'Enter a memo or leave it out')),
 });
 
 export const LedgerKind = v.picklist(['invoice', 'payment', 'refund']);

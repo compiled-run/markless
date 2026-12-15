@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { Timestamp } from './fields.ts';
+import { isStorable, notStorable, Text, Timestamp } from './fields.ts';
 
 export const ExternalWorkOrder = v.object({
 	work_order_id: v.pipe(v.string(), v.nonEmpty()),
@@ -26,10 +26,11 @@ export const ExternalWorkOrder = v.object({
 });
 
 export const IngestWorkOrderRequest = v.object({
-	source: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter the source')),
-	payload: v.looseObject({
-		work_order_id: v.pipe(v.string(), v.nonEmpty('Enter the work order id')),
-	}),
+	source: Text(100, 'Enter the source'),
+	payload: v.pipe(
+		v.looseObject({ work_order_id: Text(200, 'Enter the work order id') }),
+		v.check((payload) => isStorable(payload), notStorable),
+	),
 });
 
 export const MappingError = v.object({ path: v.string(), message: v.string() });

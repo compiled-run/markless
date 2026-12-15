@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { Timestamp } from './fields.ts';
+import { JsonPayload, Query, Timestamp } from './fields.ts';
 
 export const followUpUnpaidInvoice = 'follow-up-unpaid-invoice';
 
@@ -18,10 +18,10 @@ export const FollowUpPayload = v.object({
 export const CreateTaskRequest = v.object({
 	type: TaskType,
 	runAt: Timestamp,
-	payload: v.record(v.string(), v.unknown()),
+	payload: JsonPayload,
 });
 
-export const ListTasksQuery = v.object({ status: TaskStatus });
+export const ListTasksQuery = Query({ status: TaskStatus });
 
 export const Task = v.object({
 	id: v.number(),

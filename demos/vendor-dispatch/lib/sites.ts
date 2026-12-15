@@ -1,8 +1,8 @@
 import * as v from 'valibot';
-import { IdText, PageSize } from './fields.ts';
+import { IdText, PageSize, Query, Text } from './fields.ts';
 
 export const CreateSiteRequest = v.object({
-	name: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a name')),
+	name: Text(200, 'Enter a name'),
 	lat: v.pipe(v.number('Enter a latitude'), v.minValue(-90), v.maxValue(90)),
 	lng: v.pipe(v.number('Enter a longitude'), v.minValue(-180), v.maxValue(180)),
 });
@@ -14,7 +14,7 @@ export const Site = v.object({
 	lng: v.number(),
 });
 
-export const ListSitesQuery = v.object({
+export const ListSitesQuery = Query({
 	after: v.optional(IdText),
 	limit: PageSize(100, 100),
 });
