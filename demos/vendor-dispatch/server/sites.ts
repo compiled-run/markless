@@ -1,7 +1,8 @@
 import type { ISql } from 'postgres';
-import type { NewSite, Site } from '../lib/sites.ts';
+import type { NewSite, Site, SiteCursor, SiteList } from '../lib/sites.ts';
 import { sql } from './db.ts';
 import { NotFoundError } from './errors.ts';
+import { pageOf } from './paging.ts';
 
 export async function createSite(site: NewSite, database: ISql = sql): Promise<Site> {
 	const [created] = await database<Site[]>`
@@ -18,10 +19,14 @@ export async function getSite(id: number): Promise<Site> {
 	return site;
 }
 
-export async function listSites(): Promise<Site[]> {
-	return await sql<Site[]>`
+export async function listSites(cursor: SiteCursor): Promise<SiteList> {
+	const sites = await sql<Site[]>`
 		select id, name, lat, lng
 		from sites
+		where id > ${cursor.after ?? 0}
 		order by id
+		limit ${cursor.limit + 1}
 	`;
+	const page = pageOf(sites, cursor.limit);
+	return { sites: page.rows, nextAfter: page.next };
 }

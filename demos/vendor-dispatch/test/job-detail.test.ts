@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
+import { sql } from '../server/db.ts';
 import { NotFoundError } from '../server/errors.ts';
+import { appendEvent, listEventPage } from '../server/events.ts';
 import { getJobDetail } from '../server/job-detail.ts';
 import { createJob, moveJob } from '../server/jobs.ts';
 import { addQuote } from '../server/quotes.ts';
@@ -29,6 +31,34 @@ test('a job detail names the site, and each quote its vendor and distance', asyn
 	expect(detail.quotes).toHaveLength(1);
 	expect(detail.quotes[0]).toMatchObject({ vendorName: 'High roofs', amountCents: 45_000 });
 	expect(detail.quotes[0]?.distanceKm).toBeCloseTo(1.11, 2);
+});
+
+test('a job detail carries the newest 50 events, oldest first, and a cursor for the rest', async () => {
+	const site = await createSite({ name: 'Busy depot', lat: 51, lng: 0 });
+	const job = await createJob({ siteId: site.id, trade: 'roofing', title: 'Leaks' }, clock);
+	const note = {
+		jobId: job.id,
+		kind: 'note',
+		fromState: null,
+		toState: null,
+		actor: 'user:ada',
+		evidence: {},
+	} as const;
+	const noteIds = await sql.begin(async (transaction) => {
+		const ids = [];
+		for (let count = 0; count < 55; count += 1) {
+			ids.push((await appendEvent(transaction, note, clock)).id);
+		}
+		return ids;
+	});
+
+	const detail = await getJobDetail(job.id);
+	expect(detail.events.map((event) => event.id)).toEqual(noteIds.slice(5));
+	expect(detail.olderEventsBefore).toBe(noteIds[5]);
+
+	const older = await listEventPage(job.id, { before: noteIds[5], limit: 50 });
+	expect(older).toMatchObject({ nextBefore: null });
+	expect(older.events.map((event) => event.id)).toEqual(noteIds.slice(0, 5));
 });
 
 test('a job that does not exist is not found', async () => {

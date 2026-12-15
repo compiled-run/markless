@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { Actor, Id, IdText, Timestamp } from './fields.ts';
+import { Actor, Id, IdText, PageSize, Timestamp } from './fields.ts';
 import { Assignment, QuoteOffer } from './quotes.ts';
 import { Site } from './sites.ts';
 import { Trade, trades } from './trades.ts';
@@ -39,17 +39,13 @@ export const ListJobsQuery = v.object({
 	state: v.optional(v.picklist(jobStates, 'Choose a job state')),
 	trade: v.optional(Trade),
 	siteId: v.optional(IdText),
-	after: v.optional(IdText),
-	limit: v.optional(
-		v.pipe(
-			v.string(),
-			v.regex(/^\d+$/, 'Enter a whole number'),
-			v.transform(Number),
-			v.minValue(1),
-			v.maxValue(100),
-		),
-		'20',
-	),
+	before: v.optional(IdText),
+	limit: PageSize(20, 100),
+});
+
+export const ListEventsQuery = v.object({
+	before: v.optional(IdText),
+	limit: PageSize(50, 200),
 });
 
 export const Job = v.object({
@@ -71,7 +67,7 @@ export const JobSummary = v.object({
 
 export const JobList = v.object({
 	jobs: v.array(JobSummary),
-	nextAfter: v.nullable(v.number()),
+	nextBefore: v.nullable(v.number()),
 });
 
 export const JobEvent = v.object({
@@ -85,20 +81,28 @@ export const JobEvent = v.object({
 	createdAt: Timestamp,
 });
 
+export const EventPage = v.object({
+	events: v.array(JobEvent),
+	nextBefore: v.nullable(v.number()),
+});
+
 export const JobDetail = v.object({
 	job: Job,
 	site: Site,
 	quotes: v.array(QuoteOffer),
 	events: v.array(JobEvent),
+	olderEventsBefore: v.nullable(v.number()),
 	assignment: v.nullable(Assignment),
 });
 
 export type NewJob = v.InferOutput<typeof CreateJobRequest>;
 export type JobFilters = v.InferOutput<typeof ListJobsQuery>;
+export type EventCursor = v.InferOutput<typeof ListEventsQuery>;
 export type Job<State extends JobState = JobState> = Omit<v.InferOutput<typeof Job>, 'state'> & {
 	state: State;
 };
 export type JobSummary = v.InferOutput<typeof JobSummary>;
 export type JobList = v.InferOutput<typeof JobList>;
 export type JobEvent = v.InferOutput<typeof JobEvent>;
+export type EventPage = v.InferOutput<typeof EventPage>;
 export type JobDetail = v.InferOutput<typeof JobDetail>;

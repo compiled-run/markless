@@ -16,6 +16,19 @@ export const IdText = v.pipe(
 
 export const IdParams = v.object({ id: IdText });
 
+export function PageSize(usual: number, largest: number) {
+	return v.optional(
+		v.pipe(
+			v.string(),
+			v.regex(/^\d+$/, 'Enter a whole number'),
+			v.transform(Number),
+			v.minValue(1, 'Ask for at least 1'),
+			v.maxValue(largest, `Ask for at most ${largest}`),
+		),
+		String(usual),
+	);
+}
+
 export const Id = v.pipe(v.number('Enter an id'), v.integer('Enter a whole number'), v.minValue(1));
 
 export const Cents = v.pipe(
