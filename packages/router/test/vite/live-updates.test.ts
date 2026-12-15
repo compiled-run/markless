@@ -131,7 +131,7 @@ describe.each(['built Node server', 'dev server'] as const)('an event stream fro
 		expect(await statsUntil(origin(), channel, (now) => now.listening === 0)).toMatchObject({ opened: 1, cancels: 1 });
 	});
 
-	test.fails('a route that also exports cache answers at once and still runs cancel when the client goes away', async () => {
+	test('a route that also exports cache answers at once and still runs cancel when the client goes away', async () => {
 		const stream = await openStream(`${origin()}/api/cached-events`);
 		expect(stream.firstChunk).toBe(': open\n\n');
 		stream.close();

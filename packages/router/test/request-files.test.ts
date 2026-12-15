@@ -123,7 +123,7 @@ test('wraps API and middleware files for Nitro with Markless HTTP context', () =
 		'import { defineCachedHandler as __markless_define_cached_handler__ } from "nitro/cache";',
 	);
 	expect(cached).toContain(
-		'__markless_refuse_cross_site_write__(event) ?? __markless_answer_in_place__(event, await __markless_cached_handler__(event))',
+		'__markless_refuse_cross_site_write__(event) ?? __markless_answer_in_place__(event, await __markless_take_set_aside_stream__(event, await __markless_cached_handler__(event), () => __markless_request_handler__(__markless_create_http_context__(event))))',
 	);
 	const middleware = transformRequestFileSource(
 		'middleware/01.auth.ts',
