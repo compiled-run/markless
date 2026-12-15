@@ -66,7 +66,13 @@ export default function Jobs({ url }: PageProps) @{
 		@try {
 			<ul class="list">
 				@for (const job of list.jobs; key job.id) {
-					<JobListItem job={job} />
+					<JobListItem
+						id={job.id}
+						title={job.title}
+						siteName={job.siteName}
+						trade={job.trade}
+						state={job.state}
+					/>
 				} @empty {
 					<li class="empty">{emptyMessage(list.filtered)}</li>
 				}

@@ -1,8 +1,16 @@
 import { Link } from '@markless/router';
-import type { JobSummary } from '../lib/jobs.ts';
+import type { JobState } from '../lib/jobs.ts';
 import JobStateBadge from './job-state-badge.tsrx';
 
-export default function JobListItem({ job }: { readonly job: JobSummary }) @{
+type JobListItemProps = {
+	readonly id: number;
+	readonly title: string;
+	readonly siteName: string;
+	readonly trade: string;
+	readonly state: JobState;
+};
+
+export default function JobListItem({ id, title, siteName, trade, state }: JobListItemProps) @{
 	<li class="job">
 		<style>
 			.job {
@@ -14,11 +22,11 @@ export default function JobListItem({ job }: { readonly job: JobSummary }) @{
 				border-bottom: 1px solid #e4e4e4;
 			}
 		</style>
-		<Link href="/jobs/[id]" params={{ id: String(job.id) }}>
-			{job.title}
+		<Link href="/jobs/[id]" params={{ id: String(id) }}>
+			{title}
 		</Link>
-		<span>{job.siteName}</span>
-		<span>{job.trade}</span>
-		<JobStateBadge state={job.state} />
+		<span>{siteName}</span>
+		<span>{trade}</span>
+		<JobStateBadge state={state} />
 	</li>
 }

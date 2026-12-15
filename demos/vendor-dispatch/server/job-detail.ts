@@ -1,4 +1,5 @@
 import type { JobDetail } from '../lib/jobs.ts';
+import { NotFoundError } from './errors.ts';
 import { listEvents } from './events.ts';
 import { getJob } from './jobs.ts';
 import { getAssignment, listQuoteOffers } from './quotes.ts';
@@ -13,4 +14,13 @@ export async function getJobDetail(id: number): Promise<JobDetail> {
 		getAssignment(id),
 	]);
 	return { job, site, quotes, events, assignment };
+}
+
+export async function findJobDetail(id: number): Promise<JobDetail | null> {
+	try {
+		return await getJobDetail(id);
+	} catch (error) {
+		if (error instanceof NotFoundError) return null;
+		throw error;
+	}
 }
