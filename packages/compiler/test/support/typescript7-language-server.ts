@@ -1,0 +1,188 @@
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+type Message = {
+	readonly id?: number;
+	readonly method?: string;
+	readonly params?: any;
+	readonly result?: any;
+	readonly error?: { readonly message: string };
+};
+
+export type LspPosition = { readonly line: number; readonly character: number };
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+
+/**
+ * A throwaway project whose tsconfig hands `.tsrx` to `@tsrx/content-mapper`, which compiles it
+ * through `@markless/compiler/editor`: the TypeScript 7.1 editor path a Markless app runs on.
+ */
+export function createEditorProject(packages: Readonly<Record<string, string>> = {}): string {
+	const project = mkdtempSync(join(tmpdir(), 'markless-ts7-editor-'));
+	const links: Record<string, string> = {
+		'@tsrx/content-mapper': join(repoRoot, 'node_modules/@tsrx/content-mapper'),
+		'@markless/compiler': join(repoRoot, 'packages/compiler'),
+		...packages,
+	};
+	for (const [name, target] of Object.entries(links)) {
+		const path = join(project, 'node_modules', name);
+		mkdirSync(dirname(path), { recursive: true });
+		symlinkSync(target, path, 'dir');
+	}
+	writeFileSync(
+		join(project, 'tsconfig.json'),
+		JSON.stringify({
+			contentMappers: [{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] }],
+			tsrx: { compiler: '@markless/compiler/editor' },
+			compilerOptions: {
+				jsx: 'preserve',
+				lib: ['ES2022', 'DOM'],
+				module: 'ESNext',
+				moduleResolution: 'Bundler',
+				noEmit: true,
+				skipLibCheck: true,
+				strict: true,
+				target: 'ES2022',
+				types: [],
+			},
+		}),
+	);
+	return project;
+}
+
+export function removeEditorProject(project: string): void {
+	rmSync(project, { recursive: true, force: true });
+}
+
+/** The text without its `§` cursor marker, and the LSP position the marker stood at. */
+export function cursorAt(marked: string): { text: string; position: LspPosition } {
+	const before = marked.slice(0, marked.indexOf('§')).split('\n');
+	return {
+		text: marked.replace('§', ''),
+		position: { line: before.length - 1, character: before.at(-1)!.length },
+	};
+}
+
+/** TypeScript 7.1's language server over stdio, allowed to run the project's content mapper. */
+export class TypeScript7LanguageServer {
+	readonly #process: ChildProcessWithoutNullStreams;
+	readonly #pending = new Map<number, (message: Message) => void>();
+	readonly #versions = new Map<string, number>();
+	readonly #stderr: string[] = [];
+	#buffer = Buffer.alloc(0);
+	#nextId = 0;
+
+	private constructor(project: string) {
+		const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+		this.#process = spawn(process.execPath, [tsc, '--lsp', '--stdio'], {
+			cwd: project,
+			stdio: 'pipe',
+		});
+		this.#process.stdout.on('data', (chunk: Buffer) => this.#receive(chunk));
+		this.#process.stderr.on('data', (chunk: Buffer) => this.#stderr.push(String(chunk)));
+	}
+
+	static async start(project: string): Promise<TypeScript7LanguageServer> {
+		const server = new TypeScript7LanguageServer(project);
+		const rootUri = pathToFileURL(project).href;
+		await server.#request('initialize', {
+			processId: process.pid,
+			rootUri,
+			workspaceFolders: [{ uri: rootUri, name: 'project' }],
+			capabilities: {
+				textDocument: { completion: { completionItem: { snippetSupport: true } } },
+			},
+			initializationOptions: { runExternalCode: true },
+		});
+		server.#notify('initialized', {});
+		return server;
+	}
+
+	show(file: string, text: string): void {
+		writeFileSync(file, text);
+		const uri = pathToFileURL(file).href;
+		const version = (this.#versions.get(uri) ?? 0) + 1;
+		this.#versions.set(uri, version);
+		if (version === 1) {
+			this.#notify('textDocument/didOpen', {
+				textDocument: { uri, languageId: 'tsrx', version, text },
+			});
+		} else {
+			this.#notify('textDocument/didChange', {
+				textDocument: { uri, version },
+				contentChanges: [{ text }],
+			});
+		}
+	}
+
+	async completionLabels(
+		file: string,
+		position: LspPosition,
+		triggerCharacter?: string,
+	): Promise<string[]> {
+		const result = await this.#request('textDocument/completion', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: triggerCharacter ? { triggerKind: 2, triggerCharacter } : { triggerKind: 1 },
+		});
+		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
+		return items.map((item) => String(item.label));
+	}
+
+	async close(): Promise<void> {
+		const exited = new Promise((resolve) => this.#process.once('exit', resolve));
+		this.#process.kill();
+		await exited;
+	}
+
+	#request(method: string, params: unknown): Promise<any> {
+		const id = ++this.#nextId;
+		return new Promise((resolve, reject) => {
+			this.#pending.set(id, (message) =>
+				message.error
+					? reject(new Error(`${message.error.message}\n${this.#stderr.join('')}`))
+					: resolve(message.result),
+			);
+			this.#send({ jsonrpc: '2.0', id, method, params });
+		});
+	}
+
+	#notify(method: string, params: unknown): void {
+		this.#send({ jsonrpc: '2.0', method, params });
+	}
+
+	#send(message: object): void {
+		const body = JSON.stringify(message);
+		this.#process.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+	}
+
+	#receive(chunk: Buffer): void {
+		this.#buffer = Buffer.concat([this.#buffer, chunk]);
+		for (;;) {
+			const headerEnd = this.#buffer.indexOf('\r\n\r\n');
+			if (headerEnd < 0) return;
+			const header = this.#buffer.subarray(0, headerEnd).toString();
+			const length = Number(/Content-Length: (\d+)/i.exec(header)?.[1]);
+			const bodyStart = headerEnd + 4;
+			if (this.#buffer.length < bodyStart + length) return;
+			const message = JSON.parse(
+				this.#buffer.subarray(bodyStart, bodyStart + length).toString(),
+			) as Message;
+			this.#buffer = this.#buffer.subarray(bodyStart + length);
+			if (message.id !== undefined && message.method) {
+				// The server asks for settings and registrations; an empty answer keeps its defaults.
+				const result =
+					message.method === 'workspace/configuration'
+						? message.params.items.map(() => null)
+						: null;
+				this.#send({ jsonrpc: '2.0', id: message.id, result });
+			} else if (message.id !== undefined) {
+				this.#pending.get(message.id)?.(message);
+				this.#pending.delete(message.id);
+			}
+		}
+	}
+}
