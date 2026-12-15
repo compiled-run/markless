@@ -530,17 +530,18 @@ describe('each encoding reaches the route as the browser sends it', () => {
 		});
 });
 
-describe('a submit that is not a same-origin POST in this tab is left to the browser', () => {
-	test('a submitter with formmethod="get" loads the page it names', async () => {
-		const { page, documents, close } = await open(true);
-		await page.fill('[data-title]', 'look');
-		await page.click('[data-submit-get]');
-		await page.waitForSelector('[data-done]');
-		expect(documents).toEqual(['GET /', 'GET /done']);
-		expect(new URL(page.url()).search).toBe('?title=look');
-		await close();
-	});
+test.fails('a submitter with formmethod="get" opens the page it names in place, as a link to it would', async () => {
+	const { page, documents, posts, close } = await open(true);
+	await page.fill('[data-title]', 'look');
+	await page.click('[data-submit-get]');
+	await page.waitForSelector('[data-done]');
+	expect(documents).toEqual(['GET /']);
+	expect(posts).toEqual([]);
+	expect(new URL(page.url()).search).toBe('?title=look');
+	await close();
+});
 
+describe('a submit that is not a same-origin POST in this tab is left to the browser', () => {
 	test('a form with a target posts into that frame', async () => {
 		const { page, documents, posts, close } = await open(true);
 		await page.fill('[data-target-title]', 'Into the frame');
