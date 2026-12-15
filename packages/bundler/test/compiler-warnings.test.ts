@@ -242,7 +242,7 @@ const PAGE_SOURCE = (name: string) => `export default function ${name}({ params,
 const staleRead = (warnings: ReadonlyArray<string>) =>
 	warnings.filter((message) => message.includes('MARKLESS_TEMPLATE_EXPRESSION_STATIC'));
 
-test.fails('the dev server prints no stale-read warning for a page reading its own props, and still does for a component', async () => {
+test('the dev server prints no stale-read warning for a page reading its own props, and still does for a component', async () => {
 	const root = await createFixture();
 	await mkdir(join(root, 'src/pages'), { recursive: true });
 	await writeFile(join(root, 'src/pages/job.tsrx'), PAGE_SOURCE('Job'));

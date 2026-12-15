@@ -92,6 +92,8 @@ export interface TransformTsrxModuleInput {
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];
+	/** The router renders this module's default export as a page; a dev server cannot tell whether a module renders it too. */
+	routeModule?: boolean;
 	buildResults?: SemanticGraphInput['buildResults'];
 	renderDataImportSources?: Readonly<Record<string, string>>;
 	/** Pages are rendered on the server, so a browser-side render loads full render data only when it runs. */
