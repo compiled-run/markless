@@ -20,7 +20,7 @@ test('a job shows its site, trade, state and quotes with vendor, price and dista
 	await expect(brightSparks.first()).toContainText('Pending');
 });
 
-test('the timeline is newest first, and an agent decision says why each candidate lost', async () => {
+test('the timeline is newest first, and a decision says why each candidate lost', async () => {
 	await seedJobs();
 	await session.open(await jobPath(awaitingApproval));
 	const timeline = session.page.getByRole('list', { name: 'Timeline' });
@@ -38,11 +38,13 @@ test('the timeline is newest first, and an agent decision says why each candidat
 	await expect(events.nth(2)).toContainText('user:seed');
 });
 
+// Open framework bug: an @else arm's prop expressions run while the @if takes its first arm.
 test.fails('a job that does not exist shows a plain not-found page', async () => {
 	await session.open('/jobs/999999');
 	await expect(session.page.getByRole('heading', { name: 'Job not found' })).toBeVisible();
 });
 
+// Open framework bug: a page cannot set its HTTP status from a value it loads asynchronously.
 test.fails('a job that does not exist answers with status 404', async () => {
 	const response = await fetch(`${session.app.url}/jobs/999999`);
 	expect(response.status).toBe(404);

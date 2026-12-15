@@ -1,13 +1,30 @@
-import { computed } from '@markless/core';
+import { computed, state } from '@markless/core';
 import { decisionCandidates, decisionReason, eventTitle, movedText } from '../lib/event-text.ts';
 import { formatDistance, formatMoney, formatTime } from '../lib/format.ts';
 import type { JobEvent } from '../lib/jobs.ts';
+import { loadOlderEvents } from '../lib/load-events.ts';
 import type { CandidateEvidence } from '../lib/quotes.ts';
 
-export default function JobTimeline({ events }: { readonly events: readonly JobEvent[] }) @{
-	const newestFirst = computed(() => events.toReversed());
+type JobTimelineProps = {
+	readonly jobId: number;
+	readonly events: readonly JobEvent[];
+	readonly olderEventsBefore: number | null;
+};
 
-	<ol class="timeline" aria-label="Timeline">
+export default function JobTimeline({ jobId, events, olderEventsBefore }: JobTimelineProps) @{
+	let olderEvents = state<JobEvent[]>([]);
+	let nextOlder = state(olderEventsBefore);
+
+	const newestFirst = computed(() => [...events.toReversed(), ...olderEvents]);
+
+	async function showOlder() {
+		if (nextOlder === null) return;
+		const page = await loadOlderEvents(jobId, nextOlder);
+		olderEvents = [...olderEvents, ...page.events.toReversed()];
+		nextOlder = page.nextBefore;
+	}
+
+	<section class="history">
 		<style>
 			.timeline {
 				margin: 0;
@@ -30,6 +47,8 @@ export default function JobTimeline({ events }: { readonly events: readonly JobE
 				margin: 4px 0 0;
 			}
 		</style>
+		<h2>Timeline</h2>
+		<ol class="timeline" aria-label="Timeline, newest first">
 		@for (const event of newestFirst; key event.id) {
 			<li class="event">
 				<p class="heading">
@@ -56,7 +75,13 @@ export default function JobTimeline({ events }: { readonly events: readonly JobE
 				}
 			</li>
 		}
-	</ol>
+		</ol>
+		@if (nextOlder !== null) {
+			<button type="button" onClick={showOlder}>
+				Show older events
+			</button>
+		}
+	</section>
 }
 
 function candidateText(candidate: CandidateEvidence): string {

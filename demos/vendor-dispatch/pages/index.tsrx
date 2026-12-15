@@ -2,37 +2,49 @@ import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import JobFilters from '../components/job-filters.tsrx';
 import JobListItem from '../components/job-list-item.tsrx';
-import { chosenFilter, chosenFilters } from '../lib/job-filters.ts';
+import JobPager from '../components/job-pager.tsrx';
+import LoadProblem from '../components/load-problem.tsrx';
+import StaleNotice from '../components/stale-notice.tsrx';
+import { isCheckOut } from '../lib/checks-out.ts';
+import {
+	chosenFilter,
+	isFiltered,
+	listQuery,
+	newestAddress,
+	olderAddress,
+} from '../lib/job-filters.ts';
 import { loadFilterOptions } from '../lib/load-filter-options.ts';
 import { loadJobs } from '../lib/load-jobs.ts';
 
 export default function Jobs({ url }: PageProps) @{
 	let polls = state(0);
+	let now = state(Date.now());
 
 	const options = computed(async () => await loadFilterOptions());
 	const list = computed(async ({ signal }) => {
 		polls;
-		const filters = chosenFilters(url);
-		const page = await loadJobs(filters, signal);
-		return { jobs: page.jobs, filtered: filters !== '' };
+		const page = await loadJobs(listQuery(url), signal);
+		return {
+			...page,
+			filtered: isFiltered(url),
+			olderAddress: olderAddress(url, page.nextBefore),
+			newestAddress: newestAddress(url),
+		};
 	});
 
 	<main
-		class="jobs"
+		class="page"
 		attach={() => {
 			const timer = setInterval(() => {
-				if (!document.hidden) polls++;
+				now = Date.now();
+				if (document.hidden || isCheckOut('jobs')) return;
+				polls++;
 			}, 3000);
 			return () => clearInterval(timer);
 		}}
 		onIdle={() => {}}
 	>
 		<style>
-			.jobs {
-				max-width: 60rem;
-				margin: 0 auto;
-				padding: 24px;
-			}
 			.list {
 				margin: 0;
 				padding: 0;
@@ -48,9 +60,6 @@ export default function Jobs({ url }: PageProps) @{
 				border-radius: 4px;
 				background: #eee;
 			}
-			.problem {
-				color: #a01818;
-			}
 		</style>
 		<h1>Jobs</h1>
 		@try {
@@ -62,21 +71,27 @@ export default function Jobs({ url }: PageProps) @{
 			/>
 		} @pending {
 			<p>Loading filters</p>
+		} @catch (error, reset) {
+			<LoadProblem what="the filters" retry={reset} />
 		}
 		@try {
-			<ul class="list">
-				@for (const job of list.jobs; key job.id) {
-					<JobListItem
-						id={job.id}
-						title={job.title}
-						siteName={job.siteName}
-						trade={job.trade}
-						state={job.state}
-					/>
-				} @empty {
-					<li class="empty">{emptyMessage(list.filtered)}</li>
-				}
-			</ul>
+			<section aria-label="Job list">
+				<StaleNotice loadedAt={list.loadedAt} now={now} />
+				<ul class="list" aria-label="Jobs, newest first">
+					@for (const job of list.jobs; key job.id) {
+						<JobListItem
+							id={job.id}
+							title={job.title}
+							siteName={job.siteName}
+							trade={job.trade}
+							state={job.state}
+						/>
+					} @empty {
+						<li class="empty">{emptyMessage(list.filtered)}</li>
+					}
+				</ul>
+				<JobPager olderAddress={list.olderAddress} newestAddress={list.newestAddress} />
+			</section>
 		} @pending {
 			<ul class="list" aria-label="Loading jobs">
 				@for (const slot of [1, 2, 3, 4]; key slot) {
@@ -84,10 +99,7 @@ export default function Jobs({ url }: PageProps) @{
 				}
 			</ul>
 		} @catch (error, reset) {
-			<div class="problem" role="alert">
-				<p>Could not load the jobs: {error.message}</p>
-				<button type="button" onClick={reset}>Try again</button>
-			</div>
+			<LoadProblem what="the jobs" retry={reset} />
 		}
 	</main>
 }

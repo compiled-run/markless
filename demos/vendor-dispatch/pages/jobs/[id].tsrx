@@ -6,12 +6,15 @@ import JobTimeline from '../../components/job-timeline.tsrx';
 import LoadProblem from '../../components/load-problem.tsrx';
 import QuoteList from '../../components/quote-list.tsrx';
 import RunAgent from '../../components/run-agent.tsrx';
+import StaleNotice from '../../components/stale-notice.tsrx';
+import { isCheckOut } from '../../lib/checks-out.ts';
 import type { JobDetail } from '../../lib/jobs.ts';
 import { loadJobDetail } from '../../lib/load-job-detail.ts';
 import { loadLedger } from '../../lib/load-ledger.ts';
 
 export default function JobPage({ params }: PageProps<{ id: string }>) @{
 	let polls = state(0);
+	let now = state(Date.now());
 
 	const detail = computed(async ({ signal }) => {
 		polls;
@@ -26,7 +29,9 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 		class="page"
 		attach={() => {
 			const timer = setInterval(() => {
-				if (!document.hidden) polls++;
+				now = Date.now();
+				if (document.hidden || isCheckOut('job') || isCheckOut('ledger')) return;
+				polls++;
 			}, 3000);
 			return () => clearInterval(timer);
 		}}
@@ -41,6 +46,7 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 				</section>
 			} @else {
 				<article>
+					<StaleNotice loadedAt={detail.loadedAt} now={now} />
 					<JobHeading
 						title={detail.job.title}
 						description={detail.job.description}
@@ -53,8 +59,11 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 					/>
 					<RunAgent jobId={detail.job.id} jobState={detail.job.state} />
 					<QuoteList quotes={detail.quotes} jobState={detail.job.state} />
-					<h2>Timeline</h2>
-					<JobTimeline events={detail.events} />
+					<JobTimeline
+						jobId={detail.job.id}
+						events={detail.events}
+						olderEventsBefore={detail.olderEventsBefore}
+					/>
 					@try {
 						<JobLedger
 							jobId={detail.job.id}

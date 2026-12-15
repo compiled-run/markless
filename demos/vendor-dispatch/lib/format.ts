@@ -6,6 +6,12 @@ const moment = new Intl.DateTimeFormat('en-GB', {
 	timeZone: 'UTC',
 });
 
+const clockTime = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', timeZone: 'UTC' });
+
+export function formatClockTime(time: Date): string {
+	return `${clockTime.format(time)} UTC`;
+}
+
 export function formatMoney(cents: number): string {
 	return money.format(cents / 100);
 }
