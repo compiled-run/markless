@@ -5,11 +5,12 @@ import { EXIT_EVENT_NAME } from '../src/fns/update-moment-names.ts';
 import { wireKeyedRepeats } from '../src/resume-keyed-repeats.ts';
 import type { ResumeDomElement, ResumeViewRecord } from '../src/resume-types.ts';
 
-// The page's resume module writes these two loaders; a page with onBeforeRemove wraps the row parts with its leaving part.
-const host = globalThis as { __marklessRowMint?: unknown; __marklessRowBranches?: unknown };
+// The page's resume module writes these two loaders; a page with onBeforeRemove adds its leaving part.
+const host = globalThis as { __marklessRowMint?: unknown; __marklessRowParts?: unknown };
 host.__marklessRowMint = () => import('../src/fns/row-mint.ts');
-host.__marklessRowBranches = () =>
-	import('../src/fns/update-moments-exit.ts').then((exits) => exits.marklessExitParts({}));
+host.__marklessRowParts = {
+	exits: () => import('../src/fns/update-moments-exit.ts').then((exits) => exits.marklessExitPart()),
+};
 afterEach(() => vi.unstubAllGlobals());
 
 type Node = {

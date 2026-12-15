@@ -823,27 +823,26 @@ function componentRowLoader(input: {
 }
 
 // The parts the repeat runtime spreads over the mint it loads: a row's own @if, and an @empty arm's live values, each only where a page has one.
+// Registered by name, not claimed with one shared loader, so a page the router swaps in adds its parts to those an earlier page installed.
 function rowBranchesLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedEmptyArms = false,
 	moments = demandsUpdateMoments(runtimeDemandMap),
 ): string | null {
-	const parts = [
+	const lines = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
-			? "import('@markless/web/fns/row-branch-mint').then((branches) => branches.marklessRowBranches())"
+			? "(globalThis.__marklessRowParts ??= {}).branches ??= () => import('@markless/web/fns/row-branch-mint').then((branches) => branches.marklessRowBranches());"
 			: null,
 		linkedEmptyArms || demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
-			? "import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots())"
+			? "(globalThis.__marklessRowParts ??= {}).emptyArms ??= () => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots());"
 			: null,
-	].filter((part): part is string => part !== null);
-	// Rows with an onBeforeRemove handler: their part wraps the others, so dropping a row asks that handler first.
-	if (moments)
-		return `globalThis.__marklessRowBranches ??= () => Promise.all([import('@markless/web/fns/update-moments-exit'), ${parts.join(', ')}]).then(([exits, ...loaded]) => exits.marklessExitParts(Object.assign({}, ...loaded)));`;
-	if (parts.length === 0) return null;
-	return parts.length === 1
-		? `globalThis.__marklessRowBranches ??= () => ${parts[0]};`
-		: `globalThis.__marklessRowBranches ??= () => Promise.all([${parts.join(', ')}]).then((loaded) => Object.assign({}, ...loaded));`;
+		// Rows with an onBeforeRemove handler: dropping a row hands it to that handler.
+		moments
+			? "(globalThis.__marklessRowParts ??= {}).exits ??= () => import('@markless/web/fns/update-moments-exit').then((exits) => exits.marklessExitPart());"
+			: null,
+	].filter((line): line is string => line !== null);
+	return lines.length > 0 ? lines.join('\n') : null;
 }
 
 // Whichever mint this page's repeats demand, for client output that has no resume module.
