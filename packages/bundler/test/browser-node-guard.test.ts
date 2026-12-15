@@ -542,4 +542,116 @@ describe('a browser build that keeps server code or a server env read', () => {
 		expect(message).toContain('  → server/total.ts\n      is server-only');
 		expect(message).not.toContain('server/rows.ts');
 	});
+
+	test.fails.each(['raw', 'url'])(
+		'an env file imported with ?%s fails and its text ships nowhere',
+		async (query) => {
+			const root = await app({
+				'index.html': html,
+				'main.ts': `import env from './.env.local?${query}';\nconsole.log(env);`,
+				'.env.local': 'VENDOR_API_KEY=dotenv-local-key-61f0',
+			});
+			const message = await guardedBuild(root);
+			expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+			expect(message).toContain('  → .env.local\n      is an env file');
+			expect(message).not.toContain('dotenv-local-key-61f0');
+		},
+	);
+
+	test.fails('a web worker bundle that reaches a server-only module fails', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts':
+				"new Worker(new URL('./total-worker.ts', import.meta.url), { type: 'module' });",
+			'total-worker.ts':
+				"import { total } from './server/total.ts';\nself.postMessage(total());",
+			'server/total.ts': 'export const total = () => 2;',
+		});
+		const guard = browserNodeGuard();
+		guard.api.declareServerOnlyModules((id) => id.startsWith(join(root, 'server/')));
+		const message = await build({
+			root,
+			configFile: false,
+			logLevel: 'silent',
+			build: { write: false },
+			worker: { format: 'es' },
+			plugins: [guard],
+		}).then(
+			() => '',
+			(error: Error) => error.message,
+		);
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(message).toContain('  total-worker.ts\n  → server/total.ts\n      is server-only');
+	});
+});
+
+describe('the dev server', () => {
+	async function devServer(root: string) {
+		const guard = browserNodeGuard();
+		guard.api.declareServerOnlyModules((id) => id.startsWith(join(root, 'server/')));
+		const server = await createServer({
+			root,
+			configFile: false,
+			logLevel: 'silent',
+			server: { host: '127.0.0.1', port: 0, ws: false },
+			optimizeDeps: { noDiscovery: true, include: [] },
+			plugins: [guard],
+		});
+		cleanups.push(() => server.close());
+		await server.listen();
+		const { port } = server.httpServer!.address() as { port: number };
+		return { server, origin: `http://127.0.0.1:${port}` };
+	}
+
+	test.fails('refuses server-only files and env files to every request, naming the chain a browser module took', async () => {
+		const root = await app({
+			'main.ts': "import { total } from './server/total.ts';\nconsole.log(total());",
+			'server/total.ts': "export const total = () => 'server-total-source-77c1'.length;",
+			'server/rows.sql': 'select server_rows_source_19ad;',
+			'.env': 'VENDOR_API_KEY=dotenv-key-0b3e',
+		});
+		const { server, origin } = await devServer(root);
+		await server.environments.client!.transformRequest('/main.ts');
+		const imported = await fetch(`${origin}/server/total.ts`);
+		const importedBody = await imported.text();
+		expect(imported.status).toBe(500);
+		expect(importedBody).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(importedBody).toContain('main.ts\\n  → server/total.ts\\n      is server-only');
+		for (const path of [
+			'/server/total.ts?raw',
+			'/server/total.ts?import',
+			'/server/rows.sql',
+			'/.env?raw',
+		]) {
+			const response = await fetch(`${origin}${path}`);
+			const body = await response.text();
+			expect(response.ok, path).toBe(false);
+			expect(body, path).not.toMatch(/server-total-source|server_rows_source|dotenv-key/);
+		}
+	});
+
+	test.fails('a server env read throws the boundary error when browser code performs it, and not before', async () => {
+		const root = await app({
+			'main.ts': "import { key, ssrKey } from './key.ts';\nconsole.log(ssrKey(), key());",
+			'key.ts': [
+				'export const key = () => process.env.API_KEY;',
+				'export const ssrKey = () => (import.meta.env.SSR ? process.env.API_KEY : undefined);',
+			].join('\n'),
+		});
+		const { server } = await devServer(root);
+		const client = server.environments.client!;
+		await client.transformRequest('/main.ts');
+		const transformed = await client.transformRequest('/key.ts');
+		const envImport = /from "([^"]*markless-server-env[^"]*)"/.exec(transformed!.code)?.[1];
+		expect(envImport, transformed!.code).toBeDefined();
+		const envModule = await client.transformRequest(envImport!);
+		const exports = (await import(
+			`data:text/javascript,${encodeURIComponent(envModule!.code)}`
+		)) as Record<string, unknown>;
+		const reads = Object.values(exports).filter((value) => typeof value === 'function');
+		expect(reads).toHaveLength(1);
+		expect(() => (reads[0] as () => unknown)()).toThrow(
+			['  main.ts', '  → key.ts', '      reads process.env.API_KEY'].join('\n'),
+		);
+	});
 });
