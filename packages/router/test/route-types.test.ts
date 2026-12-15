@@ -88,7 +88,7 @@ test('produces TypeScript route types that accept and reject expected values', (
 	).toEqual([]);
 });
 
-test.fails('a typed link to a page of the app may carry a query, and an unknown path is still refused', () => {
+test('a typed link to a page of the app may carry a query, and an unknown path is still refused', () => {
 	const manifest = buildRouteManifestFromFileIds([
 		'/pages/index.tsrx',
 		'/pages/about.tsrx',

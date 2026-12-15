@@ -363,7 +363,7 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		).toThrow('Typed route error: /blog/[slug] requires params:\n- slug');
 	});
 
-	it.fails('keeps a query written after a route pattern and fills only the path', () => {
+	it('keeps a query written after a route pattern and fills only the path', () => {
 		expect(
 			transform(
 				`export default () => <a href="/blog/[slug]?tab=notes" params={{ slug: "hello" }} />;`,
@@ -381,7 +381,7 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		).toThrow('Typed route error: /missing/[slug] does not match any route in pages/.');
 	});
 
-	it.fails('leaves a static link whose query holds brackets as written', () => {
+	it('leaves a static link whose query holds brackets as written', () => {
 		const source = `export default () => <a href="/about?ids[]=1">About</a>;`;
 		expect(transform(source)).toBe(source);
 	});
