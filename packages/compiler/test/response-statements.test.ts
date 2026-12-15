@@ -53,7 +53,7 @@ test('a page-body statement that reads an async value and writes the server-only
 	);
 });
 
-test.fails('the server render runs a response statement once its value has settled, never with the value unbound', async () => {
+test('the server render runs a response statement once its value has settled, never with the value unbound', async () => {
 	const { ssr } = await compile(statusFromLookup);
 	const renderStart = ssr.indexOf('async function marklessRenderSsr');
 	const registry = ssr.indexOf('const marklessSsrAsyncRunnerDefinitions');

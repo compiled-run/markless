@@ -156,7 +156,7 @@ test('a status write after the response started streaming raises the named error
 	expect(html).toContain('MARKLESS_ROUTER_RESPONSE_COMMITTED');
 });
 
-test.fails('a page that looks its record up asynchronously sets its status from the page body, before the first byte', async () => {
+test('a page that looks its record up asynchronously sets its status from the page body, before the first byte', async () => {
 	const missing = await fetch(`${origin}/orders/999`);
 	const missingHtml = await missing.text();
 	expect(missing.status).toBe(404);
@@ -170,7 +170,7 @@ test.fails('a page that looks its record up asynchronously sets its status from 
 	expect(presentHtml).not.toContain('data-pending');
 });
 
-test.fails('a page body redirects from an asynchronously loaded record the same way', async () => {
+test('a page body redirects from an asynchronously loaded record the same way', async () => {
 	const moved = await fetch(`${origin}/orders/old`, { redirect: 'manual' });
 	expect(moved.status).toBe(303);
 	expect(moved.headers.get('location')).toBe('/orders/7');
