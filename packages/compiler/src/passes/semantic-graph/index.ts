@@ -269,8 +269,13 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	propagateAsyncComputedCapability(graph);
 	collectInPlaceForms(
 		graph,
-		{ hostParents: state.hostParents, edgeHosts: state.edgeHosts, semantic: state.semantic },
-		state.postForms,
+		{
+			hostParents: state.hostParents,
+			edgeHosts: state.edgeHosts,
+			semantic: state.semantic,
+			formMethodHosts: state.formMethodHosts,
+		},
+		state.forms,
 		() => state.nextEventId++,
 	);
 	keepRejectingChildCatches(graph, input.importedModuleInterfaces);

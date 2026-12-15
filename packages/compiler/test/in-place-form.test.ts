@@ -86,7 +86,7 @@ const navigates = {
 	inPlaceSubmit: 'navigate',
 };
 
-test.fails('a form whose submit may be a GET becomes a record whose GET submits only are followed in place', async () => {
+test('a form whose submit may be a GET becomes a record whose GET submits only are followed in place', async () => {
 	for (const form of [
 		`<form action="/search">${fields}</form>`,
 		`<form method="get" action="/search">${fields}</form>`,
@@ -154,7 +154,7 @@ test('an authored aria-busy on a form sent in place is refused, as on a form who
 	]);
 });
 
-test.fails('a GET form makes no @try catch handlers and loads no sender', async () => {
+test('a GET form makes no @try catch handlers and loads no sender', async () => {
 	const compiled = await compile(page(`<form method="get" action="/search">${fields}</form>`));
 	const [boundary] = compiled.protocolView.asyncBoundaries;
 	expect(boundary).not.toHaveProperty('catchesHandlers');
@@ -164,7 +164,7 @@ test.fails('a GET form makes no @try catch handlers and loads no sender', async 
 			expect(action.runtimeModuleIds).not.toContain('web/form-send');
 });
 
-test.fails('a form outside any @try, or a posting one there with a button that may submit it as a GET, is followed in place on a GET', async () => {
+test('a form outside any @try, or a posting one there with a button that may submit it as a GET, is followed in place on a GET', async () => {
 	const outside = (form: string) => page('', (inside) => `<main>${form}${inside}</main>`);
 	expect(await submitRecords(outside(`<form action="/search">${fields}</form>`))).toEqual([navigates]);
 	expect(
@@ -176,7 +176,7 @@ test.fails('a form outside any @try, or a posting one there with a button that m
 	).toEqual([navigates]);
 });
 
-test.fails('a form sent in place that may also be submitted as a GET keeps its one record, which takes both', async () => {
+test('a form sent in place that may also be submitted as a GET keeps its one record, which takes both', async () => {
 	const both = { when: { type: 'submits-in-place', methods: ['post', 'get'] }, actions: ['preventDefault'] };
 	for (const form of [
 		`<form method="post" action="/api/todos"><input name="title" /><button>Add</button><button formmethod="get" formaction="/search">Look</button></form>`,

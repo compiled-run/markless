@@ -1,8 +1,12 @@
-import { IN_PLACE_SUBMIT_POLICY } from '@markless/serializer';
+import {
+	IN_PLACE_GET_POLICY,
+	IN_PLACE_POST_OR_GET_POLICY,
+	IN_PLACE_SUBMIT_POLICY,
+} from '@markless/serializer';
 import type { SemanticGraphArtifact } from '../../artifacts.ts';
 import { formLeavesPageDiagnostic, type NativeFormReason } from './diagnostics.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
-import type { PostFormCandidate } from './types.ts';
+import type { FormCandidate } from './types.ts';
 
 type FormGraph = Pick<SemanticGraphArtifact, 'templateReads' | 'componentEdges' | 'components'> & {
 	events: SemanticGraphArtifact['events'][number][];
@@ -13,18 +17,20 @@ type FormFacts = {
 	readonly hostParents: ReadonlyMap<string, string>;
 	readonly edgeHosts: ReadonlyMap<string, string>;
 	readonly semantic: () => ModuleSemantics;
+	readonly formMethodHosts: ReadonlyArray<string>;
 };
 
 /**
  * A form that may post, inside a `@try` with a `@catch`, with no submit handler on it or around it: the runtime sends it
  * in place, and a failed send renders in that `@catch`. A form in another component of this file counts when every place
  * that component renders is such a spot; its failure goes to the `@catch` around the element, found where it renders.
+ * Any other form with no submit handler that a GET submit may leave is followed in place as a link, which needs no `@catch`.
  * Runs before the boundary gates are minted, since it makes one.
  */
 export function collectInPlaceForms(
 	graph: FormGraph,
 	facts: FormFacts,
-	forms: ReadonlyArray<PostFormCandidate>,
+	forms: ReadonlyArray<FormCandidate>,
 	nextEventId: () => number,
 ): void {
 	if (forms.length === 0) return;
@@ -43,9 +49,13 @@ export function collectInPlaceForms(
 			if (host === formId) return true;
 		return false;
 	};
+	// A button's formmethod may send its form with the other method.
+	const mayGet = (form: FormCandidate) =>
+		form.mayGet || facts.formMethodHosts.some((host) => inside(host, form.hostNodeId));
 	let placed: ComponentPlacement | undefined;
+	const posting = new Set<string>();
 	for (const form of forms) {
-		if (handledAround(form.hostNodeId)) continue;
+		if (!form.mayPost || handledAround(form.hostNodeId)) continue;
 		if (!form.catchBoundaryId) {
 			placed ??= componentPlacement(graph, facts, handledAround);
 			if (!form.componentName || !placed.caught.has(form.componentName)) {
@@ -67,8 +77,23 @@ export function collectInPlaceForms(
 			...(form.catchBoundaryId ? { handlerCatchBoundaryId: form.catchBoundaryId } : {}),
 			handlerParameters: [],
 			hasSyncPolicyCandidate: false,
-			syncPolicy: IN_PLACE_SUBMIT_POLICY,
+			syncPolicy: mayGet(form) ? IN_PLACE_POST_OR_GET_POLICY : IN_PLACE_SUBMIT_POLICY,
 			inPlaceSubmit: bound ? 'keep' : 'reset',
+		});
+		posting.add(form.hostNodeId);
+	}
+	for (const form of forms) {
+		if (posting.has(form.hostNodeId) || form.leavesByDesign || !mayGet(form)) continue;
+		if (handledAround(form.hostNodeId)) continue;
+		graph.events.push({
+			id: `event:${nextEventId()}`,
+			hostNodeId: form.hostNodeId,
+			eventName: 'submit',
+			...(form.componentName ? { componentName: form.componentName } : {}),
+			handlerParameters: [],
+			hasSyncPolicyCandidate: false,
+			syncPolicy: IN_PLACE_GET_POLICY,
+			inPlaceSubmit: 'navigate',
 		});
 	}
 }

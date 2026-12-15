@@ -211,14 +211,18 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 	collectDuplicateAttributeDiagnostics(node, state, tagName, isHostElement);
 	if (isHostElement && hostNodeId) collectAuthoredAriaMarks(node, tagName, hostNodeId, state);
 	const formSpan = tagName === 'form' ? sourceSpan(node, state.filename) : undefined;
-	if (tagName === 'form' && hostNodeId && formMayPost(node))
-		state.postForms.push({
+	const methods = tagName === 'form' && hostNodeId ? formMethods(node) : undefined;
+	if (methods && hostNodeId)
+		state.forms.push({
 			hostNodeId,
+			...methods,
 			...(state.currentCatchBoundaryId ? { catchBoundaryId: state.currentCatchBoundaryId } : {}),
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...(formSpan ? { sourceSpan: formSpan } : {}),
 			...(formLeavesByDesign(node) ? { leavesByDesign: true as const } : {}),
 		});
+	if (isHostElement && hostNodeId && hasWrittenAttribute(node, 'formmethod'))
+		state.formMethodHosts.push(hostNodeId);
 	const componentScopeClass = state.currentStyleScopeClass;
 	if (tagName && !takesStyleScopeClass(tagName)) state.currentStyleScopeClass = null;
 	for (const attribute of getElementAttributes(node)) {
@@ -2047,19 +2051,29 @@ function collectAuthoredAriaMarks(
 }
 
 // A written method of "post", or one an expression decides at render; a spread may hide the method, so it is left to the browser.
-function formMayPost(node: AnyNode): boolean {
-	let posts = false;
+// What a form's written method may be when it is sent: undefined when a spread may hide it. A missing or unknown method is get.
+function formMethods(node: AnyNode): { readonly mayPost: boolean; readonly mayGet: boolean } | undefined {
+	let methods = { mayPost: false, mayGet: true };
 	for (const attribute of getElementAttributes(node)) {
-		if (isSpreadAttribute(attribute)) return false;
+		if (isSpreadAttribute(attribute)) return undefined;
 		if (getIdentifierName(attribute.name as AnyNode | undefined) !== 'method') continue;
 		const value = attribute.value as AnyNode | undefined;
 		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
-		posts =
-			literal?.type === 'Literal'
-				? typeof literal.value === 'string' && literal.value.toLowerCase() === 'post'
-				: literal !== undefined && literal !== null;
+		if (literal?.type !== 'Literal') {
+			methods = { mayPost: !!literal, mayGet: true };
+			continue;
+		}
+		const written = typeof literal.value === 'string' ? literal.value.toLowerCase() : '';
+		methods = { mayPost: written === 'post', mayGet: written !== 'post' && written !== 'dialog' };
 	}
-	return posts;
+	return methods;
+}
+
+function hasWrittenAttribute(node: AnyNode, name: string): boolean {
+	return getElementAttributes(node).some(
+		(attribute) =>
+			!isSpreadAttribute(attribute) && getIdentifierName(attribute.name as AnyNode | undefined) === name,
+	);
 }
 
 // The form's own attributes send it elsewhere: a target, rel="external", or an action on another site.

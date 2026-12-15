@@ -135,9 +135,11 @@ export type PendingElementHandleIdref = Omit<
 /** An `aria-busy` the author wrote on a host element, static or bound. */
 export type AuthoredAriaBusy = { readonly hostNodeId: string; readonly sourceSpan?: SourceSpan };
 
-/** A `<form>` whose method may be post, and the `@try` in its own markup whose `@catch` would take its failure. */
-export type PostFormCandidate = {
+/** A `<form>` with no spread, what its written method may be, and the `@try` in its own markup whose `@catch` would take its failure. */
+export type FormCandidate = {
 	readonly hostNodeId: string;
+	readonly mayPost: boolean;
+	readonly mayGet: boolean;
 	readonly catchBoundaryId?: string;
 	readonly componentName?: string;
 	readonly sourceSpan?: SourceSpan;
@@ -245,7 +247,9 @@ export type WalkState = {
 	authoredAriaBusy: AuthoredAriaBusy[];
 	// aria-disabled written on a control that submits its form.
 	authoredSubmitAriaDisabled: AuthoredAriaBusy[];
-	postForms: PostFormCandidate[];
+	forms: FormCandidate[];
+	/** Elements with a `formmethod` attribute, which may submit their form with another method. */
+	formMethodHosts: string[];
 	/** The host element each component edge sits inside, in its parent's own markup. */
 	edgeHosts: Map<string, string>;
 	currentHelperCall: HelperStateCallSite | null;
@@ -425,7 +429,8 @@ export function createWalkState(input: {
 		repeatCollectionSpans: new Map(),
 		authoredAriaBusy: [],
 		authoredSubmitAriaDisabled: [],
-		postForms: [],
+		forms: [],
+		formMethodHosts: [],
 		edgeHosts: new Map(),
 		currentHelperCall: null,
 		helperFunctions: new Map(),

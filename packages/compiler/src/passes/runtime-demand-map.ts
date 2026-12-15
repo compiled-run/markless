@@ -1096,7 +1096,7 @@ function payloadDemandRecords(
 									? CLOSURE_DISPATCH_CORE
 									: dispatchCore),
 							...(event.syncPolicy ? SYNC_POLICY : []),
-							...(event.inPlaceSubmit ? IN_PLACE_SUBMIT : []),
+							...(event.inPlaceSubmit && event.inPlaceSubmit !== 'navigate' ? IN_PLACE_SUBMIT : []),
 							// The resume runtime installs the visibility observer at startup.
 							...(event.eventName === PROTOCOL_VISIBLE_EVENT_NAME ? BEHAVIOR : []),
 							...symbolIdsDemand(event.symbolIds ?? [], symbolDemand),
@@ -1351,7 +1351,7 @@ function armActionDemandRecords(
 				...dispatchCore,
 				...recordModules(records, containerId),
 				...symbolIdsDemand(symbolIds, symbolDemand),
-				...(event.inPlaceSubmit ? IN_PLACE_SUBMIT : []),
+				...(event.inPlaceSubmit && event.inPlaceSubmit !== 'navigate' ? IN_PLACE_SUBMIT : []),
 				// A handler in a @try's arm can reset it or reject into its @catch, which both load the refresh half.
 				...(containerKind === 'async-boundary' || refreshesAsync(scope, symbolIds) ? REFRESH_MARKS : []),
 			]),
