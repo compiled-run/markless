@@ -96,13 +96,13 @@ afterAll(async () => {
 });
 
 describe('server-only code and server env values stay out of the browser', () => {
-	test.fails('a page that imports a server/ module at top level stops the build with the import chain', async () => {
+	test('a page that imports a server/ module at top level stops the build with the import chain', async () => {
 		const message = await buildError(await app('server-import'));
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-import.tsrx', 'server/vendors.ts']);
 	});
 
-	test.fails('a package reached through a server/ module stops the build at the server/ module', async () => {
+	test('a package reached through a server/ module stops the build at the server/ module', async () => {
 		const message = await buildError(await app('server-pool-import'));
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
