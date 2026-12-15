@@ -67,7 +67,8 @@ const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 // The mint loader is written into `__marklessRowMint` by the app's resume module only when a repeat can build; naming it here would ship it to every app.
 type RowMint = typeof import('./fns/row-mint.ts') &
 	Partial<import('./fns/row-component-mint.ts').RowComponentMintApi> &
-	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>>;
+	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>> &
+	Partial<ReturnType<typeof import('./fns/update-moments-exit.ts').marklessExitPart>>;
 type RowComponentHost = import('./fns/row-component-mint.ts').RowComponentMintHost;
 type RowMintHost = {
 	readonly __marklessRowMint?: (
@@ -75,8 +76,8 @@ type RowMintHost = {
 		graph?: RuntimeGraph,
 		host?: RowComponentHost,
 	) => Promise<RowMint>;
-	// Written beside the mint loader only on a page whose rows hold an @if.
-	readonly __marklessRowBranches?: () => Promise<Partial<RowMint>>;
+	// Row parts by name (a row's @if, a live @empty arm, leaving rows); each page adds its own.
+	readonly __marklessRowParts?: Readonly<Record<string, () => Promise<Partial<RowMint>>>>;
 };
 type RowMintCell = { mint?: RowMint; load?: Promise<RowMint>; hosted?: boolean };
 const rowMintCells = new WeakMap<object, RowMintCell>();
@@ -92,14 +93,14 @@ function loadRowMint(
 	graph?: RuntimeGraph,
 	host?: RowComponentHost,
 ): Promise<RowMint> | undefined {
-	const { __marklessRowMint: load, __marklessRowBranches: branches } = globalThis as RowMintHost;
+	const { __marklessRowMint: load, __marklessRowParts: parts = {} } = globalThis as RowMintHost;
 	if (!load) return undefined;
 	const cell = rowMintCell(graph);
 	// A @try's repeat may load it hostless.
 	if (host && !cell.hosted) cell.load = undefined;
 	cell.hosted ||= !!host;
-	return (cell.load ||= load(renderData, graph, host).then(
-		async (module) => (cell.mint = branches ? { ...module, ...(await branches()) } : module),
+	return (cell.load ||= Promise.all([load(renderData, graph, host), ...Object.values(parts).map((part) => part())]).then(
+		(loaded) => (cell.mint = Object.assign({}, ...loaded)),
 	));
 }
 
@@ -541,6 +542,7 @@ function applyKeyedRepeatRowOrder(
 			for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
 		else {
 			mint?.dropRow?.(rowRoot, repeat);
+			mint?.leaveRow?.(rowRoot);
 			mutableParent.removeChild?.(rowRoot);
 			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
 		}

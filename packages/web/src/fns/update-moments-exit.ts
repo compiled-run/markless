@@ -1,6 +1,5 @@
 import { exitFor, report, type ListExit } from './update-moments.ts';
 
-type DropRow = (row: never, repeat: never) => unknown;
 type Away = { readonly row: Element; readonly parent: Node; readonly after: Node[]; readonly leaving: boolean };
 
 // Rows out of their list while the repeat places rows, waiting to go back where they were.
@@ -25,17 +24,15 @@ function putBack(): void {
 }
 
 /**
- * The part a page with exit handlers spreads over its row mint. The repeat calls `dropRow`, removes
+ * The part a page with exit handlers adds to its row mint. The repeat calls `leaveRow`, removes
  * the row and places the rows that stay, all in one go; only then, a microtask later and before paint,
  * is a leaving row put back where it was and handed to its exit handler, so it keeps its own place in
  * the page order and never shifts the staying rows. A row whose handler answers something awaitable
  * stays, inert, until the promise settles.
  */
-export function marklessExitParts<Parts extends { readonly dropRow?: DropRow }>(parts: Parts): Parts & { dropRow: DropRow } {
+export function marklessExitPart(): { leaveRow: (row: object) => void } {
 	return {
-		...parts,
-		dropRow: (row: never, repeat: never) => {
-			parts.dropRow?.(row, repeat);
+		leaveRow: (row: object) => {
 			const element = row as Element;
 			const parent = element.parentNode;
 			if (element.nodeType !== 1 || !parent || !exitFor(parent)) return;

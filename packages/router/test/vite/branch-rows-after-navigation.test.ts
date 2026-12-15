@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
-import { afterAll, beforeAll, describe, expect, test as passing, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -10,7 +10,6 @@ import { buildFixture } from '../support/fixture-build.ts';
 // A keyed row holding @if or @switch builds on a page reached in place from a page whose list has only an @empty arm.
 
 vi.setConfig({ testTimeout: 30_000 });
-const failing = passing.fails;
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root: string;
@@ -263,7 +262,6 @@ async function arrive(arrival: (page: Page) => Promise<void>, run: (page: Page) 
 
 for (const [name, arrival] of Object.entries(arrivals))
 	describe(`after ${name}`, () => {
-		const test = name === 'a link after the @empty list built a row' ? failing : passing;
 		test('a state write adds rows whose @if picks an arm per row', async () => {
 			await arrive(arrival, async (page) => {
 				await page.getByRole('button', { name: 'Add task' }).click();
@@ -295,7 +293,7 @@ for (const [name, arrival] of Object.entries(arrivals))
 		});
 	});
 
-failing('a list whose new row throws while it is built does not stay busy', async () => {
+test.fails('a list whose new row throws while it is built does not stay busy', async () => {
 	const context = await browser.newContext({ baseURL: server.origin });
 	try {
 		const page = await context.newPage();
