@@ -14,17 +14,23 @@ export default function JobListItem({ id, title, siteName, trade, state }: JobLi
 	<li class="job">
 		<style>
 			.job {
-				display: grid;
-				grid-template-columns: 1fr 12rem 8rem 10rem;
-				gap: 12px;
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px 16px;
 				align-items: center;
 				padding: 10px 0;
-				border-bottom: 1px solid #e4e4e4;
+				border-bottom: 1px solid #d0d0d0;
+			}
+			.title {
+				flex: 1 1 16rem;
+				min-width: 0;
 			}
 		</style>
-		<Link href="/jobs/[id]" params={{ id: String(id) }}>
-			{title}
-		</Link>
+		<span class="title">
+			<Link href="/jobs/[id]" params={{ id: String(id) }}>
+				{title}
+			</Link>
+		</span>
 		<span>{siteName}</span>
 		<span>{trade}</span>
 		<JobStateBadge state={state} />

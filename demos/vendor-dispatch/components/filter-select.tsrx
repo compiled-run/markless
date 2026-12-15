@@ -27,7 +27,7 @@ export default function FilterSelect({ name, label, choices, chosen }: FilterSel
 			.trigger {
 				min-width: 12rem;
 				padding: 6px 10px;
-				border: 1px solid #bbb;
+				border: 1px solid #767676;
 				border-radius: 6px;
 				background: white;
 				text-align: left;
@@ -39,7 +39,7 @@ export default function FilterSelect({ name, label, choices, chosen }: FilterSel
 				margin-top: 4px;
 				min-width: 12rem;
 				padding: 4px;
-				border: 1px solid #bbb;
+				border: 1px solid #767676;
 				border-radius: 6px;
 				background: white;
 			}
@@ -48,12 +48,28 @@ export default function FilterSelect({ name, label, choices, chosen }: FilterSel
 				border-radius: 4px;
 				cursor: pointer;
 			}
-			.choice:focus,
-			.choice[ui-selected] {
+			.choice:focus {
 				background: #e8eef8;
+				outline: 2px solid #1d4ed8;
+			}
+			.choice::before {
+				display: inline-block;
+				width: 1.25em;
+				content: '';
+			}
+			.choice[ui-selected]::before {
+				content: '✓';
+			}
+			.visually-hidden {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
 			}
 		</style>
-		<select.label>{label}</select.label>
+		<select.label>{label}<span class="visually-hidden">, {shownLabel}</span></select.label>
 		<select.trigger class="trigger">{shownLabel}</select.trigger>
 		<select.field />
 		<select.content class="choices">
