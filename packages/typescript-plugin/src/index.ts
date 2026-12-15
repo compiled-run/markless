@@ -3,6 +3,8 @@ import {
 	collectTsrxAuthorWarnings,
 	collectTsrxRefreshHovers,
 } from '@markless/compiler/type-service';
+import { realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { installMarklessCompletions } from './completions.ts';
 import {
@@ -19,6 +21,9 @@ import {
 	updateMarklessTsrxParseFailure,
 } from './language.ts';
 import { installMarklessTsrxModuleResolution } from './resolution.ts';
+
+const upstreamPluginName = '@tsrx/typescript-plugin';
+const nestedRequire = createRequire(__filename);
 
 type TsserverPluginModules = { readonly typescript: any };
 type TsserverPlugin = {
@@ -69,6 +74,8 @@ const plugin = (modules: TsserverPluginModules) => {
 			return externalFiles.includes(contract) ? externalFiles : [...externalFiles, contract];
 		},
 		create(info: any) {
+			// A second upstream copy loaded after this one would map every position twice.
+			if (editorLoadsUpstreamPlugin(info)) return info.languageService;
 			const alreadyInstalled = marklessLanguageServices.get(info.languageServiceHost);
 			if (alreadyInstalled) return alreadyInstalled;
 
@@ -375,6 +382,27 @@ function withLeadingRegionChanges(
 			return { ...action, changes: [...(action.changes ?? []), { fileName, textChanges }] };
 		}),
 	};
+}
+
+// The TSRX VS Code extension hands tsserver its own @tsrx/typescript-plugin as a global plugin.
+function editorLoadsUpstreamPlugin(info: any): boolean {
+	const service = info.project?.projectService;
+	if (!service?.globalPlugins?.includes(upstreamPluginName)) return false;
+	const loaded = globalUpstreamPluginFile(service);
+	const nested = realpathSync(nestedRequire.resolve(upstreamPluginName));
+	return loaded !== undefined && loaded !== nested;
+}
+
+// The file tsserver loads for a global plugin: the first probe location that resolves it.
+function globalUpstreamPluginFile(service: any): string | undefined {
+	const typescriptRoot = join(service.host.getExecutingFilePath(), '../../..');
+	for (const location of [...(service.pluginProbeLocations ?? []), typescriptRoot]) {
+		try {
+			const fromLocation = createRequire(join(location, 'node_modules', 'index.js'));
+			return realpathSync(fromLocation.resolve(upstreamPluginName));
+		} catch {}
+	}
+	return undefined;
 }
 
 function projectContainsTsrx(project: any): boolean {

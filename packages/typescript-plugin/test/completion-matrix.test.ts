@@ -1555,6 +1555,39 @@ test("M7c' tsserver loads both plugins from compilerOptions.plugins alone, with 
 	}
 }, 30_000);
 
+test('M7d a second upstream plugin, as the TSRX VS Code extension loads it, keeps .tsrx served', async () => {
+	const extensionProject = copyFixtureProject(fixtureDirectory, workspaceRoot);
+	const extensionServer = new TsserverHarness({
+		project: extensionProject,
+		workspaceRoot,
+		globalPlugins: ['@tsrx/typescript-plugin'],
+		pluginProbeLocations: [separateUpstreamPluginLocation()],
+	});
+	try {
+		const framework = openFixture('framework.tsrx', extensionProject, extensionServer);
+		const stateInfo = await extensionServer.quickinfo(
+			framework.file,
+			positionAfterMarker(framework.marked, '/*M1_STATE*/'),
+		);
+		expect(
+			displayText(stateInfo),
+			'M7d missing capability: hover in .tsrx must answer when the extension loads its own upstream plugin.',
+		).toContain('state<T>(initial: T): T');
+
+		const members = await extensionServer.completionInfo(
+			framework.file,
+			positionAfterMarker(framework.marked, '/*M2_STATE*/'),
+		);
+		expect(
+			completionNames(members),
+			'M7d missing capability: member completions in .tsrx must answer beside the extension.',
+		).toEqual(expect.arrayContaining(['title', 'count']));
+	} finally {
+		await extensionServer.close();
+		removeFixtureProject(extensionProject);
+	}
+}, 30_000);
+
 test('M18 a plural element() handle reads as its array type argument and a singular one does not', async () => {
 	const fixture = openFixture('element-handles.tsrx');
 	const plural = await server.quickinfo(
@@ -1739,6 +1772,15 @@ function documentationText(info: any): string {
 	return typeof documentation === 'string'
 		? documentation
 		: (documentation?.map((part: any) => part.text).join('') ?? '');
+}
+
+// The language server's own @tsrx/typescript-plugin is a module instance apart from the one
+// nested in @markless/typescript-plugin, as the VS Code extension's bundled copy is.
+function separateUpstreamPluginLocation(): string {
+	const fromPlugin = createRequire(join(workspaceRoot, 'packages/typescript-plugin/package.json'));
+	const languageServer = fromPlugin.resolve('@tsrx/language-server/package.json');
+	const upstream = createRequire(languageServer).resolve('@tsrx/typescript-plugin/package.json');
+	return resolve(upstream, '../../../..');
 }
 
 function displayText(info: any): string {
