@@ -109,6 +109,9 @@ jobs:
             - name: Typecheck
               run: pnpm typecheck
 
+            - name: Typecheck demos/vendor-dispatch
+              run: pnpm --dir demos/vendor-dispatch typecheck
+
             - name: Lint
               run: pnpm exec vp check --no-fmt
 
@@ -177,6 +180,7 @@ jobs:
             key_website_boxes: ${{ steps.website_boxes.outputs.key }}
             key_perf_guards: ${{ steps.perf_guards.outputs.key }}
             key_demo_boxes: ${{ steps.demo_boxes.outputs.key }}
+            key_vendor_dispatch: ${{ steps.vendor_dispatch.outputs.key }}
             key_build_scale: ${{ steps.build_scale.outputs.key }}
             key_build_warnings: ${{ steps.build_warnings.outputs.key }}
             key_receipts: ${{ steps.receipts.outputs.cache-primary-key }}
@@ -255,6 +259,13 @@ jobs:
               uses: ./.github/actions/lane-hash
               with:
                   lane: demo-boxes
+                  probe: 'false'
+
+            - name: Name the vendor-dispatch lane key
+              id: vendor_dispatch
+              uses: ./.github/actions/lane-hash
+              with:
+                  lane: vendor-dispatch
                   probe: 'false'
 
             - name: Name the build-scale lane key
@@ -1418,6 +1429,77 @@ jobs:
                   key: ${{ steps.lane.outputs.key }}
                   path: demo-boxes-completed.txt
 
+    # demos/vendor-dispatch against a real PostgreSQL: its test setup starts a throwaway cluster from the runner's own binaries.
+    vendor-dispatch:
+        runs-on: ubuntu-26.04
+        outputs:
+            run: ${{ steps.lane.outputs.run }}
+            key: ${{ steps.lane.outputs.key }}
+        permissions:
+            contents: read
+            # The lane probe reads the merge queue's CI run for this commit.
+            actions: read
+        timeout-minutes: 10
+        env:
+            NPM_CONFIG_AUDIT: 'false'
+            NPM_CONFIG_FUND: 'false'
+            NPM_CONFIG_PREFER_OFFLINE: 'true'
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+            PUPPETEER_SKIP_DOWNLOAD: '1'
+            CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            # Before any install, so the content hash sees a clean checkout.
+            - name: Decide whether this lane's inputs already went green
+              id: lane
+              uses: ./.github/actions/lane-hash
+              with:
+                  lane: vendor-dispatch
+
+            - uses: pnpm/action-setup@v4
+              if: steps.lane.outputs.run == 'true'
+              with:
+                  version: 10.33.2
+
+            - uses: actions/setup-node@v4
+              if: steps.lane.outputs.run == 'true'
+              with:
+                  node-version: 24
+                  cache: pnpm
+
+            - name: Install Markless dependencies
+              if: steps.lane.outputs.run == 'true'
+              run: pnpm install --frozen-lockfile
+
+            - name: Put the runner's PostgreSQL binaries on PATH
+              if: steps.lane.outputs.run == 'true'
+              # Ubuntu keeps them under /usr/lib/postgresql/<major>/bin, off PATH; elsewhere the test setup finds its own.
+              run: |
+                  if [ -d /usr/lib/postgresql ]; then
+                      bin=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+                      "$bin/postgres" --version
+                      echo "$bin" >> "$GITHUB_PATH"
+                  fi
+
+            - name: Run the vendor-dispatch tests against PostgreSQL
+              if: steps.lane.outputs.run == 'true'
+              run: pnpm --dir demos/vendor-dispatch test
+
+            - name: Mark the vendor-dispatch lane complete
+              if: steps.lane.outputs.run == 'true'
+              run: echo ok > vendor-dispatch-completed.txt
+
+            - name: Save the vendor-dispatch lane marker
+              if: steps.lane.outputs.run == 'true'
+              uses: actions/cache/save@v4
+              with:
+                  key: ${{ steps.lane.outputs.key }}
+                  path: vendor-dispatch-completed.txt
+
     # Reassembles the receipt tree the split box lanes wrote on four different
     # runners, adds the @markless/web receipt that receipts:generate writes
     # here, and runs the same receipts:check that used to run at the end of the
@@ -1444,7 +1526,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  for lane in unit browser completion-matrix boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
+                  for lane in unit browser completion-matrix boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes vendor-dispatch build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
                   names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${{ needs.lanes.outputs.queue_run }}/artifacts?per_page=100" --jq '[.artifacts[].name] | join(" ")')
                   echo "artifacts=$names" >> "$GITHUB_OUTPUT"
 
@@ -1559,6 +1641,12 @@ jobs:
               with:
                   key: ${{ needs.lanes.outputs.key_demo_boxes }}
                   path: demo-boxes-completed.txt
+
+            - name: Carry the vendor-dispatch lane marker
+              uses: actions/cache/save@v4
+              with:
+                  key: ${{ needs.lanes.outputs.key_vendor_dispatch }}
+                  path: vendor-dispatch-completed.txt
 
             - name: Carry the build-scale lane marker
               uses: actions/cache/save@v4
@@ -1695,6 +1783,7 @@ jobs:
                 website-boxes,
                 perf-guards,
                 demo-boxes,
+                vendor-dispatch,
                 build-scale,
                 build-warnings,
             ]
