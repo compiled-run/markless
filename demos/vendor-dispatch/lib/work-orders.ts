@@ -50,3 +50,4 @@ export type ExternalWorkOrder = v.InferOutput<typeof ExternalWorkOrder>;
 export type IncomingWorkOrder = v.InferOutput<typeof IngestWorkOrderRequest>['payload'];
 export type MappingError = v.InferOutput<typeof MappingError>;
 export type WorkOrder = v.InferOutput<typeof WorkOrder>;
+export type WorkOrderStatus = WorkOrder['status'];
