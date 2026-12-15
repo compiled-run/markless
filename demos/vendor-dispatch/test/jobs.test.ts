@@ -27,7 +27,7 @@ test('a legal move changes the state and stamps updated_at from the clock', asyn
 	const clock = testClock();
 	const job = await newJob(clock);
 	clock.advance(1);
-	const quoting = await sql.begin((transaction) => transition(transaction, job, 'quoting', clock));
+	const quoting = await sql.begin((transaction) => transition(transaction, job, 'quoting', 'user:ada', clock));
 	expect(quoting.state).toBe('quoting');
 	expect(quoting.updatedAt).toEqual(clock.now());
 	expect((await getJob(job.id)).state).toBe('quoting');
@@ -37,8 +37,8 @@ test('two moves from the same state at once: one wins, the other gets a conflict
 	const clock = testClock();
 	const job = await newJob(clock);
 	const results = await Promise.allSettled([
-		sql.begin((transaction) => transition(transaction, job, 'quoting', clock)),
-		otherPool.begin((transaction) => transition(transaction, job, 'cancelled', clock)),
+		sql.begin((transaction) => transition(transaction, job, 'quoting', 'user:ada', clock)),
+		otherPool.begin((transaction) => transition(transaction, job, 'cancelled', 'user:bo', clock)),
 	]);
 	const won = results.filter((result) => result.status === 'fulfilled');
 	const lost = results.filter((result) => result.status === 'rejected');
@@ -51,17 +51,16 @@ test('two moves from the same state at once: one wins, the other gets a conflict
 test('a move from a stale copy of the job is a conflict and changes nothing', async () => {
 	const clock = testClock();
 	const job = await newJob(clock);
-	await moveJob(job.id, 'quoting', clock);
-	await expect(sql.begin((transaction) => transition(transaction, job, 'cancelled', clock))).rejects.toThrow(
-		ConflictError,
-	);
+	await moveJob(job.id, 'quoting', 'user:ada', clock);
+	const stale = sql.begin((transaction) => transition(transaction, job, 'cancelled', 'user:bo', clock));
+	await expect(stale).rejects.toThrow(ConflictError);
 	expect((await getJob(job.id)).state).toBe('quoting');
 });
 
 test('moveJob refuses a move the transitions table does not list', async () => {
 	const clock = testClock();
 	const job = await newJob(clock);
-	await expect(moveJob(job.id, 'completed', clock)).rejects.toThrow('A new job cannot move to completed');
+	await expect(moveJob(job.id, 'completed', 'user:ada', clock)).rejects.toThrow('A new job cannot move to completed');
 	expect((await getJob(job.id)).state).toBe('new');
 });
 
