@@ -1,8 +1,9 @@
 import type { Plugin as RolldownPlugin } from 'rolldown';
 import type { Plugin } from 'vite';
-import { resolve } from 'pathe';
+import { isAbsolute, relative, resolve } from 'pathe';
+import { DEV_APP_CLOSE_ID } from './nitro-dev-close.ts';
 
-// Nitro's scanned handlers (api/, middleware/) run from the page server's build, so both share one instance of each module.
+// Nitro's scanned handlers (api/, middleware/) and the app's own Nitro plugins run from the page server's build, so all share one instance of each module.
 
 interface RoutedHandler {
 	readonly handler: string;
@@ -10,7 +11,11 @@ interface RoutedHandler {
 }
 
 interface HandlerScanningNitro {
-	readonly options?: { readonly plugins?: readonly string[] };
+	readonly options?: {
+		readonly plugins?: readonly string[];
+		readonly rootDir?: string;
+		readonly buildDir?: string;
+	};
 	readonly scannedHandlers: readonly RoutedHandler[];
 	readonly routing: {
 		readonly routes: {
@@ -51,6 +56,24 @@ function scannedHandlerFiles(state: PageServerHandlersState): ReadonlySet<string
 	return new Set(state.nitro?.scannedHandlers.map((handler) => handler.handler) ?? []);
 }
 
+const inside = (dir: string, file: string) => {
+	const path = relative(dir, file);
+	return path !== '' && !path.startsWith('..') && !isAbsolute(path);
+};
+
+/** The Nitro plugins that are app source: under the app root, outside node_modules and Nitro's build dir. */
+export function appPluginFiles(nitro: HandlerScanningNitro | undefined): string[] {
+	const { plugins = [], rootDir, buildDir } = nitro?.options ?? {};
+	if (!rootDir) return [];
+	return [...new Set(plugins)].filter(
+		(file) =>
+			isAbsolute(file) &&
+			inside(rootDir, file) &&
+			!(buildDir && inside(buildDir, file)) &&
+			!relative(rootDir, file).split('/').includes('node_modules'),
+	);
+}
+
 /** The scanned handlers this server answers with: Nitro's routing has already dropped those for another env. */
 export function pageServerHandlerFiles(nitro: HandlerScanningNitro | undefined): string[] {
 	if (!nitro) return [];
@@ -89,7 +112,9 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 			if (id.startsWith(HANDLER_ENTRY_PREFIX))
 				return `export { default } from ${JSON.stringify(id.slice(HANDLER_ENTRY_PREFIX.length))};`;
 			if (id !== RESOLVED_PAGE_SERVER_HANDLERS_ID) return null;
-			const files = build ? pageServerHandlerFiles(state.nitro) : [];
+			const files = build
+				? [...pageServerHandlerFiles(state.nitro), ...appPluginFiles(state.nitro)]
+				: [];
 			return `export const pageServerHandlers = [${files
 				.map((file) => `() => import(${JSON.stringify(`${HANDLER_ENTRY_PREFIX}${file}`)})`)
 				.join(', ')}];`;
@@ -115,8 +140,9 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 }
 
 const DEV_HANDLER_PREFIX = '\0markless-router:page-server-handler:';
+const DEV_PLUGIN_PREFIX = '\0markless-router:page-server-plugin:';
 
-/** Points Nitro's import of each scanned handler at the page server's copy of it. */
+/** Points Nitro's import of each scanned handler and app plugin at the page server's copy of it. */
 export function pageServerHandlerImportsPlugin(
 	state: PageServerHandlersState,
 	dev: boolean,
@@ -126,21 +152,25 @@ export function pageServerHandlerImportsPlugin(
 		resolveId: {
 			order: 'pre',
 			handler(source) {
-				if (!scannedHandlerFiles(state).has(source)) return null;
-				if (dev) return `${DEV_HANDLER_PREFIX}${source}`;
+				const plugin = appPluginFiles(state.nitro).includes(source);
+				if (!plugin && !scannedHandlerFiles(state).has(source)) return null;
+				if (dev) return `${plugin ? DEV_PLUGIN_PREFIX : DEV_HANDLER_PREFIX}${source}`;
 				const built = state.built.get(source);
 				if (!built) this.error(missingPageServerHandlerMessage(source));
 				return built;
 			},
 		},
 		load(id) {
+			if (id.startsWith(DEV_PLUGIN_PREFIX))
+				return devPluginSource(id.slice(DEV_PLUGIN_PREFIX.length));
 			if (!id.startsWith(DEV_HANDLER_PREFIX)) return null;
 			return devHandlerSource(id.slice(DEV_HANDLER_PREFIX.length));
 		},
 		generateBundle() {
 			if (dev) return;
+			const fromPageServer = new Set(appPluginFiles(state.nitro));
 			for (const [plugin, shared] of pluginsSharingPageServerModules(
-				state.nitro?.options?.plugins ?? [],
+				(state.nitro?.options?.plugins ?? []).filter((file) => !fromPageServer.has(file)),
 				state.pageServerModules,
 				(id) => this.getModuleInfo(id),
 			))
@@ -192,6 +222,15 @@ function devHandlerSource(file: string): string {
 	if (typeof handler === "function") return handler(event, ...rest);
 	if (typeof handler?.handler === "function") return handler.handler(event, ...rest);
 	return handler.fetch(event.req);
+}
+`;
+}
+
+// Nitro does not await a plugin, so the dev close waits on each start before it runs the close hooks.
+function devPluginSource(file: string): string {
+	return `import { started } from ${JSON.stringify(DEV_APP_CLOSE_ID)};
+export default function pageServerPlugin(nitroApp) {
+	started(globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(file)}).then((plugin) => plugin.default(nitroApp)));
 }
 `;
 }

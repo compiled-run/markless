@@ -89,6 +89,7 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import {
+	devAppCloseImportsPlugin,
 	devNitroClosePlugin,
 	devNitroModule,
 	devNitroState,
@@ -951,6 +952,7 @@ function createNitroConfig(
 		}),
 		rolldownConfig: withRequestFileBuildPlugin(nitroConfig?.rolldownConfig, root, [
 			pageServerHandlerImportsPlugin(pageServerHandlers, !isBuild),
+			...(isBuild ? [] : [devAppCloseImportsPlugin()]),
 		]),
 		rollupConfig: withRequestFileBuildPlugin(nitroConfig?.rollupConfig, root),
 		scanDirs: [...new Set(['.', ...scanDirs])],

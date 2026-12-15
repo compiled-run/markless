@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	appPluginFiles,
 	missingPageServerHandlerMessage,
 	pageServerHandlerFiles,
 	pageServerHandlerImportsPlugin,
@@ -84,4 +85,32 @@ test('a Nitro plugin that reaches a module the page server holds is named with t
 		(id) => graph[id] ?? null,
 	);
 	expect([...sharing]).toEqual([['/app/plugins/seed.ts', ['/app/server/store.ts']]]);
+});
+
+test("the app's own Nitro plugins are built by the page server; a library's and the router's are not", () => {
+	const plugins = [
+		'/app/plugins/pool.ts',
+		'/app/config-plugins/queue.ts',
+		'/app/plugins/pool.ts',
+		'/app/node_modules/some-lib/plugin.mjs',
+		'/app/node_modules/.nitro/markless-router/fragment-requests.mjs',
+		'/elsewhere/plugin.ts',
+		'virtual:markless-router/dev-app-close',
+	];
+	expect(
+		appPluginFiles({
+			...nitro,
+			options: { plugins, rootDir: '/app', buildDir: '/app/node_modules/.nitro' },
+		}),
+	).toEqual(['/app/plugins/pool.ts', '/app/config-plugins/queue.ts']);
+	expect(appPluginFiles({ ...nitro, options: { plugins } })).toEqual([]);
+});
+
+test("a production build points Nitro's import of an app plugin at the page server's copy", () => {
+	const state = pageServerHandlersState();
+	state.nitro = { ...nitro, options: { plugins: ['/app/plugins/pool.ts'], rootDir: '/app' } };
+	state.built.set('/app/plugins/pool.ts', '/out/ssr/pool.js');
+	const plugin = pageServerHandlerImportsPlugin(state, false);
+	const resolveId = (plugin.resolveId as { handler: Function }).handler;
+	expect(resolveId.call({}, '/app/plugins/pool.ts')).toBe('/out/ssr/pool.js');
 });
