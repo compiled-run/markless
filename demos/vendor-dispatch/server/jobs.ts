@@ -45,6 +45,10 @@ export async function getJob(id: number): Promise<Job> {
 	return job;
 }
 
+export function hasState<S extends JobState>(job: Job, state: S): job is Job<S> {
+	return job.state === state;
+}
+
 export function canMove<S extends JobState>(job: Job<S>, to: JobState): to is Next<S> {
 	const allowed: readonly JobState[] = transitions[job.state];
 	return allowed.includes(to);
