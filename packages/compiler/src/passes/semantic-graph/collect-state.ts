@@ -1876,10 +1876,27 @@ function evaluateNamedConstant(
 	if (symbolId === null) return frozenGlobalProperty('globalThis', name);
 	if (visiting?.has(name)) return { ok: false };
 
-	const init = moduleConstantInitializer(name, symbolId, state);
+	const init =
+		moduleConstantInitializer(name, symbolId, state) ??
+		(state.currentSharedDefinitionId ? factoryConstantInitializer(symbolId, state) : undefined);
 	if (!init) return { ok: false };
 
 	return evaluateInitialStateValue(init, state, new Set([...(visiting ?? []), name]));
+}
+
+// A `const` declared inside the shared() callback being walked, which the identifier resolves to.
+function factoryConstantInitializer(symbolId: number, state: WalkState): AnyNode | undefined {
+	const declared = state.semantic().bindings[symbolId]?.declarations[0]?.start;
+	if (typeof declared !== 'number') return undefined;
+	let init: AnyNode | undefined;
+	walkNode(ownedModuleAst(state, state.source, state.filename), (node) => {
+		if (init || node.type !== 'VariableDeclaration' || variableDeclarationKind(node) !== 'const') return;
+		for (const declarator of asNodes(node.declarations)) {
+			if ((declarator.id as AnyNode | undefined)?.start === declared)
+				init = declarator.init as AnyNode | undefined;
+		}
+	});
+	return init;
 }
 
 /** The initializer of a module-scope `const` this identifier actually resolves to. */

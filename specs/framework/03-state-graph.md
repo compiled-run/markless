@@ -1017,6 +1017,10 @@ inside one `.tsrx` module:
   would go stale. A default
   on destructured state (`const { title = 'Untitled' } = menu`) is refused with
   the same code when the graph is built.
+- **A factory local constant is part of the starting value.** `const won:
+  string[] = []; const trophies = state({ won })` folds `won` into the starting
+  value the way a module-scope `const` folds, so a page in another file renders
+  it. As with a module-scope constant, the declared value is what folds.
 - **A type assertion in the factory is transparent.** `state({ checked: false as
   boolean | 'mixed' })` declares the same known initial value as
   `state({ checked: false })`. `as`, `satisfies`, and `!` are unwrapped before
