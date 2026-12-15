@@ -151,7 +151,7 @@ const attached = (page: Page) =>
 const left = (page: Page) =>
 	page.evaluate(() => document.documentElement.getAttribute('data-left'));
 
-test.fails('a list without onBeforeRemove does not run the handler of the list a page before it had in the same place', async () => {
+test('a list without onBeforeRemove does not run the handler of the list a page before it had in the same place', async () => {
 	await inTab(async (page) => {
 		await page.goto('/leaving');
 		await page.waitForLoadState('networkidle');
@@ -167,7 +167,7 @@ test.fails('a list without onBeforeRemove does not run the handler of the list a
 	});
 });
 
-test.fails('rows in an async arm run attach on a page reached a second time', async () => {
+test('rows in an async arm run attach, on arrival and on a page reached a second time', async () => {
 	await inTab(async (page) => {
 		await page.goto('/arm-rows');
 		await page.waitForLoadState('networkidle');
