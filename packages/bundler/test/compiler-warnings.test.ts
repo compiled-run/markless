@@ -271,3 +271,63 @@ test('the dev server prints no stale-read warning for a page reading its own pro
 		await server.close();
 	}
 });
+
+const PAGE_CALLING_GLOBALS = (name: string) => `export default function ${name}({ params }) @{
+	<main>
+		<a href={'/jobs/' + encodeURIComponent(params.id) + '?page=' + (Number(params.page) + 1)}>Next</a>
+		<p>{String(params.id).trim()}</p>
+	</main>
+}
+`;
+
+const routePlugins = () => {
+	const plugins = [markless({ executionLog: 'never' })].flat();
+	const api = plugins.find((plugin) => 'api' in plugin && plugin.api?.declareRouteModules) as
+		| { api: { declareRouteModules(isRoute: (moduleId: string) => boolean): void } }
+		| undefined;
+	api!.api.declareRouteModules((moduleId) => moduleId.startsWith('src/pages/'));
+	return plugins;
+};
+
+test.fails('a page calling a global on its own props gets no stale-read warning from the dev server or a build, and a component still does', async () => {
+	const root = await createFixture();
+	await mkdir(join(root, 'src/pages'), { recursive: true });
+	await writeFile(join(root, 'src/pages/next.tsrx'), PAGE_CALLING_GLOBALS('Next'));
+	await writeFile(join(root, 'src/pager.tsrx'), PAGE_CALLING_GLOBALS('Pager'));
+
+	const served = capturingLogger();
+	const server = await createServer({
+		configFile: false,
+		root,
+		customLogger: served.logger,
+		plugins: routePlugins(),
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		server: { middlewareMode: true, ws: false },
+	});
+	try {
+		await server.environments.client.transformRequest('/src/pages/next.tsrx');
+		await server.environments.client.transformRequest('/src/pager.tsrx');
+	} finally {
+		await server.close();
+	}
+	expect(staleRead(served.warnings)).toHaveLength(2);
+	expect(staleRead(served.warnings).every((message) => message.includes('src/pager.tsrx'))).toBe(true);
+
+	const built = capturingLogger();
+	const builder = await createBuilder({
+		configFile: false,
+		root,
+		customLogger: built.logger,
+		plugins: routePlugins(),
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: {
+			write: false,
+			rolldownOptions: {
+				input: { next: join(root, 'src/pages/next.tsrx'), pager: join(root, 'src/pager.tsrx') },
+			},
+		},
+	});
+	await builder.buildApp();
+	expect(staleRead(built.warnings)).toHaveLength(2);
+	expect(staleRead(built.warnings).every((message) => message.includes('src/pager.tsrx'))).toBe(true);
+});
