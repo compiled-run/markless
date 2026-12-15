@@ -1,8 +1,9 @@
 import type { NewJob } from '../lib/jobs.ts';
 import { runAgent } from './agent.ts';
+import { approveQuote } from './approvals.ts';
 import type { Clock } from './clock.ts';
 import { createJob, moveJob } from './jobs.ts';
-import { addQuote, approveQuote } from './quotes.ts';
+import { addQuote } from './quotes.ts';
 import type { SeededVendors } from './seed-vendors.ts';
 import { createSite } from './sites.ts';
 import type { Vendor } from './vendors.ts';

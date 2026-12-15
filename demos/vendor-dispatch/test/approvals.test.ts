@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from 'vitest';
 import { runAgent } from '../server/agent.ts';
+import { approveQuote, rejectQuote } from '../server/approvals.ts';
 import { getAssignment } from '../server/assignments.ts';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { ConflictError } from '../server/errors.ts';
 import { listEvents } from '../server/events.ts';
 import { createJob, getJob, moveJob } from '../server/jobs.ts';
-import { addQuote, approveQuote, listQuotes, rejectQuote } from '../server/quotes.ts';
+import { addQuote, listQuotes } from '../server/quotes.ts';
 import { createSite } from '../server/sites.ts';
 import { createVendor } from '../server/vendors.ts';
 import { openOtherConnections } from './fixtures/connections.ts';

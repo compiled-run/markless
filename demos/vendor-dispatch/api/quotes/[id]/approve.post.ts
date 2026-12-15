@@ -5,7 +5,7 @@ import { Assignment, QuoteActionRequest } from '../../../lib/quotes.ts';
 import { badRequest, readBody, reply } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
 import { errorResponse } from '../../../server/errors.ts';
-import { approveQuote } from '../../../server/quotes.ts';
+import { approveQuote } from '../../../server/approvals.ts';
 
 export default async function approve({ params, request }: EndpointHttpContext<{ id: string }>) {
 	const target = v.safeParse(IdParams, params);

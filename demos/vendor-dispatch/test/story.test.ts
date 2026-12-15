@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { runAgent } from '../server/agent.ts';
+import { approveQuote } from '../server/approvals.ts';
 import { balance } from '../server/balance.ts';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
@@ -8,7 +9,7 @@ import { getJob, moveJob } from '../server/jobs.ts';
 import { invoiceFollowUpDays, recordInvoice, recordPayment } from '../server/ledger.ts';
 import { handlers } from '../server/queue-handlers.ts';
 import { listTasks, runNext } from '../server/queue.ts';
-import { addQuote, approveQuote } from '../server/quotes.ts';
+import { addQuote } from '../server/quotes.ts';
 import { receiveSmsReply } from '../server/sms-replies.ts';
 import { addVendorPhone, createVendor } from '../server/vendors.ts';
 import { ingest } from '../server/work-orders.ts';

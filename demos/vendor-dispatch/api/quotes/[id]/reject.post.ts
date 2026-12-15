@@ -5,7 +5,7 @@ import { Quote, QuoteActionRequest } from '../../../lib/quotes.ts';
 import { badRequest, readBody, reply } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
 import { errorResponse } from '../../../server/errors.ts';
-import { rejectQuote } from '../../../server/quotes.ts';
+import { rejectQuote } from '../../../server/approvals.ts';
 
 export default async function reject({ params, request }: EndpointHttpContext<{ id: string }>) {
 	const target = v.safeParse(IdParams, params);
