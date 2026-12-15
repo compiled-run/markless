@@ -1,0 +1,11 @@
+body {
+	margin: 0;
+	color: #1d1d1f;
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+}
+
+[aria-busy='true'] {
+	opacity: 0.6;
+	transition: opacity 0.2s 0.3s;
+}

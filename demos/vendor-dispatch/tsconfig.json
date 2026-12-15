@@ -14,5 +14,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["markless-router-env.d.ts", "document.tsrx", "api", "lib", "pages", "scripts", "server", "test", "vite.config.ts", "vitest.config.ts"]
+	"include": ["markless-router-env.d.ts", "document.tsrx", "api", "components", "lib", "pages", "scripts", "server", "test", "vite.config.ts", "vitest.config.ts"]
 }

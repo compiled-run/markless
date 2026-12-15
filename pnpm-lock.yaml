@@ -596,6 +596,9 @@ importers:
       '@markless/router':
         specifier: workspace:*
         version: link:../../packages/router
+      '@markless/ui':
+        specifier: workspace:*
+        version: link:../../packages/headless/components
       nitro:
         specifier: 'catalog:'
         version: 3.0.260903-beta(patch_hash=a8d52f26418f18a0be6ff91a5f313b14ddee24906df7a8fd3d287cc78ff0536f)
@@ -615,6 +618,9 @@ importers:
       '@markless/typescript-plugin':
         specifier: workspace:*
         version: link:../../packages/typescript-plugin
+      '@playwright/test':
+        specifier: 1.64.1
+        version: 1.64.1
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
