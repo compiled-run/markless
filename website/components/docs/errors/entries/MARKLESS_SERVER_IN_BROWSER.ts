@@ -74,16 +74,34 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's12',
-				text: ' there as well. The build stops and lists every module from the page to the first server-only file, or to the read. Only ',
+				text: ' there as well. The build stops and lists every module from the page to the first server-only file, or to the read. Importing a ',
 			},
 			{
 				id: 's13',
-				text: 'NODE_ENV',
+				text: '.env',
 				code: true,
 			},
 			{
 				id: 's14',
-				text: ' is filled in for the browser.',
+				text: ' file stops it the same way. Only ',
+			},
+			{
+				id: 's15',
+				text: 'NODE_ENV',
+				code: true,
+			},
+			{
+				id: 's16',
+				text: ' is filled in for the browser. The dev server refuses to send these files, and a ',
+			},
+			{
+				id: 's17',
+				text: 'process.env',
+				code: true,
+			},
+			{
+				id: 's18',
+				text: ' read throws this error when the browser runs it.',
 			},
 		],
 		how: [

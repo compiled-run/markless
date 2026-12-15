@@ -45,7 +45,7 @@ export default function Recipe({ params }: PageProps<{ name: string }>) @{
 
 The reviews load on the server for the first visit. They load again in the browser when `page` changes. So the code an async value runs goes to the browser too.
 
-A database can't run in a browser. If the page imports one, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. Files in `server/`, `api/` and `middleware/` are server-only too: if code the browser keeps imports one, or reads `process.env`, the build stops with `MARKLESS_SERVER_IN_BROWSER`. So give the loading its own file, with one half for each side:
+A database can't run in a browser. If the page imports a driver built on Node, such as `node:sqlite`, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. A client that only uses `fetch` would build, and ship with its keys. So keep server code in the app's `server/`, `api/` and `middleware/` folders: if code the browser keeps imports one of those files or a `.env` file, or reads `process.env`, the build stops with `MARKLESS_SERVER_IN_BROWSER`, and the dev server refuses to send it. Give the loading its own file, with one half for each side:
 
 ```ts title="src/reviews.ts"
 export type Review = { id: number; text: string };
@@ -98,6 +98,19 @@ export async function reviews(recipe: string, page: number): Promise<Review[]> {
 	return query.all(recipe, (page - 1) * 2) as Review[];
 }
 ```
+
+## What the build can't check
+
+The build stops server code from reaching the browser. It can't tell which of your data is secret, so these stay your job:
+
+- Return only the fields the page shows. Everything an async value loads goes into the page's HTML, even fields the page never shows.
+- Put server code in the top-level `server/`, `api/` or `middleware/` folder. A `src/server/` or `lib/` folder is not checked.
+- Read secrets from `process.env` in server files only. A secret written as text in any other file can end up in a browser file.
+- Keep secrets out of error messages. A failed value's message goes into the page even when `@catch` doesn't show it.
+- Copy only the field you need from `http` into `state()`. State goes to the browser whole.
+- Leave `build.sourcemap` off for a public site, or set it to `'hidden'` and upload the maps elsewhere. A served map holds the source of every file the browser runs.
+- Values named `VITE_…` are public. Never give a secret that prefix.
+- Keep the dev server on your own machine. It shows full errors with file paths.
 
 ## Check who is asking
 

@@ -157,16 +157,31 @@ A production browser build also fails, with `MARKLESS_SERVER_IN_BROWSER`, when:
   browser's module graph. The router declares these folders to the bundler's
   guard; the error names the chain to the first such module on each path,
   not the modules it imports in turn;
+- an env file Vite loads (`.env` or `.env.<anything>` in `envDir`) is in the
+  browser's module graph, for example through `?raw` or `?url`;
 - the app's own code keeps a `process.env.NAME` read (any name but
   `NODE_ENV`, not under a `typeof process` guard) after tree-shaking. The
   browser would read `undefined`. Reads in packages are left alone.
 
-Both checks run on the module graph after Rolldown has dropped the
+A folder is judged by the module's real path on disk, so another letter
+case (`../Server/db.ts` on a case-insensitive file system) or a symlinked
+folder counts as the folder it names. Web worker bundles get the same
+checks.
+
+These checks run on the module graph after Rolldown has dropped the
 `import.meta.env.SSR` half of a loader, so the documented split
 (`if (import.meta.env.SSR) { await import('../server/x.ts') }`) builds. The
 server build reads `process.env` when it runs; no value is written into the
-server or browser output at build time. The dev server does not run these
-two checks yet, and the built server does not load `.env` (dev does).
+server or browser output at build time. The built server does not load
+`.env` (dev does).
+
+The dev server does not tree-shake, so it reports at the point of use: a
+request for a server-only file or an env file, whatever its query, fails
+with `MARKLESS_SERVER_IN_BROWSER` and the import chain a browser module took
+to it (Vite logs it and shows its error overlay), and no source is sent. A
+`process.env` read in the app's browser code throws that error when the
+browser performs it; a read in an `import.meta.env.SSR` half never runs
+there.
 
 ## Future `@markless/core/ui`
 
