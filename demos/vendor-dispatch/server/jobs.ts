@@ -1,4 +1,4 @@
-import type { TransactionSql } from 'postgres';
+import type { ISql, TransactionSql } from 'postgres';
 import type { JobFilters, JobState, NewJob } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -27,20 +27,27 @@ export type Job<S extends JobState = JobState> = {
 	updatedAt: Date;
 };
 
-export async function createJob(job: NewJob, clock: Clock): Promise<Job<'new'>> {
+export async function createJob(
+	job: NewJob,
+	clock: Clock,
+	database: ISql = sql,
+): Promise<Job<'new'>> {
 	const now = clock.now();
-	const [created] = await sql<Job<'new'>[]>`
+	const [created] = await database<Job<'new'>[]>`
 		insert into jobs (site_id, trade, title, created_at, updated_at)
 		values (${job.siteId}, ${job.trade}, ${job.title}, ${now}, ${now})
 		returning *
 	`.catch((error) => {
-		if (error.constraint_name === 'jobs_site_id_fkey') throw new NotFoundError(`No site ${job.siteId}`);
+		if (error.constraint_name === 'jobs_site_id_fkey')
+			throw new NotFoundError(`No site ${job.siteId}`);
 		throw error;
 	});
 	return created;
 }
 
-export async function listJobs(filters: JobFilters): Promise<{ jobs: Job[]; nextAfter: number | null }> {
+export async function listJobs(
+	filters: JobFilters,
+): Promise<{ jobs: Job[]; nextAfter: number | null }> {
 	const jobs = await sql<Job[]>`
 		select * from jobs
 		where id > ${filters.after ?? 0}
@@ -83,7 +90,14 @@ export async function transition<S extends JobState, To extends Next<S>>(
 		returning *
 	`;
 	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${job.state}`);
-	const event = { jobId: job.id, kind: 'transition', fromState: job.state, toState: to, actor, evidence } as const;
+	const event = {
+		jobId: job.id,
+		kind: 'transition',
+		fromState: job.state,
+		toState: to,
+		actor,
+		evidence,
+	} as const;
 	await appendEvent(transaction, event, clock);
 	return moved;
 }

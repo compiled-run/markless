@@ -1,20 +1,26 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import listWorkOrders from '../api/work-orders.get.ts';
 import receiveWorkOrder from '../api/work-orders.post.ts';
 import remapWorkOrder from '../api/work-orders/[id]/remap.post.ts';
 import { sql } from '../server/db.ts';
 import { apiContext } from './support/api.ts';
 
-vi.mock('../server/inbound-seams.ts', () => ({
-	createJobFromWorkOrder: async () => 501,
-}));
+async function onlyJobId() {
+	const [job] = await sql<{ id: number }[]>`select id from jobs`;
+	return job.id;
+}
 
 function externalOrder(workOrderId: string, tradeCode = 'ELEC') {
 	return {
 		work_order_id: workOrderId,
 		site: {
 			name: 'Harbour office',
-			address: { street: '1 Quay Road', city: 'Falmouth', postcode: 'TR11 3XX', coordinates: { latitude: 50.15, longitude: -5.07 } },
+			address: {
+				street: '1 Quay Road',
+				city: 'Falmouth',
+				postcode: 'TR11 3XX',
+				coordinates: { latitude: 50.15, longitude: -5.07 },
+			},
 		},
 		trade_code: tradeCode,
 		summary: 'Lights out on the first floor',
@@ -24,7 +30,10 @@ function externalOrder(workOrderId: string, tradeCode = 'ELEC') {
 }
 
 function post(body: unknown) {
-	const request = new Request('http://localhost/api/work-orders', { method: 'POST', body: JSON.stringify(body) });
+	const request = new Request('http://localhost/api/work-orders', {
+		method: 'POST',
+		body: JSON.stringify(body),
+	});
 	return receiveWorkOrder(apiContext(request));
 }
 
@@ -46,7 +55,7 @@ test('POST /api/work-orders answers 201 for a new order and 200 with the same bo
 		source: 'facilities-portal',
 		externalId: 'WO-1',
 		status: 'mapped',
-		jobId: 501,
+		jobId: await onlyJobId(),
 		mappingError: null,
 		receivedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
 	});
@@ -58,12 +67,18 @@ test('POST /api/work-orders answers 201 for a new order and 200 with the same bo
 
 test('POST /api/work-orders answers 409 when the same id arrives with a different payload', async () => {
 	await post({ source: 'facilities-portal', payload: externalOrder('WO-2') });
-	const changed = await post({ source: 'facilities-portal', payload: { ...externalOrder('WO-2'), priority: 'P1' } });
+	const changed = await post({
+		source: 'facilities-portal',
+		payload: { ...externalOrder('WO-2'), priority: 'P1' },
+	});
 	expect(changed.status).toBe(409);
 });
 
 test('POST /api/work-orders stores an order that fails mapping and says why', async () => {
-	const response = await post({ source: 'facilities-portal', payload: { ...externalOrder('WO-3'), summary: '' } });
+	const response = await post({
+		source: 'facilities-portal',
+		payload: { ...externalOrder('WO-3'), summary: '' },
+	});
 	expect(response.status).toBe(201);
 	expect(await response.json()).toMatchObject({
 		status: 'invalid',
@@ -90,22 +105,36 @@ test('GET /api/work-orders lists each order with its mapping status', async () =
 	const response = await listWorkOrders();
 	expect(response.status).toBe(200);
 	const orders = await response.json();
-	expect(orders.map((order: { externalId: string; status: string }) => [order.externalId, order.status])).toEqual([
+	expect(
+		orders.map((order: { externalId: string; status: string }) => [
+			order.externalId,
+			order.status,
+		]),
+	).toEqual([
 		['WO-5', 'mapped'],
 		['WO-6', 'invalid'],
 	]);
 });
 
 test('POST /api/work-orders/:id/remap maps an order once its trade code exists', async () => {
-	const stored = await (await post({ source: 'facilities-portal', payload: externalOrder('WO-7', 'GLAZ') })).json();
+	const stored = await (
+		await post({ source: 'facilities-portal', payload: externalOrder('WO-7', 'GLAZ') })
+	).json();
 	await sql`insert into trade_codes (code, trade) values ('GLAZ', 'glazing')`;
 	const response = await postRemap(String(stored.id));
 	expect(response.status).toBe(200);
-	expect(await response.json()).toMatchObject({ id: stored.id, status: 'mapped', jobId: 501, mappingError: null });
+	expect(await response.json()).toMatchObject({
+		id: stored.id,
+		status: 'mapped',
+		jobId: await onlyJobId(),
+		mappingError: null,
+	});
 });
 
 test('POST /api/work-orders/:id/remap answers 409 for a mapped order, 404 for a missing one and 400 for a bad id', async () => {
-	const stored = await (await post({ source: 'facilities-portal', payload: externalOrder('WO-8') })).json();
+	const stored = await (
+		await post({ source: 'facilities-portal', payload: externalOrder('WO-8') })
+	).json();
 	expect((await postRemap(String(stored.id))).status).toBe(409);
 	expect((await postRemap(String(stored.id + 1000))).status).toBe(404);
 	expect((await postRemap('latest')).status).toBe(400);
