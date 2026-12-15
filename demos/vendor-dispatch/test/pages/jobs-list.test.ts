@@ -23,7 +23,7 @@ test('the list shows every job, and each row opens its job', async () => {
 	await expect(page).toHaveURL(/\/jobs\/\d+$/);
 });
 
-test('choosing a state filter changes the list and the address, and survives a reload', async () => {
+test('a state filter changes the list and the address, and survives a reload', async () => {
 	await seed(clock);
 	await session.open('/');
 	const page = session.page;

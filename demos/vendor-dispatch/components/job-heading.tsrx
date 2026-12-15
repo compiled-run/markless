@@ -9,7 +9,13 @@ type JobHeadingProps = {
 	readonly assignedTo: string | null;
 };
 
-export default function JobHeading({ title, siteName, trade, state, assignedTo }: JobHeadingProps) @{
+export default function JobHeading({
+	title,
+	siteName,
+	trade,
+	state,
+	assignedTo,
+}: JobHeadingProps) @{
 	<header class="heading">
 		<style>
 			.heading {

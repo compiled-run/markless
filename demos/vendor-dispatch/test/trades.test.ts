@@ -7,7 +7,7 @@ import { createVendor } from '../server/vendors.ts';
 
 const clock = testClock();
 
-test('the trades are every trade a vendor offers or a job asks for, once each, in order', async () => {
+test('the trades are every trade a vendor offers or a job asks for, once, in order', async () => {
 	const site = await createSite({ name: 'Depot', lat: 51.5, lng: -0.1 });
 	await createJob({ siteId: site.id, trade: 'roofing', title: 'Slates off' }, clock);
 	await createJob({ siteId: site.id, trade: 'plumbing', title: 'Leak' }, clock);

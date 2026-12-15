@@ -20,7 +20,7 @@ test('Run the agent on a quoting job records its decision and moves the job on',
 	await expect(page.getByRole('button', { name: 'Run the agent' })).toHaveCount(0);
 });
 
-test.fails('after arriving through a link, the agent run adds its events to the timeline', async () => {
+test.fails('after a link click, an agent run adds its events to the timeline', async () => {
 	await seedJobs();
 	await session.open('/');
 	const page = session.page;

@@ -51,7 +51,7 @@ test('an approve refused with 409 rolls back and shows the error until dismissed
 	await expect(row).toContainText('pending');
 });
 
-test('a reject pressed while an approve is out keeps its own guess until its own answer', async () => {
+test('a reject pressed while an approve is out keeps its guess until its own answer', async () => {
 	await openAwaitingJob();
 	const page = session.page;
 	const row = quoteRow(page, 'Bright Sparks Electrical');

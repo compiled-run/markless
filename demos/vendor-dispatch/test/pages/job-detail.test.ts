@@ -20,7 +20,7 @@ test('a job shows its site, trade, state and quotes with vendor, price and dista
 	await expect(brightSparks.first()).toContainText('pending');
 });
 
-test('the timeline lists events newest first, and an agent decision lists why each candidate lost', async () => {
+test('the timeline is newest first, and an agent decision says why each candidate lost', async () => {
 	await seedJobs();
 	await session.open(await jobPath(awaitingApproval));
 	const timeline = session.page.getByRole('list', { name: 'Timeline' });
