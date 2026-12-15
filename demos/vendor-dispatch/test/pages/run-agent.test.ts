@@ -53,7 +53,7 @@ test('a refused agent run shows an error in place', async () => {
 	await expect(session.page.getByRole('heading', { name: quoting })).toBeVisible();
 });
 
-test.fails('a refused agent run shows the reason the API gave', async () => {
+test('a refused agent run shows the reason the API gave', async () => {
 	await seedJobs();
 	await session.open(await jobPath(quoting));
 	await refuseAgentRuns();
@@ -65,6 +65,6 @@ test.fails('a refused agent run shows the reason the API gave', async () => {
 
 async function refuseAgentRuns() {
 	await session.page.route('**/api/jobs/*/agent', (route) =>
-		route.fulfill({ status: 409, json: { error: 'The agent is busy' } }),
+		route.fulfill({ status: 409, json: { message: 'The agent is busy' } }),
 	);
 }

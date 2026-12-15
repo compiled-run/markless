@@ -69,7 +69,7 @@ test('the ledger and the balance answer 404 for a missing job and 400 for a bad 
 	for (const route of [listLedger, getBalance]) {
 		const response = await read(route, missingJobId);
 		expect(response.status).toBe(404);
-		expect(v.parse(ErrorBody, await response.json())).toEqual({ error: 'No such job' });
+		expect(v.parse(ErrorBody, await response.json())).toEqual({ message: 'No such job' });
 		expect((await read(route, 'not-a-number')).status).toBe(400);
 	}
 });
@@ -82,7 +82,7 @@ test('a refund larger than what has been paid answers 409 and records nothing', 
 	const response = await record('refunds', jobId, { amountCents: 3_001 });
 	expect(response.status).toBe(409);
 	expect(v.parse(ErrorBody, await response.json())).toEqual({
-		error: 'The refund is larger than what has been paid',
+		message: 'The refund is larger than what has been paid',
 	});
 
 	const balance = v.parse(Balance, await (await read(getBalance, jobId)).json());

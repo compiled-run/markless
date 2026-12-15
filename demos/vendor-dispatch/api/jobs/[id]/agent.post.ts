@@ -5,14 +5,12 @@ import { Decision } from '../../../lib/quotes.ts';
 import { badRequest, reply } from '../../../lib/validate.ts';
 import { runAgent } from '../../../server/agent.ts';
 import { systemClock } from '../../../server/clock.ts';
-import { errorResponse } from '../../../server/errors.ts';
+import { respond } from '../../../server/errors.ts';
 
 export default async function decide({ params }: EndpointHttpContext<{ id: string }>) {
-	const target = v.safeParse(IdParams, params);
-	if (!target.success) return badRequest(target.issues);
-	try {
+	return await respond(async () => {
+		const target = v.safeParse(IdParams, params);
+		if (!target.success) return badRequest(target.issues);
 		return reply(Decision, await runAgent(target.output.id, systemClock));
-	} catch (error) {
-		return errorResponse(error);
-	}
+	});
 }

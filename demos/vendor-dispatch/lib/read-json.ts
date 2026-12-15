@@ -20,6 +20,6 @@ export async function readJson<Schema extends v.GenericSchema>(
 async function errorMessage(response: Response): Promise<string> {
 	const body: unknown = await response.json().catch(() => null);
 	const parsed = v.safeParse(ErrorBody, body);
-	if (parsed.success) return parsed.output.error;
-	return `The server answered ${response.status} ${response.statusText}`;
+	if (parsed.success) return parsed.output.message;
+	return 'The server could not answer. Try again.';
 }

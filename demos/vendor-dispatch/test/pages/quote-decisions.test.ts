@@ -42,7 +42,7 @@ test('an approve refused with 409 rolls back and shows the error until dismissed
 	await approving.arrived;
 	await expect(row).toContainText('approved');
 
-	await approving.answer(409, { error: 'Quote 3 is no longer pending' });
+	await approving.answer(409, { message: 'Quote 3 is no longer pending' });
 	await expect(row.getByRole('alert')).toContainText('Quote 3 is no longer pending');
 	await expect(row).toContainText('pending');
 

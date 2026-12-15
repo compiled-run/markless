@@ -11,7 +11,8 @@ export type FilterOptions = {
 export async function loadFilterOptions(): Promise<FilterOptions> {
 	if (import.meta.env.SSR) {
 		const { listSites } = await import('../server/sites.ts');
-		const { sites } = await listSites(v.parse(ListSitesQuery, {}));
+		const { plainly } = await import('../server/errors.ts');
+		const { sites } = await plainly(() => listSites(v.parse(ListSitesQuery, {})));
 		return { sites, trades };
 	}
 	const { sites } = await getJson('/api/sites', SiteList);

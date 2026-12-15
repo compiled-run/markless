@@ -7,7 +7,8 @@ export async function loadJobDetail(id: string, signal: AbortSignal): Promise<Jo
 	const jobId = v.parse(IdText, id);
 	if (import.meta.env.SSR) {
 		const { findJobDetail } = await import('../server/job-detail.ts');
-		const detail = await findJobDetail(jobId);
+		const { plainly } = await import('../server/errors.ts');
+		const detail = await plainly(() => findJobDetail(jobId));
 		if (detail === null) return null;
 		return v.parse(JobDetail, detail);
 	}

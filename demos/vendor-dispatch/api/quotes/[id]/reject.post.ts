@@ -3,18 +3,16 @@ import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
 import { Quote, QuoteActionRequest } from '../../../lib/quotes.ts';
 import { badRequest, readBody, reply } from '../../../lib/validate.ts';
-import { systemClock } from '../../../server/clock.ts';
-import { errorResponse } from '../../../server/errors.ts';
 import { rejectQuote } from '../../../server/approvals.ts';
+import { systemClock } from '../../../server/clock.ts';
+import { respond } from '../../../server/errors.ts';
 
 export default async function reject({ params, request }: EndpointHttpContext<{ id: string }>) {
-	const target = v.safeParse(IdParams, params);
-	if (!target.success) return badRequest(target.issues);
-	const input = await readBody(request, QuoteActionRequest);
-	if (!input.success) return badRequest(input.issues);
-	try {
+	return await respond(async () => {
+		const target = v.safeParse(IdParams, params);
+		if (!target.success) return badRequest(target.issues);
+		const input = await readBody(request, QuoteActionRequest);
+		if (!input.success) return badRequest(input.issues);
 		return reply(Quote, await rejectQuote(target.output.id, input.output.actor, systemClock));
-	} catch (error) {
-		return errorResponse(error);
-	}
+	});
 }
