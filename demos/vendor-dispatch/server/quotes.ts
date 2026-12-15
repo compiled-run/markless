@@ -24,7 +24,6 @@ export type Assignment = {
 	createdAt: Date;
 };
 
-
 export async function addQuote(jobId: number, quote: NewQuote, clock: Clock): Promise<Quote> {
 	const [added] = await sql<Quote[]>`
 		insert into quotes (job_id, vendor_id, amount_cents, created_at)

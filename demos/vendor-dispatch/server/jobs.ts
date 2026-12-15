@@ -50,9 +50,8 @@ export async function listJobs(filters: JobFilters): Promise<{ jobs: Job[]; next
 		order by id
 		limit ${filters.limit + 1}
 	`;
-	if (jobs.length <= filters.limit) return { jobs: [...jobs], nextAfter: null };
 	const page = jobs.slice(0, filters.limit);
-	return { jobs: page, nextAfter: page[page.length - 1].id };
+	return { jobs: page, nextAfter: jobs.length > filters.limit ? page[page.length - 1].id : null };
 }
 
 export async function getJob(id: number): Promise<Job> {
@@ -90,9 +89,7 @@ export async function transition<S extends JobState, To extends Next<S>>(
 }
 
 export async function moveJob(id: number, to: JobState, actor: string, clock: Clock): Promise<Job> {
-	return await sql.begin(async (transaction) => {
-		const job = await getJob(id);
-		if (!canMove(job, to)) throw new ConflictError(`A ${job.state} job cannot move to ${to}`);
-		return await transition(transaction, job, to, actor, clock);
-	});
+	const job = await getJob(id);
+	if (!canMove(job, to)) throw new ConflictError(`A ${job.state} job cannot move to ${to}`);
+	return await sql.begin((transaction) => transition(transaction, job, to, actor, clock));
 }

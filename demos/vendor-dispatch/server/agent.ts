@@ -67,13 +67,11 @@ function lostTo(winner: QuoteCandidate, candidate: QuoteCandidate): string | nul
 }
 
 export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
+	const job = await getJob(jobId);
+	if (!hasState(job, 'quoting')) throw new ConflictError(`Job ${jobId} is ${job.state}; the agent only decides quoting jobs`);
+	const decision = decide(job, await quoteCandidates(jobId, clock));
+	const { vendorId, quoteId, reason, evidence } = decision;
 	return await sql.begin(async (transaction) => {
-		const job = await getJob(jobId);
-		if (!hasState(job, 'quoting')) {
-			throw new ConflictError(`Job ${jobId} is ${job.state}; the agent only decides quoting jobs`);
-		}
-		const decision = decide(job, await quoteCandidates(jobId, clock));
-		const { vendorId, quoteId, reason, evidence } = decision;
 		await appendEvent(
 			transaction,
 			{
