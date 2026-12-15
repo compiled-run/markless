@@ -139,6 +139,40 @@ test('a handler that throws after writing leaves no partial write, and the task 
 	}
 });
 
+test('a failure recorded after another worker has finished the task does not make it pending again', async () => {
+	for (let iteration = 0; iteration < iterations; iteration++) {
+		await emptyQueue();
+		const clock = testClock();
+		const [task] = await enqueueTasks(clock, 1);
+		let otherWorker: Promise<unknown> | undefined;
+		const throwOnceOtherWorkerWaits: TaskHandlers = {
+			note: async (transaction) => {
+				const [{ workerPid }] = await transaction`select pg_backend_pid() as worker_pid`;
+				let otherPid: number | undefined;
+				otherWorker = otherConnections.begin(async (other) => {
+					[{ otherPid }] = await other`select pg_backend_pid() as other_pid`;
+					await other`select id from tasks where id = ${task.id} for update`;
+					await other`update tasks set status = 'done', attempts = attempts + 1 where id = ${task.id}`;
+				});
+				for (;;) {
+					if (otherPid === undefined) {
+						await transaction`select 1`;
+						continue;
+					}
+					const [{ blockers }] = await transaction`select pg_blocking_pids(${otherPid}::int) as blockers`;
+					if (blockers.includes(workerPid)) break;
+				}
+				throw new Error('broke while the other worker waited');
+			},
+		};
+
+		const afterFailure = await runNext(clock, throwOnceOtherWorkerWaits);
+		await otherWorker;
+		expect(afterFailure).toMatchObject({ id: task.id, status: 'done' });
+		expect(await sql`select status from tasks where id = ${task.id}`).toEqual([{ status: 'done' }]);
+	}
+});
+
 test('a worker whose connection is killed mid-handler leaves the task claimable', async () => {
 	for (let iteration = 0; iteration < iterations; iteration++) {
 		await emptyQueue();

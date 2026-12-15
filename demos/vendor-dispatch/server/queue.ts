@@ -66,10 +66,12 @@ async function recordFailure(task: Task, error: unknown): Promise<Task> {
 		set attempts = attempts + 1,
 		    last_error = ${message},
 		    status = case when attempts + 1 >= ${maxAttempts} then 'failed' else 'pending' end
-		where id = ${task.id}
+		where id = ${task.id} and status = 'pending'
 		returning *
 	`;
-	return failed;
+	if (failed) return failed;
+	const [finishedElsewhere] = await sql<Task[]>`select * from tasks where id = ${task.id}`;
+	return finishedElsewhere;
 }
 
 export async function listTasks(status: TaskStatus): Promise<Task[]> {
