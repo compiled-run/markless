@@ -31,9 +31,8 @@ async function approveFailsWhileRejectIsOut() {
 	await answer('saves');
 }
 
-// The reload's changed answer runs the block's gate again, which closes the @catch; true on main before the fix.
 for (const mode of ['CSR', 'SSR'] as const) {
-	test.fails(`${mode}: the first press fails while the second is out, and the second press's reload changes the answer: the failure stays shown`, async () => {
+	test(`${mode}: the first press fails while the second is out, and the second press's reload changes the answer: the failure stays shown`, async () => {
 		await ready(mode);
 		await approveFailsWhileRejectIsOut();
 		await answer('reads');
@@ -43,7 +42,7 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		expect(text('[data-error]')).toContain('The quote has expired');
 	});
 
-	test.fails(`${mode}: reset clears the kept failure without fetching again`, async () => {
+	test(`${mode}: reset clears the kept failure without fetching again`, async () => {
 		await ready(mode);
 		await approveFailsWhileRejectIsOut();
 		await answer('reads');

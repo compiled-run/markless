@@ -414,7 +414,8 @@ across all three cases:
   after it, inside the same boundary, in a range opened by a runtime comment
   anchor that page-level comment walks skip. A later refresh that fulfills
   commits the `@try` arm over the whole boundary, which removes the `@catch`
-  content; one that rejects again replaces only that range. On the first load
+  content; one that rejects again replaces only that range. A `@catch` a
+  handler's rejection opened is the exception (handler rejection, below). On the first load
   `@catch` is still the only content. Every boundary follows this rule, nested
   or not; a nested boundary's failure is handled by that boundary and never
   reaches an outer `@catch`, because the outer boundary does not read the
@@ -469,8 +470,12 @@ across all three cases:
   failure reaches only the nearest `@try` around the handler's element, also
   when the handler is a callback prop a child or grandchild calls. Nothing
   rejected among the block's async values, so `reset` clears the `@catch`
-  without fetching again. A promise the handler starts but neither returns
-  nor awaits is not watched.
+  without fetching again. The `@catch` stays until `reset` or the next
+  failure: a later refresh of the block's values that fulfills, such as
+  the reload after another press's save, updates the kept content and
+  leaves the `@catch` open, so a failure is never erased before the person
+  saw it. A promise the handler starts but neither returns nor awaits is
+  not watched.
 - Form submit pending (2026-11-11, owner; extent per the async-dx
   research): while a `submit` handler's returned promise runs, the
   submitted form carries `aria-busy="true"` and the control that submitted

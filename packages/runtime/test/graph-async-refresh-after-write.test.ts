@@ -233,7 +233,7 @@ async function failedGate() {
 	return { graph, plane: graph.asyncPlane!()!, people, count };
 }
 
-test.fails("a handler's failure under another save's mark stays when that save's reload brings a changed answer", async () => {
+test("a handler's failure under another save's mark stays when that save's reload brings a changed answer", async () => {
 	const { graph, plane, people, count } = await failedGate();
 	plane.markEntry('computed:people', true);
 	plane.markEntry('computed:count', true);
@@ -249,7 +249,7 @@ test.fails("a handler's failure under another save's mark stays when that save's
 	expect(graph.read('computed:count', [])).toMatchObject({ status: 'rejected', error: new Error('Saving failed') });
 });
 
-test.fails("a handler's failure stays through a later refresh of the block's values, and reset clears it", async () => {
+test("a handler's failure stays through a later refresh of the block's values, and reset clears it", async () => {
 	const { graph, plane, people, count } = await failedGate();
 	plane.failHandler('computed:count', new Error('Saving failed'));
 	graph.write({ graphNodeId: 'state:team', path: [], value: 'red' });
@@ -265,7 +265,7 @@ test.fails("a handler's failure stays through a later refresh of the block's val
 	expect(graph.read('computed:count', ['status'])).toBe('fulfilled');
 });
 
-test.fails("a later press's save refresh does not re-ask a gate a handler's failure settled before that save began", async () => {
+test("a later press's save refresh does not re-ask a gate a handler's failure settled before that save began", async () => {
 	const { graph, plane, people, count } = await failedGate();
 	plane.failHandler('computed:count', new Error('Saving failed'));
 	void plane.refreshAfterWrite(versions(graph, 'computed:people', 'computed:count'));
