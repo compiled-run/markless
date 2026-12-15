@@ -50,6 +50,8 @@ export {
 export {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	IN_PLACE_GET_POLICY,
+	IN_PLACE_POST_OR_GET_POLICY,
 	IN_PLACE_SUBMIT_POLICY,
 	isInPlaceSubmitPolicy,
 	parseEventHostEntries,
@@ -109,9 +111,15 @@ export type ProtocolSyncPolicyCondition =
 			readonly value: unknown;
 	  }
 	| {
-			/** The submit event sends a same-origin POST in this tab: the runtime sends it in place instead. */
+			/**
+			 * The submit event is a same-origin submit in this tab with one of `methods` (`post` when absent): the runtime sends a
+			 * POST in place, and follows a GET as a link to its address.
+			 */
 			readonly type: 'submits-in-place';
+			readonly methods?: ReadonlyArray<ProtocolInPlaceMethod>;
 	  };
+
+export type ProtocolInPlaceMethod = 'post' | 'get';
 
 export type ProtocolSyncPolicyBranch = {
 	readonly when: ProtocolSyncPolicyCondition;
@@ -148,11 +156,12 @@ export type ProtocolSubmitEventFacts = {
 	/**
 	 * A form with no submit handler that the runtime sends in place, and what a successful send does to its fields:
 	 * `reset` shows the fresh form a reload would, `keep` leaves a form whose fields are bound to state as it is.
+	 * `navigate`: a form no POST is sent in place from, whose GET submits are followed in place as a link.
 	 */
 	readonly inPlaceSubmit?: ProtocolInPlaceSubmit;
 };
 
-export type ProtocolInPlaceSubmit = 'reset' | 'keep';
+export type ProtocolInPlaceSubmit = 'reset' | 'keep' | 'navigate';
 
 export function protocolEventActionKind(
 	record: Pick<ProtocolEventRecord, 'action'>,

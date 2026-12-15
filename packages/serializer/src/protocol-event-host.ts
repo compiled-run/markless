@@ -1,4 +1,8 @@
-import type { ProtocolSyncPolicy } from './protocol.ts';
+import type {
+	ProtocolSyncPolicy,
+	ProtocolSyncPolicyBranch,
+	ProtocolSyncPolicyCondition,
+} from './protocol.ts';
 
 /**
  * The attribute the server writes on each served element that hosts an event
@@ -7,7 +11,8 @@ import type { ProtocolSyncPolicy } from './protocol.ts';
  * element's position. Grammar: entries joined by `;`, each
  * `name[:ref][!policy]`, where `ref` is the record's index in its region's event
  * list (or `-` for an event an external delegate owns) and `policy` is `p`, `s`,
- * `ps`, `f` (prevent a submit the runtime sends in place) or an index into the container's sync-policy table.
+ * `ps`, `f` (prevent a POST the runtime sends in place), `g` (prevent a GET the runtime follows as a link), `fg`
+ * (both) or an index into the container's sync-policy table.
  */
 export const PROTOCOL_EVENT_HOST_ATTRIBUTE = 'm:on';
 /** The inert script holding each distinct conditional sync policy of a container once. */
@@ -18,13 +23,15 @@ export const PROTOCOL_EVENT_HOST_REF_SEPARATOR = ':';
 export const PROTOCOL_EVENT_HOST_POLICY_SEPARATOR = '!';
 export const PROTOCOL_EVENT_HOST_DELEGATED_REF = '-';
 
-export type ProtocolConstantSyncPolicyCode = 'p' | 's' | 'ps' | 'f';
+export type ProtocolConstantSyncPolicyCode = 'p' | 's' | 'ps' | 'f' | 'g' | 'fg';
 
 const CONSTANT_CODES: ReadonlySet<string> = new Set<ProtocolConstantSyncPolicyCode>([
 	'p',
 	's',
 	'ps',
 	'f',
+	'g',
+	'fg',
 ]);
 
 export type ProtocolEventHostEntry = {
@@ -75,7 +82,10 @@ export function constantSyncPolicyCode(
 	policy: ProtocolSyncPolicy,
 ): ProtocolConstantSyncPolicyCode | undefined {
 	const branches = 'branches' in policy ? policy.branches : [policy];
-	if (isInPlaceSubmitPolicy(policy)) return 'f';
+	if (isInPlaceSubmitPolicy(policy)) {
+		const methods = policy.when.methods ?? ['post'];
+		return `${methods.includes('post') ? 'f' : ''}${methods.includes('get') ? 'g' : ''}` as ProtocolConstantSyncPolicyCode;
+	}
 	let prevent = false;
 	let stop = false;
 	for (const branch of branches) {
@@ -106,7 +116,23 @@ export const IN_PLACE_SUBMIT_POLICY = {
 	actions: ['preventDefault'],
 } as const satisfies ProtocolSyncPolicy;
 
-export function isInPlaceSubmitPolicy(policy: ProtocolSyncPolicy): boolean {
+/** The policy of a form a GET submit may leave and no POST is sent in place from: only a same-origin GET is prevented, and followed as a link. */
+export const IN_PLACE_GET_POLICY = {
+	when: { type: 'submits-in-place', methods: ['get'] },
+	actions: ['preventDefault'],
+} as const satisfies ProtocolSyncPolicy;
+
+/** The policy of a form the runtime sends in place that may also be submitted as a GET, which it follows as a link. */
+export const IN_PLACE_POST_OR_GET_POLICY = {
+	when: { type: 'submits-in-place', methods: ['post', 'get'] },
+	actions: ['preventDefault'],
+} as const satisfies ProtocolSyncPolicy;
+
+export function isInPlaceSubmitPolicy(
+	policy: ProtocolSyncPolicy,
+): policy is ProtocolSyncPolicyBranch & {
+	readonly when: Extract<ProtocolSyncPolicyCondition, { readonly type: 'submits-in-place' }>;
+} {
 	return (
 		!('branches' in policy) &&
 		policy.when.type === 'submits-in-place' &&
