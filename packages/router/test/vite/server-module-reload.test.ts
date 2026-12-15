@@ -109,7 +109,7 @@ describe('a server module value across dev edits', () => {
 		}
 	});
 
-	test.fails('an edit of a page keeps the server module instance its server render reads', async () => {
+	test('an edit of a page keeps the server module instance its server render reads', async () => {
 		const root = await app();
 		const server = await startFixtureDev(root, { watch: true });
 		try {

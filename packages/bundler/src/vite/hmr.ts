@@ -577,8 +577,23 @@ export function createViteHmr(options: ViteHmrOptions) {
 		// environments (nitro) render pages from their own runner but skip this hook,
 		// so whichever pass runs first has to deliver their reload too.
 		const runnerHots = moduleRunnerHots(targets, hot);
-		const reloadModuleRunner = () => {
-			for (const runnerHot of runnerHots) runnerHot.send?.({ type: 'full-reload' });
+		// A reload naming no file drops every evaluation, server modules and the values they hold included.
+		const reloadModuleRunner = (files?: ReadonlySet<string>) => {
+			for (const runnerHot of runnerHots) {
+				if (!files) runnerHot.send?.({ type: 'full-reload' });
+				else
+					for (const file of files)
+						runnerHot.send?.({ type: 'full-reload', triggeredBy: file });
+			}
+		};
+		const runnerFiles = new Set<string>(ctx.file ? [ctx.file] : []);
+		const recordInvalidation = (
+			target: DevEnvironment,
+			invalidated: ReadonlySet<EnvironmentModuleNode>,
+		) => {
+			recordUnreportedInvalidation(target, invalidated);
+			if (targets.get(target) !== 'server') return;
+			for (const module of invalidated) if (module.file) runnerFiles.add(module.file);
 		};
 
 		if (!options.enabled) {
@@ -613,7 +628,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			for (const module of listed) {
 				const invalidated = new Set<EnvironmentModuleNode>();
 				target.moduleGraph?.invalidateModule?.(module, invalidated, ctx.timestamp, true);
-				recordUnreportedInvalidation(target, invalidated);
+				recordInvalidation(target, invalidated);
 			}
 		}
 		const files = changedFiles([...modules]);
@@ -709,7 +724,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 								ctx.timestamp,
 								true,
 							);
-							recordUnreportedInvalidation(targetEnvironment, invalidated);
+							recordInvalidation(targetEnvironment, invalidated);
 						}
 					}
 				}
@@ -733,12 +748,12 @@ export function createViteHmr(options: ViteHmrOptions) {
 						true,
 						true,
 					);
-					recordUnreportedInvalidation(targetEnvironment, invalidated);
+					recordInvalidation(targetEnvironment, invalidated);
 				}
 			}
 		}
 
-		reloadModuleRunner();
+		reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
 		if (pages === 'all') {
