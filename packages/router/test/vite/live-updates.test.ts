@@ -234,7 +234,7 @@ test('a setInterval poll in attach refreshes quietly and stops when the page is 
 	await page.close();
 });
 
-test.fails('an async value re-run by an EventSource message refreshes as quietly as a setInterval poll', async () => {
+test('an async value re-run by an EventSource message refreshes as quietly as a setInterval poll', async () => {
 	const origin = built!.origin;
 	const page = await watchedPage();
 	await page.goto(`${origin}/`);
