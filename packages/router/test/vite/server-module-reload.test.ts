@@ -45,8 +45,8 @@ afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-// The dev server's info log says which edits Vite saw; a failure prints it.
-process.env.MARKLESS_FIXTURE_DEV_LOG_LEVEL = 'info';
+// Vite's HMR debug log names each file change it saw; a failure prints it.
+process.env.DEBUG = 'vite:hmr';
 
 let slowestRequestMs = 0;
 const trail: string[] = [];
