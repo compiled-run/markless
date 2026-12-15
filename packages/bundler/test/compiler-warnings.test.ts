@@ -229,3 +229,45 @@ test('a route request prints no warning about a write its unlinked compile could
 		await server.close();
 	}
 });
+
+// The router renders a page anew instead of changing its props, so a page reading into them is not stale.
+const PAGE_SOURCE = (name: string) => `export default function ${name}({ params, url }) @{
+	<main>
+		<a href={'/jobs/' + params.id + '/edit?' + url.searchParams}>Edit</a>
+		<p>{params.id.toUpperCase()}</p>
+	</main>
+}
+`;
+
+const staleRead = (warnings: ReadonlyArray<string>) =>
+	warnings.filter((message) => message.includes('MARKLESS_TEMPLATE_EXPRESSION_STATIC'));
+
+test.fails('the dev server prints no stale-read warning for a page reading its own props, and still does for a component', async () => {
+	const root = await createFixture();
+	await mkdir(join(root, 'src/pages'), { recursive: true });
+	await writeFile(join(root, 'src/pages/job.tsrx'), PAGE_SOURCE('Job'));
+	await writeFile(join(root, 'src/job-card.tsrx'), PAGE_SOURCE('JobCard'));
+	const { logger, warnings } = capturingLogger();
+	const plugins = [markless({ executionLog: 'never' })].flat();
+	const api = plugins.find((plugin) => 'api' in plugin && plugin.api?.declareRouteModules) as
+		| { api: { declareRouteModules(isRoute: (moduleId: string) => boolean): void } }
+		| undefined;
+	api!.api.declareRouteModules((moduleId) => moduleId.startsWith('src/pages/'));
+	const server = await createServer({
+		configFile: false,
+		root,
+		customLogger: logger,
+		plugins,
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		server: { middlewareMode: true, ws: false },
+	});
+	try {
+		await server.environments.client.transformRequest('/src/pages/job.tsrx');
+		expect(staleRead(warnings)).toEqual([]);
+		await server.environments.client.transformRequest('/src/job-card.tsrx');
+		expect(staleRead(warnings)).toHaveLength(2);
+		expect(staleRead(warnings).every((message) => message.includes('src/job-card.tsrx'))).toBe(true);
+	} finally {
+		await server.close();
+	}
+});
