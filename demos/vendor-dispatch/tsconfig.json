@@ -22,6 +22,7 @@
 		"markless-router-env.d.ts",
 		"document.tsrx",
 		"api",
+		"components",
 		"lib",
 		"pages",
 		"scripts",

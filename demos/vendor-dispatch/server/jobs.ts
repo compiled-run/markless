@@ -1,5 +1,5 @@
 import type { ISql, TransactionSql } from 'postgres';
-import type { Job, JobFilters, JobList, JobState, NewJob } from '../lib/jobs.ts';
+import type { Job, JobFilters, JobList, JobState, JobSummary, NewJob } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError, violates } from './errors.ts';
@@ -47,14 +47,15 @@ export async function createJob(
 }
 
 export async function listJobs(filters: JobFilters): Promise<JobList> {
-	const jobs = await sql<Job[]>`
-		select *
+	const jobs = await sql<JobSummary[]>`
+		select jobs.*, sites.name as site_name
 		from jobs
-		where id > ${filters.after ?? 0}
-		${filters.state ? sql`and state = ${filters.state}` : sql``}
-		${filters.trade ? sql`and trade = ${filters.trade}` : sql``}
-		${filters.siteId ? sql`and site_id = ${filters.siteId}` : sql``}
-		order by id
+		join sites on sites.id = jobs.site_id
+		where jobs.id > ${filters.after ?? 0}
+		${filters.state ? sql`and jobs.state = ${filters.state}` : sql``}
+		${filters.trade ? sql`and jobs.trade = ${filters.trade}` : sql``}
+		${filters.siteId ? sql`and jobs.site_id = ${filters.siteId}` : sql``}
+		order by jobs.id
 		limit ${filters.limit + 1}
 	`;
 	const page = jobs.slice(0, filters.limit);

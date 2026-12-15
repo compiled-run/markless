@@ -17,6 +17,7 @@
 	"dependencies": {
 		"@markless/core": "workspace:*",
 		"@markless/router": "workspace:*",
+		"@markless/ui": "workspace:*",
 		"nitro": "catalog:",
 		"postgres": "4.3.0",
 		"valibot": "1.6.0",
@@ -25,6 +26,7 @@
 	"devDependencies": {
 		"@markless/compiler": "workspace:*",
 		"@markless/typescript-plugin": "workspace:*",
+		"@playwright/test": "1.64.1",
 		"@tsrx/content-mapper": "0.1.2",
 		"@types/node": "24.12.2",
 		"typescript": "^5.9.3",

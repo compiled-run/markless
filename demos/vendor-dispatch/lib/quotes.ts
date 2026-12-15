@@ -19,6 +19,12 @@ export const Quote = v.object({
 	createdAt: Timestamp,
 });
 
+export const QuoteOffer = v.object({
+	...Quote.entries,
+	vendorName: v.string(),
+	distanceKm: v.number(),
+});
+
 export const AssignmentStatus = v.picklist(['offered', 'confirmed', 'declined']);
 
 export const Assignment = v.object({
@@ -46,9 +52,15 @@ export const Decision = v.object({
 	evidence: v.object({ candidates: v.array(CandidateEvidence) }),
 });
 
+export const DecisionEvidence = v.object({
+	reason: v.string(),
+	candidates: v.array(CandidateEvidence),
+});
+
 export type NewQuote = v.InferOutput<typeof CreateQuoteRequest>;
 export type QuoteStatus = v.InferOutput<typeof QuoteStatus>;
 export type Quote = v.InferOutput<typeof Quote>;
+export type QuoteOffer = v.InferOutput<typeof QuoteOffer>;
 export type Assignment = v.InferOutput<typeof Assignment>;
 export type CandidateEvidence = v.InferOutput<typeof CandidateEvidence>;
 export type Decision = v.InferOutput<typeof Decision>;

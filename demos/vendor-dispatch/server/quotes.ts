@@ -1,4 +1,4 @@
-import type { NewQuote, Quote } from '../lib/quotes.ts';
+import type { NewQuote, Quote, QuoteOffer } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError, violates } from './errors.ts';
@@ -18,6 +18,21 @@ export async function listQuotes(jobId: number): Promise<Quote[]> {
 		from quotes
 		where job_id = ${jobId}
 		order by id
+	`;
+}
+
+export async function listQuoteOffers(jobId: number): Promise<QuoteOffer[]> {
+	return await sql<QuoteOffer[]>`
+		select
+			quotes.*,
+			vendors.name as vendor_name,
+			great_circle_km(sites.lat, sites.lng, vendors.lat, vendors.lng) as distance_km
+		from quotes
+		join vendors on vendors.id = quotes.vendor_id
+		join jobs on jobs.id = quotes.job_id
+		join sites on sites.id = jobs.site_id
+		where quotes.job_id = ${jobId}
+		order by quotes.id
 	`;
 }
 

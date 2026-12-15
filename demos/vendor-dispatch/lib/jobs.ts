@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { Actor, Id, IdText, Timestamp } from './fields.ts';
-import { Assignment, Quote } from './quotes.ts';
+import { Assignment, QuoteOffer } from './quotes.ts';
+import { Site } from './sites.ts';
 import { Trade, trades } from './trades.ts';
 
 export const jobStates = [
@@ -63,8 +64,13 @@ export const Job = v.object({
 	updatedAt: Timestamp,
 });
 
+export const JobSummary = v.object({
+	...Job.entries,
+	siteName: v.string(),
+});
+
 export const JobList = v.object({
-	jobs: v.array(Job),
+	jobs: v.array(JobSummary),
 	nextAfter: v.nullable(v.number()),
 });
 
@@ -81,7 +87,8 @@ export const JobEvent = v.object({
 
 export const JobDetail = v.object({
 	job: Job,
-	quotes: v.array(Quote),
+	site: Site,
+	quotes: v.array(QuoteOffer),
 	events: v.array(JobEvent),
 	assignment: v.nullable(Assignment),
 });
@@ -91,6 +98,7 @@ export type JobFilters = v.InferOutput<typeof ListJobsQuery>;
 export type Job<State extends JobState = JobState> = Omit<v.InferOutput<typeof Job>, 'state'> & {
 	state: State;
 };
+export type JobSummary = v.InferOutput<typeof JobSummary>;
 export type JobList = v.InferOutput<typeof JobList>;
 export type JobEvent = v.InferOutput<typeof JobEvent>;
 export type JobDetail = v.InferOutput<typeof JobDetail>;
