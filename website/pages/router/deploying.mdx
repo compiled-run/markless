@@ -69,6 +69,21 @@ A host runs many copies of your server, called *instances*, and each has its own
 const pool = (globalThis.dbPool ??= createPool(process.env.DATABASE_URL));
 ```
 
+## Code that runs when the server starts and stops
+
+A file in `plugins/` runs once when the server starts. Its `close` hook runs once when the server stops: on SIGTERM or SIGINT in the built Node server, and when the dev server stops or restarts. Pages, api routes and plugins share one copy of each module, so the hook closes the same pool your routes use:
+
+```ts title="plugins/pool.ts"
+import { definePlugin } from 'nitro';
+import { pool } from '../server/db.ts';
+
+export default definePlugin((nitroApp) => {
+	nitroApp.hooks.hook('close', () => pool.end());
+});
+```
+
+The built server finishes requests already in flight, runs the hook, and exits once nothing holds it open. A Cloudflare Worker has no stop, so its `close` hook never runs. If `CI` or `TEST` is set where the built server runs, it stops at once without running the hook.
+
 <Collapsible summary="Nitro settings in vite.config.ts">
 
 Put Nitro settings under a top-level `nitro` key, and the router merges them in. This app serves from a sub-path:
