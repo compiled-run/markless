@@ -61,6 +61,9 @@ export default function QuoteRow({
 				color: #a01818;
 			}
 			.problem {
+				display: flex;
+				gap: 12px;
+				align-items: center;
 				color: #a01818;
 			}
 		</style>

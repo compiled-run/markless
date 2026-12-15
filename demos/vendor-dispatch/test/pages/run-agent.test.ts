@@ -20,6 +20,20 @@ test('Run the agent on a quoting job records its decision and moves the job on',
 	await expect(page.getByRole('button', { name: 'Run the agent' })).toHaveCount(0);
 });
 
+test.fails('after arriving through a link, the agent run adds its events to the timeline', async () => {
+	await seedJobs();
+	await session.open('/');
+	const page = session.page;
+	await page.getByRole('link', { name: quoting }).click();
+	await expect(page.getByRole('heading', { name: quoting })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Run the agent' }).click();
+
+	await expect(page.getByText('Awaiting approval', { exact: true })).toBeVisible();
+	const timeline = page.getByRole('list', { name: 'Timeline' });
+	await expect(timeline.locator(':scope > li')).toHaveCount(3);
+});
+
 test('a job that is not quoting offers no agent run', async () => {
 	await seedJobs();
 	await session.open(await jobPath(awaitingApproval));
