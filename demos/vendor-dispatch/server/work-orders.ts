@@ -6,10 +6,18 @@ import {
 	type MappingError,
 	type StoredWorkOrder,
 } from '../lib/work-orders.ts';
+import type { JobPriority } from '../lib/jobs.ts';
 import { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { createJob } from './jobs.ts';
+
+const priorities: Record<ExternalWorkOrder['priority'], JobPriority> = {
+	P1: 'emergency',
+	P2: 'urgent',
+	P3: 'routine',
+	P4: 'planned',
+};
 
 export type IngestResult =
 	| { status: 'stored'; order: StoredWorkOrder }
@@ -121,7 +129,13 @@ async function mapPayload(
 		returning id
 	`;
 	const job = await createJob(
-		{ siteId: site.id, trade: trade.output, title: order.summary },
+		{
+			siteId: site.id,
+			trade: trade.output,
+			title: order.summary,
+			description: order.description,
+			priority: priorities[order.priority],
+		},
 		clock,
 		transaction,
 	);

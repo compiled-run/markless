@@ -34,7 +34,11 @@ async function storedPayloads() {
 }
 
 async function createdJobs() {
-	return await sql`select id, site_id, trade, title, state from jobs order by id`;
+	return await sql`
+		select id, site_id, trade, title, description, priority, state
+		from jobs
+		order by id
+	`;
 }
 
 beforeEach(async () => {
@@ -57,6 +61,8 @@ test('a valid order is stored and mapped into a site and a new job', async () =>
 		siteId: site.id,
 		trade: 'plumbing',
 		title: 'Leak under the staff kitchen sink',
+		description: externalOrder().description,
+		priority: 'urgent',
 		state: 'new',
 	});
 	expect(result).toEqual({

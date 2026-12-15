@@ -14,9 +14,18 @@ import { apiContext } from './support/api.ts';
 
 type Handler = (context: EndpointHttpContext) => Promise<Response>;
 
-async function call(handler: Handler, path: string, options: { body?: unknown; params?: Record<string, string> } = {}) {
-	const init = options.body === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(options.body) };
-	const response = await handler(apiContext(new Request(`http://localhost${path}`, init), options.params));
+async function call(
+	handler: Handler,
+	path: string,
+	options: { body?: unknown; params?: Record<string, string> } = {},
+) {
+	const init =
+		options.body === undefined
+			? { method: 'GET' }
+			: { method: 'POST', body: JSON.stringify(options.body) };
+	const response = await handler(
+		apiContext(new Request(`http://localhost${path}`, init), options.params),
+	);
 	return { status: response.status, body: await response.json() };
 }
 
@@ -36,14 +45,19 @@ async function vendor() {
 }
 
 async function postJob(siteId: number, trade = 'electrical') {
-	const created = await call(createJob, '/api/jobs', { body: { siteId, trade, title: 'Lights out' } });
+	const created = await call(createJob, '/api/jobs', {
+		body: { siteId, trade, title: 'Lights out' },
+	});
 	return created.body.id as number;
 }
 
 async function quotingJobWithQuote() {
 	const jobId = await postJob((await site()).id);
 	const params = { id: String(jobId) };
-	await call(moveJob, `/api/jobs/${jobId}/transition`, { params, body: { to: 'quoting', actor: 'user:ada' } });
+	await call(moveJob, `/api/jobs/${jobId}/transition`, {
+		params,
+		body: { to: 'quoting', actor: 'user:ada' },
+	});
 	const quote = await call(addQuote, `/api/jobs/${jobId}/quotes`, {
 		params,
 		body: { vendorId: (await vendor()).id, amountCents: 12_500 },
@@ -53,9 +67,16 @@ async function quotingJobWithQuote() {
 
 test('POST /api/jobs answers 201 with a new job, and its times as ISO strings', async () => {
 	const { id: siteId } = await site();
-	const created = await call(createJob, '/api/jobs', { body: { siteId, trade: ' electrical ', title: 'Lights out' } });
+	const created = await call(createJob, '/api/jobs', {
+		body: { siteId, trade: ' electrical ', title: 'Lights out' },
+	});
 	expect(created.status).toBe(201);
-	expect(created.body).toMatchObject({ siteId, trade: 'electrical', title: 'Lights out', state: 'new' });
+	expect(created.body).toMatchObject({
+		siteId,
+		trade: 'electrical',
+		title: 'Lights out',
+		state: 'new',
+	});
 	expect(created.body.createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
 });
 
@@ -64,8 +85,32 @@ test('POST /api/jobs answers 400 per bad field and 404 for a missing site', asyn
 	expect(invalid.status).toBe(400);
 	expect(Object.keys(invalid.body.fields).sort()).toEqual(['siteId', 'title', 'trade']);
 
-	const missing = await call(createJob, '/api/jobs', { body: { siteId: 999_999, trade: 'electrical', title: 'Lights out' } });
+	const missing = await call(createJob, '/api/jobs', {
+		body: { siteId: 999_999, trade: 'electrical', title: 'Lights out' },
+	});
 	expect(missing).toEqual({ status: 404, body: { error: 'No site 999999' } });
+});
+
+test('POST /api/jobs takes an optional description and priority, and refuses an unknown priority', async () => {
+	const { id: siteId } = await site();
+	const body = {
+		siteId,
+		trade: 'electrical',
+		title: 'Lights out',
+		description: 'Whole floor',
+		priority: 'urgent',
+	};
+	const created = await call(createJob, '/api/jobs', { body });
+	expect(created.body).toMatchObject({ description: 'Whole floor', priority: 'urgent' });
+
+	const plain = await call(createJob, '/api/jobs', {
+		body: { siteId, trade: 'electrical', title: 'Lights out' },
+	});
+	expect(plain.body).toMatchObject({ description: null, priority: null });
+
+	const unknown = await call(createJob, '/api/jobs', { body: { ...body, priority: 'whenever' } });
+	expect(unknown.status).toBe(400);
+	expect(Object.keys(unknown.body.fields)).toEqual(['priority']);
 });
 
 test('GET /api/jobs filters by state, trade and site', async () => {
@@ -74,7 +119,10 @@ test('GET /api/jobs filters by state, trade and site', async () => {
 	const electrical = await postJob(first.id);
 	const plumbing = await postJob(first.id, 'plumbing');
 	const elsewhere = await postJob(second.id);
-	await call(moveJob, '/', { params: { id: String(plumbing) }, body: { to: 'quoting', actor: 'user:ada' } });
+	await call(moveJob, '/', {
+		params: { id: String(plumbing) },
+		body: { to: 'quoting', actor: 'user:ada' },
+	});
 
 	const ids = async (query: string) =>
 		(await call(listJobs, `/api/jobs?${query}`)).body.jobs.map((job: { id: number }) => job.id);
@@ -110,10 +158,14 @@ test('GET /api/jobs/:id answers with the job, its quotes, events and assignment,
 	expect(detail.status).toBe(200);
 	expect(detail.body.job).toMatchObject({ id: jobId, state: 'quoting' });
 	expect(detail.body.quotes.map((quote: { id: number }) => quote.id)).toEqual([quoteId]);
-	expect(detail.body.events).toMatchObject([{ kind: 'transition', fromState: 'new', toState: 'quoting' }]);
+	expect(detail.body.events).toMatchObject([
+		{ kind: 'transition', fromState: 'new', toState: 'quoting' },
+	]);
 	expect(detail.body.assignment).toBeNull();
 
-	expect((await call(jobDetail, '/api/jobs/999999', { params: { id: '999999' } })).status).toBe(404);
+	expect((await call(jobDetail, '/api/jobs/999999', { params: { id: '999999' } })).status).toBe(
+		404,
+	);
 	expect((await call(jobDetail, '/api/jobs/abc', { params: { id: 'abc' } })).status).toBe(400);
 });
 
@@ -140,7 +192,9 @@ test('POST /api/jobs/:id/quotes answers 400, 404 and 409', async () => {
 
 	expect((await add({ vendorId: 'x', amountCents: -5 })).status).toBe(400);
 	expect((await add({ vendorId: 999_999, amountCents: 100 })).status).toBe(404);
-	expect((await add({ vendorId: (await vendor()).id, amountCents: 100 }, { id: '999999' })).status).toBe(404);
+	expect(
+		(await add({ vendorId: (await vendor()).id, amountCents: 100 }, { id: '999999' })).status,
+	).toBe(404);
 	const { vendorId } = (await call(jobDetail, '/', { params })).body.quotes[0];
 	expect((await add({ vendorId, amountCents: 100 })).status).toBe(409);
 });
@@ -149,7 +203,10 @@ test('POST /api/jobs/:id/agent decides, then answers 409 once the job has moved 
 	const { params, quoteId } = await quotingJobWithQuote();
 	const decided = await call(runAgent, '/', { params, body: {} });
 	expect(decided.status).toBe(200);
-	expect(decided.body).toMatchObject({ quoteId, reason: 'Bright sparks is the cheapest qualified electrical vendor in range' });
+	expect(decided.body).toMatchObject({
+		quoteId,
+		reason: 'Bright sparks is the cheapest qualified electrical vendor in range',
+	});
 	expect(decided.body.evidence.candidates).toHaveLength(1);
 
 	expect((await call(runAgent, '/', { params, body: {} })).status).toBe(409);
@@ -160,7 +217,8 @@ test('POST /api/jobs/:id/agent decides, then answers 409 once the job has moved 
 test('POST /api/quotes/:id/approve assigns once, then answers 409; bad input is 400 and a missing quote 404', async () => {
 	const { params, quoteId } = await quotingJobWithQuote();
 	await call(runAgent, '/', { params, body: {} });
-	const approve = (body: unknown, id = String(quoteId)) => call(approveQuote, '/', { params: { id }, body });
+	const approve = (body: unknown, id = String(quoteId)) =>
+		call(approveQuote, '/', { params: { id }, body });
 
 	expect((await approve({})).status).toBe(400);
 	expect((await approve({ actor: 'user:bo' }, '999999')).status).toBe(404);
@@ -173,11 +231,15 @@ test('POST /api/quotes/:id/approve assigns once, then answers 409; bad input is 
 test('POST /api/quotes/:id/reject sends the job back to quoting, then answers 409', async () => {
 	const { params, quoteId } = await quotingJobWithQuote();
 	await call(runAgent, '/', { params, body: {} });
-	const reject = (body: unknown, id = String(quoteId)) => call(rejectQuote, '/', { params: { id }, body });
+	const reject = (body: unknown, id = String(quoteId)) =>
+		call(rejectQuote, '/', { params: { id }, body });
 
 	expect((await reject({ actor: 'nobody' })).status).toBe(400);
 	expect((await reject({ actor: 'user:bo' }, '999999')).status).toBe(404);
-	expect((await reject({ actor: 'user:bo' })).body).toMatchObject({ id: quoteId, status: 'rejected' });
+	expect((await reject({ actor: 'user:bo' })).body).toMatchObject({
+		id: quoteId,
+		status: 'rejected',
+	});
 	expect((await call(jobDetail, '/', { params })).body.job.state).toBe('quoting');
 	expect((await reject({ actor: 'user:bo' })).status).toBe(409);
 });

@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
+import jobDetail from '../api/jobs/[id].get.ts';
 import listWorkOrders from '../api/work-orders.get.ts';
 import receiveWorkOrder from '../api/work-orders.post.ts';
 import remapWorkOrder from '../api/work-orders/[id]/remap.post.ts';
@@ -128,6 +129,21 @@ test('POST /api/work-orders/:id/remap maps an order once its trade code exists',
 		status: 'mapped',
 		jobId: await onlyJobId(),
 		mappingError: null,
+	});
+});
+
+test('the job a work order became shows its description and priority', async () => {
+	const order = await (
+		await post({ source: 'facilities-portal', payload: externalOrder('WO-9') })
+	).json();
+	const request = new Request(`http://localhost/api/jobs/${order.jobId}`);
+	const response = await jobDetail(apiContext(request, { id: String(order.jobId) }));
+
+	expect(response.status).toBe(200);
+	expect((await response.json()).job).toMatchObject({
+		title: 'Lights out on the first floor',
+		description: 'Breaker trips as soon as it is reset.',
+		priority: 'routine',
 	});
 });
 

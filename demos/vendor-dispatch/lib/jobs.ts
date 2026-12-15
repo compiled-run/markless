@@ -15,12 +15,18 @@ export const jobStates = [
 
 export type JobState = (typeof jobStates)[number];
 
+export const jobPriorities = ['emergency', 'urgent', 'routine', 'planned'] as const;
+
+export type JobPriority = (typeof jobPriorities)[number];
+
 const Text = (message: string) => v.pipe(v.string(message), v.trim(), v.nonEmpty(message));
 
 export const CreateJobRequest = v.object({
 	siteId: Id,
 	trade: Trade,
 	title: Text('Enter a title'),
+	description: v.optional(Text('Enter a description or leave it out')),
+	priority: v.optional(v.picklist(jobPriorities, `Choose one of ${jobPriorities.join(', ')}`)),
 });
 
 export const TransitionRequest = v.object({
@@ -50,6 +56,8 @@ export const Job = v.object({
 	siteId: v.number(),
 	trade: v.picklist(trades),
 	title: v.string(),
+	description: v.nullable(v.string()),
+	priority: v.nullable(v.picklist(jobPriorities)),
 	state: v.picklist(jobStates),
 	createdAt: Timestamp,
 	updatedAt: Timestamp,

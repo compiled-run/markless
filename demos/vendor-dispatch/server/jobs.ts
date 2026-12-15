@@ -1,5 +1,5 @@
 import type { ISql, TransactionSql } from 'postgres';
-import type { JobFilters, JobState, NewJob } from '../lib/jobs.ts';
+import type { JobFilters, JobPriority, JobState, NewJob } from '../lib/jobs.ts';
 import type { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -23,6 +23,8 @@ export type Job<S extends JobState = JobState> = {
 	siteId: number;
 	trade: Trade;
 	title: string;
+	description: string | null;
+	priority: JobPriority | null;
 	state: S;
 	createdAt: Date;
 	updatedAt: Date;
@@ -34,9 +36,11 @@ export async function createJob(
 	database: ISql = sql,
 ): Promise<Job<'new'>> {
 	const now = clock.now();
+	const description = job.description ?? null;
+	const priority = job.priority ?? null;
 	const [created] = await database<Job<'new'>[]>`
-		insert into jobs (site_id, trade, title, created_at, updated_at)
-		values (${job.siteId}, ${job.trade}, ${job.title}, ${now}, ${now})
+		insert into jobs (site_id, trade, title, description, priority, created_at, updated_at)
+		values (${job.siteId}, ${job.trade}, ${job.title}, ${description}, ${priority}, ${now}, ${now})
 		returning *
 	`.catch((error) => {
 		if (error.constraint_name === 'jobs_site_id_fkey')
