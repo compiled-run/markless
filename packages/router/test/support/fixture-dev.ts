@@ -8,6 +8,8 @@ export type FixtureDevServer = {
 	readonly origin: string;
 	/** Everything the dev server printed so far, for a failure message. */
 	output(): string;
+	/** Reports a file the test wrote to the dev server's watcher, as Vite's own watcher would. */
+	changed(file: string): void;
 	close(): Promise<void>;
 };
 
@@ -51,6 +53,7 @@ export async function startFixtureDev(
 			done({
 				origin: line.slice(FIXTURE_DEV_READY.length + 1).trim(),
 				output: () => output,
+				changed: (file) => void proc.stdin.write(`${file}\n`),
 				close: async () => {
 					proc.stdin.end();
 					await exited;

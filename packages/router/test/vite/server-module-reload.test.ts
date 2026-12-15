@@ -45,33 +45,28 @@ afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-// Vite's HMR debug log names each file change it saw; a failure prints it.
-process.env.DEBUG = 'vite:hmr';
-
-let slowestRequestMs = 0;
-const trail: string[] = [];
-const resource = async (origin: string) => {
-	const started = performance.now();
-	const answer = (await (await fetch(`${origin}/api/resource`)).json()) as ResourceAnswer;
-	slowestRequestMs = Math.max(slowestRequestMs, performance.now() - started);
-	return answer;
-};
+const resource = async (origin: string) =>
+	(await (await fetch(`${origin}/api/resource`)).json()) as ResourceAnswer;
 
 function withServerOutput(server: FixtureDevServer, error: unknown): Error {
 	const message = error instanceof Error ? error.message : String(error);
-	return new Error(
-		`${message}\nslowest /api/resource request: ${Math.round(slowestRequestMs)} ms\ninstances: ${trail.join(' | ')}\ndev server output:\n${server.output()}`,
-		{ cause: error },
-	);
+	return new Error(`${message}\ndev server output:\n${server.output()}`, { cause: error });
 }
 const page = async (origin: string) => (await fetch(`${origin}/`)).text();
 const shown = (answer: ResourceAnswer) => `<p data-resource="">${answer.name} ${answer.id}</p>`;
 
-async function edit(root: string, file: string, from: string, to: string): Promise<void> {
+async function edit(
+	server: FixtureDevServer,
+	root: string,
+	file: string,
+	from: string,
+	to: string,
+): Promise<void> {
 	const path = join(root, file);
 	const source = await readFile(path, 'utf8');
 	expect(source).toContain(from);
 	await writeFile(path, source.replace(from, to));
+	server.changed(path);
 }
 
 function expectOneLiveInstance({ ledger, id }: ResourceAnswer): void {
@@ -86,11 +81,10 @@ describe('a server module value across dev edits', () => {
 			const { origin } = server;
 			const first = await resource(origin);
 			expect(first.ledger).toEqual({ opened: 1, closed: 0, live: [first.id] });
-			trail.push(`start ${JSON.stringify(first.ledger)}`);
 			let previous = first.id;
 			for (const edition of [1, 2, 3]) {
 				await appendFile(join(root, 'server/resource.ts'), `// edit ${edition}\n`);
-				trail.push(`edit ${edition} written`);
+				server.changed(join(root, 'server/resource.ts'));
 				await expect
 					.poll(async () => (await resource(origin)).id, { timeout: 20_000 })
 					.not.toBe(previous);
@@ -104,7 +98,6 @@ describe('a server module value across dev edits', () => {
 					)
 					.toBe(true);
 				const answer = await resource(origin);
-				trail.push(`edit ${edition} ${JSON.stringify(answer.ledger)}`);
 				expectOneLiveInstance(answer);
 				previous = answer.id;
 			}
@@ -121,7 +114,7 @@ describe('a server module value across dev edits', () => {
 		try {
 			const { origin } = server;
 			expect((await resource(origin)).name).toBe('jobs');
-			await edit(root, 'server/resource-name.ts', "'jobs'", "'quotes'");
+			await edit(server, root, 'server/resource-name.ts', "'jobs'", "'quotes'");
 			await expect
 				.poll(async () => (await resource(origin)).name, { timeout: 20_000 })
 				.toBe('quotes');
@@ -140,7 +133,7 @@ describe('a server module value across dev edits', () => {
 			const { origin } = server;
 			const before = await resource(origin);
 			expect(await page(origin)).toContain(shown(before));
-			await edit(root, 'pages/index.tsrx', '<main>', '<main data-edited>');
+			await edit(server, root, 'pages/index.tsrx', '<main>', '<main data-edited>');
 			await expect
 				.poll(async () => page(origin), { timeout: 20_000 })
 				.toContain('data-edited');
