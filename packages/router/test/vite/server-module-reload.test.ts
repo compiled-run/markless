@@ -1,0 +1,121 @@
+import {
+	appendFile,
+	cp,
+	mkdir,
+	mkdtemp,
+	readFile,
+	realpath,
+	rm,
+	symlink,
+	writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'pathe';
+import { afterAll, describe, expect, test, vi } from 'vitest';
+import { startFixtureDev } from '../support/fixture-dev.ts';
+
+// server/resource.ts opens a fake resource at module top level and closes it from import.meta.hot.dispose; the ledger on globalThis counts opens and closes.
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 180_000 });
+
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+const roots: string[] = [];
+
+type Ledger = { opened: number; closed: number; live: number[] };
+type ResourceAnswer = { id: number; name: string; ledger: Ledger };
+
+async function app(): Promise<string> {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-server-module-reload-')));
+	roots.push(root);
+	await cp(resolve(import.meta.dirname, '../fixtures/server-resource-app'), root, {
+		recursive: true,
+	});
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(
+		resolve(packagesRoot, 'router/node_modules/nitro'),
+		join(root, 'node_modules/nitro'),
+		'dir',
+	);
+	return root;
+}
+
+afterAll(async () => {
+	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
+});
+
+const resource = async (origin: string) =>
+	(await (await fetch(`${origin}/api/resource`)).json()) as ResourceAnswer;
+const page = async (origin: string) => (await fetch(`${origin}/`)).text();
+const shown = (answer: ResourceAnswer) => `<p data-resource="">${answer.name} ${answer.id}</p>`;
+
+async function edit(root: string, file: string, from: string, to: string): Promise<void> {
+	const path = join(root, file);
+	const source = await readFile(path, 'utf8');
+	expect(source).toContain(from);
+	await writeFile(path, source.replace(from, to));
+}
+
+function expectOneLiveInstance({ ledger, id }: ResourceAnswer): void {
+	expect(ledger).toEqual({ opened: ledger.opened, closed: ledger.opened - 1, live: [id] });
+}
+
+describe('a server module value across dev edits', () => {
+	test.fails('each edit of the server module closes the instance it replaces', async () => {
+		const root = await app();
+		const server = await startFixtureDev(root, { watch: true });
+		try {
+			const { origin } = server;
+			const first = await resource(origin);
+			expect(first.ledger).toEqual({ opened: 1, closed: 0, live: [first.id] });
+			let previous = first.id;
+			for (const edition of [1, 2, 3]) {
+				await appendFile(join(root, 'server/resource.ts'), `// edit ${edition}\n`);
+				await expect
+					.poll(async () => (await resource(origin)).id, { timeout: 20_000 })
+					.not.toBe(previous);
+				const answer = await resource(origin);
+				expectOneLiveInstance(answer);
+				expect(await page(origin)).toContain(shown(answer));
+				previous = answer.id;
+			}
+		} finally {
+			await server.close();
+		}
+	});
+
+	test.fails('an edit of a module the server module imports closes the instance it replaces', async () => {
+		const root = await app();
+		const server = await startFixtureDev(root, { watch: true });
+		try {
+			const { origin } = server;
+			expect((await resource(origin)).name).toBe('jobs');
+			await edit(root, 'server/resource-name.ts', "'jobs'", "'quotes'");
+			await expect
+				.poll(async () => (await resource(origin)).name, { timeout: 20_000 })
+				.toBe('quotes');
+			expectOneLiveInstance(await resource(origin));
+		} finally {
+			await server.close();
+		}
+	});
+
+	test.fails('an edit of a page keeps the server module instance its server render reads', async () => {
+		const root = await app();
+		const server = await startFixtureDev(root, { watch: true });
+		try {
+			const { origin } = server;
+			const before = await resource(origin);
+			expect(await page(origin)).toContain(shown(before));
+			await edit(root, 'pages/index.tsrx', '<main>', '<main data-edited>');
+			await expect
+				.poll(async () => page(origin), { timeout: 20_000 })
+				.toContain('data-edited');
+			expect((await resource(origin)).ledger).toEqual(before.ledger);
+			expect(await page(origin)).toContain(shown(before));
+		} finally {
+			await server.close();
+		}
+	});
+});
