@@ -64,6 +64,7 @@ test('approving a quote assigns its vendor, rejects the other quotes and moves t
 		jobId: job.id,
 		vendorId: cheap.vendorId,
 		quoteId: cheap.id,
+		status: 'offered',
 	});
 	expect(await getAssignment(job.id)).toEqual(assignment);
 	expect((await listQuotes(job.id)).map((quote) => [quote.id, quote.status])).toEqual([

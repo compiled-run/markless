@@ -9,7 +9,7 @@ export const transitions = {
 	new: ['quoting', 'cancelled'],
 	quoting: ['awaiting_approval', 'cancelled'],
 	awaiting_approval: ['assigned', 'quoting', 'cancelled'],
-	assigned: ['in_progress', 'cancelled'],
+	assigned: ['in_progress', 'quoting', 'cancelled'],
 	in_progress: ['completed'],
 	completed: [],
 	cancelled: [],

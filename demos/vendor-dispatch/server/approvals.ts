@@ -57,7 +57,7 @@ async function insertAssignment(
 		`;
 		return assignment;
 	} catch (error) {
-		if (violates(error, 'assignments_job_id_key')) {
+		if (violates(error, 'assignments_one_live_per_job')) {
 			throw new ConflictError(`Job ${quote.jobId} is already assigned`);
 		}
 		throw error;

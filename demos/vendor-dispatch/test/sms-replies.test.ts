@@ -14,6 +14,16 @@ function smsReply(id: string, from: string, text: string): SmsReply {
 	return { type: 'message.received', data: { id, from, text } };
 }
 
+async function assignmentStatuses(jobId: number) {
+	const rows = await sql<{ status: string }[]>`
+		select status
+		from assignments
+		where job_id = ${jobId}
+		order by id
+	`;
+	return rows.map((row) => row.status);
+}
+
 async function recordedReplies() {
 	return await sql`select message_id, vendor_id, job_id, outcome from sms_replies order by message_id`;
 }
@@ -34,6 +44,7 @@ test('a YES from the assigned vendor starts the job and records the message as e
 	await receiveSmsReply(smsReply('msg-1', vendorPhone, ' Yes '), clock);
 
 	expect((await getJob(jobId)).state).toBe('in_progress');
+	expect(await assignmentStatuses(jobId)).toEqual(['confirmed']);
 	expect((await listEvents(jobId)).at(-1)).toMatchObject({
 		kind: 'transition',
 		fromState: 'assigned',
@@ -46,14 +57,15 @@ test('a YES from the assigned vendor starts the job and records the message as e
 	]);
 });
 
-test('a NO from the assigned vendor cancels the job, the only other move an assigned job has', async () => {
+test('a NO from the assigned vendor declines the offer and sends the job back to quoting', async () => {
 	const { jobId, vendorId } = await assignedJob(clock, vendorPhone);
 	await receiveSmsReply(smsReply('msg-2', vendorPhone, 'no'), clock);
 
-	expect((await getJob(jobId)).state).toBe('cancelled');
+	expect((await getJob(jobId)).state).toBe('quoting');
+	expect(await assignmentStatuses(jobId)).toEqual(['declined']);
 	expect((await listEvents(jobId)).at(-1)).toMatchObject({
 		fromState: 'assigned',
-		toState: 'cancelled',
+		toState: 'quoting',
 		actor: 'webhook:sms',
 		evidence: { vendorId, messageId: 'msg-2', text: 'no' },
 	});
@@ -72,6 +84,24 @@ test('a YES after the job has started finds no open offer and changes nothing', 
 	expect(await listEvents(jobId)).toEqual(eventsAfterFirst);
 	expect((await recordedReplies()).at(-1)).toEqual({
 		messageId: 'msg-4',
+		vendorId,
+		jobId: null,
+		outcome: 'no_open_offer',
+	});
+});
+
+test('a YES after a NO finds no open offer and changes nothing', async () => {
+	const { jobId, vendorId } = await assignedJob(clock, vendorPhone);
+	await receiveSmsReply(smsReply('msg-8', vendorPhone, 'NO'), clock);
+	const eventsAfterNo = await listEvents(jobId);
+
+	await receiveSmsReply(smsReply('msg-9', vendorPhone, 'YES'), clock);
+
+	expect((await getJob(jobId)).state).toBe('quoting');
+	expect(await assignmentStatuses(jobId)).toEqual(['declined']);
+	expect(await listEvents(jobId)).toEqual(eventsAfterNo);
+	expect((await recordedReplies()).at(-1)).toEqual({
+		messageId: 'msg-9',
 		vendorId,
 		jobId: null,
 		outcome: 'no_open_offer',

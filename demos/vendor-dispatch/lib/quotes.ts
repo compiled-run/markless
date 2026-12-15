@@ -19,11 +19,14 @@ export const Quote = v.object({
 	createdAt: Timestamp,
 });
 
+export const AssignmentStatus = v.picklist(['offered', 'confirmed', 'declined']);
+
 export const Assignment = v.object({
 	id: v.number(),
 	jobId: v.number(),
 	vendorId: v.number(),
 	quoteId: v.number(),
+	status: AssignmentStatus,
 	createdAt: Timestamp,
 });
 
