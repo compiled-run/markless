@@ -108,7 +108,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
 
-	test.fails('page code that reads a server env value stops the build and names the value', async () => {
+	test('page code that reads a server env value stops the build and names the value', async () => {
 		const message = await buildError(await app('env-read'));
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expect(message).toContain('VENDOR_API_KEY');

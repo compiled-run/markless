@@ -724,4 +724,18 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			"import { STARTER_DEV_PORTS } from './starter-ports.ts';",
 		],
 	},
+	MARKLESS_SERVER_IN_BROWSER: {
+		summary: 'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		what: 'Files in `server/`, `api/` and `middleware/` run only on the server. A page that imports one at the top of a file sends it to the browser too, where its env values are `undefined` and its source is public. A `process.env` read in code the browser keeps is `undefined` there as well. The build stops and lists every module from the page to the first server-only file, or to the read. Only `NODE_ENV` is filled in for the browser.',
+		how: 'Load server code inside `if (import.meta.env.SSR)` with `await import(…)`, and in the browser half fetch an [API route](/router/api-routes) that calls it. The build drops the server half from the browser. A value the browser really needs goes in a `VITE_` variable, which is public. See [Data](/router/data).',
+		example: [
+			'export async function loadQuote(jobs: number) {',
+			'\tif (import.meta.env.SSR) {',
+			"\t\tconst { quote } = await import('../server/quotes.ts');",
+			'\t\treturn quote(jobs);',
+			'\t}',
+			'\treturn (await fetch(`/api/quote?jobs=${jobs}`)).json();',
+			'}',
+		],
+	},
 };
