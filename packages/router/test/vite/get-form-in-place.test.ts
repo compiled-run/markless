@@ -70,7 +70,7 @@ const controls = (page: Page) =>
 		q: document.querySelector<HTMLInputElement>('[data-q]')!.value,
 	}));
 
-test.fails('only a page with a GET form carries the check its boot runs on submit', async () => {
+test('only a page with a GET form carries the check its boot runs on submit', async () => {
 	const served = async (path: string) => (await fetch(server!.origin + path)).text();
 	const jobs = await served('/jobs');
 	expect(jobs).toContain(';self.__mGo||=');
@@ -92,7 +92,7 @@ describe('with JavaScript off, a GET form is the browser’s', () => {
 });
 
 describe('with JavaScript on, a GET form navigates in place', () => {
-	test.fails('the address takes the fields without the empty ones, the list reads it, and no page loads', async () => {
+	test('the address takes the fields without the empty ones, the list reads it, and no page loads', async () => {
 		const { page, documents, errors, close } = await open(true);
 		const entries = await page.evaluate(() => history.length);
 		await page.selectOption('[data-state]', 'done');
@@ -107,7 +107,7 @@ describe('with JavaScript on, a GET form navigates in place', () => {
 		await close();
 	});
 
-	test.fails('a part with its own state elsewhere on the page keeps it', async () => {
+	test('a part with its own state elsewhere on the page keeps it', async () => {
 		const { page, close } = await open(true);
 		await page.click('[data-press]');
 		await page.click('[data-press]');
@@ -123,7 +123,7 @@ describe('with JavaScript on, a GET form navigates in place', () => {
 		await close();
 	});
 
-	test.fails('Back and Forward bring back the address, the list and the controls together', async () => {
+	test('Back and Forward bring back the address, the list and the controls together', async () => {
 		const { page, close } = await open(true);
 		await page.selectOption('[data-state]', 'open');
 		await page.fill('[data-q]', 'Fix');
@@ -154,7 +154,7 @@ describe('with JavaScript on, a GET form navigates in place', () => {
 		await close();
 	});
 
-	test.fails('a button with formmethod="get" on a POST form navigates in place to the address it names', async () => {
+	test('a button with formmethod="get" on a POST form navigates in place to the address it names', async () => {
 		const { page, documents, close } = await open(true);
 		await page.click('[data-find]');
 		await page.waitForFunction(() => document.querySelectorAll('[data-list] li').length === 1);
@@ -180,7 +180,7 @@ describe('a GET form costs its page what a link costs', () => {
 		return { scripts: scripts.sort(), address };
 	};
 
-	test.fails('typing and pressing Find loads the scripts a link to the same address loads, and wakes nothing else', async () => {
+	test('typing and pressing Find loads the scripts a link to the same address loads, and wakes nothing else', async () => {
 		const submitted = await scriptsFor(async (page) => {
 			await page.fill('[data-q]', 'lift');
 			await page.click('[data-find]');

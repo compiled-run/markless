@@ -87,6 +87,10 @@ test('only a page with a form sent in place carries the check its boot runs on s
 	expect(shelf).toMatch(/m:on="[^"]*submit(:\d+)?!f"/);
 	expect(await served('/start')).not.toContain('__mInPlace');
 	expect(await served('/done')).not.toContain('__mInPlace');
+	// The GET check rides only on a page with a form a GET submit may leave, such as a button with formmethod="get".
+	expect(shelf).toContain(';self.__mGo||=');
+	expect(await served('/rows')).toContain(';self.__mInPlace||=');
+	expect(await served('/rows')).not.toContain(';self.__mGo||=');
 });
 
 describe('with JavaScript off, a plain form is the browser’s', () => {
@@ -530,7 +534,7 @@ describe('each encoding reaches the route as the browser sends it', () => {
 		});
 });
 
-test.fails('a submitter with formmethod="get" opens the page it names in place, as a link to it would', async () => {
+test('a submitter with formmethod="get" opens the page it names in place, as a link to it would', async () => {
 	const { page, documents, posts, close } = await open(true);
 	await page.fill('[data-title]', 'look');
 	await page.click('[data-submit-get]');
