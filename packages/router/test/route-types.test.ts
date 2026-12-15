@@ -88,6 +88,51 @@ test('produces TypeScript route types that accept and reject expected values', (
 	).toEqual([]);
 });
 
+test.fails('a typed link to a page of the app may carry a query, and an unknown path is still refused', () => {
+	const manifest = buildRouteManifestFromFileIds([
+		'/pages/index.tsrx',
+		'/pages/about.tsrx',
+		'/pages/blog/[slug].tsrx',
+	]);
+	const sources = new Map([
+		['/routes.d.ts', createRouteTypesDeclaration(manifest)],
+		[
+			'/test.ts',
+			[
+				'import type { MarklessRouterLinkProps } from "./routes";',
+				'const about: MarklessRouterLinkProps = { href: "/about?tab=team" };',
+				'const home: MarklessRouterLinkProps = { href: "/?q=lift&page=2" };',
+				'const post: MarklessRouterLinkProps = { href: "/blog/[slug]?tab=notes", params: { slug: "hello" } };',
+				'// @ts-expect-error an unknown path with a query',
+				'const missing: MarklessRouterLinkProps = { href: "/missing?tab=team" };',
+				'// @ts-expect-error a route pattern with a query still needs its params',
+				'const bare: MarklessRouterLinkProps = { href: "/blog/[slug]?tab=notes" };',
+				'// @ts-expect-error a static page takes no params',
+				'const extra: MarklessRouterLinkProps = { href: "/about?tab=team", params: { slug: "x" } };',
+				'void about; void home; void post; void missing; void bare; void extra;',
+			].join('\n'),
+		],
+	]);
+	const program = ts.createProgram(
+		['/test.ts'],
+		{
+			module: ts.ModuleKind.ESNext,
+			moduleResolution: ts.ModuleResolutionKind.Bundler,
+			noEmit: true,
+			skipLibCheck: true,
+			strict: true,
+			target: ts.ScriptTarget.ES2023,
+		},
+		createMemoryCompilerHost(sources),
+	);
+
+	expect(
+		ts
+			.getPreEmitDiagnostics(program)
+			.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')),
+	).toEqual([]);
+});
+
 function createMemoryCompilerHost(sources: ReadonlyMap<string, string>) {
 	const host = ts.createCompilerHost({});
 	const originalFileExists = host.fileExists.bind(host);
