@@ -2940,6 +2940,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_SERVER_DERIVE_UNREACHABLE.ts'),
 	},
+	MARKLESS_SERVER_IN_BROWSER: {
+		description:
+			'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: true,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SERVER_IN_BROWSER.ts'),
+	},
 	MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: {
 		description: "Code that runs in the browser reads a page's http prop.",
 		internal: false,
