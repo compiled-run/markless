@@ -9,7 +9,7 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
-import type { RuntimeDemandMapArtifact } from '@markless/compiler';
+import type { RuntimeDemandMapArtifact, SemanticGraphArtifact } from '@markless/compiler';
 import { emitScalarPlanLoader } from './scalar-plan-loader.ts';
 import { scalarPlanSourceReference } from './scalar-plan-source.ts';
 import { RESIDENT_LOAD_MODULE, emitSymbolRouteTable } from './rebound-symbol-route.ts';
@@ -257,6 +257,12 @@ function emitPublicRenderModule(
 	].join('\n');
 }
 
+/** A server-only prop's members the page's code reads, as the server page artifact carries them for its host. */
+export type ServerOnlyPropReads = Omit<
+	NonNullable<SemanticGraphArtifact['serverOnlyProps']>[number],
+	'componentName'
+>;
+
 export function emitSourceModule(input: {
 	readonly filename: string;
 	readonly payloadId: string;
@@ -273,6 +279,7 @@ export function emitSourceModule(input: {
 	}>;
 	readonly storageSeeds?: ReadonlyArray<StorageSeedMetadata>;
 	readonly storageSeedImports?: ReadonlyArray<string>;
+	readonly serverOnlyPropReads?: ReadonlyArray<ServerOnlyPropReads>;
 	readonly executionLog?: MarklessExecutionLogMode;
 	readonly inlineResumerSources?: InlineResumerSourceVariants;
 	readonly prerenderBoot?: PrerenderBootArtifact;
@@ -515,6 +522,7 @@ export function emitSourceModule(input: {
 					headInjections: input.headInjections,
 					storageSeeds: input.storageSeeds,
 					storageSeedImports: input.storageSeedImports,
+					serverOnlyPropReads: input.serverOnlyPropReads,
 					inlineResumerSources: input.inlineResumerSources,
 					prerenderBoot: input.prerenderBoot,
 					sharedInlineSources: sharedInlineSources(input),
@@ -1385,6 +1393,7 @@ function emitCompiledAppDefault(input: {
 	}>;
 	readonly storageSeeds?: ReadonlyArray<StorageSeedMetadata>;
 	readonly storageSeedImports?: ReadonlyArray<string>;
+	readonly serverOnlyPropReads?: ReadonlyArray<ServerOnlyPropReads>;
 	readonly resumeModuleUrl?: string;
 	readonly prerenderWakeModuleUrl?: string;
 	readonly rootExportName: string | null;
@@ -1491,6 +1500,9 @@ function emitCompiledAppDefault(input: {
 			: [
 					...headInjectionEntry,
 					...storageSeedEntry,
+					...(input.serverOnlyPropReads?.length
+						? [`\tserverOnlyPropReads: ${JSON.stringify(input.serverOnlyPropReads)},`]
+						: []),
 					...resumeModuleEntry,
 					...prerenderWakeModuleEntry,
 					...inlineResumerEntry,

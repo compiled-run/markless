@@ -945,6 +945,12 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					executionLog: input.executionLog,
 					headInjections: headInjections.length > 0 ? headInjections : undefined,
 					storageSeeds: storageSeeds.length > 0 ? storageSeeds : undefined,
+					serverOnlyPropReads: compiled.semanticGraph.serverOnlyProps?.flatMap(
+						({ propName, reads, wholeRead }) =>
+							reads.length > 0 || wholeRead
+								? [{ propName, reads, ...(wholeRead && { wholeRead }) }]
+								: [],
+					),
 					storageSeedImports: importedStorageSeedSources(
 						compiled.semanticGraph.componentEdges,
 						input.importedModuleInterfaces,
