@@ -97,12 +97,8 @@ function finishOnOtherConnection(taskId: number) {
 
 	const finished = otherConnections.begin(async (other) => {
 		reportPid(await backendPid(other));
-		await other`
-			select id
-			from tasks
-			where id = ${taskId}
-			for update
-		`;
+		// A queued table lock is granted the moment the worker rolls back, so its failure update waits for this one.
+		await other`lock table tasks in exclusive mode`;
 		await other`
 			update tasks
 			set status = 'done', attempts = attempts + 1
