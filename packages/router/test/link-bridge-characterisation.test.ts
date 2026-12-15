@@ -315,18 +315,28 @@ describe('link bridge before the run half loads', () => {
 		expect(b.log).toEqual(['run', 'replay pointerover']);
 	});
 
-	test('a press on a link marked prefetch none, to the page shown, or to no route wakes without fetching', () => {
+	test('a press on a link marked prefetch none, or to no route, wakes without fetching', () => {
 		for (const target of [
 			(b: ReturnType<typeof bridge>) =>
 				b.anchor('/about', { [LINK]: '', [PREFETCH]: 'none' }),
-			(b: ReturnType<typeof bridge>) => b.anchor('/'),
 			(b: ReturnType<typeof bridge>) => b.anchor('/missing'),
-			(b: ReturnType<typeof bridge>) => b.anchor('https://elsewhere.test/about'),
 		]) {
 			const b = bridge();
 			b.dispatch('pointerdown', target(b));
 			expect(b.fetches).toEqual([]);
 			expect(b.loads).toHaveLength(1);
+		}
+	});
+
+	test('a press on a link to the page shown or to another site neither wakes nor fetches', () => {
+		for (const target of [
+			(b: ReturnType<typeof bridge>) => b.anchor('/'),
+			(b: ReturnType<typeof bridge>) => b.anchor('https://elsewhere.test/about'),
+		]) {
+			const b = bridge();
+			b.dispatch('pointerdown', target(b));
+			expect(b.fetches).toEqual([]);
+			expect(b.loads).toEqual([]);
 		}
 	});
 
