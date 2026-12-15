@@ -9,7 +9,8 @@
 		"route-types": "node scripts/write-route-types.ts",
 		"typecheck": "pnpm run route-types && node ../../packages/typescript-plugin/src/tsc.ts -p tsconfig.json",
 		"test": "vitest run --config vitest.config.ts",
-		"migrate": "node scripts/migrate.ts"
+		"migrate": "node scripts/migrate.ts",
+		"seed": "node scripts/seed.ts"
 	},
 	"dependencies": {
 		"@markless/core": "workspace:*",
