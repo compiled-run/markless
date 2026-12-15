@@ -13,6 +13,7 @@ export async function migrate(sql: Sql, clock: Clock, directory = migrationsDire
 		const version = file.replace(/\.sql$/, '');
 		await sql.begin(async (transaction) => {
 			await transaction`select pg_advisory_xact_lock(${migrationLockKey})`;
+			await transaction`set local client_min_messages = warning`;
 			await transaction`
 				create table if not exists schema_migrations (
 					version    text primary key,
