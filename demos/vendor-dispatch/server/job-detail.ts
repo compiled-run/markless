@@ -1,20 +1,23 @@
 import type { JobDetail } from '../lib/jobs.ts';
 import { getAssignment } from './assignments.ts';
 import { NotFoundError } from './errors.ts';
-import { listEvents } from './events.ts';
+import { listEventPage } from './events.ts';
 import { getJob } from './jobs.ts';
 import { listQuoteOffers } from './quotes.ts';
 import { getSite } from './sites.ts';
 
+const recentEvents = 50;
+
 export async function getJobDetail(id: number): Promise<JobDetail> {
 	const job = await getJob(id);
-	const [site, quotes, events, assignment] = await Promise.all([
+	const [site, quotes, recent, assignment] = await Promise.all([
 		getSite(job.siteId),
 		listQuoteOffers(id),
-		listEvents(id),
+		listEventPage(id, { limit: recentEvents }),
 		getAssignment(id),
 	]);
-	return { job, site, quotes, events, assignment };
+	const { events, nextBefore: olderEventsBefore } = recent;
+	return { job, site, quotes, events, olderEventsBefore, assignment };
 }
 
 export async function findJobDetail(id: number): Promise<JobDetail | null> {

@@ -4,6 +4,7 @@ import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError, violates } from './errors.ts';
 import { appendEvent, type Evidence } from './events.ts';
+import { pageOf } from './paging.ts';
 
 export const transitions = {
 	new: ['quoting', 'cancelled'],
@@ -51,17 +52,15 @@ export async function listJobs(filters: JobFilters): Promise<JobList> {
 		select jobs.*, sites.name as site_name
 		from jobs
 		join sites on sites.id = jobs.site_id
-		where jobs.id > ${filters.after ?? 0}
+		where jobs.id < ${filters.before ?? Number.MAX_SAFE_INTEGER}
 		${filters.state ? sql`and jobs.state = ${filters.state}` : sql``}
 		${filters.trade ? sql`and jobs.trade = ${filters.trade}` : sql``}
 		${filters.siteId ? sql`and jobs.site_id = ${filters.siteId}` : sql``}
-		order by jobs.id
+		order by jobs.id desc
 		limit ${filters.limit + 1}
 	`;
-	const page = jobs.slice(0, filters.limit);
-	const last = page.at(-1);
-	const hasMore = jobs.length > filters.limit;
-	return { jobs: page, nextAfter: hasMore && last ? last.id : null };
+	const page = pageOf(jobs, filters.limit);
+	return { jobs: page.rows, nextBefore: page.next };
 }
 
 export async function getJob(id: number): Promise<Job> {

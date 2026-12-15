@@ -19,9 +19,16 @@ test('POST /api/sites answers 201 with the new site, and GET /api/sites lists it
 	const site = v.parse(Site, await created.json());
 	expect(site.name).toBe('Riverside works');
 
-	const listed = await listSites();
+	const listed = await listSites(apiContext(new Request('http://localhost/api/sites'), {}));
 	expect(listed.status).toBe(200);
-	expect(v.parse(SiteList, await listed.json())).toContainEqual(site);
+	expect(v.parse(SiteList, await listed.json())).toEqual({ sites: [site], nextAfter: null });
+});
+
+test('GET /api/sites answers 400 for a page larger than 100', async () => {
+	const request = new Request('http://localhost/api/sites?limit=101');
+	const response = await listSites(apiContext(request, {}));
+	expect(response.status).toBe(400);
+	expect((await response.json()).fields).toEqual({ limit: ['Ask for at most 100'] });
 });
 
 test('POST /api/sites answers 400 naming each bad field', async () => {

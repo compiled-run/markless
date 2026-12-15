@@ -1,7 +1,8 @@
 import type { TransactionSql } from 'postgres';
-import type { JobEvent } from '../lib/jobs.ts';
+import type { EventCursor, EventPage, JobEvent } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
+import { pageOf } from './paging.ts';
 
 export type Evidence = JobEvent['evidence'];
 
@@ -26,6 +27,19 @@ export async function appendEvent(
 		returning *
 	`;
 	return appended;
+}
+
+export async function listEventPage(jobId: number, cursor: EventCursor): Promise<EventPage> {
+	const newestFirst = await sql<JobEvent[]>`
+		select *
+		from job_events
+		where job_id = ${jobId}
+			and id < ${cursor.before ?? Number.MAX_SAFE_INTEGER}
+		order by id desc
+		limit ${cursor.limit + 1}
+	`;
+	const page = pageOf(newestFirst, cursor.limit);
+	return { events: page.rows.toReversed(), nextBefore: page.next };
 }
 
 export async function listEvents(jobId: number): Promise<JobEvent[]> {

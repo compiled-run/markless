@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { IdText, PageSize } from './fields.ts';
 
 export const CreateSiteRequest = v.object({
 	name: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a name')),
@@ -13,7 +14,17 @@ export const Site = v.object({
 	lng: v.number(),
 });
 
-export const SiteList = v.array(Site);
+export const ListSitesQuery = v.object({
+	after: v.optional(IdText),
+	limit: PageSize(100, 100),
+});
+
+export const SiteList = v.object({
+	sites: v.array(Site),
+	nextAfter: v.nullable(v.number()),
+});
 
 export type NewSite = v.InferOutput<typeof CreateSiteRequest>;
+export type SiteCursor = v.InferOutput<typeof ListSitesQuery>;
+export type SiteList = v.InferOutput<typeof SiteList>;
 export type Site = v.InferOutput<typeof Site>;

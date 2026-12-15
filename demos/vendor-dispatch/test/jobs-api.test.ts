@@ -144,26 +144,28 @@ test('GET /api/jobs filters by state, trade and site', async () => {
 		(await call(listJobs, `/api/jobs?${query}`, { params: {} })).body.jobs.map(
 			(job: { id: number }) => job.id,
 		);
-	expect(await ids('')).toEqual([electrical, plumbing, elsewhere]);
+	expect(await ids('')).toEqual([elsewhere, plumbing, electrical]);
 	expect(await ids('state=quoting')).toEqual([plumbing]);
-	expect(await ids('trade=electrical')).toEqual([electrical, elsewhere]);
+	expect(await ids('trade=electrical')).toEqual([elsewhere, electrical]);
 	expect(await ids(`siteId=${second.id}`)).toEqual([elsewhere]);
 	expect(await ids(`trade=electrical&siteId=${first.id}`)).toEqual([electrical]);
 });
 
-test('GET /api/jobs pages by id with after and limit', async () => {
+test('GET /api/jobs lists the newest first and pages back with before and limit', async () => {
 	const { id: siteId } = await site();
-	const jobIds = [await postJob(siteId), await postJob(siteId), await postJob(siteId)];
+	const [oldest, middle, newest] = [
+		await postJob(siteId),
+		await postJob(siteId),
+		await postJob(siteId),
+	];
 
 	const firstPage = await call(listJobs, '/api/jobs?limit=2', { params: {} });
-	expect(firstPage.body.jobs.map((job: { id: number }) => job.id)).toEqual(jobIds.slice(0, 2));
-	expect(firstPage.body.nextAfter).toBe(jobIds[1]);
+	expect(firstPage.body.jobs.map((job: { id: number }) => job.id)).toEqual([newest, middle]);
+	expect(firstPage.body.nextBefore).toBe(middle);
 
-	const lastPage = await call(listJobs, `/api/jobs?limit=2&after=${firstPage.body.nextAfter}`, {
-		params: {},
-	});
-	expect(lastPage.body.jobs.map((job: { id: number }) => job.id)).toEqual([jobIds[2]]);
-	expect(lastPage.body.nextAfter).toBeNull();
+	const lastPage = await call(listJobs, `/api/jobs?limit=2&before=${middle}`, { params: {} });
+	expect(lastPage.body.jobs.map((job: { id: number }) => job.id)).toEqual([oldest]);
+	expect(lastPage.body.nextBefore).toBeNull();
 });
 
 test('GET /api/jobs answers 400 for an unknown state or a bad limit', async () => {
