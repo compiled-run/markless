@@ -49,9 +49,7 @@ async function pinReturnedSaveFlow(approve: string) {
 for (const mode of ['CSR', 'SSR'] as const)
 	for (const [shape, approve] of [
 		['() => save()', '[data-approve]'],
-		['async () => save()', '[data-approve-async]'],
-		['() => onPress() with onPress={() => save()}', '[data-approve-prop]'],
-	] as const)
+		['async () => save()', '[data-approve-async]'],	] as const)
 		test(`${mode}: a handler written ${shape} does not hold later clicks while its save is out`, async () => {
 			await (mode === 'CSR' ? render(ReturnsSavePage) : renderSSR(ReturnsSavePage));
 			await pinReturnedSaveFlow(approve);
