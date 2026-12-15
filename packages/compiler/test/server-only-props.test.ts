@@ -222,7 +222,7 @@ ${body}
 	return compiled.semanticGraph.serverOnlyProps?.find((prop) => prop.propName === 'http');
 }
 
-test.fails.each([
+test.each([
 	['a member read in the body', `\tconst id = http.locals.id;\n\t<p>{id}</p>`, ['locals']],
 	[
 		'a header read',
@@ -245,7 +245,7 @@ test.fails.each([
 	expect((await propReads(body))?.wholeRead).toBeUndefined();
 });
 
-test.fails('a read through the whole props object and a nested destructure are recorded by member', async () => {
+test('a read through the whole props object and a nested destructure are recorded by member', async () => {
 	expect(
 		await propReads(
 			`\tconst id = props.http.locals.id;\n\t<p>{id}</p>`,
@@ -259,7 +259,7 @@ test.fails('a read through the whole props object and a nested destructure are r
 	).toMatchObject({ reads: ['locals'] });
 });
 
-test.fails.each([
+test.each([
 	['handed to a function', `\tconst user = helper(http);\n\t<p>{user}</p>`],
 	['spread into an object', `\tconst copy = { ...http };\n\t<p>{copy.url.pathname}</p>`],
 	['read by a computed key', `\tconst key = 'locals';\n\t<p>{http[key].id}</p>`],
@@ -267,7 +267,7 @@ test.fails.each([
 	expect(await propReads(body)).toMatchObject({ wholeRead: true });
 });
 
-test.fails('a component that never names the prop records no reads', async () => {
+test('a component that never names the prop records no reads', async () => {
 	expect(await propReads(`\t<p>plain</p>`)).toMatchObject({ reads: [] });
 	expect((await propReads(`\t<p>plain</p>`))?.wholeRead).toBeUndefined();
 });

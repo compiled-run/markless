@@ -2261,6 +2261,10 @@ export type SemanticGraphArtifact = {
 	readonly serverOnlyProps?: ReadonlyArray<{
 		readonly componentName: string;
 		readonly propName: string;
+		/** The prop's members the component's code reads, sorted. */
+		readonly reads: ReadonlyArray<string>;
+		/** The code hands the prop on or reads it where no member can be named, so it may read any member. */
+		readonly wholeRead?: true;
 	}>;
 	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
