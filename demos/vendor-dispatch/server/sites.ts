@@ -1,5 +1,6 @@
 import type { NewSite, Site } from '../lib/sites.ts';
 import { sql } from './db.ts';
+import { NotFoundError } from './errors.ts';
 
 export async function createSite(site: NewSite): Promise<Site> {
 	const [created] = await sql<Site[]>`
@@ -8,6 +9,12 @@ export async function createSite(site: NewSite): Promise<Site> {
 		returning id, name, lat, lng
 	`;
 	return created;
+}
+
+export async function getSite(id: number): Promise<Site> {
+	const [site] = await sql<Site[]>`select id, name, lat, lng from sites where id = ${id}`;
+	if (!site) throw new NotFoundError(`No site ${id}`);
+	return site;
 }
 
 export async function listSites(): Promise<Site[]> {

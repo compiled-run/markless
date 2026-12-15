@@ -1,9 +1,16 @@
+import type { JobDetail } from '../lib/jobs.ts';
 import { listEvents } from './events.ts';
 import { getJob } from './jobs.ts';
-import { getAssignment, listQuotes } from './quotes.ts';
+import { getAssignment, listQuoteOffers } from './quotes.ts';
+import { getSite } from './sites.ts';
 
-export async function getJobDetail(id: number) {
+export async function getJobDetail(id: number): Promise<JobDetail> {
 	const job = await getJob(id);
-	const [quotes, events, assignment] = await Promise.all([listQuotes(id), listEvents(id), getAssignment(id)]);
-	return { job, quotes, events, assignment };
+	const [site, quotes, events, assignment] = await Promise.all([
+		getSite(job.siteId),
+		listQuoteOffers(id),
+		listEvents(id),
+		getAssignment(id),
+	]);
+	return { job, site, quotes, events, assignment };
 }

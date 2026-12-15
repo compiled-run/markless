@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { Actor, Id, IdText, Timestamp } from './fields.ts';
-import { Assignment, Quote } from './quotes.ts';
+import { Assignment, QuoteOffer } from './quotes.ts';
+import { Site } from './sites.ts';
 
 export const jobStates = [
 	'new',
@@ -33,7 +34,13 @@ export const ListJobsQuery = v.object({
 	siteId: v.optional(IdText),
 	after: v.optional(IdText),
 	limit: v.optional(
-		v.pipe(v.string(), v.regex(/^\d+$/, 'Enter a whole number'), v.transform(Number), v.minValue(1), v.maxValue(100)),
+		v.pipe(
+			v.string(),
+			v.regex(/^\d+$/, 'Enter a whole number'),
+			v.transform(Number),
+			v.minValue(1),
+			v.maxValue(100),
+		),
 		'20',
 	),
 });
@@ -66,10 +73,15 @@ export const JobEvent = v.object({
 
 export const JobDetail = v.object({
 	job: Job,
-	quotes: v.array(Quote),
+	site: Site,
+	quotes: v.array(QuoteOffer),
 	events: v.array(JobEvent),
 	assignment: v.nullable(Assignment),
 });
 
 export type NewJob = v.InferOutput<typeof CreateJobRequest>;
 export type JobFilters = v.InferOutput<typeof ListJobsQuery>;
+export type Job = v.InferOutput<typeof Job>;
+export type JobList = v.InferOutput<typeof JobList>;
+export type JobEvent = v.InferOutput<typeof JobEvent>;
+export type JobDetail = v.InferOutput<typeof JobDetail>;
