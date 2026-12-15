@@ -612,7 +612,10 @@ export function liftArmRenderLocalValue(
 }
 
 /** The enclosing arms' tests as one condition and the graph reads it makes; null outside an arm, in a row, or when a test cannot be read again there. */
-export function armShownGuard(state: WalkState): {
+export function armShownGuard(
+	state: WalkState,
+	shown: ReadonlyArray<SemanticGraphDependency>,
+): {
 	readonly source: string;
 	readonly reads: ReadonlyArray<SemanticGraphDependency>;
 	readonly definitions: ReadonlyArray<AnyNode>;
@@ -628,7 +631,12 @@ export function armShownGuard(state: WalkState): {
 	const reads = [...guard.nodes, ...guard.definitions].flatMap((node) =>
 		collectGraphDependencies(node, state),
 	);
-	if (reads.some((read) => readsAsyncValue(read.graphNodeId, state))) return null;
+	// A test over an async value would make a value reading only plain state async too; one already async gains no new input.
+	if (
+		reads.some((read) => readsAsyncValue(read.graphNodeId, state)) &&
+		!shown.some((read) => readsAsyncValue(read.graphNodeId, state))
+	)
+		return null;
 	return { source: guard.source, reads, definitions: guard.definitions };
 }
 
