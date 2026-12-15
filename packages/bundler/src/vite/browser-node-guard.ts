@@ -488,6 +488,8 @@ export function browserNodeGuard(): Plugin & {
 } {
 	let isServerOnly: (id: string) => boolean = () => false;
 	const violationsByEnvironment = new Map<string, NodeInBrowserViolation[]>();
+	// A resolve is a question any plugin may ask; it counts once the module graph holds the import it answered.
+	const resolvesByEnvironment = new Map<string, { violation: NodeInBrowserViolation; id: string }[]>();
 	const record = (environment: string, violation: NodeInBrowserViolation) => {
 		const list = violationsByEnvironment.get(environment) ?? [];
 		list.push(violation);
@@ -521,6 +523,7 @@ export function browserNodeGuard(): Plugin & {
 		},
 		buildStart() {
 			violationsByEnvironment.delete(this.environment.name);
+			resolvesByEnvironment.delete(this.environment.name);
 		},
 		resolveId: {
 			order: 'pre',
@@ -549,7 +552,9 @@ export function browserNodeGuard(): Plugin & {
 						),
 					);
 				}
-				record(environment.name, violation);
+				const resolves = resolvesByEnvironment.get(environment.name) ?? [];
+				resolves.push({ violation, id: resolved.id });
+				resolvesByEnvironment.set(environment.name, resolves);
 				return resolved;
 			},
 		},
@@ -593,8 +598,18 @@ export function browserNodeGuard(): Plugin & {
 		buildEnd(error) {
 			if (error) return;
 			const environment = this.environment as unknown as GuardedEnvironment;
-			const violations = [...(violationsByEnvironment.get(environment.name) ?? [])];
+			const imported = (importer: string, id: string) => {
+				const info = this.getModuleInfo(importer);
+				return !!info && (info.importedIds.includes(id) || info.dynamicallyImportedIds.includes(id));
+			};
+			const violations = [
+				...(resolvesByEnvironment.get(environment.name) ?? [])
+					.filter(({ violation, id }) => imported(violation.importer, id))
+					.map(({ violation }) => violation),
+				...(violationsByEnvironment.get(environment.name) ?? []),
+			];
 			violationsByEnvironment.delete(environment.name);
+			resolvesByEnvironment.delete(environment.name);
 			const graph = importerGraph(this);
 			// Only the first server-only module on each path: what it imports is the server's business.
 			const serverOnly: ServerInBrowserViolation[] = [];

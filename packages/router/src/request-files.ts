@@ -445,8 +445,14 @@ function requestFileWrapperSource(
 			imports.push(
 				'import { defineCachedHandler as __markless_define_cached_handler__ } from "nitro/cache";',
 			);
-			declarations = `const __markless_cached_handler__ = __markless_define_cached_handler__(${handler}, cache);\n\n`;
-			answer = '__markless_cached_handler__(event)';
+			routerNames.push(
+				'__marklessSetAsideStream as __markless_set_aside_stream__',
+				'__marklessTakeSetAsideStream as __markless_take_set_aside_stream__',
+			);
+			const run = `${handlerName}(__markless_create_http_context__(event))`;
+			declarations = `const __markless_cached_handler__ = __markless_define_cached_handler__((event) =>
+	__markless_set_aside_stream__(event, ${run}), cache);\n\n`;
+			answer = `__markless_take_set_aside_stream__(event, await __markless_cached_handler__(event), () => ${run})`;
 		}
 		wrappedDefault = `__markless_define_handler__(async (event) =>
 	__markless_refuse_cross_site_write__(event) ?? __markless_answer_in_place__(event, await ${answer}))`;

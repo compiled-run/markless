@@ -15,6 +15,7 @@ import type {
 	SourceSpan,
 } from '../../artifacts.ts';
 import { DEVICE_CALLS, DEVICE_MODULE } from '@markless/serializer/native-device';
+import { clientEnvValue, propertyName, takenBranch, unchained } from './client-env.ts';
 import { moduleSemantics, type ModuleSemantics } from './shared-ast.ts';
 
 // Script facts read yuku's scope analysis only: what each name resolves to decides how the emitted JavaScript reaches it.
@@ -45,56 +46,6 @@ const spanOf = (node: { start: number; end: number }, filename: string): SourceS
 
 const within = (node: { start: number; end: number }, outer: { start: number; end: number }) =>
 	node.start >= outer.start && node.end <= outer.end;
-
-/** `import.meta.env` as the web's production client build (Vite) defines it. */
-const CLIENT_ENV: Readonly<Record<string, boolean | string>> = {
-	SSR: false,
-	DEV: false,
-	PROD: true,
-	MODE: 'production',
-};
-
-const unchained = (node: AnyNode): AnyNode =>
-	node.type === 'ChainExpression' ? (node.expression as AnyNode) : node;
-const propertyName = (node: AnyNode): string | undefined =>
-	!node.computed && (node.property as AnyNode | undefined)?.type === 'Identifier'
-		? String((node.property as AnyNode).name)
-		: undefined;
-
-/** The value `import.meta.env.<name>` has in the web's client build, when the build defines it. */
-function clientEnvValue(node: AnyNode): boolean | string | undefined {
-	const read = unchained(node);
-	if (read.type !== 'MemberExpression') return undefined;
-	const env = read.object as AnyNode;
-	if (
-		env.type !== 'MemberExpression' ||
-		(env.object as AnyNode).type !== 'MetaProperty' ||
-		propertyName(env) !== 'env'
-	)
-		return undefined;
-	const name = propertyName(read);
-	return name !== undefined && Object.hasOwn(CLIENT_ENV, name) ? CLIENT_ENV[name] : undefined;
-}
-
-/** The branch an `if` or `?:` on an `import.meta.env` value takes in a client build; the other is dead code there. */
-function takenBranch(
-	node: AnyNode,
-): { readonly taken: AnyNode | null; readonly dead: AnyNode | null } | undefined {
-	if (node.type !== 'IfStatement' && node.type !== 'ConditionalExpression') return undefined;
-	let test = node.test as AnyNode;
-	let negated = false;
-	while (test.type === 'UnaryExpression' && test.operator === '!') {
-		negated = !negated;
-		test = test.argument as AnyNode;
-	}
-	const value = clientEnvValue(test);
-	if (value === undefined) return undefined;
-	const consequent = node.consequent as AnyNode;
-	const alternate = (node.alternate as AnyNode | null | undefined) ?? null;
-	return Boolean(value) !== negated
-		? { taken: consequent, dead: alternate }
-		: { taken: alternate, dead: consequent };
-}
 
 /** The branches a client build never runs, whose names a script does not need. */
 function deadIn(node: AnyNode, into: AnyNode[] = []): AnyNode[] {
