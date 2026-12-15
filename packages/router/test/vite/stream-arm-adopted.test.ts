@@ -209,3 +209,18 @@ test('a child with its own slower async value inside a streamed arm settles', as
 		await page.close();
 	}
 });
+
+test('without scripting, a late value shows in a @try without @pending and stays on @pending in one with it', async () => {
+	const context = await browser!.newContext({ javaScriptEnabled: false });
+	try {
+		const page = await context.newPage();
+		await page.goto(`${server!.origin}/waited`, { waitUntil: 'load' });
+		expect(await page.locator('.profile').textContent()).toBe('value waited');
+		// The whole response has arrived at load: the settled arm is in the document but only a script places it.
+		await page.goto(`${server!.origin}/profile`, { waitUntil: 'load' });
+		expect(await page.locator('template[m\\:arm]').count()).toBe(1);
+		expect(await page.locator('.profile').textContent()).toBe('loading');
+	} finally {
+		await context.close();
+	}
+});

@@ -177,6 +177,7 @@ Keep in mind:
 
 - Data that is ready within a few milliseconds goes out with the rest, and `@pending` is never sent.
 - The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first.
+- Without JavaScript, `@pending` stays on screen when the data comes after the rest of the page, because putting that content in place needs JavaScript. A `@try` with only `@catch` waits for its data before the page starts to arrive, so it shows without JavaScript too.
 - On the server, a `fetch` to your own API route goes out without the visitor's cookies, so a route that checks who is asking refuses it. Call the server code directly, as `loadReviews` does.
 
 <Collapsible

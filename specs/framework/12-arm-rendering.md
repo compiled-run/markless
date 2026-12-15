@@ -149,9 +149,13 @@ Ordering groups (parallel/sequential/reverse) are a deferred nicety.
 
 STREAMING IS THE DEFAULT SSR POSTURE. Blocking the whole page on every async
 boundary defeats @try's purpose; the router server entry streams by default and
-blocking render is the explicit opt-out. Safe because streaming degrades
+blocking render is the explicit opt-out. When scripts run, streaming degrades
 gracefully: a buffering proxy delivers one complete document whose inert
-templates commit on parse — early paint is lost, correctness never.
+templates commit on parse — early paint is lost, correctness never. With
+scripting disabled no template commits: a boundary still pending at the first
+flush keeps its @pending arm for good, and only boundaries in the shell show
+(those without @pending, item 2, and those settled by the deadline, item 3).
+This is a documented limit, not a defect (owner ruling 2026-12-15).
 
 Three-layer opt-in semantics (no configuration creep — structure and timing
 decide):
