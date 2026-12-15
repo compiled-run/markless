@@ -1,9 +1,9 @@
 import * as v from 'valibot';
-import { Actor, Id, Timestamp } from './fields.ts';
+import { Actor, Cents, Id, Timestamp } from './fields.ts';
 
 export const CreateQuoteRequest = v.object({
 	vendorId: Id,
-	amountCents: v.pipe(v.number('Enter an amount in cents'), v.integer('Enter whole cents'), v.minValue(1)),
+	amountCents: Cents,
 });
 
 export const QuoteActionRequest = v.object({ actor: Actor });

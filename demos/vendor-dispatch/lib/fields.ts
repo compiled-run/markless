@@ -5,10 +5,23 @@ export const Timestamp = v.pipe(
 	v.transform((date) => date.toISOString()),
 );
 
-export const IdText = v.pipe(v.string(), v.regex(/^[1-9]\d*$/, 'Enter a whole number above 0'), v.transform(Number));
+export const IdText = v.pipe(
+	v.string(),
+	v.regex(/^[1-9]\d*$/, 'Enter a whole number above 0'),
+	v.transform(Number),
+);
 
 export const IdParams = v.object({ id: IdText });
 
 export const Id = v.pipe(v.number('Enter an id'), v.integer('Enter a whole number'), v.minValue(1));
 
-export const Actor = v.pipe(v.string('Enter who is acting'), v.regex(/^user:\S+$/, 'Enter the actor as user:<id>'));
+export const Cents = v.pipe(
+	v.number('Enter an amount in cents'),
+	v.safeInteger('Enter whole cents'),
+	v.minValue(1, 'Enter an amount above zero'),
+);
+
+export const Actor = v.pipe(
+	v.string('Enter who is acting'),
+	v.regex(/^user:\S+$/, 'Enter the actor as user:<id>'),
+);

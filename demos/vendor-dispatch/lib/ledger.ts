@@ -1,14 +1,9 @@
 import * as v from 'valibot';
+import { Cents } from './fields.ts';
 import { Timestamp } from './timestamp.ts';
 
-export const JobIdParam = v.pipe(v.string(), v.digits(), v.transform(Number));
-
 export const CreateLedgerEntryRequest = v.object({
-	amountCents: v.pipe(
-		v.number('Enter an amount in cents'),
-		v.safeInteger('Enter whole cents'),
-		v.minValue(1, 'Enter an amount above zero'),
-	),
+	amountCents: Cents,
 	memo: v.optional(v.pipe(v.string(), v.trim())),
 });
 

@@ -53,21 +53,24 @@ test.each(recordKinds)('POST %s answers 400 naming each bad field', async (kind)
 	expect(await sql`select id from ledger_entries`).toEqual([]);
 });
 
-test.each(recordKinds)('POST %s answers 404 for a job that does not exist', async (kind) => {
-	const missingJobId = (await createJob()) + 1_000;
+test.each(recordKinds)(
+	'POST %s answers 404 for a missing job and 400 for a bad id',
+	async (kind) => {
+		const missingJobId = (await createJob()) + 1_000;
 
-	expect((await record(kind, missingJobId, { amountCents: 100 })).status).toBe(404);
-	expect((await record(kind, 'not-a-number', { amountCents: 100 })).status).toBe(404);
-});
+		expect((await record(kind, missingJobId, { amountCents: 100 })).status).toBe(404);
+		expect((await record(kind, 'not-a-number', { amountCents: 100 })).status).toBe(400);
+	},
+);
 
-test('the ledger and the balance answer 404 for a job that does not exist', async () => {
+test('the ledger and the balance answer 404 for a missing job and 400 for a bad id', async () => {
 	const missingJobId = (await createJob()) + 1_000;
 
 	for (const route of [listLedger, getBalance]) {
 		const response = await read(route, missingJobId);
 		expect(response.status).toBe(404);
 		expect(v.parse(ErrorBody, await response.json())).toEqual({ error: 'No such job' });
-		expect((await read(route, 'not-a-number')).status).toBe(404);
+		expect((await read(route, 'not-a-number')).status).toBe(400);
 	}
 });
 

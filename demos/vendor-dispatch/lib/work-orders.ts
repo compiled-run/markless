@@ -10,7 +10,11 @@ export const ExternalWorkOrder = v.object({
 			postcode: v.string(),
 			coordinates: v.object({
 				latitude: v.pipe(v.number('Enter the latitude'), v.minValue(-90), v.maxValue(90)),
-				longitude: v.pipe(v.number('Enter the longitude'), v.minValue(-180), v.maxValue(180)),
+				longitude: v.pipe(
+					v.number('Enter the longitude'),
+					v.minValue(-180),
+					v.maxValue(180),
+				),
 			}),
 		}),
 	}),
@@ -22,11 +26,9 @@ export const ExternalWorkOrder = v.object({
 
 export const IngestWorkOrderRequest = v.object({
 	source: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter the source')),
-	payload: v.looseObject({ work_order_id: v.pipe(v.string(), v.nonEmpty('Enter the work order id')) }),
-});
-
-export const WorkOrderParams = v.object({
-	id: v.pipe(v.string(), v.digits('Expected a numeric id'), v.transform(Number)),
+	payload: v.looseObject({
+		work_order_id: v.pipe(v.string(), v.nonEmpty('Enter the work order id')),
+	}),
 });
 
 export const MappingError = v.object({ path: v.string(), message: v.string() });
