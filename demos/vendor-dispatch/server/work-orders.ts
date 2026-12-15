@@ -6,6 +6,7 @@ import {
 	type MappingError,
 	type StoredWorkOrder,
 } from '../lib/work-orders.ts';
+import { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { createJob } from './jobs.ts';
@@ -102,13 +103,17 @@ async function mapPayload(
 		};
 	}
 	const order = parsed.output;
-	const [trade] = await transaction<
-		{ trade: string }[]
-	>`select trade from trade_codes where code = ${order.trade_code}`;
-	if (!trade)
+	const codes = await transaction<{ trade: string }[]>`
+		select trade
+		from trade_codes
+		where code = ${order.trade_code}
+	`;
+	const trade = v.safeParse(Trade, codes.at(0)?.trade);
+	if (!trade.success) {
 		return {
 			errors: [{ path: 'trade_code', message: `Unknown trade code ${order.trade_code}` }],
 		};
+	}
 	const { coordinates } = order.site.address;
 	const [site] = await transaction<{ id: number }[]>`
 		insert into sites (name, lat, lng)
@@ -116,7 +121,7 @@ async function mapPayload(
 		returning id
 	`;
 	const job = await createJob(
-		{ siteId: site.id, trade: trade.trade, title: order.summary },
+		{ siteId: site.id, trade: trade.output, title: order.summary },
 		clock,
 		transaction,
 	);

@@ -9,4 +9,5 @@ insert into trade_codes (code, trade) values
   ('ELEC', 'electrical'),
   ('HVAC', 'heating'),
   ('ROOF', 'roofing'),
-  ('LOCK', 'locksmith');
+  ('LOCK', 'locksmith'),
+  ('GLAZ', 'glazing');

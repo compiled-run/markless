@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { Actor, Id, IdText, Timestamp } from './fields.ts';
 import { Assignment, Quote } from './quotes.ts';
+import { Trade, trades } from './trades.ts';
 
 export const jobStates = [
 	'new',
@@ -18,7 +19,7 @@ const Text = (message: string) => v.pipe(v.string(message), v.trim(), v.nonEmpty
 
 export const CreateJobRequest = v.object({
 	siteId: Id,
-	trade: Text('Enter a trade'),
+	trade: Trade,
 	title: Text('Enter a title'),
 });
 
@@ -29,11 +30,17 @@ export const TransitionRequest = v.object({
 
 export const ListJobsQuery = v.object({
 	state: v.optional(v.picklist(jobStates, 'Choose a job state')),
-	trade: v.optional(Text('Enter a trade')),
+	trade: v.optional(Trade),
 	siteId: v.optional(IdText),
 	after: v.optional(IdText),
 	limit: v.optional(
-		v.pipe(v.string(), v.regex(/^\d+$/, 'Enter a whole number'), v.transform(Number), v.minValue(1), v.maxValue(100)),
+		v.pipe(
+			v.string(),
+			v.regex(/^\d+$/, 'Enter a whole number'),
+			v.transform(Number),
+			v.minValue(1),
+			v.maxValue(100),
+		),
 		'20',
 	),
 });
@@ -41,7 +48,7 @@ export const ListJobsQuery = v.object({
 export const Job = v.object({
 	id: v.number(),
 	siteId: v.number(),
-	trade: v.string(),
+	trade: v.picklist(trades),
 	title: v.string(),
 	state: v.picklist(jobStates),
 	createdAt: Timestamp,

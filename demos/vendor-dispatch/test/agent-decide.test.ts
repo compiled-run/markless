@@ -1,10 +1,15 @@
 import { expect, test } from 'vitest';
 import { decide } from '../server/agent.ts';
+import type { Job } from '../server/jobs.ts';
 import type { QuoteCandidate } from '../server/vendors.ts';
 
-const job = { trade: 'plumbing' };
+const job: Pick<Job, 'trade'> = { trade: 'plumbing' };
 
-function candidate(vendorId: number, amountCents: number, facts: Partial<QuoteCandidate> = {}): QuoteCandidate {
+function candidate(
+	vendorId: number,
+	amountCents: number,
+	facts: Partial<QuoteCandidate> = {},
+): QuoteCandidate {
 	return {
 		quoteId: vendorId * 10,
 		vendorId,
@@ -20,7 +25,10 @@ function candidate(vendorId: number, amountCents: number, facts: Partial<QuoteCa
 }
 
 function lostBecause(candidates: QuoteCandidate[]) {
-	return decide(job, candidates).evidence.candidates.map((evidence) => [evidence.vendorId, evidence.lostBecause]);
+	return decide(job, candidates).evidence.candidates.map((evidence) => [
+		evidence.vendorId,
+		evidence.lostBecause,
+	]);
 }
 
 test('the cheapest qualified candidate is chosen, with its quote and a reason', () => {
@@ -33,10 +41,27 @@ test('the cheapest qualified candidate is chosen, with its quote and a reason', 
 });
 
 test('every candidate appears in the evidence with its price, distance and why it lost', () => {
-	const decision = decide(job, [candidate(1, 900, { distanceKm: 3 }), candidate(2, 700, { distanceKm: 8 })]);
+	const decision = decide(job, [
+		candidate(1, 900, { distanceKm: 3 }),
+		candidate(2, 700, { distanceKm: 8 }),
+	]);
 	expect(decision.evidence.candidates).toEqual([
-		{ vendorId: 1, vendorName: 'Vendor 1', quoteId: 10, amountCents: 900, distanceKm: 3, lostBecause: 'higher price' },
-		{ vendorId: 2, vendorName: 'Vendor 2', quoteId: 20, amountCents: 700, distanceKm: 8, lostBecause: null },
+		{
+			vendorId: 1,
+			vendorName: 'Vendor 1',
+			quoteId: 10,
+			amountCents: 900,
+			distanceKm: 3,
+			lostBecause: 'higher price',
+		},
+		{
+			vendorId: 2,
+			vendorName: 'Vendor 2',
+			quoteId: 20,
+			amountCents: 700,
+			distanceKm: 8,
+			lostBecause: null,
+		},
 	]);
 });
 
@@ -59,7 +84,9 @@ test('each rule disqualifies a cheaper candidate and names itself', () => {
 });
 
 test('a price tie goes to the nearer candidate, then to the lower vendor id', () => {
-	expect(lostBecause([candidate(1, 500, { distanceKm: 9 }), candidate(3, 500), candidate(2, 500)])).toEqual([
+	expect(
+		lostBecause([candidate(1, 500, { distanceKm: 9 }), candidate(3, 500), candidate(2, 500)]),
+	).toEqual([
 		[1, 'same price, farther away'],
 		[3, 'same price and distance, higher vendor id'],
 		[2, null],
@@ -78,7 +105,14 @@ test('with no qualified candidate there is no choice, and the evidence still lis
 		reason: 'No qualified plumbing vendor in range has quoted',
 		evidence: {
 			candidates: [
-				{ vendorId: 1, vendorName: 'Vendor 1', quoteId: 10, amountCents: 500, distanceKm: 5, lostBecause: 'vendor is inactive' },
+				{
+					vendorId: 1,
+					vendorName: 'Vendor 1',
+					quoteId: 10,
+					amountCents: 500,
+					distanceKm: 5,
+					lostBecause: 'vendor is inactive',
+				},
 			],
 		},
 	});

@@ -1,5 +1,6 @@
 import type { ISql, TransactionSql } from 'postgres';
 import type { JobFilters, JobState, NewJob } from '../lib/jobs.ts';
+import type { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError } from './errors.ts';
@@ -20,7 +21,7 @@ export type Next<S extends JobState> = (typeof transitions)[S][number];
 export type Job<S extends JobState = JobState> = {
 	id: number;
 	siteId: number;
-	trade: string;
+	trade: Trade;
 	title: string;
 	state: S;
 	createdAt: Date;

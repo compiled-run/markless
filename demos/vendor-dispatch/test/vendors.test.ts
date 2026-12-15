@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import type { Trade } from '../lib/trades.ts';
 import { type TestClock, testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { createJob, moveJob } from '../server/jobs.ts';
@@ -14,7 +15,10 @@ function daysFrom(clock: TestClock, days: number) {
 
 async function quotingJob(clock: TestClock) {
 	const site = await createSite({ name: 'Market hall', lat: 51.5, lng: -0.12 });
-	const job = await createJob({ siteId: site.id, trade: 'plumbing', title: 'Leaking boiler' }, clock);
+	const job = await createJob(
+		{ siteId: site.id, trade: 'plumbing', title: 'Leaking boiler' },
+		clock,
+	);
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
 	return job;
 }
@@ -23,7 +27,14 @@ async function quotingVendor(
 	clock: TestClock,
 	jobId: number,
 	amountCents: number,
-	vendor: { name: string; lat?: number; radius?: number; active?: boolean; trade?: string; licensedDays?: number },
+	vendor: {
+		name: string;
+		lat?: number;
+		radius?: number;
+		active?: boolean;
+		trade?: Trade;
+		licensedDays?: number;
+	},
 ) {
 	const created = await createVendor({
 		name: vendor.name,
@@ -31,7 +42,12 @@ async function quotingVendor(
 		lng: -0.12,
 		serviceRadiusKm: vendor.radius ?? 50,
 		active: vendor.active ?? true,
-		trades: [{ trade: vendor.trade ?? 'plumbing', licensedUntil: daysFrom(clock, vendor.licensedDays ?? 365) }],
+		trades: [
+			{
+				trade: vendor.trade ?? 'plumbing',
+				licensedUntil: daysFrom(clock, vendor.licensedDays ?? 365),
+			},
+		],
 	});
 	await addQuote(jobId, { vendorId: created.id, amountCents }, clock);
 	return created;
@@ -41,9 +57,16 @@ async function fixture() {
 	const clock = testClock();
 	const job = await quotingJob(clock);
 	const vendors = {
-		wrongTrade: await quotingVendor(clock, job.id, 500, { name: 'Sparks', trade: 'electrical' }),
+		wrongTrade: await quotingVendor(clock, job.id, 500, {
+			name: 'Sparks',
+			trade: 'electrical',
+		}),
 		expired: await quotingVendor(clock, job.id, 600, { name: 'Lapsed', licensedDays: -1 }),
-		outsideRadius: await quotingVendor(clock, job.id, 700, { name: 'Far', lat: 52.4, radius: 20 }),
+		outsideRadius: await quotingVendor(clock, job.id, 700, {
+			name: 'Far',
+			lat: 52.4,
+			radius: 20,
+		}),
 		inactive: await quotingVendor(clock, job.id, 800, { name: 'Dormant', active: false }),
 		fartherTie: await quotingVendor(clock, job.id, 900, { name: 'Three km', lat: 51.527 }),
 		nearerTie: await quotingVendor(clock, job.id, 900, { name: 'One km', lat: 51.509 }),
@@ -54,7 +77,11 @@ async function fixture() {
 test('of the qualified vendors near the site, the cheapest wins, and a price tie goes to the nearer one', async () => {
 	const { clock, job, vendors } = await fixture();
 	const cheapest = await cheapestQualifiedVendor(job.id, clock);
-	expect(cheapest).toMatchObject({ vendorId: vendors.nearerTie.id, vendorName: 'One km', amountCents: 900 });
+	expect(cheapest).toMatchObject({
+		vendorId: vendors.nearerTie.id,
+		vendorName: 'One km',
+		amountCents: 900,
+	});
 	expect(cheapest!.distanceKm).toBeCloseTo(1.0, 1);
 });
 
@@ -102,7 +129,10 @@ test('only pending quotes count', async () => {
 test('advancing the clock past a licence end disqualifies the vendor', async () => {
 	const clock = testClock();
 	const job = await quotingJob(clock);
-	const shortLicence = await quotingVendor(clock, job.id, 400, { name: 'Short licence', licensedDays: 2 });
+	const shortLicence = await quotingVendor(clock, job.id, 400, {
+		name: 'Short licence',
+		licensedDays: 2,
+	});
 	const longLicence = await quotingVendor(clock, job.id, 900, { name: 'Long licence' });
 	expect((await cheapestQualifiedVendor(job.id, clock))?.vendorId).toBe(shortLicence.id);
 	clock.advance(3);

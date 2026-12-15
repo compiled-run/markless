@@ -1,3 +1,4 @@
+import type { Trade } from '../lib/trades.ts';
 import { runAgent } from './agent.ts';
 import type { Clock } from './clock.ts';
 import { createJob, moveJob } from './jobs.ts';
@@ -16,7 +17,13 @@ export async function seed(clock: Clock) {
 	const office = await createSite({ name: 'Old Street office', lat: 51.5257, lng: -0.0877 });
 	const school = await createSite({ name: 'Hillside school', lat: 51.4613, lng: -0.1156 });
 
-	const vendor = (name: string, lat: number, lng: number, trades: string[], licensedUntil = nextYear) =>
+	const vendor = (
+		name: string,
+		lat: number,
+		lng: number,
+		trades: Trade[],
+		licensedUntil = nextYear,
+	) =>
 		createVendor({
 			name,
 			lat,
@@ -38,11 +45,18 @@ export async function seed(clock: Clock) {
 		trades: [{ trade: 'roofing', licensedUntil: nextYear }],
 	});
 
-	const job = async (siteId: number, trade: string, title: string) => await createJob({ siteId, trade, title }, clock);
-	const quoting = async (siteId: number, trade: string, title: string, quotes: [number, number][]) => {
+	const job = async (siteId: number, trade: Trade, title: string) =>
+		await createJob({ siteId, trade, title }, clock);
+	const quoting = async (
+		siteId: number,
+		trade: Trade,
+		title: string,
+		quotes: [number, number][],
+	) => {
 		const created = await job(siteId, trade, title);
 		await moveJob(created.id, 'quoting', actor, clock);
-		for (const [vendorId, amountCents] of quotes) await addQuote(created.id, { vendorId, amountCents }, clock);
+		for (const [vendorId, amountCents] of quotes)
+			await addQuote(created.id, { vendorId, amountCents }, clock);
 		return created;
 	};
 

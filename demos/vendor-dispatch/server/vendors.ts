@@ -1,3 +1,4 @@
+import type { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 
@@ -10,7 +11,7 @@ export type Vendor = {
 	active: boolean;
 };
 
-export type NewVendor = Omit<Vendor, 'id'> & { trades: { trade: string; licensedUntil: Date }[] };
+export type NewVendor = Omit<Vendor, 'id'> & { trades: { trade: Trade; licensedUntil: Date }[] };
 
 export type CheapestQuote = {
 	quoteId: number;
@@ -44,7 +45,10 @@ export async function createVendor(vendor: NewVendor): Promise<Vendor> {
 	});
 }
 
-export async function cheapestQualifiedVendor(jobId: number, clock: Clock): Promise<CheapestQuote | undefined> {
+export async function cheapestQualifiedVendor(
+	jobId: number,
+	clock: Clock,
+): Promise<CheapestQuote | undefined> {
 	const [cheapest] = await sql<CheapestQuote[]>`
 		select quotes.id as quote_id, vendors.id as vendor_id, vendors.name as vendor_name, quotes.amount_cents,
 		       great_circle_km(sites.lat, sites.lng, vendors.lat, vendors.lng) as distance_km
