@@ -128,6 +128,31 @@ export type LinkProps = MarklessRouterGeneratedRoutes extends { readonly link: i
 			}
 	: DefaultLinkProps;
 
+type GeneratedLinkRoutes = MarklessRouterGeneratedRoutes extends {
+	readonly linkHref: infer Href extends string;
+	readonly routeParams: infer Params;
+}
+	? { readonly href: Href; readonly params: Params }
+	: { readonly href: string; readonly params: {} };
+
+/** Every href a `<Link>` takes: a page route, a route pattern, an asset or an external URL. */
+export type LinkHref = GeneratedLinkRoutes['href'];
+
+type LinkParams<Href> = Href extends keyof GeneratedLinkRoutes['params']
+	? { readonly params: GeneratedLinkRoutes['params'][Href] }
+	: { readonly params?: never };
+
+/** The props of a `<Link>` to `Href`: a route pattern takes its params, any other href takes none. */
+export type LinkPropsFor<Href extends LinkHref> = MarklessRouterGeneratedRoutes extends {
+	readonly linkHref: unknown;
+}
+	? { readonly href?: Href } & LinkParams<Href> &
+			LinkNavigationProps &
+			Pick<DefaultLinkProps, 'children' | 'class' | 'id' | 'target' | 'rel'> & {
+				readonly [prop: string]: unknown;
+			}
+	: DefaultLinkProps;
+
 export interface AppLocals {}
 
 export interface HttpResponse {
@@ -285,7 +310,8 @@ export const Html = Object.assign(
 );
 
 type LinkComponent = {
-	(props?: LinkProps): unknown;
+	// Generic in its href and with required props: completing a half-typed href then offers every route, not the props union narrowed by that text.
+	<Href extends LinkHref = LinkHref>(props: LinkPropsFor<Href>): unknown;
 	renderCsr(props?: LinkProps): {
 		root: HTMLAnchorElement;
 		view: ReturnType<typeof createExternalDelegateView>;
@@ -303,7 +329,7 @@ type LinkComponent = {
 };
 
 export const Link: LinkComponent = Object.assign(
-	function Link(props: LinkProps = {}): unknown {
+	function Link(props: DefaultLinkProps = {}): unknown {
 		return props.children;
 	},
 	{

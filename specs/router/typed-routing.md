@@ -19,6 +19,7 @@ MarklessRouterConcretePageHref;
 MarklessRouterRoutePattern;
 MarklessRouterRouteParams;
 MarklessRouterLinkProps;
+MarklessRouterLinkHref;
 ```
 
 Dynamic routes use file-route pattern syntax:
