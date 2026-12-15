@@ -105,7 +105,8 @@ test('a page for a present record answers 200 with the header it set', async () 
 
 	expect(response.status).toBe(200);
 	expect(response.headers.get('x-invoice')).toBe('7');
-	expect(response.headers.get('cache-control')).toBeNull();
+	// The page shows the request id middleware set, so it is this visitor's own.
+	expect(response.headers.get('cache-control')).toBe('private');
 	expect(await response.text()).toContain('Invoice INV-0007');
 });
 
