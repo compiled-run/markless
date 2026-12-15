@@ -423,15 +423,9 @@ function materializeBranchArmRecords(
 		input.fileHost(hostNodeId, element);
 		return { hostNodeId, element };
 	};
-	for (const armEvent of set.events) {
-		const host = claim(armEvent.hostPath);
-		if (host)
-			input.events.addEventRecord(host.element, {
-				hostNodeId: host.hostNodeId,
-				eventName: armEvent.eventName,
-				syncPolicy: armEvent.syncPolicy,
-				symbolIds: armEvent.symbolIds,
-			});
+	for (const { hostPath, ...armEvent } of set.events) {
+		const host = claim(hostPath);
+		if (host) input.events.addEventRecord(host.element, { ...armEvent, hostNodeId: host.hostNodeId });
 	}
 	for (const update of set.domUpdates as ReadonlyArray<
 		Hosted<ResumeViewRecord['domUpdates'][number]>
