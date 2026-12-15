@@ -1,4 +1,5 @@
 import type { TransactionSql } from 'postgres';
+import type { NewQuote } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError } from './errors.ts';
@@ -23,7 +24,6 @@ export type Assignment = {
 	createdAt: Date;
 };
 
-export type NewQuote = { vendorId: number; amountCents: number };
 
 export async function addQuote(jobId: number, quote: NewQuote, clock: Clock): Promise<Quote> {
 	const [added] = await sql<Quote[]>`

@@ -1,5 +1,5 @@
 import type { TransactionSql } from 'postgres';
-import type { JobState } from '../lib/jobs.ts';
+import type { JobFilters, JobState, NewJob } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError } from './errors.ts';
@@ -27,16 +27,32 @@ export type Job<S extends JobState = JobState> = {
 	updatedAt: Date;
 };
 
-export type NewJob = { siteId: number; trade: string; title: string };
-
 export async function createJob(job: NewJob, clock: Clock): Promise<Job<'new'>> {
 	const now = clock.now();
 	const [created] = await sql<Job<'new'>[]>`
 		insert into jobs (site_id, trade, title, created_at, updated_at)
 		values (${job.siteId}, ${job.trade}, ${job.title}, ${now}, ${now})
 		returning *
-	`;
+	`.catch((error) => {
+		if (error.constraint_name === 'jobs_site_id_fkey') throw new NotFoundError(`No site ${job.siteId}`);
+		throw error;
+	});
 	return created;
+}
+
+export async function listJobs(filters: JobFilters): Promise<{ jobs: Job[]; nextAfter: number | null }> {
+	const jobs = await sql<Job[]>`
+		select * from jobs
+		where id > ${filters.after ?? 0}
+		${filters.state ? sql`and state = ${filters.state}` : sql``}
+		${filters.trade ? sql`and trade = ${filters.trade}` : sql``}
+		${filters.siteId ? sql`and site_id = ${filters.siteId}` : sql``}
+		order by id
+		limit ${filters.limit + 1}
+	`;
+	if (jobs.length <= filters.limit) return { jobs: [...jobs], nextAfter: null };
+	const page = jobs.slice(0, filters.limit);
+	return { jobs: page, nextAfter: page[page.length - 1].id };
 }
 
 export async function getJob(id: number): Promise<Job> {
