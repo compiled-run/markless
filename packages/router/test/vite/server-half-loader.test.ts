@@ -119,10 +119,14 @@ test('two pages calling the split loader build, and no browser chunk holds its s
 	expect(shipped).not.toContain('npm:node-counter');
 }, 240_000);
 
-test('a page that imports the server half at the top still fails, naming the chain to the built-in', async () => {
+test('a page that imports a Node package at the top, outside server/, still fails, naming the chain to the built-in', async () => {
 	const root = await app({
+		'lib/open.ts': [
+			'import { openCounter } from "node-counter";',
+			'export const count = async () => openCounter().next();',
+		].join('\n'),
 		'pages/index.tsrx': [
-			'import { count } from "../server/counter.ts";',
+			'import { count } from "../lib/open.ts";',
 			'export default function Wrong() @{',
 			'\t<button onClick={async () => console.log(await count())}>Count</button>',
 			'}',
@@ -133,6 +137,6 @@ test('a page that imports the server half at the top still fails, naming the cha
 		(error: Error) => error.message,
 	);
 	expect(message).toContain('MARKLESS_NODE_IN_BROWSER');
-	expect(message).toContain('→ server/counter.ts');
+	expect(message).toContain('→ lib/open.ts');
 	expect(message).toContain('→ node_modules/node-counter/index.js');
 }, 240_000);
