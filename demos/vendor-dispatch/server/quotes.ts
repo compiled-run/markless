@@ -1,16 +1,20 @@
-import type { ISql } from 'postgres';
+import type { ISql, TransactionSql } from 'postgres';
+import { stateInWords } from '../lib/job-states.ts';
 import type { NewQuote, Quote, QuoteOffer } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError, violates } from './errors.ts';
-import { getJob } from './jobs.ts';
+import { lockJob } from './jobs.ts';
 
 export async function addQuote(jobId: number, quote: NewQuote, clock: Clock): Promise<Quote> {
-	const added = await insertQuote(jobId, quote, clock);
-	if (added) return added;
-
-	const job = await getJob(jobId);
-	throw new ConflictError(`Job ${jobId} is ${job.state}, so it is not taking quotes`);
+	return await sql.begin(async (transaction) => {
+		const job = await lockJob(transaction, jobId);
+		if (job.state !== 'quoting') {
+			const state = stateInWords(job.state);
+			throw new ConflictError(`Job ${jobId} is ${state}, so it is not taking quotes`);
+		}
+		return await insertQuote(transaction, jobId, quote, clock);
+	});
 }
 
 export async function listQuotes(jobId: number): Promise<Quote[]> {
@@ -48,16 +52,15 @@ export async function getQuote(id: number): Promise<Quote> {
 }
 
 async function insertQuote(
+	transaction: TransactionSql,
 	jobId: number,
 	quote: NewQuote,
 	clock: Clock,
-): Promise<Quote | undefined> {
+): Promise<Quote> {
 	try {
-		const [added] = await sql<Quote[]>`
+		const [added] = await transaction<Quote[]>`
 			insert into quotes (job_id, vendor_id, amount_cents, created_at)
-			select id, ${quote.vendorId}, ${quote.amountCents}, ${clock.now()}
-			from jobs
-			where id = ${jobId} and state = 'quoting'
+			values (${jobId}, ${quote.vendorId}, ${quote.amountCents}, ${clock.now()})
 			returning *
 		`;
 		return added;

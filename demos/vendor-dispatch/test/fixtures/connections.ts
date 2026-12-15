@@ -13,6 +13,17 @@ export async function backendPid(database: ISql): Promise<number> {
 	return row.pid;
 }
 
+export async function waitForLockWaiters(database: ISql, count: number) {
+	for (;;) {
+		const [row] = await database<{ waiting: number }[]>`
+			select count(*)::int as waiting
+			from pg_stat_activity
+			where datname = current_database() and wait_event_type = 'Lock'
+		`;
+		if (row.waiting >= count) return;
+	}
+}
+
 export async function waitUntilBlockedBy(database: ISql, waiterPid: number, holderPid: number) {
 	for (;;) {
 		const [row] = await database<{ blockers: number[] }[]>`

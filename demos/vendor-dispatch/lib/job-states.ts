@@ -9,3 +9,7 @@ export const jobStateLabels = {
 	completed: 'Completed',
 	cancelled: 'Cancelled',
 } as const satisfies Record<JobState, string>;
+
+export function stateInWords(state: JobState): string {
+	return jobStateLabels[state].toLowerCase();
+}

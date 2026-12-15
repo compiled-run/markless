@@ -1,5 +1,5 @@
 import type { ISql, TransactionSql } from 'postgres';
-import { jobStateLabels } from '../lib/job-states.ts';
+import { stateInWords } from '../lib/job-states.ts';
 import type { Job, JobFilters, JobList, JobState, JobSummary, NewJob } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -83,6 +83,17 @@ export async function getJob(id: number, database: ISql = sql): Promise<Job> {
 	return job;
 }
 
+export async function lockJob(transaction: TransactionSql, id: number): Promise<Job> {
+	const [job] = await transaction<Job[]>`
+		select *
+		from jobs
+		where id = ${id}
+		for update
+	`;
+	if (!job) throw new NotFoundError(`No job ${id}`);
+	return job;
+}
+
 export async function moveJob(id: number, to: JobState, actor: string, clock: Clock): Promise<Job> {
 	const job = await getJob(id);
 	if (!isDirectMove(job, to)) throw new ConflictError(refusal(job, to));
@@ -126,8 +137,8 @@ function isDirectMove<State extends JobState>(job: Job<State>, to: JobState): to
 }
 
 function refusal(job: Job, to: JobState): string {
-	const from = jobStateLabels[job.state].toLowerCase();
-	const into = jobStateLabels[to].toLowerCase();
+	const from = stateInWords(job.state);
+	const into = stateInWords(to);
 	const mover = moverOf(job.state, to);
 	if (mover === undefined || mover === 'person') {
 		return `Job ${job.id} is ${from} and cannot become ${into}`;

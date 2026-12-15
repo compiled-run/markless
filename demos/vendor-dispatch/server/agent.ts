@@ -1,10 +1,11 @@
+import { stateInWords } from '../lib/job-states.ts';
 import type { Job } from '../lib/jobs.ts';
 import type { Decision } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError } from './errors.ts';
 import { appendEvent } from './events.ts';
-import { getJob, hasState, transition } from './jobs.ts';
+import { hasState, lockJob, transition } from './jobs.ts';
 import { type QuoteCandidate, quoteCandidates } from './vendors.ts';
 
 export function decide(job: Pick<Job, 'trade'>, rankedCandidates: QuoteCandidate[]): Decision {
@@ -30,16 +31,17 @@ export function decide(job: Pick<Job, 'trade'>, rankedCandidates: QuoteCandidate
 }
 
 export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
-	const job = await getJob(jobId);
-	if (!hasState(job, 'quoting')) {
-		throw new ConflictError(
-			`Job ${jobId} is ${job.state}; the agent only decides quoting jobs`,
-		);
-	}
-	const decision = decide(job, await quoteCandidates(jobId, clock));
-	const { vendorId, quoteId, reason, evidence } = decision;
-
 	return await sql.begin(async (transaction) => {
+		const job = await lockJob(transaction, jobId);
+		if (!hasState(job, 'quoting')) {
+			const state = stateInWords(job.state);
+			throw new ConflictError(
+				`Job ${jobId} is ${state}; the agent only decides quoting jobs`,
+			);
+		}
+		const decision = decide(job, await quoteCandidates(jobId, clock, transaction));
+		const { vendorId, quoteId, reason, evidence } = decision;
+
 		const event = {
 			jobId,
 			kind: 'agent_decision',
