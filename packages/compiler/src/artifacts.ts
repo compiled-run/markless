@@ -338,6 +338,13 @@ export type SemanticComponentNativeFacts = {
 // shared legacy prop graph cell. This lets lazy-symbol consumers distinguish
 // same-named props declared by different components while package 2 migrates
 // emitted reads away from `prop:props`.
+export type SemanticResponseStatement = {
+	readonly componentName: string;
+	readonly sourceSpan: SourceSpan;
+	/** The async values the statement reads, which the server awaits before running it. */
+	readonly asyncGraphNodeIds: ReadonlyArray<string>;
+};
+
 export type SemanticComponentPropDeclaration = {
 	readonly componentId: string;
 	readonly componentName: string;
@@ -2262,6 +2269,8 @@ export type SemanticGraphArtifact = {
 		readonly componentName: string;
 		readonly propName: string;
 	}>;
+	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
+	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
 	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	readonly moduleImports: ReadonlyArray<SemanticModuleImport>;

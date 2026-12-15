@@ -130,7 +130,8 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_ASYNC_ARM_RENDER_UNSUPPORTED.ts'),
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {
-		description: 'The markup reads an async computed() outside an @try block.',
+		description:
+			'The markup or a component body statement reads an async computed() outside an @try block.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -3476,6 +3477,28 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_SSR_DATA_SERVED_ARM_INVALID.ts'),
+	},
+	MARKLESS_SSR_RESPONSE_VALUE_MISSING: {
+		description: 'A Markless runtime error from @markless/web.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SSR_RESPONSE_VALUE_MISSING.ts'),
+	},
+	MARKLESS_SSR_RESPONSE_VALUE_REJECTED: {
+		description: 'A Markless runtime error from @markless/web.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SSR_RESPONSE_VALUE_REJECTED.ts'),
 	},
 	MARKLESS_SSR_ROSTER_COUNT_UNANSWERED: {
 		description: 'A Markless build tooling error from @markless/compiler.',

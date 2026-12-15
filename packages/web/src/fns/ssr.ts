@@ -650,6 +650,39 @@ export async function marklessSsrRunAsyncComputed(
 	return snapshot;
 }
 
+/**
+ * The values a page-body statement that sets the response reads, awaited as a @try without @pending
+ * awaits them, so the statement runs before the first byte. Undefined while runners only start (the
+ * discovery pass, prerender); a value that failed fails the render, which the router answers with 500.
+ */
+export async function marklessSsrSettledValues(
+	snapshots: SsrAsyncSnapshotEntry[],
+	graphNodeIds: ReadonlyArray<string>,
+	renderContext: SsrRenderContext | undefined,
+	runnerDefinitions: ReadonlyMap<string, SsrAsyncRunnerDefinition>,
+	requestRuns: SsrAsyncRuns,
+): Promise<unknown[] | undefined> {
+	const values: unknown[] = [];
+	for (const graphNodeId of graphNodeIds) {
+		const definition = runnerDefinitions.get(graphNodeId);
+		if (!definition) throw new Error('MARKLESS_SSR_RESPONSE_VALUE_MISSING: ' + graphNodeId);
+		const snapshot = await marklessSsrRunAsyncComputed(
+			snapshots,
+			graphNodeId,
+			definition.run,
+			renderContext,
+			false,
+			runnerDefinitions,
+			requestRuns,
+		);
+		if (snapshot?.status === 'rejected')
+			throw snapshot.error ?? new Error('MARKLESS_SSR_RESPONSE_VALUE_REJECTED: ' + graphNodeId);
+		if (snapshot?.status !== 'fulfilled') return undefined;
+		values.push(snapshot.value);
+	}
+	return values;
+}
+
 /** The instance path a placed child's own graph nodes compose under, which is where its request runs are filed. */
 export function marklessSsrChildInstancePath(
 	renderContext: SsrRenderContext | undefined,

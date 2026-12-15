@@ -239,6 +239,30 @@ export function ssrAsyncRegistryLines(input: PublicRenderModuleInput): string[] 
 	];
 }
 
+// A page-body statement that sets the response from async values runs once they settle, so the first byte waits for them.
+function responseStatementLines(input: PublicRenderModuleInput, componentName: string): string[] {
+	const names = new Map(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.kind === 'computed' &&
+			(binding.componentName === undefined || binding.componentName === componentName)
+				? [[binding.id, binding.name] as const]
+				: [],
+		),
+	);
+	return (input.semanticGraph.responseStatements ?? []).flatMap((statement) => {
+		if (statement.componentName !== componentName) return [];
+		const source = stripAuthoredStatements(
+			input.source.source.slice(statement.sourceSpan.start, statement.sourceSpan.end),
+			{ filename: input.source.filename, what: 'a page-body statement that sets the response' },
+		);
+		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
+		return [
+			`{ const marklessSsrSettled = await marklessSsrSettledValues(marklessSsrAsyncSnapshots, ${JSON.stringify(statement.asyncGraphNodeIds)}, marklessSsrRenderContext, marklessSsrAsyncRunnerDefinitions, marklessSsrAsyncRuns);`,
+			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${source} } }`,
+		];
+	});
+}
+
 export function emitPublicSsrRenderModule(
 	input: PublicRenderModuleInput,
 	rootInfo: PublicRenderRoot,
@@ -352,6 +376,7 @@ export function emitPublicSsrRenderModule(
 				'const marklessSsrBranches = [];',
 				'const marklessSsrAsyncSnapshots = [];',
 				...ssrAsyncRegistryLines(input),
+				...responseStatementLines(input, rootInfo.componentName),
 			...dataRenderLines,
 			],
 			rootDataLines.bodySharedComputed,
@@ -444,6 +469,7 @@ export function emitPublicSsrRenderModule(
 					'marklessAssertPresentationalRowChild',
 					'marklessSsrBranchArm',
 					'marklessSsrRunAsyncComputed',
+					'marklessSsrSettledValues',
 					'marklessSsrAttachSnapshots',
 					'marklessSsrMergeBranches',
 					'marklessSsrAsyncArm',

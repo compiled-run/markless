@@ -377,8 +377,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Pick a key field that is unique across the whole list, like an id. Then check the data for repeated values.',
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {
-		summary: 'The markup reads an async computed() outside an @try block.',
-		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases.',
+		summary: 'The markup or a component body statement reads an async computed() outside an @try block.',
+		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases. A statement in the component body runs once, before the value arrives. The one exception is a page body statement that also sets `http.response`: the server runs it once the value has arrived, before the response starts.',
 		how: 'Put the read inside `@try`, with a `@pending` branch for loading and a `@catch` branch for failure.',
 		example: [
 			'@try {',
