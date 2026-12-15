@@ -137,16 +137,36 @@ the dependencies it pre-bundles. The Vite adapter fails with
 - uses `process`, `Buffer`, `global`, `__dirname`, `__filename` or `require`
   outside a `typeof` check. The check may be saved in a variable that is
   never reassigned (`var hasBuffer = typeof Buffer !== 'undefined';` then
-  `if (hasBuffer) ...`). `process.env` reads are allowed: Vite replaces
-  them in an app, Vitest's browser runner provides them, and a library leaves
-  them to the app that bundles it. A `require("x")` with a literal name is
-  judged by the module it reaches.
+  `if (hasBuffer) ...`). `process.env` reads are left to the server-env rule
+  below: in an app's browser build Vite replaces `process.env` with `{}`,
+  Vitest's browser runner provides it, and a library leaves it to the app
+  that bundles it. A `require("x")` with a literal name is judged by the
+  module it reaches.
 
 The error lists every module from the page entry to the Node import and tells
 the author to move what the browser needs (often one constant or type) into a
 module that imports nothing from Node. There is no allow list and no warning
 mode. Server, SSR and Nitro environments are not checked. CI scans the built
 browser files a second time, independently (`scripts/ci/browser-output-scan.mjs`).
+
+### No server-only code in the browser
+
+A production browser build also fails, with `MARKLESS_SERVER_IN_BROWSER`, when:
+
+- a module in the app's `server/`, `api/` or `middleware/` folder is in the
+  browser's module graph. The router declares these folders to the bundler's
+  guard; the error names the chain to the first such module on each path,
+  not the modules it imports in turn;
+- the app's own code keeps a `process.env.NAME` read (any name but
+  `NODE_ENV`, not under a `typeof process` guard) after tree-shaking. The
+  browser would read `undefined`. Reads in packages are left alone.
+
+Both checks run on the module graph after Rolldown has dropped the
+`import.meta.env.SSR` half of a loader, so the documented split
+(`if (import.meta.env.SSR) { await import('../server/x.ts') }`) builds. The
+server build reads `process.env` when it runs; no value is written into the
+server or browser output at build time. The dev server does not run these
+two checks yet, and the built server does not load `.env` (dev does).
 
 ## Future `@markless/core/ui`
 

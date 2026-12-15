@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 361,
-	guided: 68,
+	total: 362,
+	guided: 69,
 	groups: [
 		{
 			area: 'state',
@@ -1546,6 +1546,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'node-only code reaches the browser markless_node_in_browser code that only runs in node is reachable from code the browser loads.',
+				},
+				{
+					code: 'MARKLESS_SERVER_IN_BROWSER',
+					title: 'Server-only code or a server env value reaches the browser',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'server-only code or a server env value reaches the browser markless_server_in_browser code the browser loads reaches a server-only folder, or reads a server env value.',
 				},
 				{
 					code: 'MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT',

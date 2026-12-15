@@ -1072,6 +1072,63 @@ export function App() @{
 		expect(report({ reloads: 2, href: 'http://localhost/quay' })).toEqual([]);
 	});
 
+	test('an edit reloads only the edited file and its importers in a server runner, so server modules keep their values', async () => {
+		const root = '/workspace/docks';
+		const send = vi.fn();
+		const runnerSend = vi.fn();
+		const client = {
+			config: { consumer: 'client' },
+			hot: { send, on: vi.fn() },
+			moduleGraph: { getModuleById: vi.fn(), invalidateModule: vi.fn() },
+		};
+		const graph = pageGraph(root);
+		const invalidateWithImporters = (
+			module: { importers: Set<object> },
+			invalidated: Set<object>,
+		) => {
+			if (invalidated.has(module)) return;
+			invalidated.add(module);
+			for (const importer of module.importers)
+				invalidateWithImporters(importer as typeof module, invalidated);
+		};
+		const ssr = {
+			name: 'ssr',
+			config: { consumer: 'server' },
+			hot: { send: runnerSend },
+			moduleGraph: { ...graph, invalidateModule: invalidateWithImporters },
+		};
+		const hmr = createViteHmr({
+			base: '/',
+			clientEnvironment: 'client',
+			enabled: true,
+			isPage: (moduleId) => moduleId.startsWith('pages/'),
+			pageForUrl: () => undefined,
+		});
+		hmr.configureServer({ config: { root }, environments: { client, ssr } } as never);
+
+		await hmr.hotUpdate(
+			client as never,
+			{
+				file: `${root}/parts/badge.tsrx`,
+				modules: [],
+				read: async () => source,
+				timestamp: 1,
+				type: 'update',
+			} as never,
+		);
+
+		expect(
+			runnerSend.mock.calls
+				.map(([message]) => message)
+				.sort((a, b) => (a.triggeredBy < b.triggeredBy ? -1 : 1)),
+		).toEqual(
+			['entry.ts', 'pages/harbor.tsrx', 'parts/badge.tsrx', 'routes.ts'].map((file) => ({
+				type: 'full-reload',
+				triggeredBy: `${root}/${file}`,
+			})),
+		);
+	});
+
 	test('adding a file refreshes the glob listings of every environment in the first pass, and reloads every page', async () => {
 		const root = '/workspace/docks';
 		const send = vi.fn();

@@ -185,6 +185,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ROUTER_RESPONSE_COMMITTED: 'A page changed its status after streaming began',
 	MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED: 'An API route refused a write sent from another site',
 	MARKLESS_NODE_IN_BROWSER: 'Node-only code reaches the browser',
+	MARKLESS_SERVER_IN_BROWSER: 'Server-only code or a server env value reaches the browser',
 	// Codes whose diagnostic title is written for the compiler, not for you.
 	MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: 'A child prop is not known at build time',
 	MARKLESS_ARTIFACT_CHILD_RENDER_INVALID: 'A child rendered no HTML at build time',
