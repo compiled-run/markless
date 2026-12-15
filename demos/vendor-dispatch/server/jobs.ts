@@ -110,11 +110,11 @@ export async function transition<State extends JobState, To extends Next<State>>
 ): Promise<Job<To>> {
 	const [moved] = await transaction<Job<To>[]>`
 		update jobs
-		set state = ${to}, updated_at = ${clock.now()}
+		set state = ${to}, proposed_quote_id = null, updated_at = ${clock.now()}
 		where id = ${job.id} and state = ${job.state}
 		returning *
 	`;
-	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${job.state}`);
+	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${stateInWords(job.state)}`);
 
 	const event = {
 		jobId: job.id,

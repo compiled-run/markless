@@ -54,6 +54,7 @@ export const Job = v.object({
 	description: v.nullable(v.string()),
 	priority: v.nullable(v.picklist(jobPriorities)),
 	state: v.picklist(jobStates),
+	proposedQuoteId: v.nullable(v.number()),
 	createdAt: Timestamp,
 	updatedAt: Timestamp,
 });

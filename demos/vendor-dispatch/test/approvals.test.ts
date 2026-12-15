@@ -101,6 +101,33 @@ test('rejecting a quote marks it rejected and moves the job back to quoting', as
 	});
 });
 
+test('the agent records the quote it proposed, and leaving awaiting approval clears it', async () => {
+	const { clock, job, cheap } = await jobAwaitingApproval();
+	expect((await getJob(job.id)).proposedQuoteId).toBe(cheap.id);
+
+	await rejectQuote(cheap.id, 'user:bo', clock);
+	expect((await getJob(job.id)).proposedQuoteId).toBeNull();
+});
+
+test('rejecting a quote the agent did not propose marks only that quote and keeps the proposal', async () => {
+	const { clock, job, cheap, dear } = await jobAwaitingApproval();
+	const eventsBefore = await listEvents(job.id);
+
+	const rejected = await rejectQuote(dear.id, 'user:bo', clock);
+
+	expect(rejected.status).toBe('rejected');
+	expect(await getJob(job.id)).toMatchObject({
+		state: 'awaiting_approval',
+		proposedQuoteId: cheap.id,
+	});
+	expect((await listQuotes(job.id)).map((quote) => quote.status)).toEqual([
+		'pending',
+		'rejected',
+	]);
+	expect(await listEvents(job.id)).toEqual(eventsBefore);
+	expect((await approveQuote(cheap.id, 'user:bo', clock)).quoteId).toBe(cheap.id);
+});
+
 test('approving a quote that is no longer pending is a conflict and leaves no assignment behind', async () => {
 	const { clock, job, cheap } = await jobAwaitingApproval();
 	await sql`update quotes set status = 'rejected' where id = ${cheap.id}`;

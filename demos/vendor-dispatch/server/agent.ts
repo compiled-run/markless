@@ -1,3 +1,4 @@
+import type { TransactionSql } from 'postgres';
 import { stateInWords } from '../lib/job-states.ts';
 import type { Job } from '../lib/jobs.ts';
 import type { Decision } from '../lib/quotes.ts';
@@ -53,9 +54,18 @@ export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
 		await appendEvent(transaction, event, clock);
 		if (quoteId !== null) {
 			await transition(transaction, job, 'awaiting_approval', 'agent', clock, { quoteId });
+			await proposeQuote(transaction, jobId, quoteId);
 		}
 		return decision;
 	});
+}
+
+async function proposeQuote(transaction: TransactionSql, jobId: number, quoteId: number) {
+	await transaction`
+		update jobs
+		set proposed_quote_id = ${quoteId}
+		where id = ${jobId}
+	`;
 }
 
 function lostTo(winner: QuoteCandidate | undefined, candidate: QuoteCandidate): string | null {
