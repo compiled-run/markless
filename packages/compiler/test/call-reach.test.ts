@@ -261,3 +261,31 @@ test('work sites are where a run counts work: function bodies after their direct
 		'expression new new Map()()',
 	]);
 });
+
+test.fails('a branch the client build drops on an import.meta.env value is not reached, and its imports are not followed', () => {
+	const files = {
+		'/app/load.ts': `export async function load() {
+	if (import.meta.env.SSR) {
+		const { count } = await import('./server.ts');
+		return count();
+	}
+	return (await fetch('/api/count')).json();
+}
+export const viaTernary = () => (!import.meta.env.SSR ? fetch('/api/count') : import('./server.ts'));
+export function onEveryBuild() {
+	if (import.meta.env.MISSING_FROM_THE_BUILD) return import('./server.ts');
+	return null;
+}`,
+		'/app/server.ts': `import { hostname } from 'node:os';\nexport const count = () => hostname().length;`,
+	};
+	for (const name of ['load', 'viaTernary']) {
+		const result = reach(files, '/app/load.ts', name);
+		expect(result.modules).toEqual(['/app/load.ts']);
+		expect(result.unfollowable).toEqual([]);
+		expect(reads(result)).toEqual(['network fetch']);
+	}
+	expect(reach(files, '/app/load.ts', 'onEveryBuild').modules).toEqual([
+		'/app/load.ts',
+		'/app/server.ts',
+	]);
+});
