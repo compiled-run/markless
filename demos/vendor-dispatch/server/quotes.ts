@@ -1,3 +1,4 @@
+import type { ISql } from 'postgres';
 import type { NewQuote, Quote, QuoteOffer } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -21,8 +22,8 @@ export async function listQuotes(jobId: number): Promise<Quote[]> {
 	`;
 }
 
-export async function listQuoteOffers(jobId: number): Promise<QuoteOffer[]> {
-	return await sql<QuoteOffer[]>`
+export async function listQuoteOffers(jobId: number, database: ISql = sql): Promise<QuoteOffer[]> {
+	return await database<QuoteOffer[]>`
 		select
 			quotes.*,
 			vendors.name as vendor_name,

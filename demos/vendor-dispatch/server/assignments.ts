@@ -1,4 +1,4 @@
-import type { TransactionSql } from 'postgres';
+import type { ISql, TransactionSql } from 'postgres';
 import type { Job } from '../lib/jobs.ts';
 import type { Assignment } from '../lib/quotes.ts';
 import type { SmsMessage } from '../lib/sms.ts';
@@ -11,8 +11,11 @@ type Offer = { assignmentId: number; job: Job<'assigned'> };
 
 const actor = 'webhook:sms';
 
-export async function getAssignment(jobId: number): Promise<Assignment | null> {
-	const [assignment] = await sql<Assignment[]>`
+export async function getAssignment(
+	jobId: number,
+	database: ISql = sql,
+): Promise<Assignment | null> {
+	const [assignment] = await database<Assignment[]>`
 		select *
 		from assignments
 		where job_id = ${jobId} and status <> 'declined'

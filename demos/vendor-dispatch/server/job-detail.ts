@@ -1,5 +1,6 @@
 import type { JobDetail } from '../lib/jobs.ts';
 import { getAssignment } from './assignments.ts';
+import { sql } from './db.ts';
 import { NotFoundError } from './errors.ts';
 import { listEventPage } from './events.ts';
 import { getJob } from './jobs.ts';
@@ -9,15 +10,16 @@ import { getSite } from './sites.ts';
 const recentEvents = 50;
 
 export async function getJobDetail(id: number): Promise<JobDetail> {
-	const job = await getJob(id);
-	const [site, quotes, recent, assignment] = await Promise.all([
-		getSite(job.siteId),
-		listQuoteOffers(id),
-		listEventPage(id, { limit: recentEvents }),
-		getAssignment(id),
-	]);
-	const { events, nextBefore: olderEventsBefore } = recent;
-	return { job, site, quotes, events, olderEventsBefore, assignment };
+	return await sql.begin('isolation level repeatable read read only', async (snapshot) => {
+		const job = await getJob(id, snapshot);
+		const site = await getSite(job.siteId, snapshot);
+		const quotes = await listQuoteOffers(id, snapshot);
+		const recent = await listEventPage(id, { limit: recentEvents }, snapshot);
+		const assignment = await getAssignment(id, snapshot);
+
+		const { events, nextBefore: olderEventsBefore } = recent;
+		return { job, site, quotes, events, olderEventsBefore, assignment };
+	});
 }
 
 export async function findJobDetail(id: number): Promise<JobDetail | null> {

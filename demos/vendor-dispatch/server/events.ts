@@ -1,4 +1,4 @@
-import type { TransactionSql } from 'postgres';
+import type { ISql, TransactionSql } from 'postgres';
 import type { EventCursor, EventPage, JobEvent } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -29,8 +29,12 @@ export async function appendEvent(
 	return appended;
 }
 
-export async function listEventPage(jobId: number, cursor: EventCursor): Promise<EventPage> {
-	const newestFirst = await sql<JobEvent[]>`
+export async function listEventPage(
+	jobId: number,
+	cursor: EventCursor,
+	database: ISql = sql,
+): Promise<EventPage> {
+	const newestFirst = await database<JobEvent[]>`
 		select *
 		from job_events
 		where job_id = ${jobId}

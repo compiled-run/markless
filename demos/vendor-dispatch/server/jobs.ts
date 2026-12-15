@@ -73,8 +73,8 @@ export async function listJobs(filters: JobFilters): Promise<JobList> {
 	return { jobs: page.rows, nextBefore: page.next };
 }
 
-export async function getJob(id: number): Promise<Job> {
-	const [job] = await sql<Job[]>`
+export async function getJob(id: number, database: ISql = sql): Promise<Job> {
+	const [job] = await database<Job[]>`
 		select *
 		from jobs
 		where id = ${id}
