@@ -9,28 +9,30 @@ export default function QueuePage({ url }: PageProps) @{
 	const queue = computed(async ({ signal }) => await loadQueue(signal));
 
 	<main class="page">
+		<style>
+			.run {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 12px;
+				align-items: center;
+				margin-bottom: 16px;
+			}
+			.outcome {
+				margin: 0;
+			}
+		</style>
 		<h1>Queue</h1>
 		@try {
 			<div>
-			<form class="run" method="post" action="/api/tasks/run">
-				<style>
-					.run {
-						display: flex;
-						flex-wrap: wrap;
-						gap: 12px;
-						align-items: center;
-						margin-bottom: 16px;
-					}
-					.outcome {
-						margin: 0;
-					}
-				</style>
-				<button type="submit">Run next task</button>
-				<p class="outcome" role="status">{runOutcome(url.searchParams.get('ran'), queue)}</p>
-			</form>
-			<TaskSection title="Pending" tasks={queue.pending} checkedAt={queue.checkedAt} />
-			<TaskSection title="Failed" tasks={queue.failed} checkedAt={queue.checkedAt} />
-			<TaskSection title="Done" tasks={queue.done} checkedAt={queue.checkedAt} />
+				<form class="run" method="post" action="/api/tasks/run">
+					<button type="submit">Run next task</button>
+					<p class="outcome" role="status">
+						{runOutcome(url.searchParams.get('ran'), queue)}
+					</p>
+				</form>
+				<TaskSection title="Pending" tasks={queue.pending} checkedAt={queue.checkedAt} />
+				<TaskSection title="Failed" tasks={queue.failed} checkedAt={queue.checkedAt} />
+				<TaskSection title="Done" tasks={queue.done} checkedAt={queue.checkedAt} />
 			</div>
 		} @pending {
 			<p>Loading the queue</p>

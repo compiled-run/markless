@@ -59,7 +59,11 @@ export default function WorkOrderRow({
 			<p class="problem">{problems}</p>
 		}
 		@try {
-			<form method="post" action={`/api/work-orders/${id}/remap`} hidden={status === 'mapped'}>
+			<form
+				method="post"
+				action={`/api/work-orders/${id}/remap`}
+				hidden={status === 'mapped'}
+			>
 				<button type="submit" aria-label={`Remap work order ${source} ${externalId}`}>
 					Remap
 				</button>

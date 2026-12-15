@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { formatDistance, formatMoney } from './format.ts';
 import { jobStateLabels } from './job-states.ts';
 import type { JobEvent } from './jobs.ts';
 import { type CandidateEvidence, DecisionEvidence } from './quotes.ts';
@@ -19,14 +20,21 @@ export function movedText(event: JobEvent): string {
 	return `${moved}, for quote ${evidence.output.quoteId}`;
 }
 
-export function decisionReason(event: JobEvent): string {
+export function reasonOf(event: JobEvent): string {
 	const evidence = v.safeParse(DecisionEvidence, event.evidence);
 	if (!evidence.success) return '';
 	return evidence.output.reason;
 }
 
-export function decisionCandidates(event: JobEvent): CandidateEvidence[] {
+export function candidateLines(event: JobEvent): string[] {
 	const evidence = v.safeParse(DecisionEvidence, event.evidence);
 	if (!evidence.success) return [];
-	return evidence.output.candidates;
+	return evidence.output.candidates.map(candidateLine);
+}
+
+function candidateLine(candidate: CandidateEvidence): string {
+	const price = formatMoney(candidate.amountCents);
+	const distance = formatDistance(candidate.distanceKm);
+	const outcome = candidate.lostBecause ?? 'chosen';
+	return `${candidate.vendorName}, ${price}, ${distance}: ${outcome}`;
 }

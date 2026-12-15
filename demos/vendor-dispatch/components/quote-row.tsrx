@@ -1,7 +1,12 @@
 import { computed, state } from '@markless/core';
 import { formatDistance, formatMoney } from '../lib/format.ts';
 import type { JobState } from '../lib/jobs.ts';
-import { actor, decisionPath, type QuoteOutcome, sendQuoteDecision } from '../lib/quote-decisions.ts';
+import {
+	actor,
+	decisionPath,
+	type QuoteOutcome,
+	sendQuoteDecision,
+} from '../lib/quote-decisions.ts';
 import { decidedText, quoteStatusLabels, undoneText } from '../lib/quote-text.ts';
 import type { QuoteStatus } from '../lib/quotes.ts';
 
@@ -111,34 +116,34 @@ export default function QuoteRow({
 			</span>
 			@try {
 				<span class="decisions" hidden={!decidable}>
-				<form
-					method="post"
-					action={decisionPath(id, 'approved')}
-					onSubmit={approve}
-				>
-					<input type="hidden" name="actor" value={actor} />
-					<button
-						type="submit"
-						aria-disabled={decisionSending}
-						aria-label={`Approve quote from ${vendorName}`}
+					<form
+						method="post"
+						action={decisionPath(id, 'approved')}
+						onSubmit={approve}
 					>
-						Approve
-					</button>
-				</form>
-				<form
-					method="post"
-					action={decisionPath(id, 'rejected')}
-					onSubmit={reject}
-				>
-					<input type="hidden" name="actor" value={actor} />
-					<button
-						type="submit"
-						aria-disabled={decisionSending}
-						aria-label={`Reject quote from ${vendorName}`}
+						<input type="hidden" name="actor" value={actor} />
+						<button
+							type="submit"
+							aria-disabled={decisionSending}
+							aria-label={`Approve quote from ${vendorName}`}
+						>
+							Approve
+						</button>
+					</form>
+					<form
+						method="post"
+						action={decisionPath(id, 'rejected')}
+						onSubmit={reject}
 					>
-						Reject
-					</button>
-				</form>
+						<input type="hidden" name="actor" value={actor} />
+						<button
+							type="submit"
+							aria-disabled={decisionSending}
+							aria-label={`Reject quote from ${vendorName}`}
+						>
+							Reject
+						</button>
+					</form>
 				</span>
 			} @catch (error, reset) {
 				<span class="problem">

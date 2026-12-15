@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { sql } from '../../server/db.ts';
 import { startApp } from './support/app-server.ts';
 
-test('the built server exits promptly on SIGTERM after a database request, closing its pool', async () => {
+test('the built server exits promptly on SIGTERM after a database request', async () => {
 	const productionEnvironment = { ...process.env };
 	delete productionEnvironment.TEST;
 	delete productionEnvironment.CI;

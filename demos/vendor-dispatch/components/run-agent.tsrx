@@ -40,7 +40,12 @@ export default function RunAgent({ jobId, jobState }: RunAgentProps) @{
 			}
 		</style>
 		@try {
-			<form method="post" action={agentPath(jobId)} onSubmit={run} hidden={jobState !== 'quoting'}>
+			<form
+				method="post"
+				action={agentPath(jobId)}
+				onSubmit={run}
+				hidden={jobState !== 'quoting'}
+			>
 				<button type="submit">Run the agent</button>
 			</form>
 		} @catch (error, reset) {

@@ -30,7 +30,7 @@ test('each decision button names the vendor it decides', async () => {
 	await expect(page.getByRole('button', { name: `Reject quote from ${other}` })).toBeVisible();
 });
 
-test('approve shows at once, then the server offers the job, and focus moves to the quotes', async () => {
+test('approve shows at once, then the job is offered, and focus moves to the quotes', async () => {
 	await openAwaitingJob();
 	const page = session.page;
 	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
@@ -48,7 +48,7 @@ test('approve shows at once, then the server offers the job, and focus moves to 
 	await expect(page.getByRole('heading', { name: 'Quotes' })).toBeFocused();
 });
 
-test('a second press while a decision is sending sends nothing and keeps the first guess', async () => {
+test('a second press while a decision sends sends nothing and keeps the first guess', async () => {
 	await openAwaitingJob();
 	const page = session.page;
 	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
@@ -69,7 +69,7 @@ test('a second press while a decision is sending sends nothing and keeps the fir
 	await expect(page.getByText(`Offered to ${chosen}, waiting for their reply`)).toBeVisible();
 });
 
-test('a refused approve is undone, says which quote and why, and Dismiss keeps focus on the quotes', async () => {
+test('a refused approve is undone and says which quote and why', async () => {
 	await openAwaitingJob();
 	const page = session.page;
 	const approving = await holdNextRequest(page, '**/api/quotes/*/approve');
@@ -78,7 +78,8 @@ test('a refused approve is undone, says which quote and why, and Dismiss keeps f
 	await approving.arrived;
 	await approving.answer(409, { error: 'Quote 3 is no longer pending' });
 
-	const said = `Could not approve the quote from ${chosen}, so it is pending again: Quote 3 is no longer pending.`;
+	const reason = 'Quote 3 is no longer pending';
+	const said = `Could not approve the quote from ${chosen}, so it is pending again: ${reason}.`;
 	await expect(page.getByRole('status').filter({ hasText: 'Could not' })).toHaveText(said);
 	await expect(quoteRow(page, chosen)).toContainText('Quote 3 is no longer pending');
 	await expect(page.getByRole('alert')).toHaveCount(0);

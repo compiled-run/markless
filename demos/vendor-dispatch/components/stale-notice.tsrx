@@ -20,8 +20,8 @@ export default function StaleNotice({ loadedAt, now }: StaleNoticeProps) @{
 		</style>
 		@if (stale) {
 			<span>
-				Last updated at {formatClockTime(loadedAt)}. The newest check has not answered yet, so
-				this may be out of date.
+				Last updated at {formatClockTime(loadedAt)}. The newest check has not answered
+				yet, so this may be out of date.
 			</span>
 		}
 	</p>

@@ -17,7 +17,7 @@ test('a mapped work order links to the job it made', async () => {
 	await expect(session.page).toHaveURL(/\/jobs\/\d+$/);
 });
 
-test('a work order that could not be mapped shows why, and Remap tries again in place', async () => {
+test('an order that could not be mapped shows why, and Remap tries again in place', async () => {
 	await seedJobs();
 	await session.open('/work-orders');
 	const invalid = session.page.getByRole('listitem').filter({ hasText: 'WO-1002' });
