@@ -24,7 +24,7 @@ async function call(
 			? { method: 'GET' }
 			: { method: 'POST', body: JSON.stringify(options.body) };
 	const response = await handler(
-		apiContext(new Request(`http://localhost${path}`, init), options.params),
+		apiContext(new Request(`http://localhost${path}`, init), options.params ?? {}),
 	);
 	return { status: response.status, body: await response.json() };
 }

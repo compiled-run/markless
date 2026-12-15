@@ -10,13 +10,18 @@ export async function readBody<Schema extends v.GenericSchema>(request: Request,
 	return v.safeParse(schema, body);
 }
 
-export function reply<Schema extends v.GenericSchema>(schema: Schema, value: v.InferInput<Schema>, status = 200) {
+export function reply<Schema extends v.GenericSchema>(
+	schema: Schema,
+	value: v.InferInput<Schema>,
+	status = 200,
+) {
 	return Response.json(v.parse(schema, value), { status });
 }
 
 export function badRequest(issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]]) {
 	const { root, nested } = v.flatten(issues);
-	return Response.json({ error: root?.[0] ?? 'Invalid request', fields: nested ?? {} }, { status: 400 });
+	const body = { error: root?.[0] ?? 'Invalid request', fields: nested ?? {} };
+	return Response.json(body, { status: 400 });
 }
 
 export function unauthorized() {

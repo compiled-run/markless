@@ -7,7 +7,11 @@ export const migrationsDirectory = join(import.meta.dirname, '..', 'db', 'migrat
 
 const migrationLockKey = 72_406_001;
 
-export async function migrate(sql: Sql, clock: Clock, directory = migrationsDirectory): Promise<string[]> {
+export async function migrate(
+	sql: Sql,
+	clock: Clock,
+	directory = migrationsDirectory,
+): Promise<string[]> {
 	const applied: string[] = [];
 	for (const file of await migrationFiles(directory)) {
 		const version = file.replace(/\.sql$/, '');
@@ -20,10 +24,14 @@ export async function migrate(sql: Sql, clock: Clock, directory = migrationsDire
 					applied_at timestamptz not null
 				)
 			`;
-			const done = await transaction`select 1 from schema_migrations where version = ${version}`;
+			const done =
+				await transaction`select 1 from schema_migrations where version = ${version}`;
 			if (done.length > 0) return;
 			await transaction.file(join(directory, file));
-			await transaction`insert into schema_migrations (version, applied_at) values (${version}, ${clock.now()})`;
+			await transaction`
+				insert into schema_migrations (version, applied_at)
+				values (${version}, ${clock.now()})
+			`;
 			applied.push(version);
 		});
 	}

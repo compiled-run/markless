@@ -35,7 +35,7 @@ test('POST /api/tasks answers 400 naming each bad field', async () => {
 test('POST /api/tasks answers 400 to a body that is not JSON', async () => {
 	const request = new Request('http://localhost/api/tasks', { method: 'POST', body: 'not json' });
 
-	expect((await createTask(apiContext(request))).status).toBe(400);
+	expect((await createTask(apiContext(request, {}))).status).toBe(400);
 });
 
 test('GET /api/tasks answers 400 without a known status', async () => {
@@ -68,11 +68,11 @@ function post(body: unknown) {
 		method: 'POST',
 		body: JSON.stringify(body),
 	});
-	return createTask(apiContext(request));
+	return createTask(apiContext(request, {}));
 }
 
 function list(query: string) {
-	return listTasks(apiContext(new Request(`http://localhost/api/tasks${query}`)));
+	return listTasks(apiContext(new Request(`http://localhost/api/tasks${query}`), {}));
 }
 
 async function badFields(response: Response) {

@@ -103,7 +103,7 @@ function read(route: typeof listLedger, jobId: string | number) {
 }
 
 function jobContext(request: Request, jobId: string | number) {
-	return { ...apiContext(request), params: { id: String(jobId) } };
+	return apiContext(request, { id: String(jobId) });
 }
 
 async function badFieldNames(response: Response): Promise<string[]> {

@@ -35,7 +35,7 @@ function post(body: unknown) {
 		method: 'POST',
 		body: JSON.stringify(body),
 	});
-	return receiveWorkOrder(apiContext(request));
+	return receiveWorkOrder(apiContext(request, {}));
 }
 
 function postRemap(id: string) {

@@ -6,8 +6,11 @@ import { Site, SiteList } from '../lib/sites.ts';
 import { apiContext } from './support/api.ts';
 
 function post(body: unknown) {
-	const request = new Request('http://localhost/api/sites', { method: 'POST', body: JSON.stringify(body) });
-	return createSite(apiContext(request));
+	const request = new Request('http://localhost/api/sites', {
+		method: 'POST',
+		body: JSON.stringify(body),
+	});
+	return createSite(apiContext(request, {}));
 }
 
 test('POST /api/sites answers 201 with the new site, and GET /api/sites lists it', async () => {

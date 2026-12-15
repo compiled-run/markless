@@ -16,7 +16,7 @@ function post(body: string, headers: Record<string, string> = { 'x-webhook-secre
 		body,
 		headers,
 	});
-	return receiveSms(apiContext(request));
+	return receiveSms(apiContext(request, {}));
 }
 
 function yesFromVendor(messageId: string) {
