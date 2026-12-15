@@ -47,7 +47,7 @@ test('GET /api/tasks answers 400 without a known status', async () => {
 });
 
 test('POST /api/tasks/run answers null when nothing is due, and the task once it ran', async () => {
-	const nothing = await runTask();
+	const nothing = await runNext();
 	expect(nothing.status).toBe(200);
 	expect(v.parse(TaskRun, await nothing.json())).toEqual({ ran: null });
 
@@ -55,7 +55,7 @@ test('POST /api/tasks/run answers null when nothing is due, and the task once it
 	const payload = { jobId, invoiceId: 1 };
 	await post({ type: 'follow-up-unpaid-invoice', runAt: '2020-01-01T00:00:00Z', payload });
 
-	const run = v.parse(TaskRun, await (await runTask()).json());
+	const run = v.parse(TaskRun, await (await runNext()).json());
 	expect(run.ran).toMatchObject({
 		type: 'follow-up-unpaid-invoice',
 		status: 'done',
@@ -69,6 +69,11 @@ function post(body: unknown) {
 		body: JSON.stringify(body),
 	});
 	return createTask(apiContext(request, {}));
+}
+
+function runNext() {
+	const request = new Request('http://localhost/api/tasks/run', { method: 'POST' });
+	return runTask(apiContext(request, {}));
 }
 
 function list(query: string) {

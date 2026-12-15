@@ -1,10 +1,12 @@
+import type { EndpointHttpContext } from '@markless/router';
 import { TaskRun } from '../../lib/tasks.ts';
-import { reply } from '../../lib/validate.ts';
+import { reply, seeOther, sentByForm } from '../../lib/validate.ts';
 import { systemClock } from '../../server/clock.ts';
 import { handlers } from '../../server/queue-handlers.ts';
 import { runNext } from '../../server/queue.ts';
 
-export default async function run() {
-	const ran = await runNext(handlers, systemClock);
-	return reply(TaskRun, { ran: ran ?? null });
+export default async function run({ request }: EndpointHttpContext) {
+	const ran = (await runNext(handlers, systemClock)) ?? null;
+	if (sentByForm(request)) return seeOther(`/queue?ran=${ran?.id ?? 'nothing'}`);
+	return reply(TaskRun, { ran });
 }
