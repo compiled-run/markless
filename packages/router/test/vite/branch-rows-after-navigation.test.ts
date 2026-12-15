@@ -91,6 +91,22 @@ export default function Throws() @{
 	</main>
 }
 `,
+	'pages/plain.tsrx': `import { state } from '@markless/core';
+
+export default function Plain() @{
+	let names = state<string[]>(['a']);
+
+	<main data-page="plain">
+		<a data-to-entries href="/entries">entries</a>
+		<button onClick={() => (names = [...names, 'n' + names.length])}>Name</button>
+		<ul>
+			@for (const name of names; key name) {
+				<li>{name}</li>
+			}
+		</ul>
+	</main>
+}
+`,
 	'pages/middle.tsrx': `export default function Middle() @{
 	<main data-page="middle">
 		<a data-to-entries href="/entries">entries</a>
@@ -232,6 +248,23 @@ const arrivals: Record<string, (page: Page) => Promise<void>> = {
 		await page.goto('/');
 		await page.locator('[data-to-middle]').click();
 		await page.locator('[data-page="middle"]').waitFor();
+		await page.locator('[data-to-entries]').click();
+	},
+	'a link after a list of plain rows built a row': async (page) => {
+		await page.goto('/plain');
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('button', { name: 'Name' }).click();
+		await expect.poll(() => page.locator('ul li').allTextContents()).toEqual(['a', 'n1']);
+		await page.locator('[data-to-entries]').click();
+	},
+	'the same link a second time': async (page) => {
+		await page.goto('/');
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('button', { name: 'Name' }).click();
+		await page.locator('[data-to-entries]').click();
+		await page.locator('[data-page="entries"]').waitFor();
+		await page.locator('[data-to-start]').click();
+		await page.locator('[data-page="start"]').waitFor();
 		await page.locator('[data-to-entries]').click();
 	},
 	'a link after the @empty list built a row': async (page) => {
