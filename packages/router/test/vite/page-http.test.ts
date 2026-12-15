@@ -191,6 +191,7 @@ test.each([
 	['a request header', '/visitor/header', '<p>fr</p>'],
 	['middleware locals', '/visitor/locals', '<p>mw-1</p>'],
 	['storage()', '/visitor/storage', 'light'],
+	['middleware locals in its document', '/visitor/document', 'The document reads the visitor'],
 ])(
 	'a page that reads %s is private to the visitor, as are its navigation and prefetch',
 	async (_read, path, shown) => {

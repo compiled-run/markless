@@ -128,6 +128,7 @@ import {
 	type LinkBridgeModule,
 } from './runtime/create-server-entry.ts';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
+import { PAGE_HTTP_PROP } from './runtime/page-http.ts';
 
 export {
 	PREFETCH_DEFAULTS,
@@ -146,7 +147,7 @@ export {
 const PAGE_SERVER_ONLY_PROPS = [
 	{
 		exportName: 'default',
-		propName: 'http',
+		propName: PAGE_HTTP_PROP,
 		description:
 			'the request with its cookies and headers, the locals middleware set, and the response being written',
 	},

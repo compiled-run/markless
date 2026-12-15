@@ -65,7 +65,7 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
-import { createPageHttp } from './page-http.ts';
+import { createPageHttp, pageReadsVisitor } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -182,6 +182,7 @@ interface SsrArtifact {
 	readonly inlineResumerSources?: SsrRenderArtifact['inlineResumerSources'];
 	readonly headInjections?: ReadonlyArray<RenderHeadInjection>;
 	readonly storageSeeds?: SsrRenderArtifact['storageSeeds'];
+	readonly serverOnlyPropReads?: Parameters<typeof pageReadsVisitor>[0];
 }
 
 /** The page module export, added by the build, holding the text of the stylesheets its route links. */
@@ -509,9 +510,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 				return output;
 			},
 		};
-		// A page that renders storage() depends on the visitor's cookies, with or without one: no shared cache may reuse it.
+		// A page that renders storage() or reads the request or middleware locals is the visitor's own: no shared cache may reuse it.
+		// The build's reads cover an arm that settles after the headers go out; the render's own reads cover the document.
+		const readsVisitor = pageReadsVisitor(baseArtifact?.serverOnlyPropReads);
 		const privateToVisitor = () => {
-			if (!rendersStorage) return;
+			if (!rendersStorage && !readsVisitor && !http.readVisitor()) return;
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
@@ -539,13 +542,13 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const pageHtml = splitPageHtml(
 				await renderToString(routedArtifact as never, renderOptions),
 			);
-			privateToVisitor();
 			const shell = await renderDocumentShell(
 				documentModule,
 				pageProps,
 				pageHtml.headHtml,
 				headStart,
 			);
+			privateToVisitor();
 			return new Response(
 				wholeDocument(shell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
@@ -557,7 +560,6 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
-		privateToVisitor();
 		const pageHtml = splitPageHtml(stream.shell);
 		const shell = await renderDocumentShell(
 			documentModule,
@@ -565,6 +567,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			pageHtml.headHtml,
 			headStart,
 		);
+		privateToVisitor();
 		if (stream.pendingArmCount === 0) {
 			return new Response(
 				wholeDocument(shell, pageHtml, fragment, documentLoads),
