@@ -365,6 +365,8 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_SSR_DATA_REPEAT_MISSING: 'Server data is missing a list',
 	MARKLESS_SSR_DATA_RESIDUE_MISSING: 'Server data left out part of the page',
 	MARKLESS_SSR_DATA_SERVED_ARM_INVALID: 'The server sent an @if branch that does not exist',
+	MARKLESS_SSR_RESPONSE_VALUE_MISSING: 'A page sets its response from a value the server cannot load',
+	MARKLESS_SSR_RESPONSE_VALUE_REJECTED: 'A value a page sets its response from failed to load',
 	MARKLESS_SSR_ROSTER_COUNT_UNANSWERED: 'The server could not count a list',
 	MARKLESS_SSR_ROSTER_POSITION_UNANSWERED: 'The server could not place a list row',
 	MARKLESS_SSR_STRIP_FAILED: 'Server-only code could not be removed',

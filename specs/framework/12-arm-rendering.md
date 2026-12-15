@@ -148,7 +148,9 @@ decide):
 1. Entry: streaming default; `render: 'blocking'`-style option opts out.
 2. Boundary: an authored @pending arm IS the boundary's streaming declaration
    (it is the waiting UI). A @try without @pending (if the grammar permits one)
-   HOLDS the stream — the structural deferStream equivalent.
+   HOLDS the stream — the structural deferStream equivalent. A value a page-body
+   statement sets the response from also HOLDS the stream, whatever arms read
+   it (specs/router/routing.md, page `http`).
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
