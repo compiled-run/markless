@@ -281,6 +281,24 @@ describe('a browser build still passes', () => {
 		expect(await buildFailure(root, { plugins: [swap] })).toBe('');
 	});
 
+	test('a resolve another plugin makes to read the graph, of a built-in no browser module imports', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': 'console.log(1);',
+			'server/half.ts': "import { hostname } from 'os';\nexport const host = hostname;",
+		});
+		const reader: Plugin = {
+			name: 'graph-reader',
+			async transform(_code, id) {
+				if (!id.endsWith('/main.ts')) return null;
+				await this.resolve('os', join(root, 'server/half.ts'));
+				await this.resolve('node:fs', id, { skipSelf: true });
+				return null;
+			},
+		};
+		expect(await buildFailure(root, { plugins: [reader] })).toBe('');
+	});
+
 	test('a server build may import Node built-ins', async () => {
 		const root = await app({
 			'server.ts': "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;",

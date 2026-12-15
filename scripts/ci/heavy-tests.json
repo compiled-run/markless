@@ -203,6 +203,7 @@
 		"packages/router/test/vite/route-preload-data.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
+		"packages/router/test/vite/server-half-loader.test.ts",
 		"packages/router/test/vite/server-lifecycle.test.ts",
 		"packages/router/test/vite/server-only-import.test.ts",
 		"packages/router/test/vite/shared-across-builds.test.ts",
