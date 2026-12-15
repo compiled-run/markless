@@ -281,7 +281,7 @@ describe('a browser build still passes', () => {
 		expect(await buildFailure(root, { plugins: [swap] })).toBe('');
 	});
 
-	test.fails('a resolve another plugin makes to read the graph, of a built-in no browser module imports', async () => {
+	test('a resolve another plugin makes to read the graph, of a built-in no browser module imports', async () => {
 		const root = await app({
 			'index.html': html,
 			'main.ts': 'console.log(1);',
