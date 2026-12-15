@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { expect, test } from 'vitest';
-import { badRequest, conflict, ErrorBody, notFound, readBody, reply } from '../lib/validate.ts';
+import { badRequest, conflict, ErrorBody, notFound, readBody, reply, unauthorized } from '../lib/validate.ts';
 
 const Person = v.object({ name: v.pipe(v.string(), v.nonEmpty('Enter a name')), age: v.number('Enter a number') });
 
@@ -44,4 +44,9 @@ test('notFound and conflict answer 404 and 409 with the message', async () => {
 	expect(await notFound('No such job').json()).toEqual({ error: 'No such job' });
 	expect(conflict('The job already moved').status).toBe(409);
 	expect(await conflict('The job already moved').json()).toEqual({ error: 'The job already moved' });
+});
+
+test('unauthorized answers 401 without saying why', async () => {
+	expect(unauthorized().status).toBe(401);
+	expect(await unauthorized().json()).toEqual({ error: 'Not authorized' });
 });

@@ -19,6 +19,10 @@ export function badRequest(issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown
 	return Response.json({ error: root?.[0] ?? 'Invalid request', fields: nested ?? {} }, { status: 400 });
 }
 
+export function unauthorized() {
+	return Response.json({ error: 'Not authorized' }, { status: 401 });
+}
+
 export function notFound(message: string) {
 	return Response.json({ error: message }, { status: 404 });
 }
