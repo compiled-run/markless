@@ -59,10 +59,12 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 					<ul class="quotes">
 						@for (const quote of detail.quotes; key quote.id) {
 							<QuoteRow
+								id={quote.id}
 								vendorName={quote.vendorName}
 								amountCents={quote.amountCents}
 								distanceKm={quote.distanceKm}
 								status={quote.status}
+								jobState={detail.job.state}
 							/>
 						} @empty {
 							<li>No quotes yet.</li>

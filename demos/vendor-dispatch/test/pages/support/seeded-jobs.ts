@@ -9,8 +9,12 @@ export async function seedJobs() {
 	await seed(testClock());
 }
 
-export async function jobPath(title: string): Promise<string> {
+export async function jobId(title: string): Promise<number> {
 	const [job] = await sql<{ id: number }[]>`select id from jobs where title = ${title}`;
 	if (!job) throw new Error(`No seeded job is called ${title}`);
-	return `/jobs/${job.id}`;
+	return job.id;
+}
+
+export async function jobPath(title: string): Promise<string> {
+	return `/jobs/${await jobId(title)}`;
 }
