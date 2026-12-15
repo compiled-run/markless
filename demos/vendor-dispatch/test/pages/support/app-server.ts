@@ -10,10 +10,10 @@ export type AppServer = {
 
 const serverEntry = resolve(import.meta.dirname, '../../../.output/server/index.mjs');
 
-export async function startApp(): Promise<AppServer> {
+export async function startApp(environment = process.env): Promise<AppServer> {
 	const port = await freePort();
 	const server = spawn(process.execPath, [serverEntry], {
-		env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+		env: { ...environment, HOST: '127.0.0.1', PORT: String(port) },
 		stdio: 'inherit',
 	});
 	const url = `http://127.0.0.1:${port}`;

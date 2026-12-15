@@ -9,3 +9,5 @@ export const poolOptions = {
 };
 
 export const sql = postgres(url, poolOptions);
+
+import.meta.hot?.dispose(() => sql.end());

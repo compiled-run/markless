@@ -25,6 +25,7 @@
 		"components",
 		"lib",
 		"pages",
+		"plugins",
 		"scripts",
 		"server",
 		"test",
