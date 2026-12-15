@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, promises as fs, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -78,9 +79,44 @@ test.each(linkSites.empty)(
 	},
 );
 
-test.fails.each(linkSites.holdingAValue)(
+test.each(linkSites.holdingAValue)(
 	'TypeScript 7.1 offers every route in a .tsrx <Link> with %s',
 	async (_, link) => {
 		expect(await routeCompletions(link)).toEqual(expect.arrayContaining(routes));
 	},
 );
+
+test('TypeScript 7.1 still checks a .tsrx <Link> href against its params', () => {
+	writeFileSync(
+		join(project, 'pages/checks.tsrx'),
+		`import { Link } from '@markless/router';
+
+export default function Checks() @{
+	<>
+		<Link href="/jobs/[id]" params={{ id: 1 }}>job</Link>
+		<Link href="/">home</Link>
+		<Link href="https://markless.dev">site</Link>
+		<Link href="/jobs/[id]" params={{ jobId: 1 }}>wrong param</Link>
+		<Link href="/jobs/[id]">missing params</Link>
+		<Link href="/" params={{ id: 1 }}>params on a static route</Link>
+		<Link href="/nowhere">unknown route</Link>
+	</>
+}
+`,
+	);
+	const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+	const run = spawnSync(process.execPath, [tsc, '-p', project, '--runExternalCode', '--noEmit'], {
+		cwd: project,
+		encoding: 'utf8',
+	});
+	const errorLines = [...run.stdout.matchAll(/checks\.tsrx\((\d+),\d+\): error (TS\d+)/g)].map(
+		(match) => `${match[1]} ${match[2]}`,
+	);
+	// The project installs no JSX runtime, so the fragment's missing-runtime error (TS2875) is not a Link check.
+	expect(errorLines.filter((line) => !line.endsWith('TS2875'))).toEqual([
+		'8 TS2353',
+		'9 TS2322',
+		'10 TS2322',
+		'11 TS2322',
+	]);
+}, 30_000);

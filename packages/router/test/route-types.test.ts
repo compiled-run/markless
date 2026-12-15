@@ -32,6 +32,7 @@ test('creates Markless Router route type declarations from TSRX and MDX routes',
 	expect(declaration).toContain('| "/docs/[...slug]"');
 	expect(declaration).toContain('export interface MarklessRouterRouteParams');
 	expect(declaration).toContain('export type MarklessRouterLinkProps =');
+	expect(declaration).toContain('export type MarklessRouterLinkHref =');
 	expect(declaration).toContain('interface MarklessRouterGeneratedRoutes');
 	expect(declaration).not.toContain('TSX');
 });
