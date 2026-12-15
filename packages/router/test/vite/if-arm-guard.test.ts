@@ -272,7 +272,7 @@ test('a page that starts on the other arm renders it on the server and resumes w
 
 
 for (const shape of Object.keys(asyncShapes))
-	test.fails(`a helper call over an async value in an arm not taken (${shape}) never runs, on the server or after resume`, async () => {
+	test(`a helper call over an async value in an arm not taken (${shape}) never runs, on the server or after resume`, async () => {
 		const context = await browser.newContext({ baseURL: server.origin });
 		try {
 			const served = await (await context.request.get(`/async-${shape}`)).text();
@@ -286,7 +286,7 @@ for (const shape of Object.keys(asyncShapes))
 		});
 	});
 
-test.fails('an async value that turns null in the browser shows the arm for null, and back', async () => {
+test('an async value that turns null in the browser shows the arm for null, and back', async () => {
 	await visit('/async-flip', async (page) => {
 		await expect.poll(() => page.locator('main').textContent()).toBe('SwapADAADA');
 		await page.getByRole('button', { name: 'Swap' }).click();

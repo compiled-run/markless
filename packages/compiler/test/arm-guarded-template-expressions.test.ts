@@ -107,7 +107,7 @@ export default function Page() @{
 }`;
 
 const NONE = '@if (found === null) { <p>none</p> } @else { ';
-test.fails.each([
+test.each([
 	['a component prop', `${NONE}<Name name={label(found)} /> }`, '!(found === null)'],
 	['an attribute', `${NONE}<p title={label(found)}>x</p> }`, '!(found === null)'],
 	['a text', `${NONE}<p>{label(found)}</p> }`, '!(found === null)'],

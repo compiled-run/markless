@@ -1,6 +1,7 @@
 # 12. Arm Rendering: Update Escalation Ladder, Arm-Relative Coordinates, Out-of-Order Streaming
 
-Status: Ratified and implemented. Checked against main on 2026-11-10 (b79a5bab0).
+Status: Ratified and implemented. Checked against main on 2026-11-10 (b79a5bab0);
+the arm-expression rule under "Arms picked by index" on 2026-12-15.
 Ratified with owner: 2026-07-07; D8 ratified 2026-07-08 and revised 2026-10-25,
 2026-11-04 and 2026-11-06. The ladder, arm-relative records, streaming and
 client navigation landed through goals/arm-rendering; the async error and
@@ -62,6 +63,16 @@ index expression as `armIndexSource`, which the SSR module, the browser
 prerender evaluator, and row templates evaluate wherever they would otherwise
 evaluate the authored test text. Both shapes stay in tier 3: the flip rebuilds
 the chosen arm from compiled markup and never escalates for the chain itself.
+
+An expression an arm shows runs only while that arm is shown: on the server
+render, at resume and after a flip. A value the compiler lifts into a computed
+(a call or operator over graph values, as text, an attribute, a component prop
+or a `@for` collection) carries every enclosing `@if`/`@switch` test as a guard
+and answers `undefined` while a test does not hold; a `@try` block that waits on
+it settles on that answer instead of running the arm's code. One exception: a
+value that reads no async value is not guarded by a test that reads one, so it
+stays a plain-state value; it cannot fail on the async test's input because it
+does not read it.
 
 ## D2. Escalation is never silent
 
