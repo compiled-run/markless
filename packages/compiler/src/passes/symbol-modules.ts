@@ -134,7 +134,7 @@ import {
 	SSR_CALLBACKS_PROP_NAME,
 } from './public-render/shared.ts';
 import { captureSlotFoldsToConstant } from './symbol-resolver.ts';
-import { captureSlotReadInContext } from './capture-analysis.ts';
+import { callbackCaptureSlot, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
 /**
@@ -2626,15 +2626,6 @@ function emitSymbolModule(
 			source: emitted.code,
 		},
 	];
-}
-
-function callbackCaptureSlot(slot: CaptureSlot): boolean {
-	return slot.routes.some(
-		(route) =>
-			route.kind === 'callback-route' ||
-			route.kind === 'widget-callback-route' ||
-			route.kind === 'callback-slot-route',
-	);
 }
 
 // A slot this module already resolved to its own definition's node: the symbol

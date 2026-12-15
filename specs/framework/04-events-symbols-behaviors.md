@@ -767,14 +767,15 @@ stored and later run in reverse order.
 
 A page's events start their handlers in arrival order through one dispatch
 queue. A handler holds the next event through its own synchronous run and the
-code loading the framework does for it or for a callback prop it calls. The
-next event starts at the handler's first `await` of its own work, or when its
-synchronous run returns a promise without having called a callback prop. So
-`onClick={() => save()}` returning its save's promise does not keep a second
-press waiting for that save's answer, and neither does a callback prop whose
-own body returns one. Limit: a synchronous run that calls a callback prop and
-then returns a promise of its own holds the next event until that promise
-settles.
+code loading the framework does for it. The next event starts at the handler's
+first `await` of its own work, or when its synchronous run returns a promise,
+unless the compiler made that handler async to await a callback prop it calls:
+the event record then says so (`awaitsCallback`), and the next event waits for
+the handler's promise. So `onClick={() => save()}` returning its save's promise
+does not keep a second press waiting for that save's answer. Limits: a handler
+that calls a callback prop and returns a promise of its own, and a callback
+prop whose body returns one (`onPress={() => save()}` on a child's button),
+hold the next event until that promise settles.
 
 Event handlers are lazy-loaded behavior, so the browser cannot wait for handler
 chunks before deciding default actions. For v1, only browser-critical

@@ -48,7 +48,7 @@ export function closureActionPlan(
 ): RuntimeDemandMapClosurePlan | undefined {
 	const { view, state } = input;
 	if (protocolEventActionKind(event) !== PROTOCOL_EVENT_ACTION_KIND.event) return;
-	if (event.eventName === PROTOCOL_VISIBLE_EVENT_NAME) return;
+	if (event.eventName === PROTOCOL_VISIBLE_EVENT_NAME || event.awaitsCallback) return;
 	const symbolIds = event.symbolIds ?? [];
 	if (symbolIds.length !== 1 || input.rowSymbolIds.has(symbolIds[0]!)) return;
 	if (input.transitiveSymbolIds(symbolIds).length !== 1) return;

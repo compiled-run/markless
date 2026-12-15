@@ -140,7 +140,13 @@ export type ProtocolEventRecord = {
 	readonly action?: ProtocolEventAction;
 	/** The element sits in a child this record's component spread its props onto, so that component's instance is one edge above the host. */
 	readonly forwarded?: true;
-} & ProtocolSubmitEventFacts;
+} & ProtocolEventFacts;
+
+/** Facts the compiler carries on every kind of event record. */
+export type ProtocolEventFacts = ProtocolSubmitEventFacts & {
+	/** A handler of this record awaits a callback prop the compiler routes, so a promise it returns may still be loading that callee: the next event waits for it. */
+	readonly awaitsCallback?: true;
+};
 
 /** On a submit event record: a control that submits this form has an author-written aria-disabled, so a submitting form marks no control. */
 export type ProtocolSubmitEventFacts = {
@@ -841,7 +847,7 @@ export type ProtocolViewPayload = {
 				readonly path: ReadonlyArray<string>;
 			}>;
 		}>;
-		readonly rowEvents: ReadonlyArray<ProtocolSubmitEventFacts & {
+		readonly rowEvents: ReadonlyArray<ProtocolEventFacts & {
 			readonly hostPath: ProtocolElementAddress;
 			readonly eventName: string;
 			readonly symbolIds: ReadonlyArray<string>;
@@ -863,7 +869,7 @@ export type ProtocolViewPayload = {
 		readonly armSeeds?: ReadonlyArray<ProtocolBranchArmSeed>;
 		readonly armComponents?: ProtocolBranchArmComponents;
 		readonly armRecords?: ReadonlyArray<{
-			readonly events: ReadonlyArray<ProtocolSubmitEventFacts & {
+			readonly events: ReadonlyArray<ProtocolEventFacts & {
 				readonly hostPath: ProtocolElementAddress;
 				readonly eventName: string;
 				readonly symbolIds: ReadonlyArray<string>;
