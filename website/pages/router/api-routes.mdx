@@ -35,7 +35,7 @@ Type an id, then drop the coin in GET or POST.
 
 <VendingAnatomy />
 
-Only the file that matches both the method and the path answers. A `POST` to `/api/users/42` matches no file and gets a 404.
+Only the file that matches both the method and the path answers. A `POST` to `/api/users/42`, where only `users/[id].get.ts` exists, gets `405` with an `Allow: GET, HEAD` header naming the methods that do answer there. A `HEAD` request runs the `.get` file and sends its status and headers without the body. An address no file answers gets a 404.
 
 ## One function gets the whole request
 

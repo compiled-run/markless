@@ -81,6 +81,7 @@ import {
 import { prefetches, prefetchPolicy, type RouterPrefetch } from './prefetch-policy.ts';
 import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
+import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
 	brotliCopiesPlugin,
@@ -921,6 +922,7 @@ function createNitroConfig(
 		modules: [
 			...(nitroConfig?.modules ?? []),
 			fragmentRequestModule(),
+			endpointMethodsModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
