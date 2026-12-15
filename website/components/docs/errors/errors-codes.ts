@@ -1800,6 +1800,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_PARSE_ERROR.ts'),
 	},
+	MARKLESS_PART_HIDDEN_WAIT: {
+		description:
+			'A module the page loads as it starts waits on another module it loads with `import()`, and nothing asks for that one up front.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: true,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_PART_HIDDEN_WAIT.ts'),
+	},
 	MARKLESS_PAYLOAD_INVALID: {
 		description: 'Invalid resumability payload: a Markless runtime error.',
 		internal: true,

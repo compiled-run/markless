@@ -12,6 +12,7 @@ import {
 	type Ast,
 	type Binding,
 } from './call-reach-ast.ts';
+import { dynamicImportUse, runsInPlace } from './call-reach-dynamic-imports.ts';
 import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
@@ -181,11 +182,16 @@ class ModuleReader {
 		return index;
 	}
 
-	#dynamicImport(specifier: string, unit: number) {
+	#dynamicImport(specifier: string, unit: number, node: Ast) {
 		let byUnit = this.#dynamicImportsByUnit.get(unit);
 		if (!byUnit) this.#dynamicImportsByUnit.set(unit, (byUnit = new Map()));
 		if (byUnit.has(specifier)) return;
-		byUnit.set(specifier, this.#imports.push({ specifier, dynamic: true, unit }) - 1);
+		const use = dynamicImportUse(this.#module, node);
+		const record = { specifier, dynamic: true as const, unit, offset: node.start };
+		byUnit.set(
+			specifier,
+			this.#imports.push(Object.keys(use).length ? { ...record, use } : record) - 1,
+		);
 	}
 
 	#exports(): Pick<ModuleCallReach, 'exports' | 'starExports'> {
@@ -515,7 +521,11 @@ class ModuleReader {
 			parent?.type === 'ReturnStatement' ||
 			(parent?.type === 'ArrowFunctionExpression' && parent.body === node);
 		this.#units[outer]!.uses.push(
-			returned ? { target: { unit }, how: 'escape', returned: true } : { target: { unit }, how: 'escape' },
+			returned
+				? { target: { unit }, how: 'escape', returned: true }
+				: runsInPlace(this.#module, node)
+					? { target: { unit }, how: 'escape', now: true }
+					: { target: { unit }, how: 'escape' },
 		);
 		return unit;
 	}
@@ -671,7 +681,7 @@ class ModuleReader {
 	#readDynamicImport(node: Ast, unit: number) {
 		const source = unwrap(node.source as Ast);
 		if (source.type === 'Literal' && typeof source.value === 'string')
-			return this.#dynamicImport(source.value, unit);
+			return this.#dynamicImport(source.value, unit, node);
 		const quasis =
 			source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
 				? (source.quasis as Ast[])
@@ -680,6 +690,7 @@ class ModuleReader {
 			return this.#dynamicImport(
 				String((quasis[0]!.value as { cooked: string }).cooked),
 				unit,
+				node,
 			);
 		this.#units[unit]!.unfollowable.push({ reason: 'dynamic-import', offset: node.start });
 	}
@@ -951,7 +962,8 @@ class ModuleReader {
 			this.#members.push({ name: key, unit: target.unit, owner: { unit } });
 			return;
 		}
-		uses.push({ target, how: howUsed(node, parent) });
+		const how = howUsed(node, parent);
+		uses.push(how === 'escape' && runsInPlace(this.#module, node) ? { target, how, now: true } : { target, how });
 	}
 }
 

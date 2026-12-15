@@ -94,3 +94,6 @@ or reconciling a VDOM.
   sounds and data files as build facts, with hashed names, immutable caching
   and fetching ahead of need on web, one shared fact for iOS and Android, and
   the encoder hook. Draft for owner review.
+- [17-parts.md](./framework/17-parts.md): a module loaded with `import()` is a
+  part; the steps that load it, its files fetched with them, and waits across
+  parts reported.

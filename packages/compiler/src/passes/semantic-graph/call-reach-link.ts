@@ -2,6 +2,7 @@ import type {
 	CallReachGraph,
 	CallReachLoopTrips,
 	CallReachMember,
+	CallReachOptions,
 	CallReachResult,
 	CallReachStep,
 	CallReachTarget,
@@ -15,6 +16,8 @@ import { closureKey } from './call-reach-ast.ts';
 type UnitRef = { readonly module: string; readonly unit: number };
 type IndexedMember = { readonly module: string; readonly member: CallReachMember };
 type Unfollowable = CallReachResult['unfollowable'][number];
+type DynamicImportSite = CallReachResult['dynamicImports'][number];
+type ReachStep = { readonly to: UnitRef; readonly now: boolean; readonly exact: boolean };
 // Export names already looked up in each module during one lookup, so `export *` cycles end.
 type ExportsSeen = Map<string, Set<string>>;
 
@@ -27,15 +30,19 @@ const LONGEST_CHAIN = 64;
  * Every function a call to `exportName` of `moduleId` can run, across the module graph and into dependency code, and
  * what those functions read of the host. A method or accessor is reached by its property name once its owner exists:
  * its class was constructed, or the code that made its object ran. A computed property name reaches every method and
- * accessor whose owner exists. What cannot be followed is reported, never assumed away.
+ * accessor whose owner exists. What cannot be followed is reported, never assumed away. Several names link a call to
+ * each of them from one evaluation of the module.
  */
 export function linkCallReach(
 	graph: CallReachGraph,
 	moduleId: string,
-	exportName: string,
-	args?: readonly unknown[],
+	exportName: string | ReadonlyArray<string>,
+	options: CallReachOptions = {},
 ): CallReachResult {
-	return new CallReachLinker(graph, args).link(moduleId, exportName);
+	return new CallReachLinker(graph, options).link(
+		moduleId,
+		typeof exportName === 'string' ? [exportName] : exportName,
+	);
 }
 
 class CallReachLinker {
@@ -53,16 +60,32 @@ class CallReachLinker {
 	#indexMemberAsked = false;
 	readonly #importTargets = new Map<string, Map<number, string | null>>();
 	readonly #unfollowable: Unfollowable[] = [];
+	readonly #dynamicImports: DynamicImportSite[] = [];
+	readonly #dynamicImportUnits: UnitRef[] = [];
+	readonly #followDynamicImports: boolean;
+	readonly #args: readonly unknown[] | undefined;
 	#start: UnitRef | null = null;
-	#args: readonly unknown[] | undefined;
 
-	constructor(graph: CallReachGraph, args: readonly unknown[] | undefined) {
+	constructor(graph: CallReachGraph, options: CallReachOptions) {
 		this.#graph = graph;
-		this.#args = args;
+		this.#followDynamicImports = options.dynamicImports !== 'boundary';
+		this.#args = options.args;
 	}
 
-	link(moduleId: string, exportName: string): CallReachResult {
+	link(moduleId: string, exportNames: ReadonlyArray<string>): CallReachResult {
 		this.#evaluate(moduleId, null);
+		const starts = exportNames.map((exportName) => this.#enterExport(moduleId, exportName));
+		for (let next = 0; next < this.#queue.length; next++) this.#follow(this.#queue[next]!);
+		this.#markDynamicImports([
+			this.#ref(moduleId, TOP_LEVEL),
+			...starts.filter((start): start is UnitRef => start !== null),
+		]);
+		// What one call makes anew, and the work it bounds, are facts of a single called export.
+		this.#start = starts.length === 1 ? starts[0]! : null;
+		return this.#result(this.#start);
+	}
+
+	#enterExport(moduleId: string, exportName: string): UnitRef | null {
 		const start = this.#exportUnit(moduleId, exportName, new Map(), null);
 		if (!start)
 			this.#unfollowable.push({
@@ -74,9 +97,7 @@ class CallReachLinker {
 			});
 		else if (this.#unitFacts(start).kind === 'class') this.#construct(start, null);
 		else this.#enter(start, null);
-		for (let next = 0; next < this.#queue.length; next++) this.#follow(this.#queue[next]!);
-		this.#start = start;
-		return this.#result(start);
+		return start;
 	}
 
 	#ref(module: string, unit: number): UnitRef {
@@ -236,7 +257,7 @@ class CallReachLinker {
 		const next = this.#importTarget(module, target.import, from);
 		if (!next) return null;
 		this.#evaluate(next, from);
-		if (target.name === '*') return this.#ref(next, TOP_LEVEL);
+		if (target.name === '*') return this.#load(next) ? this.#ref(next, TOP_LEVEL) : null;
 		const found = this.#exportUnit(next, target.name, seen, from);
 		if (!found) this.#report('missing-export', next, from, target.name);
 		return found;
@@ -251,7 +272,16 @@ class CallReachLinker {
 		facts.imports.forEach((record, index) => {
 			if (!record.dynamic || record.unit !== current.unit) return;
 			const target = this.#importTarget(current.module, index, current);
-			if (target) this.#evaluate(target, current);
+			this.#dynamicImports.push({
+				specifier: record.specifier,
+				target,
+				offset: record.offset ?? 0,
+				...record.use,
+				module: current.module,
+				via: this.#via(current),
+			});
+			this.#dynamicImportUnits.push(current);
+			if (target && this.#followDynamicImports) this.#evaluate(target, current);
 		});
 		for (const use of unit.uses) {
 			const target = this.#targetUnit(current.module, use.target, current);
@@ -274,6 +304,65 @@ class CallReachLinker {
 		for (const star of facts.starExports)
 			if (this.#changingImport(next, { import: star, name: target.name }, depth + 1)) return target.name;
 		return null;
+	}
+
+	// An `import()` the call reaches only by guessing a property name, or only in code handed on to run later, says so.
+	#markDynamicImports(starts: readonly UnitRef[]) {
+		if (this.#dynamicImports.length === 0) return;
+		const exact = this.#spread(starts, (step) => step.exact);
+		const now = this.#spread(starts, (step) => step.exact && step.now);
+		this.#dynamicImports.forEach((site, index) => {
+			const unit = this.#dynamicImportUnits[index]!;
+			if (!exact.has(unit)) this.#dynamicImports[index] = { ...site, throughComputedName: true };
+			else if (!now.has(unit)) this.#dynamicImports[index] = { ...site, later: true };
+		});
+	}
+
+	// The reached units `starts` lead to through steps `takes` accepts.
+	#spread(starts: readonly UnitRef[], takes: (step: ReachStep) => boolean): Set<UnitRef> {
+		const reached = new Set<UnitRef>();
+		const queue = starts.filter((start) => this.#reachedFrom.has(start));
+		for (const start of queue) reached.add(start);
+		for (let next = 0; next < queue.length; next++)
+			for (const step of this.#steps(queue[next]!))
+				if (!reached.has(step.to) && this.#reachedFrom.has(step.to) && takes(step)) {
+					reached.add(step.to);
+					queue.push(step.to);
+				}
+		return reached;
+	}
+
+	// Where running a unit leads: what it evaluates, calls, constructs or hands on, and the members its property names
+	// reach. `now` holds for a step taken during the unit's own run; `exact` for one that guesses no property name.
+	#steps(ref: UnitRef): ReachStep[] {
+		const facts = this.#factsByModule.get(ref.module)!;
+		const unit = facts.units[ref.unit]!;
+		const steps: ReachStep[] = [];
+		const take = (to: UnitRef | null, now = true, exact = true) => {
+			if (to) steps.push({ to, now, exact });
+		};
+		facts.imports.forEach((record, index) => {
+			const evaluated = record.dynamic
+				? record.unit === ref.unit && this.#followDynamicImports
+				: ref.unit === TOP_LEVEL;
+			if (!evaluated) return;
+			const target = this.#importTargets.get(ref.module)?.get(index);
+			if (target && this.#factsByModule.get(target)) take(this.#ref(target, TOP_LEVEL));
+		});
+		for (const use of unit.uses)
+			take(
+				this.#targetUnit(ref.module, use.target, ref),
+				use.how !== 'escape' || !!use.now || !!use.perElement,
+			);
+		if (unit.superClass) take(this.#targetUnit(ref.module, unit.superClass, ref));
+		for (const name of unit.members)
+			for (const entry of this.#membersByName.get(name) ?? [])
+				take(this.#ref(entry.module, entry.member.unit));
+		if (unit.anyMember || unit.indexMember)
+			for (const [name, entries] of this.#membersByName)
+				if (unit.anyMember || isIndexName(name))
+					for (const entry of entries) take(this.#ref(entry.module, entry.member.unit), true, false);
+		return steps;
 	}
 
 	#report(reason: LinkUnfollowableReason, module: string, from: UnitRef | null, detail: string) {
@@ -336,6 +425,7 @@ class CallReachLinker {
 			hostReads,
 			moduleWrites,
 			changingReads,
+			dynamicImports: this.#dynamicImports,
 			engineMath,
 			workBound: this.#start ? this.#workBound(this.#start, this.#args) : null,
 			unfollowable,

@@ -346,6 +346,8 @@ closures:
   importing module is in that consumer's closure, plus markup files inside the
   arm it reveals.
 - **An async step**: files in the modules its runner loads.
+- **A module loaded with `import()`** (a part): its files go with the step that
+  loads it, by the rules of [17-parts.md](./17-parts.md).
 
 The result is one record per emitted file: its hashed name, bytes, media type,
 and the list of (route, consumer key, consumer kind) that need it. This record

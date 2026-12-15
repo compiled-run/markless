@@ -854,6 +854,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							id: symbolVirtualModuleId(input.filename, module.symbolId),
 							type: 'symbol',
 							symbolId: module.symbolId,
+							symbolKind: module.kind,
 							exportName: symbolExportNames[index]!,
 							source: symbolSources[index]!,
 						},
@@ -865,6 +866,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				type: 'symbol',
 				source: group.source,
 				groupedSymbolIds: group.symbolIds,
+				...sharedSymbolKind(group.symbolIds, compiled.symbolModules.modules),
 			}),
 		),
 	];
@@ -1854,4 +1856,15 @@ async function resolvedStylesheetImports(
 			requests.map(async (request) => [request, (await resolve?.(request)) ?? request] as const),
 		),
 	);
+}
+
+// The kind every symbol of a group shares, when they share one.
+function sharedSymbolKind(
+	symbolIds: ReadonlyArray<string>,
+	modules: ReadonlyArray<{ readonly symbolId: string; readonly kind: MarklessVirtualModule['symbolKind'] }>,
+): Pick<MarklessVirtualModule, 'symbolKind'> {
+	const kinds = new Set(
+		modules.filter((module) => symbolIds.includes(module.symbolId)).map((module) => module.kind),
+	);
+	return kinds.size === 1 ? { symbolKind: [...kinds][0] } : {};
 }

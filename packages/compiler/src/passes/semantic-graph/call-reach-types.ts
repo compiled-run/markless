@@ -75,6 +75,8 @@ export type CallReachUse = {
 	readonly returned?: true;
 	/** For a function handed on: a built-in runs it once per element, as a loop of the unit records. */
 	readonly perElement?: true;
+	/** For a function handed on: it runs as part of this run, called where it is written or continuing an `import()`. */
+	readonly now?: true;
 };
 
 export type CallReachUnit = {
@@ -157,6 +159,25 @@ export type CallReachWork = {
 	}>;
 };
 
+/** How the code around an `import()` uses the module it loads. */
+export type DynamicImportUse = {
+	/** The code waits for the module: `await import()`, `.then` on it, or `Promise.all` over it, awaited. */
+	readonly awaited?: true;
+	/** Exports it reads from the loaded module; absent when the module object is handed on and any may be read. */
+	readonly reads?: ReadonlyArray<string>;
+	/** Exports whose own value the code waits for, such as a promise the module exports. */
+	readonly awaitedReads?: ReadonlyArray<string>;
+};
+
+export type ModuleImport = {
+	readonly specifier: string;
+	readonly dynamic?: true;
+	readonly unit?: number;
+	/** For a dynamic import: where the `import()` is, and how its result is used. */
+	readonly offset?: number;
+	readonly use?: DynamicImportUse;
+};
+
 /** One module's call-reach facts, read from its own source: what callers link across the module graph. */
 export type ModuleCallReach = {
 	readonly units: ReadonlyArray<CallReachUnit>;
@@ -170,11 +191,7 @@ export type ModuleCallReach = {
 	/** Function bodies entered, loop iterations and objects made, in source order, outer sites before inner ones. */
 	readonly workSites: ReadonlyArray<CallReachWorkSite>;
 	/** Static and literal dynamic imports, type-only ones left out; a dynamic import runs only when its unit runs. */
-	readonly imports: ReadonlyArray<{
-		readonly specifier: string;
-		readonly dynamic?: true;
-		readonly unit?: number;
-	}>;
+	readonly imports: ReadonlyArray<ModuleImport>;
 	readonly exports: Readonly<Record<string, CallReachTarget>>;
 	/** `export * from` modules, by import index. */
 	readonly starExports: ReadonlyArray<number>;
@@ -211,6 +228,8 @@ export type CallReachResult = {
 	readonly moduleWrites: ReadonlyArray<CallReachSite<CallReachModuleWrite>>;
 	/** Reads by reached functions of module values that can change after their module loads. */
 	readonly changingReads: ReadonlyArray<CallReachSite<CallReachModuleRead>>;
+	/** Every literal `import()` the reached code runs, with the module it loads (null when it does not resolve). */
+	readonly dynamicImports: ReadonlyArray<CallReachSite<CallReachDynamicImport>>;
 	readonly engineMath: number;
 	/**
 	 * The most units of work (see `CallReachWorkSite`) one call can count, when its reach has no loop, no recursion,
@@ -225,6 +244,23 @@ export type CallReachResult = {
 			readonly offset: number;
 		}>
 	>;
+};
+
+export type CallReachDynamicImport = DynamicImportUse & {
+	readonly specifier: string;
+	readonly target: string | null;
+	readonly offset: number;
+	/** The call reaches the `import()` only through a function its code hands on to run at a moment of its own. */
+	readonly later?: true;
+	/** The call reaches the `import()` only through a property whose name is computed: it may load the module or not. */
+	readonly throughComputedName?: true;
+};
+
+export type CallReachOptions = {
+	/** `boundary` records each `import()` the reached code runs without following into the module it loads. */
+	readonly dynamicImports?: 'follow' | 'boundary';
+	/** The call's arguments, when the build knows them: they bound the work of loops whose trip count they set. */
+	readonly args?: readonly unknown[];
 };
 
 export type CallReachGraph = {
