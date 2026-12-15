@@ -1,15 +1,11 @@
 import postgres, { type ISql } from 'postgres';
+import { poolOptions } from '../../server/db.ts';
 
 export function openOtherConnections(max: number) {
 	const url = process.env.DATABASE_URL;
 	if (!url) throw new Error('DATABASE_URL is not set; test/support/each-file.ts sets it');
 
-	return postgres(url, {
-		max,
-		onnotice: false,
-		types: { bigint: { from: [20], parse: (value: string) => Number(value) } },
-		transform: postgres.camel,
-	});
+	return postgres(url, { ...poolOptions, max, onnotice: false });
 }
 
 export async function backendPid(database: ISql): Promise<number> {

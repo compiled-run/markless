@@ -1,4 +1,5 @@
 import type { EndpointHttpContext } from '@markless/router';
+import * as v from 'valibot';
 import { expect, test } from 'vitest';
 import listJobs from '../api/jobs.get.ts';
 import createJob from '../api/jobs.post.ts';
@@ -8,23 +9,25 @@ import addQuote from '../api/jobs/[id]/quotes.post.ts';
 import moveJob from '../api/jobs/[id]/transition.post.ts';
 import approveQuote from '../api/quotes/[id]/approve.post.ts';
 import rejectQuote from '../api/quotes/[id]/reject.post.ts';
+import { Job } from '../lib/jobs.ts';
+import { Quote } from '../lib/quotes.ts';
 import { createSite } from '../server/sites.ts';
 import { createVendor } from '../server/vendors.ts';
 import { apiContext } from './support/api.ts';
 
-type Handler = (context: EndpointHttpContext) => Promise<Response>;
+type Handler<Params extends object> = (context: EndpointHttpContext<Params>) => Promise<Response>;
 
-async function call(
-	handler: Handler,
+async function call<Params extends object>(
+	handler: Handler<Params>,
 	path: string,
-	options: { body?: unknown; params?: Record<string, string> } = {},
+	options: { body?: unknown; params: Params },
 ) {
 	const init =
 		options.body === undefined
 			? { method: 'GET' }
 			: { method: 'POST', body: JSON.stringify(options.body) };
 	const response = await handler(
-		apiContext(new Request(`http://localhost${path}`, init), options.params ?? {}),
+		apiContext(new Request(`http://localhost${path}`, init), options.params),
 	);
 	return { status: response.status, body: await response.json() };
 }
@@ -46,9 +49,10 @@ async function vendor() {
 
 async function postJob(siteId: number, trade = 'electrical') {
 	const created = await call(createJob, '/api/jobs', {
+		params: {},
 		body: { siteId, trade, title: 'Lights out' },
 	});
-	return created.body.id as number;
+	return v.parse(Job, created.body).id;
 }
 
 async function quotingJobWithQuote() {
@@ -62,12 +66,13 @@ async function quotingJobWithQuote() {
 		params,
 		body: { vendorId: (await vendor()).id, amountCents: 12_500 },
 	});
-	return { jobId, params, quoteId: quote.body.id as number };
+	return { jobId, params, quoteId: v.parse(Quote, quote.body).id };
 }
 
 test('POST /api/jobs answers 201 with a new job, and its times as ISO strings', async () => {
 	const { id: siteId } = await site();
 	const created = await call(createJob, '/api/jobs', {
+		params: {},
 		body: { siteId, trade: ' electrical ', title: 'Lights out' },
 	});
 	expect(created.status).toBe(201);
@@ -81,11 +86,15 @@ test('POST /api/jobs answers 201 with a new job, and its times as ISO strings', 
 });
 
 test('POST /api/jobs answers 400 per bad field and 404 for a missing site', async () => {
-	const invalid = await call(createJob, '/api/jobs', { body: { siteId: 0, trade: '' } });
+	const invalid = await call(createJob, '/api/jobs', {
+		params: {},
+		body: { siteId: 0, trade: '' },
+	});
 	expect(invalid.status).toBe(400);
 	expect(Object.keys(invalid.body.fields).sort()).toEqual(['siteId', 'title', 'trade']);
 
 	const missing = await call(createJob, '/api/jobs', {
+		params: {},
 		body: { siteId: 999_999, trade: 'electrical', title: 'Lights out' },
 	});
 	expect(missing).toEqual({ status: 404, body: { error: 'No site 999999' } });
@@ -100,15 +109,22 @@ test('POST /api/jobs takes an optional description and priority, and refuses an 
 		description: 'Whole floor',
 		priority: 'urgent',
 	};
-	const created = await call(createJob, '/api/jobs', { body });
+	const created = await call(createJob, '/api/jobs', {
+		params: {},
+		body,
+	});
 	expect(created.body).toMatchObject({ description: 'Whole floor', priority: 'urgent' });
 
 	const plain = await call(createJob, '/api/jobs', {
+		params: {},
 		body: { siteId, trade: 'electrical', title: 'Lights out' },
 	});
 	expect(plain.body).toMatchObject({ description: null, priority: null });
 
-	const unknown = await call(createJob, '/api/jobs', { body: { ...body, priority: 'whenever' } });
+	const unknown = await call(createJob, '/api/jobs', {
+		params: {},
+		body: { ...body, priority: 'whenever' },
+	});
 	expect(unknown.status).toBe(400);
 	expect(Object.keys(unknown.body.fields)).toEqual(['priority']);
 });
@@ -125,7 +141,9 @@ test('GET /api/jobs filters by state, trade and site', async () => {
 	});
 
 	const ids = async (query: string) =>
-		(await call(listJobs, `/api/jobs?${query}`)).body.jobs.map((job: { id: number }) => job.id);
+		(await call(listJobs, `/api/jobs?${query}`, { params: {} })).body.jobs.map(
+			(job: { id: number }) => job.id,
+		);
 	expect(await ids('')).toEqual([electrical, plumbing, elsewhere]);
 	expect(await ids('state=quoting')).toEqual([plumbing]);
 	expect(await ids('trade=electrical')).toEqual([electrical, elsewhere]);
@@ -137,17 +155,19 @@ test('GET /api/jobs pages by id with after and limit', async () => {
 	const { id: siteId } = await site();
 	const jobIds = [await postJob(siteId), await postJob(siteId), await postJob(siteId)];
 
-	const firstPage = await call(listJobs, '/api/jobs?limit=2');
+	const firstPage = await call(listJobs, '/api/jobs?limit=2', { params: {} });
 	expect(firstPage.body.jobs.map((job: { id: number }) => job.id)).toEqual(jobIds.slice(0, 2));
 	expect(firstPage.body.nextAfter).toBe(jobIds[1]);
 
-	const lastPage = await call(listJobs, `/api/jobs?limit=2&after=${firstPage.body.nextAfter}`);
+	const lastPage = await call(listJobs, `/api/jobs?limit=2&after=${firstPage.body.nextAfter}`, {
+		params: {},
+	});
 	expect(lastPage.body.jobs.map((job: { id: number }) => job.id)).toEqual([jobIds[2]]);
 	expect(lastPage.body.nextAfter).toBeNull();
 });
 
 test('GET /api/jobs answers 400 for an unknown state or a bad limit', async () => {
-	const response = await call(listJobs, '/api/jobs?state=paused&limit=500');
+	const response = await call(listJobs, '/api/jobs?state=paused&limit=500', { params: {} });
 	expect(response.status).toBe(400);
 	expect(Object.keys(response.body.fields).sort()).toEqual(['limit', 'state']);
 });

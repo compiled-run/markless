@@ -15,7 +15,9 @@ async function recordEffect(transaction: TransactionSql, key: string) {
 }
 
 async function effectCount(key: string) {
-	const [{ count }] = await sql<{ count: number }[]>`select count(*) from test_effects where delivery_key = ${key}`;
+	const [{ count }] = await sql<
+		{ count: number }[]
+	>`select count(*) from test_effects where delivery_key = ${key}`;
 	return count;
 }
 
@@ -27,8 +29,10 @@ async function receiptCount(provider: string, key: string) {
 }
 
 async function untilAnotherSessionWaitsOn(transaction: TransactionSql) {
-	const [{ ownPid }] = await transaction<{ ownPid: number }[]>`select pg_backend_pid() as own_pid`;
-	// Polled outside the transaction: pg_stat_activity is frozen for the rest of a transaction once read.
+	const [{ ownPid }] = await transaction<
+		{ ownPid: number }[]
+	>`select pg_backend_pid() as own_pid`;
+	// Poll from the pool: inside a transaction pg_stat_activity is frozen once read.
 	for (;;) {
 		const [{ waiting }] = await sql<{ waiting: number }[]>`
 			select count(*) as waiting from pg_stat_activity where ${ownPid}::int = any(pg_blocking_pids(pid))
@@ -38,7 +42,9 @@ async function untilAnotherSessionWaitsOn(transaction: TransactionSql) {
 }
 
 test('the first delivery runs the effect and records a receipt', async () => {
-	const ran = await handleOnce('test', 'first-1', clock, (transaction) => recordEffect(transaction, 'first-1'));
+	const ran = await handleOnce('test', 'first-1', clock, (transaction) =>
+		recordEffect(transaction, 'first-1'),
+	);
 	expect(ran).toBe(true);
 	expect(await effectCount('first-1')).toBe(1);
 	expect(await receiptCount('test', 'first-1')).toBe(1);
@@ -79,6 +85,10 @@ test('an effect that throws rolls back the receipt, so a retry runs the effect',
 	expect(await receiptCount('test', 'retry-1')).toBe(0);
 	expect(await effectCount('retry-1')).toBe(0);
 
-	expect(await handleOnce('test', 'retry-1', clock, (transaction) => recordEffect(transaction, 'retry-1'))).toBe(true);
+	expect(
+		await handleOnce('test', 'retry-1', clock, (transaction) =>
+			recordEffect(transaction, 'retry-1'),
+		),
+	).toBe(true);
 	expect(await effectCount('retry-1')).toBe(1);
 });

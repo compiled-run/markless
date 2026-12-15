@@ -1,4 +1,3 @@
-import postgres from 'postgres';
 import { afterAll, expect, test } from 'vitest';
 import type { SmsReply } from '../lib/sms.ts';
 import { testClock } from '../server/clock.ts';
@@ -7,9 +6,10 @@ import { listEvents } from '../server/events.ts';
 import { getJob } from '../server/jobs.ts';
 import { receiveSmsReply } from '../server/sms-replies.ts';
 import { assignedJob } from './fixtures/assigned-job.ts';
+import { openOtherConnections } from './fixtures/connections.ts';
 
 const rounds = 20;
-const lockHolder = postgres(process.env.DATABASE_URL ?? '', { max: 1, onnotice: false });
+const lockHolder = openOtherConnections(1);
 
 afterAll(() => lockHolder.end());
 

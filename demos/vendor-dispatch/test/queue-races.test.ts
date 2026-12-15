@@ -31,10 +31,10 @@ test('two workers, five tasks: each task runs once while both hold a task', asyn
 
 		async function worker(): Promise<number[]> {
 			const ran: number[] = [];
-			let task = await runNext(clock, handlers);
+			let task = await runNext(handlers, clock);
 			while (task) {
 				ran.push(task.id);
-				task = await runNext(clock, handlers);
+				task = await runNext(handlers, clock);
 			}
 			bothHoldATask.leave();
 			return ran;

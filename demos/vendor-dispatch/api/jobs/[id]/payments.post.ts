@@ -2,8 +2,9 @@ import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
 import { CreateLedgerEntryRequest, LedgerEntry } from '../../../lib/ledger.ts';
-import { badRequest, notFound, readBody, reply } from '../../../lib/validate.ts';
+import { badRequest, readBody, reply } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
+import { errorResponse } from '../../../server/errors.ts';
 import { recordPayment } from '../../../server/ledger.ts';
 
 export default async function create({ params, request }: EndpointHttpContext<{ id: string }>) {
@@ -11,7 +12,13 @@ export default async function create({ params, request }: EndpointHttpContext<{ 
 	if (!target.success) return badRequest(target.issues);
 	const input = await readBody(request, CreateLedgerEntryRequest);
 	if (!input.success) return badRequest(input.issues);
-	const entry = await recordPayment(systemClock, target.output.id, input.output);
-	if (entry === 'no such job') return notFound('No such job');
-	return reply(LedgerEntry, entry, 201);
+	try {
+		return reply(
+			LedgerEntry,
+			await recordPayment(target.output.id, input.output, systemClock),
+			201,
+		);
+	} catch (error) {
+		return errorResponse(error);
+	}
 }

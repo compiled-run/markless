@@ -88,3 +88,9 @@ export const JobDetail = v.object({
 
 export type NewJob = v.InferOutput<typeof CreateJobRequest>;
 export type JobFilters = v.InferOutput<typeof ListJobsQuery>;
+export type Job<State extends JobState = JobState> = Omit<v.InferOutput<typeof Job>, 'state'> & {
+	state: State;
+};
+export type JobList = v.InferOutput<typeof JobList>;
+export type JobEvent = v.InferOutput<typeof JobEvent>;
+export type JobDetail = v.InferOutput<typeof JobDetail>;

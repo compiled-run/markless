@@ -26,7 +26,12 @@ test('a quote for a job that is quoting is stored as pending', async () => {
 	const { job, vendor } = await jobAndVendor();
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
 	const quote = await addQuote(job.id, { vendorId: vendor.id, amountCents: 45_000 }, clock);
-	expect(quote).toMatchObject({ jobId: job.id, vendorId: vendor.id, amountCents: 45_000, status: 'pending' });
+	expect(quote).toMatchObject({
+		jobId: job.id,
+		vendorId: vendor.id,
+		amountCents: 45_000,
+		status: 'pending',
+	});
 	expect(await listQuotes(job.id)).toEqual([quote]);
 });
 
@@ -41,20 +46,28 @@ test('a second quote from the same vendor is a conflict', async () => {
 	const { job, vendor } = await jobAndVendor();
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
 	await addQuote(job.id, { vendorId: vendor.id, amountCents: 45_000 }, clock);
-	await expect(addQuote(job.id, { vendorId: vendor.id, amountCents: 40_000 }, clock)).rejects.toThrow(ConflictError);
+	await expect(
+		addQuote(job.id, { vendorId: vendor.id, amountCents: 40_000 }, clock),
+	).rejects.toThrow(ConflictError);
 });
 
 test('an unknown job or vendor is not found', async () => {
 	const { job, vendor } = await jobAndVendor();
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
-	await expect(addQuote(job.id + 1000, { vendorId: vendor.id, amountCents: 100 }, clock)).rejects.toThrow(NotFoundError);
-	await expect(addQuote(job.id, { vendorId: vendor.id + 1000, amountCents: 100 }, clock)).rejects.toThrow(NotFoundError);
+	await expect(
+		addQuote(job.id + 1000, { vendorId: vendor.id, amountCents: 100 }, clock),
+	).rejects.toThrow(NotFoundError);
+	await expect(
+		addQuote(job.id, { vendorId: vendor.id + 1000, amountCents: 100 }, clock),
+	).rejects.toThrow(NotFoundError);
 });
 
 test('the database refuses a quote of zero', async () => {
 	const { job, vendor } = await jobAndVendor();
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
-	await expect(addQuote(job.id, { vendorId: vendor.id, amountCents: 0 }, clock)).rejects.toMatchObject({
+	await expect(
+		addQuote(job.id, { vendorId: vendor.id, amountCents: 0 }, clock),
+	).rejects.toMatchObject({
 		code: '23514',
 		constraint_name: 'quotes_amount_cents_check',
 	});

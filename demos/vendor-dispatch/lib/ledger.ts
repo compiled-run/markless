@@ -1,6 +1,5 @@
 import * as v from 'valibot';
-import { Cents } from './fields.ts';
-import { Timestamp } from './timestamp.ts';
+import { Cents, Timestamp } from './fields.ts';
 
 export const CreateLedgerEntryRequest = v.object({
 	amountCents: Cents,

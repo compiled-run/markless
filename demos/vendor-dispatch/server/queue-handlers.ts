@@ -17,7 +17,6 @@ async function followUpUnpaidInvoiceHandler(
 ): Promise<void> {
 	const { jobId, invoiceId } = v.parse(FollowUpPayload, task.payload);
 	const balanceCents = await balance(jobId, transaction);
-	if (balanceCents === 'no such job') return;
 	if (balanceCents <= 0) return;
 
 	const event = {

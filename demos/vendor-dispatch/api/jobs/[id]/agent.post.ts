@@ -7,7 +7,7 @@ import { runAgent } from '../../../server/agent.ts';
 import { systemClock } from '../../../server/clock.ts';
 import { errorResponse } from '../../../server/errors.ts';
 
-export default async function decide({ params }: EndpointHttpContext) {
+export default async function decide({ params }: EndpointHttpContext<{ id: string }>) {
 	const target = v.safeParse(IdParams, params);
 	if (!target.success) return badRequest(target.issues);
 	try {

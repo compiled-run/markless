@@ -10,6 +10,10 @@ export async function readBody<Schema extends v.GenericSchema>(request: Request,
 	return v.safeParse(schema, body);
 }
 
+export function readQuery<Schema extends v.GenericSchema>(url: URL, schema: Schema) {
+	return v.safeParse(schema, Object.fromEntries(url.searchParams));
+}
+
 export function reply<Schema extends v.GenericSchema>(
 	schema: Schema,
 	value: v.InferInput<Schema>,

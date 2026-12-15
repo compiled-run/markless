@@ -10,10 +10,10 @@ export type TaskHandlers = Partial<Record<string, TaskHandler>>;
 export const maxAttempts = 3;
 
 export async function enqueue(
-	clock: Clock,
 	type: string,
 	runAt: Date,
 	payload: Record<string, unknown>,
+	clock: Clock,
 	database: ISql = sql,
 ): Promise<Task> {
 	const [task] = await database<Task[]>`
@@ -24,7 +24,7 @@ export async function enqueue(
 	return task;
 }
 
-export async function runNext(clock: Clock, handlers: TaskHandlers): Promise<Task | undefined> {
+export async function runNext(handlers: TaskHandlers, clock: Clock): Promise<Task | undefined> {
 	let claimed: Task | undefined;
 	try {
 		return await sql.begin(async (transaction) => {

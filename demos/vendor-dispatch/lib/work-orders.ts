@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { Timestamp } from './fields.ts';
 
 export const ExternalWorkOrder = v.object({
 	work_order_id: v.pipe(v.string(), v.nonEmpty()),
@@ -40,10 +41,7 @@ export const WorkOrder = v.object({
 	status: v.picklist(['mapped', 'invalid', 'pending']),
 	jobId: v.nullable(v.number()),
 	mappingError: v.nullable(v.array(MappingError)),
-	receivedAt: v.pipe(
-		v.date(),
-		v.transform((date) => date.toISOString()),
-	),
+	receivedAt: Timestamp,
 });
 
 export const WorkOrderList = v.array(WorkOrder);
@@ -52,4 +50,3 @@ export type ExternalWorkOrder = v.InferOutput<typeof ExternalWorkOrder>;
 export type IncomingWorkOrder = v.InferOutput<typeof IngestWorkOrderRequest>['payload'];
 export type MappingError = v.InferOutput<typeof MappingError>;
 export type WorkOrder = v.InferOutput<typeof WorkOrder>;
-export type StoredWorkOrder = v.InferInput<typeof WorkOrder>;

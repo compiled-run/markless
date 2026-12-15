@@ -1,8 +1,19 @@
 import * as v from 'valibot';
 import { expect, test } from 'vitest';
-import { badRequest, conflict, ErrorBody, notFound, readBody, reply, unauthorized } from '../lib/validate.ts';
+import {
+	badRequest,
+	conflict,
+	ErrorBody,
+	notFound,
+	readBody,
+	reply,
+	unauthorized,
+} from '../lib/validate.ts';
 
-const Person = v.object({ name: v.pipe(v.string(), v.nonEmpty('Enter a name')), age: v.number('Enter a number') });
+const Person = v.object({
+	name: v.pipe(v.string(), v.nonEmpty('Enter a name')),
+	age: v.number('Enter a number'),
+});
 
 function post(body: string) {
 	return new Request('http://localhost/api/people', { method: 'POST', body });
@@ -43,7 +54,9 @@ test('notFound and conflict answer 404 and 409 with the message', async () => {
 	expect(notFound('No such job').status).toBe(404);
 	expect(await notFound('No such job').json()).toEqual({ error: 'No such job' });
 	expect(conflict('The job already moved').status).toBe(409);
-	expect(await conflict('The job already moved').json()).toEqual({ error: 'The job already moved' });
+	expect(await conflict('The job already moved').json()).toEqual({
+		error: 'The job already moved',
+	});
 });
 
 test('unauthorized answers 401 without saying why', async () => {

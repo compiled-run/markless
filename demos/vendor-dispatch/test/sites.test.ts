@@ -3,7 +3,12 @@ import { createSite, listSites } from '../server/sites.ts';
 
 test('a created site comes back with a numeric id and its coordinates', async () => {
 	const site = await createSite({ name: 'North depot', lat: 51.5072, lng: -0.1276 });
-	expect(site).toEqual({ id: expect.any(Number), name: 'North depot', lat: 51.5072, lng: -0.1276 });
+	expect(site).toEqual({
+		id: expect.any(Number),
+		name: 'North depot',
+		lat: 51.5072,
+		lng: -0.1276,
+	});
 });
 
 test('sites are listed in the order they were created', async () => {

@@ -17,9 +17,9 @@ test.each([1.5, 0, -5, Number.NaN, 2 ** 53])(
 	async (amountCents) => {
 		const jobId = await createJob();
 
-		await expect(recordInvoice(clock, jobId, { amountCents })).rejects.toThrow(RangeError);
-		await expect(recordPayment(clock, jobId, { amountCents })).rejects.toThrow(RangeError);
-		await expect(recordRefund(clock, jobId, { amountCents })).rejects.toThrow(RangeError);
+		await expect(recordInvoice(jobId, { amountCents }, clock)).rejects.toThrow(RangeError);
+		await expect(recordPayment(jobId, { amountCents }, clock)).rejects.toThrow(RangeError);
+		await expect(recordRefund(jobId, { amountCents }, clock)).rejects.toThrow(RangeError);
 		expect(await sql`select id from ledger_entries`).toEqual([]);
 	},
 );
@@ -42,8 +42,7 @@ test('the database refuses an entry for a job that does not exist', async () => 
 
 test('an entry can never be changed or deleted', async () => {
 	const jobId = await createJob();
-	const entry = await recordInvoice(clock, jobId, { amountCents: 1_000 });
-	if (entry === 'no such job') throw new Error('the job should exist');
+	const entry = await recordInvoice(jobId, { amountCents: 1_000 }, clock);
 
 	const change = sql`update ledger_entries set amount_cents = 1 where id = ${entry.id}`;
 	await expect(change).rejects.toThrow(appendOnly);

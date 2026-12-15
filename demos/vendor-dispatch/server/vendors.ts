@@ -26,7 +26,13 @@ export async function createVendor(vendor: NewVendor): Promise<Vendor> {
 	return await sql.begin(async (transaction) => {
 		const [created] = await transaction<Vendor[]>`
 			insert into vendors (name, lat, lng, service_radius_km, active)
-			values (${vendor.name}, ${vendor.lat}, ${vendor.lng}, ${vendor.serviceRadiusKm}, ${vendor.active})
+			values (
+				${vendor.name},
+				${vendor.lat},
+				${vendor.lng},
+				${vendor.serviceRadiusKm},
+				${vendor.active}
+			)
 			returning *
 		`;
 		for (const { trade, licensedUntil } of vendor.trades) {
@@ -77,8 +83,10 @@ export async function quoteCandidates(jobId: number, clock: Clock): Promise<Quot
 			select case
 				when not vendors.active then 'vendor is inactive'
 				when vendor_trades.vendor_id is null then 'vendor does not do ' || jobs.trade
-				when vendor_trades.licensed_until <= ${clock.now()} then jobs.trade || ' licence has expired'
-				when distance.km > vendors.service_radius_km then 'site is outside the vendor service radius'
+				when vendor_trades.licensed_until <= ${clock.now()}
+					then jobs.trade || ' licence has expired'
+				when distance.km > vendors.service_radius_km
+					then 'site is outside the vendor service radius'
 			end as reason
 		) as disqualified
 		where quotes.job_id = ${jobId} and quotes.status = 'pending'

@@ -1,18 +1,18 @@
 import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
+import { badRequest, reply } from '../../../lib/validate.ts';
 import { WorkOrder } from '../../../lib/work-orders.ts';
-import { badRequest, conflict, notFound, reply } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
+import { errorResponse } from '../../../server/errors.ts';
 import { remap } from '../../../server/work-orders.ts';
 
-export default async function remapOne({ params }: EndpointHttpContext<{ id: string }>) {
+export default async function remapOrder({ params }: EndpointHttpContext<{ id: string }>) {
 	const target = v.safeParse(IdParams, params);
 	if (!target.success) return badRequest(target.issues);
-	const result = await remap(target.output.id, systemClock);
-	if (result.status === 'not_found') return notFound('No such work order');
-	if (result.status === 'already_mapped') {
-		return conflict('This work order is already mapped to a job');
+	try {
+		return reply(WorkOrder, await remap(target.output.id, systemClock));
+	} catch (error) {
+		return errorResponse(error);
 	}
-	return reply(WorkOrder, result.order);
 }

@@ -91,25 +91,25 @@ test('a work order becomes a job, is dispatched, started by SMS, invoiced, chase
 	await receiveSmsReply(yes, clock);
 	expect((await getJob(jobId)).state).toBe('in_progress');
 
-	const invoice = await recordInvoice(clock, jobId, {
-		amountCents: 42_000,
-		memo: 'Ceiling leak',
-	});
-	if (invoice === 'no such job') throw new Error('the job should exist');
+	const invoice = await recordInvoice(
+		jobId,
+		{ amountCents: 42_000, memo: 'Ceiling leak' },
+		clock,
+	);
 	expect(await listTasks('pending')).toMatchObject([
 		{ type: 'follow-up-unpaid-invoice', payload: { jobId, invoiceId: invoice.id } },
 	]);
 
 	clock.advance(invoiceFollowUpDays - 1);
-	expect(await runNext(clock, handlers)).toBeUndefined();
+	expect(await runNext(handlers, clock)).toBeUndefined();
 
 	clock.advance(1);
-	expect(await runNext(clock, handlers)).toMatchObject({
+	expect(await runNext(handlers, clock)).toMatchObject({
 		type: 'follow-up-unpaid-invoice',
 		status: 'done',
 	});
 
-	await recordPayment(clock, jobId, { amountCents: 42_000 });
+	await recordPayment(jobId, { amountCents: 42_000 }, clock);
 	expect(await balance(jobId)).toBe(0);
 
 	const timeline = (await listEvents(jobId)).map((event) => [

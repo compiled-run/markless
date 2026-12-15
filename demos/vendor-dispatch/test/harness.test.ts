@@ -11,7 +11,9 @@ afterAll(() => admin.end());
 test('this file has its own database, cloned from the template and recorded in the ledger', async () => {
 	const [{ database }] = await sql`select current_database() as database`;
 	expect(database).not.toBe(template);
-	expect(await admin`select owner_pid from test_databases where name = ${database}`).toEqual([{ owner_pid: ownerPid }]);
+	expect(await admin`select owner_pid from test_databases where name = ${database}`).toEqual([
+		{ owner_pid: ownerPid },
+	]);
 });
 
 test('nobody stays connected to the template, so files can clone it at any time', async () => {
@@ -25,7 +27,8 @@ test('a database whose owning process has died is dropped by its exact name', as
 
 	expect(await dropLeftovers(admin)).toEqual([leftover]);
 
-	const remaining = await admin`select datname from pg_database where datname in (${leftover}, ${stillOwned})`;
+	const remaining =
+		await admin`select datname from pg_database where datname in (${leftover}, ${stillOwned})`;
 	expect(remaining).toEqual([{ datname: stillOwned }]);
 	expect(await admin`select name from test_databases where name = ${leftover}`).toEqual([]);
 	await dropDatabase(admin, stillOwned);

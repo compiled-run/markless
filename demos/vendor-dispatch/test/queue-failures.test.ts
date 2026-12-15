@@ -27,11 +27,11 @@ test('a handler that throws after writing leaves nothing behind but a pending ta
 			},
 		};
 
-		const afterFailure = await runNext(clock, throwAfterWriting);
+		const afterFailure = await runNext(throwAfterWriting, clock);
 		expect(afterFailure).toMatchObject({ id: task.id, status: 'pending', attempts: 1 });
 		expect(await taskRunIds()).toEqual([]);
 
-		const afterRetry = await runNext(clock, recordRun);
+		const afterRetry = await runNext(recordRun, clock);
 		expect(afterRetry).toMatchObject({ id: task.id, status: 'done', attempts: 2 });
 		expect(await taskRunIds()).toEqual([task.id]);
 	}
@@ -55,7 +55,7 @@ test('a failure recorded after another worker finished the task leaves it done',
 			},
 		};
 
-		const afterFailure = await runNext(clock, throwWhileAnotherWorkerWaits);
+		const afterFailure = await runNext(throwWhileAnotherWorkerWaits, clock);
 		await otherWorkerFinished;
 
 		expect(afterFailure).toMatchObject({ id: task.id, status: 'done' });
@@ -78,12 +78,12 @@ test('a worker whose connection is killed mid-handler leaves the task claimable'
 			},
 		};
 
-		const killed = await runNext(clock, killOwnConnection);
+		const killed = await runNext(killOwnConnection, clock);
 		expect(killed).toMatchObject({ id: task.id, status: 'pending', attempts: 1 });
 		expect(killed?.lastError).toMatch(/terminating connection/);
 		expect(await taskRunIds()).toEqual([]);
 
-		const afterRetry = await runNext(clock, recordRun);
+		const afterRetry = await runNext(recordRun, clock);
 		expect(afterRetry).toMatchObject({ id: task.id, status: 'done', attempts: 2 });
 		expect(await taskRunIds()).toEqual([task.id]);
 	}
@@ -97,7 +97,7 @@ function finishOnOtherConnection(taskId: number) {
 
 	const finished = otherConnections.begin(async (other) => {
 		reportPid(await backendPid(other));
-		// A queued table lock is granted the moment the worker rolls back, so its failure update waits for this one.
+		// The queued table lock is granted at rollback, so the failure update waits behind it.
 		await other`lock table tasks in exclusive mode`;
 		await other`
 			update tasks

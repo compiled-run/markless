@@ -6,7 +6,7 @@ import { enqueue } from '../../server/queue.ts';
 export async function enqueueDueTasks(clock: Clock, count: number): Promise<Task[]> {
 	const tasks: Task[] = [];
 	for (let index = 0; index < count; index++) {
-		tasks.push(await enqueue(clock, 'note', clock.now(), {}));
+		tasks.push(await enqueue('note', clock.now(), {}, clock));
 	}
 	return tasks;
 }

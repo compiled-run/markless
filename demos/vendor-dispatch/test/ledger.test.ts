@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { balance } from '../server/balance.ts';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
+import { NotFoundError } from '../server/errors.ts';
 import { listEntries, recordInvoice, recordPayment, recordRefund } from '../server/ledger.ts';
 import { createJob } from './fixtures/create-job.ts';
 
@@ -11,10 +12,10 @@ test('the balance follows the entries: invoices and refunds add, payments subtra
 	const jobId = await createJob();
 	expect(await balance(jobId)).toBe(0);
 
-	await recordInvoice(clock, jobId, { amountCents: 10_000, memo: 'Call-out and repair' });
-	await recordPayment(clock, jobId, { amountCents: 4_000 });
-	await recordRefund(clock, jobId, { amountCents: 1_000, memo: 'Part not needed' });
-	await recordInvoice(clock, jobId, { amountCents: 2_500 });
+	await recordInvoice(jobId, { amountCents: 10_000, memo: 'Call-out and repair' }, clock);
+	await recordPayment(jobId, { amountCents: 4_000 }, clock);
+	await recordRefund(jobId, { amountCents: 1_000, memo: 'Part not needed' }, clock);
+	await recordInvoice(jobId, { amountCents: 2_500 }, clock);
 
 	expect(await balance(jobId)).toBe(9_500);
 });
@@ -23,8 +24,8 @@ test('entries are listed in order with their kind, amount, memo and clock time',
 	const jobId = await createJob();
 	const morning = new Date('2026-05-01T10:00:00Z');
 	const entryClock = testClock(morning);
-	await recordInvoice(entryClock, jobId, { amountCents: 500, memo: 'Visit' });
-	await recordPayment(entryClock, jobId, { amountCents: 200 });
+	await recordInvoice(jobId, { amountCents: 500, memo: 'Visit' }, entryClock);
+	await recordPayment(jobId, { amountCents: 200 }, entryClock);
 
 	expect(await listEntries(jobId)).toMatchObject([
 		{ jobId, kind: 'invoice', amountCents: 500, memo: 'Visit', createdAt: morning },
@@ -36,20 +37,20 @@ test('a job that does not exist has no balance, no entries and takes no entries'
 	const missingJobId = (await createJob()) + 1_000;
 	const entry = { amountCents: 100 };
 
-	expect(await balance(missingJobId)).toBe('no such job');
-	expect(await listEntries(missingJobId)).toBe('no such job');
-	expect(await recordInvoice(clock, missingJobId, entry)).toBe('no such job');
-	expect(await recordPayment(clock, missingJobId, entry)).toBe('no such job');
-	expect(await recordRefund(clock, missingJobId, entry)).toBe('no such job');
+	await expect(balance(missingJobId)).rejects.toThrow(NotFoundError);
+	await expect(listEntries(missingJobId)).rejects.toThrow(NotFoundError);
+	await expect(recordInvoice(missingJobId, entry, clock)).rejects.toThrow(NotFoundError);
+	await expect(recordPayment(missingJobId, entry, clock)).rejects.toThrow(NotFoundError);
+	await expect(recordRefund(missingJobId, entry, clock)).rejects.toThrow(NotFoundError);
 	expect(await sql`select id from ledger_entries`).toEqual([]);
 });
 
 test('fifty payments recorded at once all count towards the balance', async () => {
 	const jobId = await createJob();
-	await recordInvoice(clock, jobId, { amountCents: 100_000 });
+	await recordInvoice(jobId, { amountCents: 100_000 }, clock);
 	const amounts = Array.from({ length: 50 }, (_, index) => 100 + index);
 
-	await Promise.all(amounts.map((amountCents) => recordPayment(clock, jobId, { amountCents })));
+	await Promise.all(amounts.map((amountCents) => recordPayment(jobId, { amountCents }, clock)));
 
 	const paid = amounts.reduce((total, amount) => total + amount, 0);
 	expect(await balance(jobId)).toBe(100_000 - paid);

@@ -1,22 +1,26 @@
-import postgres from 'postgres';
 import { afterAll, expect, test } from 'vitest';
 import { runAgent } from '../server/agent.ts';
+import { getAssignment } from '../server/assignments.ts';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { ConflictError } from '../server/errors.ts';
 import { listEvents } from '../server/events.ts';
 import { createJob, getJob, moveJob } from '../server/jobs.ts';
-import { addQuote, approveQuote, getAssignment, listQuotes, rejectQuote } from '../server/quotes.ts';
+import { addQuote, approveQuote, listQuotes, rejectQuote } from '../server/quotes.ts';
 import { createSite } from '../server/sites.ts';
 import { createVendor } from '../server/vendors.ts';
+import { openOtherConnections } from './fixtures/connections.ts';
 
-const otherPool = postgres(process.env.DATABASE_URL!, { max: 2, onnotice: false });
+const otherPool = openOtherConnections(2);
 
 afterAll(() => otherPool.end());
 
 async function jobAwaitingApproval(clock = testClock()) {
 	const site = await createSite({ name: 'Library', lat: 53.8, lng: -1.55 });
-	const job = await createJob({ siteId: site.id, trade: 'heating', title: 'Radiators cold' }, clock);
+	const job = await createJob(
+		{ siteId: site.id, trade: 'heating', title: 'Radiators cold' },
+		clock,
+	);
 	await moveJob(job.id, 'quoting', 'user:ada', clock);
 	const vendor = (name: string) =>
 		createVendor({
@@ -27,8 +31,16 @@ async function jobAwaitingApproval(clock = testClock()) {
 			active: true,
 			trades: [{ trade: 'heating', licensedUntil: new Date('2027-01-01T00:00:00Z') }],
 		});
-	const cheap = await addQuote(job.id, { vendorId: (await vendor('Warm')).id, amountCents: 30_000 }, clock);
-	const dear = await addQuote(job.id, { vendorId: (await vendor('Toasty')).id, amountCents: 45_000 }, clock);
+	const cheap = await addQuote(
+		job.id,
+		{ vendorId: (await vendor('Warm')).id, amountCents: 30_000 },
+		clock,
+	);
+	const dear = await addQuote(
+		job.id,
+		{ vendorId: (await vendor('Toasty')).id, amountCents: 45_000 },
+		clock,
+	);
 	await runAgent(job.id, clock);
 	return { clock, job, cheap, dear };
 }
@@ -47,7 +59,11 @@ test('approving a quote assigns its vendor, rejects the other quotes and moves t
 	const { clock, job, cheap, dear } = await jobAwaitingApproval();
 	const assignment = await approveQuote(cheap.id, 'user:bo', clock);
 
-	expect(assignment).toMatchObject({ jobId: job.id, vendorId: cheap.vendorId, quoteId: cheap.id });
+	expect(assignment).toMatchObject({
+		jobId: job.id,
+		vendorId: cheap.vendorId,
+		quoteId: cheap.id,
+	});
 	expect(await getAssignment(job.id)).toEqual(assignment);
 	expect((await listQuotes(job.id)).map((quote) => [quote.id, quote.status])).toEqual([
 		[cheap.id, 'approved'],
@@ -86,7 +102,9 @@ test('rejecting a quote marks it rejected and moves the job back to quoting', as
 test('approving a quote that is no longer pending is a conflict and leaves no assignment behind', async () => {
 	const { clock, job, cheap } = await jobAwaitingApproval();
 	await sql`update quotes set status = 'rejected' where id = ${cheap.id}`;
-	await expect(approveQuote(cheap.id, 'user:bo', clock)).rejects.toThrow(`Quote ${cheap.id} is no longer pending`);
+	await expect(approveQuote(cheap.id, 'user:bo', clock)).rejects.toThrow(
+		`Quote ${cheap.id} is no longer pending`,
+	);
 	expect(await getAssignment(job.id)).toBeNull();
 	expect((await getJob(job.id)).state).toBe('awaiting_approval');
 });

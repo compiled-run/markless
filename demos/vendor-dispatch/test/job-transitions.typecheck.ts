@@ -1,6 +1,7 @@
 import type { TransactionSql } from 'postgres';
+import type { Job } from '../lib/jobs.ts';
 import type { Clock } from '../server/clock.ts';
-import { type Job, transition } from '../server/jobs.ts';
+import { transition } from '../server/jobs.ts';
 
 declare const transaction: TransactionSql;
 declare const clock: Clock;
@@ -11,9 +12,27 @@ declare const completedJob: Job<'completed'>;
 declare const cancelledJob: Job<'cancelled'>;
 
 export async function legalMovesCompile() {
-	const quoting: Job<'quoting'> = await transition(transaction, newJob, 'quoting', 'user:ada', clock);
-	const awaiting: Job<'awaiting_approval'> = await transition(transaction, quoting, 'awaiting_approval', 'user:ada', clock);
-	const assigned: Job<'assigned'> = await transition(transaction, awaiting, 'assigned', 'user:ada', clock);
+	const quoting: Job<'quoting'> = await transition(
+		transaction,
+		newJob,
+		'quoting',
+		'user:ada',
+		clock,
+	);
+	const awaiting: Job<'awaiting_approval'> = await transition(
+		transaction,
+		quoting,
+		'awaiting_approval',
+		'user:ada',
+		clock,
+	);
+	const assigned: Job<'assigned'> = await transition(
+		transaction,
+		awaiting,
+		'assigned',
+		'user:ada',
+		clock,
+	);
 	await transition(transaction, assigned, 'in_progress', 'user:ada', clock);
 }
 
@@ -34,6 +53,12 @@ export async function illegalMovesDoNotCompile() {
 
 export async function theResultCarriesTheNewState() {
 	// @ts-expect-error the moved job is quoting, not new
-	const stillNew: Job<'new'> = await transition(transaction, newJob, 'quoting', 'user:ada', clock);
+	const stillNew: Job<'new'> = await transition(
+		transaction,
+		newJob,
+		'quoting',
+		'user:ada',
+		clock,
+	);
 	return stillNew;
 }

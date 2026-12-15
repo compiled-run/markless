@@ -10,16 +10,44 @@ import { isAlive } from './databases.ts';
 const run = promisify(execFile);
 const clustersDirectory = join(tmpdir(), 'vendor-dispatch-postgres');
 
-export async function startCluster(): Promise<{ serverUrl: string; stop(): Promise<void> }> {
+export type PostgresServer = { serverUrl: string; stop(): Promise<void> };
+
+export async function startServer(): Promise<PostgresServer> {
+	const givenUrl = process.env.TEST_POSTGRES_URL;
+	if (givenUrl) return { serverUrl: givenUrl, stop: async () => {} };
+	return await startCluster();
+}
+
+async function startCluster(): Promise<PostgresServer> {
 	const binaries = await findPostgresBinaries();
 	await removeDeadClusters(binaries);
 	const directory = join(clustersDirectory, String(process.pid));
 	const data = join(directory, 'data');
 	await mkdir(directory, { recursive: true });
-	await run(join(binaries, 'initdb'), ['-D', data, '-U', 'postgres', '-A', 'trust', '-E', 'UTF8', '--locale=C', '--no-sync']);
+	await run(join(binaries, 'initdb'), [
+		'-D',
+		data,
+		'-U',
+		'postgres',
+		'-A',
+		'trust',
+		'-E',
+		'UTF8',
+		'--locale=C',
+		'--no-sync',
+	]);
 	const port = await freePort();
 	const options = `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off -c max_connections=200`;
-	await run(join(binaries, 'pg_ctl'), ['start', '-w', '-D', data, '-l', join(directory, 'server.log'), '-o', options]);
+	await run(join(binaries, 'pg_ctl'), [
+		'start',
+		'-w',
+		'-D',
+		data,
+		'-l',
+		join(directory, 'server.log'),
+		'-o',
+		options,
+	]);
 	return {
 		serverUrl: `postgres://postgres@127.0.0.1:${port}`,
 		async stop() {
@@ -36,7 +64,14 @@ async function removeDeadClusters(binaries: string) {
 		const directory = join(clustersDirectory, entry);
 		const data = join(directory, 'data');
 		if (existsSync(join(data, 'postmaster.pid'))) {
-			await run(join(binaries, 'pg_ctl'), ['stop', '-w', '-D', data, '-m', 'immediate']).catch(() => {});
+			await run(join(binaries, 'pg_ctl'), [
+				'stop',
+				'-w',
+				'-D',
+				data,
+				'-m',
+				'immediate',
+			]).catch(() => {});
 		}
 		await rm(directory, { recursive: true, force: true });
 	}
@@ -47,9 +82,16 @@ async function findPostgresBinaries(): Promise<string> {
 		(result) => result.stdout.trim(),
 		() => undefined,
 	);
-	const candidates = [process.env.PG_BIN, fromPgConfig, ...(process.env.PATH ?? '').split(delimiter)];
+	const candidates = [
+		process.env.PG_BIN,
+		fromPgConfig,
+		...(process.env.PATH ?? '').split(delimiter),
+	];
 	const found = candidates.find(
-		(directory) => directory && existsSync(join(directory, 'initdb')) && existsSync(join(directory, 'pg_ctl')),
+		(directory) =>
+			directory &&
+			existsSync(join(directory, 'initdb')) &&
+			existsSync(join(directory, 'pg_ctl')),
 	);
 	if (!found) {
 		throw new Error(

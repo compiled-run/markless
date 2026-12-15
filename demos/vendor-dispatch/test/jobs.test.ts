@@ -1,12 +1,12 @@
-import postgres from 'postgres';
 import { afterAll, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { ConflictError } from '../server/errors.ts';
 import { createJob, getJob, moveJob, transition } from '../server/jobs.ts';
 import { createSite } from '../server/sites.ts';
+import { openOtherConnections } from './fixtures/connections.ts';
 
-const otherPool = postgres(process.env.DATABASE_URL!, { max: 2, onnotice: false });
+const otherPool = openOtherConnections(2);
 
 afterAll(() => otherPool.end());
 

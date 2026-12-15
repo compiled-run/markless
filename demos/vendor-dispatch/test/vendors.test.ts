@@ -82,7 +82,7 @@ test('of the qualified vendors near the site, the cheapest wins, and a price tie
 		vendorName: 'One km',
 		amountCents: 900,
 	});
-	expect(cheapest!.distanceKm).toBeCloseTo(1.0, 1);
+	expect(cheapest?.distanceKm).toBeCloseTo(1.0, 1);
 });
 
 test('every pending quote comes back ranked, each disqualified one naming the rule it failed', async () => {

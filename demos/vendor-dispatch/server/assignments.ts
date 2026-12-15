@@ -1,9 +1,21 @@
 import type { TransactionSql } from 'postgres';
+import type { Job } from '../lib/jobs.ts';
+import type { Assignment } from '../lib/quotes.ts';
 import type { SmsMessage } from '../lib/sms.ts';
 import type { Clock } from './clock.ts';
-import { hasState, type Job, transition } from './jobs.ts';
+import { sql } from './db.ts';
+import { hasState, transition } from './jobs.ts';
 
 const actor = 'webhook:sms';
+
+export async function getAssignment(jobId: number): Promise<Assignment | null> {
+	const [assignment] = await sql<Assignment[]>`
+		select *
+		from assignments
+		where job_id = ${jobId}
+	`;
+	return assignment ?? null;
+}
 
 export async function confirmAssignment(
 	transaction: TransactionSql,

@@ -2,42 +2,42 @@ import type { ISql } from 'postgres';
 import type { LedgerEntry, LedgerKind, NewLedgerEntry } from '../lib/ledger.ts';
 import { followUpUnpaidInvoice } from '../lib/tasks.ts';
 import { refundableCents } from './balance.ts';
-import type { Clock } from './clock.ts';
+import { type Clock, daysFrom } from './clock.ts';
 import { sql } from './db.ts';
+import { ConflictError, NotFoundError } from './errors.ts';
 import { enqueue } from './queue.ts';
 
 export const invoiceFollowUpDays = 14;
 
 export async function recordInvoice(
-	clock: Clock,
 	jobId: number,
 	invoice: NewLedgerEntry,
-): Promise<LedgerEntry | 'no such job'> {
+	clock: Clock,
+): Promise<LedgerEntry> {
 	requireWholePositiveCents(invoice.amountCents);
 	return await sql.begin(async (transaction) => {
-		const created = await insertEntry(transaction, clock, jobId, 'invoice', invoice);
-		if (created === 'no such job') return created;
+		const created = await insertEntry(jobId, 'invoice', invoice, clock, transaction);
 
-		const followUpAt = daysAfter(clock.now(), invoiceFollowUpDays);
+		const followUpAt = daysFrom(clock, invoiceFollowUpDays);
 		const payload = { jobId, invoiceId: created.id };
-		await enqueue(clock, followUpUnpaidInvoice, followUpAt, payload, transaction);
+		await enqueue(followUpUnpaidInvoice, followUpAt, payload, clock, transaction);
 		return created;
 	});
 }
 
 export async function recordPayment(
-	clock: Clock,
 	jobId: number,
 	payment: NewLedgerEntry,
-): Promise<LedgerEntry | 'no such job'> {
-	return await insertEntry(sql, clock, jobId, 'payment', payment);
+	clock: Clock,
+): Promise<LedgerEntry> {
+	return await insertEntry(jobId, 'payment', payment, clock);
 }
 
 export async function recordRefund(
-	clock: Clock,
 	jobId: number,
 	refund: NewLedgerEntry,
-): Promise<LedgerEntry | 'no such job' | 'refund exceeds payments'> {
+	clock: Clock,
+): Promise<LedgerEntry> {
 	requireWholePositiveCents(refund.amountCents);
 	return await sql.begin(async (transaction) => {
 		const jobs = await transaction<{ id: number }[]>`
@@ -46,22 +46,23 @@ export async function recordRefund(
 			where id = ${jobId}
 			for update
 		`;
-		if (jobs.length === 0) return 'no such job';
+		if (jobs.length === 0) throw new NotFoundError('No such job');
 
-		const refundable = await refundableCents(transaction, jobId);
-		if (refund.amountCents > refundable) return 'refund exceeds payments';
-
-		return await insertEntry(transaction, clock, jobId, 'refund', refund);
+		const refundable = await refundableCents(jobId, transaction);
+		if (refund.amountCents > refundable) {
+			throw new ConflictError('The refund is larger than what has been paid');
+		}
+		return await insertEntry(jobId, 'refund', refund, clock, transaction);
 	});
 }
 
-export async function listEntries(jobId: number): Promise<LedgerEntry[] | 'no such job'> {
+export async function listEntries(jobId: number): Promise<LedgerEntry[]> {
 	const jobs = await sql<{ id: number }[]>`
 		select id
 		from jobs
 		where id = ${jobId}
 	`;
-	if (jobs.length === 0) return 'no such job';
+	if (jobs.length === 0) throw new NotFoundError('No such job');
 
 	return await sql<LedgerEntry[]>`
 		select *
@@ -72,12 +73,12 @@ export async function listEntries(jobId: number): Promise<LedgerEntry[] | 'no su
 }
 
 async function insertEntry(
-	database: ISql,
-	clock: Clock,
 	jobId: number,
 	kind: LedgerKind,
 	entry: NewLedgerEntry,
-): Promise<LedgerEntry | 'no such job'> {
+	clock: Clock,
+	database: ISql = sql,
+): Promise<LedgerEntry> {
 	requireWholePositiveCents(entry.amountCents);
 	const created = await database<LedgerEntry[]>`
 		insert into ledger_entries (job_id, kind, amount_cents, memo, created_at)
@@ -91,7 +92,9 @@ async function insertEntry(
 		where id = ${jobId}
 		returning *
 	`;
-	return created.at(0) ?? 'no such job';
+	const inserted = created.at(0);
+	if (!inserted) throw new NotFoundError('No such job');
+	return inserted;
 }
 
 function requireWholePositiveCents(amountCents: number) {
@@ -99,9 +102,4 @@ function requireWholePositiveCents(amountCents: number) {
 	throw new RangeError(
 		`An amount must be a whole number of cents above zero, not ${amountCents}`,
 	);
-}
-
-function daysAfter(date: Date, days: number): Date {
-	const dayInMilliseconds = 24 * 60 * 60 * 1000;
-	return new Date(date.getTime() + days * dayInMilliseconds);
 }

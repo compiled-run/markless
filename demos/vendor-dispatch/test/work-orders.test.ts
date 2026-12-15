@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
+import { ConflictError, NotFoundError } from '../server/errors.ts';
 import { ingest, remap } from '../server/work-orders.ts';
 
 const clock = testClock();
@@ -100,9 +101,7 @@ test('the same external id from another source is a different order', async () =
 test('the same external id with a different payload is refused and the first payload is kept', async () => {
 	await ingest('facilities-portal', externalOrder(), clock);
 	const changed = { ...externalOrder(), priority: 'P1' };
-	expect(await ingest('facilities-portal', changed, clock)).toEqual({
-		status: 'different_payload',
-	});
+	await expect(ingest('facilities-portal', changed, clock)).rejects.toThrow(ConflictError);
 	expect(await storedPayloads()).toEqual([externalOrder()]);
 });
 
@@ -148,8 +147,10 @@ test('an order with a trade code nobody mapped yet is remapped once the code is 
 	const [job] = await createdJobs();
 	expect(job.trade).toBe('glazing');
 	expect(remapped).toEqual({
-		status: 'attempted',
-		order: { ...result.order, status: 'mapped', jobId: job.id, mappingError: null },
+		...result.order,
+		status: 'mapped',
+		jobId: job.id,
+		mappingError: null,
 	});
 });
 
@@ -157,8 +158,8 @@ test('remapping an order that is already mapped or does not exist changes nothin
 	const result = await ingest('facilities-portal', externalOrder(), clock);
 	if (result.status !== 'stored') throw new Error('expected the order to be stored');
 
-	expect(await remap(result.order.id, clock)).toEqual({ status: 'already_mapped' });
-	expect(await remap(result.order.id + 1000, clock)).toEqual({ status: 'not_found' });
+	await expect(remap(result.order.id, clock)).rejects.toThrow(ConflictError);
+	await expect(remap(result.order.id + 1000, clock)).rejects.toThrow(NotFoundError);
 	expect(await createdJobs()).toHaveLength(1);
 });
 

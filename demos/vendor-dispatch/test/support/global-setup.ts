@@ -2,8 +2,14 @@ import postgres from 'postgres';
 import type { TestProject } from 'vitest/node';
 import { testClock } from '../../server/clock.ts';
 import { migrate } from '../../server/migrate.ts';
-import { startCluster } from './cluster.ts';
-import { connectAdmin, createDatabase, dropDatabase, dropLeftovers, ensureLedger } from './databases.ts';
+import { startServer } from './cluster.ts';
+import {
+	connectAdmin,
+	createDatabase,
+	dropDatabase,
+	dropLeftovers,
+	ensureLedger,
+} from './databases.ts';
 
 declare module 'vitest' {
 	interface ProvidedContext {
@@ -12,13 +18,15 @@ declare module 'vitest' {
 }
 
 export default async function setup(project: TestProject) {
-	const cluster = process.env.TEST_POSTGRES_URL ? undefined : await startCluster();
-	const serverUrl = process.env.TEST_POSTGRES_URL ?? cluster!.serverUrl;
+	const server = await startServer();
+	const { serverUrl } = server;
 	const admin = connectAdmin(serverUrl);
 	try {
 		await ensureLedger(admin);
 		const dropped = await dropLeftovers(admin);
-		if (dropped.length > 0) console.log(`Dropped test databases left by a crashed run: ${dropped.join(', ')}`);
+		if (dropped.length > 0) {
+			console.log(`Dropped test databases left by a crashed run: ${dropped.join(', ')}`);
+		}
 		const template = await createDatabase(admin, 'template0', process.pid);
 		const templatePool = postgres(`${serverUrl}/${template}`, { max: 1, onnotice: false });
 		await migrate(templatePool, testClock());
@@ -27,11 +35,11 @@ export default async function setup(project: TestProject) {
 		return async () => {
 			await dropDatabase(admin, template);
 			await admin.end();
-			await cluster?.stop();
+			await server.stop();
 		};
 	} catch (error) {
 		await admin.end();
-		await cluster?.stop();
+		await server.stop();
 		throw error;
 	}
 }

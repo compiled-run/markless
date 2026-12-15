@@ -14,7 +14,8 @@ const tables = await sql<{ tablename: string }[]>`
 beforeEach(async () => {
 	await sql.begin(async (transaction) => {
 		await transaction`set local session_replication_role = replica`;
-		for (const { tablename } of tables) await transaction`delete from ${transaction(tablename)}`;
+		for (const { tablename } of tables)
+			await transaction`delete from ${transaction(tablename)}`;
 	});
 });
 

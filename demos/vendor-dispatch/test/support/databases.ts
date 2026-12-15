@@ -11,14 +11,16 @@ export function connectAdmin(serverUrl: string): Admin {
 export async function ensureLedger(admin: Admin) {
 	await admin`
 		create table if not exists test_databases (
-			name      text primary key,
-			owner_pid int  not null
+			name text primary key,
+			owner_pid int not null
 		)
 	`;
 }
 
 export async function dropLeftovers(admin: Admin): Promise<string[]> {
-	const rows = await admin<{ name: string; owner_pid: number }[]>`select name, owner_pid from test_databases`;
+	const rows = await admin<
+		{ name: string; owner_pid: number }[]
+	>`select name, owner_pid from test_databases`;
 	const dropped: string[] = [];
 	for (const row of rows) {
 		if (isAlive(row.owner_pid)) continue;
@@ -28,7 +30,11 @@ export async function dropLeftovers(admin: Admin): Promise<string[]> {
 	return dropped;
 }
 
-export async function createDatabase(admin: Admin, template: string, ownerPid: number): Promise<string> {
+export async function createDatabase(
+	admin: Admin,
+	template: string,
+	ownerPid: number,
+): Promise<string> {
 	const name = `test_${ownerPid}_${randomBytes(4).toString('hex')}`;
 	await admin`insert into test_databases (name, owner_pid) values (${name}, ${ownerPid})`;
 	await admin`create database ${admin(name)} template ${admin(template)}`;
@@ -58,6 +64,6 @@ export function isAlive(pid: number): boolean {
 		process.kill(pid, 0);
 		return true;
 	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === 'EPERM';
+		return error instanceof Error && 'code' in error && error.code === 'EPERM';
 	}
 }
