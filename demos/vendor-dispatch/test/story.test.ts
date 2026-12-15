@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { runAgent } from '../server/agent.ts';
 import { approveQuote } from '../server/approvals.ts';
+import { getAssignment } from '../server/assignments.ts';
 import { balance } from '../server/balance.ts';
-import { testClock } from '../server/clock.ts';
+import { type Clock, testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { listEvents } from '../server/events.ts';
 import { getJob, moveJob } from '../server/jobs.ts';
@@ -127,3 +128,61 @@ test('a work order becomes a job, is dispatched, started by SMS, invoiced, chase
 		['note', null, 'task:follow-up-unpaid-invoice'],
 	]);
 });
+
+test('a vendor who says NO sends the job back for quotes, and the next vendor takes it', async () => {
+	const clock = testClock();
+	await sql`insert into trade_codes (code, trade) values ('PLMB', 'plumbing')`;
+	const quay = await plumber('Quay Plumbing', '+447700900201');
+	const harbour = await plumber('Harbour Pipes', '+447700900202');
+	const jobId = await receiveWorkOrder(clock);
+	await moveJob(jobId, 'quoting', dispatcher, clock);
+
+	const quayQuote = await addQuote(jobId, { vendorId: quay.id, amountCents: 42_000 }, clock);
+	await runAgent(jobId, clock);
+	await approveQuote(quayQuote.id, dispatcher, clock);
+	await receiveSmsReply(sms('sms-1', '+447700900201', 'NO'), clock);
+	expect((await getJob(jobId)).state).toBe('quoting');
+
+	const harbourQuote = await addQuote(
+		jobId,
+		{ vendorId: harbour.id, amountCents: 55_000 },
+		clock,
+	);
+	await runAgent(jobId, clock);
+	await approveQuote(harbourQuote.id, dispatcher, clock);
+	await receiveSmsReply(sms('sms-2', '+447700900202', 'YES'), clock);
+
+	expect(await getAssignment(jobId)).toMatchObject({ vendorId: harbour.id, status: 'confirmed' });
+	const timeline = (await listEvents(jobId)).map((event) => [event.toState, event.actor]);
+	expect(timeline).toEqual([
+		['quoting', dispatcher],
+		[null, 'agent'],
+		['awaiting_approval', 'agent'],
+		['assigned', dispatcher],
+		['quoting', 'webhook:sms'],
+		[null, 'agent'],
+		['awaiting_approval', 'agent'],
+		['assigned', dispatcher],
+		['in_progress', 'webhook:sms'],
+	]);
+});
+
+async function plumber(name: string, phone: string) {
+	const vendor = await createVendor({
+		name,
+		...vendorNear,
+		trades: [{ trade: 'plumbing', licensedUntil }],
+	});
+	await addVendorPhone(vendor.id, phone);
+	return vendor;
+}
+
+async function receiveWorkOrder(clock: Clock): Promise<number> {
+	const received = await ingest('facilities-portal', workOrder, clock);
+	if (received.order.jobId === null) throw new Error('the work order should have become a job');
+	return received.order.jobId;
+}
+
+function sms(id: string, from: string, text: string) {
+	return { type: 'message.received', data: { id, from, text } } as const;
+}
