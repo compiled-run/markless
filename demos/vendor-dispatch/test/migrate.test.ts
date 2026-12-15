@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
-import { migrate } from '../server/migrate.ts';
+import { migrate, migrationsDirectory } from '../server/migrate.ts';
 import { emptyTestDatabase } from './support/databases.ts';
 
 let directory: string;
@@ -33,6 +33,18 @@ async function writeMigrations(folder: string, files: Record<string, string>) {
 	return path;
 }
 
+test('a fresh database takes every migration of the app, in number order', async () => {
+	const { pool } = await emptyDatabase();
+	const files = (await readdir(migrationsDirectory))
+		.filter((file) => file.endsWith('.sql'))
+		.sort();
+
+	const applied = await migrate(pool, testClock());
+
+	expect(applied).toEqual(files.map((file) => file.replace(/\.sql$/, '')));
+	expect(await migrate(pool, testClock())).toEqual([]);
+});
+
 test('two runners started at once apply each file exactly once', async () => {
 	const folder = await writeMigrations('race', {
 		'001_counters.sql': 'create table counters (name text primary key, runs int not null);',
@@ -48,8 +60,15 @@ test('two runners started at once apply each file exactly once', async () => {
 		migrate(otherPool, testClock(), folder),
 	]);
 
-	expect([...applied, ...otherApplied].sort()).toEqual(['001_counters', '002_first_run', '003_second_run']);
-	expect(await pool`select name from counters order by name`).toEqual([{ name: 'first' }, { name: 'second' }]);
+	expect([...applied, ...otherApplied].sort()).toEqual([
+		'001_counters',
+		'002_first_run',
+		'003_second_run',
+	]);
+	expect(await pool`select name from counters order by name`).toEqual([
+		{ name: 'first' },
+		{ name: 'second' },
+	]);
 	expect(await pool`select version from schema_migrations order by version`).toHaveLength(3);
 });
 
@@ -82,6 +101,8 @@ test('two files with the same number are refused before anything runs', async ()
 		'001_also_one.sql': 'create table also_one (id int);',
 	});
 	const { pool } = await emptyDatabase();
-	await expect(migrate(pool, testClock(), folder)).rejects.toThrow('Two migrations share the number 001');
+	await expect(migrate(pool, testClock(), folder)).rejects.toThrow(
+		'Two migrations share the number 001',
+	);
 	expect(await pool`select to_regclass('one') as found`).toEqual([{ found: null }]);
 });
