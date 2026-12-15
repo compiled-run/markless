@@ -6,7 +6,16 @@ export async function getJson<Schema extends v.GenericSchema>(
 	schema: Schema,
 	signal?: AbortSignal,
 ): Promise<v.InferOutput<Schema>> {
-	return await readJson(await fetch(path, { signal }), schema);
+	return await readJson(await reach(path, { signal }), schema);
+}
+
+export async function reach(path: string, init: RequestInit): Promise<Response> {
+	try {
+		return await fetch(path, init);
+	} catch (error) {
+		if (init.signal?.aborted) throw error;
+		throw new Error('Could not reach the server. Check the connection and try again.');
+	}
 }
 
 export async function readJson<Schema extends v.GenericSchema>(

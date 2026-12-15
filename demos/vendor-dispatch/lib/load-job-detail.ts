@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { IdText } from './fields.ts';
 import { JobDetail } from './jobs.ts';
-import { readJson } from './read-json.ts';
+import { reach, readJson } from './read-json.ts';
 
 export async function loadJobDetail(id: string, signal: AbortSignal): Promise<JobDetail | null> {
 	const jobId = v.parse(IdText, id);
@@ -12,7 +12,7 @@ export async function loadJobDetail(id: string, signal: AbortSignal): Promise<Jo
 		if (detail === null) return null;
 		return v.parse(JobDetail, detail);
 	}
-	const response = await fetch(`/api/jobs/${jobId}`, { signal });
+	const response = await reach(`/api/jobs/${jobId}`, { signal });
 	if (response.status === 404) return null;
 	return await readJson(response, JobDetail);
 }
