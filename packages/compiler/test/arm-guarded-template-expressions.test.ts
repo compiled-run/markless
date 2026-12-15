@@ -130,7 +130,7 @@ test.fails.each([
 	for (const binding of shown) expect(binding.functionSource).toMatch(`() => (${test}) ? `);
 });
 
-test.fails('a call passed as a component prop in an @else arm carries the arm test', async () => {
+test('a call passed as a component prop in an @else arm carries the arm test', async () => {
 	const bindings = await lifted(`
 import { state } from '@markless/core';
 

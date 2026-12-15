@@ -296,7 +296,7 @@ test.fails('an async value that turns null in the browser shows the arm for null
 	});
 });
 
-test.fails('a helper call passed as a component prop stops running when its @else arm closes', async () => {
+test('a helper call passed as a component prop stops running when its @else arm closes', async () => {
 	await visit('/sync-prop', async (page) => {
 		await expect.poll(() => page.locator('article').textContent()).toBe('ForgetADA');
 		await page.getByRole('button', { name: 'Forget' }).click();
