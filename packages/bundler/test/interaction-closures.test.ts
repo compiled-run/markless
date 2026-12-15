@@ -672,6 +672,51 @@ test('a demand map that publishes no page data leaves every control on its page 
 	expect(consumer('widgets/toggle.tsrx#h7:click').conservative).toBe('unknown-first-use');
 });
 
+test('a handler leaves a component file it imports with import() to load when it runs', () => {
+	const file = `${root}/pages/home.tsrx`;
+	const card = `${root}/lib/card.tsrx`;
+	const child = `${root}/lib/child.tsrx`;
+	const modules = new Map<string, InteractionClosureModule>([
+		[`${file}?markless-resume`, { dependencies: [], source: file }],
+		[
+			symbol(file, 'symbol:0'),
+			{
+				dependencies: [],
+				dynamicDependencies: [card, symbol(child, 'symbol:0')],
+				source: file,
+				handler: true,
+				app: true,
+			},
+		],
+		[card, { dependencies: [`${card}?markless-symbols`], source: card, app: true }],
+		[`${card}?markless-symbols`, { dependencies: [], source: card, app: true }],
+		[symbol(child, 'symbol:0'), { dependencies: [], source: child, app: true }],
+	]);
+	const [route] = computeInteractionClosures({
+		root,
+		modules,
+		routes: new Map([
+			['pages/home.tsrx', [...modules.keys()].filter((id) => id.startsWith(file))],
+		]),
+		demand: [
+			{
+				source: `${file}?markless-symbols`,
+				map: demandMap({
+					actions: [click('h1', { symbolIds: ['symbol:0'], runtimeModuleIds: [] })],
+				}),
+			},
+			{ source: `${card}?markless-symbols`, map: demandMap({}) },
+			{ source: `${child}?markless-symbols`, map: demandMap({}) },
+		],
+	});
+	const press = route!.consumers.find(
+		(consumer) => consumer.key === 'action:pages/home.tsrx#h1:click',
+	)!;
+	expect(press.modules).not.toContain(card);
+	expect(press.modules).not.toContain(`${card}?markless-symbols`);
+	expect(press.modules).toContain(symbol(child, 'symbol:0'));
+});
+
 test('a control closure follows dynamic imports the demand maps cannot rule out', () => {
 	const file = `${root}/pages/list.tsrx`;
 	const lazyHelper = `${root}/lib/lazy-helper.ts`;
