@@ -39,6 +39,13 @@ export async function createVendor(vendor: NewVendor): Promise<Vendor> {
 	});
 }
 
+export async function addVendorPhone(vendorId: number, phone: string): Promise<void> {
+	await sql`
+		insert into vendor_phones (phone, vendor_id)
+		values (${phone}, ${vendorId})
+	`;
+}
+
 export async function cheapestQualifiedVendor(
 	jobId: number,
 	clock: Clock,

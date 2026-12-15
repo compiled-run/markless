@@ -1,10 +1,9 @@
 import { runAgent } from '../../server/agent.ts';
 import type { Clock } from '../../server/clock.ts';
-import { sql } from '../../server/db.ts';
 import { createJob, moveJob } from '../../server/jobs.ts';
 import { addQuote, approveQuote } from '../../server/quotes.ts';
 import { createSite } from '../../server/sites.ts';
-import { createVendor } from '../../server/vendors.ts';
+import { addVendorPhone, createVendor } from '../../server/vendors.ts';
 
 export async function assignedJob(clock: Clock, vendorPhone: string) {
 	const site = await createSite({ name: 'Library', lat: 53.8, lng: -1.55 });
@@ -16,7 +15,7 @@ export async function assignedJob(clock: Clock, vendorPhone: string) {
 		active: true,
 		trades: [{ trade: 'heating', licensedUntil: new Date('2027-01-01T00:00:00Z') }],
 	});
-	await sql`insert into vendor_phones (phone, vendor_id) values (${vendorPhone}, ${vendor.id})`;
+	await addVendorPhone(vendor.id, vendorPhone);
 
 	const job = await createJob(
 		{ siteId: site.id, trade: 'heating', title: 'Radiators cold' },
