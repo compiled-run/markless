@@ -15,10 +15,10 @@ import {
 type Binding = ModuleSemantics['bindings'][number];
 type Path = ReadonlyArray<string>;
 
-const WHOLE_ASSUMED: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
+export const WHOLE_ASSUMED: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
 
 // Methods that read their receiver and never change it.
-const READING_METHODS = new Set([
+export const READING_METHODS = new Set([
 	...ELEMENT_CALLBACK_METHODS,
 	...COPYING_METHODS,
 	...ELEMENT_RETURNING_METHODS,
@@ -68,7 +68,7 @@ const READING_METHODS = new Set([
 ]);
 
 // Reading methods whose result can hold the receiver's own elements.
-const ELEMENT_RESULT_METHODS = new Set([
+export const ELEMENT_RESULT_METHODS = new Set([
 	...ELEMENT_RETURNING_METHODS,
 	...COPYING_METHODS,
 	'entries',
@@ -81,7 +81,7 @@ const ELEMENT_RESULT_METHODS = new Set([
 ]);
 
 // Platform functions that only read the values they are handed.
-const READING_GLOBAL_CALLS = new Set([
+export const READING_GLOBAL_CALLS = new Set([
 	'Array.isArray',
 	'Boolean',
 	'JSON.stringify',
@@ -97,7 +97,7 @@ const READING_GLOBAL_CALLS = new Set([
 	'console.debug',
 ]);
 
-const VALUE_WRAPPERS = new Set([
+export const VALUE_WRAPPERS = new Set([
 	'ParenthesizedExpression',
 	'TSNonNullExpression',
 	'TSAsExpression',
@@ -106,7 +106,7 @@ const VALUE_WRAPPERS = new Set([
 	'ChainExpression',
 ]);
 
-const READING_PARENTS = new Set([
+export const READING_PARENTS = new Set([
 	'BinaryExpression',
 	'ExpressionStatement',
 	'IfStatement',
@@ -527,7 +527,7 @@ const PRIMITIVE_TYPES = new Set([
 ]);
 
 // A value declared a primitive has no members for the function to change.
-function isPrimitiveType(annotation: AnyNode | undefined): boolean {
+export function isPrimitiveType(annotation: AnyNode | undefined): boolean {
 	const type =
 		annotation?.type === 'TSTypeAnnotation'
 			? (annotation.typeAnnotation as AnyNode)
@@ -538,7 +538,7 @@ function isPrimitiveType(annotation: AnyNode | undefined): boolean {
 	return PRIMITIVE_TYPES.has(type.type ?? '');
 }
 
-function functionOfBinding(binding: Binding, module: ModuleSemantics): AnyNode | null {
+export function functionOfBinding(binding: Binding, module: ModuleSemantics): AnyNode | null {
 	if (binding.declarations.length !== 1) return null;
 	if (binding.references.some((reference) => reference.isWrite)) return null;
 	const name = binding.declarations[0] as unknown as AnyNode;
@@ -552,7 +552,7 @@ function functionOfBinding(binding: Binding, module: ModuleSemantics): AnyNode |
 	return null;
 }
 
-function patternBindings(pattern: AnyNode | undefined, module: ModuleSemantics): Binding[] {
+export function patternBindings(pattern: AnyNode | undefined, module: ModuleSemantics): Binding[] {
 	const bindings: Binding[] = [];
 	const visit = (node: AnyNode | undefined): void => {
 		if (!node) return;
@@ -582,14 +582,14 @@ function patternBindings(pattern: AnyNode | undefined, module: ModuleSemantics):
 	return bindings;
 }
 
-function declaredBindings(left: AnyNode, module: ModuleSemantics): Binding[] {
+export function declaredBindings(left: AnyNode, module: ModuleSemantics): Binding[] {
 	if (left.type !== 'VariableDeclaration') return patternBindings(left, module);
 	return ((left.declarations as AnyNode[]) ?? []).flatMap((declarator) =>
 		patternBindings(declarator.id as AnyNode, module),
 	);
 }
 
-function usesArguments(fn: AnyNode, module: ModuleSemantics): boolean {
+export function usesArguments(fn: AnyNode, module: ModuleSemantics): boolean {
 	if (fn.type === 'ArrowFunctionExpression') return false;
 	const start = fn.start as number;
 	const end = fn.end as number;
@@ -602,7 +602,7 @@ function usesArguments(fn: AnyNode, module: ModuleSemantics): boolean {
 	);
 }
 
-function isGlobalReadingCall(callee: AnyNode, module: ModuleSemantics): boolean {
+export function isGlobalReadingCall(callee: AnyNode, module: ModuleSemantics): boolean {
 	const object = unwrap(callee.object as AnyNode);
 	const property = staticKey(callee);
 	if (object.type !== 'Identifier' || property === null) return false;
@@ -634,11 +634,11 @@ const ARGUMENT_READING_METHODS = new Set([
 	'toPrecision',
 ]);
 
-function readsItsArguments(method: string | null): boolean {
+export function readsItsArguments(method: string | null): boolean {
 	return method !== null && ARGUMENT_READING_METHODS.has(method);
 }
 
-function staticKey(member: AnyNode): string | null {
+export function staticKey(member: AnyNode): string | null {
 	const property = member.property as AnyNode | undefined;
 	if (!property) return null;
 	if (member.computed !== true) return typeof property.name === 'string' ? property.name : null;
@@ -648,17 +648,17 @@ function staticKey(member: AnyNode): string | null {
 		: null;
 }
 
-function unwrap(node: AnyNode): AnyNode {
+export function unwrap(node: AnyNode): AnyNode {
 	let current = node;
 	while (VALUE_WRAPPERS.has(current.type ?? '') && current.expression)
 		current = current.expression as AnyNode;
 	return current;
 }
 
-function isFunctionNode(node: AnyNode | undefined): boolean {
+export function isFunctionNode(node: AnyNode | undefined): boolean {
 	return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
 }
 
-function parentOf(module: ModuleSemantics, node: AnyNode): AnyNode | null {
+export function parentOf(module: ModuleSemantics, node: AnyNode): AnyNode | null {
 	return module.parentOf(node as never) as unknown as AnyNode | null;
 }

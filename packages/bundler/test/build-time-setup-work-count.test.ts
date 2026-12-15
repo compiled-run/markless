@@ -300,23 +300,28 @@ test('a call over an imported data file runs with the data frozen, and its store
 	);
 	writeFileSync(
 		join(app, 'from-json.ts'),
-		`import table from './table.json';\nexport function rowTotal() { let total = 0; for (const row of table.rows) total += row; return { total }; }\nexport function sortedRows() { const rows = table.rows; rows.sort((a, b) => a - b); return { first: rows[0] }; }\n`,
+		`import table from './table.json';\nexport function rowTotal() { let total = 0; for (const row of table.rows) total += row; return { total }; }\n`,
 	);
-	const decide = (exportName: string) =>
+	// Its own module: a function beside rowTotal that reads the table too would keep the table in the bundle.
+	writeFileSync(
+		join(app, 'sort-json.ts'),
+		`import table from './table.json';\nexport function sortedRows() { const rows = table.rows; rows.sort((a, b) => a - b); return { first: rows[0] }; }\n`,
+	);
+	const decide = (exportName: string, specifier: string) =>
 		decideSetupCall(
 			context,
 			join(app, 'page.ts'),
-			{ start: 0, end: 1, specifier: './from-json.ts', exportName, args: [] },
+			{ start: 0, end: 1, specifier, exportName, args: [] },
 			options,
 		);
-	const total = await decide('rowTotal');
+	const total = await decide('rowTotal', './from-json.ts');
 	expect(total.chosen).toBe('inline');
 	expect(total.reasons.at(-1)!.text).toMatch(
 		/^reads .*table\.json, frozen in its runs, so the call itself writes none; that no other module writes them after they load is assumed, not proven$/,
 	);
 	// Sorting the imported rows in place, through an alias the analysis does not follow, writes the frozen data: the
 	// run fails and the call stays in the browser.
-	const sorted = await decide('sortedRows');
+	const sorted = await decide('sortedRows', './sort-json.ts');
 	expect(sorted.chosen).toBe(false);
 	expect(sorted.reasons.at(-1)!.text).toMatch(/^the run failed: TypeError/);
 }, 60_000);

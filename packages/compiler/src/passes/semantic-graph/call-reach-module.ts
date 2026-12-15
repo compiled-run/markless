@@ -3,6 +3,7 @@ import {
 	CLASSES,
 	closureKey,
 	FUNCTIONS,
+	isGlobal,
 	MEMBER_HOLDERS,
 	childrenOf,
 	globalMethodOf,
@@ -15,6 +16,7 @@ import {
 import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
+	CallReachImportUse,
 	CallReachMember,
 	CallReachModuleRead,
 	CallReachModuleWrite,
@@ -27,9 +29,14 @@ import type {
 	CallReachWork,
 	CallReachWorkSite,
 	ModuleCallReach,
+	PlainShape,
 } from './call-reach-types.ts';
 import { unfollowableCall } from './call-reach-unfollowable.ts';
 import { isNumberExpression } from './number-expressions.ts';
+import { HeldUsesAnalysis, type HeldValueUse } from './held-uses.ts';
+import { functionOfBinding, isPrimitiveType } from './parameter-writes.ts';
+import { forgetAt, holdsOnlyNumbers, plainShapeAt, plainShapeOf, useKeepsLiteral } from './plain-values.ts';
+import { workerMessageFacts } from './worker-messages.ts';
 
 const UNPARSED: ModuleCallReach = {
 	units: [],
@@ -119,6 +126,8 @@ const VALUE_WRAPPERS = new Set([
 	'TSTypeAssertion',
 	'TSNonNullExpression',
 ]);
+// A glob pattern holding one of these matches files by wildcard.
+const GLOB_CHARS = new Set(['*', '?', '[', ']', '{', '}', '!']);
 // A computed read off one of these can reach any global.
 const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'global']);
 
@@ -135,6 +144,28 @@ class ModuleReader {
 	readonly #imports: ImportRecord[] = [];
 	readonly #staticImportBySpecifier = new Map<string, number>();
 	readonly #dynamicImportsByUnit = new Map<number, Map<string, number>>();
+	// Module `const`s holding a literal: whether they change is decided from every use of them at once.
+	readonly #plain = new Map<Binding, PlainShape | null>();
+	// Module values a literal or a primitive above was computed from while the module loaded.
+	readonly #fixedFrom = new Map<Binding, Set<Binding>>();
+	readonly #fixedConstants = new Map<Binding, boolean>();
+	readonly #returnShapes = new Map<Ast, PlainShape | undefined>();
+	// Literals written out inside another by name or spread, with the shape they had then.
+	readonly #embedded = new Map<Binding, Map<Binding, PlainShape>>();
+	// Literals handed to imported functions, whose uses of them are judged where those functions are known.
+	readonly #passes = new Map<Binding, HeldValueUse[]>();
+	readonly #importUses: CallReachImportUse[] = [];
+	readonly #dynamicNames: { readonly name: string; readonly binding: Binding; readonly index: number }[] = [];
+	readonly #opaqueImports: number[] = [];
+	readonly #heldUses = new Map<Binding, readonly HeldValueUse[]>();
+	// Method calls on a literal or an import, decided once every use of the value is known.
+	readonly #methodCalls: { readonly unit: number; readonly binding: Binding; readonly offset: number; readonly call: number }[] = [];
+	// Functions that run only while the module loads: called only from its top level or from other such functions.
+	#loadOnly = new Set<Ast>();
+	// Literals some of whose uses are known harmless only from what the literal holds.
+	readonly #shaped = new Set<Binding>();
+	// Values a value was stored into while loading, and whether always inside them under some key.
+	readonly #holders = new Map<Binding, Map<Binding, boolean>>();
 
 	constructor(module: AnalyzedModule) {
 		this.#module = module;
@@ -144,22 +175,475 @@ class ModuleReader {
 		const program = this.#module.program as unknown as Ast;
 		this.#unit(program, 'module', '(top level)');
 		this.#registerStaticImports();
+		this.#findLoadOnly();
+		this.#findPlainValues();
 		this.#visit(program, TOP_LEVEL, []);
 		const { exports, starExports } = this.#exports();
 		const flags = this.#module.moduleFlags;
 		if (flags.usesExports || flags.usesModule)
 			this.#units[TOP_LEVEL]!.unfollowable.push({ reason: 'commonjs-exports', offset: 0 });
+		const held = new HeldUsesAnalysis(this.#module);
+		this.#judgePlainValues(held);
+		this.#readImportUses(held);
+		this.#judgeMethodCalls();
+		this.#judgeFixedFrom();
 		const changingExports = this.#changingExports();
+		const plainExports = this.#plainExports();
+		const workerStarts = [...new Set(workerMessageFacts(this.#module).starts.map((start) => start.specifier))];
 		return {
 			units: this.#units.map(finishUnit),
 			changing: [...this.#changing].sort(),
 			changingExports,
+			...(Object.keys(plainExports).length > 0 ? { plainExports } : {}),
+			...this.#fixedFromFacts(),
+			...this.#passFacts(held),
+			...(this.#importUses.length > 0 ? { importUses: this.#importUses } : {}),
+			...(this.#opaqueImports.length > 0 ? { opaqueImports: this.#opaqueImports } : {}),
+			...(workerStarts.length > 0 ? { workerStarts } : {}),
 			workSites: this.#workSites,
 			imports: this.#imports,
 			exports,
 			starExports,
 			members: this.#members,
 		};
+	}
+
+	// In source order, so a value is known before the values computed from it.
+	#findPlainValues() {
+		const bindings = this.#module.bindings
+			.filter((binding) => !binding.import && binding.scope.kind === 'module' && binding.declarations.length === 1)
+			.toSorted((a, b) => (a.declarations[0] as unknown as Ast).start - (b.declarations[0] as unknown as Ast).start);
+		for (const binding of bindings) {
+			const declarator = parentOf(this.#module, binding.declarations[0] as unknown as Ast);
+			const statement = declarator ? parentOf(this.#module, declarator) : null;
+			if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const' || !declarator.init) continue;
+			if ((declarator.id as Ast).type !== 'Identifier' || this.#holdsPrimitive(binding)) continue;
+			const init = unwrap(declarator.init as Ast);
+			if (FUNCTIONS.has(init.type) || CLASSES.has(init.type)) continue;
+			const from = new Set<Binding>();
+			const embedded = new Map<Binding, PlainShape>();
+			const fixed = (expression: Ast) => this.#fixedPrimitive(expression, from, false);
+			const spread = (argument: Ast): PlainShape | undefined => {
+				if (argument.type === 'CallExpression') return this.#returnShape(argument);
+				const source = argument.type === 'Identifier' ? this.#module.referenceOf(argument as never)?.binding : null;
+				const known = source && !source.import ? this.#plain.get(source) : undefined;
+				if (!known || typeof known !== 'object') return undefined;
+				from.add(source!);
+				embedded.set(source!, known);
+				return known;
+			};
+			let shape = plainShapeOf(this.#module, declarator.init as Ast, fixed, spread);
+			// Built at load by code (calls, spreads): what it holds is what that code made from the values it read.
+			if (shape === undefined) {
+				if (!this.#readsOf(declarator.init as Ast, binding, from, new Set())) continue;
+				shape = plainShapeOf(this.#module, declarator.init as Ast, fixed, spread, true)!;
+			}
+			this.#plain.set(binding, shape);
+			if (embedded.size > 0) this.#embedded.set(binding, embedded);
+			if (from.size > 0) this.#fixedFrom.set(binding, from);
+		}
+	}
+
+	// What a call of the module's own function returns, when that is one literal of primitives it is handed or computes.
+	#returnShape(call: Ast): PlainShape | undefined {
+		const callee = unwrap(call.callee as Ast);
+		const binding = callee.type === 'Identifier' ? this.#module.referenceOf(callee as never)?.binding : null;
+		const fn = binding && !binding.import ? (functionOfBinding(binding, this.#module) as Ast | null) : null;
+		if (!fn) return undefined;
+		if (this.#returnShapes.has(fn)) return this.#returnShapes.get(fn);
+		this.#returnShapes.set(fn, undefined);
+		const body = fn.body as Ast;
+		let returned: Ast | null = body.type === 'BlockStatement' ? null : body;
+		if (!returned) {
+			const returns: Ast[] = [];
+			const visit = (node: Ast) => {
+				if (node !== fn && (FUNCTIONS.has(node.type) || CLASSES.has(node.type))) return;
+				if (node.type === 'ReturnStatement') returns.push(node);
+				for (const child of childrenOf(node)) visit(child);
+			};
+			visit(body);
+			returned = returns.length === 1 && returns[0] === (body.body as Ast[]).at(-1) ? ((returns[0]!.argument as Ast | null) ?? null) : null;
+		}
+		const params = new Set(
+			((fn.params as Ast[]) ?? []).flatMap((param) =>
+				param.type === 'Identifier' && isPrimitiveType(param.typeAnnotation as never)
+					? [this.#module.bindingOf(param as never)]
+					: [],
+			),
+		);
+		const primitive = (expression: Ast): boolean => {
+			const node = unwrap(expression);
+			switch (node.type) {
+				case 'Literal':
+					return !node.regex;
+				case 'TemplateLiteral':
+				case 'BinaryExpression':
+				case 'UnaryExpression':
+					return true;
+				case 'ConditionalExpression':
+					return primitive(node.consequent as Ast) && primitive(node.alternate as Ast);
+				case 'LogicalExpression':
+					return primitive(node.left as Ast) && primitive(node.right as Ast);
+				case 'Identifier': {
+					const local = this.#module.referenceOf(node as never)?.binding;
+					return (local !== undefined && local !== null && params.has(local)) || this.#fixedPrimitive(node, new Set(), false);
+				}
+				default:
+					return this.#fixedPrimitive(node, new Set(), false);
+			}
+		};
+		const shape = returned ? plainShapeOf(this.#module, returned, primitive) : undefined;
+		this.#returnShapes.set(fn, shape);
+		return shape;
+	}
+
+	// The module values an expression can read, through the module's own functions it calls; false on a namespace import.
+	#readsOf(node: Ast, self: Binding, from: Set<Binding>, entered: Set<Ast>): boolean {
+		if (node.type === 'Identifier') {
+			const binding = this.#module.referenceOf(node as never)?.binding;
+			if (!binding || binding === self || (!binding.import && binding.scope.kind !== 'module')) return true;
+			if (binding.import) {
+				if (binding.import.typeOnly) return true;
+				if (binding.import.kind === 'namespace' || binding.import.kind === 'dynamic') return false;
+				from.add(binding);
+				return true;
+			}
+			const declaration = binding.declarations[0] as unknown as Ast | undefined;
+			const parent = declaration ? parentOf(this.#module, declaration) : null;
+			const body =
+				(functionOfBinding(binding, this.#module) as Ast | null) ??
+				(parent && CLASSES.has(parent.type) && parent.id === declaration ? parent : null);
+			if (!body) {
+				from.add(binding);
+				return true;
+			}
+			if (entered.has(body)) return true;
+			entered.add(body);
+			return this.#readsOf(body, self, from, entered);
+		}
+		return childrenOf(node).every((child) => this.#readsOf(child, self, from, entered));
+	}
+
+	/**
+	 * Whether an expression yields a primitive that is fixed once the module loads, given the module values it reads
+	 * (added to `from`) are. `coerced`: the value is consumed by an operator, so an import read there need not be one.
+	 */
+	#fixedPrimitive(expression: Ast, from: Set<Binding>, coerced: boolean): boolean {
+		const node = unwrap(expression);
+		switch (node.type) {
+			case 'Literal':
+				return !node.regex;
+			case 'TemplateLiteral':
+				return (node.expressions as Ast[]).every((inner) => this.#fixedPrimitive(inner, from, true));
+			case 'UnaryExpression':
+				return node.operator !== 'delete' && this.#fixedPrimitive(node.argument as Ast, from, true);
+			case 'BinaryExpression':
+				return (
+					this.#fixedPrimitive(node.left as Ast, from, true) &&
+					this.#fixedPrimitive(node.right as Ast, from, true)
+				);
+			case 'LogicalExpression':
+				return (
+					this.#fixedPrimitive(node.left as Ast, from, coerced) &&
+					this.#fixedPrimitive(node.right as Ast, from, coerced)
+				);
+			case 'ConditionalExpression':
+				return (
+					this.#fixedPrimitive(node.test as Ast, from, true) &&
+					this.#fixedPrimitive(node.consequent as Ast, from, coerced) &&
+					this.#fixedPrimitive(node.alternate as Ast, from, coerced)
+				);
+			case 'CallExpression': {
+				const read = globalMethodOf(this.#module, unwrap(node.callee as Ast));
+				return (
+					read?.global === 'Math' &&
+					read.method !== 'random' &&
+					(node.arguments as Ast[]).every(
+						(arg) => arg.type !== 'SpreadElement' && this.#fixedPrimitive(arg, from, true),
+					)
+				);
+			}
+			case 'Identifier': {
+				const binding = this.#module.referenceOf(node as never)?.binding;
+				if (!binding) return ['undefined', 'NaN', 'Infinity'].includes(String(node.name));
+				if (binding.import) {
+					if (!coerced || binding.import.kind === 'namespace') return false;
+					from.add(binding);
+					return true;
+				}
+				if (binding.scope.kind !== 'module') return false;
+				if (this.#plain.get(binding) === 0) {
+					from.add(binding);
+					return true;
+				}
+				return this.#holdsPrimitive(binding);
+			}
+			case 'MemberExpression': {
+				if (isNumberExpression(this.#module, node)) return true;
+				const path: string[] = [];
+				let current: Ast = node;
+				while (current.type === 'MemberExpression') {
+					const property = unwrap(current.property as Ast);
+					const key = !current.computed ? keyName(property) : property.type === 'Literal' ? keyName(property) : null;
+					if (key === null) return false;
+					path.unshift(key);
+					current = unwrap(current.object as Ast);
+				}
+				if (current.type !== 'Identifier') return false;
+				const root = this.#module.referenceOf(current as never)?.binding;
+				if (!root) return false;
+				if (root.import) {
+					if (!coerced || root.import.kind === 'namespace') return false;
+					from.add(root);
+					return true;
+				}
+				if (root.scope.kind !== 'module' || !this.#plain.has(root)) return false;
+				if (plainShapeAt(this.#plain.get(root)!, path) !== 0) return false;
+				from.add(root);
+				return true;
+			}
+			default:
+				return false;
+		}
+	}
+
+	// A value computed from another, or held by another, changes with it.
+	#judgeFixedFrom() {
+		for (let changed = true; changed; ) {
+			changed = false;
+			for (const [binding, from] of this.#fixedFrom)
+				if (!this.#changing.has(binding.name) && [...from].some((source) => !source.import && this.#changing.has(source.name))) {
+					this.#changing.add(binding.name);
+					changed = true;
+				}
+		}
+	}
+
+	#passFacts(held: HeldUsesAnalysis): Pick<ModuleCallReach, 'plainPasses' | 'parameterUses'> {
+		const plainPasses: Record<string, { shape: PlainShape | null; uses: HeldValueUse[]; shaped?: true }> = {};
+		for (const [binding, uses] of this.#passes)
+			if (!this.#changing.has(binding.name))
+				plainPasses[binding.name] = {
+					shape: this.#plain.get(binding)!,
+					uses,
+					...(this.#shaped.has(binding) ? { shaped: true as const } : {}),
+				};
+		const parameterUses: Record<string, (HeldValueUse[] | null)[]> = {};
+		for (const record of this.#module.exports) {
+			if (record.typeOnly || !record.name || !record.local) continue;
+			const fn = functionOfBinding(record.local, this.#module);
+			const uses = fn ? held.parameterUses(fn) : null;
+			if (uses) parameterUses[record.name] = uses;
+		}
+		return {
+			...(Object.keys(plainPasses).length > 0 ? { plainPasses } : {}),
+			...(Object.keys(parameterUses).length > 0 ? { parameterUses } : {}),
+		};
+	}
+
+	#fixedFromFacts(): Pick<ModuleCallReach, 'fixedFrom'> {
+		const fixedFrom: Record<string, NonNullable<ModuleCallReach['fixedFrom']>[string]> = {};
+		for (const [binding, from] of this.#fixedFrom) {
+			if (this.#changing.has(binding.name)) continue;
+			const holders = this.#holders.get(binding);
+			const shaped = this.#shaped.has(binding) ? holders : undefined;
+			fixedFrom[binding.name] = [...from].map((source) => ({
+				...(holders?.has(source) ? { held: true as const } : {}),
+				...(source.import
+					? { import: this.#staticImport(source.import.specifier), name: source.import.name ?? 'default' }
+					: { local: source.name }),
+				...(shaped?.has(source) ? { shaped: true as const, ...(shaped.get(source) ? { inside: true as const } : {}) } : {}),
+			}));
+		}
+		return Object.keys(fixedFrom).length > 0 ? { fixedFrom } : {};
+	}
+
+	// What a value holds once its module has loaded is what loading put there: writes while it loads, and storing it into
+	// another module value (which then decides for both), leave it fixed. A write after load, or handing it to code that
+	// may keep it, lets it change.
+	#judgePlainValues(held: HeldUsesAnalysis) {
+		for (const [binding, literal] of this.#plain) {
+			// A literal written inside this one that its own module changed while loading leaves this one's shape unknown.
+			const stale = [...(this.#embedded.get(binding) ?? [])].some(([inner, shape]) => this.#plain.get(inner) !== shape);
+			const written = stale ? '?' : literal;
+			const uses = held.heldUses(binding);
+			this.#heldUses.set(binding, uses);
+			let shape = written;
+			if (!holdsOnlyNumbers(written))
+				for (const use of uses)
+					if (use.how === 'write' && !this.#afterLoad(use.offset) && !useKeepsLiteral(written, use))
+						shape = forgetAt(shape, use.path);
+			this.#plain.set(binding, shape);
+			const passes: HeldValueUse[] = [];
+			for (const use of uses) {
+				if (useKeepsLiteral(shape, use)) {
+					if (!useKeepsLiteral(null, use)) this.#shaped.add(binding);
+					continue;
+				}
+				const later = this.#afterLoad(use.offset);
+				if (use.into) passes.push(later ? use : { ...use, atLoad: true });
+				else if (!later && use.how === 'write') continue;
+				else if (!later && use.holder) this.#holdBy(binding, use.holder, use.inside === true);
+				else this.#changing.add(binding.name);
+			}
+			if (passes.length > 0) this.#passes.set(binding, passes);
+		}
+	}
+
+	#holdBy(binding: Binding, holder: NonNullable<HeldValueUse['holder']>, inside: boolean) {
+		const source = this.#module.bindings.find((candidate) =>
+			'local' in holder
+				? !candidate.import && candidate.scope.kind === 'module' && candidate.name === holder.local
+				: candidate.import?.specifier === holder.specifier && (candidate.import.name ?? 'default') === holder.name,
+		);
+		if (!source) {
+			this.#changing.add(binding.name);
+			return;
+		}
+		if (source === binding) return;
+		const from = this.#fixedFrom.get(binding) ?? new Set<Binding>();
+		this.#fixedFrom.set(binding, from.add(source));
+		const holders = this.#holders.get(binding) ?? new Map<Binding, boolean>();
+		this.#holders.set(binding, holders.set(source, (holders.get(source) ?? true) && inside));
+	}
+
+	// Inside a function that can run after the module has loaded.
+	#afterLoad(offset: number): boolean {
+		let inner: number | null = null;
+		this.#units.forEach((unit, index) => {
+			if (index === TOP_LEVEL || unit.offset > offset || offset >= unit.end) return;
+			if (inner === null || unit.offset >= this.#units[inner]!.offset) inner = index;
+		});
+		return inner !== null && !this.#atLoad(inner);
+	}
+
+	#atLoad(unit: number): boolean {
+		return unit === TOP_LEVEL || this.#loadOnly.has(this.#unitNodes[unit]!);
+	}
+
+	// A function the module does not export, every use of which calls it from the top level or from another such
+	// function, or the callback of a per-element method called there.
+	#findLoadOnly() {
+		const exported = new Set(this.#module.exports.flatMap((record) => (record.local ? [record.local] : [])));
+		const sites = new Map<Ast, Ast[]>();
+		for (const binding of this.#module.bindings) {
+			if (binding.import || exported.has(binding)) continue;
+			const fn = functionOfBinding(binding, this.#module) as Ast | null;
+			if (!fn) continue;
+			const calls: Ast[] = [];
+			for (const reference of binding.references) {
+				if (reference.inTypePosition) continue;
+				const node = reference.node as unknown as Ast;
+				const call = parentOf(this.#module, node);
+				if (call?.type !== 'CallExpression' || call.callee !== node) {
+					calls.length = 0;
+					calls.push(fn);
+					break;
+				}
+				calls.push(call);
+			}
+			sites.set(fn, calls);
+		}
+		const visitCallbacks = (node: Ast) => {
+			if (node.type === 'CallExpression') {
+				const callee = unwrap(node.callee as Ast);
+				const first = (node.arguments as Ast[])[0];
+				if (
+					callee.type === 'MemberExpression' &&
+					PER_ELEMENT_METHODS.has(keyName(callee.property as Ast) ?? '') &&
+					first &&
+					FUNCTIONS.has(first.type)
+				)
+					sites.set(first, [node]);
+			}
+			for (const child of childrenOf(node)) visitCallbacks(child);
+		};
+		visitCallbacks(this.#module.program as unknown as Ast);
+		const loadOnly = new Set(sites.keys());
+		const enclosing = (node: Ast): Ast | null => {
+			for (let current = parentOf(this.#module, node); current; current = parentOf(this.#module, current))
+				if (FUNCTIONS.has(current.type) || CLASSES.has(current.type)) return current;
+			return null;
+		};
+		for (let changed = true; changed; ) {
+			changed = false;
+			for (const fn of loadOnly) {
+				const ok = sites.get(fn)!.every((call) => {
+					if (call === fn) return false;
+					const site = enclosing(call);
+					return site === null || loadOnly.has(site);
+				});
+				if (!ok) {
+					loadOnly.delete(fn);
+					changed = true;
+				}
+			}
+		}
+		this.#loadOnly = loadOnly;
+	}
+
+	#readImportUses(held: HeldUsesAnalysis) {
+		for (const { name, binding, index } of this.#dynamicNames)
+			for (const found of held.heldUses(binding))
+				this.#importUses.push({ ...found, ...(this.#afterLoad(found.offset) ? {} : { atLoad: true as const }), import: index, name });
+		for (const binding of this.#module.bindings) {
+			const record = binding.import;
+			if (!record || record.typeOnly || record.kind === 'augmentation' || record.kind === 'dynamic') continue;
+			const index = this.#staticImport(record.specifier);
+			const namespace = record.kind === 'namespace';
+			const uses = held.heldUses(binding);
+			this.#heldUses.set(binding, uses);
+			for (const found of uses) {
+				const use = this.#afterLoad(found.offset) ? found : { ...found, atLoad: true as const };
+				if (!namespace) {
+					this.#importUses.push({ ...use, import: index, name: record.name ?? 'default' });
+					continue;
+				}
+				const [name, ...path] = use.path;
+				this.#importUses.push(
+					name === undefined
+						? { ...use, import: index, name: '*' }
+						: { ...use, path, exact: use.exact, import: index, name },
+				);
+			}
+		}
+	}
+
+	// A built-in that only reads (an array's `includes`, a string's `slice`) changes nothing; a function a literal holds
+	// runs with no way back to it; an imported one is judged where its module's literal is known.
+	#judgeMethodCalls() {
+		for (const { unit, binding, offset, call } of this.#methodCalls) {
+			const uses = (this.#heldUses.get(binding) ?? []).filter(
+				(use) => use.offset === call && use.how !== 'escape',
+			);
+			if (uses.length === 0) continue;
+			const own = this.#plain.has(binding);
+			const kept = own && uses.every((use) => useKeepsLiteral(this.#plain.get(binding)!, use));
+			if (kept) continue;
+			const called = uses.find((use) => use.how === 'call');
+			const record = binding.import;
+			const through =
+				!own && record && uses.every((use) => use.how === 'call') && called
+					? { import: this.#staticImport(record.specifier), name: record.name ?? 'default', path: called.path, exact: called.exact }
+					: undefined;
+			this.#units[unit]!.moduleWrites.push({ name: binding.name, how: 'method-call', offset, ...(through ? { through } : {}) });
+			if (own) this.#changing.add(binding.name);
+		}
+	}
+
+	#plainExports(): NonNullable<ModuleCallReach['plainExports']> {
+		const plain: Record<string, { local: string; shape: PlainShape | null; shaped?: true }> = {};
+		for (const record of this.#module.exports) {
+			if (record.typeOnly || !record.name || !record.local) continue;
+			const binding = record.local;
+			if (!this.#plain.has(binding) || this.#changing.has(binding.name)) continue;
+			plain[record.name] = {
+				local: binding.name,
+				shape: this.#plain.get(binding)!,
+				...(this.#shaped.has(binding) ? { shaped: true as const } : {}),
+			};
+		}
+		return plain;
 	}
 
 	#registerStaticImports() {
@@ -631,8 +1115,11 @@ class ModuleReader {
 		const facts = this.#units[unit]!;
 		switch (node.type) {
 			case 'MetaProperty':
-				if ((node.meta as Ast).name === 'import')
+				if ((node.meta as Ast).name === 'import') {
 					facts.unfollowable.push({ reason: 'import-meta', offset: node.start });
+					if (parent?.type === 'MemberExpression' && parent.object === node && !parent.computed && (keyName(parent.property as Ast) ?? '').startsWith('glob'))
+						this.#readGlob(parent, unit);
+				}
 				return;
 			case 'WithStatement':
 				facts.unfollowable.push({ reason: 'with', offset: node.start });
@@ -670,22 +1157,83 @@ class ModuleReader {
 
 	#readDynamicImport(node: Ast, unit: number) {
 		const source = unwrap(node.source as Ast);
-		if (source.type === 'Literal' && typeof source.value === 'string')
-			return this.#dynamicImport(source.value, unit);
 		const quasis =
 			source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
 				? (source.quasis as Ast[])
 				: null;
-		if (quasis)
-			return this.#dynamicImport(
-				String((quasis[0]!.value as { cooked: string }).cooked),
-				unit,
-			);
-		this.#units[unit]!.unfollowable.push({ reason: 'dynamic-import', offset: node.start });
+		const specifier =
+			source.type === 'Literal' && typeof source.value === 'string'
+				? source.value
+				: quasis
+					? String((quasis[0]!.value as { cooked: string }).cooked)
+					: null;
+		if (specifier === null) {
+			this.#opaqueImports.push(node.start);
+			this.#units[unit]!.unfollowable.push({ reason: 'dynamic-import', offset: node.start });
+			return;
+		}
+		this.#dynamicImport(specifier, unit);
+		const index = this.#dynamicImportsByUnit.get(unit)!.get(specifier)!;
+		// `const { a } = await import(...)` takes only `a`; otherwise the namespace object goes wherever the promise goes.
+		const taken = this.#destructuredNames(node);
+		if (taken) this.#dynamicNames.push(...taken.map((name) => ({ ...name, index })));
+		else this.#importUses.push({ how: 'escape', path: [], exact: true, offset: node.start, import: index, name: '*' });
+	}
+
+	#destructuredNames(node: Ast): { readonly name: string; readonly binding: Binding }[] | null {
+		let top = node;
+		let parent = parentOf(this.#module, top);
+		while (parent && (VALUE_WRAPPERS.has(parent.type) || parent.type === 'AwaitExpression')) {
+			top = parent;
+			parent = parentOf(this.#module, top);
+		}
+		const pattern = parent?.type === 'VariableDeclarator' && parent.init === top ? (parent.id as Ast) : null;
+		if (pattern?.type !== 'ObjectPattern') return null;
+		const names: { name: string; binding: Binding }[] = [];
+		for (const property of pattern.properties as Ast[]) {
+			const value = property.type === 'Property' && !property.computed ? (property.value as Ast) : null;
+			const name = value ? keyName(property.key as Ast) : null;
+			const binding = value?.type === 'Identifier' ? this.#module.bindingOf(value as never) : null;
+			if (!name || !binding) return null;
+			names.push({ name, binding });
+		}
+		return names;
+	}
+
+	// `import.meta.glob('./a.ts')`: literal paths with no wildcard name their modules, whose namespaces it hands out; a
+	// raw or URL query imports no module. Anything else may reach any module.
+	#readGlob(member: Ast, unit: number) {
+		const call = parentOf(this.#module, member);
+		const [first, options] = (call?.type === 'CallExpression' && call.callee === member ? call.arguments : []) as Ast[];
+		const listed = first ? unwrap(first) : null;
+		const patterns = (listed?.type === 'ArrayExpression' ? (listed.elements as Ast[]) : listed ? [listed] : []).map(
+			(element) => (element?.type === 'Literal' && typeof element.value === 'string' ? element.value : null),
+		);
+		if (patterns.length === 0 || patterns.some((pattern) => pattern === null || [...pattern].some((char) => GLOB_CHARS.has(char)))) {
+			this.#opaqueImports.push(member.start);
+			return;
+		}
+		const option = (name: string) => {
+			const object = options ? unwrap(options) : null;
+			const found = object?.type === 'ObjectExpression'
+				? (object.properties as Ast[]).find((property) => property.type === 'Property' && keyName(property.key as Ast) === name)
+				: undefined;
+			const value = found ? unwrap(found.value as Ast) : null;
+			return value?.type === 'Literal' ? value.value : found ? undefined : null;
+		};
+		const query = option('query');
+		if (query === '?raw' || query === '?url' || option('as') === 'raw' || option('as') === 'url') return;
+		for (const pattern of patterns as string[]) {
+			this.#dynamicImport(pattern, unit);
+			const index = this.#dynamicImportsByUnit.get(unit)!.get(pattern)!;
+			this.#importUses.push({ how: 'escape', path: [], exact: true, offset: member.start, import: index, name: '*' });
+		}
 	}
 
 	#readCall(node: Ast, unit: number) {
 		const facts = this.#units[unit]!;
+		if (node.type === 'CallExpression' && isGlobal(this.#module, unwrap(node.callee as Ast), 'require'))
+			this.#opaqueImports.push(node.start);
 		const reason = unfollowableCall(this.#module, node);
 		if (reason) facts.unfollowable.push({ reason, offset: node.start });
 		const method = globalMethodOf(this.#module, unwrap(node.callee as Ast));
@@ -709,10 +1257,14 @@ class ModuleReader {
 		const facts = this.#units[unit]!;
 		this.#readMemberName(node, facts);
 		const called = parent?.type === 'CallExpression' && parent.callee === node;
-		if (!called || unit === TOP_LEVEL) return;
+		if (!called || this.#atLoad(unit)) return;
 		const root = this.#rootBinding(object);
 		if (root) this.#closureWrite(root, unit, 'method-call', node.start);
 		if (root && this.#isModuleValue(root)) {
+			if (this.#plain.has(root) || root.import) {
+				this.#methodCalls.push({ unit, binding: root, offset: node.start, call: parent!.start });
+				return;
+			}
 			facts.moduleWrites.push({ name: root.name, how: 'method-call', offset: node.start });
 			this.#changes(root);
 		}
@@ -732,7 +1284,7 @@ class ModuleReader {
 
 	#readPropertyWrite(target: Ast, unit: number) {
 		const node = unwrap(target);
-		if (node.type !== 'MemberExpression' || unit === TOP_LEVEL) return;
+		if (node.type !== 'MemberExpression' || this.#atLoad(unit)) return;
 		const root = this.#rootBinding(node);
 		if (root) this.#closureWrite(root, unit, 'property', node.start);
 		if (root && !this.#isModuleValue(root)) this.#changes(root);
@@ -751,7 +1303,7 @@ class ModuleReader {
 		if (!reference || reference.inTypePosition) return;
 		if (reference.binding === null) return this.#readGlobal(node, parent, unit, guards);
 		if (reference.isWrite) {
-			if (unit !== TOP_LEVEL && reference.binding.scope.kind === 'module') {
+			if (!this.#atLoad(unit) && reference.binding.scope.kind === 'module') {
 				this.#units[unit]!.moduleWrites.push({
 					name: reference.binding.name,
 					how: 'assign',
@@ -783,8 +1335,9 @@ class ModuleReader {
 		const value = this.#isModuleValue(binding);
 		const staticMember = parent?.type === 'MemberExpression' && parent.object === node;
 		if (!value && !staticMember) return;
-		if (unit !== TOP_LEVEL) this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start });
-		if (value && !this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding)) this.#changes(binding);
+		if (!this.#atLoad(unit)) this.#units[unit]!.moduleReads.push({ name: binding.name, offset: node.start });
+		if (value && !this.#plain.has(binding) && !this.#holdsPrimitive(binding) && !this.#readAsPlainValue(node, binding))
+			this.#changes(binding);
 	}
 
 	// `table.rows[i].x < 3`: a member chain off the value, consumed where no object can be kept or changed.
@@ -835,7 +1388,18 @@ class ModuleReader {
 		if (declarator?.type !== 'VariableDeclarator' || statement?.kind !== 'const') return false;
 		const init = declarator.init ? unwrap(declarator.init as Ast) : null;
 		if (!init) return false;
-		if (init.type === 'Literal' || isNumberExpression(this.#module, init)) return true;
+		if (init.type === 'Literal') return !init.regex;
+		if (binding.scope.kind === 'module') {
+			// Read from other module values, it is fixed only while they are: see `#fixedPrimitive`.
+			const known = this.#fixedConstants.get(binding);
+			if (known !== undefined) return known;
+			this.#fixedConstants.set(binding, false);
+			const from = new Set<Binding>();
+			const fixed = this.#fixedPrimitive(init, from, false) && from.size === 0;
+			this.#fixedConstants.set(binding, fixed);
+			return fixed;
+		}
+		if (isNumberExpression(this.#module, init)) return true;
 		if (init.type === 'TemplateLiteral') return (init.expressions as unknown[]).length === 0;
 		return init.type === 'UnaryExpression' && unwrap(init.argument as Ast).type === 'Literal';
 	}
@@ -887,7 +1451,7 @@ class ModuleReader {
 		if (!binding.import && binding.scope.kind === 'module') this.#changing.add(binding.name);
 	}
 
-	// Importers can change an exported object too, so only an exported literal `const` is known not to change.
+	// Importers can change an exported object too: only a literal's importers are judged, across the whole app.
 	#changingExports(): string[] {
 		const names: string[] = [];
 		for (const record of this.#module.exports) {
@@ -895,7 +1459,7 @@ class ModuleReader {
 			const binding = record.local;
 			const changes =
 				this.#changing.has(binding.name) ||
-				(this.#isModuleValue(binding) && !this.#holdsPrimitive(binding));
+				(this.#isModuleValue(binding) && !this.#holdsPrimitive(binding) && !this.#plain.has(binding));
 			if (changes) {
 				this.#changes(binding);
 				names.push(record.name);

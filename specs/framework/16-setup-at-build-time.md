@@ -15,7 +15,9 @@ build time showed it, for this build's inputs). A checked reason is never report
 
 A candidate is a call, in an app module (under the app root, not a dependency), to an imported function or to a
 function declared at the top level of the same module, whose arguments are all build-time constants: literals, and
-top-level `const` values of the same module that hold plain data no statement writes through. Each candidate is
+top-level `const` values of the same module that hold plain data no statement writes through, and such `const` values
+another app module exports, named by a named or default import (read from that module's own constants; a namespace
+import, a type import, or an export that is not plain data stays unknown, and the reason names the import). Each candidate is
 decided on its own: a large setup split into smaller calls gets each part stored or declined by its own cost.
 
 - The framework's own calls (`state`, `computed`, ...) are compiled, never candidates.
@@ -40,6 +42,78 @@ decided on its own: a large setup split into smaller calls gets each part stored
   Code inside a function can run before the call. Top-level code runs in order, so top-level code after a top-level
   call does not count. An exported object counts as changeable, since importers can change it (see the reach rules below).
 
+**Arguments that are other calls' results (proven, then checked).** An argument may also be the result of another
+candidate call of the same plain module: the call itself (`shade(heights(512))`), awaited (`shade(await
+heights(512))`), or a `const` declared once that holds either (`const field = await heights(512); shade(field)`).
+Each call is still decided on its own, so a costly small result is stored while the big, cheap result it is made from
+is computed by the page.
+
+- A `const` holding the result is passed on only when every use of it is an argument of a candidate call: any other
+  code could change the value before the call reads it. Refusing one call can refuse another that shares the `const`.
+- The build runs the calls in order, each layer after the calls whose results it takes. A result passes on only when
+  its call's two runs agree byte for byte; the taking call's runs get that value from the result file.
+- After each run of the taking call the build compares the value it was handed with the file, byte for byte. A call
+  that changed it is declined: the page's other uses of the value would see the change.
+- An async call's result passed on without `await` is a promise the page hands over, not the value: refused.
+- The taking call's key is its own key plus the key of each result it takes, so a change anywhere upstream reruns it.
+- The stored result is the build's value. When the page computes the result it is made from on an engine that differs
+  from the build's in the last bits (see Engines), the stored result still counts, as for every stored result.
+- In a `.tsrx` module this is refused for now, with a reason: the compiler writes stored reads by position only.
+
+**Arguments from a fixed set of values (proven).** An argument the page supplies at run time (its address, a flag)
+still lets the call be a candidate when the build can list every value it can take: a comparison or `!` (true or
+false), a conditional whose two sides it can list, `list.includes(x) ? x : other` where `list` is a constant array and
+`x` is the same `const` or never-reassigned parameter read twice, or a `const` holding one of these. Values are
+strings, booleans, `null` and finite numbers, the page's own values are matched by their JSON text.
+
+- The call then stands for one candidate per combination of values, each decided on its own, at most
+  `FINITE_ARGUMENT_COMBINATIONS_MAX` (16) combinations; more is refused with the count.
+- The page wraps the function, not the call: `f(look, detail)` becomes `read(f)(look, detail)`, so the arguments are
+  evaluated once, as written. The page's values pick the stored result; a combination the build declined runs the
+  call. A combination's reader is made, and its file fetched, only when the page picks it.
+- A call may take another call's result where that call stands for one result per value (`const land = await
+  makeLand(detail); dress(land, look)`). Each of the other call's listed values must be read from a `const` the taking
+  call can also read (`detail`); the taking call then stands for one candidate per combination of its own values and
+  those `const`s', each taking the result made with the same values, and the page passes the `const`s' values beside
+  its own: `read(dress, detail)(land, look)`. A `const` the taking call also passes itself is one set of values, not
+  two. A listed value not kept in such a `const` is refused with a reason.
+- Refused in a `.tsrx` module, with a reason.
+- A route parameter whose values the router knows (prerendered paths) is the same fact; not covered yet.
+
+**Modules loaded as Web Workers.** Vite bundles a module the page starts with `new Worker(new URL(...,
+import.meta.url))` on its own, with one worker plugin list: the Node-built-in guard and this pass, which adds to the
+page build's decisions and its one report. A worker's stored result is an emitted file or inline, since a worker bundle
+has no file modules. A worker whose calls are all declined is byte-identical to a build without the pass (pinned by a
+test).
+
+**Messages a worker receives.** The analysis (`workerMessageFacts`) reads, from bindings and references, which module
+each `new Worker(new URL(<literal>, import.meta.url))`, `new SharedWorker(...)` or `<specifier>?worker` import starts,
+each `postMessage` argument given to it, the functions run for its replies, and, in a module loaded as a worker, its
+message handlers and what it posts back. A worker kept in a `const` (or a name written once, with no value at its
+declaration) and used only through `postMessage`, `onmessage`, `addEventListener` and the like has known messages; one
+handed to other code, or a `SharedWorker`'s port, does not. Each field of a posted object literal takes the values the
+build can list for it (spec "Arguments from a fixed set of values"), and a parameter of a function the module keeps to
+itself takes the values its call sites pass (`parameterArguments`). In the worker's bundle, a call in a message handler
+whose arguments are fields of `event.data` (read directly or destructured) is one candidate per combination of those
+values, read in the worker; a value the build did not list runs the call as written. Vite bundles a worker when it
+first transforms a module that starts it, so if two modules start one worker and post different values, what it
+stores would depend on that order: the build fails and names both modules. The reply fact is recorded but not used
+yet; storing a whole round trip ("start, post, take the reply" as one call) is a follow-up. Parameters' call-site
+values are used for posted messages only for now, so no other call changes.
+
+**A worker asks the page for its link.** A worker's Resource Timing sees none of the page's requests, so a result left
+computable (below) read in a worker would always compute. When a script module starts a dedicated worker, the pass
+decides the worker there first, from its file and the values posted to it (the worker's own bundle then finds that
+decision); if the worker will read such a result, the start is wrapped, `linkWorker(new Worker(...))`, imported from a
+module only such pages import. The wrap posts the worker a `MessagePort` before any app message. The worker module
+with the call imports, before anything else, a listener that keeps that first message from app listeners and holds
+the port. At the call, the reader asks over the port and the page answers with its measured link and its route's
+first-load bytes: no network probe, one message round trip to the page per call. A worker no page linked (started
+from a `.tsrx` module, as a `SharedWorker`, or by a start the build did not see) has no port and decides by its own
+requests, as before. A worker that reads no such result gets no wrap and no import, so its pages' bytes are those of a
+build without it. If the modules that start one worker post different values, the build fails whatever order it saw
+them in.
+
 The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
 
 - nothing unfollowable: no code from text, `with`, `Proxy`, `Reflect`, code-running property descriptors, computed
@@ -60,7 +134,15 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
   an object's members that only feeds a comparison, arithmetic or a template keeps nothing of it, nor does calling a
   function held in a `const`, and iterating or spreading a `const` array of literals hands out only primitives, so
   none of these counts.
-  An imported value counts when the module it comes from, through any re-export, can change it;
+  An imported value counts when the module it comes from, through any re-export, can change it.
+  A module value is fixed once its modules have loaded when everything that writes it runs only while they load: its
+  module's top-level code and functions only ever called from there, a value it is stored into while loading (it is
+  then as fixed as that value), and another module's writes while that module loads, when the build loads that module
+  before the call and the two cannot load in another order (one imports the other; likewise any module computing a
+  value from it while loading). Code that runs while loading is part of the call's reach, so its reads are judged and
+  its clock or random reads are left to the runs, which load the modules afresh. To place writes, the analysis follows
+  a value through its module's own functions and what they return, spread copies (a key written after the spread is
+  the copy's own), spread arguments and lists, `Math`, `structuredClone` and `Object.fromEntries`;
 - no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
   stored result would skip the wait;
 - no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
@@ -117,8 +199,10 @@ A file the call fetched is a build input: other build stages can read which file
 `storingSetupPays` stores a result when either holds:
 
 - **It is smaller than what the call reads:** its gzip size is smaller than the gzip size of the app files the call
-  reads: the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches.
-  Those are what the page then no longer downloads. Script code the call reaches earns no credit: whether the page
+  reads: the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches
+  that no other code of the reached modules uses (their top level, or a function the call does not reach; the
+  analysis's `sharedImports`). Those are what the page then no longer downloads; a data module other code still uses
+  stays in the bundle, and two calls that read one data module each leave it there for the other. Script code the call reaches earns no credit: whether the page
   still loads it once the call is stored is known only when the whole client graph is, after the call is decided.
 - **It saves more work than its bytes cost:** its work count is at least `SETUP_WORK_MIN` (2,000,000 units) and at
   least `SETUP_WORK_PER_GZIP_BYTE` (300) units for each gzip byte of the result.
@@ -145,6 +229,55 @@ in tests CI runs on Linux x64):
   result arrives over 10 Mbit/s no later than a fast machine would finish the work; on a faster link or a slower
   machine it wins by more.
 
+**The stored file (checked).** A result that travels as a file is sent as the build wrote it. Hosts send a `.bin`
+file as it is: Nitro writes compressed copies only for a list of text, font and script types that has no
+`application/octet-stream`, and the Cloudflare and Vercel edges compress by similar lists. So the file carries its own compression (`stored-file.ts`). Each typed array's bytes go in the exact
+form that compresses best on a few slices of it: as they are, split into byte planes, or each element's difference from
+the one before (lane by lane, wrapping, so any bit pattern comes back) split into byte planes. The whole file is then
+gzipped, and the page unpacks it with `DecompressionStream`. For a file result the rules above read the file's own
+bytes; an inline result travels in a module the host compresses, so for it they read gzip. Unpacking is priced at
+`FASTEST_NS_PER_UNPACKED_BYTE` (3 ns per byte of the value) and added to fetching. Measured on 13 December 2026 on the
+3D app's land (a 97.0 MB value): sent raw before this rule, 97.0 MB; 46.1 MB gzipped; 35.0 MB as a packed file (34.6 MB
+at gzip level 9, which took seven times as long to write); 31.8 MB packed under brotli 9, which a page cannot unpack
+itself. Unpacking it took 296 to 329 ms in headless Chromium on a quiet x86 machine (gunzip alone 210 to 270 ms).
+
+**Stored and still computable (checked).** A result that neither rule stores can still beat the call on a fast link.
+When the result travels as a file (an async call), its work count is at least `SETUP_WORK_MIN`, and neither rule above
+holds, the build stores the result and leaves the call in the page beside it. The page then picks, per visitor:
+
+- The build writes four numbers into the reader: the result file's bytes, the gzip bytes of the app files the call
+  reads, the call's work timed at `FASTEST_NS_PER_WORK_UNIT` (2.7 ns, the fastest per-unit time measured above), and
+  its unpacking timed at `FASTEST_NS_PER_UNPACKED_BYTE`. These are bytes and counts, so two builds of one tree write the
+  same reader.
+- The page reads its link from requests it already made (Resource Timing; no extra request): the rate is the bytes of
+  its recent bodies of at least 64 KB over the time the link was busy with them, and the round trip is the quickest
+  wait for a first byte. Requests sharing the link make each look slower, so the rate errs low.
+- Fetching takes a round trip plus the result's bytes at that rate, plus unpacking; computing takes the timed work plus, when the call
+  reads app files, a round trip and their bytes. The page fetches only when fetching is quicker, and decides when the
+  reader loads, and again at the call when it had not yet timed a large request. With no measurement it computes.
+- The page's own first-load bytes share the link. After bundling, the build totals, per route whose code (with its
+  handlers' chunks) reads such a result, the bytes the route loads before its first input: its modulepreloaded code
+  and styles gzipped, plus its head-preloaded files. The server build reads the number from the client build and, for
+  those routes only, emits a loader that adds `<meta name="markless-first-load-bytes">` (`FIRST_LOAD_BYTES_META`) to
+  the route page's head. An app with no such route gets the server entry it had without this feature, byte for byte;
+  other routes carry nothing. A fetched result then arrives after those bytes,
+  `round trip + (page bytes + result bytes) / rate`, while the call can run beside them,
+  `max(page bytes / rate, computing time)`, which is also the abort deadline below. A fragment navigation swaps the
+  head, so the destination's number (or none) replaces the leaving page's. A client-rendered navigation keeps the
+  landing document's head, a worker not started through `linkWorker` has no document, and a client-only build has no
+  server: those price with whatever
+  number the document carries, or as if the link were free.
+- A slower device only makes fetching win by more, so a device slower than the fastest measured never turns a fetch
+  into a loss; it can only miss a fetch that would have won, which is no slower than the call as written.
+- A wrong link estimate is bounded: a fetch still out when the call would have finished (the computing time above)
+  is aborted and the call runs, so the page is never slower than computing by more than that time. A failed or
+  tampered fetch also runs the call.
+- The result file is not a tracked file (`15-static-assets.md`): nothing preloads or fetches it ahead, since the page
+  decides first. A `.tsrx` page does not yet keep the call beside its read, so there such a call runs as written.
+
+Its reason reads `stored and still computable` and gives the link rate, in bytes per ms, above which a page whose
+round trips cancel out fetches it.
+
 A call that reads no app file is run so it can be counted, unless the analysis bounds its count first (proven): when
 its reach holds no loop, no recursion, no function handed to other code (a built-in that calls back, such as `map`)
 and no member the engine runs without a call (an accessor, `next`, `then`, `valueOf`), each run of a function counts
@@ -154,7 +287,61 @@ without running. A wrong bound could only decline a call, never store one: stori
 result over the inline limit below is still declined, whatever its count.
 
 An async call's result is a file fetched when the call runs. A sync call's result travels inside its module,
-only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined.
+only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined unless it can be read when ready.
+
+**Read when ready (checked).** A sync call cannot wait for a file, but it can find one already there. When a sync
+call's result is over the inline limit and the call awaits exactly one other candidate's async result (spec "Arguments
+that are other calls' results"), the build knows the result's file can be asked for before the call runs: from the
+moment that earlier call's combination is picked, or, when neither call has listed values, from when their module
+loads. The page then starts fetching and unpacking the file, and at the call it uses the unpacked value if it is there
+and otherwise drops the fetch and runs the call as written. It never waits, so it can never delay a press.
+
+- The head start is the bytes the earlier call waits on: the app files its run read, or its stored file when that is
+  fetched and smaller. A file can only be unpacked while the page is not busy running code, so only waiting counts.
+- The file shares the link with those bytes and delays them by its own size, so fetching pays when its bytes and
+  unpacking take less than the call's work (`file / rate + unpack < work`), and both streams sharing the link, it is
+  unpacked within the wait when `file / rate + unpack <= head start / rate`. The build stores the result only when some
+  link satisfies both, and writes the file's bytes, the unpack time, the work time and the head start into the reader;
+  the page checks both on its own link (as above: its requests, or the page's link in a linked worker) and fetches
+  only then. Without a measurement it computes.
+- When several combinations of the call take one combination of the earlier call, or the call has listed values the
+  earlier call does not pick, which file to fetch is known only at the call: declined, with the reason.
+- Each call gets its own value: after a read, the next value is unpacked from the kept bytes.
+- The reason reads `read when ready` and gives both link rates. In a `.tsrx` module it is refused, as for a result left
+  computable. A page with no such call imports nothing of it.
+
+With the 3D app's figures from 13 December 2026, its dressing step (146,571,067 units, a 2.1 MB value packed to 1.68 MB),
+taking a land that waits on about 6.1 MB of height maps, is read when ready on a link of at least 4,317 bytes per ms
+(about 35 Mbit/s).
+
+**Calls inside a chosen call (proven, then checked).** A call made directly in the body of an exported function the
+build runs is counted and can be stored on its own, while the page still computes the function around it. Often the
+costly part of a setup is one step inside it, and storing that step's few megabytes beats storing the whole result.
+
+- Proven: the call sits in the function's own body (not in a callback), its callee is a plain name and it spreads no
+  argument, and the function's parameters are plain names it never reassigns. The function's reach already holds the
+  rules above, so the same parameter values make the same call; the page keys the stored result by them, in the
+  function's own module: `cover(made, look)` becomes `read(cover, name, look)(made, look)`.
+- Checked, in both runs: the run file wraps the call and counts the work between entering and leaving it. The call
+  must run once per call of the function, not return a promise, and change its arguments only by writing into typed
+  arrays they hold, the same arrays at the same places and sizes (a call that fills the arrays it is handed); what it
+  wrote and what it returned are its result, and both runs must agree on it and on its work. A refusal names the first
+  place it changed.
+- Proven, for an argument the function made itself (a `const` holding `new ...` or an object literal) and uses
+  nowhere else but in reads of named members (no method call on it, no write through it, not handed on): a change to
+  any other member is never seen, so the run checks only the members the function reads. A call that also leaves a
+  helper on the object (`land.coreH = ...`) the function never reads is then still exact.
+- A result of up to `INLINE_SETUP_MAX_BYTES` travels inside the module, as a sync call's does, when its work pays for
+  its bytes (Cost); a larger one is read when ready.
+- On the page, a larger stored result is read when ready (above), its head start the app files the function read before it
+  reached the call; it is started when the page computes the function's picked combination (a function the page
+  fetches instead never runs it), or when the module loads if the function has one combination. At the call the page
+  writes the stored values into the same arrays and returns the stored return value; if an array is missing or a
+  different size, or nothing is ready, it runs the call.
+- The report lists each such call whose counted work reaches `SETUP_WORK_MIN`, as `name(…) within outer(...)`.
+- Not covered yet: the function's own price still counts the inner call's work, so a page may fetch the whole result on a link where
+  computing it with the inner result fetched would be quicker; and two results
+  fetched alongside one wait are each priced as if alone on the link.
 
 Measured on 11 December 2026 through the size rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
 search index (120 KB gzip from 1.5 MB gzip of notes) are stored by the build. A 3D app's whole prepared land and its
@@ -210,7 +397,7 @@ record the largest difference against the build.
   also makes the refusal of exported objects exact.
 
 - Calls at the top level of a `.tsrx` module, outside every component.
-- Arguments read from another module's constants.
+- Arguments read from a constant another module re-exports or builds from its own imports.
 - `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
 - The browser comparison command and its CI lane.
 - Results travel in a side file of their own until the value format carries binary buffers; then they use it.
