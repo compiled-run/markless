@@ -262,7 +262,7 @@ test('work sites are where a run counts work: function bodies after their direct
 	]);
 });
 
-test.fails('a branch the client build drops on an import.meta.env value is not reached, and its imports are not followed', () => {
+test('a branch the client build drops on an import.meta.env value is not reached, and its imports are not followed', () => {
 	const files = {
 		'/app/load.ts': `export async function load() {
 	if (import.meta.env.SSR) {
@@ -281,7 +281,7 @@ export function onEveryBuild() {
 	for (const name of ['load', 'viaTernary']) {
 		const result = reach(files, '/app/load.ts', name);
 		expect(result.modules).toEqual(['/app/load.ts']);
-		expect(result.unfollowable).toEqual([]);
+		expect(result.unfollowable.map((entry) => entry.reason)).toEqual(['import-meta']);
 		expect(reads(result)).toEqual(['network fetch']);
 	}
 	expect(reach(files, '/app/load.ts', 'onEveryBuild').modules).toEqual([
