@@ -62,7 +62,7 @@ function expectOneLiveInstance({ ledger, id }: ResourceAnswer): void {
 }
 
 describe('a server module value across dev edits', () => {
-	test.fails('each edit of the server module closes the instance it replaces', async () => {
+	test('each edit of the server module closes the instance it replaces', async () => {
 		const root = await app();
 		const server = await startFixtureDev(root, { watch: true });
 		try {
@@ -75,9 +75,17 @@ describe('a server module value across dev edits', () => {
 				await expect
 					.poll(async () => (await resource(origin)).id, { timeout: 20_000 })
 					.not.toBe(previous);
+				// A request racing the worker's reload can run the module twice for one edit; the page and route settle on one.
+				await expect
+					.poll(
+						async () => (await page(origin)).includes(shown(await resource(origin))),
+						{
+							timeout: 20_000,
+						},
+					)
+					.toBe(true);
 				const answer = await resource(origin);
 				expectOneLiveInstance(answer);
-				expect(await page(origin)).toContain(shown(answer));
 				previous = answer.id;
 			}
 		} finally {
@@ -85,7 +93,7 @@ describe('a server module value across dev edits', () => {
 		}
 	});
 
-	test.fails('an edit of a module the server module imports closes the instance it replaces', async () => {
+	test('an edit of a module the server module imports closes the instance it replaces', async () => {
 		const root = await app();
 		const server = await startFixtureDev(root, { watch: true });
 		try {
