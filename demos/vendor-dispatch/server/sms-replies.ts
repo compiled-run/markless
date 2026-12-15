@@ -1,17 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { TransactionSql } from 'postgres';
-import type { SmsReply } from '../lib/sms.ts';
+import type { SmsMessage, SmsReply } from '../lib/sms.ts';
+import { confirmAssignment, declineAssignment } from './assignments.ts';
 import type { Clock } from './clock.ts';
 import { handleOnce } from './webhooks.ts';
 
 export type Answer = 'confirm' | 'decline';
 
 export type Outcome = 'confirmed' | 'declined' | 'no_open_offer' | 'unknown_number' | 'unreadable';
-
-export type AssignmentAnswers = {
-	confirmAssignment(transaction: TransactionSql, vendorId: number): Promise<number | null>;
-	declineAssignment(transaction: TransactionSql, vendorId: number): Promise<number | null>;
-};
 
 export function hasSmsSecret(headers: Headers): boolean {
 	const expected = process.env.SMS_WEBHOOK_SECRET;
@@ -31,14 +27,14 @@ export function readAnswer(text: string): Answer | null {
 	return null;
 }
 
-export async function receiveSmsReply(reply: SmsReply, clock: Clock, answers: AssignmentAnswers): Promise<void> {
+export async function receiveSmsReply(reply: SmsReply, clock: Clock): Promise<void> {
 	const message = reply.data;
 	await handleOnce('sms', message.id, clock, async (transaction) => {
 		const [vendor] = await transaction<{ vendorId: number }[]>`
 			select vendor_id from vendor_phones where phone = ${message.from}
 		`;
 		const vendorId = vendor?.vendorId ?? null;
-		const { outcome, jobId } = await applyAnswer(transaction, vendorId, readAnswer(message.text), answers);
+		const { outcome, jobId } = await applyAnswer(transaction, vendorId, message, clock);
 		await transaction`
 			insert into sms_replies (message_id, from_phone, body, vendor_id, job_id, outcome, received_at)
 			values (${message.id}, ${message.from}, ${message.text}, ${vendorId}, ${jobId}, ${outcome}, ${clock.now()})
@@ -49,15 +45,16 @@ export async function receiveSmsReply(reply: SmsReply, clock: Clock, answers: As
 async function applyAnswer(
 	transaction: TransactionSql,
 	vendorId: number | null,
-	answer: Answer | null,
-	answers: AssignmentAnswers,
+	message: SmsMessage,
+	clock: Clock,
 ): Promise<{ outcome: Outcome; jobId: number | null }> {
 	if (vendorId === null) return { outcome: 'unknown_number', jobId: null };
+	const answer = readAnswer(message.text);
 	if (answer === null) return { outcome: 'unreadable', jobId: null };
-	const jobId =
-		answer === 'confirm'
-			? await answers.confirmAssignment(transaction, vendorId)
-			: await answers.declineAssignment(transaction, vendorId);
-	if (jobId === null) return { outcome: 'no_open_offer', jobId };
-	return { outcome: answer === 'confirm' ? 'confirmed' : 'declined', jobId };
+	if (answer === 'confirm') {
+		const jobId = await confirmAssignment(transaction, vendorId, message, clock);
+		return { outcome: jobId === null ? 'no_open_offer' : 'confirmed', jobId };
+	}
+	const jobId = await declineAssignment(transaction, vendorId, message, clock);
+	return { outcome: jobId === null ? 'no_open_offer' : 'declined', jobId };
 }

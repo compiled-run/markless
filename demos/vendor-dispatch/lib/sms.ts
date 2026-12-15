@@ -12,3 +12,4 @@ export const SmsReplyRequest = v.object({
 export const SmsReplyReceived = v.object({ received: v.literal(true) });
 
 export type SmsReply = v.InferOutput<typeof SmsReplyRequest>;
+export type SmsMessage = SmsReply['data'];
