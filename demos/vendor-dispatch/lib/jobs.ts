@@ -55,8 +55,13 @@ export const Job = v.object({
 	updatedAt: Timestamp,
 });
 
+export const JobSummary = v.object({
+	...Job.entries,
+	siteName: v.string(),
+});
+
 export const JobList = v.object({
-	jobs: v.array(Job),
+	jobs: v.array(JobSummary),
 	nextAfter: v.nullable(v.number()),
 });
 
@@ -82,6 +87,7 @@ export const JobDetail = v.object({
 export type NewJob = v.InferOutput<typeof CreateJobRequest>;
 export type JobFilters = v.InferOutput<typeof ListJobsQuery>;
 export type Job = v.InferOutput<typeof Job>;
+export type JobSummary = v.InferOutput<typeof JobSummary>;
 export type JobList = v.InferOutput<typeof JobList>;
 export type JobEvent = v.InferOutput<typeof JobEvent>;
 export type JobDetail = v.InferOutput<typeof JobDetail>;

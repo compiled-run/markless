@@ -1,5 +1,5 @@
 import type { TransactionSql } from 'postgres';
-import type { JobFilters, JobState, NewJob } from '../lib/jobs.ts';
+import type { JobFilters, JobList, JobState, JobSummary, NewJob } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError } from './errors.ts';
@@ -34,20 +34,23 @@ export async function createJob(job: NewJob, clock: Clock): Promise<Job<'new'>> 
 		values (${job.siteId}, ${job.trade}, ${job.title}, ${now}, ${now})
 		returning *
 	`.catch((error) => {
-		if (error.constraint_name === 'jobs_site_id_fkey') throw new NotFoundError(`No site ${job.siteId}`);
+		if (error.constraint_name === 'jobs_site_id_fkey')
+			throw new NotFoundError(`No site ${job.siteId}`);
 		throw error;
 	});
 	return created;
 }
 
-export async function listJobs(filters: JobFilters): Promise<{ jobs: Job[]; nextAfter: number | null }> {
-	const jobs = await sql<Job[]>`
-		select * from jobs
-		where id > ${filters.after ?? 0}
-		${filters.state ? sql`and state = ${filters.state}` : sql``}
-		${filters.trade ? sql`and trade = ${filters.trade}` : sql``}
-		${filters.siteId ? sql`and site_id = ${filters.siteId}` : sql``}
-		order by id
+export async function listJobs(filters: JobFilters): Promise<JobList> {
+	const jobs = await sql<JobSummary[]>`
+		select jobs.*, sites.name as site_name
+		from jobs
+		join sites on sites.id = jobs.site_id
+		where jobs.id > ${filters.after ?? 0}
+		${filters.state ? sql`and jobs.state = ${filters.state}` : sql``}
+		${filters.trade ? sql`and jobs.trade = ${filters.trade}` : sql``}
+		${filters.siteId ? sql`and jobs.site_id = ${filters.siteId}` : sql``}
+		order by jobs.id
 		limit ${filters.limit + 1}
 	`;
 	const page = jobs.slice(0, filters.limit);
@@ -83,7 +86,14 @@ export async function transition<S extends JobState, To extends Next<S>>(
 		returning *
 	`;
 	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${job.state}`);
-	const event = { jobId: job.id, kind: 'transition', fromState: job.state, toState: to, actor, evidence } as const;
+	const event = {
+		jobId: job.id,
+		kind: 'transition',
+		fromState: job.state,
+		toState: to,
+		actor,
+		evidence,
+	} as const;
 	await appendEvent(transaction, event, clock);
 	return moved;
 }
