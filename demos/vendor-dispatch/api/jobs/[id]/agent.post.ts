@@ -1,7 +1,7 @@
 import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
-import { Decision } from '../../../lib/quotes.ts';
+import { AgentRun } from '../../../lib/quotes.ts';
 import { badRequest, reply } from '../../../lib/validate.ts';
 import { runAgent } from '../../../server/agent.ts';
 import { systemClock } from '../../../server/clock.ts';
@@ -11,6 +11,6 @@ export default async function decide({ params }: EndpointHttpContext<{ id: strin
 	return await respond(async () => {
 		const target = v.safeParse(IdParams, params);
 		if (!target.success) return badRequest(target.issues);
-		return reply(Decision, await runAgent(target.output.id, systemClock));
+		return reply(AgentRun, await runAgent(target.output.id, systemClock));
 	});
 }

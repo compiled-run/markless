@@ -1,11 +1,11 @@
 import type { TransactionSql } from 'postgres';
 import { stateInWords } from '../lib/job-states.ts';
 import type { Job } from '../lib/jobs.ts';
-import type { Decision } from '../lib/quotes.ts';
+import type { AgentRun, Decision } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError } from './errors.ts';
-import { appendEvent } from './events.ts';
+import { appendEvent, type Evidence } from './events.ts';
 import { hasState, lockJob, transition } from './jobs.ts';
 import { type QuoteCandidate, quoteCandidates } from './vendors.ts';
 
@@ -31,7 +31,7 @@ export function decide(job: Pick<Job, 'trade'>, rankedCandidates: QuoteCandidate
 	};
 }
 
-export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
+export async function runAgent(jobId: number, clock: Clock): Promise<AgentRun> {
 	return await sql.begin(async (transaction) => {
 		const job = await lockJob(transaction, jobId);
 		if (!hasState(job, 'quoting')) {
@@ -41,23 +41,52 @@ export async function runAgent(jobId: number, clock: Clock): Promise<Decision> {
 			);
 		}
 		const decision = decide(job, await quoteCandidates(jobId, clock, transaction));
-		const { vendorId, quoteId, reason, evidence } = decision;
+		const recorded = await recordDecision(transaction, jobId, decision, clock);
 
-		const event = {
-			jobId,
-			kind: 'agent_decision',
-			fromState: null,
-			toState: null,
-			actor: 'agent',
-			evidence: { vendorId, quoteId, reason, ...evidence },
-		} as const;
-		await appendEvent(transaction, event, clock);
+		const { quoteId } = decision;
 		if (quoteId !== null) {
 			await transition(transaction, job, 'awaiting_approval', 'agent', clock, { quoteId });
 			await proposeQuote(transaction, jobId, quoteId);
 		}
-		return decision;
+		return { ...decision, recorded };
 	});
+}
+
+async function recordDecision(
+	transaction: TransactionSql,
+	jobId: number,
+	decision: Decision,
+	clock: Clock,
+): Promise<boolean> {
+	const { vendorId, quoteId, reason, evidence } = decision;
+	const recorded = { vendorId, quoteId, reason, ...evidence };
+	if (await repeatsLatestDecision(transaction, jobId, recorded)) return false;
+
+	const event = {
+		jobId,
+		kind: 'agent_decision',
+		fromState: null,
+		toState: null,
+		actor: 'agent',
+		evidence: recorded,
+	} as const;
+	await appendEvent(transaction, event, clock);
+	return true;
+}
+
+async function repeatsLatestDecision(
+	transaction: TransactionSql,
+	jobId: number,
+	evidence: Evidence,
+): Promise<boolean> {
+	const [latest] = await transaction<{ same: boolean }[]>`
+		select evidence = ${transaction.json(evidence)} as same
+		from job_events
+		where job_id = ${jobId} and kind = 'agent_decision'
+		order by id desc
+		limit 1
+	`;
+	return latest?.same ?? false;
 }
 
 async function proposeQuote(transaction: TransactionSql, jobId: number, quoteId: number) {
