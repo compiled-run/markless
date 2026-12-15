@@ -12,6 +12,8 @@ export default async function create({ params, request }: EndpointHttpContext<{ 
 	if (!input.success) return badRequest(input.issues);
 	const entry = await recordRefund(systemClock, jobId.output, input.output);
 	if (entry === 'no such job') return notFound('No such job');
-	if (entry === 'refund exceeds payments') return conflict('The refund is larger than what has been paid');
+	if (entry === 'refund exceeds payments') {
+		return conflict('The refund is larger than what has been paid');
+	}
 	return reply(LedgerEntry, entry, 201);
 }

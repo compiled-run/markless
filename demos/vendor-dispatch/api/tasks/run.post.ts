@@ -5,5 +5,6 @@ import { handlers } from '../../server/queue-handlers.ts';
 import { runNext } from '../../server/queue.ts';
 
 export default async function run() {
-	return reply(TaskRun, { ran: (await runNext(systemClock, handlers)) ?? null });
+	const ran = await runNext(systemClock, handlers);
+	return reply(TaskRun, { ran: ran ?? null });
 }

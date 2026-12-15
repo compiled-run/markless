@@ -5,7 +5,10 @@ export const followUpUnpaidInvoice = 'follow-up-unpaid-invoice';
 
 export const TaskType = v.picklist([followUpUnpaidInvoice], 'Choose a known task type');
 
-export const TaskStatus = v.picklist(['pending', 'done', 'failed'], 'Choose pending, done or failed');
+export const TaskStatus = v.picklist(
+	['pending', 'done', 'failed'],
+	'Choose pending, done or failed',
+);
 
 export const FollowUpPayload = v.object({
 	jobId: v.number(),
@@ -35,6 +38,5 @@ export const TaskList = v.array(Task);
 
 export const TaskRun = v.object({ ran: v.nullable(Task) });
 
-export type NewTask = v.InferOutput<typeof CreateTaskRequest>;
 export type TaskStatus = v.InferOutput<typeof TaskStatus>;
 export type Task = v.InferOutput<typeof Task>;

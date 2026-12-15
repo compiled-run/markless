@@ -3,11 +3,9 @@ import type { Task, TaskStatus } from '../lib/tasks.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 
-export type { Task };
-
 export type TaskHandler = (transaction: TransactionSql, task: Task, clock: Clock) => Promise<void>;
 
-export type TaskHandlers = Record<string, TaskHandler>;
+export type TaskHandlers = Partial<Record<string, TaskHandler>>;
 
 export const maxAttempts = 3;
 
@@ -20,19 +18,8 @@ export async function enqueue(
 ): Promise<Task> {
 	const [task] = await database<Task[]>`
 		insert into tasks (type, run_at, payload, created_at)
-		values (${type}, ${runAt}, ${database.json(payload)},${clock.now()})
+		values (${type}, ${runAt}, ${database.json(payload)}, ${clock.now()})
 		returning *
-	`;
-	return task;
-}
-
-export async function claimNext(transaction: TransactionSql, clock: Clock): Promise<Task | undefined> {
-	const [task] = await transaction<Task[]>`
-		select * from tasks
-		where status = 'pending' and run_at <= ${clock.now()}
-		order by run_at, id
-		limit 1
-		for update skip locked
 	`;
 	return task;
 }
@@ -43,15 +30,12 @@ export async function runNext(clock: Clock, handlers: TaskHandlers): Promise<Tas
 		return await sql.begin(async (transaction) => {
 			claimed = await claimNext(transaction, clock);
 			if (!claimed) return undefined;
+
 			const handler = handlers[claimed.type];
 			if (!handler) throw new Error(`No handler for task type ${claimed.type}`);
 			await handler(transaction, claimed, clock);
-			const [done] = await transaction<Task[]>`
-				update tasks set status = 'done', attempts = attempts + 1
-				where id = ${claimed.id}
-				returning *
-			`;
-			return done;
+
+			return await markDone(transaction, claimed);
 		});
 	} catch (error) {
 		if (!claimed) throw error;
@@ -59,21 +43,57 @@ export async function runNext(clock: Clock, handlers: TaskHandlers): Promise<Tas
 	}
 }
 
-async function recordFailure(task: Task, error: unknown): Promise<Task> {
-	const message = error instanceof Error ? error.message : String(error);
-	const [failed] = await sql<Task[]>`
-		update tasks
-		set attempts = attempts + 1,
-		    last_error = ${message},
-		    status = case when attempts + 1 >= ${maxAttempts} then 'failed' else 'pending' end
-		where id = ${task.id} and status = 'pending'
-		returning *
+export async function claimNext(
+	transaction: TransactionSql,
+	clock: Clock,
+): Promise<Task | undefined> {
+	const due = await transaction<Task[]>`
+		select *
+		from tasks
+		where status = 'pending' and run_at <= ${clock.now()}
+		order by run_at, id
+		limit 1
+		for update skip locked
 	`;
-	if (failed) return failed;
-	const [finishedElsewhere] = await sql<Task[]>`select * from tasks where id = ${task.id}`;
-	return finishedElsewhere;
+	return due.at(0);
 }
 
 export async function listTasks(status: TaskStatus): Promise<Task[]> {
-	return await sql<Task[]>`select * from tasks where status = ${status} order by run_at, id`;
+	return await sql<Task[]>`
+		select *
+		from tasks
+		where status = ${status}
+		order by run_at, id
+	`;
+}
+
+async function markDone(transaction: TransactionSql, task: Task): Promise<Task> {
+	const [done] = await transaction<Task[]>`
+		update tasks
+		set status = 'done', attempts = attempts + 1
+		where id = ${task.id}
+		returning *
+	`;
+	return done;
+}
+
+async function recordFailure(task: Task, error: unknown): Promise<Task> {
+	const message = error instanceof Error ? error.message : String(error);
+	const failed = await sql<Task[]>`
+		update tasks
+		set
+			attempts = attempts + 1,
+			last_error = ${message},
+			status = case when attempts + 1 >= ${maxAttempts} then 'failed' else 'pending' end
+		where id = ${task.id} and status = 'pending'
+		returning *
+	`;
+	if (failed.length > 0) return failed[0];
+
+	const [finishedElsewhere] = await sql<Task[]>`
+		select *
+		from tasks
+		where id = ${task.id}
+	`;
+	return finishedElsewhere;
 }
