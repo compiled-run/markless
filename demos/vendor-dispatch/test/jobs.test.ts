@@ -67,7 +67,7 @@ test('moveJob refuses a move the transitions table does not list', async () => {
 	const clock = testClock();
 	const job = await newJob(clock);
 	await expect(moveJob(job.id, 'completed', 'user:ada', clock)).rejects.toThrow(
-		'A new job cannot move to completed',
+		`Job ${job.id} is new and cannot become completed`,
 	);
 	expect((await getJob(job.id)).state).toBe('new');
 });

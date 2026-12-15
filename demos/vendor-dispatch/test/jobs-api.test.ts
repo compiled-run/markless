@@ -203,7 +203,7 @@ test('POST /api/jobs/:id/transition answers 400, 404 and 409', async () => {
 	expect((await move({ to: 'quoting', actor: 'user:ada' }, { id: '999999' })).status).toBe(404);
 	expect(await move({ to: 'completed', actor: 'user:ada' })).toEqual({
 		status: 409,
-		body: { message: 'A new job cannot move to completed' },
+		body: { message: `Job ${jobId} is new and cannot become completed` },
 	});
 	expect((await move({ to: 'quoting', actor: 'user:ada' })).body.state).toBe('quoting');
 });
