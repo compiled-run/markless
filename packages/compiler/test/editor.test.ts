@@ -258,6 +258,38 @@ test('a member dot with nothing after it keeps the file compiling and stays type
 	).toBe('.');
 });
 
+test.fails.each([
+	['a markup expression', '<p>{job.§}</p>'],
+	['an attribute value', '<input value={job.§} />'],
+	['a call argument', '<p>{String(job.§)}</p>'],
+	['an @if condition', '@if (job.§) {\n\t\t<b>set</b>\n\t}'],
+	['an @for source', '@for (const tag of job.§) {\n\t\t<i>{tag}</i>\n\t}'],
+	['an optional chain', '<p>{job?.§}</p>'],
+])('a member dot typed at the end of %s keeps the file compiling and maps the typed token', (_, markup) => {
+	const marked = `export default function Row({ job }: { job?: { title: string; tags: string[] } }) @{
+	<section>
+		${markup}
+		<style>p { color: red; }</style>
+	</section>
+}`;
+	const typedEnd = marked.indexOf('§');
+	const source = marked.replace('§', '');
+	const token = source.slice(0, typedEnd).endsWith('?.') ? '?.' : '.';
+	const result = compileToVolarMappings(source, 'Row.tsrx', { loose: true });
+
+	expect(result.errors).toEqual([]);
+	expect(exactMappingAt(result, source, typedEnd - token.length, token.length)?.data).toMatchObject({
+		completion: true,
+	});
+	const styleText = source.indexOf('color');
+	const styleMapping = result.cssMappings.find(
+		(mapping) =>
+			mapping.sourceOffsets[0] <= styleText &&
+			styleText < mapping.sourceOffsets[0] + mapping.lengths[0],
+	);
+	expect(styleMapping).toBeDefined();
+});
+
 test('a bare @ construct keeps the rest of the file compiled and mapped', () => {
 	const source = `export default function Draft({ label }: { label: string }) @{
 	const heading = label.toUpperCase();
