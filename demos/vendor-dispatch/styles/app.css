@@ -5,6 +5,13 @@ body {
 	line-height: 1.5;
 }
 
+.page {
+	max-width: 60rem;
+	margin: 0 auto;
+	padding: 24px;
+	overflow-wrap: anywhere;
+}
+
 [aria-busy='true'] {
 	opacity: 0.6;
 	transition: opacity 0.2s 0.3s;

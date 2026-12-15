@@ -1,4 +1,4 @@
-import { testClock } from '../../../server/clock.ts';
+import { type Clock, systemClock, testClock } from '../../../server/clock.ts';
 import { sql } from '../../../server/db.ts';
 import { seed } from '../../../server/seed.ts';
 
@@ -6,7 +6,11 @@ export const awaitingApproval = 'Loading bay lights flicker';
 export const quoting = 'Dripping tap in the kitchen';
 
 export async function seedJobs() {
-	await seed(testClock());
+	await seedWith(testClock());
+}
+
+export async function seedAtTheRealTime() {
+	await seedWith(systemClock);
 }
 
 export async function jobId(title: string): Promise<number> {
@@ -17,4 +21,9 @@ export async function jobId(title: string): Promise<number> {
 
 export async function jobPath(title: string): Promise<string> {
 	return `/jobs/${await jobId(title)}`;
+}
+
+async function seedWith(clock: Clock) {
+	await sql`insert into trade_codes (code, trade) values ('PLMB', 'plumbing')`;
+	await seed(clock);
 }

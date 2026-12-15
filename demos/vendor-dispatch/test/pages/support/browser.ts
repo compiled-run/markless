@@ -7,6 +7,7 @@ export type PageSession = {
 	readonly app: AppServer;
 	readonly page: Page;
 	open(path: string): Promise<void>;
+	openWithoutScripts(path: string): Promise<Page>;
 	apiRequests(path: string): string[];
 };
 
@@ -41,6 +42,12 @@ export function usePageSession(): PageSession {
 		},
 		async open(path) {
 			await required(page).goto(`${required(app).url}${path}`);
+		},
+		async openWithoutScripts(path) {
+			const context = await required(browser).newContext({ javaScriptEnabled: false });
+			const scriptless = await context.newPage();
+			await scriptless.goto(`${required(app).url}${path}`);
+			return scriptless;
 		},
 		apiRequests(path) {
 			return requested.filter((pathname) => pathname === path);
