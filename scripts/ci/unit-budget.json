@@ -2522,6 +2522,7 @@
 			"packages/bundler/test/vite.test.ts": 1448,
 			"packages/cli/test/agents.test.ts": 123,
 			"packages/cli/test/create.test.ts": 1828,
+			"packages/cli/test/doctor.test.ts": 347,
 			"packages/cli/test/script-binaries.test.ts": 123,
 			"packages/cli/test/starter-build.test.ts": 142076,
 			"packages/compiler/test/action-scoped-scalar-plans.test.ts": 282,
