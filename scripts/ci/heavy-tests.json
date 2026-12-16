@@ -185,6 +185,7 @@
 		"packages/router/test/vite/navigation-release.test.ts",
 		"packages/router/test/vite/navigation-restyle.test.ts",
 		"packages/router/test/vite/navigation-stream.test.ts",
+		"packages/router/test/vite/nested-rows-refresh.test.ts",
 		"packages/router/test/vite/one-server-module.test.ts",
 		"packages/router/test/vite/overlay-dismiss.test.ts",
 		"packages/router/test/vite/page-http.test.ts",
