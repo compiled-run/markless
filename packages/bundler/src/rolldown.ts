@@ -16,6 +16,7 @@ import { clearStrippedCode } from './transform.ts';
 import {
 	moveBuildMetadataOutOfClientOutput,
 	moveImportMapOutOfClientOutput,
+	removeLegacyBuildManifestDir,
 } from './build/build-manifests.ts';
 import { executionLogActivationInjection } from './execution-log.ts';
 import { outputDefaults } from './build/chunking.ts';
@@ -464,6 +465,7 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
+				await removeLegacyBuildManifestDir(output.dir);
 				await moveImportMapOutOfClientOutput(
 					output.dir,
 					MARKLESS_IMPORT_MAP_ASSET in bundle,

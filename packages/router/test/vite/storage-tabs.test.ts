@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { STORAGE_SLOT_SYMBOL_KEY, storageCookieName } from '../../../serializer/src/storage-slot.ts';
+import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
+import { MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -392,7 +394,10 @@ for (const [name, type] of [
 
 test('a page without storage() fetches no storage code and keeps no saved-value slot', async () => {
 	const attribution = JSON.parse(
-		await readFile(join(root, '.output/.markless/public/byte-attribution.json'), 'utf8'),
+		await readFile(
+			marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
+			'utf8',
+		),
 	) as { readonly chunks: Record<string, { readonly modules: ReadonlyArray<readonly [string, string, number]> }> };
 	const browser = await launchBrowser(chromium, { args: ['--mute-audio'] });
 	try {
