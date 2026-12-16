@@ -3,12 +3,7 @@ import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
-import {
-	CHANGES_HANDOFF_PROPERTY,
-	CHANGES_META_NAME,
-	CHANGES_VIEWER_HEADER,
-	type ChangesHandoff,
-} from './fns/changes-protocol.ts';
+import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_VIEWER_HEADER } from './fns/changes-protocol.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -30,7 +25,7 @@ type Reask = () => void;
 type Release = (graphNodeId: string) => void;
 type Host = { [CONTAINER_REASK_PROPERTY]?: true | Reask };
 
-export function shownIds(boundaries: Boundaries): Set<string> {
+function shownIds(boundaries: Boundaries): Set<string> {
 	const ids = new Set<string>();
 	for (const boundary of boundaries.values()) for (const read of boundary.asyncReads) ids.add(read.graphNodeId);
 	return ids;
@@ -562,26 +557,18 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 	}
 }
 
-/** On a page the server marked as showing loaded values, opens its changes connection once the page is idle; the call it returns closes it. */
+/** On a page the server marked as showing loaded values, follows its changes connection; the call it returns stops. */
 export function followChangesWhenIdle(root: object, graph: Container[0], boundaries: Container[1]): () => void {
-	// The page's inline opener may already hold the connection, with what arrived before the runtime woke.
-	const handoff = (root as { [CHANGES_HANDOFF_PROPERTY]?: ChangesHandoff })[CHANGES_HANDOFF_PROPERTY];
-	const at =
-		handoff?.at ??
-		(typeof document === 'undefined' ? null : document.querySelector(`meta[name="${CHANGES_META_NAME}"]`)?.getAttribute('content'));
-	if (!at || typeof EventSource !== 'function') return () => {};
+	if (
+		typeof document === 'undefined' ||
+		(!(root as Record<string, unknown>)[CHANGES_HANDOFF_PROPERTY] && !document.querySelector(`meta[name="${CHANGES_META_NAME}"]`))
+	)
+		return () => {};
 	let stop: (() => void) | undefined;
 	let stopped = false;
-	// The opener keeps queueing what arrives until the connection is taken over here, so nothing is dropped in between.
-	const start = () =>
-		void import('./fns/changes-connection.ts').then(({ followChanges }) => {
-			if (stopped) return;
-			if (handoff) handoff.taken = true;
-			stop = followChanges(graph, () => shownIds(boundaries), handoff ?? { viewer: undefined, at, queue: [] });
-		});
-	// At idle, so answers that arrived before the runtime woke land after its blocks are wired to show them.
-	if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
-	else setTimeout(start, 1);
+	void import('./fns/changes-connection.ts').then(({ followWhenIdle }) => {
+		if (!stopped) stop = followWhenIdle(root, graph, () => shownIds(boundaries));
+	});
 	return () => {
 		stopped = true;
 		stop?.();

@@ -212,12 +212,15 @@ test('a page opens its EventSource in attach, follows events without showing @pe
 test('an event written straight into state that @try shows updates the page with no busy mark and no announcement', async () => {
 	const origin = built!.origin;
 	const page = await watchedPage();
+	const asked: string[] = [];
+	page.on('request', (sent) => new URL(sent.url()).pathname === '/api/job/pushed' && asked.push(sent.url()));
 	await page.goto(`${origin}/pushed`);
 	await statsUntil(origin, 'pushed', (now) => now.listening === 1);
 	await bumpAndSee(page, origin, 'pushed');
 	await bumpAndSee(page, origin, 'pushed');
 	expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
-	expect((await stats(origin, 'pushed')).reads).toBe(1);
+	// The server reads the value again after each bump to check what the page shows; the page itself asks nothing.
+	expect(asked).toEqual([]);
 	await page.close();
 });
 

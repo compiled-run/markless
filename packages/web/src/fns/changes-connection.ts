@@ -1,13 +1,35 @@
 import type { AsyncComputedPlane, RuntimeGraphRead } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { nameSavesFor } from '../resume-return-reask.ts';
-import { CHANGES_PATH } from './changes-protocol.ts';
+import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_PATH, type ChangesHandoff } from './changes-protocol.ts';
 
 type Graph = { readonly asyncPlane?: () => AsyncComputedPlane | undefined; readonly read?: RuntimeGraphRead };
 type Answer = { readonly graphNodeId: string; readonly value: unknown };
 type Message = { readonly at: string; readonly values?: readonly Answer[]; readonly load?: readonly string[] | 'all' };
 
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+
+/** Takes over the page's inline connection, or opens one, once the page is idle; the call it returns closes it. */
+export function followWhenIdle(root: object, graph: Graph, shown: () => Iterable<string>): () => void {
+	const handoff = (root as { [CHANGES_HANDOFF_PROPERTY]?: ChangesHandoff })[CHANGES_HANDOFF_PROPERTY];
+	const at = handoff?.at ?? document.querySelector(`meta[name="${CHANGES_META_NAME}"]`)?.getAttribute('content');
+	if (!at || typeof EventSource !== 'function') return () => {};
+	let stop: (() => void) | undefined;
+	let stopped = false;
+	// At idle, so answers that arrived before the runtime woke land after its blocks are wired to show them; the opener
+	// keeps queueing until the connection is taken over here, so nothing is dropped in between.
+	const start = () => {
+		if (stopped) return;
+		if (handoff) handoff.taken = true;
+		stop = followChanges(graph, shown, handoff ?? { viewer: undefined, at, queue: [] });
+	};
+	if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
+	else setTimeout(start, 1);
+	return () => {
+		stopped = true;
+		stop?.();
+	};
+}
 
 /** Holds one connection while the page is shown and settles each value it is sent a new answer for; the call it returns closes it. */
 export function followChanges(
