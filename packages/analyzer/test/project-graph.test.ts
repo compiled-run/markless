@@ -458,7 +458,6 @@ describe('path rules', () => {
 			'.githooks/pre-commit',
 			'scripts/ci/local.mjs',
 			'scripts/test-utils/browser.ts',
-			'packages/typescript-plugin/src/index.ts',
 		]) {
 			const selection = await select({ files }, [path]);
 			expect(selection.runAll, path).toContain(path);

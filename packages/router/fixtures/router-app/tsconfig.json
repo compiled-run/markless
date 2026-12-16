@@ -7,9 +7,6 @@
 		"types": ["vite/client"],
 		"plugins": [
 			{
-				"name": "@markless/typescript-plugin"
-			},
-			{
 				"name": "@markless/router/typescript-plugin"
 			}
 		]

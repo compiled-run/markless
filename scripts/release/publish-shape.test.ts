@@ -14,7 +14,7 @@ const repoRoot = resolve(import.meta.dirname, '../..');
 // Derived, never restated. This file used to carry an eight-name literal — the
 // third copy of the release set — and a copy like it is exactly how
 // `verify-publish-ready.mjs --all` silently stopped covering
-// @markless/analyzer and @markless/typescript-plugin.
+// @markless/analyzer.
 const releasePackageEntries = releasePackages();
 const releasePackagesByName = new Map(releasePackageEntries.map((entry) => [entry.name, entry]));
 

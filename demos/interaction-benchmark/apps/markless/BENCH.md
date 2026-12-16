@@ -10,7 +10,7 @@ packages, not a published release.
 
 | Package | Version | Source |
 | --- | --- | --- |
-| `@markless/core`, `@markless/router`, `@markless/typescript-plugin` (and transitively bundler, compiler, runtime, serializer, web) | `workspace:*`, package.json version 0.4.0 | Working tree of this repository. Record `git rev-parse HEAD` plus `git status` at measurement time. The numbers below were taken on snapshot `6c6dfabe` with uncommitted framework changes (T078 and T071b) in `packages/bundler`, `packages/compiler`, `packages/serializer` and `packages/web`. |
+| `@markless/core`, `@markless/router` (and transitively bundler, compiler, runtime, serializer, web) | `workspace:*`, package.json version 0.4.0 | Working tree of this repository. Record `git rev-parse HEAD` plus `git status` at measurement time. The numbers below were taken on snapshot `6c6dfabe` with uncommitted framework changes (T078 and T071b) in `packages/bundler`, `packages/compiler`, `packages/serializer` and `packages/web`. |
 | `nitro` | `3.0.260429-beta` (prerelease) | Root `catalog:` entry, same as `website/`. |
 | `vite-plus` | `0.3.1` | Same as `website/`. |
 | `vite` | `npm:@voidzero-dev/vite-plus-core@0.3.1` | Root override, same as `website/`. |
@@ -49,7 +49,7 @@ Run from `demos/interaction-benchmark/apps/markless` after `pnpm install` at the
 | Build (Node server) | `BENCHMARK_BUILD_ID=<id> pnpm run build` (runs `sync:check`, then `vp build`) writes `.output/` |
 | Serve | `pnpm run start` serves `node .output/server/index.mjs` on port 4410 |
 | Contract smoke | `pnpm run smoke` builds nothing. It starts `.output/server/index.mjs` on `PORT` (default 4410), checks raw SSR HTML and the endpoint, then runs every CONTRACT.md case with trusted Playwright input |
-| App typecheck | `pnpm run typecheck`, the Markless-aware checker (`packages/typescript-plugin/src/tsc.ts`) |
+| App typecheck | `pnpm run typecheck`, TypeScript 7.1 with `@tsrx/content-mapper` |
 | Vercel build | `pnpm run build:vercel` writes `.vercel/output` |
 | Vercel deploy | `vercel deploy --prebuilt --prod` after the Vercel build (see "Vercel production deployment") |
 

@@ -397,6 +397,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	const viteConfig = await readFile(join(appRoot, 'vite.config.ts'), 'utf-8');
 	const gitignore = await readFile(join(appRoot, '.gitignore'), 'utf-8');
 	const tsconfig = JSON.parse(await readFile(join(appRoot, 'tsconfig.json'), 'utf-8')) as {
+		contentMappers?: Array<{ package: string; extensions: string[] }>;
 		tsrx?: { compiler?: string };
 		compilerOptions: { jsx?: string; plugins: Array<{ name: string }> };
 	};
@@ -409,7 +410,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 
 	expect(packageJson.scripts).toMatchObject({
 		build: 'vp build',
-		check: 'vp check && markless-tsc',
+		check: 'vp check && tsc --runExternalCode',
 		dev: 'vp dev',
 		doctor: 'node scripts/markless-doctor.mjs',
 		preview: 'vp preview',
@@ -424,8 +425,8 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(packageJson.devDependencies).toMatchObject({
 		'@markless/analyzer': expect.any(String),
 		'@markless/compiler': expect.any(String),
-		'@markless/typescript-plugin': expect.any(String),
-		typescript: expect.any(String),
+		'@tsrx/content-mapper': expect.any(String),
+		typescript: expect.stringMatching(/^7\./),
 		vite: expect.any(String),
 	});
 	// The upstream TSRX extension already claims `.tsrx` through its own language contribution,
@@ -435,11 +436,12 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		'emmet.includeLanguages': {
 			tsrx: 'html',
 		},
+		'tsrx.autoClosingTags.enabled': true,
+		'js/ts.experimental.useTsgo': true,
+		'js/ts.tsdk.path': 'node_modules/typescript',
 	});
-	// Editor support comes from the upstream extension plus @markless/typescript-plugin.
-	// Recommending it (and never marking it unwanted) is the whole editor setup story.
 	expect(vscodeExtensions).toEqual({
-		recommendations: ['TSRX.tsrx-vscode-plugin'],
+		recommendations: ['TSRX.tsrx-vscode-plugin', 'TypeScriptTeam.native-preview'],
 	});
 	await expect(exists(join(appRoot, '.zed'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'AGENTS.md'))).resolves.toBe(false);
@@ -471,14 +473,16 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, 'gitignore'))).resolves.toBe(false);
 	await expect(readFile(join(appRoot, 'tsconfig.json'), 'utf-8')).resolves.not.toContain('tsx');
 	await expect(exists(join(appRoot, 'pages/index.tsx'))).resolves.toBe(false);
-	// The nested upstream TypeScript plugin reaches the Markless compiler only through this
-	// top-level declaration. Drop it and the scaffolded app opens with a silently dead editor.
+	// TypeScript 7 reads no .tsrx without the mapper entry, and the mapper reaches the Markless
+	// compiler only through `tsrx.compiler`. Drop either and the editor is silently dead.
+	expect(tsconfig.contentMappers).toEqual([
+		{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+	]);
 	expect(tsconfig.tsrx?.compiler).toBe('@markless/compiler/editor');
 	// Importing a component with its .tsrx extension resolves to a TSX service script;
 	// without a jsx setting TypeScript reports TS6142 on that import.
 	expect(tsconfig.compilerOptions.jsx).toBe('preserve');
 	expect(tsconfig.compilerOptions.plugins.map((plugin) => plugin.name)).toEqual([
-		'@markless/typescript-plugin',
 		'@markless/router/typescript-plugin',
 	]);
 });
@@ -596,7 +600,7 @@ test('scaffolded manifests pin @markless deps to the publishing cli version, nev
 			expect(appManifest.dependencies['@markless/router']).toBe(expectedRange);
 			expect(appManifest.devDependencies['@markless/analyzer']).toBe(expectedRange);
 			expect(appManifest.devDependencies['@markless/compiler']).toBe(expectedRange);
-			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBe(expectedRange);
+			expect(appManifest.devDependencies['@markless/compiler']).toBe(expectedRange);
 			for (const [name, range] of [
 				...Object.entries(appManifest.dependencies),
 				...Object.entries(appManifest.devDependencies),

@@ -250,14 +250,14 @@ describe('the create figure plays the real CLI', () => {
 			'"doctor": "node scripts/markless-doctor.mjs"',
 		);
 		expect(template('common/vite.config.ts')).toContain('plugins: [markless(), router()]');
-		expect(template('common/tsconfig.json')).toContain('@markless/typescript-plugin');
+		expect(template('common/tsconfig.json')).toContain('@tsrx/content-mapper');
 		expect(template('common/gitignore')).toContain('node_modules/');
 		expect(template('common/scripts/markless-doctor.mjs')).toContain('hint:');
 		expect(template('common/.vscode/extensions.json')).toContain(
 			'TSRX.tsrx-vscode-plugin',
 		);
 		expect(template('common/.vscode/settings.json')).toContain('emmet.includeLanguages');
-		expect(template('common/.zed/settings.json')).toContain('@markless/typescript-plugin');
+		expect(template('common/.zed/settings.json')).toContain('auto_install_extensions');
 	});
 
 	it('takes Ctrl+C like a terminal: a fresh prompt at the shell, Create cancelled at a question', () => {

@@ -1,4 +1,5 @@
 {
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
@@ -13,9 +14,6 @@
 		"skipLibCheck": true,
 		"types": ["vite/client"],
 		"plugins": [
-			{
-				"name": "@markless/typescript-plugin"
-			},
 			{
 				"name": "@markless/router/typescript-plugin"
 			}

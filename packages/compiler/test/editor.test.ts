@@ -570,7 +570,7 @@ function typeCheckGeneratedSources(
 	);
 	const virtualSources = new Map(
 		Object.entries(sources).map(([fileName, source]) => [
-			join(process.cwd(), 'packages/typescript-plugin/test', fileName),
+			join(process.cwd(), 'packages/compiler/test', fileName),
 			source,
 		]),
 	);

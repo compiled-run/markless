@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
-const volarRequire = createRequire(require.resolve('@markless/typescript-plugin/language'));
+const volarRequire = require;
 
 type VolarLanguage = {
 	readonly scripts: {
@@ -136,7 +136,7 @@ function flatten(text: string): string {
 }
 
 function marklessLanguagePlugin(): unknown {
-	const language = require('@markless/typescript-plugin/language') as MarklessLanguage;
+	const language = require('./tsrx-language.ts') as MarklessLanguage;
 	return {
 		getLanguageId(scriptId: string): string | undefined {
 			return language.isMarklessTsrxFile(scriptId)

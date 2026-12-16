@@ -267,10 +267,6 @@
 			"why": "runs `pnpm exec vp pack` on @markless/router through execFile"
 		},
 		{
-			"test": "packages/typescript-plugin/test/language.test.ts",
-			"why": "runs `vp pack` through spawnSync"
-		},
-		{
 			"test": "scripts/benchmarks/perf-guards/first-use.test.ts",
 			"why": "launches Chromium from `require('playwright')` through createRequire, which is not an import"
 		}
