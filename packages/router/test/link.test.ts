@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { PROTOCOL_EVENT_ACTION_KIND } from '@markless/web/fns/external-delegate';
 import { createInlineResumerSource } from '../../web/src/inline/resumer.ts';
-import { Link } from '../src/index.ts';
+import { linkRender } from '../src/component-renders.ts';
 import { LINK_ATTRIBUTE } from '../src/link-attributes.ts';
 
 const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -41,7 +41,7 @@ test('Link renders router anchors while preserving user attributes', () => {
 		replace: true,
 		scroll: false,
 	};
-	const output = Link.renderCsr(props);
+	const output = linkRender.renderCsr(props);
 	const root = output.root as unknown as FakeElement;
 
 	expect(root.tagName).toBe('a');
@@ -76,7 +76,7 @@ test('Link renders router anchors while preserving user attributes', () => {
 		],
 	});
 
-	const ssrOutput = Link.renderSsr(props);
+	const ssrOutput = linkRender.renderSsr(props);
 	const ssr = ssrOutput.html;
 
 	expect(ssr).toContain('href="/docs/getting-started"');
@@ -99,7 +99,7 @@ test('Link renders router anchors while preserving user attributes', () => {
 });
 
 test('Link prefixes its SSR structure token for parent composition', () => {
-	const output = Link.renderSsr({ href: '/docs', children: 'Docs' }, { idPrefix: 'c0:' });
+	const output = linkRender.renderSsr({ href: '/docs', children: 'Docs' }, { idPrefix: 'c0:' });
 
 	expect(output.structureTokens).toEqual([
 		{ kind: 'element', hostNodeId: 'c0:router:link', tagName: 'a' },

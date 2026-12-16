@@ -47,10 +47,10 @@ export const «sharedDefinition»player = shared(() => {
 });
 `,
 	'document.tsrx': `import type { Children } from '@markless/core';
-import { Html } from '@markless/router';
+import { «htmlImport»Html } from '@markless/router';
 
 export default function Document({ «documentChildren»children }: { readonly children?: Children }) @{
-	<Html lang="en">
+	<«htmlElement»Html lang="en">
 		<head>
 			<title>{'Probe'}</title>
 		</head>
@@ -236,6 +236,8 @@ const expected: Record<string, string> = {
 	documentChildren: '(parameter) children: Markless.Child',
 	propsOfChildren: '(parameter) children: Markless.Child',
 	inferredProp: '(parameter) tone: string',
+	htmlImport: '(alias) const Html: (props: HtmlProps) => unknown',
+	htmlElement: '(alias) const Html: (props: HtmlProps) => unknown',
 	linkImport: '(alias) const Link: LinkComponent',
 	linkElement: '(alias) const Link: LinkComponent',
 	cardImport: '(alias) function Card(props: CardProps): Markless.Element',
@@ -257,15 +259,12 @@ const expected: Record<string, string> = {
 	sharedRead: 'const track: string',
 	pageComponent: 'function Job({ params }: PageProps<{\n    id: string;\n}>): Markless.Element',
 	domElementVar: 'let node: Element | undefined',
-	ulTag: '(property) ul: Markless.GlobalAttributes & Markless.Attributes<HTMLUListElement> & {',
-	inputTag:
-		'(property) input: Markless.GlobalAttributes & Markless.Attributes<HTMLInputElement> & {',
-	brTag: '(property) br: Markless.GlobalAttributes & Markless.Attributes<HTMLBRElement> & {',
-	buttonTag:
-		'(property) button: Markless.GlobalAttributes & Markless.Attributes<HTMLButtonElement> & {',
-	aTag: '(property) a: Markless.GlobalAttributes & Markless.Attributes<HTMLAnchorElement> & {',
-	formTag:
-		'(property) form: Markless.GlobalAttributes & Markless.Attributes<HTMLFormElement> & {',
+	ulTag: '(property) ul: Markless.PropsOf<"ul">',
+	inputTag: '(property) input: Markless.PropsOf<"input">',
+	brTag: '(property) br: Markless.PropsOf<"br">',
+	buttonTag: '(property) button: Markless.PropsOf<"button">',
+	aTag: '(property) a: Markless.PropsOf<"a">',
+	formTag: '(property) form: Markless.PropsOf<"form">',
 	ulClass: '(property) class?: string | undefined',
 	inputAriaLabel: '(property) aria-label: string',
 	buttonOnClick:
@@ -286,12 +285,14 @@ const expected: Record<string, string> = {
 	documentKey:
 		'(property) onDocumentKeyDown?: Markless.GlobalEventHandler<KeyboardEvent, Document> | undefined',
 	documentKeyEvent: '(parameter) event: KeyboardEvent & {',
-	visibleProp: '(property) onVisible?: Markless.EventHandler<{',
-	visibleEvent: '(parameter) event: Markless.EventWithCurrentTarget<{',
+	visibleProp:
+		'(property) onVisible?: Markless.EventHandler<Markless.VisibleEvent, HTMLDivElement> | undefined',
+	visibleEvent:
+		'(parameter) event: Markless.EventWithCurrentTarget<Markless.VisibleEvent, HTMLDivElement>',
 	attachProp:
 		'(property) attach?: Markless.OneOrMany<Markless.NativeElementBehavior<HTMLCanvasElement>> | undefined',
 	attachElement: '(parameter) canvas: HTMLCanvasElement',
-	divTag: '(property) div: Markless.GlobalAttributes & Markless.Attributes<HTMLDivElement> & {',
+	divTag: '(property) div: Markless.PropsOf<"div">',
 	classAttr: '(property) class?: string | undefined',
 	tabindexAttr: '(property) tabindex?: Markless.NumericAttributeValue | undefined',
 	styleAttr: '(property) style?: string | Markless.StyleObject | undefined',
@@ -317,6 +318,18 @@ test.each(Object.entries(expected))(
 		expect(hovers.get(name)).toContain(text);
 	},
 );
+
+test('a framework component hover shows its call, not how it renders itself', () => {
+	for (const name of ['htmlImport', 'linkImport']) {
+		expect(hovers.get(name)).not.toMatch(/renderSsr|renderCsr|renderContext/);
+	}
+});
+
+test('an element tag hovers as one short named type', () => {
+	for (const name of ['ulTag', 'inputTag', 'brTag', 'buttonTag', 'aTag', 'formTag', 'divTag']) {
+		expect(hovers.get(name)!.length, name).toBeLessThan(48);
+	}
+});
 
 test('no TypeScript 7.1 hover in the fixture names the internal type namespace', () => {
 	for (const probe of probes) {
@@ -347,7 +360,7 @@ test('attribute completions resolve to the same public names as their hovers', a
 		expect(detail).not.toMatch(/__|TypeService|Markless\.Markless/);
 });
 
-test('inlay hints over the fixture name no internal type', async () => {
+test('inlay hints over the fixture name no internal type and print nothing long', async () => {
 	const labels: string[] = [];
 	for (const [file, text] of Object.entries(texts)) {
 		labels.push(...(await server.inlayHintLabels(join(project, file), text)));
@@ -360,5 +373,6 @@ test('inlay hints over the fixture name no internal type', async () => {
 	);
 	for (const label of labels) {
 		expect(label).not.toMatch(/__|TypeService|Markless\.Markless/);
+		expect(label.length, label).toBeLessThan(80);
 	}
 });
