@@ -21,7 +21,6 @@ import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import type { MarklessEnvironment } from '../types.ts';
 import {
 	TSRX_SOURCE_FILE,
-	isRelativeImport,
 	normalizeVirtualId,
 	resolveVirtualId,
 	resolverVirtualModuleSourceFile,
@@ -73,18 +72,14 @@ export async function resolveIdHook(
 	const sharedReach = sharedReachedRenderDataRequest(source);
 	if (sharedReach) return await pluginContext.resolve(sharedReach, importer, { skipSelf: true });
 
-	const symbolSource = sourceForSymbolVirtualImporter(importer);
-	if (symbolSource && isRelativeImport(source)) {
-		return await pluginContext.resolve(source, symbolSource, { skipSelf: true });
-	}
-	const triggerGroupSource = sourceForTriggerGroupVirtualImporter(importer);
-	if (triggerGroupSource && isRelativeImport(source)) {
-		return await pluginContext.resolve(source, triggerGroupSource, { skipSelf: true });
-	}
-	const resumeSource =
-		sourceForResumeVirtualImporter(importer) ?? sourceForPrerenderWakeVirtualImporter(importer);
-	if (resumeSource && isRelativeImport(source)) {
-		return await pluginContext.resolve(source, resumeSource, { skipSelf: true });
+	// Aliases such as tsconfig paths resolve by the importer's own path, so every import resolves from the file that wrote it.
+	const authoredSource =
+		sourceForSymbolVirtualImporter(importer) ??
+		sourceForTriggerGroupVirtualImporter(importer) ??
+		sourceForResumeVirtualImporter(importer) ??
+		sourceForPrerenderWakeVirtualImporter(importer);
+	if (authoredSource && !source.startsWith('\0')) {
+		return await pluginContext.resolve(source, authoredSource, { skipSelf: true });
 	}
 
 	return null;
