@@ -197,16 +197,55 @@ async function expectClickingTheChosenOptionUnchoosesAndStaysOpen() {
 	expect(el<HTMLElement>(Content).hidden).toBe(false);
 }
 
-// A list that opens under a resting mouse must not steal the keyboard's highlight.
-async function expectPointerHighlightsOnlyFromInsideTheList() {
+let pointerSteps = 0;
+
+/** A mouse moving over `target`, each call to a new place unless `init` names one. */
+function pointerMove(target: Element, init: PointerEventInit = {}) {
+	pointerSteps += 1;
+	target.dispatchEvent(
+		new PointerEvent('pointermove', {
+			bubbles: true,
+			pointerType: 'mouse',
+			clientX: pointerSteps,
+			clientY: pointerSteps,
+			...init,
+		}),
+	);
+}
+
+// A list that opens or scrolls under a resting mouse must not steal the keyboard's highlight:
+// Chromium sends `pointerover` then, and WebKit a `pointermove` to the same place.
+async function expectPointerHighlightsOnlyWhenItMoves() {
 	el(Apple).dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+	pointerMove(el(Apple), { pointerType: 'touch' });
 	await settle();
 	expect(el(Apple).hasAttribute('ui-highlighted')).toBe(false);
 
-	el(Content).dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
-	await settle();
-	el(Apple).dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+	pointerMove(el(Apple), { clientX: 40, clientY: 40 });
 	await expect.poll(() => el(Apple).getAttribute('ui-highlighted')).toBe('');
+	pointerMove(el(Banana), { clientX: 40, clientY: 40 });
+	await settle();
+	expect(el(Apple).getAttribute('ui-highlighted')).toBe('');
+	expect(el(Banana).hasAttribute('ui-highlighted')).toBe(false);
+}
+
+// Leaving for another option hands the highlight over; leaving the options clears it.
+async function expectPointerLeavingTheOptionsClearsTheHighlight() {
+	pointerMove(el(Apple));
+	await expect.poll(() => el(Apple).getAttribute('ui-highlighted')).toBe('');
+
+	el(Apple).dispatchEvent(
+		new PointerEvent('pointerleave', { pointerType: 'mouse', relatedTarget: el(Banana) }),
+	);
+	pointerMove(el(Banana));
+	await expect.poll(() => el(Banana).getAttribute('ui-highlighted')).toBe('');
+	expect(el(Apple).hasAttribute('ui-highlighted')).toBe(false);
+
+	el(Banana).dispatchEvent(
+		new PointerEvent('pointerleave', { pointerType: 'mouse', relatedTarget: document.body }),
+	);
+	await expect.poll(() => el(Banana).hasAttribute('ui-highlighted')).toBe(false);
+	expect(el(Content).querySelector('[ui-highlighted]')).toBe(null);
 }
 
 // Whatever focuses an option, the caret goes back to the field.
@@ -518,10 +557,30 @@ for (const mode of MODES) {
 		await expectClickingTheChosenOptionUnchoosesAndStaysOpen();
 	});
 
-	test(`${mode}: a pointer highlights only once it is inside the list`, async () => {
+	test(`${mode}: a pointer highlights only when it moves somewhere new, and never by touch`, async () => {
 		if (mode === 'CSR') await render(OpenList);
 		else await renderSSR(OpenList);
-		await expectPointerHighlightsOnlyFromInsideTheList();
+		await expectPointerHighlightsOnlyWhenItMoves();
+	});
+
+	test(`${mode}: the keyboard scrolling the list under a resting pointer keeps the keyboard's highlight`, async () => {
+		if (mode === 'CSR') await render(OpenList);
+		else await renderSSR(OpenList);
+
+		await userEvent.hover(Apple);
+		await expect.poll(() => el(Apple).getAttribute('ui-highlighted')).toBe('');
+		el<HTMLElement>(Input).focus();
+		await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+		await expect.poll(() => el(Cherry).getAttribute('ui-highlighted')).toBe('');
+		expect(el(Content).scrollTop).toBeGreaterThan(0);
+		await settle();
+		expect(el(Cherry).getAttribute('ui-highlighted')).toBe('');
+	});
+
+	test(`${mode}: the pointer leaving the options clears the highlight`, async () => {
+		if (mode === 'CSR') await render(OpenList);
+		else await renderSSR(OpenList);
+		await expectPointerLeavingTheOptionsClearsTheHighlight();
 	});
 
 	test(`${mode}: focusing an option puts the caret back in the field`, async () => {
