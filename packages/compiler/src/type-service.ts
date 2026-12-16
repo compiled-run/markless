@@ -522,7 +522,10 @@ function emitFragment(node: TsrxAstNode, source: string): string {
 	const last = children.at(-1);
 	const openingEnd = first?.start ?? source.indexOf('>', span.start) + 1;
 	const closingStart = last?.end ?? source.lastIndexOf('</', span.end);
-	return `${markSourceText(span.start, source.slice(span.start, openingEnd), 'gap')}${emitTemplateChildren(children, source)}${markSourceText(closingStart, source.slice(closingStart, span.end), 'gap')}`;
+	const opening = tagBracketSpans({ sourceOffset: span.start, text: source.slice(span.start, openingEnd) })
+		.map((part) => markSourceText(part.sourceOffset, part.text, 'gap'))
+		.join('');
+	return `${opening}${emitTemplateChildren(children, source)}${markSourceText(closingStart, source.slice(closingStart, span.end), 'gap')}`;
 }
 
 function emitText(node: TsrxAstNode, source: string): string {
@@ -1245,7 +1248,16 @@ function tagPunctuationSpans(
 		cursor = Math.max(cursor, span.sourceOffset + span.text.length);
 	}
 	if (tagEnd > cursor) gaps.push({ sourceOffset: cursor, text: source.slice(cursor, tagEnd) });
-	return gaps.filter((gap) => gap.text.length > 0);
+	return gaps.filter((gap) => gap.text.length > 0).flatMap(tagBracketSpans);
+}
+
+// The editor looks a typed tag's `<` and `>` up as mappings of their own, so a `<>` maps as two.
+function tagBracketSpans(gap: SourceTextSpan): SourceTextSpan[] {
+	if (gap.text !== '<>') return [gap];
+	return [
+		{ sourceOffset: gap.sourceOffset, text: '<' },
+		{ sourceOffset: gap.sourceOffset + 1, text: '>' },
+	];
 }
 
 function shouldMapWholeSourceNode(node: TsrxAstNode): boolean {

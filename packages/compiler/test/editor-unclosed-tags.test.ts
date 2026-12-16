@@ -86,11 +86,12 @@ function openingEndingAt(node: unknown, end: number): TreeNode | undefined {
 
 function typedTagFacts(text: string, cursor: number) {
 	const result = compileToVolarMappings(text, 'Board.tsrx', { loose: true });
+	// The TSRX language server looks the typed `>` up as a mapping of its own.
 	const typedClose = result.mappings.find(
 		(mapping) =>
 			mapping.data.completion &&
-			mapping.sourceOffsets[0] <= cursor - 1 &&
-			cursor <= mapping.sourceOffsets[0] + mapping.lengths[0],
+			mapping.sourceOffsets[0] === cursor - 1 &&
+			mapping.lengths[0] === 1,
 	);
 	return {
 		result,
