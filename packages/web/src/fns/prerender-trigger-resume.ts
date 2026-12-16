@@ -287,6 +287,7 @@ async function startTriggerGroup(
 				renderBranchHtml: adopted.renderBranchHtml,
 				renderAsyncBoundary,
 				renderData: adopted.renderData,
+				rowParts: adopted.rowParts,
 			},
 			(register) => {
 				registerComputedRefreshes = register;

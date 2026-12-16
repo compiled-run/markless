@@ -50,6 +50,7 @@ import {
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
+	rowPartsList,
 	behaviorsLoader,
 	emitResumeModule,
 	emitSettleModule,
@@ -1012,6 +1013,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		manifest,
 		compilerWarnings,
 		moduleGraphInterface: compiled.moduleGraphInterface,
+		...rowPartsResult(
+			rowPartsList(
+				compiled.runtimeDemandMap,
+				importedRowBranchMints(input.importedModuleInterfaces),
+				importedEmptyArmSlots(input.importedModuleInterfaces),
+			),
+		),
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
 		stylesheetImports,
@@ -1855,3 +1863,6 @@ async function resolvedStylesheetImports(
 		),
 	);
 }
+
+const rowPartsResult = (rowParts: string | null): { readonly rowParts?: string } =>
+	rowParts ? { rowParts } : {};

@@ -5,12 +5,12 @@ import { EXIT_EVENT_NAME } from '../src/fns/update-moment-names.ts';
 import { wireKeyedRepeats } from '../src/resume-keyed-repeats.ts';
 import type { ResumeDomElement, ResumeViewRecord } from '../src/resume-types.ts';
 
-// The page's resume module writes these two loaders; a page with onBeforeRemove adds its leaving part.
-const host = globalThis as { __marklessRowMint?: unknown; __marklessRowParts?: unknown };
-host.__marklessRowMint = () => import('../src/fns/row-mint.ts');
-host.__marklessRowParts = {
-	exits: () => import('../src/fns/update-moments-exit.ts').then((exits) => exits.marklessExitPart()),
-};
+// The page's resume module writes the mint loader and hands the runtime its leaving part, as a page with onBeforeRemove does.
+(globalThis as { __marklessRowMint?: unknown }).__marklessRowMint = () =>
+	import('../src/fns/row-mint.ts');
+const rowParts = [
+	() => import('../src/fns/update-moments-exit.ts').then((exits) => exits.marklessExitPart()),
+];
 afterEach(() => vi.unstubAllGlobals());
 
 type Node = {
@@ -109,6 +109,7 @@ function listPage(beforeRemove: (row: Node) => unknown, after?: () => void, befo
 	} as unknown as ResumeViewRecord;
 	const graph = createRuntimeGraph({ cells: [{ graphNodeId: 'state:rows', value: served }] });
 	wireKeyedRepeats({
+		rowParts,
 		graph,
 		view,
 		elementsByHostId: new Map([['h0', list as unknown as ResumeDomElement]]),

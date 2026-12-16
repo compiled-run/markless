@@ -23,9 +23,9 @@ import type {
 (globalThis as { __marklessRowMint?: () => Promise<unknown> }).__marklessRowMint = () =>
 	import('../src/fns/row-mint.ts');
 // The live-value half a page with a live @empty arm loads beside the mint.
-(globalThis as { __marklessRowParts?: Record<string, () => Promise<unknown>> }).__marklessRowParts = {
-	emptyArms: () => import('../src/fns/empty-arm-slots.ts').then((arms) => arms.marklessEmptyArmSlots()),
-};
+const rowParts = [
+	() => import('../src/fns/empty-arm-slots.ts').then((arms) => arms.marklessEmptyArmSlots()),
+];
 
 type Node = {
 	nodeType: number;
@@ -122,6 +122,7 @@ function fixture(options: { readonly emptyArm?: boolean } = {}) {
 		cells: [{ graphNodeId: 'state:rows', value: [{ id: 'a' }, { id: 'b' }] }],
 	});
 	wireKeyedRepeats({
+		rowParts,
 		graph,
 		view,
 		elementsByHostId: new Map<string, ResumeDomElement>([
@@ -225,6 +226,7 @@ test('a page served empty is left exactly as the server painted it', async () =>
 	} as unknown as ResumeViewRecord;
 	const graph = createRuntimeGraph({ cells: [{ graphNodeId: 'state:rows', value: [] }] });
 	wireKeyedRepeats({
+		rowParts,
 		graph,
 		view,
 		elementsByHostId: new Map<string, ResumeDomElement>([
@@ -307,6 +309,7 @@ test('an @empty arm with live text and an attribute is raised current and follow
 		],
 	});
 	wireKeyedRepeats({
+		rowParts,
 		graph,
 		view,
 		elementsByHostId: new Map<string, ResumeDomElement>([

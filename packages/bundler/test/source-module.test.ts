@@ -1156,23 +1156,23 @@ test('only a repeat whose @empty arm shows a live value installs the empty-arm l
 		...baseInput,
 		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/empty-arm-slots', 'web/fns/row-branch-mint']),
 	});
-	expect(rowPartNames(both)).toEqual(['branches', 'emptyArms']);
+	expect(rowPartNames(both)).toEqual(['empty-arm-slots', 'row-branch-mint']);
 });
 
-// Run in one document, each page's install adds its row parts to those an earlier page registered.
-function rowPartNames(...modules: string[]): string[] {
-	const host: { __marklessRowParts?: Record<string, unknown> } = {};
-	for (const module of modules) {
-		const lines = module.split('\n').filter((text) => text.startsWith('(globalThis.__marklessRowParts'));
-		new Function('globalThis', lines.join('\n'))(host);
-	}
-	return Object.keys(host.__marklessRowParts ?? {}).sort();
+// The row-part modules a page names in the list it hands to the runtime it starts.
+function rowPartNames(module: string): string[] {
+	const list =
+		module.split('\n').find((line) => /^(export )?const marklessRowParts = /.test(line)) ?? '';
+	return [...list.matchAll(/import\('@markless\/web\/fns\/([^']+)'\)/g)]
+		.map((match) => match[1]!)
+		.sort();
 }
 
-test('a page swapped in after another keeps the row parts it needs beside the earlier page\'s', () => {
+test('each page hands the runtime its own row parts, and no page writes a slot a later page would read', () => {
 	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];
 	const liveEmpty = emitResumeModule({
 		...baseInput,
+		needsFullResume: true,
 		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/empty-arm-slots']),
 	});
 	const rowIf = emitSourceModule({
@@ -1180,9 +1180,18 @@ test('a page swapped in after another keeps the row parts it needs beside the ea
 		environment: 'client',
 		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/row-branch-mint']),
 	});
-	expect(rowPartNames(liveEmpty)).toEqual(['emptyArms']);
-	expect(rowPartNames(liveEmpty, rowIf)).toEqual(['branches', 'emptyArms']);
-	expect(rowPartNames(rowIf, liveEmpty)).toEqual(['branches', 'emptyArms']);
+	const plain = emitResumeModule({
+		...baseInput,
+		needsFullResume: true,
+		runtimeDemandMap: repeatDemandMap(building),
+	});
+	expect(rowPartNames(liveEmpty)).toEqual(['empty-arm-slots']);
+	expect(liveEmpty).toContain('rowParts: marklessRowParts,');
+	expect(rowPartNames(rowIf)).toEqual(['row-branch-mint']);
+	expect(rowIf).toContain('export const marklessRowParts = ');
+	expect(plain).not.toContain('marklessRowParts');
+	for (const module of [liveEmpty, rowIf, plain])
+		expect(module).not.toContain('__marklessRowParts');
 });
 
 test('only a repeat nested in another repeat\'s rows installs the nested-repeat loader', () => {

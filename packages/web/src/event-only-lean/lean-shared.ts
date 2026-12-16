@@ -232,6 +232,7 @@ export async function resumeFullEventOnly(
 		document: input.document,
 		root: input.root,
 		loadSymbol: input.loadSymbol,
+		rowParts: input.rowParts,
 		handoffDispatchOptions: (handoff) => ({
 			syncPolicyAlreadyApplied: handoff.syncPolicyAlreadyApplied === true,
 			propagationStopped: handoff.propagationStopped === true,

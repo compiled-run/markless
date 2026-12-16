@@ -20,6 +20,7 @@ const MARKLESS_SYMBOL_SOURCE_QUERY_RE = /[?&]markless-symbols(?:[&#]|$)/;
 const MARKLESS_RESUME_SOURCE_QUERY_RE = /[?&]markless-resume(?:[&#]|$)/;
 const MARKLESS_RENDER_DATA_SOURCE_QUERY_RE = /[?&]markless-render-data(?:[&#]|$)/;
 const MARKLESS_BEHAVIORS_SOURCE_QUERY_RE = /[?&]markless-behaviors(?:[&#]|$)/;
+const MARKLESS_ROW_PARTS_SOURCE_QUERY_RE = /[?&]markless-row-parts(?:[&#]|$)/;
 const MARKLESS_REACHED_FROM_SOURCE_QUERY = 'markless-reached-from';
 // Reached render data does not depend on which route reached it, so every route shares one id.
 const MARKLESS_REACHED_FROM_ROUTE = 'route';
@@ -124,6 +125,10 @@ export function isBehaviorsSourceRequest(id: string): boolean {
 	return MARKLESS_BEHAVIORS_SOURCE_QUERY_RE.test(id);
 }
 
+export function isRowPartsSourceRequest(id: string): boolean {
+	return MARKLESS_ROW_PARTS_SOURCE_QUERY_RE.test(id);
+}
+
 export function isResumeSourceRequest(id: string): boolean {
 	return MARKLESS_RESUME_SOURCE_QUERY_RE.test(id);
 }
@@ -185,6 +190,7 @@ export function isClientPrimarySourceRequest(id: string): boolean {
 		MARKLESS_SYMBOL_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_RESUME_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_BEHAVIORS_SOURCE_QUERY_RE.test(id) ||
+		MARKLESS_ROW_PARTS_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_RENDER_DATA_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_PRERENDER_WAKE_SOURCE_QUERY_RE.test(id) ||
 		MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)

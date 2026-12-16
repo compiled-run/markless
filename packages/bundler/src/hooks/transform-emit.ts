@@ -26,6 +26,7 @@ import {
 	clientRouteArtifactReference,
 	isClientPrimarySourceRequest,
 	isBehaviorsSourceRequest,
+	isRowPartsSourceRequest,
 	isResumeSourceRequest,
 	renderDataReachedFromQuery,
 } from '../virtual-ids.ts';
@@ -287,6 +288,10 @@ export async function emitTransformResult(
 	);
 	if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))
 		return { code: behaviorsLoaderModule(transformed), map: null };
+	if (isRowPartsSourceRequest(id)) {
+		const rowParts = currentEnvironment === 'client' ? transformed.rowParts : undefined;
+		return { code: `export const marklessRowParts = ${rowParts ?? '[]'};`, map: null };
+	}
 	if (currentEnvironment === 'client' && isResumeSourceRequest(id)) {
 		const resumeModule = transformed.virtualModules.find((module) => module.type === 'resume');
 		if (resumeModule) return { code: resumeModule.source, map: null };

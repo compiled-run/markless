@@ -57,6 +57,7 @@ export async function wireArmKeyedRepeats(
 				storeContainerSubscription: (release) =>
 					host.storeHostSubscription(record.parentHostNodeId, release),
 				renderData: runtime.renderData,
+				rowParts: runtime.rowParts,
 				pageRepeats: runtime.view.keyedRepeats,
 				painted,
 			},

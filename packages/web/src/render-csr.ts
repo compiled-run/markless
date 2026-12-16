@@ -26,6 +26,7 @@ import type {
 	ResumeAsyncBoundaryPayload,
 	ResumeDispatchOptions,
 	ResumeDomElement,
+	ResumeRowParts,
 } from './resume-types.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
@@ -57,6 +58,7 @@ type SharedInstancesHost = {
 export async function renderCsrRuntime(input: {
 	readonly output: CsrRenderOutput;
 	readonly options: CsrRenderOptions;
+	readonly rowParts?: ResumeRowParts;
 }): Promise<CsrRenderContainer> {
 	const { output, options } = input;
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
@@ -150,6 +152,7 @@ export async function renderCsrRuntime(input: {
 					demandAsyncBoundaries: true,
 					delegatedTriggers,
 					renderData: output.renderData,
+					rowParts: input.rowParts,
 				});
 				await runtime.start();
 				dispatchHandler = (event, dispatchOptions) =>

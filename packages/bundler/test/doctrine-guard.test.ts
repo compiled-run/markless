@@ -33,6 +33,10 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Client render-data installs the behavior runtime loader for a module whose analysis found attach or onVisible; server output never starts behaviors.',
 	"packages/bundler/src/hooks/transform-emit.ts :: if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))":
 		'The behavior loader module is answered only to the resolved client request; the server compiles the query to the plain source module.',
+	"packages/bundler/src/hooks/transform-emit.ts :: const rowParts = currentEnvironment === 'client' ? transformed.rowParts : undefined;":
+		'An MDX route imports its islands\' row parts in both builds; the server never builds a row, so its answer names no row code.',
+	"packages/bundler/src/source-module.ts :: const clientRowParts = input.environment === 'client' ? rowPartsList(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots) : null;":
+		'Only client output starts a runtime that builds rows: a CSR mount hands the app object\'s row parts to it, and an MDX island exports them.',
 	"packages/bundler/src/build/chunking.ts :: if (environment === 'server') {":
 		'Build output naming is selected once from the resolved bundler environment.',
 	"packages/bundler/src/dev-invalidation.ts :: currentEnvironment === 'client' ||":
