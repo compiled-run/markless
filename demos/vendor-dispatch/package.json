@@ -8,8 +8,7 @@
 		"build": "vp build",
 		"postinstall": "node scripts/write-route-types.ts",
 		"route-types": "node scripts/write-route-types.ts",
-		"typecheck": "pnpm run route-types && node ../../packages/typescript-plugin/src/tsc.ts -p tsconfig.json && pnpm run typecheck:ts7",
-		"typecheck:ts7": "node ../../scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.json --runExternalCode",
+		"typecheck": "pnpm run route-types && node ../../scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.json --runExternalCode",
 		"test": "vitest run --config vitest.config.ts",
 		"migrate": "node scripts/migrate.ts",
 		"seed": "node scripts/seed.ts"
