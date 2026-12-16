@@ -20,7 +20,7 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-// Stands in for the install step: the scaffold's dependencies resolve to this checkout.
+// Stands in for the install step: the scaffold's dependencies resolve to this checkout. The scaffold lists no nitro; the router brings it.
 const linkedDependencies = [
 	['@markless/compiler', join(repoRoot, 'packages/compiler')],
 	['@markless/core', join(repoRoot, 'packages/core')],
@@ -30,7 +30,6 @@ const linkedDependencies = [
 	['typescript', join(repoRoot, 'scripts/typescript-7/node_modules/typescript')],
 	['vite-plus', join(repoRoot, 'node_modules/vite-plus')],
 	['vite', join(repoRoot, 'node_modules/vite')],
-	['nitro', join(repoRoot, 'packages/router/node_modules/nitro')],
 ] as const;
 
 const servedPages: Record<Starter, ReadonlyArray<readonly [path: string, text: string]>> = {

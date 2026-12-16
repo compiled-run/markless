@@ -82,6 +82,8 @@ export default definePlugin((nitroApp) => {
 });
 ```
 
+`definePlugin` comes from Nitro, so an app that imports it lists `nitro` in its own `package.json`. The router brings Nitro either way, and the built server holds one copy of it: the one the router runs.
+
 The built server finishes requests already in flight, runs the hook, and exits once nothing holds it open. A Cloudflare Worker has no stop, so its `close` hook never runs. If `CI` or `TEST` is set where the built server runs, it stops at once without running the hook.
 
 <Collapsible summary="Nitro settings in vite.config.ts">
