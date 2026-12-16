@@ -839,6 +839,12 @@ function configureRouteInputs(name: string, config: EnvironmentOptions): void {
 			configRoot(config),
 		);
 		config.build.rolldownOptions.preserveEntrySignatures ??= 'exports-only';
+		const output = config.build.rolldownOptions.output;
+		if (!Array.isArray(output))
+			config.build.rolldownOptions.output = {
+				sourcemapPathTransform: withoutRootScope,
+				...output,
+			};
 	} else if (name === 'ssr') {
 		config.build ??= {};
 		config.build.rolldownOptions ??= {};
@@ -1567,11 +1573,19 @@ function minifiedFragmentNavigationSource(
 	return code.slice(prefix.length).replace(/;$/, '').trim();
 }
 
+const ROOT_SCOPE_PARAM = 'markless-router-root';
+
+// A source map names a router entry by its file; the root-scope query spells this machine's checkout path.
+function withoutRootScope(source: string): string {
+	const { pathname, search } = parsePath(source);
+	return ROOT_SCOPE_PARAM in parseQuery(search) ? pathname : source;
+}
+
 function rootScopeQuery(root: string, id = ''): string {
 	const parsed = parsePath(id);
 	const query = stringifyQuery({
 		...parseQuery(parsed.search),
-		'markless-router-root': root || '.',
+		[ROOT_SCOPE_PARAM]: root || '.',
 	});
 	// `lang.ts` last: Rolldown's module-type detection reads the query tail,
 	// and a bare `.ts?<query>` from a linked package otherwise fails with

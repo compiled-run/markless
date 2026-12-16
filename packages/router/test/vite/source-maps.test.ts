@@ -55,7 +55,7 @@ function sourceText(pathEnd: string): string[] {
 	return texts;
 }
 
-test.fails('a public source map carries the browser half of a shared loader but not its server half', () => {
+test('a public source map carries the browser half of a shared loader but not its server half', () => {
 	const quotes = sourceText('lib/quotes.ts');
 	expect(quotes.length).toBeGreaterThan(0);
 	for (const text of quotes) {
@@ -65,14 +65,14 @@ test.fails('a public source map carries the browser half of a shared loader but 
 	}
 });
 
-test.fails("a page's import.meta.env.SSR half is not in any public source map", () => {
+test("a page's import.meta.env.SSR half is not in any public source map", () => {
 	const page = sourceText('pages/inline-server-half.tsrx');
 	expect(page.length).toBeGreaterThan(0);
 	for (const text of page) expect(text).toContain('browser:${jobs}');
 	for (const text of mapText.values()) expect(text).not.toContain('inline-server-half-8d21');
 });
 
-test.fails('no public source map names the checkout path, raw or encoded', () => {
+test('no public source map names the checkout path, raw or encoded', () => {
 	expect(maps.size).toBeGreaterThan(0);
 	for (const [file, text] of mapText) {
 		expect(text.includes(root), file).toBe(false);

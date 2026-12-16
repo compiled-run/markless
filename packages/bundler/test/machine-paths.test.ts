@@ -84,7 +84,7 @@ test('machinePathLeaks catches a checkout path minted into an identifier', () =>
 	expect(leaks).toEqual(['build/minted.js', 'build/raw-minted.js']);
 });
 
-test.fails('machinePathLeaks catches a bare root spelled as a query value, as a source map names it', () => {
+test('machinePathLeaks catches a bare root spelled as a query value, as a source map names it', () => {
 	const source = `../entries/client-entry.ts?markless-router-root=${encodeURIComponent(root)}&lang.ts`;
 	const leaks = machinePathLeaks(
 		{

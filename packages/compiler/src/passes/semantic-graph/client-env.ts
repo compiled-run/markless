@@ -1,4 +1,4 @@
-import type { AnyNode } from '../../ast/nodes.ts';
+import { walkNode, type AnyNode } from '../../ast/nodes.ts';
 
 /** `import.meta.env` as the web's production client build (Vite) defines it. */
 const CLIENT_ENV: Readonly<Record<string, boolean | string>> = {
@@ -28,6 +28,16 @@ export function clientEnvValue(node: AnyNode): boolean | string | undefined {
 		return undefined;
 	const name = propertyName(read);
 	return name !== undefined && Object.hasOwn(CLIENT_ENV, name) ? CLIENT_ENV[name] : undefined;
+}
+
+/** The dead side of every `if` and `?:` on an `import.meta.env` value: code a client build drops, such as a server half. */
+export function clientDeadBranches(program: AnyNode): AnyNode[] {
+	const dead: AnyNode[] = [];
+	walkNode(program, (node) => {
+		const branch = takenBranch(node);
+		if (branch?.dead) dead.push(branch.dead);
+	});
+	return dead;
 }
 
 /** The branch an `if` or `?:` on an `import.meta.env` value takes in a client build; the other is dead code there. */

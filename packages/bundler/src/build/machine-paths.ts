@@ -59,11 +59,20 @@ export function machinePathLeaks(
 	const asIdentifier = (value: string) => value.replace(/[^\w$]/g, '_');
 	const needles = roots.flatMap((path) => {
 		const encoded = encodeURIComponent(`${path}/`);
-		return [`${path}/`, encoded, asIdentifier(encoded), asIdentifier(`${path}/`)];
+		// A bare root ends a query value, as `?markless-router-root=<root>&` does in a source map's sources.
+		const bareQueryValue = `${encodeURIComponent(path)}&`;
+		return [`${path}/`, encoded, bareQueryValue, asIdentifier(encoded), asIdentifier(`${path}/`)];
 	});
 	const leaks: string[] = [];
 	for (const [fileName, output] of Object.entries(bundle)) {
-		const item = output as { type?: string; code?: string; source?: string | Uint8Array };
+		const item = output as {
+			type?: string;
+			code?: string;
+			source?: string | Uint8Array;
+			map?: { toString(): string } | null;
+		};
+		const map = item.type === 'chunk' ? item.map?.toString() : undefined;
+		if (map && needles.some((needle) => map.includes(needle))) leaks.push(`${fileName}.map`);
 		const contents =
 			item.type === 'chunk'
 				? item.code
