@@ -5,11 +5,11 @@ import {
 	CreateLedgerEntryForm,
 	CreateLedgerEntryRequest,
 	LedgerEntry,
-} from '../../../lib/ledger.ts';
+} from '../../../lib/ledger/ledger.ts';
 import { badRequest, readBody, replyOrGoBack } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
 import { respond } from '../../../server/errors.ts';
-import { recordPayment } from '../../../server/ledger.ts';
+import { recordPayment } from '../../../server/ledger/ledger.ts';
 
 export default async function create({ params, request }: EndpointHttpContext<{ id: string }>) {
 	return await respond(async () => {

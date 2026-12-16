@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from 'vitest';
 import { testClock } from '../../server/clock.ts';
-import { createJob } from '../../server/jobs.ts';
+import { createJob } from '../../server/jobs/jobs.ts';
 import { createSite } from '../../server/sites.ts';
 import { usePageSession } from './support/browser.ts';
 import { awaitingApproval, jobPath, seedJobs } from './support/seeded-jobs.ts';

@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { runAgent } from '../server/agent.ts';
-import { approveQuote } from '../server/approvals.ts';
-import { getAssignment } from '../server/assignments.ts';
+import { approveQuote } from '../server/quotes/approvals.ts';
+import { getAssignment } from '../server/quotes/assignments.ts';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
-import { getJob } from '../server/jobs.ts';
-import { addQuote } from '../server/quotes.ts';
-import { receiveSmsReply } from '../server/sms-replies.ts';
+import { getJob } from '../server/jobs/jobs.ts';
+import { addQuote } from '../server/quotes/quotes.ts';
+import { receiveSmsReply } from '../server/sms/replies.ts';
 import { createVendor } from '../server/vendors.ts';
 import { assignedJob } from './fixtures/assigned-job.ts';
 

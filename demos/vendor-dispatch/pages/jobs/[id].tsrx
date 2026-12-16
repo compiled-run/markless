@@ -1,16 +1,16 @@
 import { computed, state } from '@markless/core';
 import { Link, type PageProps } from '@markless/router';
-import JobHeading from '../../components/job-heading.tsrx';
-import JobLedger from '../../components/job-ledger.tsrx';
-import JobTimeline from '../../components/job-timeline.tsrx';
+import JobHeading from '../../components/jobs/heading.tsrx';
+import JobLedger from '../../components/jobs/ledger.tsrx';
+import JobTimeline from '../../components/jobs/timeline.tsrx';
 import LoadProblem from '../../components/load-problem.tsrx';
-import QuoteList from '../../components/quote-list.tsrx';
-import RunAgent from '../../components/run-agent.tsrx';
+import QuoteList from '../../components/quotes/list.tsrx';
+import RunAgent from '../../components/agent/job-agent.tsrx';
 import StaleNotice from '../../components/stale-notice.tsrx';
 import { isCheckOut } from '../../lib/checks-out.ts';
-import type { JobDetail } from '../../lib/jobs.ts';
-import { loadJobDetail } from '../../lib/load-job-detail.ts';
-import { loadLedger } from '../../lib/load-ledger.ts';
+import type { JobDetail } from '../../lib/jobs/jobs.ts';
+import { loadJobDetail } from '../../lib/jobs/load-detail.ts';
+import { loadLedger } from '../../lib/ledger/load.ts';
 
 export default function JobPage({ params }: PageProps<{ id: string }>) @{
 	let polls = state(0);

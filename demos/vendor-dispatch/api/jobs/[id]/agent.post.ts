@@ -1,7 +1,7 @@
 import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
-import { AgentRun } from '../../../lib/quotes.ts';
+import { AgentRun } from '../../../lib/quotes/quotes.ts';
 import { badRequest, replyOrGoBack } from '../../../lib/validate.ts';
 import { runAgent } from '../../../server/agent.ts';
 import { systemClock } from '../../../server/clock.ts';

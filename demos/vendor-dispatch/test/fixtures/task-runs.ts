@@ -1,5 +1,5 @@
 import { sql } from '../../server/db.ts';
-import type { TaskHandlers } from '../../server/queue.ts';
+import type { TaskHandlers } from '../../server/tasks/queue.ts';
 
 export const recordRun: TaskHandlers = {
 	note: async (transaction, task) => {

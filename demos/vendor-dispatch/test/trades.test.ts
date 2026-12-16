@@ -1,7 +1,7 @@
 import postgres from 'postgres';
 import * as v from 'valibot';
 import { expect, test } from 'vitest';
-import { CreateJobRequest } from '../lib/jobs.ts';
+import { CreateJobRequest } from '../lib/jobs/jobs.ts';
 import { trades } from '../lib/trades.ts';
 import { testClock } from '../server/clock.ts';
 import { migrate } from '../server/migrate.ts';

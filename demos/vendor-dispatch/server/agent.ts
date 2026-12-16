@@ -1,12 +1,12 @@
 import type { TransactionSql } from 'postgres';
-import { stateInWords } from '../lib/job-states.ts';
-import type { Job } from '../lib/jobs.ts';
-import type { AgentRun, Decision } from '../lib/quotes.ts';
+import { stateInWords } from '../lib/jobs/states.ts';
+import type { Job } from '../lib/jobs/jobs.ts';
+import type { AgentRun, Decision } from '../lib/quotes/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError } from './errors.ts';
-import { appendEvent, type Evidence } from './events.ts';
-import { hasState, lockJob, transition } from './jobs.ts';
+import { appendEvent, type Evidence } from './jobs/events.ts';
+import { hasState, lockJob, transition } from './jobs/jobs.ts';
 import { type QuoteCandidate, quoteCandidates } from './vendors.ts';
 
 export function decide(job: Pick<Job, 'trade'>, rankedCandidates: QuoteCandidate[]): Decision {

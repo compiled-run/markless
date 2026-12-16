@@ -1,0 +1,42 @@
+import * as v from 'valibot';
+import { JsonPayload, Query, Timestamp } from '../fields.ts';
+
+export const followUpUnpaidInvoice = 'follow-up-unpaid-invoice';
+
+export const TaskType = v.picklist([followUpUnpaidInvoice], 'Choose a known task type');
+
+export const TaskStatus = v.picklist(
+	['pending', 'done', 'failed'],
+	'Choose pending, done or failed',
+);
+
+export const FollowUpPayload = v.object({
+	jobId: v.number(),
+	invoiceId: v.number(),
+});
+
+export const CreateTaskRequest = v.object({
+	type: TaskType,
+	runAt: Timestamp,
+	payload: JsonPayload,
+});
+
+export const ListTasksQuery = Query({ status: TaskStatus });
+
+export const Task = v.object({
+	id: v.number(),
+	type: v.string(),
+	runAt: Timestamp,
+	payload: v.record(v.string(), v.unknown()),
+	status: TaskStatus,
+	attempts: v.number(),
+	lastError: v.nullable(v.string()),
+	createdAt: Timestamp,
+});
+
+export const TaskList = v.array(Task);
+
+export const TaskRun = v.object({ ran: v.nullable(Task) });
+
+export type TaskStatus = v.InferOutput<typeof TaskStatus>;
+export type Task = v.InferOutput<typeof Task>;

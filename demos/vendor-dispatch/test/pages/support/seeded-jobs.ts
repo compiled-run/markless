@@ -1,6 +1,6 @@
 import { type Clock, systemClock, testClock } from '../../../server/clock.ts';
 import { sql } from '../../../server/db.ts';
-import { seed } from '../../../server/seed.ts';
+import { seed } from '../../../server/seed/seed.ts';
 
 export const awaitingApproval = 'Loading bay lights flicker';
 export const quoting = 'Dripping tap in the kitchen';

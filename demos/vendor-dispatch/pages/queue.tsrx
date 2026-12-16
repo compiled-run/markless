@@ -1,9 +1,9 @@
 import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import LoadProblem from '../components/load-problem.tsrx';
-import TaskSection from '../components/task-section.tsrx';
-import { loadQueue } from '../lib/load-tasks.ts';
-import { runOutcome } from '../lib/run-outcome.ts';
+import TaskSection from '../components/tasks/list.tsrx';
+import { loadQueue } from '../lib/tasks/load.ts';
+import { runOutcome } from '../lib/tasks/outcome.ts';
 
 export default function QueuePage({ url }: PageProps) @{
 	const queue = computed(async ({ signal }) => await loadQueue(signal));

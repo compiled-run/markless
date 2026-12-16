@@ -1,8 +1,8 @@
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import JobFilters from '../components/job-filters.tsrx';
-import JobListItem from '../components/job-list-item.tsrx';
-import JobPager from '../components/job-pager.tsrx';
+import JobFilters from '../components/jobs/filters.tsrx';
+import JobListItem from '../components/jobs/job.tsrx';
+import JobPager from '../components/jobs/pager.tsrx';
 import LoadProblem from '../components/load-problem.tsrx';
 import StaleNotice from '../components/stale-notice.tsrx';
 import { isCheckOut } from '../lib/checks-out.ts';
@@ -12,9 +12,9 @@ import {
 	listQuery,
 	newestAddress,
 	olderAddress,
-} from '../lib/job-filters.ts';
-import { loadFilterOptions } from '../lib/load-filter-options.ts';
-import { loadJobs } from '../lib/load-jobs.ts';
+} from '../lib/jobs/filters.ts';
+import { loadFilterOptions } from '../lib/jobs/load-filter-options.ts';
+import { loadJobs } from '../lib/jobs/load.ts';
 
 export default function Jobs({ url }: PageProps) @{
 	let polls = state(0);

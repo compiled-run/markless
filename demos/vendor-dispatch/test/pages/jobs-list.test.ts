@@ -2,8 +2,8 @@ import { expect } from '@playwright/test';
 import { test } from 'vitest';
 import { testClock } from '../../server/clock.ts';
 import { sql } from '../../server/db.ts';
-import { createJob } from '../../server/jobs.ts';
-import { seed } from '../../server/seed.ts';
+import { createJob } from '../../server/jobs/jobs.ts';
+import { seed } from '../../server/seed/seed.ts';
 import { createSite } from '../../server/sites.ts';
 import { usePageSession } from './support/browser.ts';
 

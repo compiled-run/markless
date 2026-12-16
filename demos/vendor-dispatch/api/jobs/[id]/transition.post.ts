@@ -1,11 +1,11 @@
 import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
-import { Job, TransitionRequest } from '../../../lib/jobs.ts';
+import { Job, TransitionRequest } from '../../../lib/jobs/jobs.ts';
 import { badRequest, readBody, reply } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
 import { respond } from '../../../server/errors.ts';
-import { moveJob } from '../../../server/jobs.ts';
+import { moveJob } from '../../../server/jobs/jobs.ts';
 
 export default async function move({ params, request }: EndpointHttpContext<{ id: string }>) {
 	return await respond(async () => {

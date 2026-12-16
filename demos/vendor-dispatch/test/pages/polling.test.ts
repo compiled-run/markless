@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from 'vitest';
 import { testClock } from '../../server/clock.ts';
 import { sql } from '../../server/db.ts';
-import { moveJob } from '../../server/jobs.ts';
+import { moveJob } from '../../server/jobs/jobs.ts';
 import { usePageSession } from './support/browser.ts';
 import { holdNextRequest } from './support/held-requests.ts';
 import { jobId, jobPath, quoting, seedJobs } from './support/seeded-jobs.ts';

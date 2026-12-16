@@ -1,6 +1,6 @@
 import { systemClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
-import { seed } from '../server/seed.ts';
+import { seed } from '../server/seed/seed.ts';
 
 await seed(systemClock);
 const counts = await sql<{ state: string; jobs: number }[]>`

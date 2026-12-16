@@ -1,8 +1,8 @@
 import type { EndpointHttpContext } from '@markless/router';
-import { ListTasksQuery, TaskList } from '../lib/tasks.ts';
+import { ListTasksQuery, TaskList } from '../lib/tasks/tasks.ts';
 import { badRequest, readQuery, reply } from '../lib/validate.ts';
 import { respond } from '../server/errors.ts';
-import { listTasks } from '../server/queue.ts';
+import { listTasks } from '../server/tasks/queue.ts';
 
 export default async function list({ url }: EndpointHttpContext) {
 	return await respond(async () => {

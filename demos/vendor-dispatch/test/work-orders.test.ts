@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { ConflictError, NotFoundError } from '../server/errors.ts';
-import { ingest, remap } from '../server/work-orders.ts';
+import { ingest, remap } from '../server/work-orders/work-orders.ts';
 
 const clock = testClock();
 

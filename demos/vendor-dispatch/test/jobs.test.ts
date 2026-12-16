@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { ConflictError } from '../server/errors.ts';
-import { createJob, getJob, moveJob, transition } from '../server/jobs.ts';
+import { createJob, getJob, moveJob, transition } from '../server/jobs/jobs.ts';
 import { createSite } from '../server/sites.ts';
 import { openOtherConnections } from './fixtures/connections.ts';
 

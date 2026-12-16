@@ -2,7 +2,7 @@ import type { TransactionSql } from 'postgres';
 import { beforeAll, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
-import { handleOnce } from '../server/webhooks.ts';
+import { handleOnce } from '../server/sms/webhooks.ts';
 
 const clock = testClock();
 

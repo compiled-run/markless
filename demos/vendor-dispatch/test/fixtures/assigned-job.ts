@@ -1,8 +1,8 @@
 import { runAgent } from '../../server/agent.ts';
-import { approveQuote } from '../../server/approvals.ts';
+import { approveQuote } from '../../server/quotes/approvals.ts';
 import type { Clock } from '../../server/clock.ts';
-import { createJob, moveJob } from '../../server/jobs.ts';
-import { addQuote } from '../../server/quotes.ts';
+import { createJob, moveJob } from '../../server/jobs/jobs.ts';
+import { addQuote } from '../../server/quotes/quotes.ts';
 import { createSite } from '../../server/sites.ts';
 import { addVendorPhone, createVendor } from '../../server/vendors.ts';
 

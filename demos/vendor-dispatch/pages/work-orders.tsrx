@@ -1,7 +1,7 @@
 import { computed } from '@markless/core';
 import LoadProblem from '../components/load-problem.tsrx';
-import WorkOrderRow from '../components/work-order-row.tsrx';
-import { loadWorkOrders } from '../lib/load-work-orders.ts';
+import WorkOrderRow from '../components/work-orders/work-order.tsrx';
+import { loadWorkOrders } from '../lib/work-orders/load.ts';
 export default function WorkOrdersPage() @{
 	const orders = computed(async ({ signal }) => await loadWorkOrders(signal));
 

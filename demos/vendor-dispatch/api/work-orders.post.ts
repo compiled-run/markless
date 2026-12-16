@@ -1,9 +1,9 @@
 import type { EndpointHttpContext } from '@markless/router';
 import { badRequest, readBody, reply } from '../lib/validate.ts';
-import { IngestWorkOrderRequest, WorkOrder } from '../lib/work-orders.ts';
+import { IngestWorkOrderRequest, WorkOrder } from '../lib/work-orders/work-orders.ts';
 import { systemClock } from '../server/clock.ts';
 import { respond } from '../server/errors.ts';
-import { ingest } from '../server/work-orders.ts';
+import { ingest } from '../server/work-orders/work-orders.ts';
 
 export default async function receive({ request }: EndpointHttpContext) {
 	return await respond(async () => {

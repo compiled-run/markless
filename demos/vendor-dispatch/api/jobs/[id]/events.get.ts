@@ -1,10 +1,10 @@
 import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
-import { EventPage, ListEventsQuery } from '../../../lib/jobs.ts';
+import { EventPage, ListEventsQuery } from '../../../lib/jobs/jobs.ts';
 import { badRequest, readQuery, reply } from '../../../lib/validate.ts';
 import { respond } from '../../../server/errors.ts';
-import { listEventPage } from '../../../server/events.ts';
+import { listEventPage } from '../../../server/jobs/events.ts';
 
 export default async function list({ params, url }: EndpointHttpContext<{ id: string }>) {
 	return await respond(async () => {

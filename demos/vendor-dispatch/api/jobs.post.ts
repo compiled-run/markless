@@ -1,9 +1,9 @@
 import type { EndpointHttpContext } from '@markless/router';
-import { CreateJobRequest, Job } from '../lib/jobs.ts';
+import { CreateJobRequest, Job } from '../lib/jobs/jobs.ts';
 import { badRequest, readBody, reply } from '../lib/validate.ts';
 import { systemClock } from '../server/clock.ts';
 import { respond } from '../server/errors.ts';
-import { createJob } from '../server/jobs.ts';
+import { createJob } from '../server/jobs/jobs.ts';
 
 export default async function create({ request }: EndpointHttpContext) {
 	return await respond(async () => {

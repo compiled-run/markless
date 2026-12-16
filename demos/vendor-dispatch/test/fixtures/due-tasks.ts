@@ -1,7 +1,7 @@
-import type { Task } from '../../lib/tasks.ts';
+import type { Task } from '../../lib/tasks/tasks.ts';
 import type { Clock } from '../../server/clock.ts';
 import { sql } from '../../server/db.ts';
-import { enqueue } from '../../server/queue.ts';
+import { enqueue } from '../../server/tasks/queue.ts';
 
 export async function enqueueDueTasks(clock: Clock, count: number): Promise<Task[]> {
 	const tasks: Task[] = [];

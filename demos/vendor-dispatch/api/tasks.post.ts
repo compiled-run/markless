@@ -1,9 +1,9 @@
 import type { EndpointHttpContext } from '@markless/router';
-import { CreateTaskRequest, Task } from '../lib/tasks.ts';
+import { CreateTaskRequest, Task } from '../lib/tasks/tasks.ts';
 import { badRequest, readBody, reply } from '../lib/validate.ts';
 import { systemClock } from '../server/clock.ts';
 import { respond } from '../server/errors.ts';
-import { enqueue } from '../server/queue.ts';
+import { enqueue } from '../server/tasks/queue.ts';
 
 export default async function create({ request }: EndpointHttpContext) {
 	return await respond(async () => {

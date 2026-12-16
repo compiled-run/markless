@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { NotFoundError } from '../server/errors.ts';
-import { listEvents } from '../server/events.ts';
-import { invoiceFollowUpDays, recordInvoice, recordPayment } from '../server/ledger.ts';
-import { handlers } from '../server/queue-handlers.ts';
-import { listTasks, runNext } from '../server/queue.ts';
+import { listEvents } from '../server/jobs/events.ts';
+import { invoiceFollowUpDays, recordInvoice, recordPayment } from '../server/ledger/ledger.ts';
+import { handlers } from '../server/tasks/handlers.ts';
+import { listTasks, runNext } from '../server/tasks/queue.ts';
 import { createJob } from './fixtures/create-job.ts';
 
 test('an invoice schedules its follow-up for the set number of days later', async () => {

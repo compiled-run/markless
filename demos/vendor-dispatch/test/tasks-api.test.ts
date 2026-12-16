@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import listTasks from '../api/tasks.get.ts';
 import createTask from '../api/tasks.post.ts';
 import runTask from '../api/tasks/run.post.ts';
-import { Task, TaskList, TaskRun } from '../lib/tasks.ts';
+import { Task, TaskList, TaskRun } from '../lib/tasks/tasks.ts';
 import { ErrorBody } from '../lib/validate.ts';
 import { createJob } from './fixtures/create-job.ts';
 import { apiContext } from './support/api.ts';

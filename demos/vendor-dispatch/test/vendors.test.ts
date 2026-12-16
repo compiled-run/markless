@@ -2,8 +2,8 @@ import { expect, test } from 'vitest';
 import type { Trade } from '../lib/trades.ts';
 import { type TestClock, testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
-import { createJob, moveJob } from '../server/jobs.ts';
-import { addQuote } from '../server/quotes.ts';
+import { createJob, moveJob } from '../server/jobs/jobs.ts';
+import { addQuote } from '../server/quotes/quotes.ts';
 import { createSite } from '../server/sites.ts';
 import { cheapestQualifiedVendor, createVendor, quoteCandidates } from '../server/vendors.ts';
 

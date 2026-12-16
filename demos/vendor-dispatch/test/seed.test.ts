@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
-import { listTasks } from '../server/queue.ts';
-import { seed } from '../server/seed.ts';
+import { listTasks } from '../server/tasks/queue.ts';
+import { seed } from '../server/seed/seed.ts';
 
 beforeEach(async () => {
 	await sql`insert into trade_codes (code, trade) values ('PLMB', 'plumbing')`;

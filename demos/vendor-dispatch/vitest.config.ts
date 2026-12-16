@@ -8,7 +8,11 @@ export default defineConfig({
 		projects: [
 			{
 				extends: true,
-				test: { name: 'server', include: ['test/*.test.ts'] },
+				test: {
+					name: 'server',
+					include: ['test/**/*.test.ts'],
+					exclude: ['test/pages/**'],
+				},
 			},
 			{
 				extends: true,

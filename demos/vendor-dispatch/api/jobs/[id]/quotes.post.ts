@@ -1,11 +1,11 @@
 import type { EndpointHttpContext } from '@markless/router';
 import * as v from 'valibot';
 import { IdParams } from '../../../lib/fields.ts';
-import { CreateQuoteRequest, Quote } from '../../../lib/quotes.ts';
+import { CreateQuoteRequest, Quote } from '../../../lib/quotes/quotes.ts';
 import { badRequest, readBody, reply } from '../../../lib/validate.ts';
 import { systemClock } from '../../../server/clock.ts';
 import { respond } from '../../../server/errors.ts';
-import { addQuote } from '../../../server/quotes.ts';
+import { addQuote } from '../../../server/quotes/quotes.ts';
 
 export default async function create({ params, request }: EndpointHttpContext<{ id: string }>) {
 	return await respond(async () => {

@@ -1,5 +1,5 @@
 import { testClock } from '../../server/clock.ts';
-import { createJob as createRealJob } from '../../server/jobs.ts';
+import { createJob as createRealJob } from '../../server/jobs/jobs.ts';
 import { createSite } from '../../server/sites.ts';
 
 export async function createJob(): Promise<number> {

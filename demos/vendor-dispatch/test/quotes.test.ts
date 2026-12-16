@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { testClock } from '../server/clock.ts';
 import { ConflictError, NotFoundError } from '../server/errors.ts';
-import { createJob, moveJob } from '../server/jobs.ts';
-import { addQuote, listQuotes } from '../server/quotes.ts';
+import { createJob, moveJob } from '../server/jobs/jobs.ts';
+import { addQuote, listQuotes } from '../server/quotes/quotes.ts';
 import { createSite } from '../server/sites.ts';
 import { createVendor } from '../server/vendors.ts';
 

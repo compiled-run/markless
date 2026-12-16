@@ -3,7 +3,7 @@ import createInvoice from '../api/jobs/[id]/invoices.post.ts';
 import addQuote from '../api/jobs/[id]/quotes.post.ts';
 import { largestCents } from '../lib/fields.ts';
 import { testClock } from '../server/clock.ts';
-import { createJob, moveJob } from '../server/jobs.ts';
+import { createJob, moveJob } from '../server/jobs/jobs.ts';
 import { createSite } from '../server/sites.ts';
 import { createVendor } from '../server/vendors.ts';
 import { apiContext } from './support/api.ts';
