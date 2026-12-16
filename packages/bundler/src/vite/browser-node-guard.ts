@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
@@ -326,27 +326,6 @@ function valuesModule(names: readonly string[]) {
 		.join('\n');
 }
 
-// A browser build loads a server-only module or env file as such values, one per export, so its rendered exports tell what the page keeps; its re-exports stay, so each module they reach is judged on its own.
-function standInModule(module: Module): string | undefined {
-	if (module.moduleFlags.usesModule || module.moduleFlags.usesExports) return undefined;
-	const lines: string[] = [];
-	for (const entry of module.exports) {
-		if (entry.typeOnly) continue;
-		const name = JSON.stringify(entry.name);
-		const from = JSON.stringify(entry.specifier);
-		const index = lines.length;
-		if (entry.kind === 'named') lines.push(`const v${index} = [];\nexport { v${index} as ${name} };`);
-		else if (entry.kind === 'reExport')
-			lines.push(`export { ${JSON.stringify(entry.fromName)} as ${name} } from ${from};`);
-		else if (entry.kind === 'namespace') lines.push(`export * as ${name} from ${from};`);
-		else if (entry.kind === 'star') lines.push(`export * from ${from};`);
-		else return undefined;
-	}
-	return lines.join('\n');
-}
-
-const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
-
 export interface ChainLink {
 	readonly id: string;
 	readonly dynamic: boolean;
@@ -393,14 +372,11 @@ export type NodeInBrowserViolation =
 	| { readonly kind: 'global'; readonly importer: string; readonly use: NodeGlobalUse };
 
 export type ServerInBrowserViolation =
-	| { readonly kind: 'server-only'; readonly importer: string }
 	| { readonly kind: 'env-file'; readonly importer: string }
 	| { readonly kind: 'server-env'; readonly importer: string; readonly names: readonly string[] };
 
 function describeServerFinding(violation: ServerInBrowserViolation) {
 	switch (violation.kind) {
-		case 'server-only':
-			return 'is server-only: it sits in a server/, api/ or middleware/ folder';
 		case 'env-file':
 			return 'is an env file: Vite loads its values for the server, and this import would ship its text';
 		case 'server-env':
@@ -473,7 +449,7 @@ export function nodeInBrowserMessage(
 	].join('\n');
 }
 
-/** The error a browser build fails with when it holds a server-only module or reads a server env value. */
+/** The error a browser build fails with when it keeps a server env read or imports an env file. */
 export function serverInBrowserMessage(
 	environment: string,
 	violations: readonly ServerInBrowserViolation[],
@@ -488,12 +464,12 @@ export function serverInBrowserMessage(
 		return [...lines, `      ${describeServerFinding(violation)}`].join('\n');
 	});
 	return [
-		`${SERVER_IN_BROWSER_ERROR}: server-only code or a server env value is reachable from the browser build ("${environment}").`,
+		`${SERVER_IN_BROWSER_ERROR}: a server env value or env file is reachable from the browser build ("${environment}").`,
 		'',
 		sections.join('\n\n'),
 		'',
-		'The browser would run server code without the server: its env values are undefined there, and its source ships to every visitor.',
-		'Fix: inside `if (import.meta.env.SSR)`, load server code with `await import(...)`; in the browser half, fetch an API route that calls it.',
+		'A browser reads a server env value as undefined, and an env file it imports ships its text to every visitor.',
+		'Fix: inside `if (import.meta.env.SSR)`, load the code that reads it with `await import(...)`; in the browser half, fetch an API route that calls it.',
 	].join('\n');
 }
 
@@ -608,12 +584,7 @@ const always = () => true;
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
  */
-export function browserNodeGuard(
-	declared: { isServerOnly: (id: string) => boolean } = { isServerOnly: () => false },
-): Plugin & {
-	api: { declareServerOnlyModules(isServerOnly: (id: string) => boolean): void };
-} {
-	const isServerOnly = (id: string) => declared.isServerOnly(id);
+export function browserNodeGuard(): Plugin {
 	let envDir: string | undefined;
 	// Vite loads `.env` and `.env.<mode>[.local]` from envDir for the server; importing one ships its text.
 	const isEnvFile = (id: string) => {
@@ -621,13 +592,6 @@ export function browserNodeGuard(
 		const file = id.split('?', 1)[0]!;
 		const name = basename(file);
 		return dirname(file) === envDir && (name === '.env' || name.startsWith('.env.'));
-	};
-	const standInFor = (id: string) => {
-		if (isEnvFile(id)) return valuesModule(['default']);
-		if (id.includes('?') || !SCRIPT_FILE.test(id) || !isServerOnly(id)) return undefined;
-		const module = parse(readFileSync(id, 'utf8'), { path: id, analyze: true });
-		if (module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) return undefined;
-		return standInModule(module);
 	};
 	const globalsByEnvironment = new Map<string, Finding<NodeInBrowserViolation>[]>();
 	// A resolve is a question any plugin may ask; it counts once the module graph holds the import it answered.
@@ -646,12 +610,6 @@ export function browserNodeGuard(
 	return {
 		name: 'markless:browser-node-guard',
 		enforce: 'pre',
-		api: {
-			/** A host plugin names the modules only its server may load, such as its api/ and server/ folders. */
-			declareServerOnlyModules(isServerOnly: (id: string) => boolean) {
-				declared.isServerOnly = isServerOnly;
-			},
-		},
 		applyToEnvironment(environment) {
 			return guardsEnvironment(environment as unknown as GuardedEnvironment);
 		},
@@ -667,21 +625,19 @@ export function browserNodeGuard(
 			envDir = config.envDir === false ? undefined : normalize(config.envDir ?? config.root);
 		},
 		config() {
-			return { worker: { plugins: () => [browserNodeGuard(declared)] } };
+			return { worker: { plugins: () => [browserNodeGuard()] } };
 		},
 		configureServer(server) {
-			// The browser never needs a server-only file's source; any request for one fails the way a broken import does.
+			// The browser never needs an env file's text; any request for one fails the way a broken import does.
 			server.middlewares.use((request, _response, next) => {
 				const file = requestedFile(server.config, request.url);
-				if (file === undefined) return next();
-				const kind = isEnvFile(file) ? 'env-file' : isServerOnly(file) ? 'server-only' : undefined;
-				if (!kind) return next();
+				if (file === undefined || !isEnvFile(file)) return next();
 				const environment = server.environments.client as unknown as GuardedEnvironment;
 				next(
 					new Error(
 						serverInBrowserMessage(
 							environment.name,
-							[{ kind, importer: file }],
+							[{ kind: 'env-file', importer: file }],
 							(id) => devChain(environment, id),
 							environment.config.root,
 						),
@@ -796,12 +752,11 @@ export function browserNodeGuard(
 				return { code: failures.join('\n'), moduleSideEffects: false };
 			}
 			if (environment.mode === 'dev') return null;
-			const standIn = standInFor(id);
-			if (standIn === undefined) return null;
+			if (!isEnvFile(id)) return null;
 			let standIns = standInsByEnvironment.get(environment.name);
 			if (!standIns) standInsByEnvironment.set(environment.name, (standIns = new Set()));
 			standIns.add(id);
-			return { code: standIn, moduleSideEffects: false };
+			return { code: valuesModule(['default']), moduleSideEffects: false };
 		},
 		buildEnd(error) {
 			if (error) return;
@@ -839,25 +794,15 @@ export function browserNodeGuard(
 
 			const graph = importerGraph(this);
 			const standIns = standInsByEnvironment.get(environment.name) ?? new Set<string>();
-			const isServerSide = (id: string) => isServerOnly(id) || isEnvFile(id);
-			// A stand-in counts when the page keeps one of its own exports; a module loaded as itself counts by being in the graph.
-			const keeps = (id: string, kept: Kept) => !standIns.has(id) || (kept.exports.get(id)?.length ?? 0) > 0;
-			// Only the first server-only module on each path is named; what it reaches through other server modules counts toward it.
+			// An env file loaded as its stand-in counts when the page keeps its text; one loaded as itself counts by being in the graph.
 			const server: Finding<ServerInBrowserViolation>[] = [];
 			for (const id of this.getModuleIds()) {
-				const kind = isEnvFile(id) ? 'env-file' : isServerOnly(id) ? 'server-only' : undefined;
-				if (!kind) continue;
+				if (!isEnvFile(id)) continue;
 				const { static: staticImporters, dynamic } = graph.importers(id);
-				if (![...staticImporters, ...dynamic].some((importer) => !isServerOnly(importer))) continue;
-				const region = new Set([id]);
-				for (const member of region) {
-					const info = this.getModuleInfo(member);
-					for (const next of [...(info?.importedIds ?? []), ...(info?.dynamicallyImportedIds ?? [])])
-						if (isServerSide(next)) region.add(next);
-				}
+				if (staticImporters.length + dynamic.length === 0) continue;
 				server.push({
-					violation: { kind, importer: id },
-					kept: (kept) => [...region].some((member) => keeps(member, kept)),
+					violation: { kind: 'env-file', importer: id },
+					kept: (kept) => !standIns.has(id) || (kept.exports.get(id)?.length ?? 0) > 0,
 				});
 			}
 			findingsByEnvironment.set(environment.name, { node, server });

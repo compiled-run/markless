@@ -13,6 +13,7 @@
 		"api",
 		"dist",
 		"src",
+		"tsconfig.json",
 		"!src/**/*.browser.ts",
 		"!src/**/*.sr.ts",
 		"!src/**/*.nvda.ts",
@@ -140,8 +141,27 @@
 		"@markless/icons": "workspace:*",
 		"@markless/ui-tools": "workspace:*"
 	},
+	"peerDependencies": {
+		"@markless/compiler": "workspace:^",
+		"@markless/typescript-plugin": "workspace:^",
+		"@tsrx/content-mapper": "0.1.2"
+	},
+	"peerDependenciesMeta": {
+		"@markless/compiler": {
+			"optional": true
+		},
+		"@markless/typescript-plugin": {
+			"optional": true
+		},
+		"@tsrx/content-mapper": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
+		"@markless/compiler": "workspace:*",
+		"@markless/typescript-plugin": "workspace:*",
 		"@markless/vitest-browser": "workspace:*",
+		"@tsrx/content-mapper": "0.1.2",
 		"axe-core": "4.13.0",
 		"@tsrx/yuku": "0.9.0",
 		"yuku": "^0.30.0",

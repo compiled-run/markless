@@ -97,21 +97,21 @@ export const COMMON_FILES = [
 	'.zed/settings.json',
 	'README.md',
 	'public/.gitkeep',
-	'scripts/markless-doctor.mjs',
+	'scripts/route-types.mjs',
 	'tsconfig.json',
 	'vite.config.ts',
 ];
 const FORMAT_FILE: Record<Format, string> = { node: 'package.json', bun: 'package.json' };
 const MINIMAL = ['pages/index.tsrx', 'document.tsrx'];
 const APP = ['pages/404.tsrx', 'pages/500.tsrx'];
-const FULL_STACK = ['api/health.ts', 'middleware/request.ts'];
+const FULL_STACK = ['api/health.ts', 'middleware/request.ts', 'test/health.test.ts'];
 const DOCS = [
 	'pages/index.mdx',
 	'document.tsrx',
 	'pages/docs/index.mdx',
 	'pages/docs/[...slug].mdx',
-	'components/layouts/DocsLayout.tsrx',
-	'components/docs/Sidebar.tsrx',
+	'components/docs/Article.tsrx',
+	'components/docs/Nav.tsrx',
 ];
 
 const EDITOR_DIRECTORY: Record<Editor, string> = { vscode: '.vscode/', zed: '.zed/', none: '' };
@@ -195,22 +195,22 @@ export const NOTES: Record<string, string> = {
 	'pages/500.tsrx': 'The page people see when a page breaks with an error.',
 	'api/health.ts': 'A server endpoint at /api/health. It answers with data, not a page.',
 	'middleware/request.ts': 'Code that runs on the server before every request.',
+	'test/health.test.ts': 'A test that calls /api/health. Run it with npm test.',
 	'pages/docs/index.mdx': 'The docs home page, at /docs.',
-	'pages/docs/[...slug].mdx': 'Every other page under /docs, wrapped in the docs layout.',
-	'components/layouts/DocsLayout.tsrx':
-		'The frame around each docs page: the sidebar beside the text.',
-	'components/docs/Sidebar.tsrx': 'The list of links down the side of the docs.',
+	'pages/docs/[...slug].mdx': 'Every other page under /docs: the docs nav, then the article.',
+	'components/docs/Article.tsrx': 'A docs article: its title, then the text you write.',
+	'components/docs/Nav.tsrx': 'The links between the docs pages.',
 	'package.json': 'Lists the packages your app uses and its commands, like npm run dev.',
 	'vite.config.ts': 'Sets up Vite, which serves and builds your app. Markless plugs in here.',
 	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
-	'README.md': 'How to start the app and set up your editor.',
+	'README.md': 'The commands to start, test, type-check and build the app.',
 	'.gitignore': 'Tells git which files not to save, like node_modules and build output.',
-	'scripts/markless-doctor.mjs':
-		'Run npm run doctor to check your setup and see how to fix problems.',
+	'scripts/route-types.mjs':
+		'Writes the types of your routes before the type-check, so links are checked.',
 	'public/.gitkeep': 'Files you put in public/, like images, are served as they are.',
-	'.vscode/extensions.json': 'Suggests the extension VS Code needs to read .tsrx files.',
-	'.vscode/settings.json': 'Turns on HTML shortcuts (Emmet) for .tsrx files in VS Code.',
-	'.zed/settings.json': 'Tells Zed how to read .tsrx files, for autocomplete and errors.',
+	'.vscode/extensions.json': 'Suggests the extensions VS Code needs to read .tsrx files.',
+	'.vscode/settings.json': 'Turns on TypeScript 7 from your app, and HTML shortcuts in .tsrx.',
+	'.zed/settings.json': 'Installs the TSRX extension, so Zed reads .tsrx files.',
 };
 
 /** Characters per line of a file's margin note, and how many lines the margin has room for. */

@@ -122,7 +122,6 @@ export function areaOf(code: string, stage: 'compile' | 'build' | 'runtime', gui
 /** Plain titles: a short sentence a reader can scan, leading with what went wrong. */
 export const TITLES: Readonly<Record<string, string>> = {
 	// Codes with a written guide.
-	MARKLESS_ATTACH_HOST_HIDDEN: 'This attach waits for an element that is never on screen',
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: 'An attach argument reads its row in a way the browser cannot pass',
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: 'onDocument or onWindow names an event that never gets there',
 	MARKLESS_GLOBAL_EVENT_IN_ROW: 'A document or window listener sits inside a list row',
@@ -185,7 +184,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ROUTER_RESPONSE_COMMITTED: 'A page changed its status after streaming began',
 	MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED: 'An API route refused a write sent from another site',
 	MARKLESS_NODE_IN_BROWSER: 'Node-only code reaches the browser',
-	MARKLESS_SERVER_IN_BROWSER: 'Server-only code or a server env value reaches the browser',
+	MARKLESS_SERVER_IN_BROWSER: 'A server env value reaches the browser',
 	// Codes whose diagnostic title is written for the compiler, not for you.
 	MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: 'A child prop is not known at build time',
 	MARKLESS_ARTIFACT_CHILD_RENDER_INVALID: 'A child rendered no HTML at build time',

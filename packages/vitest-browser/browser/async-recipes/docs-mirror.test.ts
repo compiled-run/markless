@@ -12,12 +12,15 @@ import nickname from './nickname.tsrx?raw';
 import nicknameHelpers from './nickname.ts?raw';
 import oneSave from './one-save.tsrx?raw';
 import orders from './orders.tsrx?raw';
+import parcel from './parcel.tsrx?raw';
 import pause from './pause.ts?raw';
 import retry from './retry.ts?raw';
 import retryCounted from './retry-counted.ts?raw';
 import backoff from './backoff.tsrx?raw';
 import returning from './returning.ts?raw';
+import scores from './scores.tsrx?raw';
 import timeout from './timeout.tsrx?raw';
+import track from './track.ts?raw';
 
 // The Async and Conditionals pages' examples are these tested files, shown whole; only the fetch stand-ins beside them differ.
 const shown: ReadonlyArray<readonly [name: string, language: string, source: string, times: number, mdx?: string]> = [
@@ -30,6 +33,9 @@ const shown: ReadonlyArray<readonly [name: string, language: string, source: str
 	['returning.ts', 'ts', returning, 1],
 	['timeout.tsrx', 'tsrx', timeout, 1],
 	['orders.tsrx', 'tsrx', orders, 1],
+	['scores.tsrx', 'tsrx', scores, 1],
+	['track.ts', 'ts', track, 1],
+	['parcel.tsrx', 'tsrx', parcel, 1],
 	['feed.tsrx', 'tsrx', feed, 1],
 	['city-search.tsrx', 'tsrx', citySearch, 1],
 	['pause.ts', 'ts', pause, 1],

@@ -10,6 +10,8 @@ export type WorkspacePackage = {
 	dir: string;
 	name: string;
 	exports?: unknown;
+	/** Node subpath imports: `#name` specifiers the package's own files may use. */
+	imports?: unknown;
 	main?: string;
 	dependencies?: Record<string, string>;
 };
@@ -372,25 +374,35 @@ const leaves = (value: unknown): string[] => {
 	return [];
 };
 
+/** The targets a subpath map gives a key: an exact entry, or the first `*` pattern it matches. */
+const subpathTargets = (map: Record<string, unknown>, key: string): string[] => {
+	if (key in map) return leaves(map[key]);
+	for (const [pattern, value] of Object.entries(map)) {
+		const star = pattern.indexOf('*');
+		if (star === -1) continue;
+		const prefix = pattern.slice(0, star);
+		const suffix = pattern.slice(star + 1);
+		if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+		const middle = key.slice(prefix.length, key.length - suffix.length);
+		return leaves(value).map((target) => target.replaceAll('*', middle));
+	}
+	return [];
+};
+
 const exportTargets = (exports: unknown, subpath: string): string[] => {
 	if (exports === undefined || exports === null) return [];
 	const isSubpathMap =
 		typeof exports === 'object' &&
 		!Array.isArray(exports) &&
 		Object.keys(exports).some((key) => key.startsWith('.'));
-	const map = isSubpathMap ? (exports as Record<string, unknown>) : { '.': exports };
-	if (subpath in map) return leaves(map[subpath]);
-	for (const [key, value] of Object.entries(map)) {
-		const star = key.indexOf('*');
-		if (star === -1) continue;
-		const prefix = key.slice(0, star);
-		const suffix = key.slice(star + 1);
-		if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
-		const middle = subpath.slice(prefix.length, subpath.length - suffix.length);
-		return leaves(value).map((target) => target.replaceAll('*', middle));
-	}
-	return [];
+	return subpathTargets(
+		isSubpathMap ? (exports as Record<string, unknown>) : { '.': exports },
+		subpath,
+	);
 };
+
+// npm's rule for new package names: a specifier whose first segment breaks it can only be an alias.
+const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
 type AstNode = { type: string; [key: string]: any };
 
@@ -648,13 +660,38 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 		return null;
 	};
 
+	const packagesByDepth = [...input.packages].sort((a, b) => b.dir.length - a.dir.length);
+	const resolveSubpathImport = (specifier: string, importer: string): string | false | null => {
+		const owner = packagesByDepth.find(
+			(pkg) => pkg.dir === '.' || importer.startsWith(`${pkg.dir}/`),
+		);
+		const imports = owner?.imports;
+		const key = `#${specifier.slice(1).replace(/[?#].*$/, '')}`;
+		const [target] =
+			imports && typeof imports === 'object' && !Array.isArray(imports)
+				? subpathTargets(imports as Record<string, unknown>, key)
+				: [];
+		if (!owner || target === undefined) {
+			recordUnresolved(importer, specifier);
+			return null;
+		}
+		return target.startsWith('./')
+			? probe(importer, normalize(posix.join(owner.dir, target)), specifier)
+			: resolve(target, importer);
+	};
+
 	const resolve = (specifier: string, importer: string): string | false | null => {
 		if (isExternalScheme(specifier)) return false;
 		const base = localBase(importer, specifier);
 		if (base !== null && isInstalledPackagePath(base)) return false;
 		if (base !== null) return probe(importer, base, specifier);
+		if (specifier.startsWith('#')) return resolveSubpathImport(specifier, importer);
 		const name = packageNameOf(specifier);
 		const pkg = packagesByName.get(name);
+		if (!pkg && !NPM_NAME.test(name)) {
+			recordUnresolved(importer, specifier);
+			return null;
+		}
 		if (!pkg) return false;
 		const subpath = `.${specifier.slice(name.length).replace(/[?#].*$/, '')}`;
 		if (pkg.exports === undefined) {

@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 364,
-	guided: 69,
+	total: 363,
+	guided: 68,
 	groups: [
 		{
 			area: 'state',
@@ -738,14 +738,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'ondocument or onwindow names an event that never gets there markless_global_event_unknown an `ondocument…` or `onwindow…` prop names an event that never reaches the document or the window.',
-				},
-				{
-					code: 'MARKLESS_ATTACH_HOST_HIDDEN',
-					title: 'This attach waits for an element that is never on screen',
-					chip: 'error',
-					kind: 'compile error',
-					guided: true,
-					words: 'this attach waits for an element that is never on screen markless_attach_host_hidden this `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
 				},
 				{
 					code: 'MARKLESS_CALLBACK_SLOT_SOURCE_UNSUPPORTED',
@@ -1516,6 +1508,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a constructor declares a field in its parameters markless_type_strip_parameter_property a class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
 				},
 				{
+					code: 'MARKLESS_SERVER_IN_BROWSER',
+					title: 'A server env value reaches the browser',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',
 					title: 'markless-allow cannot silence an error',
 					chip: 'warning',
@@ -1546,14 +1546,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: true,
 					words: 'node-only code reaches the browser markless_node_in_browser code that only runs in node is reachable from code the browser loads.',
-				},
-				{
-					code: 'MARKLESS_SERVER_IN_BROWSER',
-					title: 'Server-only code or a server env value reaches the browser',
-					chip: 'error',
-					kind: 'build error',
-					guided: true,
-					words: 'server-only code or a server env value reaches the browser markless_server_in_browser code the browser loads reaches a server-only folder, or reads a server env value.',
 				},
 				{
 					code: 'MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT',

@@ -2,9 +2,7 @@
 /// <reference path="./element-attribute-names.generated.d.ts" />
 // oxlint-disable-next-line typescript/triple-slash-reference -- same global contract as above
 /// <reference path="./global-event-types.generated.d.ts" />
-type __MarklessFrameworkApiIndex = typeof import('@markless/core');
-
-declare namespace __MarklessTypeService {
+declare namespace Markless {
 	const elementBrand: unique symbol;
 
 	interface Element {
@@ -93,16 +91,19 @@ declare namespace __MarklessTypeService {
 	 * typechecks without also blessing `dismiss` for every `addEventListener` in a
 	 * consumer's unrelated DOM code.
 	 */
-	type MarklessEventMap = {
+	type EventMap = {
 		dismiss: CustomEvent<OverlayDismissDetail>;
-		/** Fires once, the first time the element scrolls into view; `target` is the element. */
-		visible: { readonly type: 'visible'; readonly target: globalThis.Element };
-		/** Fires once, after the page has loaded and gone idle; `target` is the element. */
-		idle: globalThis.Event & { readonly type: 'idle'; readonly target: globalThis.Element };
+		visible: VisibleEvent;
+		idle: IdleEvent;
 	};
 
+	/** Fires once, the first time the element scrolls into view; `target` is the element. */
+	type VisibleEvent = { readonly type: 'visible'; readonly target: globalThis.Element };
+	/** Fires once, after the page has loaded and gone idle; `target` is the element. */
+	type IdleEvent = globalThis.Event & { readonly type: 'idle'; readonly target: globalThis.Element };
+
 	type ElementEventMap<E extends globalThis.Element> = GlobalEventHandlersEventMap &
-		MarklessEventMap &
+		EventMap &
 		(E extends HTMLMediaElement ? HTMLMediaElementEventMap : {}) &
 		(E extends HTMLVideoElement ? HTMLVideoElementEventMap : {});
 
@@ -287,7 +288,7 @@ declare namespace __MarklessTypeService {
 		| undefined
 	)[];
 
-	type MarklessAttributes<E extends globalThis.Element> = {
+	type Attributes<E extends globalThis.Element> = {
 		/**
 		 * Runs code that owns this element, such as a chart or map library: `attach={chart(points)}`.
 		 * The behavior gets the element and may return nothing, a cleanup function, or
@@ -512,8 +513,8 @@ declare namespace __MarklessTypeService {
 		scope?: 'row' | 'col' | 'rowgroup' | 'colgroup';
 	};
 
-	type Attributes<E extends globalThis.Element> = GlobalAttributes &
-		MarklessAttributes<E> &
+	type ElementAttributes<E extends globalThis.Element> = GlobalAttributes &
+		Attributes<E> &
 		NativeEventAttributes<E> &
 		GlobalEventAttributes;
 
@@ -656,9 +657,9 @@ declare namespace __MarklessTypeService {
 			: never;
 
 	type TypedAttributes<Tag extends PropertyKey> = Tag extends keyof HTMLElementTagNameMap
-		? Attributes<HTMLElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
+		? ElementAttributes<HTMLElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
 		: Tag extends keyof SVGElementTagNameMap
-			? Attributes<SVGElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
+			? ElementAttributes<SVGElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
 			: never;
 
 	type CamelCaseAttributeSpelling<Tag extends PropertyKey> = Tag extends keyof HTMLElementTagNameMap
@@ -693,21 +694,21 @@ declare namespace __MarklessTypeService {
 			: PlainAttributeValue<Tag>;
 	};
 
-	type IntrinsicElementFor<Tag extends PropertyKey> = Tag extends
-		| keyof HTMLElementTagNameMap
-		| keyof SVGElementTagNameMap
-		? TypedAttributes<Tag> & StandardAttributes<Tag>
-		: never;
+	/** Every attribute, event handler, `attach` and `el` the tag accepts; `@markless/core` exports it as `PropsOf`. */
+	type PropsOf<Tag extends IntrinsicTagName> = TypedAttributes<Tag> & StandardAttributes<Tag>;
 
 	type IntrinsicTagName = keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap;
+
+	/** The attributes the router's `<Html>` writes onto the page's `<html>` element. */
+	type HtmlAttributes = GlobalAttributes & StandardAttributes<'html'>;
 
 	/** What @markless/router's Html and Link read from this contract. */
 	interface RouterContract {
 		readonly child: Child;
-		readonly htmlAttributes: GlobalAttributes & StandardAttributes<'html'>;
+		readonly htmlAttributes: HtmlAttributes;
 	}
 	type IntrinsicElements = {
-		[Tag in IntrinsicTagName]: IntrinsicElementFor<Tag>;
+		[Tag in IntrinsicTagName]: PropsOf<Tag>;
 	};
 
 	/**
@@ -721,24 +722,24 @@ declare namespace __MarklessTypeService {
 
 declare module '@markless/typescript-plugin/jsx-runtime' {
 	export namespace JSX {
-		type Element = __MarklessTypeService.Element;
-		type ElementClass = __MarklessTypeService.ElementClass;
-		type ElementType = __MarklessTypeService.ElementType;
+		type Element = Markless.Element;
+		type ElementClass = Markless.ElementClass;
+		type ElementType = Markless.ElementType;
 		interface ElementChildrenAttribute {
 			children: unknown;
 		}
-		type IntrinsicElements = __MarklessTypeService.IntrinsicElements;
+		type IntrinsicElements = Markless.IntrinsicElements;
 	}
 }
 
 declare module '@markless/typescript-plugin/jsx-dev-runtime' {
 	export namespace JSX {
-		type Element = __MarklessTypeService.Element;
-		type ElementClass = __MarklessTypeService.ElementClass;
-		type ElementType = __MarklessTypeService.ElementType;
+		type Element = Markless.Element;
+		type ElementClass = Markless.ElementClass;
+		type ElementType = Markless.ElementType;
 		interface ElementChildrenAttribute {
 			children: unknown;
 		}
-		type IntrinsicElements = __MarklessTypeService.IntrinsicElements;
+		type IntrinsicElements = Markless.IntrinsicElements;
 	}
 }

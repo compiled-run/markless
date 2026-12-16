@@ -134,16 +134,22 @@ export function installUpdateMoments(input: UpdateMomentsInput): void {
 	}
 }
 
-// Per list parent: what runs when one of its rows is about to leave. Shared across pages, keyed by the parent element.
+// Per list parent: what runs when one of its rows is about to leave. Keyed by the parent element, which an in-place navigation can keep for the next page.
 export type ListExit = {
 	readonly exit: (row: Element) => unknown;
+	/** The container's page lifetime when the entry was made; a later page's list is not this one. */
+	readonly life: unknown;
+	readonly root: { readonly __mL?: unknown };
 	readonly graph: RuntimeGraph;
 	readonly rows: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
 	/** Set once a row is held: runs in each pass on the list's rows ahead of every moment, so its landing callbacks come first. */
 	beforeMoments?: () => void;
 };
 const exits = new WeakMap<object, ListExit>();
-export const exitFor = (parent: object): ListExit | undefined => exits.get(parent);
+export const exitFor = (parent: object): ListExit | undefined => {
+	const list = exits.get(parent);
+	return list && list.root.__mL === list.life ? list : undefined;
+};
 
 function installExits(
 	input: UpdateMomentsInput,
@@ -158,7 +164,8 @@ function installExits(
 		if (!symbolIds.length || !parent || !repeat.collectionGraphNodeId) continue;
 		for (const symbolId of symbolIds) void load(symbolId)?.catch(() => {});
 		const rows = { graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath };
-		const list: ListExit = { exit: (row) => callWithoutWrites(input.graph, EXIT_ATTRIBUTE_NAME, () => call(symbolIds, [row])), graph: input.graph, rows };
+		const root = input.root as ListExit['root'];
+		const list: ListExit = { exit: (row) => callWithoutWrites(input.graph, EXIT_ATTRIBUTE_NAME, () => call(symbolIds, [row])), graph: input.graph, rows, root, life: root.__mL };
 		exits.set(parent, list);
 		input.graph.subscribe({
 			id: `exit:${repeat.parentHostNodeId}`,

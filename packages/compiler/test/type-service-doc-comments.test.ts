@@ -69,9 +69,11 @@ export default function Widget({ label }: { label: string; tone: Tone }) @{
 		`/** @jsxImportSource @markless/typescript-plugin */
 import { state } from '@markless/core';
 type Tone = 'quiet' | 'loud';
-export default function Widget({ label }: { label: string; tone: Tone }) {
+export default function Widget(props: { label: string; tone: Tone }) {
+return (({ label }: typeof props) => {
 let count = state(0);
 return <button onClick={() => count++}>{label}</button>;
+})(props);
 }`,
 	);
 });

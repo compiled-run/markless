@@ -50,13 +50,11 @@ export type ComboboxRootProps = Omit<PropsOf<'div'>, 'onChange' | 'onInput'> & {
 
 /**
  * The graph cells every combobox part reads and writes: the root's seeded
- * fields, plus the five this family needs that no prop names. The `element()`
+ * fields, plus the ones this family needs that no prop names. The `element()`
  * handles, the consumer's callbacks and the shared methods are not cells and are
  * not listed here; they are added to the instance the factory returns.
  *
- * `isPointerInContent` and `isKeyboardMove` are two guards: a list that opens under a
- * resting mouse must not have its keyboard highlight stolen by a pointer that
- * never moved. `wasFieldEmpty` and `wasFieldReset` are the two-flag dance
+ * `wasFieldEmpty` and `wasFieldReset` are the two-flag dance
  * `removeOnBackspace` needs, so the first backspace deletes text and only the
  * second removes a chosen value.
  *
@@ -81,8 +79,9 @@ export type ComboboxInstanceState = Seeded<
 	input: string;
 	/** The value of the highlighted option, or '' when nothing is highlighted. */
 	highlighted: string;
-	isPointerInContent: boolean;
-	isKeyboardMove: boolean;
+	/** Where the last pointer move over an option was: a move to the same place is the list scrolling, not a person pointing. */
+	pointerX: number;
+	pointerY: number;
 	wasFieldEmpty: boolean;
 	wasFieldReset: boolean;
 	pressGraceUntil: number;

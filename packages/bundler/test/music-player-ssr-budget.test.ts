@@ -16,6 +16,7 @@ import {
 	chunkName,
 	createStageLadder,
 	eagerChunkNames,
+	eagerScriptHrefs,
 	execPnpm,
 	gzipByChunk,
 	payloadScript,
@@ -145,8 +146,10 @@ async function measurePageLoad(): Promise<PageLoad> {
 	const served = await startBuiltServer(demo);
 	try {
 		const html = await (await fetch(served.url)).text();
-		const chunks = eagerChunkNames(html, scriptTags(html)).sort();
-		const gzip = gzipByChunk(clientBuild);
+		const chunks = eagerScriptHrefs(html, scriptTags(html))
+			.map((href) => new URL(href, served.url).pathname.slice(1))
+			.sort();
+		const gzip = gzipByChunk(clientPublic);
 		return {
 			chunks,
 			gzipBytes: chunks.reduce((total, name) => total + gzip(name), 0),
@@ -214,9 +217,9 @@ async function firstFragmentNavigation(
 	readonly chunks: Set<string>;
 	readonly htmlGzipBytes: number;
 }> {
-	const manifest = JSON.parse(
-		await readFile(clientAssetsManifestPath(clientPublic), 'utf8'),
-	) as { readonly entries: { readonly fragment?: string } };
+	const manifest = JSON.parse(await readFile(clientAssetsManifestPath(clientPublic), 'utf8')) as {
+		readonly entries: { readonly fragment?: string };
+	};
 	if (!manifest.entries.fragment) throw new Error('the build carries no fragment swap module');
 	const served = await startBuiltServer(demo);
 	try {

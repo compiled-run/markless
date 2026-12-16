@@ -165,6 +165,9 @@ export type MenuInstanceState = Seeded<
 	 * that click re-opens what the press just closed.
 	 */
 	graceUntil: number;
+	/** Where the last pointer move over an item was: a move to the same place is the menu scrolling, not a person pointing. */
+	pointerX: number;
+	pointerY: number;
 	onChange?: MenuRootProps['onChange'];
 	onOpenChange?: MenuRootProps['onOpenChange'];
 };

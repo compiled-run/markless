@@ -317,6 +317,128 @@ export function unfinishedMemberAccesses(source: string, filename = 'module.tsrx
 	return found;
 }
 
+/**
+ * Where the parser stopped while a tag is left open. `closing-tag`: the closing tag it expected,
+ * and the offset where inserting it ends the element (right after an unclosed opening tag, or just
+ * before the closing tag of the element that holds it). `extra-block-node`: a block that renders
+ * one node holds a second one, which ends at `end`; the node it follows starts at `previousStart`.
+ * `unended-opening-tag`: an opening tag whose name or attributes are still being typed, which the
+ * token at `offset` interrupts. `closing-brace`: the file ends inside a block or template.
+ */
+export type OpenTagStop =
+	| { readonly kind: 'closing-brace'; readonly offset: number }
+	| { readonly kind: 'closing-tag'; readonly closingTag: string; readonly offset: number }
+	| { readonly kind: 'extra-block-node'; readonly previousStart: number; readonly end: number }
+	| { readonly kind: 'unended-opening-tag'; readonly offset: number };
+
+const UNCLOSED_TAG_CODE = 'TSRX1001:';
+const MISMATCHED_CLOSING_TAG_CODE = 'TSRX1002:';
+const BLOCK_RENDERS_ONE_NODE_CODE = 'TSRX2011:';
+const UNENDED_OPENING_TAG = "Expected '>' to end the JSX opening tag";
+const UNCLOSED_BRACE = "Expected '}' to close";
+// The parser names the closing tag it expected only in its message; both codes spell it the same way.
+const EXPECTED_CLOSING_TAG = /Expected '(<\/[^']*>)'/;
+
+/** The parser's first stop, when it is one a tag typed into a template causes. */
+export function openTagStop(source: string, filename = 'module.tsrx'): OpenTagStop | undefined {
+	const file = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
+	const errors = file.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+	const stop = errors[0];
+	if (!stop) return undefined;
+	// A typed tag name that reads the next tag as its type arguments stops first on that type.
+	if (errors.some((error) => error.message.startsWith(UNENDED_OPENING_TAG)))
+		return { kind: 'unended-opening-tag', offset: unendedTagEnd(file.tokens, stop.start) };
+	const nameFollowedByTag = tagNameThenLessThan(file.tokens, stop.start);
+	if (nameFollowedByTag !== undefined)
+		return { kind: 'unended-opening-tag', offset: nameFollowedByTag };
+	if (
+		errors.some(
+			(error) => error.start === source.length && error.message.startsWith(UNCLOSED_BRACE),
+		)
+	)
+		return { kind: 'closing-brace', offset: source.length };
+	if (stop.message.startsWith(BLOCK_RENDERS_ONE_NODE_CODE)) {
+		const previousStart = renderedNodeBefore(file.program, stop.start);
+		return previousStart === undefined
+			? undefined
+			: { kind: 'extra-block-node', previousStart, end: stop.end };
+	}
+	const closingTag = EXPECTED_CLOSING_TAG.exec(stop.message)?.[1];
+	if (!closingTag) return undefined;
+	if (stop.message.startsWith(UNCLOSED_TAG_CODE))
+		return { kind: 'closing-tag', closingTag, offset: stop.end };
+	if (stop.message.startsWith(MISMATCHED_CLOSING_TAG_CODE))
+		return { kind: 'closing-tag', closingTag, offset: stop.start };
+	return undefined;
+}
+
+// A tag name still being typed followed by the next tag's `<` reads that tag as its type arguments (`<ui.it` then `<p>`), so the typed tag ends before that `<`.
+function unendedTagEnd(tokens: SourceFile['tokens'], stopStart: number): number {
+	for (let index = lastTokenEndingBy(tokens, stopStart); index > 0; index--) {
+		if (tokens.kind(index - 1) !== TokenKind.LessThan || tokens.kind(index) !== TokenKind.JSXIdentifier)
+			continue;
+		let nameEnd = index;
+		while (
+			nameEnd + 2 < tokens.length &&
+			tokens.kind(nameEnd + 1) === TokenKind.Dot &&
+			tokens.kind(nameEnd + 2) === TokenKind.JSXIdentifier
+		)
+			nameEnd += 2;
+		const next = nameEnd + 1;
+		return next < tokens.length && tokens.kind(next) === TokenKind.LessThan && tokens.start(next) < stopStart
+			? tokens.start(next)
+			: stopStart;
+	}
+	return stopStart;
+}
+
+// A tag name still being typed right before a nameless closing tag (`<ui.it` then `</>`) stops on no type, so the typed tag ends before the closing tag's `<`.
+function tagNameThenLessThan(tokens: SourceFile['tokens'], stopStart: number): number | undefined {
+	const lessThan = lastTokenEndingBy(tokens, stopStart);
+	if (lessThan < 2 || tokens.kind(lessThan) !== TokenKind.LessThan) return undefined;
+	let name = lessThan - 1;
+	while (
+		name >= 3 &&
+		tokens.kind(name) === TokenKind.JSXIdentifier &&
+		tokens.kind(name - 1) === TokenKind.Dot
+	)
+		name -= 2;
+	return tokens.kind(name) === TokenKind.JSXIdentifier && tokens.kind(name - 1) === TokenKind.LessThan
+		? tokens.start(lessThan)
+		: undefined;
+}
+
+// The start of the markup node rendered before the one at `start` in the same block body.
+function renderedNodeBefore(root: unknown, start: number): number | undefined {
+	const pending: unknown[] = [root];
+	while (pending.length > 0) {
+		const node = pending.pop();
+		if (!node || typeof node !== 'object') continue;
+		if (Array.isArray(node)) {
+			pending.push(...node);
+			continue;
+		}
+		const { body, render } = node as { body?: unknown; render?: BaseNode | null };
+		if (Array.isArray(body)) {
+			// A code block keeps the node it renders last in `render`, after the ones in `body`.
+			const index =
+				render?.start === start
+					? body.length
+					: body.findIndex((entry: BaseNode) => entry?.start === start);
+			if (index > 0) {
+				const previous = body
+					.slice(0, index)
+					.findLast((entry: BaseNode) => entry?.type?.startsWith('JSX'));
+				if (previous) return (previous as BaseNode).start;
+			}
+		}
+		for (const [key, value] of Object.entries(node)) {
+			if (key !== 'loc' && key !== 'metadata') pending.push(value);
+		}
+	}
+	return undefined;
+}
+
 function lastTokenEndingBy(tokens: SourceFile['tokens'], offset: number): number {
 	let low = 0;
 	let high = tokens.length - 1;

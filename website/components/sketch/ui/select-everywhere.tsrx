@@ -145,10 +145,13 @@ export default function SelectEverywhere() @{
 				}
 			}
 
-			.trigger:focus-visible,
-			.option:focus-visible {
+			.trigger:focus-visible {
 				outline: 2px solid var(--ink);
 				outline-offset: 4px;
+			}
+
+			.list:focus {
+				outline: none;
 			}
 
 			.list:not([hidden]) {
@@ -167,7 +170,8 @@ export default function SelectEverywhere() @{
 				cursor: pointer;
 			}
 
-			.option:hover {
+			.option:focus {
+				outline: none;
 				background: color-mix(in srgb, var(--purple) 16%, var(--cream));
 
 				html.dark & {

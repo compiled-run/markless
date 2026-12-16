@@ -111,13 +111,17 @@ export default function ModeSelect({ mode }: { readonly mode: Mode }) @{
 				outline-offset: 6px;
 			}
 
-			.mode-select-item:is(:hover, :focus-visible) {
+			.mode-select-content:focus {
+				outline: none;
+			}
+
+			.mode-select-item:focus {
 				background: var(--quiet-fill);
 				outline: 1px dashed var(--ink);
 				outline-offset: -3px;
 			}
 
-			.mode-select-item[ui-selected]:is(:hover, :focus-visible) {
+			.mode-select-item[ui-selected]:focus {
 				background: var(--select-wash);
 
 				html.dark & {

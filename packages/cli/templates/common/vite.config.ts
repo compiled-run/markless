@@ -4,8 +4,8 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	plugins: [markless(), router()],
-	lint: {
-		ignorePatterns: ['markless-router-env.d.ts'],
+	test: {
+		passWithNoTests: true,
 	},
 	fmt: {
 		useTabs: true,

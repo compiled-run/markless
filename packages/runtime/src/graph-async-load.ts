@@ -150,6 +150,7 @@ export type AsyncPlaneContext = AsyncComputedPlaneInternals & {
 		key: unknown,
 		read?: RuntimeGraphRead,
 		waiting?: boolean,
+		cause?: RunCause,
 	) => void;
 	/** Reads a node's snapshot or value without starting it. */
 	readonly peek: (node: RuntimeAsyncComputedNode, path: ReadonlyArray<string>) => unknown;
@@ -371,6 +372,13 @@ export function createAsyncPlane(
 		},
 		rerun(graphNodeId, revalidate) {
 			const node = nodes.get(graphNodeId);
+			// A load in flight started before the re-ask, so its answer may predate it: it starts over, as loud or quiet as it was.
+			if (revalidate && node?.phase === NODE_RUNNING) {
+				const quiet = node.quiet === true;
+				const key = (node.snapshot as { readonly key?: unknown }).key;
+				withRefresh((loaded) => loaded.start(node, key, undefined, undefined, quiet ? 'revalidate' : undefined), node);
+				return true;
+			}
 			if (node?.snapshot.status !== (revalidate ? 'fulfilled' : 'rejected')) return false;
 			// A reset re-runs a rejected value, and a page shown again re-asks a fulfilled one, though the key has not changed.
 			moveNode(node, NODE_PLANNED);

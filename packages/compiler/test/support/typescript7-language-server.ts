@@ -20,7 +20,10 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
  * A throwaway project whose tsconfig hands `.tsrx` to `@tsrx/content-mapper`, which compiles it
  * through `@markless/compiler/editor`: the TypeScript 7.1 editor path a Markless app runs on.
  */
-export function createEditorProject(packages: Readonly<Record<string, string>> = {}): string {
+export function createEditorProject(
+	packages: Readonly<Record<string, string>> = {},
+	compilerOptions: Readonly<Record<string, unknown>> = {},
+): string {
 	const project = mkdtempSync(join(tmpdir(), 'markless-ts7-editor-'));
 	const links: Record<string, string> = {
 		'@tsrx/content-mapper': join(repoRoot, 'node_modules/@tsrx/content-mapper'),
@@ -48,6 +51,7 @@ export function createEditorProject(packages: Readonly<Record<string, string>> =
 				strict: true,
 				target: 'ES2023',
 				types: [],
+				...compilerOptions,
 			},
 		}),
 	);
@@ -73,10 +77,12 @@ export class TypeScript7LanguageServer {
 	readonly #pending = new Map<number, (message: Message) => void>();
 	readonly #versions = new Map<string, number>();
 	readonly #stderr: string[] = [];
+	readonly #settings: Readonly<Record<string, unknown>>;
 	#buffer = Buffer.alloc(0);
 	#nextId = 0;
 
-	private constructor(project: string) {
+	private constructor(project: string, settings: Readonly<Record<string, unknown>>) {
+		this.#settings = settings;
 		const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
 		this.#process = spawn(process.execPath, [tsc, '--lsp', '--stdio'], {
 			cwd: project,
@@ -86,15 +92,23 @@ export class TypeScript7LanguageServer {
 		this.#process.stderr.on('data', (chunk: Buffer) => this.#stderr.push(String(chunk)));
 	}
 
-	static async start(project: string): Promise<TypeScript7LanguageServer> {
-		const server = new TypeScript7LanguageServer(project);
+	/** `settings` answers the server's `workspace/configuration` pulls by section, as an editor's settings do. */
+	static async start(
+		project: string,
+		settings: Readonly<Record<string, unknown>> = {},
+	): Promise<TypeScript7LanguageServer> {
+		const server = new TypeScript7LanguageServer(project, settings);
 		const rootUri = pathToFileURL(project).href;
 		await server.#request('initialize', {
 			processId: process.pid,
 			rootUri,
 			workspaceFolders: [{ uri: rootUri, name: 'project' }],
 			capabilities: {
-				textDocument: { completion: { completionItem: { snippetSupport: true } } },
+				workspace: { configuration: true },
+				textDocument: {
+					completion: { completionItem: { snippetSupport: true } },
+					hover: { contentFormat: ['markdown'] },
+				},
 			},
 			initializationOptions: { runExternalCode: true },
 		});
@@ -131,6 +145,148 @@ export class TypeScript7LanguageServer {
 		});
 		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
 		return items.map((item) => String(item.label));
+	}
+
+	/** The type line a hover shows at `position`: the code block TypeScript puts first, without its docs. */
+	async hoverText(file: string, position: LspPosition): Promise<string> {
+		const result = await this.#request('textDocument/hover', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+		});
+		const value: string = result?.contents?.value ?? '';
+		return /```\w*\n([\s\S]*?)\n```/.exec(value)?.[1] ?? '';
+	}
+
+	/** The file's diagnostics as the server reports them: code, message, severity and tags. */
+	async diagnostics(
+		file: string,
+	): Promise<Array<{ code: unknown; message: string; severity?: number; tags?: number[]; line: number }>> {
+		const result = await this.#request('textDocument/diagnostic', {
+			textDocument: { uri: pathToFileURL(file).href },
+		});
+		return (result?.items ?? []).map((item: any) => ({
+			code: item.code,
+			message: item.message,
+			severity: item.severity,
+			tags: item.tags,
+			line: item.range.start.line,
+		}));
+	}
+
+	/** The whole hover at `position`: its code block and the doc text TypeScript shows under it. */
+	async hover(file: string, position: LspPosition): Promise<{ code: string; docs: string }> {
+		const result = await this.#request('textDocument/hover', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+		});
+		const value: string = result?.contents?.value ?? '';
+		const block = /```\w*\n([\s\S]*?)\n```/.exec(value);
+		return {
+			code: block?.[1] ?? '',
+			docs: (block ? value.slice(block.index + block[0].length) : value).trim(),
+		};
+	}
+
+	/** Every inlay hint over the file, as label text. */
+	async inlayHintLabels(file: string, text: string): Promise<string[]> {
+		const lines = text.split('\n');
+		const result = await this.#request('textDocument/inlayHint', {
+			textDocument: { uri: pathToFileURL(file).href },
+			range: {
+				start: { line: 0, character: 0 },
+				end: { line: lines.length - 1, character: lines.at(-1)!.length },
+			},
+		});
+		return (result ?? []).map((hint: { label: string | Array<{ value: string }> }) =>
+			typeof hint.label === 'string'
+				? hint.label
+				: hint.label.map((part) => part.value).join(''),
+		);
+	}
+
+	/** The detail line the server gives a completion item once resolved. */
+	async completionDetail(file: string, position: LspPosition, label: string): Promise<string> {
+		const result = await this.#request('textDocument/completion', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: { triggerKind: 1 },
+		});
+		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
+		const item = items.find((candidate) => candidate.label === label);
+		if (!item) return '';
+		const resolved = await this.#request('completionItem/resolve', item);
+		return String(resolved?.detail ?? item.detail ?? '');
+	}
+
+	/** Where go to definition lands from `position`, as file path and LSP range start. */
+	async definition(
+		file: string,
+		position: LspPosition,
+	): Promise<Array<{ file: string } & LspPosition>> {
+		const result = await this.#request('textDocument/definition', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+		});
+		const locations: any[] = Array.isArray(result) ? result : result ? [result] : [];
+		return locations.map((location) => ({
+			file: fileURLToPath(location.targetUri ?? location.uri),
+			...(location.targetSelectionRange ?? location.range).start,
+		}));
+	}
+
+	/** Every reference to the symbol at `position`, declaration included. */
+	async references(
+		file: string,
+		position: LspPosition,
+	): Promise<Array<{ file: string } & LspPosition>> {
+		const result = await this.#request('textDocument/references', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: { includeDeclaration: true },
+		});
+		return (result ?? []).map((location: any) => ({
+			file: fileURLToPath(location.uri),
+			...location.range.start,
+		}));
+	}
+
+	/** The edits renaming the symbol at `position` to `newName` makes, per file. */
+	async rename(
+		file: string,
+		position: LspPosition,
+		newName: string,
+	): Promise<Array<{ file: string; newText: string } & LspPosition>> {
+		const result = await this.#request('textDocument/rename', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			newName,
+		});
+		const edits: Array<{ file: string; newText: string } & LspPosition> = [];
+		for (const [uri, changes] of Object.entries<any[]>(result?.changes ?? {}))
+			for (const change of changes)
+				edits.push({
+					file: fileURLToPath(uri),
+					newText: change.newText,
+					...change.range.start,
+				});
+		for (const documentChange of result?.documentChanges ?? [])
+			for (const change of documentChange.edits ?? [])
+				edits.push({
+					file: fileURLToPath(documentChange.textDocument.uri),
+					newText: change.newText,
+					...change.range.start,
+				});
+		return edits;
+	}
+
+	/** The closing tag TypeScript 7.1 inserts after a `>` typed just before `position`, if any. */
+	async closingTagAfter(file: string, position: LspPosition): Promise<string | undefined> {
+		const result = await this.#request('textDocument/_vs_onAutoInsert', {
+			_vs_textDocument: { uri: pathToFileURL(file).href },
+			_vs_position: position,
+			_vs_ch: '>',
+		});
+		return result?._vs_textEdit?.newText;
 	}
 
 	async close(): Promise<void> {
@@ -177,7 +333,10 @@ export class TypeScript7LanguageServer {
 				// The server asks for settings and registrations; an empty answer keeps its defaults.
 				const result =
 					message.method === 'workspace/configuration'
-						? message.params.items.map(() => null)
+						? message.params.items.map(
+								(item: { section?: string }) =>
+									this.#settings[item.section ?? ''] ?? null,
+							)
 						: null;
 				this.#send({ jsonrpc: '2.0', id: message.id, result });
 			} else if (message.id !== undefined) {

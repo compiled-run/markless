@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 738,
+			"reason": "select highlights the option under a moving pointer: two pointer handlers on the listbox add +738 B gzip to every docs page (sidebar mode picker renders a select) and +1643 B on /ui/accordion (its playground control panels render six selects); +1 executed char; bench pages render no select and are unchanged (CI run 49714100453 vs merge-queue run 49694600089)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 738,
+			"reason": "select highlights the option under a moving pointer: two pointer handlers on the listbox add +738 B gzip to every docs page (sidebar mode picker renders a select) and +1643 B on /ui/accordion (its playground control panels render six selects); +1 executed char; bench pages render no select and are unchanged (CI run 49714100453 vs merge-queue run 49694600089)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 1643,
+			"reason": "select highlights the option under a moving pointer: two pointer handlers on the listbox add +738 B gzip to every docs page (sidebar mode picker renders a select) and +1643 B on /ui/accordion (its playground control panels render six selects); +1 executed char; bench pages render no select and are unchanged (CI run 49714100453 vs merge-queue run 49694600089)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": -22,
+			"reason": "select highlights the option under a moving pointer: two pointer handlers on the listbox add +738 B gzip to every docs page (sidebar mode picker renders a select) and +1643 B on /ui/accordion (its playground control panels render six selects); +1 executed char; bench pages render no select and are unchanged (CI run 49714100453 vs merge-queue run 49694600089)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 142,
+			"reason": "select highlights the option under a moving pointer: two pointer handlers on the listbox add +738 B gzip to every docs page (sidebar mode picker renders a select) and +1643 B on /ui/accordion (its playground control panels render six selects); +1 executed char; bench pages render no select and are unchanged (CI run 49714100453 vs merge-queue run 49694600089)",
+			"date": "2026-12-16"
+		}
+	]
+}

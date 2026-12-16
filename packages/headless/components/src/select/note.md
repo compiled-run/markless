@@ -64,7 +64,9 @@ handler cannot reach" records both walls and the dates they closed.
    native `<select>` with no choice does.
 6. **No `ui-highlighted`.** QDS tracks a `highlightedIndex` cell and reflects it.
    This family roves real DOM focus, so `:focus` is the highlight and a consumer
-   styles it with the platform's own selector.
+   styles it with the platform's own selector. The pointer moves the same focus
+   (see "Pointer" below), so `:focus` is the one highlight for the mouse too, and a
+   `:hover` rule on the options draws a second one.
 7. **`{...rest}` is spread first**, so a consumer cannot silently overwrite the
    ARIA state. QDS spreads it last on several parts. Same call tabs made.
 
@@ -347,7 +349,7 @@ this family:
   and `ElementHandle<T extends Element>`. `HTMLDivElement[]` does not satisfy
   `Element`, so the declaration is `TS2344`.
 - `packages/typescript-plugin/src/markless-tsrx.d.ts` — `el?: E | undefined` on
-  `MarklessAttributes`. Binding a plural handle on a `<div>` is `TS2322`.
+  `Markless.Attributes`. Binding a plural handle on a `<div>` is `TS2322`.
 
 The capability's own witnesses do not catch this because they live under
 `packages/vitest-browser/browser/`, and the root `tsconfig.json` includes only
@@ -422,6 +424,27 @@ Typeahead matches the option's own words with any `aria-hidden` subtree left
 out, so an indicator reading "Chosen" is never typeable. QDS's all-same-character
 cycling rule (type "a" repeatedly to walk the options starting with "a") is not
 carried; research §9 question 4 kept v1 on plain prefix matching.
+
+## Pointer
+
+Added 2026-12-15; the library survey is in `research.md` "Pointer highlight".
+`select.content` listens to `pointermove` and `pointerout`, which bubble from the
+options: on each option instead, the two handlers cost a resolver loader entry per
+option, since each forwards the consumer's own callback (measured on the docs
+playgrounds, which render about fifteen options per control panel). A move with real
+movement, not from touch, onto an option a person may choose focuses that option.
+Leaving the focused option for anything but another choosable option focuses the
+listbox, which carries `tabindex="-1"` so it can, and no option is highlighted.
+Before this, nothing listened to the pointer, so `:hover` and `:focus` were two
+highlights.
+
+A move to where the last move over an option was (`pointerX`, `pointerY`) is
+ignored, because WebKit sends one when the list scrolls under a still pointer;
+without that check a keyboard walk past the pointer snaps back to the option
+under it. It compares positions rather than reading `movementX`/`movementY`
+because a phone's native host carries no movement fields and the native lowering
+refuses a handler that reads them (measured: the select phone rung and the
+yardstick settings page). The menu and combobox families use the same check.
 
 ## Rows this family does not carry
 

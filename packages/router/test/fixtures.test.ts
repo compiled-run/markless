@@ -1,16 +1,19 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'pathe';
 import { expect, test } from 'vitest';
+import { MARKLESS_TOOLING_DIR } from '../../bundler/src/output-layout.ts';
 import { buildRouteManifestFromFileIds, type RouteManifest } from '../src/route-manifest.ts';
 import { createRouteTypesDeclaration } from '../src/route-types.ts';
-import { parseRequestFile, transformRequestFileSource } from '../src/request-files.ts';
+import {
+	parseRequestFile,
+	requestHandlerModuleSource,
+} from '../src/vite/request-file-exports.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const fixturesRoot = join(repoRoot, 'packages/router/fixtures');
 const ignoredFixtureEntries = new Set([
-	'.markless',
+	MARKLESS_TOOLING_DIR,
 	'.output',
-	'markless-router-env.d.ts',
 	'node_modules',
 ]);
 
@@ -116,12 +119,15 @@ test('router full-stack fixture separates UI, request, and public artifacts', as
 		diagnostics: [],
 		kind: 'middleware',
 	});
-	expect(transformRequestFileSource('api/health.ts', healthSource)?.code).toContain(
-		'import { defineHandler as __markless_define_handler__ } from "nitro";',
-	);
-	expect(transformRequestFileSource('middleware/request.ts', middlewareSource)?.code).toContain(
-		'__marklessCreateHttpContext',
-	);
+	expect(
+		requestHandlerModuleSource(parseRequestFile('api/health.ts', healthSource), '/app/api/health.ts'),
+	).toContain('endpointHandler(handler)');
+	expect(
+		requestHandlerModuleSource(
+			parseRequestFile('middleware/request.ts', middlewareSource),
+			'/app/middleware/request.ts',
+		),
+	).toContain('middlewareHandler(handler)');
 });
 
 async function fixtureFiles(name: string): Promise<string[]> {

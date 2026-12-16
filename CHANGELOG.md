@@ -10,6 +10,19 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.18.0
+
+### General
+
+- **Fixed:** The data docs' split loader builds when two pages call it.
+- **Fixed:** A page reading its own props gets no false stale-read warning.
+
+### @markless/bundler
+
+- **Fixed:** Run server modules in source order when a split group's chunks import each other.
+
+[All 63 commits since v0.17.0](https://github.com/compiled-run/markless/compare/ffea850c051aa1c9d96876aa39b538ed86f9c22e...v0.18.0)
+
 ## 0.17.0
 
 ### Breaking changes

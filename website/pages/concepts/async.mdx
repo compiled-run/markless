@@ -819,11 +819,11 @@ Changing a row that is already saved is a refresh, not a first load: the row kee
 
 A reload starts every block over, so the page shows `@pending` again. Keeping the last answer across a reload is parked for now.
 
-## Recipes for everyday loading
+## Examples for everyday loading
 
-Each recipe is plain code: state, `computed`, `attach` and the browser's own APIs. Copy one and rename what you need.
+Each example is plain code: state, `computed`, `attach` and the browser's own APIs. Copy one and rename what you need.
 
-Two of them start a timer or a listener with [`attach`](/build/elements#attach-runs-setup-code-on-the-element). The empty `onIdle={() => {}}` beside it is what starts `attach` on a server-rendered page, once the page is idle.
+Some of them start a timer or a listener with [`attach`](/build/elements#attach-runs-setup-code-on-the-element), which starts by itself once the page is idle.
 
 ### Try again before showing an error
 
@@ -976,7 +976,6 @@ export default function Inbox() @{
 
 	<section
 		attach={() => onReturn(() => returned++)}
-		onIdle={() => {}}
 	>
 		@try {
 			<p>{inbox.unread} unread</p>
@@ -1120,7 +1119,6 @@ export default function Orders() @{
 			}, 5000);
 			return () => clearInterval(timer);
 		}}
-		onIdle={() => {}}
 	>
 		@try {
 			<ul>
@@ -1162,6 +1160,153 @@ export function loadOrders(signal: AbortSignal) {
 - `document.hidden` is true while the tab is in the background, so no request goes out then.
 - A `setInterval` tick's change is quiet: no busy mark and no "Updating…" message.
 - A tick while the last request is still out cancels that request.
+
+### Keep a page fresh
+
+To check from the moment the page opens, start the timer in `attach`. This one skips a tick while the tab is hidden and while the last load is still out, so it never cancels a slow request. `track` in `track.ts` counts the loads that are running.
+
+<Code steps={[{ label: 'Wait five seconds. The home side scores.', shows: 'Home 1' }]}>
+```tsrx title="scores.tsrx"
+import { computed, state } from '@markless/core';
+import { loadScores } from './scores.ts';
+import { loading, track } from './track.ts';
+
+export default function Scores() @{
+	let tick = state(0);
+	const scores = computed(async ({ signal }) => {
+		tick;
+		return track(loadScores(signal));
+	});
+
+	<section
+		attach={() => {
+			const timer = setInterval(() => {
+				if (document.hidden || loading()) return;
+				tick++;
+			}, 5000);
+			return () => clearInterval(timer);
+		}}
+	>
+		@try {
+			<p>
+				Home {scores.home}, away {scores.away}
+			</p>
+		} @pending {
+			<p>Finding the score</p>
+		}
+	</section>
+}
+```
+
+```ts title="track.ts"
+let running = 0;
+
+export function loading() {
+	return running > 0;
+}
+
+export async function track<T>(load: Promise<T>) {
+	running++;
+	try {
+		return await load;
+	} finally {
+		running--;
+	}
+}
+```
+
+```ts title="scores.ts"
+type Score = { home: number; away: number };
+let checks = 0;
+
+export function loadScores(signal: AbortSignal) {
+	const home = checks++;
+	return new Promise<Score>(
+		(resolve, reject) => {
+			const timer = setTimeout(() => {
+				resolve({ home, away: 0 });
+			}, 400);
+			signal.addEventListener('abort', () => {
+				clearTimeout(timer);
+				reject(signal.reason);
+			});
+		},
+	);
+}
+```
+</Code>
+
+To check only after the person asks, start the timer in the handler, and stop it from its own callback once the answer says there is nothing left to wait for:
+
+<Code steps={[{ label: 'Press Follow it, then wait. The parcel is delivered and the checks stop.', shows: 'Delivered' }]}>
+```tsrx title="parcel.tsrx"
+import { computed, state } from '@markless/core';
+import { loadParcel } from './parcel.ts';
+
+export default function Parcel() @{
+	let tick = state(0);
+	let following = state(false);
+	const parcel = computed(async ({ signal }) => {
+		tick;
+		return loadParcel(signal);
+	});
+
+	<section>
+		@try {
+			<div>
+				<p>{parcel.status}</p>
+				<button
+					hidden={parcel.delivered || following}
+					onClick={() => {
+						following = true;
+						const timer = setInterval(() => {
+							if (parcel.delivered) {
+								clearInterval(timer);
+							} else if (!document.hidden) {
+								tick++;
+							}
+						}, 5000);
+					}}
+				>
+					Follow it
+				</button>
+			</div>
+		} @pending {
+			<p>Finding the parcel</p>
+		}
+	</section>
+}
+```
+
+```ts title="parcel.ts"
+type Parcel = {
+	status: string;
+	delivered: boolean;
+};
+
+const steps = ['Packed', 'Shipped', 'Delivered'];
+let checks = 0;
+
+export function loadParcel(signal: AbortSignal) {
+	const status = steps[Math.min(checks++, 2)];
+	return new Promise<Parcel>(
+		(resolve, reject) => {
+			const timer = setTimeout(() => {
+				const delivered = status === 'Delivered';
+				resolve({ status, delivered });
+			}, 400);
+			signal.addEventListener('abort', () => {
+				clearTimeout(timer);
+				reject(signal.reason);
+			});
+		},
+	);
+}
+```
+</Code>
+
+- `following` hides the button, so a second press can't start a second timer.
+- The timer reads `parcel.delivered` from the answer on the page, so it stops on the first tick after the delivered answer lands.
 
 ### Load a long list one page at a time
 

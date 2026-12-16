@@ -230,18 +230,6 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED.ts'),
 	},
-	MARKLESS_ATTACH_HOST_HIDDEN: {
-		description:
-			'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
-		internal: false,
-		guide: true,
-		before: false,
-		example: true,
-		why: true,
-		suggestion: true,
-		allow: false,
-		load: () => import('./entries/MARKLESS_ATTACH_HOST_HIDDEN.ts'),
-	},
 	MARKLESS_ATTRIBUTE_DUPLICATE: {
 		description: 'Duplicate attribute on one element: a Markless build error.',
 		internal: false,
@@ -2942,8 +2930,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_SERVER_DERIVE_UNREACHABLE.ts'),
 	},
 	MARKLESS_SERVER_IN_BROWSER: {
-		description:
-			'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		description: 'Code the browser loads reads a server env value or imports an env file.',
 		internal: false,
 		guide: true,
 		before: false,

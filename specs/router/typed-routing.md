@@ -7,9 +7,13 @@ Markless Router generates route declarations from `pages/`.
 Generated files:
 
 ```txt
-markless-router-env.d.ts
-.output/markless/router/types/routes.d.ts
+.output/markless/types/routes.d.ts
 ```
+
+Everything Markless writes for tooling lives under one folder, `.output/markless/`:
+generated types in `types/` and build facts (`byte-attribution.json`,
+`bundle-graph.json`, `import-map.json` and the other reports) in `build/`.
+Neither is served; files the browser downloads stay in `.output/public/_markless/`.
 
 Generated route types use Markless names:
 

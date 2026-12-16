@@ -20,15 +20,16 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-// Stands in for the install step: the scaffold's dependencies resolve to this checkout.
+// Stands in for the install step: the scaffold's dependencies resolve to this checkout. The scaffold lists no nitro; the router brings it.
 const linkedDependencies = [
 	['@markless/compiler', join(repoRoot, 'packages/compiler')],
 	['@markless/core', join(repoRoot, 'packages/core')],
 	['@markless/router', join(repoRoot, 'packages/router')],
 	['@markless/typescript-plugin', join(repoRoot, 'packages/typescript-plugin')],
+	['@tsrx/content-mapper', join(repoRoot, 'node_modules/@tsrx/content-mapper')],
+	['typescript', join(repoRoot, 'scripts/typescript-7/node_modules/typescript')],
 	['vite-plus', join(repoRoot, 'node_modules/vite-plus')],
 	['vite', join(repoRoot, 'node_modules/vite')],
-	['nitro', join(repoRoot, 'packages/router/node_modules/nitro')],
 ] as const;
 
 const servedPages: Record<Starter, ReadonlyArray<readonly [path: string, text: string]>> = {
@@ -44,7 +45,7 @@ const servedPages: Record<Starter, ReadonlyArray<readonly [path: string, text: s
 		['/docs/getting-started', '<nav aria-label="Docs">'],
 		[
 			'/docs/getting-started',
-			'<h1>Guide</h1><p>This catch-all MDX route renders its markdown inside a TSRX layout component.</p>',
+			'<h1>Guide</h1><p>This catch-all MDX route renders its markdown inside a TSRX component.</p>',
 		],
 	],
 };
@@ -156,7 +157,7 @@ test.each(STARTER_CHOICES.map((choice) => choice.value))(
 		await check(appRoot);
 		expect(await build(appRoot)).toEqual([]);
 		expect(scanBrowserOutput(clientOutputDir(appRoot), appRoot)).toEqual([]);
-		expect(await check(appRoot)).not.toContain('triple-slash-reference');
+		expect(existsSync(join(appRoot, 'markless-router-env.d.ts'))).toBe(false);
 
 		const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), {
 			cwd: appRoot,
@@ -175,6 +176,25 @@ test.each(STARTER_CHOICES.map((choice) => choice.value))(
 	},
 	180_000,
 );
+
+// The scaffold's own `test` script, from its one vite.config.ts.
+async function runTests(appRoot: string): Promise<string> {
+	const bin = join(repoRoot, 'node_modules/.bin');
+	const result = await execFileAsync(join(bin, 'vp'), ['run', 'test', '--run'], {
+		cwd: appRoot,
+		env: { ...process.env, NO_COLOR: '1', PATH: `${bin}:${process.env.PATH}` },
+	}).catch((error: { stdout?: string; stderr?: string }) => {
+		throw new Error(`vp run test failed:\n${error.stdout ?? ''}${error.stderr ?? ''}`);
+	});
+	return result.stdout + result.stderr;
+}
+
+test("a freshly scaffolded full-stack starter's test script calls its api handler with no server", async () => {
+	const appRoot = await scaffold('full-stack');
+	const output = await runTests(appRoot);
+	expect(output).toMatch(/Tests\s+1 passed/);
+	expect(existsSync(join(appRoot, 'node_modules/.nitro'))).toBe(false);
+}, 60_000);
 
 test('a type error in a .tsrx fails the scaffold check at its file, line and column, and passes once fixed', async () => {
 	const appRoot = await scaffold('minimal');

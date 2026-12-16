@@ -1209,6 +1209,11 @@ export type SemanticBranchSite = {
 	/** A plain `@if` test as a tree; absent for chains and `@switch`. */
 	readonly testExpression?: SemanticExpression;
 	/**
+	 * A plain `@if` whose test only asks whether one local is null or undefined
+	 * (`x === null`, `x != null`, `!x`, `x`): the local, and the arm shown while it holds a value.
+	 */
+	readonly presenceTest?: { readonly name: string; readonly presentArm: 0 | 1 };
+	/**
 	 * For an `@else if` chain or a `@switch` (native builds only): one test per arm in arm order, `null` for the `@else` or
 	 * `@default` arm. A `@switch` case's test is `discriminant === case`.
 	 */
@@ -1392,7 +1397,6 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT'
 		| 'MARKLESS_CSS_ANCHOR_ATTRIBUTE'
 		| 'MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED'
-		| 'MARKLESS_ATTACH_HOST_HIDDEN'
 		| 'MARKLESS_DETACHED_CONTENT_DYNAMIC'
 		| 'MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED'
 		| 'MARKLESS_GLOBAL_EVENT_UNKNOWN'

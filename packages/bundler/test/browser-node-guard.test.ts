@@ -508,11 +508,15 @@ describe('server env reads', () => {
 });
 
 describe('a browser build that keeps server code or a server env read', () => {
-	async function guardedBuild(root: string, serverOnly?: (id: string) => boolean): Promise<string> {
-		const guard = browserNodeGuard();
-		if (serverOnly) guard.api.declareServerOnlyModules(serverOnly);
+	async function guardedBuild(root: string): Promise<string> {
 		try {
-			await build({ root, configFile: false, logLevel: 'silent', build: { write: false }, plugins: [guard] });
+			await build({
+				root,
+				configFile: false,
+				logLevel: 'silent',
+				build: { write: false },
+				plugins: [browserNodeGuard()],
+			});
 		} catch (error) {
 			return (error as Error).message;
 		}
@@ -544,29 +548,6 @@ describe('a browser build that keeps server code or a server env read', () => {
 		expect(await guardedBuild(root)).toBe('');
 	});
 
-	test('a module the host declares server-only fails at the first one on the path', async () => {
-		const root = await app({
-			'index.html': html,
-			'main.ts': "import { total } from './server/total.ts';\nconsole.log(total());",
-			'server/total.ts': "import { rows } from './rows.ts';\nexport const total = () => rows.length;",
-			'server/rows.ts': 'export const rows = [1, 2];',
-		});
-		const message = await guardedBuild(root, (id) => id.startsWith(join(root, 'server/')));
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expect(message).toContain('  → server/total.ts\n      is server-only');
-		expect(message).not.toContain('server/rows.ts');
-	});
-
-	test('a server-only constant the bundler would inline into the page still fails', async () => {
-		const root = await app({
-			'index.html': html,
-			'main.ts': "import { LIMIT, NAME } from './limits.ts';\nconsole.log(LIMIT, NAME);",
-			'limits.ts': "export const LIMIT = 42;\nexport const NAME = 'n';",
-		});
-		const message = await guardedBuild(root, (id) => id === join(root, 'limits.ts'));
-		expect(message).toContain('  → limits.ts\n      is server-only');
-	});
-
 	test.each(['raw', 'url'])(
 		'an env file imported with ?%s fails and its text ships nowhere',
 		async (query) => {
@@ -582,44 +563,41 @@ describe('a browser build that keeps server code or a server env read', () => {
 		},
 	);
 
-	test('a web worker bundle that reaches a server-only module fails', async () => {
+	test('a web worker bundle that keeps a server env read fails', async () => {
 		const root = await app({
 			'index.html': html,
 			'main.ts':
 				"new Worker(new URL('./total-worker.ts', import.meta.url), { type: 'module' });",
-			'total-worker.ts':
-				"import { total } from './server/total.ts';\nself.postMessage(total());",
-			'server/total.ts': 'export const total = () => 2;',
+			'total-worker.ts': "import { total } from './total.ts';\nself.postMessage(total());",
+			'total.ts': 'export const total = () => process.env.API_KEY;',
 		});
-		const guard = browserNodeGuard();
-		guard.api.declareServerOnlyModules((id) => id.startsWith(join(root, 'server/')));
 		const message = await build({
 			root,
 			configFile: false,
 			logLevel: 'silent',
 			build: { write: false },
 			worker: { format: 'es' },
-			plugins: [guard],
+			plugins: [browserNodeGuard()],
 		}).then(
 			() => '',
 			(error: Error) => error.message,
 		);
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expect(message).toContain('  total-worker.ts\n  → server/total.ts\n      is server-only');
+		expect(message).toContain(
+			'  total-worker.ts\n  → total.ts\n      reads process.env.API_KEY, which the browser gets as undefined',
+		);
 	});
 });
 
 describe('the dev server', () => {
 	async function devServer(root: string) {
-		const guard = browserNodeGuard();
-		guard.api.declareServerOnlyModules((id) => id.startsWith(join(root, 'server/')));
 		const server = await createServer({
 			root,
 			configFile: false,
 			logLevel: 'silent',
 			server: { host: '127.0.0.1', port: 0, ws: false },
 			optimizeDeps: { noDiscovery: true, include: [] },
-			plugins: [guard],
+			plugins: [browserNodeGuard()],
 		});
 		cleanups.push(() => server.close());
 		await server.listen();
@@ -627,30 +605,23 @@ describe('the dev server', () => {
 		return { server, origin: `http://127.0.0.1:${port}` };
 	}
 
-	test('refuses server-only files and env files to every request, naming the chain a browser module took', async () => {
+	test('refuses env files to every request', async () => {
 		const root = await app({
-			'main.ts': "import { total } from './server/total.ts';\nconsole.log(total());",
-			'server/total.ts': "export const total = () => 'server-total-source-77c1'.length;",
-			'server/rows.sql': 'select server_rows_source_19ad;',
+			'main.ts': "import env from './.env?raw';\nconsole.log(env);",
 			'.env': 'VENDOR_API_KEY=dotenv-key-0b3e',
 		});
 		const { server, origin } = await devServer(root);
 		await server.environments.client!.transformRequest('/main.ts');
-		const imported = await fetch(`${origin}/server/total.ts`);
+		const imported = await fetch(`${origin}/.env?raw`);
 		const importedBody = await imported.text();
 		expect(imported.status).toBe(500);
 		expect(importedBody).toContain(SERVER_IN_BROWSER_ERROR);
-		expect(importedBody).toContain('main.ts\\n  → server/total.ts\\n      is server-only');
-		for (const path of [
-			'/server/total.ts?raw',
-			'/server/total.ts?import',
-			'/server/rows.sql',
-			'/.env?raw',
-		]) {
+		expect(importedBody).toContain('  .env\\n      is an env file');
+		for (const path of ['/.env', '/.env?url', '/.env?import']) {
 			const response = await fetch(`${origin}${path}`);
 			const body = await response.text();
 			expect(response.ok, path).toBe(false);
-			expect(body, path).not.toMatch(/server-total-source|server_rows_source|dotenv-key/);
+			expect(body, path).not.toContain('dotenv-key');
 		}
 	});
 
@@ -681,28 +652,24 @@ describe('the dev server', () => {
 });
 
 describe('the guard judges what the browser keeps, through any shape of re-export', () => {
-	type Rule = 'builtin' | 'global' | 'env read' | 'env file' | 'server-only' | 'server-only barrel';
+	type Rule = 'builtin' | 'global' | 'env read' | 'env file';
 	type Mode = 'build' | 'worker' | 'dev';
-	const rules: Rule[] = ['builtin', 'global', 'env read', 'env file', 'server-only', 'server-only barrel'];
+	const rules: Rule[] = ['builtin', 'global', 'env read', 'env file'];
 	const modes: Mode[] = ['build', 'worker', 'dev'];
 	const leafSource: Record<Rule, string> = {
 		builtin: "import { hostname } from 'node:os';\nexport const thing = () => hostname();",
 		global: 'export const thing = () => process.cwd();',
 		'env read': 'export const thing = () => process.env.API_KEY;',
 		'env file': "import text from './.env.local?raw';\nexport const thing = () => text;",
-		'server-only': "export const thing = () => 'server-only-source-5d2e';",
-		'server-only barrel': "export const thing = () => 'server-only-source-5d2e';",
 	};
 	const finding: Record<Rule, (module: string) => string> = {
 		builtin: (module) => `  → ${module}\n      imports "node:os", a Node built-in module`,
 		global: (module) => `  → ${module}\n      uses \`process\``,
 		'env read': (module) => `  → ${module}\n      reads process.env.API_KEY`,
 		'env file': () => '.env.local\n      is an env file',
-		'server-only': (module) => `  → ${module}\n      is server-only`,
-		'server-only barrel': (module) => `  → ${module}\n      is server-only`,
 	};
 
-	type Shape = { files: Record<string, string>; uses: string; serverOnly: string[]; reported: string };
+	type Shape = { files: Record<string, string>; uses: string; reported: string };
 	function dropped(variant: 'own' | 're-export' | 'import', rule: Rule, keep: boolean): Shape {
 		const label = "export const label = 'label';";
 		const mixed = {
@@ -716,7 +683,6 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 			uses: keep
 				? "import { thing } from './mixed.ts';\nconsole.log(thing());"
 				: "import { label } from './mixed.ts';\nconsole.log(label);",
-			serverOnly: rule.startsWith('server-only') ? [owner] : [],
 			reported: finding[rule](owner),
 		};
 	}
@@ -734,15 +700,13 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 		const entry = levels === 1 ? 'barrel.ts' : 'outer.ts';
 		const files: Record<string, string> = { 'leaf.ts': leafSource[rule], 'barrel.ts': inner };
 		if (levels === 2) files['outer.ts'] = outer;
-		const barrels = rule === 'server-only barrel' ? Object.keys(files) : ['leaf.ts'];
 		return {
 			files,
 			uses:
 				kind === 'namespace'
 					? `import { ns } from './${entry}';\nconsole.log(ns.thing());`
 					: `import { thing } from './${entry}';\nconsole.log(thing());`,
-			serverOnly: rule.startsWith('server-only') ? barrels : [],
-			reported: finding[rule](rule === 'server-only barrel' ? entry : 'leaf.ts'),
+			reported: finding[rule]('leaf.ts'),
 		};
 	}
 
@@ -758,8 +722,6 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 			...shape.files,
 		});
 		const guard = browserNodeGuard();
-		const serverOnly = new Set(shape.serverOnly.map((file) => join(root, file)));
-		guard.api.declareServerOnlyModules((id) => serverOnly.has(id));
 		if (mode !== 'dev') {
 			return build({
 				root,
@@ -798,7 +760,7 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 	}
 
 	const expectFailure = (message: string, rule: Rule, shape: Shape) => {
-		expect(message).toContain(rule.startsWith('server-only') || rule.startsWith('env') ? SERVER_IN_BROWSER_ERROR : 'MARKLESS_NODE_IN_BROWSER');
+		expect(message).toContain(rule.startsWith('env') ? SERVER_IN_BROWSER_ERROR : 'MARKLESS_NODE_IN_BROWSER');
 		expect(message).toContain(shape.reported);
 	};
 
@@ -810,9 +772,7 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 				test(`${mode}, ${rule}: an export the browser drops, ${variant}`, async () => {
 					const shape = dropped(variant, rule, false);
 					const message = await outcome(mode, rule, shape);
-					// A server-only module's other export is server code too.
-					const keepsServerCode = variant === 'own' && rule.startsWith('server-only');
-					if (devLoadsAll || keepsServerCode) expectFailure(message, rule, shape);
+					if (devLoadsAll) expectFailure(message, rule, shape);
 					else expect(message).toBe('');
 				});
 				test(`${mode}, ${rule}: the same export kept, ${variant}`, async () => {

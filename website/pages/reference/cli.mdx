@@ -67,7 +67,7 @@ With npm, everything after **`--`** goes to the CLI. Without it, npm reads `--ye
 
 ## Each starter's files
 
-Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/markless-doctor.mjs`, plus `.vscode/` or `.zed/` for the editor you pick.
+Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` or `.zed/` for the editor you pick. `tsconfig.json` type-checks the files and folders the starter writes, and nothing it doesn't.
 
 ```txt title="minimal"
 document.tsrx
@@ -93,8 +93,8 @@ document.tsrx
 pages/index.mdx
 pages/docs/index.mdx
 pages/docs/[...slug].mdx
-components/docs/Sidebar.tsrx
-components/layouts/DocsLayout.tsrx
+components/docs/Article.tsrx
+components/docs/Nav.tsrx
 ```
 
 ## A new app's scripts
@@ -104,10 +104,10 @@ components/layouts/DocsLayout.tsrx
 | `dev` | `vp dev` | Starts the dev server on `http://localhost:3000`. |
 | `build` | `vp build` | Builds the app and its server into `.output/`. |
 | `preview` | `vp preview` | Serves the build. |
-| `check` | `vp check && markless-tsc` | Checks formatting and lint, then type-checks `.tsrx` files (from the next release). |
-| `doctor` | `node scripts/markless-doctor.mjs` | Checks the Markless packages and `tsconfig.json`, then builds. Add `-- --no-build` to skip the build. |
+| `check` | `vp check && vp run typecheck` | Checks formatting and lint, then runs `typecheck`. |
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test` | Runs Vitest. |
+| `typecheck` | `node scripts/route-types.mjs && tsc --runExternalCode` | Writes the route types, then type-checks every `.ts` and `.tsrx` file with TypeScript 7.1. `--runExternalCode` lets TypeScript run `@tsrx/content-mapper`, which reads `.tsrx`. |
 
 `vp` is the Vite+ command line, so run `vp build`, not `vite build`. `node .output/server/index.mjs` runs the built server and reads the `PORT` variable.
 

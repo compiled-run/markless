@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 17,
+			"reason": "the Async page's new Keep a page fresh recipe (two tested Code blocks): /concepts/state preloads the linked Async page's module; measured on PR #1592 CI run 49717796147 against merge-queue run 49702253227 (968d13233); bench pages unchanged, so the attach idle start adds nothing to a guarded page",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 7740,
+			"reason": "the Async page's new Keep a page fresh recipe (two tested Code blocks): /concepts/state preloads the linked Async page's module; measured on PR #1592 CI run 49717796147 against merge-queue run 49702253227 (968d13233); bench pages unchanged, so the attach idle start adds nothing to a guarded page",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "the Async page's new Keep a page fresh recipe (two tested Code blocks): /concepts/state preloads the linked Async page's module; measured on PR #1592 CI run 49717796147 against merge-queue run 49702253227 (968d13233); bench pages unchanged, so the attach idle start adds nothing to a guarded page",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": -455,
+			"reason": "the Async page's new Keep a page fresh recipe (two tested Code blocks): /concepts/state preloads the linked Async page's module; measured on PR #1592 CI run 49717796147 against merge-queue run 49702253227 (968d13233); bench pages unchanged, so the attach idle start adds nothing to a guarded page",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": -537,
+			"reason": "the Async page's new Keep a page fresh recipe (two tested Code blocks): /concepts/state preloads the linked Async page's module; measured on PR #1592 CI run 49717796147 against merge-queue run 49702253227 (968d13233); bench pages unchanged, so the attach idle start adds nothing to a guarded page",
+			"date": "2026-12-16"
+		}
+	]
+}
