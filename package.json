@@ -13,7 +13,7 @@
 		"docs:errors": "node website/tooling/errors.ts",
 		"docs:errors:check": "node website/tooling/errors.ts --check",
 		"typecheck": "node packages/typescript-plugin/src/tsc.ts -p tsconfig.json",
-		"typecheck:ts7": "node scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.json --runExternalCode --noEmit && pnpm --dir website run route-types && node scripts/typescript-7/node_modules/typescript/bin/tsc -p website/tsconfig.json --runExternalCode --noEmit",
+		"typecheck:ts7": "node scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.check.json --runExternalCode --noEmit && pnpm --dir website run route-types && node scripts/typescript-7/node_modules/typescript/bin/tsc -p website/tsconfig.check.json --runExternalCode --noEmit",
 		"markless-tsc": "node packages/typescript-plugin/src/tsc.ts",
 		"fmt": "vp fmt",
 		"lint": "vp lint",

@@ -48,7 +48,7 @@ These are the messages TypeScript gives in a `.tsrx` file:
 
 ## `npm run check` checks the whole app
 
-From the next Markless release, `npm run check` type-checks every `.tsrx` file too, so CI can run the same check on each pull request:
+`npm run check` type-checks every `.tsrx` and `.ts` file with TypeScript 7.1, the same checker your editor runs, so CI can run the same check on each pull request:
 
 ```text title="terminal"
 $ npm run check
@@ -58,6 +58,6 @@ pages/card.tsrx(8,11): error TS2322: Type 'string' is not assignable to type 'nu
 pages/card.tsrx(9,8): error TS2552: Cannot find name 'titel'. Did you mean 'title'?
 ```
 
-Each error gives the file, the line and the column. It exits with code 2 until you fix them, then prints only the two `pass` lines. `npm run build` still stops only on Markless errors, so a wrong prop builds.
+Each error gives the file, the line and the column. It exits with code 2 until you fix them, then prints only the two `pass` lines. The check runs `tsc --runExternalCode`: the flag lets TypeScript start the content mapper that reads `.tsrx` files. `npm run build` still stops only on Markless errors, so a wrong prop builds.
 
 [Editor setup](/tooling/editor-setup) turns the check on.
