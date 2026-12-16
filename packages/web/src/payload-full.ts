@@ -45,7 +45,6 @@ export type ResumePayloadScriptsInput = EncodedPayloadScripts &
 		| 'renderBranchHtml'
 		| 'renderAsyncBoundary'
 		| 'renderData'
-		| 'rowParts'
 		| 'loadRepeatModules'
 	> & {
 		readonly root: ResumeDomElement;

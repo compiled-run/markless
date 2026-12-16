@@ -247,7 +247,6 @@ async function startDecodedResume(
 		renderBranchHtml: input.renderBranchHtml,
 		renderAsyncBoundary: input.renderAsyncBoundary,
 		renderData: input.renderData,
-		rowParts: input.rowParts,
 		loadRepeatModules: input.loadRepeatModules,
 	});
 	const retiring = runtime;

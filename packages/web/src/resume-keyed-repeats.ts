@@ -6,7 +6,6 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeNestedRepeatsHost,
 	ResumeRenderDataThunk,
-	ResumeRowParts,
 	ResumeRepeatRowHook,
 	ResumeRowRoot,
 	ResumeRuntimeInput,
@@ -77,6 +76,8 @@ type RowMintHost = {
 		graph?: RuntimeGraph,
 		host?: RowComponentHost,
 	) => Promise<RowMint>;
+	// Row parts by name (a row's @if, a live @empty arm, leaving rows); each page adds its own.
+	readonly __marklessRowParts?: Readonly<Record<string, () => Promise<Partial<RowMint>>>>;
 };
 type RowMintCell = { mint?: RowMint; load?: Promise<RowMint>; hosted?: boolean };
 const rowMintCells = new WeakMap<object, RowMintCell>();
@@ -91,15 +92,14 @@ function loadRowMint(
 	renderData?: ResumeRenderDataThunk,
 	graph?: RuntimeGraph,
 	host?: RowComponentHost,
-	parts: ResumeRowParts = [],
 ): Promise<RowMint> | undefined {
-	const load = (globalThis as RowMintHost).__marklessRowMint;
+	const { __marklessRowMint: load, __marklessRowParts: parts = {} } = globalThis as RowMintHost;
 	if (!load) return undefined;
 	const cell = rowMintCell(graph);
 	// A @try's repeat may load it hostless.
 	if (host && !cell.hosted) cell.load = undefined;
 	cell.hosted ||= !!host;
-	return (cell.load ||= Promise.all([load(renderData, graph, host), ...parts.map((part) => part())]).then(
+	return (cell.load ||= Promise.all([load(renderData, graph, host), ...Object.values(parts).map((part) => part())]).then(
 		(loaded) => (cell.mint = Object.assign({}, ...loaded)),
 	));
 }
@@ -173,7 +173,6 @@ export function wireKeyedRepeats(
 		readonly events: ResumeEventWiring;
 		readonly storeContainerSubscription: (release: () => void) => void;
 		readonly renderData?: ResumeRenderDataThunk;
-		readonly rowParts?: ResumeRowParts;
 		readonly root?: ResumeDomElement;
 		readonly pageRepeats?: ReadonlyArray<ResumeKeyedRepeatRecord>;
 		readonly painted?: PaintSnapshot;
@@ -318,7 +317,7 @@ export function wireKeyedRepeats(
 				rowBehaviors?.sync(input, repeat, rowRootsByKey);
 		};
 		const readyMint = (): Promise<RowMint> | undefined =>
-			loadRowMint(input.renderData, input.graph, rowComponentHost, input.rowParts)?.then(async (mint) => {
+			loadRowMint(input.renderData, input.graph, rowComponentHost)?.then(async (mint) => {
 				if (!slots.ready && repeat.rowTemplate?.componentName) {
 					if (!mint.slotReader)
 						throw new Error(`MARKLESS_REPEAT_ROW_SLOT_READER_MISSING: ${repeat.id}`);

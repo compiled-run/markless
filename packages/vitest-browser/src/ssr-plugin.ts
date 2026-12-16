@@ -83,19 +83,15 @@ function islandResumeModuleSource(modulePaths: ReadonlyArray<string>): string {
 		const symbolUrl = `${moduleUrl}?markless-symbols`;
 		const renderDataUrl = `${moduleUrl}?markless-render-data`;
 		return (
-			`{ prefix: ${JSON.stringify(prefix)}, loadModule() { return import(${JSON.stringify(symbolUrl)}).then(marklessIslandModule); }, loadSymbol(symbolId) { ` +
-			`return import(${JSON.stringify(symbolUrl)}).then((mod) => marklessIslandModule(mod).loadSymbol(symbolId.slice(${prefix.length}))); }, ` +
+			`{ prefix: ${JSON.stringify(prefix)}, loadSymbol(symbolId) { ` +
+			`return import(${JSON.stringify(symbolUrl)}).then((mod) => mod.loadSymbol(symbolId.slice(${prefix.length}))); }, ` +
 			`loadRenderData() { return import(${JSON.stringify(renderDataUrl)}).then((mod) => mod.marklessPrerenderData); } }`
 		);
 	});
 	return [
 		`import { createIslandResumeContainerEvent } from './island-resume.ts';`,
 		'',
-		// As an MDX route does: an island adds the row parts its module exports once that module is here, and resume loads the modules of lists that can build rows first.
-		'const marklessRowParts = [];',
-		'const marklessIslandsSeen = new WeakSet();',
-		'const marklessIslandModule = (mod) => (marklessIslandsSeen.has(mod) || (marklessIslandsSeen.add(mod), marklessRowParts.push(...(mod.marklessRowParts ?? []))), mod);',
-		`const marklessIslandResume = createIslandResumeContainerEvent([${loaders.join(', ')}], marklessRowParts);`,
+		`const marklessIslandResume = createIslandResumeContainerEvent([${loaders.join(', ')}]);`,
 		emitQueuedResumeContainerEvent(
 			'export async function resumeContainerEvent(input) {\n\treturn marklessIslandResume(input);\n}',
 		),

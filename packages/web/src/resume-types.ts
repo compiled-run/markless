@@ -430,7 +430,6 @@ export type ResumeSharedPatchDispatcher = (patch: RuntimeGraphSharedPatch) => vo
  * module a client-routed document evaluated took the slot from the first. Lazy
  * so a page that never mints never fetches the render-data chunk.
  */
-export type ResumeRowParts = ReadonlyArray<() => Promise<object>>;
 export type ResumeRenderDataThunk = () =>
 	| import('./prerender/evaluator.ts').PrerenderDataSurface
 	| Promise<import('./prerender/evaluator.ts').PrerenderDataSurface>;
@@ -474,8 +473,6 @@ export type ResumeRuntimeInput = {
 	readonly onError?: ResumeRuntimeErrorHook;
 	readonly demandAsyncBoundaries?: boolean;
 	readonly renderData?: ResumeRenderDataThunk;
-	/** The row parts this page's build named (a row's own @if, an @empty arm's live values, leaving rows); each loads its piece. */
-	readonly rowParts?: ResumeRowParts;
 	/** Loads the modules these repeats were compiled in, on a page that loads each part's module on demand (an MDX page's islands); those modules name the row code. */
 	readonly loadRepeatModules?: (
 		repeats: ReadonlyArray<ResumeKeyedRepeatRecord>,

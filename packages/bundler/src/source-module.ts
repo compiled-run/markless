@@ -368,8 +368,6 @@ export function emitSourceModule(input: {
 		input.publicRenderRootExportName
 			? csrRootLocalName(input.publicRenderRootExportName)
 			: null;
-	// A CSR mount starts the runtime from this module's app object, and an MDX page adds an island's parts once it loads this module.
-	const clientRowParts = input.environment === 'client' ? rowPartsList(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots) : null;
 	return [
 		(!input.publicSsrModuleSource && !input.publicRenderModuleSource) ||
 		symbolsOnly ||
@@ -445,7 +443,6 @@ export function emitSourceModule(input: {
 		// dragged the resume module in. The line is page-agnostic, so installing it
 		// twice on a resumed page is the same assignment, not a second page's.
 		input.environment === 'client' ? clientRowMintLoader(input) : null,
-		clientRowParts ? `export const ${ROW_PARTS_BINDING} = ${clientRowParts};` : null,
 		'',
 		emitLoadSymbol(input),
 		symbolsOnly && input.scalarActions
@@ -526,7 +523,6 @@ export function emitSourceModule(input: {
 					rootExportName: input.publicRenderRootExportName,
 					csrRootName,
 					symbolLoaderName: routeSymbols ? 'marklessSsrLoadSymbolRoute' : 'loadSymbol',
-					rowParts: clientRowParts !== null,
 					ssrExportName: input.publicRenderSsrExportName,
 					ssrComponents: input.publicRenderSsrComponentExports ?? [],
 					canonicalRenderData,
@@ -826,26 +822,27 @@ function componentRowLoader(input: {
 		: undefined;
 }
 
-// The row parts this page's records need (a row's own @if, an @empty arm's live values, leaving rows); the page hands them to the runtime it starts.
-function rowPartsList(
+// The parts the repeat runtime spreads over the mint it loads: a row's own @if, and an @empty arm's live values, each only where a page has one.
+// Registered by name, not claimed with one shared loader, so a page the router swaps in adds its parts to those an earlier page installed.
+function rowBranchesLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedEmptyArms = false,
 	moments = demandsUpdateMoments(runtimeDemandMap),
 ): string | null {
-	const parts = [
+	const lines = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
-			? "() => import('@markless/web/fns/row-branch-mint').then((branches) => branches.marklessRowBranches())"
+			? "(globalThis.__marklessRowParts ??= {}).branches ??= () => import('@markless/web/fns/row-branch-mint').then((branches) => branches.marklessRowBranches());"
 			: null,
-		linkedEmptyArms ||
-		demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
-			? "() => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots())"
+		linkedEmptyArms || demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
+			? "(globalThis.__marklessRowParts ??= {}).emptyArms ??= () => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots());"
 			: null,
+		// Rows with an onBeforeRemove handler: dropping a row hands it to that handler.
 		moments
-			? "() => import('@markless/web/fns/update-moments-exit').then((exits) => exits.marklessExitPart())"
+			? "(globalThis.__marklessRowParts ??= {}).exits ??= () => import('@markless/web/fns/update-moments-exit').then((exits) => exits.marklessExitPart());"
 			: null,
-	].filter((part): part is string => part !== null);
-	return parts.length > 0 ? `[${parts.join(', ')}]` : null;
+	].filter((line): line is string => line !== null);
+	return lines.length > 0 ? lines.join('\n') : null;
 }
 
 // Whichever mint this page's repeats demand, for client output that has no resume module.
@@ -875,6 +872,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
 		),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
 		rowBehaviorsLoader(input.runtimeDemandMap),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
 	].filter((line): line is string => line !== null);
@@ -923,7 +921,6 @@ const UPDATE_MOMENTS_RUNTIME_MODULE_ID = 'web/fns/update-moments';
 const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
 const ROW_SLOT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-slot-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
-const ROW_PARTS_BINDING = 'marklessRowParts';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
 
 /** True when a handler of this module itself is an update moment. */
@@ -1030,12 +1027,6 @@ export function emitResumeModule(input: {
 		servedPlansOnly ? { ...input, runtimeDemandMap: input.servedScalarPlans } : input,
 	);
 	const stagedPrerender = (input.prerenderTriggerGroups?.length ?? 0) > 0;
-	const rowParts = rowPartsList(
-		input.runtimeDemandMap,
-		input.linkedRowBranches,
-		input.linkedEmptyArmSlots,
-		input.updateMoments === true,
-	);
 	// Every resume module owns dispatch through the same queue. Staged modules
 	// may replace the active handler, while ordinary modules remain the fallback
 	// authority for interactions outside the staged closure. The queue is not a
@@ -1070,7 +1061,6 @@ export function emitResumeModule(input: {
 				!input.prerenderDataId,
 			input.streamsArms === true,
 			input.updateMoments === true,
-			rowParts !== null,
 		),
 	);
 	const closureImports = [
@@ -1141,7 +1131,7 @@ export function emitResumeModule(input: {
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
 		),
-		rowParts ? `const ${ROW_PARTS_BINDING} = ${rowParts};` : null,
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true),
 		rowBehaviorsLoader(input.runtimeDemandMap),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
 		scalarSpecializations.length > 0
@@ -1400,8 +1390,6 @@ function emitCompiledAppDefault(input: {
 	/** Module-local name of the direct-CSR root, when this variant carries it. */
 	readonly csrRootName: string | null;
 	readonly symbolLoaderName: string;
-	/** This module declares the row parts its rows need; the app hands them to the runtime a CSR mount starts. */
-	readonly rowParts?: boolean;
 	readonly ssrExportName: string | null;
 	readonly ssrComponents: ReadonlyArray<{
 		readonly exportName: string;
@@ -1518,7 +1506,6 @@ function emitCompiledAppDefault(input: {
 		'const marklessCompiledApp = {',
 		...renderCsrEntry,
 		...renderDataEntry,
-		...(input.rowParts ? [`\trowParts: ${ROW_PARTS_BINDING},`] : []),
 		...symbolLoaderEntry,
 		...renderSsrEntry,
 		...renderSsrComponentsEntry,
@@ -1550,7 +1537,6 @@ const RESERVED_MODULE_BINDINGS: ReadonlySet<string> = new Set([
 	'marklessPrerenderData',
 	'marklessRenderData',
 	'marklessRenderSsr',
-	'marklessRowParts',
 	'marklessSsrLoadSymbolRoute',
 	'payloadRuntimeDemandMap',
 	'payloadState',
@@ -1637,7 +1623,6 @@ function emitResumeContainerEvent(
 	routedClosures = false,
 	streamsArms = false,
 	moments = false,
-	rowParts = false,
 ): string {
 	// An in-place navigation that swapped the page while a wake awaited code gave the container a new lifetime: the wake stops before reading the next page's DOM.
 	const lifeOpen = (indent: string) => `${indent}const marklessLife = handoff.root.__mL;`;
@@ -1661,10 +1646,8 @@ function emitResumeContainerEvent(
 	// The page a component row is rendered against, handed to the resume runtime
 	// so the mint reads it off this container instead of off a shared global.
 	// Lazy: a page that never mints never fetches the render-data chunk.
-	const pageEntries = (indent: string, expression: string): ReadonlyArray<string> => [
-		...(componentRowRenderDataId ? [`${indent}renderData: () => ${expression},`] : []),
-		...(rowParts ? [`${indent}rowParts: ${ROW_PARTS_BINDING},`] : []),
-	];
+	const renderDataEntry = (indent: string, expression: string): ReadonlyArray<string> =>
+		componentRowRenderDataId ? [`${indent}renderData: () => ${expression},`] : [];
 	const fullResumeHandoff =
 		stagedPrerender && prerenderDataId
 			? [
@@ -1692,7 +1675,7 @@ function emitResumeContainerEvent(
 					'\t\t\t\troot: handoff.root,',
 					`\t\t\t\tloadSymbol: ${loadSymbolName},`,
 					`\t\t\t\trenderAsyncBoundary: (boundaryId, status, graph) => renderPrerenderBoundary(marklessPrerenderData, boundaryId, status, graph, ${loadSymbolName}),`,
-					...pageEntries('\t\t\t\t', 'marklessPrerenderData'),
+					...renderDataEntry('\t\t\t\t', 'marklessPrerenderData'),
 					'\t\t\t})).runtime;',
 					'\t\t})();',
 					'\t\tconst marklessFullRuntime = await handoff.root.__marklessFullResumeRuntime;',
@@ -1704,7 +1687,7 @@ function emitResumeContainerEvent(
 					'\tconst { runtime } = await resumePrerenderTriggerGroup({',
 					'\t\t...records, groupId: group.groupId, graphNodeIds: group.graphNodeIds,',
 					'\t\troot: handoff.root, loadSymbol: group.loadSymbol, prepareBoundaryArm: group.prepareBoundaryArm, renderBoundaryArm: group.renderBoundaryArm,',
-					...pageEntries('\t\t', 'marklessLoadPrerenderData()'),
+					...renderDataEntry('\t\t', 'marklessLoadPrerenderData()'),
 					'\t});',
 					'\tawait runtime.dispatch(handoff.event, { syncPolicyAlreadyApplied: handoff.syncPolicyAlreadyApplied === true, propagationStopped: handoff.propagationStopped === true, ignoreUnmatched: true });',
 					'}',
@@ -1730,7 +1713,7 @@ function emitResumeContainerEvent(
 						'\t\t\troot: handoff.root,',
 						`\t\t\tloadSymbol: ${wakeLoadSymbol},`,
 						`\t\t\trenderAsyncBoundary: (boundaryId, status, graph) => renderPrerenderBoundary(marklessPrerenderData, boundaryId, status, graph, ${loadSymbolName}),`,
-						...pageEntries('\t\t\t', 'marklessPrerenderData'),
+						...renderDataEntry('\t\t\t', 'marklessPrerenderData'),
 						...(streamsArms || moments
 							? ['\t\t});', ...(streamsArms ? armsStarted('\t\t') : []), ...(moments ? [updateMomentsInstall('\t\t', wakeLoadSymbol)] : []), '\t\treturn resumed.runtime;']
 							: ['\t\t})).runtime;']),
@@ -1750,7 +1733,7 @@ function emitResumeContainerEvent(
 						'		document: handoff.document,',
 						'		root: handoff.root,',
 						`		loadSymbol: ${wakeLoadSymbol},`,
-						...pageEntries(
+						...renderDataEntry(
 							'\t\t',
 							`import(${singleQuoted(componentRowRenderDataId)}).then((data) => data.marklessPrerenderData)`,
 						),
@@ -1806,7 +1789,6 @@ function emitResumeContainerEvent(
 			'		event: input.event,',
 			'		element: input.element,',
 			'		runtimeDemandMap: payloadRuntimeDemandMap,',
-			...(rowParts ? [`\t\trowParts: ${ROW_PARTS_BINDING},`] : []),
 			'		syncPolicyAlreadyApplied: input.syncPolicyAlreadyApplied === true,',
 			'		propagationStopped: input.propagationStopped === true,',
 			`		loadSymbol: ${loadSymbolName},`,

@@ -8,7 +8,6 @@ import {
 // the router's own mdx-route module reaches into web/ and serializer/.
 import {
 	createMdxRenderDataSurface,
-	loadMdxRepeatModules,
 	loadMdxSymbol,
 	type MdxRoutePart,
 	type MdxSymbolLoader,
@@ -79,7 +78,6 @@ type IslandResumeInput = {
  */
 export function createIslandResumeContainerEvent(
 	loaders: ReadonlyArray<IslandLoader>,
-	rowParts: ReadonlyArray<() => Promise<object>> = [],
 ): (input: IslandResumeInput) => Promise<void> {
 	// The composed page's resume half never loads an island's own source module,
 	// which is where the bundler installs this loader (emitRosterResumeLoaderInstall
@@ -104,8 +102,6 @@ export function createIslandResumeContainerEvent(
 			root: input.root as never,
 			loadSymbol,
 			renderData,
-			rowParts,
-			loadRepeatModules: (repeats) => loadMdxRepeatModules(repeats, loaders),
 		});
 		// `0` is the inline resumer's self-wake spelling; the runtime accepts it
 		// the same way the router's emitted resume entry passes it through.

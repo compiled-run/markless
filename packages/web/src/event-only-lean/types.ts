@@ -103,7 +103,6 @@ export type ResumeEventOnlyFromPayloadDocumentInput = {
 		symbolId: string,
 	) => EventOnlyResumeSymbol | Promise<EventOnlyResumeSymbol>;
 	readonly loadFullResume?: (input: ResumeEventOnlyFromPayloadDocumentInput) => unknown;
-	readonly rowParts?: ReadonlyArray<() => Promise<object>>;
 };
 
 export type EventOnlyResumeContainer = {

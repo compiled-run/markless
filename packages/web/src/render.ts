@@ -28,7 +28,6 @@ export type CsrRenderOutput = {
 };
 
 export type CsrRenderArtifact = {
-	readonly rowParts?: ResumeRuntimeInput['rowParts'];
 	readonly renderData?:
 		| PrerenderDataSurface
 		| Promise<PrerenderDataSurface>
@@ -131,11 +130,7 @@ async function renderCsr(
 						await import('./render-canonical.ts')
 					).renderCanonicalClientOutput(component, options.target);
 	const startCsrRuntime = async (runtimeOutput: CsrRenderOutput) =>
-		(await import('./render-csr.ts')).renderCsrRuntime({
-			output: runtimeOutput,
-			options,
-			rowParts: typeof component === 'function' ? undefined : component.rowParts,
-		});
+		(await import('./render-csr.ts')).renderCsrRuntime({ output: runtimeOutput, options });
 	if (output.view && hasKeyedRepeats(output.view)) {
 		const repeats = await import('./repeat-runtime.ts');
 		if (output.state) {

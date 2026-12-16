@@ -157,7 +157,6 @@ function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): strin
 	return [
 		`import { createMdxRenderDataSurface, loadMdxSymbol, mdxSymbolLoader${resume ? ', loadMdxRepeatModules, tryResumeMdxScalar' : ''} } from '${MDX_ROUTE_RUNTIME_SPECIFIER}';`,
 		...renderBehaviorsLoaderImports(route.components),
-		'const marklessRowParts = [];',
 		`const marklessMdxSymbolLoaders = ${renderSymbolLoaders(route.components)};`,
 		`const marklessMdxRenderData = ${renderMdxRenderDataLoader(route.components, id, route.parts, resume)};`,
 		renderOverlayLoader(),
@@ -186,7 +185,6 @@ function emitComposedMdxRoute(route: MdxRoute, id: string): string {
 	return [
 		`import { composeMdxState, composeMdxView, createMdxRenderDataSurface, loadMdxRepeatModules, loadMdxSymbol, mdxKeptState, mdxSymbolLoader, renderMdxChild, tryResumeMdxScalar } from '${MDX_ROUTE_RUNTIME_SPECIFIER}';`,
 		...route.imports,
-		'const marklessRowParts = [];',
 		'',
 		`const marklessMdxParts = ${JSON.stringify(route.parts)};`,
 		`const marklessMdxSymbolLoaders = ${renderSymbolLoaders(route.components)};`,
@@ -243,7 +241,6 @@ function renderMdxResumeHandler(): string[] {
 				'    loadSymbol: marklessMdxLoadSymbol,',
 				'    handoffDispatchOptions: marklessMdxDispatchOptions,',
 				'    loadRepeatModules: repeats => loadMdxRepeatModules(repeats, marklessMdxSymbolLoaders),',
-				'    rowParts: marklessRowParts,',
 				'    renderData: marklessMdxRenderData,',
 				'  });',
 				'  await runtime.dispatch(input.event, marklessMdxDispatchOptions(input));',
@@ -783,7 +780,7 @@ function renderSymbolLoaders(components: ReadonlyArray<MdxComponent>): string {
 	return `[${components
 		.map(
 			(component) =>
-				`mdxSymbolLoader(${JSON.stringify(component.prefix)}, () => import(${JSON.stringify(scalarPlanSourceReference(component.specifier))}), marklessRowParts)`,
+				`mdxSymbolLoader(${JSON.stringify(component.prefix)}, () => import(${JSON.stringify(scalarPlanSourceReference(component.specifier))}))`,
 		)
 		.join(', ')}]`;
 }

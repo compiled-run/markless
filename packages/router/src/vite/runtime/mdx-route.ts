@@ -78,7 +78,6 @@ export type MdxSymbolLoader = {
 
 type MdxIslandModule = {
 	readonly loadSymbol: (symbolId: string) => unknown;
-	readonly marklessRowParts?: ReadonlyArray<() => Promise<object>>;
 	readonly loadScalarActionPlan?: (
 		symbolId: string,
 	) => MdxScopedAction | undefined | Promise<MdxScopedAction | undefined>;
@@ -87,12 +86,7 @@ type MdxScopedAction = { readonly scope: string };
 type ResidentLoad = Promise<unknown> & { [PACK_RESIDENT]?: () => unknown };
 
 /** One island's symbols, loaded once from its own module; a failed load is retried on the next ask. */
-// `rowParts` is the page's list: an island adds the row parts its build named once its module is here, before any of its rows build.
-export function mdxSymbolLoader(
-	prefix: string,
-	importModule: () => Promise<MdxIslandModule>,
-	rowParts?: Array<() => Promise<object>>,
-) {
+export function mdxSymbolLoader(prefix: string, importModule: () => Promise<MdxIslandModule>) {
 	let module: Promise<MdxIslandModule> | undefined;
 	const loadModule = () => {
 		if (module) return module;
@@ -101,10 +95,7 @@ export function mdxSymbolLoader(
 		const loading = (module = importModule());
 		// An island in its own chunk loads without the pack's marker; once it has run, later symbols answer in the caller's task.
 		loading.then(
-			(mod) => {
-				(loading as ResidentLoad)[PACK_RESIDENT] ??= () => mod;
-				if (mod.marklessRowParts) rowParts?.push(...mod.marklessRowParts);
-			},
+			(mod) => void ((loading as ResidentLoad)[PACK_RESIDENT] ??= () => mod),
 			() => {
 				if (module === loading) module = undefined;
 			},

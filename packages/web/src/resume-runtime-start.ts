@@ -190,7 +190,6 @@ export async function startResumeRuntime(input: {
 				events,
 				storeContainerSubscription,
 				renderData: runtimeInput.renderData,
-				rowParts: runtimeInput.rowParts,
 				root: runtimeInput.root,
 			},
 			input.rowComponentHost,
