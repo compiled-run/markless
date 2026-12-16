@@ -135,11 +135,14 @@ type GeneratedLinkRoutes = MarklessRouterGeneratedRoutes extends {
 	? { readonly href: Href; readonly params: Params }
 	: { readonly href: string; readonly params: {} };
 
-/** Every href a `<Link>` takes: a page route, a route pattern, an asset or an external URL. */
+/** Every href a `<Link>` takes: a page route or route pattern (either may end in a query), an asset or an external URL. */
 export type LinkHref = GeneratedLinkRoutes['href'];
 
-type LinkParams<Href> = Href extends keyof GeneratedLinkRoutes['params']
-	? { readonly params: GeneratedLinkRoutes['params'][Href] }
+// A query after the path leaves the route, and so its params, to the path.
+type LinkPath<Href> = Href extends `${infer Path}?${string}` ? Path : Href;
+
+type LinkParams<Href> = LinkPath<Href> extends keyof GeneratedLinkRoutes['params']
+	? { readonly params: GeneratedLinkRoutes['params'][LinkPath<Href>] }
 	: { readonly params?: never };
 
 /** The props of a `<Link>` to `Href`: a route pattern takes its params, any other href takes none. */
