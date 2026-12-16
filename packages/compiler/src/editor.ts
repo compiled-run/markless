@@ -4,7 +4,7 @@ import {
 	type TsrxCodeMapping,
 	type TsrxTypeServiceOptions,
 } from './type-service.ts';
-import { unfinishedMemberAccesses } from './js-ast.ts';
+import { openTagStop, unfinishedMemberAccesses } from './js-ast.ts';
 
 /**
  * Compile Markless TSRX into the TSX and mappings consumed by Volar language tools.
@@ -47,11 +47,11 @@ function marklessTsxFor(
 	filename: string,
 ): MarklessTsrxTypeServiceResult {
 	const result = selection.result;
-	// `result.sourceAst` indexes the recovered source a ladder rung produced, while the
-	// mappings were translated back to the authored source. Everything below reasons about
-	// authored offsets, so AST positions cross over here and nowhere else.
-	addImportClauseInteriorMappings(result, source, selection.toAuthoredOffset);
-	escapeMarkupTextLessThan(result, selection.toAuthoredOffset);
+	// The TSRX tools read the tree at authored offsets, like the mappings, so a recovered tree's positions cross over here.
+	if (selection.source !== source)
+		moveTreeToAuthoredOffsets(result.sourceAst, selection.toAuthoredOffset);
+	addImportClauseInteriorMappings(result, source);
+	escapeMarkupTextLessThan(result);
 	return {
 		...result,
 		cssMappings: result.cssMappings.map((mapping, index) => ({
@@ -120,7 +120,7 @@ export function compileEditorSource(
 		removeDanglingMemberDots,
 		replaceIncompleteConstructs,
 		wrapMultiSiblingRenderRuns,
-		inferImmediatelyTerminatedClosingTag,
+		closeUnclosedTags,
 	] as const;
 	for (const transform of transformations) {
 		candidate = transform(candidate, source, fileName);
@@ -129,6 +129,7 @@ export function compileEditorSource(
 		try {
 			const compiled = compileTsrxForTypeService(candidate.source, fileName, options);
 			if (compiled.errors.length !== 0) continue;
+			markClosedTagsUnclosed(compiled, candidate.edits);
 			removeInferredClosingTagsFromGenerated(compiled, candidate.edits);
 			repairSelectedSourceMappings(compiled, candidate.edits);
 			for (const edit of candidate.edits) {
@@ -182,7 +183,6 @@ type AstNode = {
 function addImportClauseInteriorMappings(
 	compiled: MarklessTsrxTypeServiceResult,
 	source: string,
-	toAuthoredOffset: (offset: number) => number,
 ): void {
 	const program = compiled.sourceAst as AstNode | undefined;
 	if (program?.type !== 'Program') return;
@@ -199,20 +199,17 @@ function addImportClauseInteriorMappings(
 		);
 		const rawFirst = namedSpecifiers[0];
 		const rawLast = namedSpecifiers.at(-1);
-		if (rawFirst?.start === undefined || rawFirst.end === undefined || rawLast?.end === undefined)
+		if (
+			rawFirst?.start === undefined ||
+			rawFirst.end === undefined ||
+			rawLast?.end === undefined
+		)
 			continue;
 
-		// The clause is scanned in `source`, so every AST offset used here crosses into
-		// authored space first; a recovery rung that edited earlier text shifts them all.
-		const first = {
-			start: toAuthoredOffset(rawFirst.start),
-			end: toAuthoredOffset(rawFirst.end),
-		};
-		const last = { end: toAuthoredOffset(rawLast.end) };
-		const declarationStart =
-			declaration.start === undefined ? 0 : toAuthoredOffset(declaration.start);
-		const declarationEnd =
-			declaration.end === undefined ? source.length : toAuthoredOffset(declaration.end);
+		const first = { start: rawFirst.start, end: rawFirst.end };
+		const last = { end: rawLast.end };
+		const declarationStart = declaration.start ?? 0;
+		const declarationEnd = declaration.end ?? source.length;
 
 		let openBrace = first.start - 1;
 		while (openBrace >= declarationStart && /\s/.test(source[openBrace] ?? '')) {
@@ -259,23 +256,16 @@ function addImportClauseInteriorMappings(
  * the three characters it adds - the same generated-code edit `restoreTypedMemberAccess`
  * makes for a dot.
  */
-function escapeMarkupTextLessThan(
-	compiled: MarklessTsrxTypeServiceResult,
-	toAuthoredOffset: (offset: number) => number,
-): void {
-	// Compared against authored-space mapping offsets below, so the AST spans are moved
-	// out of the recovered source's coordinates first. A run of real tags sitting at the
-	// shifted position of a text node would otherwise be escaped into literal text.
-	const textSpans = markupTextSpans(compiled.sourceAst).map((span) => ({
-		start: toAuthoredOffset(span.start),
-		end: toAuthoredOffset(span.end),
-	}));
+function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void {
+	const textSpans = markupTextSpans(compiled.sourceAst);
 	if (textSpans.length === 0) return;
 
 	const positions = new Set<number>();
 	for (const mapping of compiled.mappings) {
 		const sourceStart = mapping.sourceOffsets[0];
-		const inText = textSpans.some((span) => sourceStart >= span.start && sourceStart < span.end);
+		const inText = textSpans.some(
+			(span) => sourceStart >= span.start && sourceStart < span.end,
+		);
 		if (!inText) continue;
 		const generatedStart = mapping.generatedOffsets[0];
 		const generated = compiled.code.slice(
@@ -299,6 +289,29 @@ function escapeMarkupTextLessThan(
 			}
 		}
 	}
+}
+
+function moveTreeToAuthoredOffsets(
+	tree: unknown,
+	toAuthoredOffset: (offset: number) => number,
+): void {
+	const seen = new Set<unknown>();
+	const visit = (node: unknown): void => {
+		if (!node || typeof node !== 'object' || seen.has(node)) return;
+		seen.add(node);
+		if (Array.isArray(node)) {
+			for (const entry of node) visit(entry);
+			return;
+		}
+		const positioned = node as { start?: unknown; end?: unknown };
+		if (typeof positioned.start === 'number')
+			positioned.start = toAuthoredOffset(positioned.start);
+		if (typeof positioned.end === 'number') positioned.end = toAuthoredOffset(positioned.end);
+		for (const [key, value] of Object.entries(node)) {
+			if (key !== 'loc' && key !== 'metadata') visit(value);
+		}
+	};
+	visit(tree);
 }
 
 function markupTextSpans(sourceAst: unknown): Array<{ start: number; end: number }> {
@@ -332,6 +345,8 @@ type RecoveryEdit = {
 	readonly offset: number;
 	readonly deletedText: string;
 	readonly replacement: string;
+	/** The replacement is the closing tag of an element or fragment the author left open. */
+	readonly closesAuthoredTag?: true;
 };
 
 type RecoveryCandidate = {
@@ -384,7 +399,8 @@ function replaceIncompleteConstructs(
 		const after = candidate.source.slice(offset + 1).trimStart();
 		if (lineStart === offset) replacement = '0';
 		// A lone `@` before the node a block renders holds no construct; a code block there would be a second node.
-		else if (/^\s*$/.test(lineBefore) && (after.startsWith('<') || after.startsWith('@'))) replacement = ' ';
+		else if (/^\s*$/.test(lineBefore) && (after.startsWith('<') || after.startsWith('@')))
+			replacement = ' ';
 		else if ('=+-*/%?:,('.includes(trimmedBefore.at(-1) ?? '')) replacement = '0';
 		else if (/@try\b/.test(lineBefore)) replacement = '@pending {}';
 		// After an @if or @for only its own clause can follow, so a code block there would be a second node.
@@ -421,49 +437,60 @@ function wrapMultiSiblingRenderRuns(
 	return withRecoveryEdits(candidate, originalSource, insertions);
 }
 
-// The attribute region of a tag, up to but not including the tag's own `>`. A
-// quoted value is consumed whole, so a `>` written inside one is attribute text
-// rather than the end of the tag; outside quotes the region still stops at `<`
-// and `>` so an unterminated tag cannot swallow the rest of the body.
-const TAG_ATTRIBUTES = String.raw`(?:\s(?:"[^"]*"|'[^']*'|[^<>'"])*?)?`;
+// The parser reports one stop at a time, so each repair is made and the source reparsed.
+const openTagRoundLimit = 32;
 
-function inferImmediatelyTerminatedClosingTag(
+/**
+ * Close each tag the author left open where the parser says it ends, and end an opening tag still
+ * being typed (`<ui.`, `<ui.it`) as a self-closing one so its name completes. A closed tag that leaves a
+ * block rendering two nodes, as the author's file will once the editor closes it, has the two
+ * wrapped in a fragment so the rest of the file still compiles.
+ */
+function closeUnclosedTags(
 	candidate: RecoveryCandidate,
 	originalSource: string,
+	fileName: string,
 ): RecoveryCandidate {
-	const edits: RecoveryEdit[] = [];
-	for (const component of componentBodies(candidate.source)) {
-		const body = candidate.source.slice(component.start, component.end);
-		const authoredEnd = body.trimEnd().length;
-		const authored = body.slice(0, authoredEnd);
-		const opening = authored.match(
-			new RegExp(String.raw`<([A-Za-z][\w.-]*)${TAG_ATTRIBUTES}>$`, 'u'),
-		);
-		if (!opening || opening[0].endsWith('/>')) continue;
-		const tag = opening[1];
-		const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		// A self-closing `<Foo />` opens nothing, so it must not count toward the
-		// unclosed-tag balance. The pattern therefore runs to the tag's own `>` and
-		// reports whether a `/` preceded it: a lookahead-terminated match only ever
-		// captures `<Foo`, which can never end in `/>`, so filtering on the matched
-		// text would silently keep counting self-closing tags as openings and skip
-		// the recovery for every body that contains one. Attribute values are
-		// skipped whole (see TAG_ATTRIBUTES) so a quoted `>` cannot end the scan
-		// early and turn `<Foo title=">" />` back into an opening.
-		const openingCount = [
-			...authored.matchAll(new RegExp(`<${escapedTag}${TAG_ATTRIBUTES}\\s*(/?)>`, 'gu')),
-		].filter((match) => match[1] !== '/').length;
-		const closingCount = [...authored.matchAll(new RegExp(`</${escapedTag}\\s*>`, 'gu'))]
-			.length;
-		if (openingCount !== closingCount + 1) continue;
-		const selectedOffset = component.start + authoredEnd;
-		edits.push({
-			offset: selectedOffsetToOriginal(selectedOffset, candidate.edits),
-			deletedText: '',
-			replacement: `</${tag}>`,
-		});
+	let recovered = candidate;
+	for (let round = 0; round < openTagRoundLimit; round++) {
+		const stop = openTagStop(recovered.source, fileName);
+		if (!stop) break;
+		const edits: RecoveryEdit[] =
+			stop.kind === 'unended-opening-tag'
+				? [
+						{
+							offset: selectedOffsetToOriginal(stop.offset, recovered.edits),
+							deletedText: '',
+							replacement: '/>',
+						},
+					]
+				: stop.kind === 'closing-tag'
+					? [
+							{
+								offset: selectedOffsetToOriginal(stop.offset, recovered.edits),
+								deletedText: '',
+								replacement: stop.closingTag,
+								closesAuthoredTag: true,
+							},
+						]
+					: [
+							{
+								offset: selectedOffsetToOriginal(
+									stop.previousStart,
+									recovered.edits,
+								),
+								deletedText: '',
+								replacement: '<>',
+							},
+							{
+								offset: selectedOffsetToOriginal(stop.end, recovered.edits),
+								deletedText: '',
+								replacement: '</>',
+							},
+						];
+		recovered = withRecoveryEdits(recovered, originalSource, edits);
 	}
-	return withRecoveryEdits(candidate, originalSource, edits);
+	return recovered;
 }
 
 function withRecoveryEdits(
@@ -527,11 +554,10 @@ function removeInferredClosingTagsFromGenerated(
 	compiled: MarklessTsrxTypeServiceResult,
 	edits: readonly RecoveryEdit[],
 ): void {
-	for (const edit of edits.toReversed()) {
-		if (edit.deletedText !== '' || !/^<\/[A-Za-z][\w.-]*>$/u.test(edit.replacement)) {
-			continue;
-		}
-		const selectedStart = originalOffsetToSelected(edit.offset, edits);
+	const starts = selectedStarts(edits);
+	for (const [index, edit] of [...edits.entries()].toReversed()) {
+		if (!edit.closesAuthoredTag) continue;
+		const selectedStart = starts[index]!;
 		const selectedEnd = selectedStart + edit.replacement.length;
 		const syntheticMappings = compiled.mappings.filter((mapping) => {
 			const mappingStart = mapping.sourceOffsets[0];
@@ -556,6 +582,50 @@ function removeInferredClosingTagsFromGenerated(
 			}
 		}
 	}
+}
+
+// The TSRX tools read `unclosed` to tell a tag the author still has to close from one already closed.
+function markClosedTagsUnclosed(
+	compiled: MarklessTsrxTypeServiceResult,
+	edits: readonly RecoveryEdit[],
+): void {
+	const starts = selectedStarts(edits);
+	const insertedClosings = new Set(
+		edits.flatMap((edit, index) => (edit.closesAuthoredTag ? [starts[index]!] : [])),
+	);
+	if (insertedClosings.size === 0) return;
+	const seen = new Set<unknown>();
+	const visit = (node: unknown): void => {
+		if (!node || typeof node !== 'object' || seen.has(node)) return;
+		seen.add(node);
+		if (Array.isArray(node)) {
+			for (const entry of node) visit(entry);
+			return;
+		}
+		const element = node as {
+			closingElement?: { start?: number } | null;
+			closingFragment?: { start?: number } | null;
+			unclosed?: boolean;
+		};
+		const closingStart = (element.closingElement ?? element.closingFragment)?.start;
+		if (closingStart !== undefined && insertedClosings.has(closingStart))
+			element.unclosed = true;
+		for (const [key, value] of Object.entries(node)) {
+			if (key === 'loc' || key === 'metadata') continue;
+			visit(value);
+		}
+	};
+	visit(compiled.sourceAst);
+}
+
+// Where each edit's replacement starts in the recovered source; edits at one offset stack in order.
+function selectedStarts(edits: readonly RecoveryEdit[]): number[] {
+	let shift = 0;
+	return edits.map((edit) => {
+		const start = edit.offset + shift;
+		shift += edit.replacement.length - edit.deletedText.length;
+		return start;
+	});
 }
 
 function repairSelectedSourceMappings(

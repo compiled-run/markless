@@ -3,12 +3,9 @@ import type { Plugin } from 'vite';
 import { withLeadingSlash } from 'ufo';
 import { assertNoEndpointConflicts, buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import { API_DIR, REQUEST_FILE_EXTENSION } from '../request-files.ts';
-import {
-	createRouteTypesDeclaration,
-	routeTypesEnvDeclaration,
-	routeTypesEnvPath,
-	routeTypesOutputPath,
-} from '../route-types.ts';
+import { createRouteTypesDeclaration, routeTypesOutputPath } from '../route-types.ts';
+
+export { routeTypesOutputPath };
 
 export type RouteTypegenFileSystem = {
 	mkdir(path: string, options?: { recursive?: boolean }): Promise<unknown>;
@@ -51,7 +48,6 @@ export async function writeRouteTypes(fs: RouteTypegenFileSystem, root: string):
 		await discoverFiles(fs, root, API_DIR, ENDPOINT_EXTENSIONS),
 	);
 
-	await writeIfChanged(fs, join(root, routeTypesEnvPath), routeTypesEnvDeclaration);
 	await writeIfChanged(
 		fs,
 		join(root, routeTypesOutputPath),

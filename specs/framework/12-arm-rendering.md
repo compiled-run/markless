@@ -83,6 +83,18 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
+line above it applies, and the editor and `markless-tsc` report it for an
+`@if` in an `@try` from the same analysis the build uses. One case is
+quiet: a plain `@if` whose test only asks whether one local is null or
+undefined (`x === null`, `x != null`, `!x`, `x`), where the only content
+that runs components is the arm shown while the local holds a value and
+every one of those components takes a prop that reads it. Those
+components cannot render without the value and cannot move outside the
+`@if`, and the value coming back is a new one, so there is nothing to keep.
+A build prints each warning once, however many times the app's config is
+evaluated in the process.
+
 ## D3. Arm-relative coordinate spaces
 
 All records inside an async boundary arm (locators, events, behaviors, nested

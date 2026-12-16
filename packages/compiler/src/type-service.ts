@@ -7,7 +7,8 @@ import {
 } from './js-ast.ts';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { rawElementText } from './ast/raw-text.ts';
-import type { CompilerDiagnostic } from './diagnostics.ts';
+import { applyMarklessAllowDirectives, type CompilerDiagnostic } from './diagnostics.ts';
+import { boundaryArmRendersInBrowserDiagnostic } from './passes/arm-renders-in-browser.ts';
 import { buildSemanticGraphSync } from './passes/semantic-graph/index.ts';
 import { frameworkApiSources } from './passes/semantic-graph/imports.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
@@ -205,7 +206,18 @@ export function collectTsrxAuthorWarnings(
 		(entry) => entry.typeOnly === true || FRAMEWORK_API_SOURCES.has(entry.source),
 	);
 	const lowering = seesEveryBinding ? lowerStateAccess({ semanticGraph }).diagnostics : [];
-	return [...semanticGraph.diagnostics, ...lowering].filter(
+	const armWarnings = applyMarklessAllowDirectives(
+		{
+			source,
+			filename,
+			phase: 'public-render',
+			diagnostics: semanticGraph.branchSites.flatMap(
+				(site) => boundaryArmRendersInBrowserDiagnostic(site, semanticGraph) ?? [],
+			),
+		},
+		{ reportUnused: false },
+	);
+	return [...semanticGraph.diagnostics, ...lowering, ...armWarnings].filter(
 		(diagnostic) => diagnostic.severity === 'warning' && diagnostic.suppressed !== true,
 	);
 }
@@ -522,7 +534,10 @@ function emitFragment(node: TsrxAstNode, source: string): string {
 	const last = children.at(-1);
 	const openingEnd = first?.start ?? source.indexOf('>', span.start) + 1;
 	const closingStart = last?.end ?? source.lastIndexOf('</', span.end);
-	return `${markSourceText(span.start, source.slice(span.start, openingEnd), 'gap')}${emitTemplateChildren(children, source)}${markSourceText(closingStart, source.slice(closingStart, span.end), 'gap')}`;
+	const opening = tagBracketSpans({ sourceOffset: span.start, text: source.slice(span.start, openingEnd) })
+		.map((part) => markSourceText(part.sourceOffset, part.text, 'gap'))
+		.join('');
+	return `${opening}${emitTemplateChildren(children, source)}${markSourceText(closingStart, source.slice(closingStart, span.end), 'gap')}`;
 }
 
 function emitText(node: TsrxAstNode, source: string): string {
@@ -1214,7 +1229,47 @@ function collectSourceMappingSpans(
 		if (childEnd <= start || childSpan.sourceOffset >= end) continue;
 		spans.push(...collectSourceMappingSpans(child, source, start, end));
 	}
+	if (span && isTagNode(node)) spans.push(...tagPunctuationSpans(span, spans, source, start, end));
 	return spans;
+}
+
+// A tag's `<`, `</`, `>` and `/>` map too, so the editor can find the tag the author just typed.
+function isTagNode(node: TsrxAstNode): boolean {
+	return (
+		node.type === 'JSXOpeningElement' ||
+		node.type === 'JSXClosingElement' ||
+		node.type === 'JSXOpeningFragment' ||
+		node.type === 'JSXClosingFragment'
+	);
+}
+
+function tagPunctuationSpans(
+	tag: SourceTextSpan,
+	inner: readonly SourceTextSpan[],
+	source: string,
+	start: number,
+	end: number,
+): SourceTextSpan[] {
+	const gaps: SourceTextSpan[] = [];
+	let cursor = Math.max(tag.sourceOffset, start);
+	const tagEnd = Math.min(tag.sourceOffset + tag.text.length, end);
+	for (const span of [...inner].sort((left, right) => left.sourceOffset - right.sourceOffset)) {
+		if (span.sourceOffset > cursor) {
+			gaps.push({ sourceOffset: cursor, text: source.slice(cursor, Math.min(span.sourceOffset, tagEnd)) });
+		}
+		cursor = Math.max(cursor, span.sourceOffset + span.text.length);
+	}
+	if (tagEnd > cursor) gaps.push({ sourceOffset: cursor, text: source.slice(cursor, tagEnd) });
+	return gaps.filter((gap) => gap.text.length > 0).flatMap(tagBracketSpans);
+}
+
+// The editor looks a typed tag's `<` and `>` up as mappings of their own, so a `<>` maps as two.
+function tagBracketSpans(gap: SourceTextSpan): SourceTextSpan[] {
+	if (gap.text !== '<>') return [gap];
+	return [
+		{ sourceOffset: gap.sourceOffset, text: '<' },
+		{ sourceOffset: gap.sourceOffset + 1, text: '>' },
+	];
 }
 
 function shouldMapWholeSourceNode(node: TsrxAstNode): boolean {

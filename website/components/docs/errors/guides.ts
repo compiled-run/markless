@@ -725,8 +725,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		],
 	},
 	MARKLESS_SERVER_IN_BROWSER: {
-		summary: 'Code the browser loads reaches a server-only folder, or reads a server env value.',
-		what: 'Files in `server/`, `api/` and `middleware/` run only on the server. A page that imports one at the top of a file sends it to the browser too, where its env values are `undefined` and its source is public. A `process.env` read in code the browser keeps is `undefined` there as well. The build stops and lists every module from the page to the first server-only file, or to the read. Importing a `.env` file stops it the same way. Only `NODE_ENV` is filled in for the browser. The dev server refuses to send these files, and a `process.env` read throws this error when the browser runs it.',
+		summary: 'Code the browser loads reads a server env value or imports an env file.',
+		what: 'A `process.env` read in code the browser keeps is `undefined` there: Vite fills in only `NODE_ENV` for the browser. The build stops and lists every module from the page to the read. Importing a `.env` file stops it the same way, since its text would ship to every visitor. The dev server refuses to send `.env` files, and a `process.env` read throws this error when the browser runs it.',
 		how: 'Load server code inside `if (import.meta.env.SSR)` with `await import(…)`, and in the browser half fetch an [API route](/router/api-routes) that calls it. The build drops the server half from the browser. A value the browser really needs goes in a `VITE_` variable, which is public. See [Data](/router/data).',
 		example: [
 			'export async function loadQuote(jobs: number) {',

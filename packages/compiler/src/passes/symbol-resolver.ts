@@ -13,6 +13,7 @@ import type {
 	StateLoweringDiagnostic,
 	PlannedSymbolCrossModuleInline,
 	SemanticGraphAlias,
+	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticModuleImport,
 	SourceSpan,
@@ -391,35 +392,13 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	// Branch flip symbols (gate-blind like the arena; protocol-view wires only
 	// gate-supported ones onto branch records).
 	for (const site of input.semanticGraph.branchSites) {
-		// A recombined condition already has its node: the semantic graph minted one
-		// computed over every read inside it. Prefer that over re-resolving the
-		// authored text, which names no binding once it is more than a bare read.
-		// Resolve equal local names within the component that owns the branch.
-		const resolved = site.testComputedGraphNodeId
-			? { binding: { id: site.testComputedGraphNodeId }, path: [] as ReadonlyArray<string> }
-			: site.testReadsRowItem || site.armIndexSource !== undefined
-				? null
-				: resolveBranchTestRead(
-						site.testSource,
-						input,
-						graphBindingMap(input.semanticGraph, undefined, site.componentName),
-						semanticAliasMap(input.semanticGraph, undefined, site.componentName),
-						site.componentName,
-					);
+		const resolved = branchSiteTestRead(site, input.semanticGraph);
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'branch-update',
 			branchSiteId: site.id,
 			testSource: site.testSource,
-			testReads: resolved
-				? [
-						{
-							source: site.testSource,
-							graphNodeId: resolved.binding.id,
-							path: resolved.path,
-						},
-					]
-				: [],
+			testReads: resolved ? [{ source: site.testSource, ...resolved }] : [],
 		});
 	}
 
@@ -439,6 +418,27 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	};
 }
 
+/** The graph value a branch's condition reads, or null when the render that made the branch settles it. */
+export function branchSiteTestRead(
+	site: SemanticGraphArtifact['branchSites'][number],
+	semanticGraph: SemanticGraphArtifact,
+): { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } | null {
+	// A recombined condition already has its node: the semantic graph minted one
+	// computed over every read inside it. Prefer that over re-resolving the
+	// authored text, which names no binding once it is more than a bare read.
+	if (site.testComputedGraphNodeId) return { graphNodeId: site.testComputedGraphNodeId, path: [] };
+	if (site.testReadsRowItem || site.armIndexSource !== undefined) return null;
+	// Resolve equal local names within the component that owns the branch.
+	const resolved = resolveBranchTestRead(
+		site.testSource,
+		semanticGraph,
+		graphBindingMap(semanticGraph, undefined, site.componentName),
+		semanticAliasMap(semanticGraph, undefined, site.componentName),
+		site.componentName,
+	);
+	return resolved ? { graphNodeId: resolved.binding.id, path: resolved.path } : null;
+}
+
 /**
  * What a BARE branch condition tests. The instance resolver goes first because it
  * is the only reading that knows what a part local HOLDS: the binding map answers
@@ -454,13 +454,13 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
  */
 function resolveBranchTestRead(
 	testSource: string,
-	input: SymbolResolverInput,
+	semanticGraph: SemanticGraphArtifact,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
 	aliases: ReadonlyMap<string, SemanticGraphAlias>,
 	componentName?: string,
 ): ResolvedGraphPath | null {
 	return (
-		resolveSharedInstanceGraphPath(testSource, input.semanticGraph, componentName) ??
+		resolveSharedInstanceGraphPath(testSource, semanticGraph, componentName) ??
 		resolveGraphPath(testSource, bindings, aliases)
 	);
 }

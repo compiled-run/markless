@@ -340,7 +340,7 @@ export async function assembleSsrContainer(
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
-						inPlaceFormChecksSource(view),
+						inPlaceFormChecksSource(view, artifactSources),
 					artifactSources?.defer,
 					artifactSources?.wakes,
 				)
@@ -359,7 +359,7 @@ export async function assembleSsrContainer(
 					lookups: renderedStorageLookups.get(output) ?? new Map(),
 					html: markedHtml,
 					seeds: storageSeeds,
-					wiring: storagePaintWiring(state, view),
+					wiring: storagePaintWiring(state, view, artifactSources),
 					scripts:
 						payloadRecords === requestRecords
 							? payloadScriptTexts({ state, view: servedView }, encodeWithPlainCells)
@@ -397,7 +397,7 @@ export async function assembleSsrContainer(
 									[html, scripts.stateScript, scripts.viewScript, '<script></script>'].join(''),
 									served.locators,
 								) ?? null,
-							wiring: storagePaintWiring(records.state, records.view),
+							wiring: storagePaintWiring(records.state, records.view, artifactSources),
 						};
 					},
 				})
@@ -683,7 +683,7 @@ function artifactExecutionLog(component: SsrRenderable): MarklessExecutionLogMod
 	return typeof component === 'object' ? component.executionLog : undefined;
 }
 
-function artifactInlineResumerSources(
+export function artifactInlineResumerSources(
 	component: SsrRenderable,
 ): InlineResumerSourceVariants | undefined {
 	return typeof component === 'object' ? component.inlineResumerSources : undefined;
@@ -755,10 +755,15 @@ function hasFormRecord(lists: EventLists, test: (event: FormRecord) => boolean):
 }
 
 // The checks the boot runs on submit, carried only by a page with a form the runtime sends in place or whose GET it follows.
-export function inPlaceFormChecksSource(lists: EventLists): string {
+export function inPlaceFormChecksSource(
+	lists: EventLists,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
 	return (
-		(hasFormRecord(lists, sendsPost) ? createInlineInPlaceCheckSource() : '') +
-		(hasFormRecord(lists, followsGet) ? createInlineInPlaceNavigationSource() : '')
+		(hasFormRecord(lists, sendsPost) ? createInlineInPlaceCheckSource(sources?.inPlaceCheck) : '') +
+		(hasFormRecord(lists, followsGet)
+			? createInlineInPlaceNavigationSource(sources?.inPlaceNavigation)
+			: '')
 	);
 }
 
@@ -1293,12 +1298,16 @@ function encodeWithPlainCells<T extends object>(type: 'markless/state' | 'markle
 }
 
 // What a page's inline scripts are built from; a page rendered for another saved value must agree on it.
-function storagePaintWiring(state: ProtocolStatePayload, view: ProtocolViewPayload): string {
+function storagePaintWiring(
+	state: ProtocolStatePayload,
+	view: ProtocolViewPayload,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
 	return JSON.stringify([
 		inlineResumerPage(view),
 		elementEventNames(view),
 		deferredTriggerSource(view),
-		inPlaceFormChecksSource(view),
+		inPlaceFormChecksSource(view, sources),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
 		sharedWakeSource(state),

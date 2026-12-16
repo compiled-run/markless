@@ -1,4 +1,4 @@
-import { mkdirSync, promises as fs, writeFileSync } from 'node:fs';
+import { mkdirSync, promises as fs, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -201,8 +201,14 @@ beforeAll(async () => {
 	const routeTypes = createRequire(join(project, 'package.json')).resolve(
 		'@markless/router/vite/route-types',
 	);
-	const { writeRouteTypes } = await import(pathToFileURL(routeTypes).href);
+	const { routeTypesOutputPath, writeRouteTypes } = await import(pathToFileURL(routeTypes).href);
 	await writeRouteTypes(fs, project);
+	const tsconfigPath = join(project, 'tsconfig.json');
+	const tsconfig = JSON.parse(readFileSync(tsconfigPath, 'utf8'));
+	writeFileSync(
+		tsconfigPath,
+		JSON.stringify({ ...tsconfig, include: ['**/*', routeTypesOutputPath] }),
+	);
 	const inlayHints = {
 		inlayHints: {
 			parameterNames: { enabled: 'all', suppressWhenArgumentMatchesName: false },

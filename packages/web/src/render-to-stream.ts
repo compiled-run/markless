@@ -21,9 +21,10 @@ import {
 	MARKLESS_PENDING_MIN_VISIBLE_MS,
 	MARKLESS_REVEAL_TRAIN_CADENCE_MS,
 } from './pending-timing.ts';
-import { IN_PLACE_CHECK } from './inline/resumer.ts';
+import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resumer.ts';
 import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
+	artifactInlineResumerSources,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
 	renderSsrOutput,
@@ -313,6 +314,7 @@ async function* streamArmAppends(input: {
 						input.options.nonce,
 						input.shellState,
 						input.renderContext.streaming.caughtErrors?.get(arm.boundaryId),
+						artifactInlineResumerSources(input.component),
 					),
 				);
 			}
@@ -454,6 +456,7 @@ function renderArmAppend(
 	nonce: string | undefined,
 	shellState: ProtocolStatePayload | undefined,
 	caughtError: string | undefined,
+	sources: InlineResumerSourceVariants | undefined,
 ): string {
 	const renderedAnchor = output.structure?.anchors.find(
 		(candidate) => candidate.kind === 'async' && candidate.id === arm.boundaryId,
@@ -532,7 +535,7 @@ function renderArmAppend(
 		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 

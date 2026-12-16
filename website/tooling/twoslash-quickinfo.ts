@@ -10,6 +10,7 @@ const volarRequire = createRequire(require.resolve('@markless/typescript-plugin/
 
 type VolarLanguage = {
 	readonly scripts: {
+		get(id: string): { readonly generated?: { readonly root: unknown } } | undefined;
 		set(id: string, snapshot: ts.IScriptSnapshot): unknown;
 		delete(id: string): void;
 	};
@@ -38,6 +39,17 @@ type VolarTypeScript = {
 };
 
 type TsrxVirtualCode = { update(snapshot: ts.IScriptSnapshot): void };
+
+/** The editor compile marks an element `unclosed` when it closed the tag for the author. */
+function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
+	if (!node || typeof node !== 'object' || seen.has(node)) return false;
+	seen.add(node);
+	if ((node as { unclosed?: unknown }).unclosed === true) return true;
+	for (const [key, value] of Object.entries(node)) {
+		if (key !== 'loc' && key !== 'metadata' && hasUnclosedElement(value, seen)) return true;
+	}
+	return false;
+}
 
 type MarklessLanguage = {
 	MARKLESS_TSRX_LANGUAGE_ID: string;
@@ -268,6 +280,7 @@ function createDiskCache(): ts.ModuleResolutionHost & {
 function createService(): {
 	readonly proxy: ts.LanguageService;
 	selectFence(key: string, extension: string, text: string): FenceFile;
+	closesAuthoredTag(fileName: string): boolean;
 } {
 	const core = volarRequire('@volar/language-core') as VolarCore;
 	const volarTs = volarRequire('@volar/typescript') as VolarTypeScript;
@@ -375,14 +388,20 @@ function createService(): {
 		),
 	);
 	initialize(language);
-	return { selectFence, proxy };
+	const closesAuthoredTag = (fileName: string): boolean => {
+		const root = language.scripts.get(fileName)?.generated?.root as
+			| { readonly sourceAst?: unknown }
+			| undefined;
+		return hasUnclosedElement(root?.sourceAst);
+	};
+	return { selectFence, proxy, closesAuthoredTag };
 }
 
 let shared: ReturnType<typeof createService> | undefined;
 
 export function createQuickInfoService(): QuickInfoService {
 	shared ??= createService();
-	const { selectFence, proxy } = shared;
+	const { selectFence, proxy, closesAuthoredTag } = shared;
 	const cache = new Map<string, readonly QuickInfo[]>();
 
 	return {
@@ -397,6 +416,12 @@ export function createQuickInfoService(): QuickInfoService {
 			const file = selectFence(key, extension, code);
 			const cached = cache.get(key);
 			if (cached) return cached;
+			// A docs snippet that opens a tag without closing it describes a prop, not code to type.
+			if (closesAuthoredTag(file.fileName)) {
+				const none: readonly QuickInfo[] = [];
+				cache.set(key, none);
+				return none;
+			}
 
 			const seen = new Set<number>();
 			const found: QuickInfo[] = [];
