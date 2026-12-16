@@ -137,8 +137,6 @@ export interface TransformTsrxModuleResult {
 	/** Warning diagnostics this compile raised that no `markless-allow` comment suppressed. */
 	compilerWarnings?: ReadonlyArray<CompilerDiagnostic>;
 	moduleGraphInterface: ModuleGraphInterfaceArtifact;
-	/** The row parts this module's rows and its children's need, as the list a page hands the runtime; absent when none. */
-	rowParts?: string;
 	interfaceHash: string;
 	moduleImports: SemanticGraphArtifact['moduleImports'];
 	/** The resolved ids of the stylesheets the module imports for their effect, in source order. */

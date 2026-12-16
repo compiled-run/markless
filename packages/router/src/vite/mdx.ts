@@ -23,7 +23,7 @@ import {
 	emitSharedInstancesLoaderInstall,
 	emitStoragePlaneLoaderInstall,
 } from '../../../bundler/src/source-module.ts';
-import { behaviorsSourceReference, rowPartsSourceReference } from '../../../bundler/src/behaviors-source.ts';
+import { behaviorsSourceReference } from '../../../bundler/src/behaviors-source.ts';
 import { scalarPlanSourceReference } from '../../../bundler/src/scalar-plan-source.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
 
@@ -157,7 +157,7 @@ function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): strin
 	return [
 		`import { createMdxRenderDataSurface, loadMdxSymbol, mdxSymbolLoader${resume ? ', loadMdxRepeatModules, tryResumeMdxScalar' : ''} } from '${MDX_ROUTE_RUNTIME_SPECIFIER}';`,
 		...renderBehaviorsLoaderImports(route.components),
-		...(resume ? renderRowPartsImports(route.components) : []),
+		'const marklessRowParts = [];',
 		`const marklessMdxSymbolLoaders = ${renderSymbolLoaders(route.components)};`,
 		`const marklessMdxRenderData = ${renderMdxRenderDataLoader(route.components, id, route.parts, resume)};`,
 		renderOverlayLoader(),
@@ -186,7 +186,7 @@ function emitComposedMdxRoute(route: MdxRoute, id: string): string {
 	return [
 		`import { composeMdxState, composeMdxView, createMdxRenderDataSurface, loadMdxRepeatModules, loadMdxSymbol, mdxKeptState, mdxSymbolLoader, renderMdxChild, tryResumeMdxScalar } from '${MDX_ROUTE_RUNTIME_SPECIFIER}';`,
 		...route.imports,
-		...renderRowPartsImports(route.components),
+		'const marklessRowParts = [];',
 		'',
 		`const marklessMdxParts = ${JSON.stringify(route.parts)};`,
 		`const marklessMdxSymbolLoaders = ${renderSymbolLoaders(route.components)};`,
@@ -779,23 +779,11 @@ function renderBehaviorsLoaderImports(components: ReadonlyArray<MdxComponent>): 
 	return specifiers.map((specifier) => `import ${JSON.stringify(behaviorsSourceReference(specifier))};`);
 }
 
-// Each island names the row parts its rows need; the page hands the runtime all of them, and an island with none adds an empty list.
-function renderRowPartsImports(components: ReadonlyArray<MdxComponent>): string[] {
-	const specifiers = [...new Set(components.map((component) => component.specifier))];
-	return [
-		...specifiers.map(
-			(specifier, index) =>
-				`import { marklessRowParts as marklessIslandRowParts${index} } from ${JSON.stringify(rowPartsSourceReference(specifier))};`,
-		),
-		`const marklessRowParts = [${specifiers.map((_, index) => `...marklessIslandRowParts${index}`).join(', ')}];`,
-	];
-}
-
 function renderSymbolLoaders(components: ReadonlyArray<MdxComponent>): string {
 	return `[${components
 		.map(
 			(component) =>
-				`mdxSymbolLoader(${JSON.stringify(component.prefix)}, () => import(${JSON.stringify(scalarPlanSourceReference(component.specifier))}))`,
+				`mdxSymbolLoader(${JSON.stringify(component.prefix)}, () => import(${JSON.stringify(scalarPlanSourceReference(component.specifier))}), marklessRowParts)`,
 		)
 		.join(', ')}]`;
 }

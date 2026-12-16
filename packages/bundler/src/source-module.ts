@@ -368,7 +368,7 @@ export function emitSourceModule(input: {
 		input.publicRenderRootExportName
 			? csrRootLocalName(input.publicRenderRootExportName)
 			: null;
-	// A CSR mount starts the runtime from this module's app object, and an MDX page reads an island's parts off this module.
+	// A CSR mount starts the runtime from this module's app object, and an MDX page adds an island's parts once it loads this module.
 	const clientRowParts = input.environment === 'client' ? rowPartsList(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots) : null;
 	return [
 		(!input.publicSsrModuleSource && !input.publicRenderModuleSource) ||
@@ -827,7 +827,7 @@ function componentRowLoader(input: {
 }
 
 // The row parts this page's records need (a row's own @if, an @empty arm's live values, leaving rows); the page hands them to the runtime it starts.
-export function rowPartsList(
+function rowPartsList(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedEmptyArms = false,

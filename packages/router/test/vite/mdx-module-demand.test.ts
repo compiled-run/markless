@@ -27,8 +27,9 @@ async function loaders(source: string, load: (specifier: string) => Promise<Modu
 	return new Function(
 		'load',
 		'mdxSymbolLoader',
+		'marklessRowParts',
 		'return ' + code.slice(expression.start, expression.end).replace(/\bimport\(/g, 'load('),
-	)(load, mdxSymbolLoader) as Loader[];
+	)(load, mdxSymbolLoader, []) as Loader[];
 }
 
 test.each([

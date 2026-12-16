@@ -6,10 +6,3 @@ export const MARKLESS_BEHAVIORS_SOURCE_QUERY = 'markless-behaviors';
 export function behaviorsSourceReference(source: string): string {
 	return withQuery(source, { [MARKLESS_BEHAVIORS_SOURCE_QUERY]: null });
 }
-
-export const MARKLESS_ROW_PARTS_SOURCE_QUERY = 'markless-row-parts';
-
-/** The module that exports the row parts `source`'s rows need (`marklessRowParts`), an empty list when none. */
-export function rowPartsSourceReference(source: string): string {
-	return withQuery(source, { [MARKLESS_ROW_PARTS_SOURCE_QUERY]: null });
-}
