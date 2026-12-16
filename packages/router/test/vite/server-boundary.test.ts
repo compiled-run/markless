@@ -123,6 +123,21 @@ describe('server-only code and server env values stay out of the browser', () =>
 		},
 	);
 
+	test.fails('a server/ module that needs no Node and reads no env value builds into the browser like any module', async () => {
+		const root = await app('server-plain-import');
+		await buildFixture({ root });
+		const attribution = JSON.parse(
+			await readFile(
+				marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
+				'utf8',
+			),
+		) as ByteAttribution;
+		const shipped = Object.values(attribution.chunks).flatMap((chunk) =>
+			chunk.modules.map(([, key]) => key),
+		);
+		expect(shipped).toContain('server/rates.ts');
+	});
+
 	test('page code that reads a server env value stops the build and names the value', async () => {
 		const message = await buildError(await app('env-read'));
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
