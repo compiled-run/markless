@@ -14,7 +14,7 @@ type QuoteProps = {
 	readonly id: number;
 	readonly vendorName: string;
 	readonly amountCents: number;
-	readonly distanceKm: number;
+	readonly distanceKm: number | null;
 	readonly status: QuoteStatus;
 	readonly jobState: JobState;
 	readonly decisionSending: boolean;
@@ -111,7 +111,9 @@ export default function Quote({
 		<div class="offer">
 			<span class="vendor">{vendorName}</span>
 			<span>{formatMoney(amountCents)}</span>
-			<span>{formatDistance(distanceKm)}</span>
+			@if (distanceKm !== null) {
+				<span>{formatDistance(distanceKm)}</span>
+			}
 			<span class="status" data-status={shownStatus}>
 				{quoteStatusLabels[shownStatus]}
 			</span>

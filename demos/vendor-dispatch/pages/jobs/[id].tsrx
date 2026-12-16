@@ -10,6 +10,7 @@ import StaleNotice from '../../components/stale-notice.tsrx';
 import { isCheckOut } from '../../lib/checks-out.ts';
 import type { JobDetail } from '../../lib/jobs/jobs.ts';
 import { loadJobDetail } from '../../lib/jobs/load-detail.ts';
+import { loadAgentRuns } from '../../lib/agent/load-runs.ts';
 import { loadLedger } from '../../lib/ledger/load.ts';
 
 export default function JobPage({ params }: PageProps<{ id: string }>) @{
@@ -19,6 +20,10 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 	const detail = computed(async ({ signal }) => {
 		polls;
 		return await loadJobDetail(params.id, signal);
+	});
+	const agentRuns = computed(async ({ signal }) => {
+		polls;
+		return await loadAgentRuns(params.id, signal);
 	});
 	const ledger = computed(async ({ signal }) => {
 		polls;
@@ -30,7 +35,7 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 		attach={() => {
 			const timer = setInterval(() => {
 				now = Date.now();
-				if (document.hidden || isCheckOut('job') || isCheckOut('ledger')) return;
+				if (document.hidden || isCheckOut('job') || isCheckOut('ledger') || isCheckOut('agent-runs')) return;
 				polls++;
 			}, 3000);
 			return () => clearInterval(timer);
@@ -57,7 +62,7 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 						assignedTo={assignedVendor(detail)}
 						assignmentStatus={detail.assignment?.status ?? null}
 					/>
-					<JobAgent jobId={detail.job.id} jobState={detail.job.state} />
+					<JobAgent jobId={detail.job.id} jobState={detail.job.state} runs={agentRuns.runs} />
 					<QuoteList quotes={detail.quotes} jobState={detail.job.state} />
 					<JobTimeline
 						jobId={detail.job.id}

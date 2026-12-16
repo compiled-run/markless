@@ -25,7 +25,7 @@ export default function QuoteList({ quotes, jobState }: QuoteListProps) @{
 		announcement = text;
 	}
 
-	<section class="quotes">
+	<section class="quotes" aria-labelledby={heading}>
 		<style>
 			.quotes ul {
 				margin: 0;

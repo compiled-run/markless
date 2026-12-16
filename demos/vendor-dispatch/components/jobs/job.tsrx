@@ -1,4 +1,6 @@
+import { computed } from '@markless/core';
 import { Link } from '@markless/router';
+import { waitingOn } from '../../lib/agent/text.ts';
 import type { JobState } from '../../lib/jobs/jobs.ts';
 import JobStateBadge from './state-badge.tsrx';
 
@@ -11,6 +13,8 @@ type JobProps = {
 };
 
 export default function Job({ id, title, siteName, trade, state }: JobProps) @{
+	const waiting = computed(() => waitingOn(state));
+
 	<li class="job">
 		<style>
 			.job {
@@ -20,6 +24,13 @@ export default function Job({ id, title, siteName, trade, state }: JobProps) @{
 				align-items: center;
 				padding: 10px 0;
 				border-bottom: 1px solid #d0d0d0;
+			}
+			.waiting {
+				padding: 2px 8px;
+				border: 1px solid #6b4b00;
+				border-radius: 999px;
+				color: #6b4b00;
+				font-size: 0.85rem;
 			}
 			.title {
 				flex: 1 1 16rem;
@@ -35,5 +46,8 @@ export default function Job({ id, title, siteName, trade, state }: JobProps) @{
 		<span>{siteName}</span>
 		<span>{trade}</span>
 		<JobStateBadge state={state} />
+		@if (waiting !== '') {
+			<span class="waiting">{waiting}</span>
+		}
 	</li>
 }

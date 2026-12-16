@@ -8,7 +8,7 @@ import { awaitingApproval, jobPath, quoting, seedJobs } from './support/seeded-j
 
 const session = usePageSession();
 
-test('Run the agent queues a run; once the worker runs it the job shows the decision', async () => {
+test('Ask the agent now queues a run; once the worker runs it the job shows the decision', async () => {
 	await seedJobs();
 	await session.open(await jobPath(quoting));
 	const page = session.page;
@@ -19,7 +19,7 @@ test('Run the agent queues a run; once the worker runs it the job shows the deci
 	await expect(page.getByText('Awaiting approval', { exact: true })).toBeVisible();
 	const timeline = page.getByRole('list', { name: 'Timeline' });
 	await expect(timeline).toContainText('Flow Right Plumbing is the cheapest eligible quote');
-	await expect(page.getByRole('button', { name: 'Run the agent' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Ask the agent now' })).toHaveCount(0);
 });
 
 // Open framework bug: a row holding @switch cannot be built after an in-place navigation (mint).
@@ -42,18 +42,18 @@ test('a job that is not quoting offers no agent run', async () => {
 	await session.open(await jobPath(awaitingApproval));
 
 	await expect(session.page.getByRole('heading', { name: awaitingApproval })).toBeVisible();
-	await expect(session.page.getByRole('button', { name: 'Run the agent' })).toHaveCount(0);
+	await expect(session.page.getByRole('button', { name: 'Ask the agent now' })).toHaveCount(0);
 });
 
-test('a refused agent run says why, beside the button, and keeps focus there', async () => {
+test('a refused request says why, beside the button, and keeps focus there', async () => {
 	await seedJobs();
 	await session.open(await jobPath(quoting));
 	await refuseAgentRuns();
 
-	await session.page.getByRole('button', { name: 'Run the agent' }).click();
+	await session.page.getByRole('button', { name: 'Ask the agent now' }).click();
 
-	const said = 'The agent did not run: The agent is busy.';
-	await expect(session.page.getByRole('status').filter({ hasText: 'did not run' })).toHaveText(
+	const said = 'The agent was not asked: The agent is busy.';
+	await expect(session.page.getByRole('status').filter({ hasText: 'was not asked' })).toHaveText(
 		said,
 	);
 	await expect(session.page.getByRole('alert')).toHaveCount(0);
@@ -63,7 +63,7 @@ test('a refused agent run says why, beside the button, and keeps focus there', a
 
 async function queueRunAndWork() {
 	const queued = session.page.waitForResponse('**/api/jobs/*/agent');
-	await session.page.getByRole('button', { name: 'Run the agent' }).click();
+	await session.page.getByRole('button', { name: 'Ask the agent now' }).click();
 	expect((await queued).status()).toBe(202);
 
 	let ran = await runNext(handlers, systemClock);

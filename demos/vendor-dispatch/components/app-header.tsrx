@@ -25,6 +25,7 @@ export default function AppHeader() @{
 		<p class="name">Dispatch</p>
 		<nav class="pages" aria-label="Pages">
 			<Link href="/">Jobs</Link>
+			<Link href="/agent">Agent</Link>
 			<Link href="/queue">Queue</Link>
 			<Link href="/work-orders">Work orders</Link>
 		</nav>

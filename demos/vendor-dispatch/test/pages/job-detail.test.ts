@@ -14,7 +14,8 @@ test('a job shows its site, trade, state and quotes with vendor, price and dista
 	await expect(page.getByText('Riverside warehouse')).toBeVisible();
 	await expect(page.getByText('Awaiting approval', { exact: true })).toBeVisible();
 
-	const brightSparks = page.getByRole('listitem').filter({ hasText: 'Bright Sparks Electrical' });
+	const quotes = page.getByRole('region', { name: 'Quotes' });
+	const brightSparks = quotes.getByRole('listitem').filter({ hasText: 'Bright Sparks Electrical' });
 	await expect(brightSparks.first()).toContainText('£240.00');
 	await expect(brightSparks.first()).toContainText('4.6 km');
 	await expect(brightSparks.first()).toContainText('Pending');

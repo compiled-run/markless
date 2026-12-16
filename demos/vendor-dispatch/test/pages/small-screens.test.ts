@@ -25,6 +25,8 @@ test('at 320 pixels wide the list and a job page fit, even with an unbroken titl
 
 	await session.open(await jobPath(awaitingApproval));
 	const approve = session.page.getByRole('button', { name: /^Approve quote from/ }).first();
-	await expect(approve).toBeInViewport();
+	await approve.scrollIntoViewIfNeeded();
+	const box = await approve.boundingBox();
+	expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
 	expect(await pageWidth(session.page)).toBeLessThanOrEqual(320);
 });

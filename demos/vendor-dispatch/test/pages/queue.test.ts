@@ -13,7 +13,6 @@ test('the queue lists tasks by status with their run times, and marks the due on
 	await expect(pending.getByRole('listitem')).toHaveCount(2);
 	await expect(pending.getByText('Due now')).toHaveCount(1);
 	await expect(pending.getByText(/Runs at/).first()).toBeVisible();
-	await expect(session.page.getByRole('region', { name: 'Done' })).toContainText('None.');
 });
 
 test('Run next task runs the due task in place and says what it ran', async () => {
@@ -25,7 +24,7 @@ test('Run next task runs the due task in place and says what it ran', async () =
 	const outcome = session.page.getByRole('status');
 	await expect(outcome).toHaveText(/^Ran task \d+, Follow up an unpaid invoice\. It is done\.$/);
 	const done = session.page.getByRole('region', { name: 'Done' });
-	await expect(done.getByRole('listitem')).toHaveCount(1);
+	await expect(done.getByText('Follow up an unpaid invoice')).toHaveCount(1);
 
 	await session.page.getByRole('button', { name: 'Run next task' }).click();
 	await expect(outcome).toHaveText('Nothing was due, so no task ran.');

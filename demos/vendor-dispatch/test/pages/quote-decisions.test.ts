@@ -9,7 +9,8 @@ const chosen = 'Bright Sparks Electrical';
 const other = 'Lapsed Electrics';
 
 function quoteRow(page: Page, vendorName: string) {
-	return page.getByRole('listitem').filter({ hasText: vendorName }).first();
+	const quotes = page.getByRole('region', { name: 'Quotes' });
+	return quotes.getByRole('listitem').filter({ hasText: vendorName }).first();
 }
 
 function statusOf(page: Page, vendorName: string) {
