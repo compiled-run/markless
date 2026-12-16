@@ -18,6 +18,7 @@ let root = '';
 let server: BuiltServer | undefined;
 let browser: Browser | undefined;
 
+// The build waits for the one build slot a 16 GB runner has; starter-build.test.ts holds it for its whole file (131 s and 175 s on CI).
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-stream-arm-adopted-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/stream-arm-adopted-app'), root, {
@@ -38,7 +39,7 @@ beforeAll(async () => {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 	browser = await launchBrowser(chromium);
-});
+}, 240_000);
 
 afterAll(async () => {
 	await browser?.close();
