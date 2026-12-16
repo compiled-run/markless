@@ -112,13 +112,9 @@ jobs:
             - name: Lint
               run: pnpm exec vp check --no-fmt
 
-    # The same type gate on TypeScript 7.1, which reads .tsrx through
-    # @tsrx/content-mapper and the strict compiler the tsconfigs name. It runs
-    # beside `typecheck`, not instead of it, until 7.1 is stable and the two
-    # have agreed for a while; also checks website/. Known 7.x gaps:
-    # https://github.com/tsrx-org/tsrx/issues/136
+    # The type gate on TypeScript 7.1, the supported checker, which reads .tsrx
+    # through @tsrx/content-mapper; also checks website/. Runs on pull requests too.
     typecheck-ts7:
-        if: github.event_name != 'pull_request'
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 10
         env:
@@ -1721,7 +1717,6 @@ jobs:
               env:
                   EVENT: ${{ github.event_name }}
                   QUEUE_ONLY_RESULTS: >-
-                      typecheck-ts7=${{needs.typecheck-ts7.result}}
                       completion-matrix=${{needs.completion-matrix.result}}
                       boxes-bundler=${{needs.boxes-bundler.result}}
                       boxes-router=${{needs.boxes-router.result}}
