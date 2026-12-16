@@ -1,5 +1,6 @@
 import { protocolStateVersion } from './protocol-constants.ts';
 import type { ProtocolStatePayload } from './protocol.ts';
+import { valueAlongPaths } from './value-paths.ts';
 import {
 	serializeGraphValue,
 	type SerializedGraphPayload,
@@ -209,6 +210,26 @@ function serializeComputedSnapshot(
 	};
 }
 
+
+/**
+ * What code can read of one async value a component settles: `paths` into its value (an empty
+ * path reads it whole) and whether a `@catch` can show its error. The build decides both.
+ */
+export type ServedValueRead = readonly [
+	graphNodeId: string,
+	paths: ReadonlyArray<ReadonlyArray<string>>,
+	errorRead: 0 | 1,
+];
+
+/** A settled snapshot with only what code reads kept: the value along its paths, and an error's message only where it is shown. */
+export function snapshotAlongReads<S extends { readonly status: string; readonly value?: unknown; readonly error?: unknown }>(
+	snapshot: S,
+	read: ServedValueRead,
+): S {
+	if (snapshot.status === 'fulfilled') return { ...snapshot, value: valueAlongPaths(snapshot.value, read[1]) };
+	if (snapshot.status !== 'rejected' || read[2] === 1) return snapshot;
+	return { ...snapshot, error: snapshot.error instanceof Error ? { $type: 'error', name: snapshot.error.name } : undefined };
+}
 
 /** The fields of a caught Error a server-rendered page sends to the browser; any other field is gone after the page loads. */
 export const DURABLE_ERROR_FIELDS: ReadonlySet<string> = new Set(['name', 'message']);
