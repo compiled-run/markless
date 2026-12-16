@@ -59,14 +59,63 @@ test('a revalidation started outside any quiet turn is still quiet', async () =>
 	expect(graph.read('computed:quote', []) as object).toMatchObject({ status: 'pending', quiet: true });
 });
 
-test('revalidation refuses a value that is not fulfilled, and a reset still re-runs only a rejected one', async () => {
+test('revalidation refuses a value that failed, and a reset still re-runs only a rejected one', async () => {
 	const runs = scriptedRuns();
 	const graph = quoteGraph(runs.run);
 	graph.read('computed:quote', ['status']);
-	expect(graph.asyncPlane!()!.rerun('computed:quote', true)).toBe(false);
 	runs.settles[0]!.reject(new Error('down'));
 	await tick();
 	expect(graph.asyncPlane!()!.rerun('computed:quote', true)).toBe(false);
 	expect(graph.asyncPlane!()!.rerun('computed:quote')).toBe(true);
 	expect(runs.settles).toHaveLength(2);
+});
+
+test('revalidating a value still on its first load starts it over, so its answer cannot predate the re-ask', async () => {
+	const runs = scriptedRuns();
+	const graph = quoteGraph(runs.run);
+	graph.read('computed:quote', ['status']);
+
+	expect(graph.asyncPlane!()!.rerun('computed:quote', true)).toBe(true);
+	expect(runs.settles).toHaveLength(2);
+	runs.settles[0]!.resolve('before');
+	await tick();
+	expect(graph.read('computed:quote', []) as object).toMatchObject({ status: 'pending' });
+	runs.settles[1]!.resolve('after');
+	await tick();
+	expect(graph.read('computed:quote', []) as object).toMatchObject({ status: 'fulfilled', value: 'after' });
+});
+
+test('revalidating a value mid-refresh starts the refresh over and keeps the shown answer until it lands', async () => {
+	const runs = scriptedRuns();
+	const graph = quoteGraph(runs.run);
+	graph.read('computed:quote', ['status']);
+	runs.settles[0]!.resolve('first');
+	await tick();
+	graph.asyncPlane!()!.rerun('computed:quote', true);
+
+	expect(graph.asyncPlane!()!.rerun('computed:quote', true)).toBe(true);
+	expect(runs.settles).toHaveLength(3);
+	runs.settles[1]!.resolve('stale');
+	await tick();
+	expect(graph.read('computed:quote', []) as object).toMatchObject({ status: 'pending', value: 'first', quiet: true });
+	runs.settles[2]!.resolve('fresh');
+	await tick();
+	expect(graph.read('computed:quote', []) as object).toMatchObject({ status: 'fulfilled', value: 'fresh', quiet: true });
+});
+
+test('revalidating a loud load in flight starts it over and keeps it loud', async () => {
+	const runs = scriptedRuns();
+	const graph = quoteGraph(runs.run);
+	graph.read('computed:quote', ['status']);
+	runs.settles[0]!.resolve('first');
+	await tick();
+	graph.write({ graphNodeId: 'state:id', value: 2 });
+	graph.read('computed:quote', ['status']);
+	expect(runs.settles).toHaveLength(2);
+	expect((graph.read('computed:quote', []) as { quiet?: boolean }).quiet).not.toBe(true);
+
+	graph.asyncPlane!()!.rerun('computed:quote', true);
+	expect(runs.settles).toHaveLength(3);
+	expect(graph.read('computed:quote', []) as object).toMatchObject({ status: 'pending', key: 2 });
+	expect((graph.read('computed:quote', []) as { quiet?: boolean }).quiet).not.toBe(true);
 });
