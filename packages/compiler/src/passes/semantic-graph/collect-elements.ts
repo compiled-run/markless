@@ -72,7 +72,6 @@ import {
 	type GraphReadScope,
 	pureCompositeReadSources,
 	readsUnroutedGraphCell,
-	refusedPropMemberReads,
 } from './composite-reads.ts';
 import {
 	collectExpressionReads,
@@ -369,18 +368,16 @@ function unroutedReadNames(
 	expression: AnyNode,
 	composite: { readonly graphNodeId: string } | null | undefined,
 	state: WalkState,
-): Pick<SemanticTemplateRead, 'readNames' | 'propMemberReads' | 'globalReadNames'> {
+): Pick<SemanticTemplateRead, 'readNames' | 'globalReadNames'> {
 	if (composite) return {};
 	const unwrapped =
 		expression.type === 'ChainExpression' ? (expression.expression as AnyNode) : expression;
 	if (isDottedPath(unwrapped)) return {};
 	const names = expressionReadNames(expression, state);
 	if (names.length === 0) return {};
-	const members = refusedPropMemberReads(expression, state, TEMPLATE_READ_OPTIONS);
 	const globals = expressionGlobalNames(expression, state);
 	return {
 		readNames: names,
-		...(members.length > 0 ? { propMemberReads: members } : {}),
 		...(globals.length > 0 ? { globalReadNames: globals } : {}),
 	};
 }

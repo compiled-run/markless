@@ -141,10 +141,8 @@ test('any method on any read receiver lifts, with its arguments in the dependenc
 	}
 });
 
-// The bound on the widening's cost. A prop is settled by the render that produced
-// it, so a props-only call owes no record - and minting one would demand a
-// capture slot for a receiver the payload cannot carry.
-test('a method call on a prop alone mints nothing', async () => {
+// A caller can pass a value that changes, so a call reading only into a prop follows it like any other read.
+test('a method call on a prop alone mints a computed', async () => {
 	const result = await compileModule(`
 function Card({ formatter }: { formatter: { format(value: number): string } }) @{
 	<p data-out={formatter.format(1)}>{formatter.format(2)}</p>
@@ -155,9 +153,13 @@ export function App() @{
 }
 `);
 
-	expect(templateRead(result, 'formatter.format(1)')?.computedGraphNodeId).toBeUndefined();
-	expect(templateRead(result, 'formatter.format(2)')?.computedGraphNodeId).toBeUndefined();
-	expect(mintedComputeds(result)).toEqual([]);
+	expect(templateRead(result, 'formatter.format(1)')?.computedGraphNodeId).toMatch(
+		/^computed:templateExpression:/,
+	);
+	expect(templateRead(result, 'formatter.format(2)')?.computedGraphNodeId).toMatch(
+		/^computed:templateExpression:/,
+	);
+	expect(mintedComputeds(result)).toHaveLength(2);
 });
 
 // A bare call names a function whose body this pass cannot see, so nothing says

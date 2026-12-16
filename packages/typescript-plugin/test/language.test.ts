@@ -310,7 +310,7 @@ test('tsserver protocol opens configured .tsrx files without JSX or parser diagn
 		{
 			file: 'Control.tsrx',
 			syntactic: [],
-			// The compiler's own warning for a stale prop read inside @try reaches the editor.
+			// The compiler's own warning for an expression it cannot follow inside @try reaches the editor.
 			semantic: [
 				expect.objectContaining({
 					category: 'warning',
@@ -565,7 +565,7 @@ export function App() @{
 			@case 'a': { <span>{message.toUpperCase()}</span> }
 			@default: { <span>{pending}</span> }
 		}
-		@try { <span>{message.length > 3 ? 'long' : 'short'}</span> } @pending { <span>{pending}</span> } @catch (error) { <span>{error.message}</span> }
+		@try { <span>{((text) => (text.length > 3 ? 'long' : 'short'))(message)}</span> } @pending { <span>{pending}</span> } @catch (error) { <span>{error.message}</span> }
 	</section>
 }`,
 		},

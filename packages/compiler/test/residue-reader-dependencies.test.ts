@@ -94,7 +94,7 @@ test.each([
 });
 
 test.each([
-	{ expression: '`${live(item.label)}`', expected: 'OK' },
+	{ expression: '`${((value) => live(value))(item.label)}`', expected: 'OK' },
 	{ expression: '({ live }).live(item.label)', expected: 'OK' },
 	{ expression: 'Object.keys({ [live(item.label)]: item.label })[0]', expected: 'OK' },
 	{ expression: 'make(item.label).value', expected: 'OK' },
@@ -177,7 +177,7 @@ test('repeat bindings do not hide module references outside the repeat', async (
 		symbols: [],
 		source: `import { row } from './live';
 		export function List({ rows, label }) @{
-			<section title={row(label.text)}>@for (const row of rows; key row.id) { <p>{row.label}</p> }</section>
+			<section title={((text) => row(text))(label.text)}>@for (const row of rows; key row.id) { <p>{row.label}</p> }</section>
 		}`,
 	});
 	const definition = result.publicRenderModule.componentDefinitions.find(
@@ -200,7 +200,7 @@ test('component locals do not shadow imports used inside module helpers', async 
 		function caption(value) { return format(value); }
 		export function Label({ value }) @{
 			const format = value.text + '!';
-			<p title={caption(format)} />
+			<p title={((text) => caption(text))(format)} />
 		}`,
 	});
 	const definition = result.publicRenderModule.componentDefinitions.find(
@@ -217,7 +217,7 @@ test('component locals do not shadow imports used inside module helpers', async 
 		'format',
 		`${(definition.residueReaderDeclarations as string[]).join('\n')}; return (${definition.residueReaderSource});`,
 	)((text: string) => text.toUpperCase());
-	expect(reader({ source: 'caption(format)' }, { read: () => ({ text: 'ready' }) })).toBe('READY!');
+	expect(reader({ source: '((text) => caption(text))(format)' }, { read: () => ({ text: 'ready' }) })).toBe('READY!');
 });
 
 test.each([

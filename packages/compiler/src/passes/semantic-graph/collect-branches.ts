@@ -34,12 +34,11 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * node, the flip symbol was minted with an empty wake set, and the arm rendered
  * once and then froze while its siblings updated around it.
  *
- * A condition over PROPS alone mints too, unlike an attribute or an edge prop: a
- * parent can pass a live graph reference, and with no minted node the site had an
- * empty wake set, so the served payload dropped the branch and the child's arm
- * never re-decided when the parent's cell moved. That holds for a condition reading
- * into an object or array prop (`opened.includes(post.id)`) too: the derive reads
- * through the parent's routes, not the child's scalar-only prop cell.
+ * A condition over PROPS alone mints too, a page's own props included: a parent
+ * can pass a live graph reference, and with no minted node the site had an empty
+ * wake set, so the served payload dropped the branch and the child's arm never
+ * re-decided when the parent's cell moved. That holds for a condition reading into
+ * an object or array prop (`opened.includes(post.id)`) too.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	unaryOperators: true,

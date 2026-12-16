@@ -242,10 +242,7 @@ export function Row({
 }
 ```
 
-Two shapes that look the same do not build yet:
-
-- A prop that mixes the row's item with other state, like `<Row active={item.id === picked} />`, stops the build with `MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED`. A component row is built again only when its own item or place changes, so nothing would move it when `picked` does.
-- Inside the row, an expression that reads into a prop, like `id={'item-' + item.id}` when the row was given the whole `item`, warns with `MARKLESS_TEMPLATE_EXPRESSION_STATIC`, and the build stops when the list can change. The row holds each prop as one plain value, so it can't follow a member of an object. A plain read, `{item.id}` or `id={item.id}`, is fine.
+One shape that looks the same does not build yet: a prop that mixes the row's item with other state, like `<Row active={item.id === picked} />`, stops the build with `MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED`. A component row is built again only when its own item or place changes, so nothing would move it when `picked` does. Giving the row the whole `item` and writing `id={'item-' + item.id}` inside it is fine.
 
 ## Filter and sort with a computed
 

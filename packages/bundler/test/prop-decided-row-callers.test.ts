@@ -146,29 +146,21 @@ export default function Page() @{
 	).rejects.toThrow(/<Page> in .*page\.tsrx passes it `nodes`, which changes\./);
 });
 
-const tag = `
+const tag = (title: string) => `
 export function Tag({ item }) @{
-	<p title={item.label.toUpperCase()}>tag</p>
+	<p title={${title}}>tag</p>
 }
 `;
 
-test('an expression into an object prop ships while callers pass it a fixed value, and fails when one passes state', async () => {
-	await expect(
-		buildPage('object-fixed', {
-			'tag.tsrx': tag,
-			'page.tsrx': `
+const fixedCaller = `
 import { Tag } from './tag.tsrx';
 
 export default function Page() @{
 	<main><Tag item={{ label: 'a' }} /></main>
 }
-`,
-		}),
-	).resolves.toBeUndefined();
-	await expect(
-		buildPage('object-changing', {
-			'tag.tsrx': tag,
-			'page.tsrx': `
+`;
+
+const changingCaller = `
 import { state } from '@markless/core';
 import { Tag } from './tag.tsrx';
 
@@ -179,8 +171,25 @@ export default function Page() @{
 		<Tag item={item} />
 	</main>
 }
-`,
-		}),
+`;
+
+test('an expression into an object prop builds whether callers pass it a fixed value or state', async () => {
+	for (const [name, page] of [
+		['object-fixed', fixedCaller],
+		['object-changing', changingCaller],
+	] as const)
+		await expect(
+			buildPage(name, { 'tag.tsrx': tag('item.label.toUpperCase()'), 'page.tsrx': page }),
+		).resolves.toBeUndefined();
+});
+
+test('an expression the build cannot follow ships while callers pass a fixed value, and fails when one passes state', async () => {
+	const opaque = tag('((label) => label.toUpperCase())(item.label)');
+	await expect(
+		buildPage('opaque-fixed', { 'tag.tsrx': opaque, 'page.tsrx': fixedCaller }),
+	).resolves.toBeUndefined();
+	await expect(
+		buildPage('opaque-changing', { 'tag.tsrx': opaque, 'page.tsrx': changingCaller }),
 	).rejects.toThrow(
 		/MARKLESS_TEMPLATE_EXPRESSION_STATIC: .*tag\.tsrx:\d+:\d+: <Tag>: .*It holds only while the prop `item` never changes, and <Page> in .*page\.tsrx passes it `item`, which changes\./,
 	);
