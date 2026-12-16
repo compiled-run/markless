@@ -25,7 +25,7 @@ type VoidTagName =
  * wrapping an `<input>` cannot be projected into by mistake.
  */
 export type PropsOf<Tag extends Markless.IntrinsicTagName> =
-	Markless.IntrinsicElementFor<Tag> &
+	Markless.PropsOf<Tag> &
 		(Tag extends VoidTagName ? unknown : { readonly children?: Children });
 
 /**

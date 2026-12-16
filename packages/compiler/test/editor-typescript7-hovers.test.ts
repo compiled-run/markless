@@ -36,7 +36,7 @@ export function Badge({ «inferredProp»tone = 'info' }) @{
 `,
 	'lib/player.tsrx': `import { shared, state } from '@markless/core';
 
-export const «sharedDefinition»player = shared(() => {
+export const «sharedDefinition»player = «sharedCall»shared(() => {
 	const box = state({ track: 'Harbour Lights', playing: false });
 	return {
 		...box,
@@ -47,10 +47,10 @@ export const «sharedDefinition»player = shared(() => {
 });
 `,
 	'document.tsrx': `import type { Children } from '@markless/core';
-import { Html } from '@markless/router';
+import { «htmlImport»Html } from '@markless/router';
 
 export default function Document({ «documentChildren»children }: { readonly children?: Children }) @{
-	<Html lang="en">
+	<«htmlElement»Html lang="en">
 		<head>
 			<title>{'Probe'}</title>
 		</head>
@@ -65,13 +65,13 @@ import { player } from '../lib/player.tsrx';
 
 type Job = { readonly id: number; readonly title: string; readonly done: boolean };
 
-let «storage»theme = storage('theme', 'light');
+let «storage»theme = «storageCall»storage('theme', 'light');
 
 export default function Home({ «pageParams»params, «pageUrl»url, «pageStatus»status, «pageHttp»http }: PageProps) @{
-	let «state»count = state(0);
-	const «computedSync»doubled = computed(() => count * 2);
-	const «computedAsync»jobs = computed(async (): Promise<Job[]> => []);
-	const «elementHandle»field = element<HTMLInputElement>();
+	let «state»count = «stateCall»state(0);
+	const «computedSync»doubled = «computedSyncCall»computed(() => count * 2);
+	const «computedAsync»jobs = «computedAsyncCall»computed(async ({ «runSignal»signal }): Promise<Job[]> => (signal.aborted ? [] : []));
+	const «elementHandle»field = «elementCall»element<HTMLInputElement>();
 	const «sharedRead»track = player.track;
 
 	<main style={{ «styleProp»color: 'red' }} class="home">
@@ -186,6 +186,7 @@ let project = '';
 let server: TypeScript7LanguageServer;
 const { texts, probes } = markedFiles();
 const hovers = new Map<string, string>();
+const docs = new Map<string, string>();
 
 beforeAll(async () => {
 	project = createEditorProject({
@@ -226,7 +227,9 @@ beforeAll(async () => {
 	});
 	for (const [file, text] of Object.entries(texts)) server.show(join(project, file), text);
 	for (const probe of probes) {
-		hovers.set(probe.name, await server.hoverText(join(project, probe.file), probe.position));
+		const hover = await server.hover(join(project, probe.file), probe.position);
+		hovers.set(probe.name, hover.code);
+		docs.set(probe.name, hover.docs);
 	}
 }, 60_000);
 
@@ -242,6 +245,8 @@ const expected: Record<string, string> = {
 	documentChildren: '(parameter) children: Markless.Child',
 	propsOfChildren: '(parameter) children: Markless.Child',
 	inferredProp: '(parameter) tone: string',
+	htmlImport: '(alias) const Html: (props: HtmlProps) => unknown',
+	htmlElement: '(alias) const Html: (props: HtmlProps) => unknown',
 	linkImport: '(alias) const Link: LinkComponent',
 	linkElement: '(alias) const Link: LinkComponent',
 	cardImport: '(alias) function Card(props: CardProps): Markless.Element',
@@ -253,7 +258,7 @@ const expected: Record<string, string> = {
 	computedAsync: 'const jobs: Job[]',
 	tryValue: 'const jobs: Job[]',
 	forRow: 'const job: Job',
-	forIndex: 'let i: number',
+	forIndex: '(parameter) i: number',
 	rowMember: '(property) title: string',
 	ifNarrowed: '(parameter) value: string',
 	storage: 'let theme: string',
@@ -263,15 +268,12 @@ const expected: Record<string, string> = {
 	sharedRead: 'const track: string',
 	pageComponent: 'function Job({ params }: PageProps<{\n    id: string;\n}>): Markless.Element',
 	domElementVar: 'let node: Element | undefined',
-	ulTag: '(property) ul: Markless.GlobalAttributes & Markless.Attributes<HTMLUListElement> & {',
-	inputTag:
-		'(property) input: Markless.GlobalAttributes & Markless.Attributes<HTMLInputElement> & {',
-	brTag: '(property) br: Markless.GlobalAttributes & Markless.Attributes<HTMLBRElement> & {',
-	buttonTag:
-		'(property) button: Markless.GlobalAttributes & Markless.Attributes<HTMLButtonElement> & {',
-	aTag: '(property) a: Markless.GlobalAttributes & Markless.Attributes<HTMLAnchorElement> & {',
-	formTag:
-		'(property) form: Markless.GlobalAttributes & Markless.Attributes<HTMLFormElement> & {',
+	ulTag: '(property) ul: Markless.PropsOf<"ul">',
+	inputTag: '(property) input: Markless.PropsOf<"input">',
+	brTag: '(property) br: Markless.PropsOf<"br">',
+	buttonTag: '(property) button: Markless.PropsOf<"button">',
+	aTag: '(property) a: Markless.PropsOf<"a">',
+	formTag: '(property) form: Markless.PropsOf<"form">',
 	ulClass: '(property) class?: string | undefined',
 	inputAriaLabel: '(property) aria-label: string',
 	buttonOnClick:
@@ -292,12 +294,14 @@ const expected: Record<string, string> = {
 	documentKey:
 		'(property) onDocumentKeyDown?: Markless.GlobalEventHandler<KeyboardEvent, Document> | undefined',
 	documentKeyEvent: '(parameter) event: KeyboardEvent & {',
-	visibleProp: '(property) onVisible?: Markless.EventHandler<{',
-	visibleEvent: '(parameter) event: Markless.EventWithCurrentTarget<{',
+	visibleProp:
+		'(property) onVisible?: Markless.EventHandler<Markless.VisibleEvent, HTMLDivElement> | undefined',
+	visibleEvent:
+		'(parameter) event: Markless.EventWithCurrentTarget<Markless.VisibleEvent, HTMLDivElement>',
 	attachProp:
 		'(property) attach?: Markless.OneOrMany<Markless.NativeElementBehavior<HTMLCanvasElement>> | undefined',
 	attachElement: '(parameter) canvas: HTMLCanvasElement',
-	divTag: '(property) div: Markless.GlobalAttributes & Markless.Attributes<HTMLDivElement> & {',
+	divTag: '(property) div: Markless.PropsOf<"div">',
 	classAttr: '(property) class?: string | undefined',
 	tabindexAttr: '(property) tabindex?: Markless.NumericAttributeValue | undefined',
 	styleAttr: '(property) style?: string | Markless.StyleObject | undefined',
@@ -323,6 +327,18 @@ test.each(Object.entries(expected))(
 		expect(hovers.get(name)).toContain(text);
 	},
 );
+
+test('a framework component hover shows its call, not how it renders itself', () => {
+	for (const name of ['htmlImport', 'linkImport']) {
+		expect(hovers.get(name)).not.toMatch(/renderSsr|renderCsr|renderContext/);
+	}
+});
+
+test('an element tag hovers as one short named type', () => {
+	for (const name of ['ulTag', 'inputTag', 'brTag', 'buttonTag', 'aTag', 'formTag', 'divTag']) {
+		expect(hovers.get(name)!.length, name).toBeLessThan(48);
+	}
+});
 
 test('no TypeScript 7.1 hover in the fixture names the internal type namespace', () => {
 	for (const probe of probes) {
@@ -353,7 +369,7 @@ test('attribute completions resolve to the same public names as their hovers', a
 		expect(detail).not.toMatch(/__|TypeService|Markless\.Markless/);
 });
 
-test('inlay hints over the fixture name no internal type', async () => {
+test('inlay hints over the fixture name no internal type and print nothing long', async () => {
 	const labels: string[] = [];
 	for (const [file, text] of Object.entries(texts)) {
 		labels.push(...(await server.inlayHintLabels(join(project, file), text)));
@@ -366,5 +382,41 @@ test('inlay hints over the fixture name no internal type', async () => {
 	);
 	for (const label of labels) {
 		expect(label).not.toMatch(/__|TypeService|Markless\.Markless/);
+		expect(label.length, label).toBeLessThan(80);
 	}
+});
+
+test('a core function hovers as one plain line per overload, with the doc text of the overload shown', () => {
+	const exact: Record<string, string> = {
+		computedFn:
+			'(alias) function computed<T>(fn: (run: {\n    signal: AbortSignal;\n}) => Promise<T>): Awaited<T>\n(alias) function computed<T>(fn: () => T): T',
+		computedSyncCall: '(alias) function computed<number>(fn: () => number): number',
+		computedAsyncCall:
+			'(alias) function computed<Job[]>(fn: (run: {\n    signal: AbortSignal;\n}) => Promise<Job[]>): Job[]',
+		stateFn: '(alias) function state<T>(initial: T): T',
+		stateCall: '(alias) function state<0>(initial: 0): 0',
+		elementFn:
+			'(alias) function element<T extends Element | Element[] | undefined = Element>(): ElementHandle<T>',
+		elementCall: '(alias) function element<HTMLInputElement>(): HTMLInputElement',
+		storageFn:
+			'(alias) function storage(fallback: string): string\n(alias) function storage(key: string, fallback: string): string',
+		storageCall: '(alias) function storage(key: string, fallback: string): string',
+		sharedFn:
+			'(alias) function shared<T>(create: () => T, options?: SharedOptions): SharedDefinition<T>',
+	};
+	for (const [name, text] of Object.entries(exact)) expect(hovers.get(name), name).toBe(text);
+	for (const name of [...Object.keys(exact), 'sharedCall']) {
+		expect(hovers.get(name), name).not.toMatch(/recipe|derive|AsyncComputed/i);
+		expect(docs.get(name), name).not.toMatch(/recipe/i);
+		expect(docs.get(name), name).not.toBe('');
+	}
+	expect(docs.get('computedFn')).toMatch(/^An async value[\s\S]*Without `async`, `computed\(\(\) => \.\.\.\)` is a value worked out/);
+	expect(docs.get('computedSyncCall')).toBe(
+		'A value worked out from the state it reads, kept up to date as that state changes.',
+	);
+	expect(docs.get('computedAsyncCall')).toMatch(/^An async value, typed as what the promise resolves to/);
+	expect(docs.get('storageFn')).toContain('`storage(fallback)` keys it by the variable\'s name; `storage(key, fallback)` names the key.');
+	expect(docs.get('storageCall')).toMatch(/under `key`/);
+	expect(hovers.get('runSignal')).toBe('(parameter) signal: AbortSignal');
+	expect(docs.get('runSignal')).toMatch(/^Aborts when a newer run starts/);
 });

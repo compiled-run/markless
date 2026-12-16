@@ -83,7 +83,7 @@ test('computed(async ({ signal }) => ...) takes the abort signal the runtime pas
 	).toEqual([]);
 });
 
-test('computed(() => ...) keeps its sync type and takes no recipe argument', () => {
+test('computed(() => ...) keeps its sync type and takes no run argument', () => {
 	expect(
 		diagnosticsForCallSite(
 			'const total = computed(() => 2 + 3);\nconst sum: number = total;\nvoid sum;',
@@ -96,6 +96,26 @@ test('computed(() => ...) keeps its sync type and takes no recipe argument', () 
 			"import { computed } from './framework-api';",
 		).length,
 	).toBeGreaterThan(0);
+});
+
+test('computed(() => ...) gives back exactly what its function returns', () => {
+	const check = (body: string) =>
+		diagnosticsForCallSite(
+			`type Same<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;\nconst same = <S extends true>() => {};\n${body}`,
+			"import { computed } from './framework-api';",
+		);
+	expect(check("const label = computed(() => (Math.random() > 0.5 ? 'a' : undefined));\nsame<Same<typeof label, 'a' | undefined>>();")).toEqual([]);
+	expect(check('const pair = computed(() => [1, "a"] as const);\nsame<Same<typeof pair, readonly [1, "a"]>>();')).toEqual([]);
+	expect(check('declare const flag: boolean;\ndeclare function load(): Promise<string>;\nconst mixed = computed(() => (flag ? load() : 1));\nsame<Same<typeof mixed, 1 | Promise<string>>>();')).toEqual([]);
+});
+
+test('computed(() => promise) without async types as the resolved value, like the async form', () => {
+	expect(
+		diagnosticsForCallSite(
+			'declare function load(): Promise<{ name: string }>;\nconst user = computed(() => load());\nconst name: string = user.name;\nvoid name;',
+			"import { computed } from './framework-api';",
+		),
+	).toEqual([]);
 });
 
 // Requires `vp pack` output. Skipped when dist is absent (plain `vp test` runs

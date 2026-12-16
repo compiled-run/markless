@@ -657,9 +657,9 @@ function emitForExpression(node: TsrxAstNode, source: string): string {
 		isNode(node.left) && node.left.type === 'VariableDeclaration'
 			? emitValue(node.left, source)
 			: `const ${emitValue(node.left, source)}`;
-	const setup = index ? `\nlet ${emitValue(index, source)} = 0;` : '';
+	const setup = index ? '\nlet __index = 0;' : '';
 	const keyCheck = key ? `\nvoid (${emitValue(key, source)});` : '';
-	const increment = index ? `\n${rawSourceSlice(index, source)} += 1;` : '';
+	const increment = index ? '\n__index += 1;' : '';
 	let empty = '';
 	if (isNode(node.empty)) {
 		const emptyKeywordOffset = findKeywordBefore('@empty', node.empty.start, node.body, source);
@@ -671,7 +671,7 @@ function emitForExpression(node: TsrxAstNode, source: string): string {
 			empty = `\n${emptyKeyword} (__rows.length === 0) {\n${emptyArm.statements.join('\n')}\n__rows.push(<>${emptyArm.render}</>);\n}`;
 		}
 	}
-	return `(() => {\nconst __rows: Array<Markless.Element> = [];${setup}\n${emitKeywordAt(node.start, '@for', 'for', source)} (${left} of ${emitValue(node.right, source)}) {${keyCheck}\n${body.statements.join('\n')}\n__rows.push(<>${body.render}</>);${increment}\n}${empty}\nreturn __rows;\n})()`;
+	return `(() => {\nconst __rows: Array<Markless.Element> = [];${setup}\n${emitKeywordAt(node.start, '@for', 'for', source)} (${left} of ${emitValue(node.right, source)}) {${index ? `\n__rows.push(((${emitValue(index, source)}: number) => {${keyCheck}\n${body.statements.join('\n')}\nreturn <>${body.render}</>;\n})(__index));` : `${keyCheck}\n${body.statements.join('\n')}\n__rows.push(<>${body.render}</>);`}${increment}\n}${empty}\nreturn __rows;\n})()`;
 }
 
 function emitTryExpression(node: TsrxAstNode, source: string): string {
@@ -681,13 +681,19 @@ function emitTryExpression(node: TsrxAstNode, source: string): string {
 	let catchBlock: string;
 	if (handler) {
 		const catchKeyword = emitKeywordAt(handler.start, '@catch', 'catch', source);
-		const declaration =
-			(isNode(handler.param) ? `const ${emitValue(handler.param, source)}: any = __caught;\n` : '') +
-			(isNode(handler.resetParam)
-				? `const ${emitValue(handler.resetParam, source)} = (): void => {};\n`
-				: '');
+		// Parameters, not consts, so an unused one follows noUnusedParameters and its `_` exemption.
+		const parameters: string[] = [];
+		const values: string[] = [];
+		if (isNode(handler.param)) {
+			parameters.push(`${emitValue(handler.param, source)}: any`);
+			values.push('__caught');
+		}
+		if (isNode(handler.resetParam)) {
+			parameters.push(`${emitValue(handler.resetParam, source)}: () => void`);
+			values.push('() => {}');
+		}
 		const arm = emitArmParts(handler.body, source);
-		catchBlock = `${catchKeyword} (__caught) {\n${declaration}${arm.statements.join('\n')}\nreturn <>${arm.render}</>;\n}`;
+		catchBlock = `${catchKeyword} (__caught) {\nreturn ((${parameters.join(', ')}) => {\n${arm.statements.join('\n')}\nreturn <>${arm.render}</>;\n})(${values.join(', ')});\n}`;
 	} else {
 		catchBlock = 'catch (__caught) {\nreturn null;\n}';
 	}
@@ -749,11 +755,6 @@ function emitValue(node: unknown, source: string): string {
 	return span && isNode(node)
 		? sourceSliceRange(node, source, span.start, span.end, 'value')
 		: '';
-}
-
-function rawSourceSlice(node: unknown, source: string): string {
-	const span = sourceSpan(node);
-	return span ? source.slice(span.start, span.end) : '';
 }
 
 function emitKeywordAt(
