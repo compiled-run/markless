@@ -87,6 +87,7 @@ import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
+import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
 
@@ -607,6 +608,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 
 	return [
 		marklessPlugin,
+		browserSourceMaps(),
 		...fileModulesPlugins(),
 		browserNodeGuard(),
 		constantSlicesPlugin(),

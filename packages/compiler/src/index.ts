@@ -132,6 +132,7 @@ export {
 export { analyzeModuleFunctionWrites } from './passes/semantic-graph/parameter-writes.ts';
 export { analyzeModuleCallReach } from './passes/semantic-graph/call-reach-module.ts';
 export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';
+export { clientDeadBranches } from './passes/semantic-graph/client-env.ts';
 export { evaluateConstantExpression } from './passes/semantic-graph/constant-values.ts';
 export { linkCallReach } from './passes/semantic-graph/call-reach-link.ts';
 export type {
