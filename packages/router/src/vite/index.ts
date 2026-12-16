@@ -1255,7 +1255,7 @@ function virtualModulesPlugin(
 			filter: { id: /^\0/ },
 			handler(id) {
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options);
+					return serverEntrySource(root, options, serving);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
 					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
@@ -1521,7 +1521,11 @@ function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): s
 	return [...files];
 }
 
-function serverEntrySource(root: string, options: MarklessRouterOptions): string {
+function serverEntrySource(
+	root: string,
+	options: MarklessRouterOptions,
+	serving: boolean,
+): string {
 	const query = rootScopeQuery(root);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
@@ -1535,7 +1539,8 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
 		`const linkBridgePathsJson = globalThis.__marklessRouterLinkBridgePathsJson ?? ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)};`,
 		`const entry = createServerEntry({`,
-		`  dev: import.meta.env.DEV,`,
+		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
+		`  dev: ${serving},`,
 		`  linkBridgePaths: linkBridgePathsJson === ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)} ? undefined : JSON.parse(linkBridgePathsJson),`,
 		`  base: import.meta.env.BASE_URL,`,
 		`  resumeEntryPath,`,
