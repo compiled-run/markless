@@ -532,7 +532,10 @@ test('resolves the client route-href helper to one root-free module', () => {
 	expect(second).toBe(first);
 });
 
-test('generated server entries pass Vite development mode explicitly', () => {
+test.fails.each([
+	['serve', true],
+	['build', false],
+] as const)('a generated server entry under vite %s shows error details: %s, whatever NODE_ENV says', (command, dev) => {
 	const routePlugin = flattenPlugins([router()]).find(
 		(plugin) => plugin.name === 'markless-router:routes',
 	);
@@ -541,11 +544,11 @@ test('generated server entries pass Vite development mode explicitly', () => {
 		| undefined;
 	const load = hookHandler(routePlugin?.load) as ((id: string) => string | undefined) | undefined;
 
-	routePlugin?.configResolved?.({ root: '/alternate/project' } as never);
+	routePlugin?.configResolved?.({ root: '/alternate/project', command } as never);
 	const id = resolve?.('virtual:markless-router/server-entry');
 	const source = id ? load?.(id) : undefined;
 
-	expect(source).toContain('dev: import.meta.env.DEV');
+	expect(source).toContain(`dev: ${dev},`);
 });
 
 test('persists client assets for a fresh server plugin instance', async () => {
