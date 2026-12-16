@@ -1,7 +1,8 @@
+import { statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
-import { relative } from 'pathe';
+import { basename, dirname, join, normalize, relative } from 'pathe';
 import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
 import { testProvesGlobalPresent } from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
@@ -271,12 +272,16 @@ function serverEnvQuery(id: string) {
 	return { importer: query.get('from') ?? '', names: (query.get('names') ?? '').split(',') };
 }
 
-// The browser build reads each env value from a module of its own, so tree-shaking tells which reads the page keeps.
-function withServerEnvImports(code: string, id: string, reads: readonly ServerEnvRead[]) {
+// The browser build reads each env value from a module of its own, so tree-shaking tells which reads the page keeps; dev calls it, and the call throws.
+function withServerEnvImports(code: string, id: string, reads: readonly ServerEnvRead[], dev: boolean) {
 	const names = [...new Set(reads.map((read) => read.name))];
 	const output = new RolldownMagicString(code);
 	for (const read of reads)
-		output.overwrite(read.start, read.end, `${SERVER_ENV_LOCAL}${names.indexOf(read.name)}`);
+		output.overwrite(
+			read.start,
+			read.end,
+			`${SERVER_ENV_LOCAL}${names.indexOf(read.name)}${dev ? '()' : ''}`,
+		);
 	const bindings = names.map(
 		(name, index) => `${JSON.stringify(name)} as ${SERVER_ENV_LOCAL}${index}`,
 	);
@@ -344,7 +349,19 @@ export type NodeInBrowserViolation =
 
 export type ServerInBrowserViolation =
 	| { readonly kind: 'server-only'; readonly importer: string }
+	| { readonly kind: 'env-file'; readonly importer: string }
 	| { readonly kind: 'server-env'; readonly importer: string; readonly names: readonly string[] };
+
+function describeServerFinding(violation: ServerInBrowserViolation) {
+	switch (violation.kind) {
+		case 'server-only':
+			return 'is server-only: it sits in a server/, api/ or middleware/ folder';
+		case 'env-file':
+			return 'is an env file: Vite loads its values for the server, and this import would ship its text';
+		case 'server-env':
+			return `reads ${violation.names.map((name) => (name === WHOLE_ENV ? name : `${WHOLE_ENV}.${name}`)).join(', ')}, which the browser gets as undefined`;
+	}
+}
 
 function displayId(id: string, root: string) {
 	const clean = id.replace(/^\0/, '').replace(/\?.*$/, '');
@@ -423,11 +440,7 @@ export function serverInBrowserMessage(
 			const arrow = index === 0 ? '  ' : link.dynamic ? '  → import() ' : '  → ';
 			return `${arrow}${displayId(link.id, root)}`;
 		});
-		const finding =
-			violation.kind === 'server-only'
-				? 'is server-only: it sits in a server/, api/ or middleware/ folder'
-				: `reads ${violation.names.map((name) => (name === WHOLE_ENV ? name : `${WHOLE_ENV}.${name}`)).join(', ')}, which the browser gets as undefined`;
-		return [...lines, `      ${finding}`].join('\n');
+		return [...lines, `      ${describeServerFinding(violation)}`].join('\n');
 	});
 	return [
 		`${SERVER_IN_BROWSER_ERROR}: server-only code or a server env value is reachable from the browser build ("${environment}").`,
@@ -460,6 +473,26 @@ export function guardsEnvironment(environment: GuardedEnvironment) {
 	return environment.config.consumer === 'client';
 }
 
+// The existing file a dev request names: a root-relative path or Vite's `/@fs/<absolute path>`.
+function requestedFile(
+	config: { readonly root: string; readonly base: string },
+	url: string | undefined,
+): string | undefined {
+	if (!url) return undefined;
+	let pathname: string;
+	try {
+		pathname = decodeURIComponent(new URL(url, 'http://dev.invalid').pathname);
+	} catch {
+		return undefined;
+	}
+	if (config.base !== '/' && pathname.startsWith(config.base))
+		pathname = pathname.slice(config.base.length - 1);
+	const file = pathname.startsWith('/@fs/')
+		? normalize(pathname.slice('/@fs'.length))
+		: join(config.root, pathname);
+	return statSync(file, { throwIfNoEntry: false })?.isFile() ? file : undefined;
+}
+
 function devChain(environment: GuardedEnvironment, id: string): ChainLink[] {
 	const graph = environment.moduleGraph;
 	return importChain(
@@ -483,10 +516,20 @@ const ROLLDOWN_RUNTIME = '\0rolldown/runtime.js';
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
  */
-export function browserNodeGuard(): Plugin & {
+export function browserNodeGuard(
+	declared: { isServerOnly: (id: string) => boolean } = { isServerOnly: () => false },
+): Plugin & {
 	api: { declareServerOnlyModules(isServerOnly: (id: string) => boolean): void };
 } {
-	let isServerOnly: (id: string) => boolean = () => false;
+	const isServerOnly = (id: string) => declared.isServerOnly(id);
+	let envDir: string | undefined;
+	// Vite loads `.env` and `.env.<mode>[.local]` from envDir for the server; importing one ships its text.
+	const isEnvFile = (id: string) => {
+		if (envDir === undefined || id.startsWith('\0')) return false;
+		const file = id.split('?', 1)[0]!;
+		const name = basename(file);
+		return dirname(file) === envDir && (name === '.env' || name.startsWith('.env.'));
+	};
 	const violationsByEnvironment = new Map<string, NodeInBrowserViolation[]>();
 	// A resolve is a question any plugin may ask; it counts once the module graph holds the import it answered.
 	const resolvesByEnvironment = new Map<string, { violation: NodeInBrowserViolation; id: string }[]>();
@@ -501,8 +544,8 @@ export function browserNodeGuard(): Plugin & {
 		enforce: 'pre',
 		api: {
 			/** A host plugin names the modules only its server may load, such as its api/ and server/ folders. */
-			declareServerOnlyModules(declared: (id: string) => boolean) {
-				isServerOnly = declared;
+			declareServerOnlyModules(isServerOnly: (id: string) => boolean) {
+				declared.isServerOnly = isServerOnly;
 			},
 		},
 		applyToEnvironment(environment) {
@@ -517,9 +560,30 @@ export function browserNodeGuard(): Plugin & {
 		},
 		configResolved(config) {
 			root = config.root;
+			envDir = config.envDir === false ? undefined : normalize(config.envDir ?? config.root);
 		},
 		config() {
-			return { worker: { plugins: () => [browserNodeGuard()] } };
+			return { worker: { plugins: () => [browserNodeGuard(declared)] } };
+		},
+		configureServer(server) {
+			// The browser never needs a server-only file's source; any request for one fails the way a broken import does.
+			server.middlewares.use((request, _response, next) => {
+				const file = requestedFile(server.config, request.url);
+				if (file === undefined) return next();
+				const kind = isEnvFile(file) ? 'env-file' : isServerOnly(file) ? 'server-only' : undefined;
+				if (!kind) return next();
+				const environment = server.environments.client as unknown as GuardedEnvironment;
+				next(
+					new Error(
+						serverInBrowserMessage(
+							environment.name,
+							[{ kind, importer: file }],
+							(id) => devChain(environment, id),
+							environment.config.root,
+						),
+					),
+				);
+			});
 		},
 		buildStart() {
 			violationsByEnvironment.delete(this.environment.name);
@@ -583,16 +647,30 @@ export function browserNodeGuard(): Plugin & {
 				}
 				for (const violation of violations) record(environment.name, violation);
 				// A package may leave process.env to the app; the app's own reads must not survive tree-shaking.
-				if (environment.mode === 'dev' || !isAppModule(id, environment.config.root))
-					return null;
+				if (!isAppModule(id, environment.config.root)) return null;
 				const reads = envReadsIn(module);
-				return reads.length === 0 ? null : withServerEnvImports(code, id, reads);
+				return reads.length === 0
+					? null
+					: withServerEnvImports(code, id, reads, environment.mode === 'dev');
 			},
 		},
 		load: {
 			filter: { id: /^\0virtual:markless-server-env\?/ },
 			handler(id) {
-				return { code: serverEnvModule(id), moduleSideEffects: false };
+				const environment = this.environment as unknown as GuardedEnvironment;
+				if (environment.mode !== 'dev') return { code: serverEnvModule(id), moduleSideEffects: false };
+				// Dev does not tree-shake, so a read reports when the browser performs it.
+				const { importer, names } = serverEnvQuery(id);
+				const failures = names.map((name, index) => {
+					const message = serverInBrowserMessage(
+						environment.name,
+						[{ kind: 'server-env', importer, names: [name] }],
+						(target) => devChain(environment, target),
+						environment.config.root,
+					);
+					return `const v${index} = () => { throw new Error(${JSON.stringify(message)}); };\nexport { v${index} as ${JSON.stringify(name)} };`;
+				});
+				return { code: failures.join('\n'), moduleSideEffects: false };
 			},
 		},
 		buildEnd(error) {
@@ -614,10 +692,11 @@ export function browserNodeGuard(): Plugin & {
 			// Only the first server-only module on each path: what it imports is the server's business.
 			const serverOnly: ServerInBrowserViolation[] = [];
 			for (const id of this.getModuleIds()) {
-				if (!isServerOnly(id)) continue;
+				const kind = isEnvFile(id) ? 'env-file' : isServerOnly(id) ? 'server-only' : undefined;
+				if (!kind) continue;
 				const { static: staticImporters, dynamic } = graph.importers(id);
 				if ([...staticImporters, ...dynamic].some((importer) => !isServerOnly(importer)))
-					serverOnly.push({ kind: 'server-only', importer: id });
+					serverOnly.push({ kind, importer: id });
 			}
 			if (serverOnly.length > 0)
 				this.error(

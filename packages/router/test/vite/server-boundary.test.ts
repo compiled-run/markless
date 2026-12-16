@@ -9,6 +9,7 @@ import {
 	symlink,
 	writeFile,
 } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, describe, expect, test, vi } from 'vitest';
@@ -19,6 +20,7 @@ import {
 	type ByteAttribution,
 } from '../../../bundler/src/build/byte-attribution.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { startFixtureDev } from '../support/fixture-dev.ts';
 
 // server/ holds server-only code; pages/index.tsrx reaches it only through lib/quotes.ts's import.meta.env.SSR half.
 // Each cases/ page reaches server-only code or a server env value at top level, as an author might by mistake.
@@ -31,6 +33,9 @@ const RUN_KEY = 'run-time-vendor-key-88e0';
 const DOTENV_KEY = 'dotenv-vendor-key-7d3f';
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
+const caseInsensitiveFiles = existsSync(
+	resolve(import.meta.dirname, '../FIXTURES/server-boundary-app'),
+);
 const roots: string[] = [];
 
 async function app(extraPage?: string): Promise<string> {
@@ -108,6 +113,16 @@ describe('server-only code and server env values stay out of the browser', () =>
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
 
+	test.skipIf(!caseInsensitiveFiles)(
+		'a server/ module spelled with other letter case stops the build',
+		async () => {
+			const message = await buildError(await app('server-case'));
+			expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+			expectChain(message, ['pages/server-case.tsrx', 'Server/rates.ts']);
+			expect(message).toContain('is server-only');
+		},
+	);
+
 	test('page code that reads a server env value stops the build and names the value', async () => {
 		const message = await buildError(await app('env-read'));
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
@@ -148,6 +163,36 @@ describe('server-only code and server env values stay out of the browser', () =>
 			expect(await (await fetch(`${server.origin}/api/quote?jobs=2`)).json()).toEqual({
 				total: 200 + RUN_KEY.length,
 			});
+		} finally {
+			await server.close();
+		}
+	});
+
+	test('the dev server serves pages and endpoints but no server-only source, however it is spelled', async () => {
+		const root = await app();
+		await symlink(join(root, 'server'), join(root, 'vendor-code'), 'dir');
+		const server = await startFixtureDev(root);
+		try {
+			expect((await fetch(`${server.origin}/`)).status).toBe(200);
+			expect(await (await fetch(`${server.origin}/api/quote?jobs=2`)).json()).toMatchObject({
+				total: expect.any(Number),
+			});
+			const spellings = [
+				'/server/vendors.ts',
+				'/server/vendors.ts?raw',
+				'/server/vendors.ts?import',
+				'/api/quote.ts',
+				'/vendor-code/vendors.ts',
+				...(caseInsensitiveFiles ? ['/Server/vendors.ts'] : []),
+			];
+			for (const path of spellings) {
+				const response = await fetch(`${server.origin}${path}`);
+				const body = await response.text();
+				expect(response.ok, path).toBe(false);
+				expect(body, path).toContain(SERVER_IN_BROWSER_ERROR);
+				expect(body, path).not.toContain('VENDOR_API_KEY');
+				expect(body, path).not.toContain('Response.json');
+			}
 		} finally {
 			await server.close();
 		}
