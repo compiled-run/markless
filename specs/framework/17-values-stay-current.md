@@ -1,7 +1,9 @@
 # Loaded Values Stay Current
 
-Status: Draft for owner review (2026-12-16). Nothing here is built yet except the restart rule under
-"A value still loading" (PR #1613). Names marked **proposed** are not final until the owner has seen them.
+Status: Draft for owner review (2026-12-16). The restart rule under "A value still loading" landed in PR #1613. The
+core (connection, server check, change counter, api writes, `reportChange`) is built on a draft branch; the channel
+between processes, the host-preset rule and the phone note are not built. Names marked **proposed** are not final
+until the owner has seen them.
 Evidence: the live-data funnel ledger (rounds one and two, variants 1e and 1g) and the reload research note,
 both kept with the task handoff, not in this repository.
 
@@ -84,20 +86,29 @@ that viewer's own request; it is only never shared when the headers above differ
 
 **When the page is idle:** a page that shows loaded values opens one connection to the app (`GET
 /_markless/changes`, server-sent events in a browser), sending its address, its connection identity and
-its counter. The runtime opens it from the async wiring the page already loads; the page's own component
-code does not run for it. A page navigation in place moves the connection to the new page.
+its counter. A few lines of script the page carries beside its other wake scripts open it without waking
+the page: a page whose answers all arrived settled runs none of its own code, and keeps it that way until
+an answer arrives (or the connection fails), when the runtime wakes and takes the open connection over. A
+page navigation in place moves the connection to the new page.
 
 **After a change:** the server takes each distinct load on screen (above), at most one at a time per load,
 and renders that page's loaded values for that viewer in place, through the same code and the same payload
 serializer that render the page. It compares each value with the answer the viewer holds and sends only
 the values that differ, as payload records. A value the page holds under a different key than the
 server's (a key the person changed by hand, a value the server's render did not show) cannot be checked
-for that viewer; the server instead tells that page a change happened, and the page loads those values
-again itself, quietly.
+for that viewer. The page tells: it records each shown value's inputs when it connects, and takes a
+received answer only for a value whose inputs are still those; any other value it loads again itself,
+quietly. The server's render carries no usable key for this comparison (a served snapshot's key is null),
+so the inputs are compared on the page.
 
-**On the page:** a value received for the key the page holds replaces the shown answer quietly, as a
+**On the page:** a value received for inputs the page still holds replaces the shown answer quietly, as a
 repeating timer's refresh does (D8, "Quiet re-settle"), with no request. Readers of it update as for any
-other new answer.
+other new answer. Answers that arrived before the runtime woke are applied once the page is idle, after its
+blocks are wired to show them.
+
+**A value that includes the time it loaded** (a `loadedAt: new Date()` the load adds) differs on every
+check, so it is sent after every change. That is correct for a value that uses the time (which tasks are
+due), and a cost for one that only displays it; such a field belongs outside the loaded value.
 
 ## Hygiene
 
@@ -131,9 +142,9 @@ no client.
 
 On a host that runs each request as a short function, the changes connection is closed when the function
 ends. Nothing breaks: the page reconnects with its counter, is caught up on reconnect, and otherwise its
-values load again on the existing rules (its own save, a return from the back/forward cache). The build
-leaves the connection code out for host presets known to run per-request functions and says so in its
-output.
+values load again on the existing rules (its own save, a return from the back/forward cache). Proposed,
+not built: the build leaves the connection code out for host presets known to run per-request functions
+and says so in its output.
 
 ## Phones
 
@@ -153,8 +164,9 @@ Server to page, one JSON object per event:
 
 ```txt
 { "at": "p1.42" }                                  caught up; nothing differs
-{ "at": "p1.43", "values": [<computed records>] }  new answers, as payload records (graphNodeId, key, value)
-{ "at": "p1.43", "load": ["<graphNodeId>", ...] }  load these again yourself (failed check, or a key the server cannot check)
+{ "at": "p1.43", "values": [{ "graphNodeId", "value" }] }  new answers, each value in payload form
+{ "at": "p1.43", "load": ["<graphNodeId>", ...] }  load these again yourself (their check failed)
+{ "at": "p1.43", "load": "all" }                   the check threw: load everything shown
 ```
 
 Comment lines every 15 s keep the connection open through proxies.
