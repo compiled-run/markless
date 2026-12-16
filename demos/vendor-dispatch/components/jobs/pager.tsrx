@@ -13,6 +13,7 @@ export default function JobPager({ olderAddress, newestAddress }: JobPagerProps)
 				padding: 16px 0;
 			}
 		</style>
+
 		@if (newestAddress !== null) {
 			<a href={newestAddress}>Newest jobs</a>
 		}

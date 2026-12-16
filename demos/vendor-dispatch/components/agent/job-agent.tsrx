@@ -4,12 +4,12 @@ import type { JobState } from '../../lib/jobs/jobs.ts';
 import { agentOutcome } from '../../lib/agent/text.ts';
 import { agentPath, runAgent } from '../../lib/agent/run.ts';
 
-type RunAgentProps = {
+type JobAgentProps = {
 	readonly jobId: number;
 	readonly jobState: JobState;
 };
 
-export default function RunAgent({ jobId, jobState }: RunAgentProps) @{
+export default function JobAgent({ jobId, jobState }: JobAgentProps) @{
 	let outcome = state('');
 	const area = element<HTMLDivElement>();
 
@@ -40,6 +40,7 @@ export default function RunAgent({ jobId, jobState }: RunAgentProps) @{
 				color: #a01818;
 			}
 		</style>
+
 		@try {
 			<form
 				method="post"

@@ -1,7 +1,8 @@
 import { computed } from '@markless/core';
 import LoadProblem from '../components/load-problem.tsrx';
-import WorkOrderRow from '../components/work-orders/work-order.tsrx';
+import WorkOrder from '../components/work-orders/work-order.tsrx';
 import { loadWorkOrders } from '../lib/work-orders/load.ts';
+
 export default function WorkOrdersPage() @{
 	const orders = computed(async ({ signal }) => await loadWorkOrders(signal));
 
@@ -13,11 +14,12 @@ export default function WorkOrdersPage() @{
 				list-style: none;
 			}
 		</style>
+
 		<h1>Work orders</h1>
 		@try {
 			<ul class="orders">
 				@for (const order of orders; key order.id) {
-					<WorkOrderRow
+					<WorkOrder
 						id={order.id}
 						source={order.source}
 						externalId={order.externalId}

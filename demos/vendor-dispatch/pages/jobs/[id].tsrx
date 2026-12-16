@@ -5,7 +5,7 @@ import JobLedger from '../../components/jobs/ledger.tsrx';
 import JobTimeline from '../../components/jobs/timeline.tsrx';
 import LoadProblem from '../../components/load-problem.tsrx';
 import QuoteList from '../../components/quotes/list.tsrx';
-import RunAgent from '../../components/agent/job-agent.tsrx';
+import JobAgent from '../../components/agent/job-agent.tsrx';
 import StaleNotice from '../../components/stale-notice.tsrx';
 import { isCheckOut } from '../../lib/checks-out.ts';
 import type { JobDetail } from '../../lib/jobs/jobs.ts';
@@ -57,7 +57,7 @@ export default function JobPage({ params }: PageProps<{ id: string }>) @{
 						assignedTo={assignedVendor(detail)}
 						assignmentStatus={detail.assignment?.status ?? null}
 					/>
-					<RunAgent jobId={detail.job.id} jobState={detail.job.state} />
+					<JobAgent jobId={detail.job.id} jobState={detail.job.state} />
 					<QuoteList quotes={detail.quotes} jobState={detail.job.state} />
 					<JobTimeline
 						jobId={detail.job.id}

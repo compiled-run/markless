@@ -22,6 +22,7 @@ export default function JobFilters({ options, state, trade, siteId }: JobFilters
 				margin-bottom: 16px;
 			}
 		</style>
+
 		<FilterSelect name="state" label="State" choices={stateChoices()} chosen={state} />
 		<FilterSelect name="trade" label="Trade" choices={tradeChoices(options)} chosen={trade} />
 		<FilterSelect name="siteId" label="Site" choices={siteChoices(options)} chosen={siteId} />

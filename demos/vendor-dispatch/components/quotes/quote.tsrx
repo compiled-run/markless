@@ -10,7 +10,7 @@ import {
 import { decidedText, quoteStatusLabels, undoneText } from '../../lib/quotes/text.ts';
 import type { QuoteStatus } from '../../lib/quotes/quotes.ts';
 
-type QuoteRowProps = {
+type QuoteProps = {
 	readonly id: number;
 	readonly vendorName: string;
 	readonly amountCents: number;
@@ -23,7 +23,7 @@ type QuoteRowProps = {
 	readonly announce: (text: string) => void;
 };
 
-export default function QuoteRow({
+export default function Quote({
 	id,
 	vendorName,
 	amountCents,
@@ -34,7 +34,7 @@ export default function QuoteRow({
 	onSending,
 	returnFocus,
 	announce,
-}: QuoteRowProps) @{
+}: QuoteProps) @{
 	let guess = state<QuoteOutcome | null>(null);
 
 	const shownStatus = computed(() => guess ?? status);
@@ -107,6 +107,7 @@ export default function QuoteRow({
 				color: #a01818;
 			}
 		</style>
+
 		<div class="offer">
 			<span class="vendor">{vendorName}</span>
 			<span>{formatMoney(amountCents)}</span>

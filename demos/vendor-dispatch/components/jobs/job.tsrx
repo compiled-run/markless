@@ -2,7 +2,7 @@ import { Link } from '@markless/router';
 import type { JobState } from '../../lib/jobs/jobs.ts';
 import JobStateBadge from './state-badge.tsrx';
 
-type JobListItemProps = {
+type JobProps = {
 	readonly id: number;
 	readonly title: string;
 	readonly siteName: string;
@@ -10,7 +10,7 @@ type JobListItemProps = {
 	readonly state: JobState;
 };
 
-export default function JobListItem({ id, title, siteName, trade, state }: JobListItemProps) @{
+export default function Job({ id, title, siteName, trade, state }: JobProps) @{
 	<li class="job">
 		<style>
 			.job {
@@ -26,6 +26,7 @@ export default function JobListItem({ id, title, siteName, trade, state }: JobLi
 				min-width: 0;
 			}
 		</style>
+
 		<span class="title">
 			<Link href="/jobs/[id]" params={{ id: String(id) }}>
 				{title}

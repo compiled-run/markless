@@ -69,6 +69,7 @@ export default function FilterSelect({ name, label, choices, chosen }: FilterSel
 				white-space: nowrap;
 			}
 		</style>
+
 		<select.label>{label}<span class="visually-hidden">, {shownLabel}</span></select.label>
 		<select.trigger class="trigger">{shownLabel}</select.trigger>
 		<select.field />

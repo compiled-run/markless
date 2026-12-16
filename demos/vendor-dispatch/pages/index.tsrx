@@ -1,7 +1,7 @@
 import { computed, state } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import JobFilters from '../components/jobs/filters.tsrx';
-import JobListItem from '../components/jobs/job.tsrx';
+import Job from '../components/jobs/job.tsrx';
 import JobPager from '../components/jobs/pager.tsrx';
 import LoadProblem from '../components/load-problem.tsrx';
 import StaleNotice from '../components/stale-notice.tsrx';
@@ -61,6 +61,7 @@ export default function Jobs({ url }: PageProps) @{
 				background: #eee;
 			}
 		</style>
+
 		<h1>Jobs</h1>
 		@try {
 			<JobFilters
@@ -79,7 +80,7 @@ export default function Jobs({ url }: PageProps) @{
 				<StaleNotice loadedAt={list.loadedAt} now={now} />
 				<ul class="list" aria-label="Jobs, newest first">
 					@for (const job of list.jobs; key job.id) {
-						<JobListItem
+						<Job
 							id={job.id}
 							title={job.title}
 							siteName={job.siteName}

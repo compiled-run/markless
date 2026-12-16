@@ -16,6 +16,7 @@ export default function LoadProblem({ what, retry }: LoadProblemProps) @{
 				margin: 0 0 8px;
 			}
 		</style>
+
 		<p>Could not load {what}. The server or the database may be down.</p>
 		<button type="button" onClick={retry}>Try again</button>
 	</div>

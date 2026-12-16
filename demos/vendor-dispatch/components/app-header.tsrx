@@ -21,6 +21,7 @@ export default function AppHeader() @{
 				gap: 8px 16px;
 			}
 		</style>
+
 		<p class="name">Dispatch</p>
 		<nav class="pages" aria-label="Pages">
 			<Link href="/">Jobs</Link>

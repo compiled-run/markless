@@ -1,7 +1,7 @@
 import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import LoadProblem from '../components/load-problem.tsrx';
-import TaskSection from '../components/tasks/list.tsrx';
+import TaskList from '../components/tasks/list.tsrx';
 import { loadQueue } from '../lib/tasks/load.ts';
 import { runOutcome } from '../lib/tasks/outcome.ts';
 
@@ -21,6 +21,7 @@ export default function QueuePage({ url }: PageProps) @{
 				margin: 0;
 			}
 		</style>
+
 		<h1>Queue</h1>
 		@try {
 			<div>
@@ -30,9 +31,9 @@ export default function QueuePage({ url }: PageProps) @{
 						{runOutcome(url.searchParams.get('ran'), queue)}
 					</p>
 				</form>
-				<TaskSection title="Pending" tasks={queue.pending} checkedAt={queue.checkedAt} />
-				<TaskSection title="Failed" tasks={queue.failed} checkedAt={queue.checkedAt} />
-				<TaskSection title="Done" tasks={queue.done} checkedAt={queue.checkedAt} />
+				<TaskList title="Pending" tasks={queue.pending} checkedAt={queue.checkedAt} />
+				<TaskList title="Failed" tasks={queue.failed} checkedAt={queue.checkedAt} />
+				<TaskList title="Done" tasks={queue.done} checkedAt={queue.checkedAt} />
 			</div>
 		} @pending {
 			<p>Loading the queue</p>

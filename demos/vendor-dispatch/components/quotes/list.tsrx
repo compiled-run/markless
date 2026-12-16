@@ -1,7 +1,7 @@
 import { element, state } from '@markless/core';
 import type { JobState } from '../../lib/jobs/jobs.ts';
 import type { QuoteOffer } from '../../lib/quotes/quotes.ts';
-import QuoteRow from './quote.tsrx';
+import Quote from './quote.tsrx';
 
 type QuoteListProps = {
 	readonly quotes: readonly QuoteOffer[];
@@ -33,11 +33,12 @@ export default function QuoteList({ quotes, jobState }: QuoteListProps) @{
 				list-style: none;
 			}
 		</style>
+
 		<h2 el={heading} tabindex={-1}>Quotes</h2>
 		<p role="status">{announcement}</p>
 		<ul>
 			@for (const quote of quotes; key quote.id) {
-				<QuoteRow
+				<Quote
 					id={quote.id}
 					vendorName={quote.vendorName}
 					amountCents={quote.amountCents}

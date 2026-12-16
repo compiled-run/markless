@@ -46,6 +46,7 @@ export default function JobTimeline({ jobId, events, olderEventsBefore }: JobTim
 				margin: 4px 0 0;
 			}
 		</style>
+
 		<h2>Timeline</h2>
 		<ol class="timeline" aria-label="Timeline, newest first">
 			@for (const event of newestFirst; key event.id) {

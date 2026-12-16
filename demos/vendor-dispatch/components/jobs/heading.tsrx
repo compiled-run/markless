@@ -47,6 +47,7 @@ export default function JobHeading({
 				margin: 8px 0 0;
 			}
 		</style>
+
 		<h1>{title}</h1>
 		<p class="facts">
 			<span>{siteName}</span>

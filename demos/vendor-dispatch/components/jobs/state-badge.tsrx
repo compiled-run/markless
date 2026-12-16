@@ -26,6 +26,7 @@ export default function JobStateBadge({ state }: { readonly state: JobState }) @
 				background: #f3dede;
 			}
 		</style>
+
 		{jobStateLabels[state]}
 	</span>
 }

@@ -39,6 +39,7 @@ export default function JobLedger({ jobId, entries, balanceCents }: JobLedgerPro
 				color: #a01818;
 			}
 		</style>
+
 		<h2>Ledger</h2>
 		<p class="balance">{balanceText(balanceCents)}</p>
 		<table>

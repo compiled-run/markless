@@ -18,6 +18,7 @@ export default function StaleNotice({ loadedAt, now }: StaleNoticeProps) @{
 				color: #6b4b00;
 			}
 		</style>
+
 		@if (stale) {
 			<span>
 				Last updated at {formatClockTime(loadedAt)}. The newest check has not answered

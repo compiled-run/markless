@@ -1,14 +1,14 @@
 import { element } from '@markless/core';
-import type { Task } from '../../lib/tasks/tasks.ts';
-import TaskRow from './task.tsrx';
+import type { Task as QueuedTask } from '../../lib/tasks/tasks.ts';
+import Task from './task.tsrx';
 
-type TaskSectionProps = {
+type TaskListProps = {
 	readonly title: string;
-	readonly tasks: readonly Task[];
+	readonly tasks: readonly QueuedTask[];
 	readonly checkedAt: Date;
 };
 
-export default function TaskSection({ title, tasks, checkedAt }: TaskSectionProps) @{
+export default function TaskList({ title, tasks, checkedAt }: TaskListProps) @{
 	const heading = element<HTMLHeadingElement>();
 
 	<section class="tasks" aria-labelledby={heading}>
@@ -19,10 +19,11 @@ export default function TaskSection({ title, tasks, checkedAt }: TaskSectionProp
 				list-style: none;
 			}
 		</style>
+
 		<h2 el={heading}>{title}</h2>
 		<ul>
 			@for (const task of tasks; key task.id) {
-				<TaskRow
+				<Task
 					id={task.id}
 					type={task.type}
 					payload={task.payload}

@@ -4,7 +4,7 @@ import { formatTime } from '../../lib/format.ts';
 import { mappingProblems, mappingStatusLabels } from '../../lib/work-orders/text.ts';
 import type { MappingError, WorkOrderStatus } from '../../lib/work-orders/work-orders.ts';
 
-type WorkOrderRowProps = {
+type WorkOrderProps = {
 	readonly id: number;
 	readonly source: string;
 	readonly externalId: string;
@@ -14,7 +14,7 @@ type WorkOrderRowProps = {
 	readonly jobId: number | null;
 };
 
-export default function WorkOrderRow({
+export default function WorkOrder({
 	id,
 	source,
 	externalId,
@@ -22,7 +22,7 @@ export default function WorkOrderRow({
 	receivedAt,
 	mappingError,
 	jobId,
-}: WorkOrderRowProps) @{
+}: WorkOrderProps) @{
 	const problems = computed(() => mappingProblems(mappingError));
 
 	<li class="order">
@@ -43,6 +43,7 @@ export default function WorkOrderRow({
 				color: #a01818;
 			}
 		</style>
+
 		<strong>
 			{source} {externalId}
 		</strong>

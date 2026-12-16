@@ -4,7 +4,7 @@ import { formatTime } from '../../lib/format.ts';
 import { taskJobId, taskTitle } from '../../lib/tasks/text.ts';
 import type { TaskStatus } from '../../lib/tasks/tasks.ts';
 
-type TaskRowProps = {
+type TaskProps = {
 	readonly id: number;
 	readonly type: string;
 	readonly payload: Record<string, unknown>;
@@ -15,7 +15,7 @@ type TaskRowProps = {
 	readonly checkedAt: Date;
 };
 
-export default function TaskRow({
+export default function Task({
 	id,
 	type,
 	payload,
@@ -24,7 +24,7 @@ export default function TaskRow({
 	attempts,
 	lastError,
 	checkedAt,
-}: TaskRowProps) @{
+}: TaskProps) @{
 	const title = computed(() => taskTitle(type));
 	const jobId = computed(() => taskJobId(payload));
 	const due = computed(() => status === 'pending' && runAt <= checkedAt);
@@ -47,6 +47,7 @@ export default function TaskRow({
 				color: #a01818;
 			}
 		</style>
+
 		<strong>{title}</strong>
 		<p class="facts">
 			<span>Task {id}</span>
