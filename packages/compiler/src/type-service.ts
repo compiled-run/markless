@@ -7,7 +7,8 @@ import {
 } from './js-ast.ts';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { rawElementText } from './ast/raw-text.ts';
-import type { CompilerDiagnostic } from './diagnostics.ts';
+import { applyMarklessAllowDirectives, type CompilerDiagnostic } from './diagnostics.ts';
+import { boundaryArmRendersInBrowserDiagnostic } from './passes/arm-renders-in-browser.ts';
 import { buildSemanticGraphSync } from './passes/semantic-graph/index.ts';
 import { frameworkApiSources } from './passes/semantic-graph/imports.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
@@ -205,7 +206,18 @@ export function collectTsrxAuthorWarnings(
 		(entry) => entry.typeOnly === true || FRAMEWORK_API_SOURCES.has(entry.source),
 	);
 	const lowering = seesEveryBinding ? lowerStateAccess({ semanticGraph }).diagnostics : [];
-	return [...semanticGraph.diagnostics, ...lowering].filter(
+	const armWarnings = applyMarklessAllowDirectives(
+		{
+			source,
+			filename,
+			phase: 'public-render',
+			diagnostics: semanticGraph.branchSites.flatMap(
+				(site) => boundaryArmRendersInBrowserDiagnostic(site, semanticGraph) ?? [],
+			),
+		},
+		{ reportUnused: false },
+	);
+	return [...semanticGraph.diagnostics, ...lowering, ...armWarnings].filter(
 		(diagnostic) => diagnostic.severity === 'warning' && diagnostic.suppressed !== true,
 	);
 }

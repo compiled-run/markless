@@ -83,6 +83,24 @@ test('a production build prints each compiler warning once, at its file and line
 	expect(printed[0]).toContain('https://markless.dev/errors/MARKLESS_REPEAT_KEY_IS_INDEX');
 });
 
+// A server build that evaluates the app's config again makes a second markless() in the same build.
+test('a build whose config is evaluated twice still prints each warning once', async () => {
+	const root = await createFixture();
+	const { logger, warnings } = capturingLogger();
+	for (let pass = 0; pass < 2; pass++) {
+		const builder = await createBuilder({
+			configFile: false,
+			root,
+			customLogger: logger,
+			plugins: [markless({ executionLog: 'never' })],
+			resolve: { alias: marklessSourceAliases(repoRoot) },
+			build: { write: false },
+		});
+		await builder.buildApp();
+	}
+	expect(keyedByIndex(warnings)).toHaveLength(1);
+});
+
 test('the dev server prints a warning once across environments, and again after each edit, even one back from a warning-free source', async () => {
 	const root = await createFixture();
 	const { logger, warnings } = capturingLogger();

@@ -24,15 +24,26 @@ export function formatCompilerWarning(
 		.join('\n  ');
 }
 
+type PrintedWarnings = Map<string, { readonly source: string; readonly lines: Set<string> }>;
+
+// Shared by every build's plugin instance in the process: `vp build` loads the app's config twice.
+const printedByBuilds: PrintedWarnings = new Map();
+
 export function createCompilerWarningLog() {
-	const printed = new Map<string, { readonly source: string; readonly lines: Set<string> }>();
+	const printedByServer: PrintedWarnings = new Map();
 	return {
 		report(
 			pluginContext: WarnContext,
-			input: { readonly filename: string; readonly source: string; readonly root?: string },
+			input: {
+				readonly filename: string;
+				readonly source: string;
+				readonly root?: string;
+				readonly dev?: boolean;
+			},
 			warnings: ReadonlyArray<CompilerDiagnostic> | undefined,
 		): void {
 			if (typeof pluginContext.warn !== 'function') return;
+			const printed = input.dev === true ? printedByServer : printedByBuilds;
 			let seen = printed.get(input.filename);
 			// An edited source warns afresh; the same source compiled for another request or environment does not.
 			if (seen?.source !== input.source) {
@@ -46,9 +57,6 @@ export function createCompilerWarningLog() {
 				seen.lines.add(line);
 				pluginContext.warn(line);
 			}
-		},
-		clear(): void {
-			printed.clear();
 		},
 	};
 }
