@@ -78,6 +78,14 @@ The family's tests check each of these rows.
 The arrows and typed letters skip a disabled option. A click outside the open list closes it and
 picks nothing.
 
+## Mouse
+
+Moving the mouse onto an option moves focus to it, and picks nothing. Moving it onto a disabled
+option or off the options leaves no option focused, and the next arrow starts again at the first
+option. A list that scrolls under a mouse that is not moving keeps focus where the keyboard put it,
+and a finger on its way to a tap moves nothing. So `:focus` is the one highlight to style, for the
+mouse and the keyboard alike; a `:hover` rule on the options would draw a second one.
+
 ## Gotchas
 
 <Callout

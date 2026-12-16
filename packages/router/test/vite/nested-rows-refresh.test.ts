@@ -46,6 +46,8 @@ type Seen = {
 
 // Polls once and records, per list, each MutationObserver delivery of its rows and which rows are new elements.
 async function poll(page: Page, trigger: 'button' | 'timer', changed = false): Promise<Seen> {
+	// Read before the refresh starts: its loads take a few milliseconds and can finish before a later read.
+	const loaded = await page.locator('[data-loaded]').textContent();
 	await page.evaluate(
 		({ trigger, changed }) => {
 			const listOf = (node: Node) => (node as HTMLElement).dataset.list ?? '';
@@ -91,7 +93,6 @@ async function poll(page: Page, trigger: 'button' | 'timer', changed = false): P
 		},
 		{ trigger, changed },
 	);
-	const loaded = await page.locator('[data-loaded]').textContent();
 	await page.waitForFunction((loaded) => document.querySelector('[data-loaded]')?.textContent !== loaded, loaded);
 	await page.waitForTimeout(100);
 	return page.evaluate(() => (window as unknown as { __seen: () => Seen }).__seen());

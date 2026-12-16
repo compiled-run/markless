@@ -163,6 +163,7 @@ Everything below was measured by running the suite, not assumed.
 
 6. **A three-handler widget-root part works.** `combobox.item` carries `onClick`,
    `onFocus` and `onPointerover` and all three run, in CSR and after resume.
+   (Since 2026-12-15 the third and fourth are `onPointermove` and `onPointerleave`.)
    Defect 57 (a widget-root element honouring only its first handler) does not
    reproduce here, which matches select's re-measurement.
 
@@ -203,6 +204,22 @@ select in the same week.
 **Clicking the option that is already chosen unchooses it and leaves the list
 showing.** Qwik UI's deliberate quirk, two upstream tests assert it, and this
 suite carries it in both modes so nobody "fixes" it later.
+
+## Pointer
+
+Since 2026-12-15 the highlight follows `pointermove` and `pointerout` heard on
+`combobox.content` (one pair per list, not a `pointerover` handler per option), and
+follows select's rules (`select/research.md` "Pointer highlight"): a move with real
+movement, not from touch, onto an option a person may choose highlights it; leaving the
+highlighted option for anything but another choosable option clears `highlighted`. Before,
+`pointerover` with an `isPointerInContent` guard set on the list's `pointerenter` did this:
+the guard was never reset, so after the first visit a list opening, or scrolling by the
+keyboard, under a resting pointer took the highlight, and a tap highlighted on the way.
+Chromium sends `pointerover` in both cases and WebKit a move to the same place, so a move to
+somewhere other than the last move over an option (`pointerX`, `pointerY`) is the whole guard,
+and the `isPointerInContent` and `isKeyboardMove` cells (the second was written and never read)
+are gone. Position, not `movementX`: a phone's native host carries no movement fields
+(`select/research.md` "Pointer highlight").
 
 ## What a handler reaches, and what it does not
 
