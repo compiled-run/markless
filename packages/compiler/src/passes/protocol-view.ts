@@ -1,7 +1,6 @@
 import {
 	ASYNC_BOUNDARY_ARM,
 	ASYNC_PROTOCOL_VERSION,
-	type ProtocolEventFacts,
 	type ProtocolRowTemplateSlotValue,
 	type ProtocolSubmitEventFacts,
 	type ProtocolViewPayload,
@@ -28,7 +27,6 @@ import type {
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
 import { armChildRead, armHostPaths, type ArmHostPlacement } from './arm-child-content.ts';
-import { handlerAwaitsCallback } from './capture-analysis.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -118,17 +116,13 @@ export function createProtocolViewPayload(
 		events: mergeForwardedEvents(
 			oneRecordPerEvent(input.payloadArena.view.events)
 				.filter((event) => !excludedHostIds.has(event.hostNodeId))
-				.map((event) => {
-					const symbolIds = eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [];
-					return {
-						hostNodeId: event.hostNodeId,
-						eventName: event.eventName,
-						syncPolicy: event.syncPolicy,
-						symbolIds,
-						...submitEventFacts(input, event),
-						...callbackAwaitFacts(input, symbolIds),
-					};
-				}),
+				.map((event) => ({
+					hostNodeId: event.hostNodeId,
+					eventName: event.eventName,
+					syncPolicy: event.syncPolicy,
+					symbolIds: eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [],
+					...submitEventFacts(input, event),
+				})),
 			forwarded.events,
 		),
 		domUpdates: [
@@ -689,20 +683,18 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 		const rowEvent = (
 			event: ProtocolViewPayloadInput['payloadArena']['view']['events'][number],
 			hostPath: ReadonlyArray<number>,
-		) => {
-			const symbolIds = eventSymbolsForHost(input, event.hostNodeId, event.eventName);
-			return {
-				hostPath,
-				eventName: event.eventName,
-				symbolIds: symbolIds.map((symbolId) => boundEventSymbols.get(symbolId) ?? symbolId),
-				// Cloned rows dispatch through the row record, not the template
-				// host's, so dropping the policy here left every row past the
-				// first with no synchronous preventDefault.
-				...(event.syncPolicy ? { syncPolicy: event.syncPolicy } : {}),
-				...submitEventFacts(input, event),
-				...callbackAwaitFacts(input, symbolIds),
-			};
-		};
+		) => ({
+			hostPath,
+			eventName: event.eventName,
+			symbolIds: eventSymbolsForHost(input, event.hostNodeId, event.eventName).map(
+				(symbolId) => boundEventSymbols.get(symbolId) ?? symbolId,
+			),
+			// Cloned rows dispatch through the row record, not the template
+			// host's, so dropping the policy here left every row past the
+			// first with no synchronous preventDefault.
+			...(event.syncPolicy ? { syncPolicy: event.syncPolicy } : {}),
+			...submitEventFacts(input, event),
+		});
 		const events = oneRecordPerEvent(input.payloadArena.view.events);
 		const indexName = input.semanticGraph?.keyedRepeats.find(
 			(candidate) => candidate.id === repeat.id,
@@ -1573,17 +1565,13 @@ function wiredArmRecordSet(
 		locators: set.locators.filter((locator) => !flipHostIds.has(locator.hostNodeId)),
 		events: oneRecordPerEvent(set.events)
 			.filter((event) => !flipHostIds.has(event.hostNodeId))
-			.map((event) => {
-				const symbolIds = eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [];
-				return {
-					hostNodeId: event.hostNodeId,
-					eventName: event.eventName,
-					syncPolicy: event.syncPolicy,
-					symbolIds,
-					...submitEventFacts(input, event),
-					...callbackAwaitFacts(input, symbolIds),
-				};
-			}),
+			.map((event) => ({
+				hostNodeId: event.hostNodeId,
+				eventName: event.eventName,
+				syncPolicy: event.syncPolicy,
+				symbolIds: eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [],
+				...submitEventFacts(input, event),
+			})),
 		behaviors: withBehaviorSymbols(
 			input,
 			set.behaviors.filter((behavior) => !flipHostIds.has(behavior.hostNodeId)),
@@ -1884,17 +1872,13 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 			...(repeatParents.length > 0 ? { repeatParents } : {}),
 			events: oneRecordPerEvent(input.payloadArena.view.events)
 				.filter((event) => hostIds.has(event.hostNodeId))
-				.map((event) => {
-					const symbolIds = eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [];
-					return {
-						hostPath: hostIds.get(event.hostNodeId)!.path,
-						eventName: event.eventName,
-						syncPolicy: event.syncPolicy,
-						symbolIds,
-						...submitEventFacts(input, event),
-						...callbackAwaitFacts(input, symbolIds),
-					};
-				}),
+				.map((event) => ({
+					hostPath: hostIds.get(event.hostNodeId)!.path,
+					eventName: event.eventName,
+					syncPolicy: event.syncPolicy,
+					symbolIds: eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [],
+					...submitEventFacts(input, event),
+				})),
 			domUpdates: input.payloadArena.view.domUpdates
 				.filter((domUpdate) => hostIds.has(domUpdate.hostNodeId))
 				.map((domUpdate) => {
@@ -2079,21 +2063,6 @@ function withBehaviorSymbols<Behavior extends { readonly hostNodeId: string }>(
 			((behavior as { readonly inputGraphReads?: ReadonlyArray<unknown> }).inputGraphReads?.length ?? 0) > 0;
 		return { ...behavior, ...fields, ...(followsState ? { usesGraph: true as const } : {}) };
 	});
-}
-
-// A record whose handler the compiler made async to await a callback prop: a promise it returns is not only the author's own work.
-function callbackAwaitFacts(
-	input: Pick<ProtocolViewPayloadInput, 'captureAnalysis'>,
-	symbolIds: ReadonlyArray<string>,
-): Pick<ProtocolEventFacts, 'awaitsCallback'> {
-	const rows = input.captureAnalysis?.boundResolverRows ?? [];
-	const ids = new Set(
-		symbolIds.flatMap((id) => [id, ...rows.filter((row) => row.id === id).map((row) => row.baseSymbolId)]),
-	);
-	const awaits = input.captureAnalysis?.extractedSymbols.some(
-		(symbol) => !symbol.loaderSymbolId && ids.has(symbol.symbolId) && handlerAwaitsCallback(symbol),
-	);
-	return awaits ? { awaitsCallback: true } : {};
 }
 
 // The analyzer's submit facts for this event's host, carried on its record so the runtime reads no DOM to learn them.

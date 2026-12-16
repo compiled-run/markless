@@ -875,8 +875,6 @@ export function createEventWiring(input: {
 					}
 					// A body that returns a promise owns what follows, which may be the navigation it started.
 					marklessEventHandled(input.root, event);
-					// Unless the compiler made it async to await a callback, the promise is the author's own work, as at an authored await.
-					if (!held && !record.awaitsCallback) options.releaseQueue?.();
 					return await Promise.resolve(result).catch(async (error: unknown) => {
 						if (!(await input.failEnclosingCatch?.(element, error))) throw error;
 					});

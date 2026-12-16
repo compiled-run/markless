@@ -1875,7 +1875,8 @@ test('B908 emits imported handler references as imports plus event calls', () =>
 	});
 
 	expect(source).toContain('import { save } from "./api";');
-	expect(source).toContain('return save(context.event);');
+	// A promise the reference returns is the author's own work, so the next event may start.
+	expect(source).toContain('return marklessReleaseReturned(context, save(context.event));');
 });
 
 test('B908 emits async handler bodies with await ordering before spliced writes', () => {

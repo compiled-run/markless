@@ -48,7 +48,7 @@ export function closureActionPlan(
 ): RuntimeDemandMapClosurePlan | undefined {
 	const { view, state } = input;
 	if (protocolEventActionKind(event) !== PROTOCOL_EVENT_ACTION_KIND.event) return;
-	if (event.eventName === PROTOCOL_VISIBLE_EVENT_NAME || event.awaitsCallback) return;
+	if (event.eventName === PROTOCOL_VISIBLE_EVENT_NAME) return;
 	const symbolIds = event.symbolIds ?? [];
 	if (symbolIds.length !== 1 || input.rowSymbolIds.has(symbolIds[0]!)) return;
 	if (input.transitiveSymbolIds(symbolIds).length !== 1) return;
@@ -206,9 +206,9 @@ function handlerIsClosureSafe(
 	// An awaited write lands after the closure committed, on a store the page no longer reads.
 	if (/^\s*async\b/.test(handler.source)) return false;
 	const module = input.symbolModules.get(handler.id);
-	return (
-		!!module && !FULL_CONTEXT_READ.test(module.source) && !graphAccessInNestedFunction(handler)
-	);
+	// The closure has no dispatch queue to let go of, so a returned promise would hold every later event.
+	if (!module || module.releasesQueue) return false;
+	return !FULL_CONTEXT_READ.test(module.source) && !graphAccessInNestedFunction(handler);
 }
 
 // The closure decodes only record-free served values; a `new` seed always serializes to records.

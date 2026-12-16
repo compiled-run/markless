@@ -5,13 +5,10 @@ import {
 	PROTOCOL_SHARED_SCOPES,
 	STORAGE_PROTOCOL_VERSION,
 	type ProtocolEventActionKind,
-	type ProtocolEventFacts,
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 } from './protocol.ts';
 import { decodeProtocolPayloadLists } from './protocol-record-templates.ts';
-
-const AWAITS_CALLBACK = 'awaitsCallback' satisfies keyof ProtocolEventFacts;
 
 export type EncodedPayloadScripts = {
 	readonly stateScript: string;
@@ -229,7 +226,6 @@ export function assertProtocolViewPayload(
 			assertSyncPolicy(event.syncPolicy, `${context}.syncPolicy`);
 		}
 		assertOptionalTrueField(event, 'authoredSubmitAriaDisabled', context);
-		assertOptionalTrueField(event, AWAITS_CALLBACK, context);
 		assertOptionalInPlaceSubmit(event, context);
 	}
 
@@ -972,7 +968,6 @@ function assertRowEvents(value: unknown, context: string): void {
 			assertSyncPolicy(event.syncPolicy, `${eventContext}.syncPolicy`);
 		}
 		assertOptionalTrueField(event, 'authoredSubmitAriaDisabled', eventContext);
-		assertOptionalTrueField(event, AWAITS_CALLBACK, eventContext);
 		assertOptionalInPlaceSubmit(event, eventContext);
 		if (event.arm !== undefined) {
 			assertRecordShape(event.arm, `${eventContext}.arm`);

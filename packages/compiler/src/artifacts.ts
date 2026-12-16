@@ -3234,6 +3234,8 @@ export type GeneratedSymbolModule = {
 	readonly kind: PlannedSymbol['kind'];
 	readonly exportName: string;
 	readonly source: string;
+	/** The handler's own code lets the page's next event start when it returns a call's promise, through the dispatch's `releaseQueue`. */
+	readonly releasesQueue?: true;
 };
 
 // A branch flip whose module this pass refuses to emit, rather than let the payload name it.

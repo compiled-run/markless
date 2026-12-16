@@ -4,7 +4,6 @@ import type {
 	CaptureAnalysisInput,
 	CaptureSlot,
 	CaptureSlotRoute,
-	ExtractedCaptureSymbol,
 	LoweredStateRead,
 	PlannedSymbol,
 	RowLocalStep,
@@ -408,21 +407,6 @@ export function captureSlotReadInContext(slot: CaptureSlot): boolean {
 			// This module already resolved the slot itself.
 			route.kind === 'callback-slot-route',
 	);
-}
-
-/** A slot the handler calls as a callback prop: its emitted body awaits that call, so the compiler makes the handler async. */
-export function callbackCaptureSlot(slot: CaptureSlot): boolean {
-	return slot.routes.some(
-		(route) =>
-			route.kind === 'callback-route' ||
-			route.kind === 'widget-callback-route' ||
-			route.kind === 'callback-slot-route',
-	);
-}
-
-/** The handler's emitted body awaits a callback prop, an await the author did not write; symbol modules emit exactly the slots read in context. */
-export function handlerAwaitsCallback(symbol: ExtractedCaptureSymbol): boolean {
-	return symbol.captureSlots.some((slot) => captureSlotReadInContext(slot) && callbackCaptureSlot(slot));
 }
 
 // A derive or runner the edge places in a row reads that row's item from its own instance's props, as a local symbol's does.

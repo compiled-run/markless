@@ -768,14 +768,21 @@ stored and later run in reverse order.
 A page's events start their handlers in arrival order through one dispatch
 queue. A handler holds the next event through its own synchronous run and the
 code loading the framework does for it. The next event starts at the handler's
-first `await` of its own work, or when its synchronous run returns a promise,
-unless the compiler made that handler async to await a callback prop it calls:
-the event record then says so (`awaitsCallback`), and the next event waits for
-the handler's promise. So `onClick={() => save()}` returning its save's promise
-does not keep a second press waiting for that save's answer. Limits: a handler
-that calls a callback prop and returns a promise of its own, and a callback
-prop whose body returns one (`onPress={() => save()}` on a child's button),
-hold the next event until that promise settles.
+first `await` of its own work, or when it returns a call's value that is a
+promise. The compiler wraps the handler's own `return <call>` (an expression
+body counts) so that the next event starts there, in the handler's emitted code
+only, never in the shared runtime. It leaves out calls whose value it knows is
+not the author's pending work: a state write spelled as a method call, a method
+of an element handle, a callback prop (the parent's own handler decides for
+its body), a callback it awaits, and a local function whose own body returns no
+call. So `onClick={() => save()}` returning its save's promise does not keep a
+second press waiting for that save's answer, nor does
+`<Child onPress={() => save()} />` whether the child puts the prop on its
+element or calls it. A promise the compiler made, by making a handler async to
+await a callback prop, never lets the next event start. A handler that returns
+a stored promise without calling anything (`() => pending`) still holds the
+next event until that promise settles. A closure-only action never runs a
+handler that returns a call's value, because it has no queue to let go of.
 
 Event handlers are lazy-loaded behavior, so the browser cannot wait for handler
 chunks before deciding default actions. For v1, only browser-critical

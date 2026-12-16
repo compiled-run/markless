@@ -29,7 +29,6 @@ type ServedState = {
 type ClosureRoot = Element & {
 	__marklessEventOnlyGraph?: Map<string, unknown>;
 	__marklessClosureState?: ServedState;
-	__marklessReleaseDispatch?: () => void;
 };
 export type MarklessClosureInput = {
 	readonly root: ClosureRoot;
@@ -239,8 +238,6 @@ export async function marklessRunClosureAction(
 			if (isThenable(result)) {
 				// As in the full runtime: a body that returns a promise no longer holds a navigation back.
 				marklessEventHandled(root, input.event);
-				// Callbacks are refused here, so the promise waits only on the author's own work.
-				root.__marklessReleaseDispatch?.();
 				await result;
 			}
 		} catch (error) {
