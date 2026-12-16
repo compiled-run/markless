@@ -1,4 +1,5 @@
 import { collectStorageLookups } from './storage-lookup.ts';
+import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -264,6 +265,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	finalizeComputedDependencies(state);
+	const servedReadContext = {
+		semantic: state.semantic(),
+		componentEdges: graph.componentEdges,
+		importedModuleInterfaces: state.importedModuleInterfaces,
+	};
+	collectServedValueReads(graph, servedReadContext);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
@@ -453,6 +460,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							rootChunkId: root.id,
 						}),
 						...armMaterialField(graph, component.name, chunks),
+						...propReadsField(componentPropReadsOf(servedReadContext, component.name)),
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),

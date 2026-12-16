@@ -754,6 +754,8 @@ test('a barrel re-export carries the construct answer through unchanged', async 
 // Pay-per-use in the interface: the entry gains no field it has no use for.
 // `propSpends` is here because this row prints `item.label` - a property read
 // off a prop is a spend, which a module routing a roster count into it needs.
+// `propReads` is here for the same read: an importer serving a loaded value
+// into `item` sends only `label` of it.
 test('the interface entry grows only the fields this component needs', async () => {
 	const child = await buildSemanticGraph({
 		filename: 'src/row.tsrx',
@@ -768,6 +770,7 @@ test('the interface entry grows only the fields this component needs', async () 
 		'elementCount',
 		'exportName',
 		'inputs',
+		'propReads',
 		'propSpends',
 		'rootChunkId',
 	]);
