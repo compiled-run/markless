@@ -122,6 +122,10 @@ due), and a cost for one that only displays it; such a field belongs outside the
 - **A value still loading.** A value loading when its new answer arrives does not keep that load's answer:
   the received answer replaces it (same key). A value loading when the page is told to load it again starts
   that load over (`rerun(id, true)` restarts a run in flight, PR #1613); it is never skipped.
+- **What a page holds.** A page render records the answers it served, by distinct load and count, once they
+  have all settled (streamed ones included). A page that connects at that count is compared with that record
+  and costs no check, so a page view runs its loads once. A page whose record is missing (another process
+  served it, or it was evicted) is sent every answer at the first change, which costs bytes, not requests.
 - **A page whose own render failed.** A page that went out with a failed value carries no count, so it is
   checked when it connects and sent its answers. A value still streaming when the head went out carries the
   answer its render produced; an answer that reaches the page before it lands waits for it, then replaces it.
