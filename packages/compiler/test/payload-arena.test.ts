@@ -612,7 +612,10 @@ export function App() @{
 				{ hostNodeId: 'h4', index: 2, tagName: 'button' },
 				{ hostNodeId: 'h5', index: 3, tagName: 'span' },
 			],
-			events: [expect.objectContaining({ hostNodeId: 'h4', eventName: 'click' })],
+			events: [
+				expect.objectContaining({ hostNodeId: 'h2', eventName: 'idle' }),
+				expect.objectContaining({ hostNodeId: 'h4', eventName: 'click' }),
+			],
 			behaviors: [expect.objectContaining({ hostNodeId: 'h2', functionSource: 'panel' })],
 			elementHandles: [],
 		},

@@ -15,7 +15,6 @@ export default function JoinedOrders() @{
 			}, 5000);
 			return () => clearInterval(timer);
 		}}
-		onIdle={() => {}}
 	>
 		@try {
 			<ul>

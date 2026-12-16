@@ -116,19 +116,13 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'}',
 		],
 	},
-	MARKLESS_ATTACH_HOST_HIDDEN: {
-		summary: 'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
-		what: 'An `attach` with no `onVisible`, `onIdle` or event handler on its element starts once the element is on screen. This element, or one around it, has the `hidden` attribute or `display: none` written as a fixed value, so it never comes on screen and the function never runs.',
-		how: 'Add `onIdle` to the element to start it once the page is idle, or put `attach` on an element that is shown. If state decides whether the element shows, write `hidden={!open}`: the function then starts when the element first comes on screen.',
-		example: ['<canvas', '\thidden', '\tattach={(canvas) => drawChart(canvas)}', '\tonIdle={() => {}}', '/>'],
-	},
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
 		summary: 'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
 		what: 'Each row runs its `attach` with arguments read from that row, when it starts and again whenever they change. The browser can pass the row item or a field path in it (`row`, `row.id`, `row.owner.name`), a constant, or state. It cannot pass the row index, a row of an enclosing `@for`, or an expression computed from the row, so that argument would arrive as `undefined`.',
 		how: 'Pass the row item or the field you need, and compute the rest inside the `attach` function.',
 		example: [
 			'@for (const row of rows; key row.id) {',
-			'\t<li attach={highlight(row.tags)} onIdle={() => {}}>{row.name}</li>',
+			'\t<li attach={highlight(row.tags)}>{row.name}</li>',
 			'}',
 		],
 	},

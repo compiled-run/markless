@@ -15,7 +15,6 @@ export default function Orders() @{
 			}, 5000);
 			return () => clearInterval(timer);
 		}}
-		onIdle={() => {}}
 	>
 		@try {
 			<ul>

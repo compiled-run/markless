@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 364,
-	guided: 69,
+	total: 363,
+	guided: 68,
 	groups: [
 		{
 			area: 'state',
@@ -738,14 +738,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'ondocument or onwindow names an event that never gets there markless_global_event_unknown an `ondocument…` or `onwindow…` prop names an event that never reaches the document or the window.',
-				},
-				{
-					code: 'MARKLESS_ATTACH_HOST_HIDDEN',
-					title: 'This attach waits for an element that is never on screen',
-					chip: 'error',
-					kind: 'compile error',
-					guided: true,
-					words: 'this attach waits for an element that is never on screen markless_attach_host_hidden this `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
 				},
 				{
 					code: 'MARKLESS_CALLBACK_SLOT_SOURCE_UNSUPPORTED',
