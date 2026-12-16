@@ -173,6 +173,20 @@ export class TypeScript7LanguageServer {
 		}));
 	}
 
+	/** The whole hover at `position`: its code block and the doc text TypeScript shows under it. */
+	async hover(file: string, position: LspPosition): Promise<{ code: string; docs: string }> {
+		const result = await this.#request('textDocument/hover', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+		});
+		const value: string = result?.contents?.value ?? '';
+		const block = /```\w*\n([\s\S]*?)\n```/.exec(value);
+		return {
+			code: block?.[1] ?? '',
+			docs: (block ? value.slice(block.index + block[0].length) : value).trim(),
+		};
+	}
+
 	/** Every inlay hint over the file, as label text. */
 	async inlayHintLabels(file: string, text: string): Promise<string[]> {
 		const lines = text.split('\n');
