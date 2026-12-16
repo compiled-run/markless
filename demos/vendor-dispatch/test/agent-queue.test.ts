@@ -10,6 +10,7 @@ import { listEvents } from '../server/events.ts';
 import { getJob, moveJob } from '../server/jobs.ts';
 import { listTasks, runNext } from '../server/queue.ts';
 import {
+	glazier,
 	jobWithThreeQuotes,
 	quoteFrom,
 	quotingJob,
@@ -27,6 +28,17 @@ test('asking twice for a run queues one task, and the worker runs it to a propos
 	expect(second.id).toBe(first.id);
 	expect(await runNext(handlers, clock)).toMatchObject({ id: first.id, status: 'done' });
 	expect(await getJob(jobId)).toMatchObject({ proposedQuoteId: cheapest.id });
+});
+
+test('the second quote on a job queues an agent run, and later quotes do not queue another', async () => {
+	const clock = testClock();
+	const jobId = await quotingJob(clock);
+	await quoteFrom(jobId, (await glazier('First')).id, 20_000, clock);
+	expect(await listTasks('pending')).toEqual([]);
+
+	await quoteFrom(jobId, (await glazier('Second')).id, 25_000, clock);
+	await quoteFrom(jobId, (await glazier('Third')).id, 30_000, clock);
+	expect(await listTasks('pending')).toMatchObject([{ type: dispatchAgent, payload: { jobId } }]);
 });
 
 test('the database refuses a second pending agent run for the same job', async () => {
