@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { compileInlineResumerSources } from '../../../bundler/src/inline-resumer.ts';
 
 // A plain <form method="post"> to an api/ route: the browser's own submit with JavaScript off, sent in place with it
 // on, and never worse than the browser's: the page's own listeners win, and the server does no work it would not.
@@ -83,7 +84,9 @@ async function open(javaScriptEnabled: boolean, path = '/') {
 test('only a page with a form sent in place carries the check its boot runs on submit', async () => {
 	const served = async (path: string) => (await fetch(server!.origin + path)).text();
 	const shelf = await served('/');
-	expect(shelf).toContain(';self.__mInPlace||=');
+	const built = await compileInlineResumerSources({ debug: false, executionLog: 'never' });
+	expect(shelf).toContain(`;self.__mInPlace||=${built.inPlaceCheck};`);
+	expect(shelf).toContain(`;self.__mGo||=${built.inPlaceNavigation};`);
 	expect(shelf).toMatch(/m:on="[^"]*submit(:\d+)?!f"/);
 	expect(await served('/start')).not.toContain('__mInPlace');
 	expect(await served('/done')).not.toContain('__mInPlace');

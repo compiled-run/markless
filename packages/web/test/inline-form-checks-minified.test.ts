@@ -41,7 +41,7 @@ const render = async (withForm: boolean, debug = false) =>
 		inlineResumerSources: await compileInlineResumerSources({ debug, executionLog: 'never' }),
 	});
 
-test.fails('a built page serves its form checks minified, the same text from a dev and a production build', async () => {
+test('a built page serves its form checks minified, the same text from a dev and a production build', async () => {
 	const production = await compileInlineResumerSources({ debug: false, executionLog: 'never' });
 	const dev = await compileInlineResumerSources({ debug: true, executionLog: 'auto' });
 	const html = await render(true);
