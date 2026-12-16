@@ -243,7 +243,11 @@ export function transformAnchorSource(
 
 		const attributes = nodes(current.attributes);
 		const href = findJsxAttribute(attributes, 'href');
-		const hrefValue = href ? stringLiteralValue(node(href.value)) : undefined;
+		const written = href ? stringLiteralValue(node(href.value)) : undefined;
+		// A query after the pattern is kept as written; only the path names a route.
+		const queryAt = written?.indexOf('?') ?? -1;
+		const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
+		const query = queryAt === -1 ? '' : written!.slice(queryAt);
 		if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) {
 			return;
 		}
@@ -269,7 +273,7 @@ export function transformAnchorSource(
 		if (staticParams) {
 			edits.push({
 				...rangeOf(href),
-				text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams))}`,
+				text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams) + query)}`,
 			});
 		} else {
 			needsHrefHelper = true;
@@ -278,7 +282,7 @@ export function transformAnchorSource(
 				text: `href={__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
 					code,
 					paramsExpression,
-				)})}`,
+				)})${query ? ` + ${JSON.stringify(query)}` : ''}}`,
 			});
 		}
 		edits.push({ ...attributeRemovalRange(code, params), text: '' });

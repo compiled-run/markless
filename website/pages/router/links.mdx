@@ -36,6 +36,7 @@ export default function Home() @{
 - A pattern that matches no file in `pages/` stops the build.
 - A pattern without its `params` stops the build and names them.
 - A plain address like `/about` isn't checked by the build. Your editor flags its typos.
+- A query after the path, as in `href="/jobs?state=open"` or `href="/blog/[slug]?tab=notes"`, is kept as written; the path is checked as above, and the query is not.
 
 Try both keys in the door.
 

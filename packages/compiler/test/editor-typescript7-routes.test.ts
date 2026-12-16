@@ -100,6 +100,10 @@ export default function Checks() @{
 		<Link href="/jobs/[id]">missing params</Link>
 		<Link href="/" params={{ id: 1 }}>params on a static route</Link>
 		<Link href="/nowhere">unknown route</Link>
+		<Link href="/?q=lift">home with a query</Link>
+		<Link href="/jobs/[id]?tab=quotes" params={{ id: 1 }}>job with a query</Link>
+		<Link href="/nowhere?q=lift">unknown route with a query</Link>
+		<Link href="/jobs/[id]?tab=quotes">missing params with a query</Link>
 	</>
 }
 `,
@@ -118,5 +122,7 @@ export default function Checks() @{
 		'9 TS2322',
 		'10 TS2322',
 		'11 TS2322',
+		'14 TS2322',
+		'15 TS2322',
 	]);
 }, 30_000);
