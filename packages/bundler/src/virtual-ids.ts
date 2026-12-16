@@ -6,6 +6,8 @@ import { MARKLESS_BUILD_PREFIX } from './build/chunking.ts';
 import { symbolVirtualModuleSourceFile } from './source-module.ts';
 import { CLIENT_RENDER_DATA_ENTRY_KIND, MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import { triggerGroupVirtualModuleSourceFile } from './trigger-groups.ts';
+import { symbolBundleVirtualModuleSourceFile } from './build/symbol-bundles.ts';
+import { sourceForModuleId } from './module-id.ts';
 import type { MarklessEnvironment, MarklessVirtualModule } from './types.ts';
 import { MARKLESS_SCALAR_PLAN_SOURCE_QUERY } from './scalar-plan-source.ts';
 import {
@@ -344,6 +346,43 @@ const CLIENT_ONLY_SOURCE_QUERY_KEYS = new Set([
 	'markless-symbols',
 	'markless-scalar-plans',
 ]);
+
+// Generated modules that carry code compiled from their source file; every other kind keyed by a file is glue around it.
+const SOURCE_CODE_VIRTUAL_KINDS = new Set(['symbol', 'symbol-bundle', 'render-data', 'render-data-served']);
+const SOURCE_GLUE_VIRTUAL_KINDS = new Set([
+	'resolver',
+	'resume',
+	'prerender-wake',
+	'settle',
+	'payload',
+	'render-data-entry',
+	'render-data-served-entry',
+]);
+
+/** The authored file a bundled module was made from, and whether it carries that file's code or only glue keyed by it. */
+export function moduleSourceFile(
+	id: string,
+	root: string | undefined,
+): { readonly file: string; readonly carriesCode: boolean } | undefined {
+	const bare = id.startsWith('\0') ? id.slice(1) : id;
+	if (!bare.startsWith(MARKLESS_VIRTUAL_PREFIX)) {
+		const path = pathname(bare);
+		return isAbsolute(path) ? { file: path, carriesCode: true } : undefined;
+	}
+	const normalized = normalizeVirtualId(bare);
+	const kind = normalized.slice(MARKLESS_VIRTUAL_PREFIX.length).split(':', 1)[0]!;
+	const carriesCode = SOURCE_CODE_VIRTUAL_KINDS.has(kind);
+	if (!carriesCode && !SOURCE_GLUE_VIRTUAL_KINDS.has(kind)) return undefined;
+	const named =
+		kind === 'symbol'
+			? symbolVirtualModuleSourceFile(normalized)
+			: kind === 'symbol-bundle'
+				? symbolBundleVirtualModuleSourceFile(normalized)
+				: kind === 'resolver'
+					? resolverVirtualModuleSourceFile(normalized)
+					: decodeURIComponent(normalized.slice(MARKLESS_VIRTUAL_PREFIX.length + kind.length + 1));
+	return named ? { file: sourceForModuleId(named, root), carriesCode } : undefined;
+}
 
 // The plain source a server request only re-exports, so each source ships one server copy.
 export function serverSharedSourceRequest(

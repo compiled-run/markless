@@ -24,6 +24,7 @@ import {
 	type CompilerDiagnostic,
 	type CompileTsrxModuleInput,
 	type CompileTsrxModuleResult,
+	type PlannedSymbol,
 	type RenderDataArtifact,
 	type RuntimeDemandMapArtifact,
 	type RuntimeDemandMapRecordKind,
@@ -87,6 +88,7 @@ import {
 } from './trigger-groups.ts';
 import { emitSymbolBundleModule, planSymbolBundles } from './build/symbol-bundles.ts';
 import { planSymbolGroups, symbolGroupKey } from './build/symbol-groups.ts';
+import { plannedSymbolLabel } from './build/source-reach.ts';
 
 // Authored TS (param annotations, assertions, type aliases) survives compilation
 // into emitted module code, but downstream consumers (Vite builtins, symbol
@@ -435,10 +437,16 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					: input.importedModuleInterfaces?.[route.importSource],
 			),
 	);
+	let plannedSymbols: Map<string, PlannedSymbol> | undefined;
+	const plannedSymbol = (symbolId: string) =>
+		(plannedSymbols ??= new Map(
+			compiled.symbolResolver.symbols.map((symbol) => [symbol.id, symbol]),
+		)).get(symbolId);
 	const symbolManifestEntries = [
 		...compiled.symbolModules.modules.map((module, index) => ({
 			symbolId: module.symbolId,
 			kind: module.kind,
+			label: plannedSymbolLabel(plannedSymbol(module.symbolId), module.kind),
 			exportName: compilerSymbolRows[index]!.exportName,
 			virtualModuleId: symbolModuleIdOf(module.symbolId),
 		})),

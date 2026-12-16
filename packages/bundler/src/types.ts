@@ -215,6 +215,8 @@ export interface MarklessSymbolManifestEntry extends MarklessBuildModuleReferenc
 	symbolId: string;
 	exportName: string;
 	kind: string;
+	/** What the author wrote this symbol from, such as `click handler` or `computed total`. */
+	label?: string;
 }
 
 export type RuntimeDemandMapManifest = Omit<
@@ -310,6 +312,8 @@ export type MarklessRolldownPluginApi = {
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
+	/** Every compiled module's symbol manifest this build has claimed. */
+	symbolManifests: () => Iterable<MarklessTransformManifest>;
 	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,
