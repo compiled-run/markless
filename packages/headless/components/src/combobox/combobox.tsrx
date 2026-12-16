@@ -4,6 +4,7 @@ import {
 	clickOptionWithValue,
 	isWalkableOption,
 	nextHighlightValue,
+	pointedOptionValue,
 	scrollOptionIntoView,
 } from './option-walk.ts';
 import type {
@@ -327,6 +328,8 @@ export function ComboboxTrigger({ children, onClick, ...rest }: ComboboxTriggerP
 export function ComboboxContent({
 	children,
 	onDismiss,
+	onPointermove,
+	onPointerout,
 	...rest
 }: ComboboxContentProps) @{
 	const combobox = comboboxState();
@@ -354,6 +357,29 @@ export function ComboboxContent({
 			if (isInline !== true && event.detail.reason === 'escape') combobox.inputEl?.focus();
 			onDismiss?.(event);
 		}}
+		onPointermove={(event) => {
+			// On the list, not each option: a handler forwarding a consumer callback costs one loader entry per element it sits on.
+			const x = event.clientX;
+			const y = event.clientY;
+			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const isPointing =
+				event.pointerType !== 'touch' && (x !== combobox.pointerX || y !== combobox.pointerY);
+			if (isPointing) {
+				combobox.pointerX = x;
+				combobox.pointerY = y;
+			}
+			const pointed = isPointing ? pointedOptionValue(combobox.optionEls, event.target as Node) : undefined;
+			if (pointed !== undefined && combobox.highlighted !== pointed) combobox.highlighted = pointed;
+			onPointermove?.(event);
+		}}
+		onPointerout={(event) => {
+			const left = event.pointerType === 'touch' ? undefined : pointedOptionValue(combobox.optionEls, event.target as Node);
+			const isOntoOption = isWalkableOption(combobox.optionEls, event.relatedTarget as Node | null);
+			if (left !== undefined && combobox.highlighted === left && isOntoOption !== true) {
+				combobox.highlighted = '';
+			}
+			onPointerout?.(event);
+		}}
 	>{children}</div>
 }
 
@@ -364,8 +390,6 @@ export function ComboboxItem({
 	children,
 	onClick,
 	onFocus,
-	onPointerleave,
-	onPointermove,
 	...rest
 }: ComboboxItemProps) @{
 	const combobox = comboboxState();
@@ -416,33 +440,6 @@ export function ComboboxItem({
 			// Keeps the caret in the field whatever focuses an option - a consumer's script, find-in-page, a click.
 			combobox.inputEl?.focus();
 			onFocus?.(event);
-		}}
-		onPointermove={(event) => {
-			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
-			const x = event.clientX;
-			const y = event.clientY;
-			const isPointing =
-				event.pointerType !== 'touch' && (x !== combobox.pointerX || y !== combobox.pointerY);
-			if (isPointing) {
-				combobox.pointerX = x;
-				combobox.pointerY = y;
-			}
-			if (
-				isPointing &&
-				item.disabled !== true &&
-				combobox.disabled !== true &&
-				combobox.highlighted !== item.value
-			) {
-				combobox.highlighted = item.value;
-			}
-			onPointermove?.(event);
-		}}
-		onPointerleave={(event) => {
-			const isOntoOption = isWalkableOption(combobox.optionEls, event.relatedTarget as Node | null);
-			if (event.pointerType !== 'touch' && combobox.highlighted === item.value && isOntoOption !== true) {
-				combobox.highlighted = '';
-			}
-			onPointerleave?.(event);
 		}}
 	>{children}</div>
 }

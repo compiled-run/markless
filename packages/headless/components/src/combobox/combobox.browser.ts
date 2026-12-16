@@ -235,14 +235,14 @@ async function expectPointerLeavingTheOptionsClearsTheHighlight() {
 	await expect.poll(() => el(Apple).getAttribute('ui-highlighted')).toBe('');
 
 	el(Apple).dispatchEvent(
-		new PointerEvent('pointerleave', { pointerType: 'mouse', relatedTarget: el(Banana) }),
+		new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: el(Banana) }),
 	);
 	pointerMove(el(Banana));
 	await expect.poll(() => el(Banana).getAttribute('ui-highlighted')).toBe('');
 	expect(el(Apple).hasAttribute('ui-highlighted')).toBe(false);
 
 	el(Banana).dispatchEvent(
-		new PointerEvent('pointerleave', { pointerType: 'mouse', relatedTarget: document.body }),
+		new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: document.body }),
 	);
 	await expect.poll(() => el(Banana).hasAttribute('ui-highlighted')).toBe(false);
 	expect(el(Content).querySelector('[ui-highlighted]')).toBe(null);

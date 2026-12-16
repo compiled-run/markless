@@ -28,13 +28,14 @@ Aria keeps it.
 
 What this family does, taken from that:
 
-- `pointermove` on `select.item` focuses it unless it already holds focus, skipping touch, a
+- `pointermove` (heard on `select.content`, from whichever option it came from) focuses the
+  option unless it already holds focus, skipping touch, a
   disabled option, and a move to the place the last move over an option was (Headless UI's
   guard). That covers the WebKit scroll case. Base UI's stateless `movementX`/`movementY` check
   would do too on the web, but a phone's native host carries `clientX`/`clientY` and no
   movement fields, so the native lowering refuses a handler reading them, and the select would
   leave the phone.
-- `pointerleave` from the focused option to anything that is not another option a person may
+- `pointerout` from the focused option to anything that is not an option a person may
   choose focuses the listbox (which carries `tabindex="-1"` for that). No option is highlighted,
   the listbox's key rule still hears the keyboard, and the next arrow starts at the first option.
 - When the keyboard and the pointer disagree, the last real input wins: an arrow moves on from

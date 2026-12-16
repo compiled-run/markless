@@ -180,7 +180,14 @@ export function SelectTrigger({ children, onClick, onKeydown, ...rest }: SelectT
 	>{children}</button>
 }
 
-export function SelectContent({ children, onDismiss, onKeydown, ...rest }: SelectContentProps) @{
+export function SelectContent({
+	children,
+	onDismiss,
+	onKeydown,
+	onPointermove,
+	onPointerout,
+	...rest
+}: SelectContentProps) @{
 	const select = selectState();
 
 	<div
@@ -255,6 +262,31 @@ export function SelectContent({ children, onDismiss, onKeydown, ...rest }: Selec
 			}
 			onKeydown?.(event);
 		}}
+		onPointermove={(event) => {
+			// On the listbox, not each option: a handler forwarding a consumer callback costs one loader entry per element it sits on.
+			const x = event.clientX;
+			const y = event.clientY;
+			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const isPointing =
+				event.pointerType !== 'touch' && (x !== select.pointerX || y !== select.pointerY);
+			if (isPointing) {
+				select.pointerX = x;
+				select.pointerY = y;
+			}
+			if (isPointing) highlightOption(select.optionEls, event.target as HTMLElement);
+			onPointermove?.(event);
+		}}
+		onPointerout={(event) => {
+			if (event.pointerType !== 'touch') {
+				clearPointerHighlight(
+					select.optionEls,
+					select.contentEl,
+					event.target as HTMLElement,
+					event.relatedTarget as Node | null,
+				);
+			}
+			onPointerout?.(event);
+		}}
 	>{children}</div>
 }
 
@@ -263,8 +295,6 @@ export function SelectItem({
 	disabled = false,
 	children,
 	onClick,
-	onPointerleave,
-	onPointermove,
 	...rest
 }: SelectItemProps) @{
 	const select = selectState();
@@ -291,32 +321,6 @@ export function SelectItem({
 				select.triggerEl?.focus({ preventScroll: true });
 			}
 			onClick?.(event);
-		}}
-		onPointermove={(event) => {
-			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
-			const x = event.clientX;
-			const y = event.clientY;
-			const isPointing =
-				event.pointerType !== 'touch' && (x !== select.pointerX || y !== select.pointerY);
-			if (isPointing) {
-				select.pointerX = x;
-				select.pointerY = y;
-			}
-			if (isPointing && item.disabled !== true && select.disabled !== true) {
-				highlightOption(select.optionEls, event.target as HTMLElement);
-			}
-			onPointermove?.(event);
-		}}
-		onPointerleave={(event) => {
-			if (event.pointerType !== 'touch') {
-				clearPointerHighlight(
-					select.optionEls,
-					select.contentEl,
-					event.target as HTMLElement,
-					event.relatedTarget as Node | null,
-				);
-			}
-			onPointerleave?.(event);
 		}}
 	>{children}</div>
 }

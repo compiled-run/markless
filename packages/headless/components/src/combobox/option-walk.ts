@@ -29,6 +29,12 @@ function isWalkable(option: HTMLElement): boolean {
 	return option.getAttribute('aria-disabled') !== 'true';
 }
 
+/** The value of the option a person may choose that `node` sits in, or `undefined`. */
+export function pointedOptionValue(options: Options | undefined, node: Node): string | undefined {
+	const option = options?.find((candidate) => isWalkable(candidate) && candidate.contains(node));
+	return option === undefined ? undefined : optionValue(option);
+}
+
 /** Whether `node` sits in an option a person may choose. */
 export function isWalkableOption(options: Options | undefined, node: Node | null): boolean {
 	return options?.some((option) => isWalkable(option) && option.contains(node)) === true;

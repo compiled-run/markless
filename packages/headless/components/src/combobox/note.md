@@ -207,7 +207,8 @@ suite carries it in both modes so nobody "fixes" it later.
 
 ## Pointer
 
-Since 2026-12-15 `combobox.item` highlights from `pointermove`, not `pointerover`, and
+Since 2026-12-15 the highlight follows `pointermove` and `pointerout` heard on
+`combobox.content` (one pair per list, not a `pointerover` handler per option), and
 follows select's rules (`select/research.md` "Pointer highlight"): a move with real
 movement, not from touch, onto an option a person may choose highlights it; leaving the
 highlighted option for anything but another choosable option clears `highlighted`. Before,

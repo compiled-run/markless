@@ -428,7 +428,10 @@ carried; research §9 question 4 kept v1 on plain prefix matching.
 ## Pointer
 
 Added 2026-12-15; the library survey is in `research.md` "Pointer highlight".
-`select.item` listens to `pointermove` and `pointerleave`. A move with real
+`select.content` listens to `pointermove` and `pointerout`, which bubble from the
+options: on each option instead, the two handlers cost a resolver loader entry per
+option, since each forwards the consumer's own callback (measured on the docs
+playgrounds, which render about fifteen options per control panel). A move with real
 movement, not from touch, onto an option a person may choose focuses that option.
 Leaving the focused option for anything but another choosable option focuses the
 listbox, which carries `tabindex="-1"` so it can, and no option is highlighted.
