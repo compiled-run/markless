@@ -655,3 +655,156 @@ describe('the dev server', () => {
 		);
 	});
 });
+
+describe('the guard judges what the browser keeps, through any shape of re-export', () => {
+	type Rule = 'builtin' | 'global' | 'env read' | 'env file' | 'server-only' | 'server-only barrel';
+	type Mode = 'build' | 'worker' | 'dev';
+	const rules: Rule[] = ['builtin', 'global', 'env read', 'env file', 'server-only', 'server-only barrel'];
+	const modes: Mode[] = ['build', 'worker', 'dev'];
+	const leafSource: Record<Rule, string> = {
+		builtin: "import { hostname } from 'node:os';\nexport const thing = () => hostname();",
+		global: 'export const thing = () => process.cwd();',
+		'env read': 'export const thing = () => process.env.API_KEY;',
+		'env file': "import text from './.env.local?raw';\nexport const thing = () => text;",
+		'server-only': "export const thing = () => 'server-only-source-5d2e';",
+		'server-only barrel': "export const thing = () => 'server-only-source-5d2e';",
+	};
+	const finding: Record<Rule, (module: string) => string> = {
+		builtin: (module) => `  → ${module}\n      imports "node:os", a Node built-in module`,
+		global: (module) => `  → ${module}\n      uses \`process\``,
+		'env read': (module) => `  → ${module}\n      reads process.env.API_KEY`,
+		'env file': () => '.env.local\n      is an env file',
+		'server-only': (module) => `  → ${module}\n      is server-only`,
+		'server-only barrel': (module) => `  → ${module}\n      is server-only`,
+	};
+
+	type Shape = { files: Record<string, string>; uses: string; serverOnly: string[]; reported: string };
+	function dropped(variant: 'own' | 're-export' | 'import', rule: Rule, keep: boolean): Shape {
+		const label = "export const label = 'label';";
+		const mixed = {
+			own: `${leafSource[rule]}\n${label}`,
+			're-export': `export { thing } from './leaf.ts';\n${label}`,
+			import: `import { thing as leafThing } from './leaf.ts';\nexport const thing = () => leafThing();\n${label}`,
+		}[variant];
+		const owner = variant === 'own' ? 'mixed.ts' : 'leaf.ts';
+		return {
+			files: { 'mixed.ts': mixed, ...(variant === 'own' ? {} : { 'leaf.ts': leafSource[rule] }) },
+			uses: keep
+				? "import { thing } from './mixed.ts';\nconsole.log(thing());"
+				: "import { label } from './mixed.ts';\nconsole.log(label);",
+			serverOnly: rule.startsWith('server-only') ? [owner] : [],
+			reported: finding[rule](owner),
+		};
+	}
+	function barrel(kind: 'export *' | 'named' | 'namespace', levels: 1 | 2, rule: Rule): Shape {
+		const inner = {
+			'export *': "export * from './leaf.ts';",
+			named: "export { thing } from './leaf.ts';",
+			namespace: "export * as ns from './leaf.ts';",
+		}[kind];
+		const outer = {
+			'export *': "export * from './barrel.ts';",
+			named: "export { thing } from './barrel.ts';",
+			namespace: "export { ns } from './barrel.ts';",
+		}[kind];
+		const entry = levels === 1 ? 'barrel.ts' : 'outer.ts';
+		const files: Record<string, string> = { 'leaf.ts': leafSource[rule], 'barrel.ts': inner };
+		if (levels === 2) files['outer.ts'] = outer;
+		const barrels = rule === 'server-only barrel' ? Object.keys(files) : ['leaf.ts'];
+		return {
+			files,
+			uses:
+				kind === 'namespace'
+					? `import { ns } from './${entry}';\nconsole.log(ns.thing());`
+					: `import { thing } from './${entry}';\nconsole.log(thing());`,
+			serverOnly: rule.startsWith('server-only') ? barrels : [],
+			reported: finding[rule](rule === 'server-only barrel' ? entry : 'leaf.ts'),
+		};
+	}
+
+	async function outcome(mode: Mode, rule: Rule, shape: Shape): Promise<string> {
+		const entry = mode === 'worker' ? 'worker.ts' : 'main.ts';
+		const root = await app({
+			'index.html': html,
+			...(mode === 'worker'
+				? { 'main.ts': "new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });" }
+				: {}),
+			[entry]: shape.uses,
+			'.env.local': 'API_KEY=env-file-secret-90ab',
+			...shape.files,
+		});
+		const guard = browserNodeGuard();
+		const serverOnly = new Set(shape.serverOnly.map((file) => join(root, file)));
+		guard.api.declareServerOnlyModules((id) => serverOnly.has(id));
+		if (mode !== 'dev') {
+			return build({
+				root,
+				configFile: false,
+				logLevel: 'silent',
+				build: { write: false },
+				worker: { format: 'es', plugins: () => [] },
+				plugins: [guard],
+			}).then(
+				() => '',
+				(error: Error) => error.message,
+			);
+		}
+		const server = await createServer({
+			root,
+			configFile: false,
+			logLevel: 'silent',
+			server: { host: '127.0.0.1', port: 0, ws: false },
+			optimizeDeps: { noDiscovery: true, include: [] },
+			plugins: [guard],
+		});
+		cleanups.push(() => server.close());
+		await server.listen();
+		const { port } = server.httpServer!.address() as { port: number };
+		const client = server.environments.client!;
+		// A browser requests the entry, then every module each response imports.
+		const queue = [`/${entry}`];
+		for (const url of queue) {
+			const response = await fetch(`http://127.0.0.1:${port}${url}`);
+			if (!response.ok) return (await response.text()).replaceAll('\\n', '\n').replaceAll('\\"', '"');
+			const module = await client.moduleGraph.getModuleByUrl(url);
+			for (const imported of module?.importedModules ?? [])
+				if (!queue.includes(imported.url)) queue.push(imported.url);
+		}
+		return '';
+	}
+
+	const expectFailure = (message: string, rule: Rule, shape: Shape) => {
+		expect(message).toContain(rule.startsWith('server-only') || rule.startsWith('env') ? SERVER_IN_BROWSER_ERROR : 'MARKLESS_NODE_IN_BROWSER');
+		expect(message).toContain(shape.reported);
+	};
+
+	for (const mode of modes)
+		for (const rule of rules) {
+			// Dev does not tree-shake: the browser requests the whole module, and an env read throws only when it runs.
+			const devLoadsAll = mode === 'dev' && rule !== 'env read';
+			// The build fails on a module whose export the browser drops: fixed in the next commit.
+			const knownFalseFailure = mode !== 'dev' && rule !== 'env read';
+			for (const variant of ['own', 're-export', 'import'] as const) {
+				(knownFalseFailure ? test.fails : test)(`${mode}, ${rule}: an export the browser drops, ${variant}`, async () => {
+					const shape = dropped(variant, rule, false);
+					const message = await outcome(mode, rule, shape);
+					if (devLoadsAll) expectFailure(message, rule, shape);
+					else expect(message).toBe('');
+				});
+				test(`${mode}, ${rule}: the same export kept, ${variant}`, async () => {
+					const shape = dropped(variant, rule, true);
+					const message = await outcome(mode, rule, shape);
+					if (mode === 'dev' && rule === 'env read') expect(message).toBe('');
+					else expectFailure(message, rule, shape);
+				});
+			}
+			for (const kind of ['export *', 'named', 'namespace'] as const)
+				for (const levels of [1, 2] as const)
+					test(`${mode}, ${rule}: kept through ${levels} ${kind} barrel${levels === 2 ? 's' : ''}`, async () => {
+						const shape = barrel(kind, levels, rule);
+						const message = await outcome(mode, rule, shape);
+						if (mode === 'dev' && rule === 'env read') expect(message).toBe('');
+						else expectFailure(message, rule, shape);
+					});
+		}
+});
