@@ -532,7 +532,7 @@ test('resolves the client route-href helper to one root-free module', () => {
 	expect(second).toBe(first);
 });
 
-test.fails.each([
+test.each([
 	['serve', true],
 	['build', false],
 ] as const)('a generated server entry under vite %s shows error details: %s, whatever NODE_ENV says', (command, dev) => {

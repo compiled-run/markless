@@ -101,7 +101,7 @@ test('values written on one page are what the next page shows after a link, and 
 	await page.close();
 });
 
-test.fails('a document that reads shared() is refused with a message naming it in the server log, not served with a value that never follows', async () => {
+test('a document that reads shared() is refused with a message naming it in the server log, not served with a value that never follows', async () => {
 	const message = 'MARKLESS_ROUTER_DOCUMENT_SHARED_UNSUPPORTED: the document reads shared() ui';
 	const response = await fetch(`${servers.document!.origin}/`);
 	expect(response.status).toBe(500);

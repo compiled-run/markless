@@ -38,7 +38,7 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
-test.fails('a build made under NODE_ENV=development answers a render error with no message, stack or path', async () => {
+test('a build made under NODE_ENV=development answers a render error with no message, stack or path', async () => {
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1', NODE_ENV: 'development' },
 	});
