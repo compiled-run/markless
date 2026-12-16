@@ -67,6 +67,8 @@ export async function loadReviews(name: string, page: number): Promise<Review[]>
 - Import server files with `await import(…)` inside the server half. An `import` at the top of the file goes to the browser too, and the build stops.
 - In the browser, the loader asks an [API route](/router/api-routes) for the same data.
 
+The page's HTML carries only the fields of the loaded value that the page's code reads, in markup, handlers, computeds or the components it passes the value to. A page that shows `review.text` sends `text` and not the other columns. When the build can't tell which fields are read, it sends the whole value: when the value is passed to a function, spread, read with a key held in a variable, or passed to a component whose code it can't see. The API route's answer goes to the browser as it is, so return only what the page may show from both halves.
+
 The API route answers from the same database:
 
 ```ts title="api/reviews/[name].get.ts"

@@ -119,6 +119,8 @@ Name the error after `@catch`, and the block can show it:
 }
 ```
 
+When no `@catch` around the value names the error and uses it, the page sends the browser only the error's name, so the message of a failed server load stays on the server. A value passed to another component keeps its message, since that component's `@catch` may show it.
+
 `@catch` is optional. A `@try` needs a `@pending` or a `@catch` after it, and either one is enough. Without `@catch`, a first load that fails leaves that spot empty, and the rest of the page still shows.
 
 ## Try again with `reset`
