@@ -128,6 +128,8 @@ export function signedIn(request: Request = useRequest()): boolean {
 
 The API route passes its own `request`. The page's server half calls `signedIn()` with nothing, and gets the page's request. Replace the cookie check with your own sign-in check.
 
+A page that reads cookies through `http` answers `Cache-Control: private` by itself. The router can't see a read through `useRequest()`, so if a shared cache sits in front of your app, have that page call `http.response.headers.set('cache-control', 'private')`.
+
 ## The slow part arrives in the same response
 
 The server sends a page as a *stream*: one response that keeps arriving in parts.
