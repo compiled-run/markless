@@ -63,7 +63,7 @@ test('SSR: a press starts following the parcel, and the poll stops itself once i
 	expect(requested('parcel')).toBe(0);
 
 	press('Follow it');
-	await until(() => document.querySelector('button'), null);
+	await until(() => document.querySelector('button')?.hidden, true);
 	await vi.advanceTimersByTimeAsync(5_000);
 	await until(() => requested('parcel'), 1);
 	answer('parcel', { value: { status: 'On the van', delivered: false } });
@@ -74,5 +74,5 @@ test('SSR: a press starts following the parcel, and the poll stops itself once i
 	await until(() => textOf('section p'), 'Delivered');
 	await vi.advanceTimersByTimeAsync(30_000);
 	expect(requested('parcel')).toBe(2);
-	expect(document.querySelector('button')).toBe(null);
+	expect(document.querySelector('button')?.hidden).toBe(true);
 });

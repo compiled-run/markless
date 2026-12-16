@@ -1253,25 +1253,24 @@ export default function Parcel() @{
 
 	<section>
 		@try {
-			<>
+			<div>
 				<p>{parcel.status}</p>
-				@if (!parcel.delivered && !following) {
-					<button
-						onClick={() => {
-							following = true;
-							const timer = setInterval(() => {
-								if (parcel.delivered) {
-									clearInterval(timer);
-								} else if (!document.hidden) {
-									tick++;
-								}
-							}, 5000);
-						}}
-					>
-						Follow it
-					</button>
-				}
-			</>
+				<button
+					hidden={parcel.delivered || following}
+					onClick={() => {
+						following = true;
+						const timer = setInterval(() => {
+							if (parcel.delivered) {
+								clearInterval(timer);
+							} else if (!document.hidden) {
+								tick++;
+							}
+						}, 5000);
+					}}
+				>
+					Follow it
+				</button>
+			</div>
 		} @pending {
 			<p>Finding the parcel</p>
 		}
