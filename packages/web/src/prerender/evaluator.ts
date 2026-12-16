@@ -33,8 +33,11 @@ import { marklessCsrRemapChildGraph } from '../fns/composition.ts';
 import { childEdgeSurface } from './owning-surface.ts';
 import { marklessBoundSymbolId, marklessReboundSymbolId } from '../fns/bound-symbol.ts';
 import {
+	marklessComposedGraphNodeId,
+	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -1106,7 +1109,12 @@ export function evaluatePrerenderDataComponent(input: {
 				: path;
 		const graph = input.graph;
 		if (graph) {
-			const id = instanceCellIds?.has(graphNodeId) ? input.symbolPrefix + graphNodeId : graphNodeId;
+			// A widget part's shared() reads name the instance its enclosing root holds on the page.
+			const id = instanceCellIds?.has(graphNodeId)
+				? input.symbolPrefix + graphNodeId
+				: input.symbolPrefix && marklessPageSpaceId(graphNodeId) && !marklessInstancePath(graphNodeId)
+					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
+					: graphNodeId;
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
 			const hold = graph.paintHold?.();
 			return hold ? hold.asShown(() => graph.read(id, graphPath)) : graph.read(id, graphPath);
