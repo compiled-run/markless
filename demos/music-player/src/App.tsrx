@@ -56,8 +56,14 @@ export function App() @{
 	let playerCommand = state('cue');
 	let playerCommandVersion = state(0);
 
-	<div class={libraryStatus ? 'App library-active' : 'App'} attach={installYouTubeController}>
-		<Nav libraryOpen={libraryStatus} onToggleLibrary={() => (libraryStatus = !libraryStatus)} />
+	<div class={libraryStatus ? 'App library-active' : 'App'}>
+		<Nav
+			libraryOpen={libraryStatus}
+			onToggleLibrary={() => {
+				installYouTubeController(document);
+				libraryStatus = !libraryStatus;
+			}}
+		/>
 		<Song
 			currentSong={currentSong}
 			isPlaying={isPlaying}
@@ -80,11 +86,13 @@ export function App() @{
 			currentSong={currentSong}
 			isPlaying={isPlaying}
 			onPlayToggle={() => {
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'pause' : 'play';
 				playerCommandVersion++;
 				isPlaying = !isPlaying;
 			}}
 			onPrevious={() => {
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'load' : 'cue';
 				playerCommandVersion++;
 				songOne.active = currentSong.id === 'track-two';
@@ -101,6 +109,7 @@ export function App() @{
 								: songThree;
 			}}
 			onNext={() => {
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'load' : 'cue';
 				playerCommandVersion++;
 				songOne.active = currentSong.id === 'track-four';
@@ -125,6 +134,7 @@ export function App() @{
 			songFour={songFour}
 			onSelectOne={() => {
 				currentSong = songOne;
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'load' : 'cue';
 				playerCommandVersion++;
 				songOne.active = true;
@@ -134,6 +144,7 @@ export function App() @{
 			}}
 			onSelectTwo={() => {
 				currentSong = songTwo;
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'load' : 'cue';
 				playerCommandVersion++;
 				songOne.active = false;
@@ -143,6 +154,7 @@ export function App() @{
 			}}
 			onSelectThree={() => {
 				currentSong = songThree;
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'load' : 'cue';
 				playerCommandVersion++;
 				songOne.active = false;
@@ -152,6 +164,7 @@ export function App() @{
 			}}
 			onSelectFour={() => {
 				currentSong = songFour;
+				installYouTubeController(document);
 				playerCommand = isPlaying ? 'load' : 'cue';
 				playerCommandVersion++;
 				songOne.active = false;

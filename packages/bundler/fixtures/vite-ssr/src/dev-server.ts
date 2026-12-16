@@ -24,6 +24,7 @@ type SsrRunner = ReturnType<typeof createServerModuleRunner>;
 
 type SsrEntry = {
 	default: SsrRenderable & {
+		readonly prerenderWakeModuleUrl?: string;
 		readonly payloadView?: {
 			readonly events?: ReadonlyArray<{
 				readonly symbolIds?: ReadonlyArray<string>;
@@ -189,6 +190,15 @@ async function renderPreviewRequest(root: string, outDir: string, renderEntry?: 
 		roots: [
 			...preloadRootsFromArtifact(entry.default),
 			{ name: bundleGraphRootFromUrl(resumeModuleUrl), priority: 'high' },
+			// With the prerender wake channel on, the page resumes through this entry instead.
+			...(entry.default.prerenderWakeModuleUrl
+				? [
+						{
+							name: bundleGraphRootFromUrl(entry.default.prerenderWakeModuleUrl),
+							priority: 'high' as const,
+						},
+					]
+				: []),
 		],
 	});
 

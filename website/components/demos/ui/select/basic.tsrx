@@ -164,13 +164,8 @@ export default function SelectBasic() @{
 				cursor: pointer;
 			}
 
-			.option:hover {
-				background: color-mix(in srgb, var(--purple) 16%, var(--cream));
-
-				html.dark & {
-					--ink: var(--on-accent);
-					color: var(--on-accent);
-				}
+			.list:focus {
+				outline: none;
 			}
 
 			.option[ui-selected] {
@@ -182,18 +177,20 @@ export default function SelectBasic() @{
 				}
 			}
 
-			.option:focus-visible {
+			.option:focus {
 				outline: 2px solid var(--ink);
 				outline-offset: -2px;
+				background: color-mix(in srgb, var(--purple) 16%, var(--cream));
+
+				html.dark & {
+					--ink: var(--on-accent);
+					color: var(--on-accent);
+				}
 			}
 
 			.option[ui-disabled] {
 				opacity: 0.55;
 				cursor: not-allowed;
-			}
-
-			.option[ui-disabled]:hover {
-				background: transparent;
 			}
 
 			.mark {

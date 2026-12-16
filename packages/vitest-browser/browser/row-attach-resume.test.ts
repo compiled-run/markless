@@ -56,10 +56,9 @@ for (const each of CASES) {
 	});
 }
 
-test('a server-drawn row started by a click does not start before it', async () => {
+test('a server-drawn row with a click handler starts its attach once the page is idle, with no click', async () => {
 	await renderSSR(NamedFunction);
-	await new Promise((resolve) => setTimeout(resolve, 200));
-	expect(rowAttachLog()).toEqual([]);
+	await expect.poll(() => sorted(rowAttachLog())).toEqual(['attach mark A', 'attach mark B']);
 });
 
 for (const [mode, draw] of [['client-rendered', () => render(ItemInput)], ['server-rendered', () => renderSSR(ItemInput)]] as const) {

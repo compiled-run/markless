@@ -4,6 +4,14 @@ function mark(element: HTMLElement) {
 	element.setAttribute('data-runs', String(Number(element.getAttribute('data-runs') ?? 0) + 1));
 }
 
+function markWithCleanup(element: HTMLElement) {
+	mark(element);
+	return () => {
+		const body = element.ownerDocument.body;
+		body.setAttribute('data-cleanups', String(Number(body.getAttribute('data-cleanups') ?? 0) + 1));
+	};
+}
+
 export default function AttachStartPage() @{
 	let ran = state('no');
 	let shown = state(false);
@@ -27,6 +35,11 @@ export default function AttachStartPage() @{
 		<div data-idle attach={mark} onIdle={() => {}}>
 			idle
 		</div>
+		<div data-old attach={mark} onIdle={() => {}}>
+			<button type="button" data-old-inside onClick={() => (ran = 'old')}>
+				old
+			</button>
+		</div>
 		<div data-default attach={mark}>default</div>
 		<div data-later attach={mark} hidden={!shown}>
 			later
@@ -42,7 +55,7 @@ export default function AttachStartPage() @{
 		</button>
 		@if (shown) {
 			<>
-				<div data-shown-plain attach={mark} onIdle={() => {}}>
+				<div data-shown-plain attach={markWithCleanup}>
 					plain arm
 				</div>
 				<div data-shown-visible attach={mark} onVisible={() => {}}>
@@ -52,6 +65,9 @@ export default function AttachStartPage() @{
 		}
 		<div data-below style={{ marginTop: '300vh' }} attach={mark}>
 			below
+		</div>
+		<div data-below-visible style={{ marginTop: '100vh' }} attach={mark} onVisible={() => {}}>
+			below, on screen
 		</div>
 	</main>;
 }

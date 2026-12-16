@@ -240,7 +240,7 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 
 	if (isHostElement) {
 		joinHostText(node, state);
-		if (hostNodeId) collectAttachDefaultStart(node, hostNodeId, tagName ?? '*', state);
+		if (hostNodeId) collectAttachDefaultStart(node, hostNodeId, state);
 	}
 	const previousTextTarget = state.currentTextTarget;
 	const previousProjectionScope = state.currentProjectionScope;

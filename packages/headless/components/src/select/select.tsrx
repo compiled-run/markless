@@ -2,10 +2,12 @@ import { computed, element, shared, state } from '@markless/core';
 import VisuallyHidden from '../base/visually-hidden.tsrx';
 import { toolbarState } from '../toolbar/toolbar.tsrx';
 import {
+	clearPointerHighlight,
 	commitFocusedOption,
 	focusMatchingOption,
 	focusNeighbourOption,
 	focusOpeningOption,
+	highlightOption,
 } from './option-focus.ts';
 import type {
 	SelectContentProps,
@@ -33,6 +35,8 @@ export const selectState = shared(
 			name: '',
 			search: '',
 			searchAt: 0,
+			pointerX: -1,
+			pointerY: -1,
 		});
 		const labelEl = element<HTMLLabelElement | undefined>();
 		const contentEl = element<HTMLDivElement | undefined>();
@@ -176,7 +180,14 @@ export function SelectTrigger({ children, onClick, onKeydown, ...rest }: SelectT
 	>{children}</button>
 }
 
-export function SelectContent({ children, onDismiss, onKeydown, ...rest }: SelectContentProps) @{
+export function SelectContent({
+	children,
+	onDismiss,
+	onKeydown,
+	onPointermove,
+	onPointerout,
+	...rest
+}: SelectContentProps) @{
 	const select = selectState();
 
 	<div
@@ -184,6 +195,7 @@ export function SelectContent({ children, onDismiss, onKeydown, ...rest }: Selec
 		el={select.contentEl}
 		overlay
 		role="listbox"
+		tabindex={-1}
 		aria-labelledby={select.labelEl}
 		hidden={select.open !== true}
 		ui-open={select.open}
@@ -249,6 +261,31 @@ export function SelectContent({ children, onDismiss, onKeydown, ...rest }: Selec
 				select.triggerEl?.focus();
 			}
 			onKeydown?.(event);
+		}}
+		onPointermove={(event) => {
+			// On the listbox, not each option: a handler forwarding a consumer callback costs one loader entry per element it sits on.
+			const x = event.clientX;
+			const y = event.clientY;
+			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const isPointing =
+				event.pointerType !== 'touch' && (x !== select.pointerX || y !== select.pointerY);
+			if (isPointing) {
+				select.pointerX = x;
+				select.pointerY = y;
+			}
+			if (isPointing) highlightOption(select.optionEls, event.target as HTMLElement);
+			onPointermove?.(event);
+		}}
+		onPointerout={(event) => {
+			if (event.pointerType !== 'touch') {
+				clearPointerHighlight(
+					select.optionEls,
+					select.contentEl,
+					event.target as HTMLElement,
+					event.relatedTarget as Node | null,
+				);
+			}
+			onPointerout?.(event);
 		}}
 	>{children}</div>
 }

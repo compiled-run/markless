@@ -1,6 +1,12 @@
 import { computed, element, shared, state } from '@markless/core';
 import VisuallyHidden from '../base/visually-hidden.tsrx';
-import { clickOptionWithValue, nextHighlightValue, scrollOptionIntoView } from './option-walk.ts';
+import {
+	clickOptionWithValue,
+	isWalkableOption,
+	nextHighlightValue,
+	pointedOptionValue,
+	scrollOptionIntoView,
+} from './option-walk.ts';
 import type {
 	ComboboxContentProps,
 	ComboboxDescriptionProps,
@@ -38,8 +44,8 @@ export const comboboxState = shared(
 			inline: false,
 			name: '',
 			placeholder: '',
-			isPointerInContent: false,
-			isKeyboardMove: false,
+			pointerX: -1,
+			pointerY: -1,
 			wasFieldEmpty: false,
 			wasFieldReset: false,
 			pressGraceUntil: 0,
@@ -259,11 +265,9 @@ export function ComboboxInput({
 				// Closed: the key opens the list and lands the highlight at the end it asks for.
 				combobox.setOpen(true);
 				const landing = nextHighlightValue(options, '', key, isLooping);
-				if (landing !== undefined) combobox.isKeyboardMove = true;
 				if (landing !== undefined) combobox.highlighted = landing;
 			} else if ((isStepKey || isJumpKey) && isShowing) {
 				const landing = nextHighlightValue(options, highlighted, key, isLooping);
-				if (landing !== undefined) combobox.isKeyboardMove = true;
 				if (landing !== undefined) combobox.highlighted = landing;
 				if (landing !== undefined) scrollOptionIntoView(options, landing);
 			} else if (key === 'Enter' && isShowing && highlighted !== '') {
@@ -324,7 +328,8 @@ export function ComboboxTrigger({ children, onClick, ...rest }: ComboboxTriggerP
 export function ComboboxContent({
 	children,
 	onDismiss,
-	onPointerenter,
+	onPointermove,
+	onPointerout,
 	...rest
 }: ComboboxContentProps) @{
 	const combobox = comboboxState();
@@ -340,12 +345,6 @@ export function ComboboxContent({
 		hidden={isShowing !== true}
 		ui-open={isShowing}
 		ui-closed={isShowing !== true}
-		onPointerenter={(event) => {
-			// A keyboard walk must not be overruled by a mouse that merely happens to be resting over the list.
-			combobox.isKeyboardMove = false;
-			combobox.isPointerInContent = true;
-			onPointerenter?.(event);
-		}}
 		onDismiss={(event) => {
 			const isInline = combobox.inline === true;
 			const pressed = event.detail.pressTarget;
@@ -358,6 +357,29 @@ export function ComboboxContent({
 			if (isInline !== true && event.detail.reason === 'escape') combobox.inputEl?.focus();
 			onDismiss?.(event);
 		}}
+		onPointermove={(event) => {
+			// On the list, not each option: a handler forwarding a consumer callback costs one loader entry per element it sits on.
+			const x = event.clientX;
+			const y = event.clientY;
+			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const isPointing =
+				event.pointerType !== 'touch' && (x !== combobox.pointerX || y !== combobox.pointerY);
+			if (isPointing) {
+				combobox.pointerX = x;
+				combobox.pointerY = y;
+			}
+			const pointed = isPointing ? pointedOptionValue(combobox.optionEls, event.target as Node) : undefined;
+			if (pointed !== undefined && combobox.highlighted !== pointed) combobox.highlighted = pointed;
+			onPointermove?.(event);
+		}}
+		onPointerout={(event) => {
+			const left = event.pointerType === 'touch' ? undefined : pointedOptionValue(combobox.optionEls, event.target as Node);
+			const isOntoOption = isWalkableOption(combobox.optionEls, event.relatedTarget as Node | null);
+			if (left !== undefined && combobox.highlighted === left && isOntoOption !== true) {
+				combobox.highlighted = '';
+			}
+			onPointerout?.(event);
+		}}
 	>{children}</div>
 }
 
@@ -368,7 +390,6 @@ export function ComboboxItem({
 	children,
 	onClick,
 	onFocus,
-	onPointerover,
 	...rest
 }: ComboboxItemProps) @{
 	const combobox = comboboxState();
@@ -419,13 +440,6 @@ export function ComboboxItem({
 			// Keeps the caret in the field whatever focuses an option - a consumer's script, find-in-page, a click.
 			combobox.inputEl?.focus();
 			onFocus?.(event);
-		}}
-		onPointerover={(event) => {
-			// Without this guard a list opening under a resting mouse steals the keyboard's highlight.
-			if (combobox.isPointerInContent === true || combobox.inline === true) {
-				if (item.disabled !== true) combobox.highlighted = item.value;
-			}
-			onPointerover?.(event);
 		}}
 	>{children}</div>
 }

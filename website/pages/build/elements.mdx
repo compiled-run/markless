@@ -86,14 +86,10 @@ export default function EmailField() @{
 `attach` hands the element to your function, for an observer or an outside library. Return a function, and Markless calls it when the element leaves.
 
 ```tsrx
-<canvas attach={(canvas) => drawChart(canvas)} onVisible={() => {}} />
+<canvas attach={(canvas) => drawChart(canvas)} />
 ```
 
-On a server-rendered page, `attach` starts at the first of these:
-
-- a handler like `onClick` on the element or inside it, just before it runs
-- `onVisible`, when the element scrolls into view
-- `onIdle`, once the page has loaded and the browser is idle
+On a server-rendered page, `attach` starts by itself once the page has loaded and the browser is idle, or earlier if a handler like `onClick` on the element or inside it runs first. To start it only when the element scrolls into view, add `onVisible` to the element. An element the browser creates later, in an `@if` that opens or a new `@for` row, runs its `attach` as soon as it is added.
 
 Give `element()` an array type, like `element<HTMLLIElement[]>()`, and the handle collects every element bound to it, in page order.
 
