@@ -2330,32 +2330,6 @@ export function rowBehaviorInputUnsupportedDiagnostic(
 	};
 }
 
-export function attachHostHiddenDiagnostic(
-	tagName: string,
-	value: AnyNode,
-	hiddenBy: string,
-	state: Pick<WalkState, 'filename' | 'source'>,
-): SemanticGraphDiagnostic {
-	const source = expressionSource(value, state.source);
-	return {
-		code: 'MARKLESS_ATTACH_HOST_HIDDEN',
-		severity: 'error',
-		phase: 'semantic-graph',
-		title: 'This attach waits for an element that is never on screen',
-		message: `attach={${source}} on <${tagName}> starts when the element is on screen, but ${hiddenBy} when the page is first drawn and nothing in the page shows it, so ${source} never runs.`,
-		why: 'An attach with no onVisible, onIdle or event handler on its element starts once the element is on screen. A literal hidden attribute or display: none keeps it off screen for good, since no state decides it.',
-		primarySpan: sourceSpan(value, state.filename),
-		passId: 'tsrx-semantic-graph',
-		artifactKeys: ['semanticGraph'],
-		suggestions: [
-			{
-				message: `Add onIdle={() => {}} to <${tagName}> to start it once the page is idle, or put attach on an element that is shown.`,
-			},
-		],
-		docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_HIDDEN',
-	};
-}
-
 /**
  * overlay marks structural elevation and carries no inputs, so its value has to
  * be readable at compile time. A non-literal is refused rather than lowered:

@@ -143,16 +143,16 @@ The behavior result is never serialized. Initial render records the host element
 locator, the behavior code reference, and the serializable behavior inputs.
 Browser resume startup records that metadata but does not run app behavior code.
 On a server-rendered host the behavior symbol is imported only when one of these
-triggers activates it:
+triggers activates it, and it runs once, at the first:
 
 - an event record on the host or on any element inside it dispatches (the
   behavior starts before that record's handlers run; an event handled elsewhere
   on the page does not start it, and neither does an event on an ancestor);
 - `onVisible` on the same host fires;
-- `onIdle` on the same host fires.
+- `onIdle` on the same host fires;
+- the page is idle, when the host has neither `onVisible` nor `onIdle`.
 
-`onVisible` and `onIdle` on the same element choose when it starts; it is not
-component replay. A host the browser creates, either in a
+Starting is not component replay. A host the browser creates, either in a
 client-rendered mount or in a branch arm or keyed row the runtime inserts after
 a state change, runs its behaviors once the element is in the DOM.
 
@@ -166,15 +166,24 @@ called once when the element leaves. A named or factory behavior is a build
 refusal naming it, and so is a behavior inside a `@for` row that needs the
 script.
 
-A host with `attach` and none of those triggers on it or inside it starts its
-behavior when the element is on screen, exactly as an empty `onVisible` on it
-would: the build records a visibility start for that host and no handler code.
-`onVisible`, `onIdle` and an event on or inside the host keep their meaning and
-are how an author chooses a different start, earlier (`onIdle`) or on
-interaction. Hosts holding a component, a spread, or projected children (which
-may carry a handler the host cannot see) keep the start that handler gives
-them. Pages with no `attach` get no visibility start and no observer from this
-rule.
+A host with `attach` and neither `onVisible` nor `onIdle` on it starts its
+behavior once the page is idle, exactly as an empty `onIdle` on it would: the
+build records an idle start for that host and no handler code. Event handlers on
+or inside the host do not change that; a press before idle starts it earlier.
+`onVisible` on the host is how an author waits until the element is on screen,
+and an authored `onIdle` keeps its meaning, so a page that still has an empty
+`onIdle` beside `attach` builds exactly as before and starts once. A host with
+a spread (which may carry `onVisible` or `onIdle`) keeps the start its spread
+gives it. Pages with no `attach` get no idle start from this rule and change by
+no byte. The idle start does not depend on where the element is or whether it
+is shown: a host below the fold, hidden by state, or drawn with a literal
+`hidden` starts at idle like any other.
+
+Idle, not on screen, is the default because the common `attach` work (a timer,
+a listener, a subscription) should run from the moment the page is usable,
+wherever its element sits, and because an element that is never on screen
+would otherwise never start. Work that should wait for the element to be seen,
+such as a heavy chart below the fold, asks for that with `onVisible`.
 
 The behavior runtime itself (starting, updating and cleaning up behaviors, and
 the `onVisible` observer) is reached only through a loader a compiled module
@@ -183,20 +192,16 @@ installs when its analysis found `attach` or `onVisible`
 page with neither downloads none of it, and a change to it moves no byte of such
 a page.
 
-"On screen" is the browser's intersection with the viewport. A host below the
-fold starts when it is scrolled into view. A host hidden by state
-(`hidden={!open}`, a style that reads state, a closed `<dialog>`) starts the
-first time it is shown. A zero-size host inside the viewport counts as on
-screen (Chromium reports it intersecting). A host the build can see is drawn
-hidden by a literal that nothing in the page changes (a `hidden` attribute with
-no bound value, or a `style` object with `display: 'none'`, on the host or an
-enclosing element in the same component) would never start, so it fails the
-build with `MARKLESS_ATTACH_HOST_HIDDEN`, naming the fix: `onIdle` on the host,
-or `attach` on an element that is shown. A literal `display: none` from a
-stylesheet or a `style` string is not seen by the build; such a host starts
-whenever it first shows, and never if it never does. Validated by
-`packages/compiler/test/semantic-diagnostics.test.ts` and
-`packages/vitest-browser/browser/attach-start/attach-start.test.ts`.
+For a host with `onVisible`, "on screen" is the browser's intersection with the
+viewport. A host below the fold starts when it is scrolled into view. A host
+hidden by state (`hidden={!open}`, a style that reads state, a closed
+`<dialog>`) starts the first time it is shown. A zero-size host inside the
+viewport counts as on screen (Chromium reports it intersecting). Validated by
+`packages/compiler/test/semantic-diagnostics.test.ts`,
+`packages/vitest-browser/browser/attach-start/attach-start.test.ts` and
+`packages/router/test/vite/attach-idle-start.test.ts` (a production build: a
+direct load, an in-place navigation that runs the cleanup of the page it leaves
+and starts the page it reaches, and an arm opened later).
 
 A host inside a keyed `@for` row follows the same rule on every web renderer.
 Each row runs its own behaviors, with arguments read from its current item, its

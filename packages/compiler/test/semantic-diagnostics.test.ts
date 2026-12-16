@@ -1663,46 +1663,33 @@ export function App() @{
 }
 `;
 
-test('attach with nothing on or inside its element starts when the element is on screen, in a @for row too', async () => {
+test('attach with no onVisible or onIdle on its element starts once the page is idle, with a handler on or inside it and in a @for row too', async () => {
 	const graph = await buildSemanticGraph({
 		filename: 'src/AttachStart.tsrx',
 		source: attachStartSource,
 	});
 	const tagOf = new Map(graph.hostNodes.map((host) => [host.id, host.tagName]));
-	const visibleStarts = graph.events
-		.filter((event) => event.eventName === 'visible' && event.handlerSource === undefined)
-		.map((event) => tagOf.get(event.hostNodeId));
+	const startsWithoutHandler = (eventName: string) =>
+		graph.events
+			.filter((event) => event.eventName === eventName && event.handlerSource === undefined)
+			.map((event) => tagOf.get(event.hostNodeId));
 
-	expect(visibleStarts).toEqual(['p', 'section', 'em', 'canvas']);
+	expect(startsWithoutHandler('idle')).toEqual(['p', 'section', 'div', 'ul', 'article', 'nav', 'header', 'em', 'canvas']);
+	expect(startsWithoutHandler('visible')).toEqual([]);
 	expect(graph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 });
 
-test('attach that would start on screen on an element drawn hidden by a literal fails the build naming the fix', async () => {
+test('attach on an element drawn hidden by a literal starts once the page is idle, as on any other element', async () => {
 	const graph = await buildSemanticGraph({
 		filename: 'src/AttachHidden.tsrx',
 		source: attachHiddenSource,
 	});
-	const errors = graph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
-	const first = attachHiddenSource.indexOf('mark} />');
+	const tagOf = new Map(graph.hostNodes.map((host) => [host.id, host.tagName]));
 
-	expect(errors.map((error) => error.message)).toEqual([
-		'attach={mark} on <canvas> starts when the element is on screen, but it has the hidden attribute when the page is first drawn and nothing in the page shows it, so mark never runs.',
-		'attach={mark} on <canvas> starts when the element is on screen, but an element around it is drawn hidden when the page is first drawn and nothing in the page shows it, so mark never runs.',
-	]);
-	expect(errors[0]).toEqual(
-		expect.objectContaining({
-			code: 'MARKLESS_ATTACH_HOST_HIDDEN',
-			primarySpan: { filename: 'src/AttachHidden.tsrx', start: first, end: first + 'mark'.length },
-			suggestions: [
-				{
-					message:
-						'Add onIdle={() => {}} to <canvas> to start it once the page is idle, or put attach on an element that is shown.',
-				},
-			],
-			docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_HIDDEN',
-		}),
-	);
-	expect(graph.events.filter((event) => event.eventName === 'visible')).toEqual([]);
+	expect(graph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
+	expect(
+		graph.events.filter((event) => event.eventName === 'idle').map((event) => tagOf.get(event.hostNodeId)),
+	).toEqual(['canvas', 'canvas', 'canvas']);
 });
 
 test('a row attach argument is the row item, a field path in it, a constant or state; another row read is refused by name', async () => {

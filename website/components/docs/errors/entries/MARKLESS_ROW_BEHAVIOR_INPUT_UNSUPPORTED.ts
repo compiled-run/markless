@@ -184,41 +184,16 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r7',
-						text: '(row.tags)} ',
+						text: '(row.tags)}>{row.name}</',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
 						id: 'r8',
-						text: 'onIdle',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r9',
-						text: '=',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r10',
-						text: '{() ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r11',
-						text: '=>',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r12',
-						text: ' {}}>{row.name}</',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r13',
 						text: 'li',
 						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
 					},
 					{
-						id: 'r14',
+						id: 'r9',
 						text: '>',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
