@@ -4,13 +4,16 @@ import { expect, test } from 'vitest';
 import listJobs from '../api/jobs.get.ts';
 import createJob from '../api/jobs.post.ts';
 import jobDetail from '../api/jobs/[id].get.ts';
-import runAgent from '../api/jobs/[id]/agent.post.ts';
+import queueAgentRun from '../api/jobs/[id]/agent.post.ts';
 import addQuote from '../api/jobs/[id]/quotes.post.ts';
 import moveJob from '../api/jobs/[id]/transition.post.ts';
 import approveQuote from '../api/quotes/[id]/approve.post.ts';
 import rejectQuote from '../api/quotes/[id]/reject.post.ts';
 import { Job } from '../lib/jobs.ts';
 import { Quote } from '../lib/quotes.ts';
+import { systemClock } from '../server/clock.ts';
+import { handlers } from '../server/queue-handlers.ts';
+import { runNext } from '../server/queue.ts';
 import { createSite } from '../server/sites.ts';
 import { createVendor } from '../server/vendors.ts';
 import { apiContext } from './support/api.ts';
@@ -221,24 +224,34 @@ test('POST /api/jobs/:id/quotes answers 400, 404 and 409', async () => {
 	expect((await add({ vendorId, amountCents: 100 })).status).toBe(409);
 });
 
-test('POST /api/jobs/:id/agent decides, then answers 409 once the job has moved on', async () => {
-	const { params, quoteId } = await quotingJobWithQuote();
-	const decided = await call(runAgent, '/', { params, body: {} });
-	expect(decided.status).toBe(200);
-	expect(decided.body).toMatchObject({
-		quoteId,
-		reason: 'Bright sparks is the cheapest qualified electrical vendor in range',
-	});
-	expect(decided.body.evidence.candidates).toHaveLength(1);
+async function proposeThroughTheAgent(params: { id: string }) {
+	await call(queueAgentRun, '/', { params, body: {} });
+	await runNext(handlers, systemClock);
+}
 
-	expect((await call(runAgent, '/', { params, body: {} })).status).toBe(409);
-	expect((await call(runAgent, '/', { params: { id: '999999' }, body: {} })).status).toBe(404);
-	expect((await call(runAgent, '/', { params: { id: '-1' }, body: {} })).status).toBe(400);
+test('POST /api/jobs/:id/agent queues one run and answers 202 with its task, then 409 once the job has moved on', async () => {
+	const { params, quoteId } = await quotingJobWithQuote();
+	const queued = await call(queueAgentRun, '/', { params, body: {} });
+	expect(queued.status).toBe(202);
+	const again = await call(queueAgentRun, '/', { params, body: {} });
+	expect(again).toEqual(queued);
+
+	expect(await runNext(handlers, systemClock)).toMatchObject({
+		id: queued.body.taskId,
+		status: 'done',
+	});
+	expect((await call(jobDetail, '/', { params })).body.job.proposedQuoteId).toBe(quoteId);
+
+	expect((await call(queueAgentRun, '/', { params, body: {} })).status).toBe(409);
+	const missing = await call(queueAgentRun, '/', { params: { id: '999999' }, body: {} });
+	expect(missing.status).toBe(404);
+	const badId = await call(queueAgentRun, '/', { params: { id: '-1' }, body: {} });
+	expect(badId.status).toBe(400);
 });
 
 test('POST /api/quotes/:id/approve assigns once, then answers 409; bad input is 400 and a missing quote 404', async () => {
 	const { params, quoteId } = await quotingJobWithQuote();
-	await call(runAgent, '/', { params, body: {} });
+	await proposeThroughTheAgent(params);
 	const approve = (body: unknown, id = String(quoteId)) =>
 		call(approveQuote, '/', { params: { id }, body });
 
@@ -252,7 +265,7 @@ test('POST /api/quotes/:id/approve assigns once, then answers 409; bad input is 
 
 test('POST /api/quotes/:id/reject sends the job back to quoting, then answers 409', async () => {
 	const { params, quoteId } = await quotingJobWithQuote();
-	await call(runAgent, '/', { params, body: {} });
+	await proposeThroughTheAgent(params);
 	const reject = (body: unknown, id = String(quoteId)) =>
 		call(rejectQuote, '/', { params: { id }, body });
 
