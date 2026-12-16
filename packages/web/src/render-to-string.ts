@@ -36,7 +36,6 @@ import {
 	formatEventHostEntries,
 	syncPolicyNeverActs,
 	type ProtocolEventHostEntry,
-	type ProtocolSubmitEventFacts,
 } from '@markless/serializer/protocol';
 import {
 	classifyResumeRecordDelta,
@@ -54,6 +53,7 @@ import {
 	createInlineResumerStorageWakeSource,
 	createInlineResumerSharedWakeSource,
 	createInlineInPlaceCheckSource,
+	createInlineInPlaceNavigationSource,
 	renderPrerenderInlineResumerSource,
 	renderInlineResumerPageSource,
 	INLINE_PAGE_FORWARDS_UNKNOWN,
@@ -340,7 +340,7 @@ export async function assembleSsrContainer(
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
-						(sendsFormInPlace(view) ? createInlineInPlaceCheckSource() : ''),
+						inPlaceFormChecksSource(view),
 					artifactSources?.defer,
 					artifactSources?.wakes,
 				)
@@ -715,10 +715,12 @@ function renderStorageSeedScript(
 	return `<script${nonceAttribute}>${escapeInlineScript(source)}</script>`;
 }
 
+type FormRecord = Pick<ProtocolEventRecord, 'inPlaceSubmit' | 'syncPolicy'>;
+
 type EventLists = {
-	readonly events?: ReadonlyArray<ProtocolSubmitEventFacts>;
+	readonly events?: ReadonlyArray<FormRecord>;
 	readonly keyedRepeats?: ReadonlyArray<{
-		readonly rowEvents?: ReadonlyArray<ProtocolSubmitEventFacts>;
+		readonly rowEvents?: ReadonlyArray<FormRecord>;
 	}>;
 	readonly branches?: ReadonlyArray<{ readonly armRecords?: ReadonlyArray<EventLists> }>;
 	readonly asyncBoundaries?: ReadonlyArray<{
@@ -726,23 +728,37 @@ type EventLists = {
 	}>;
 };
 
-// A form the runtime sends in place, anywhere in the page's records: its page carries the check the boot runs on submit.
-export function sendsFormInPlace(lists: EventLists): boolean {
+const sendsPost = (event: FormRecord) => event.inPlaceSubmit === 'reset' || event.inPlaceSubmit === 'keep';
+const followsGet = (event: FormRecord) =>
+	!!event.inPlaceSubmit &&
+	!!event.syncPolicy &&
+	!('branches' in event.syncPolicy) &&
+	event.syncPolicy.when.type === 'submits-in-place' &&
+	!!event.syncPolicy.when.methods?.includes('get');
+
+// A form record anywhere in the page's records that passes `test`.
+function hasFormRecord(lists: EventLists, test: (event: FormRecord) => boolean): boolean {
 	const sets = (records: EventLists | ReadonlyArray<EventLists> | undefined) =>
 		records === undefined
 			? []
 			: Array.isArray(records)
 				? (records as ReadonlyArray<EventLists>)
 				: [records as EventLists];
+	const inside = (records: EventLists | ReadonlyArray<EventLists> | undefined) =>
+		sets(records).some((set) => hasFormRecord(set, test));
 	return (
-		!!lists.events?.some((event) => event.inPlaceSubmit) ||
-		!!lists.keyedRepeats?.some((repeat) =>
-			repeat.rowEvents?.some((event) => event.inPlaceSubmit),
-		) ||
-		!!lists.branches?.some((branch) => sets(branch.armRecords).some(sendsFormInPlace)) ||
-		!!lists.asyncBoundaries?.some((boundary) =>
-			sets(boundary.armRecords).some(sendsFormInPlace),
-		)
+		!!lists.events?.some(test) ||
+		!!lists.keyedRepeats?.some((repeat) => repeat.rowEvents?.some(test)) ||
+		!!lists.branches?.some((branch) => inside(branch.armRecords)) ||
+		!!lists.asyncBoundaries?.some((boundary) => inside(boundary.armRecords))
+	);
+}
+
+// The checks the boot runs on submit, carried only by a page with a form the runtime sends in place or whose GET it follows.
+export function inPlaceFormChecksSource(lists: EventLists): string {
+	return (
+		(hasFormRecord(lists, sendsPost) ? createInlineInPlaceCheckSource() : '') +
+		(hasFormRecord(lists, followsGet) ? createInlineInPlaceNavigationSource() : '')
 	);
 }
 
@@ -1161,9 +1177,10 @@ export function withEventHostMarks(
 		// A deferred trigger no listener raises is claimed by its ref alone, so a delegated one is not written.
 		if (!dispatches && DEFERRED_EVENT_NAMES.includes(event.eventName)) return;
 		const policy = policyTable.entry(event.syncPolicy);
+		// A GET form's policy follows it as a link and leaves nothing to dispatch, so its submit wakes no runtime.
 		addEventHostEntry(marks, index, {
 			name: event.eventName,
-			ref: dispatches ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
+			ref: dispatches && event.inPlaceSubmit !== 'navigate' ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
 			...(policy === undefined ? {} : { policy }),
 		});
 	});
@@ -1281,7 +1298,7 @@ function storagePaintWiring(state: ProtocolStatePayload, view: ProtocolViewPaylo
 		inlineResumerPage(view),
 		elementEventNames(view),
 		deferredTriggerSource(view),
-		sendsFormInPlace(view),
+		inPlaceFormChecksSource(view),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
 		sharedWakeSource(state),

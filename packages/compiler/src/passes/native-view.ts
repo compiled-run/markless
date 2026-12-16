@@ -6491,7 +6491,8 @@ export function createNativeViewPayload(
 				}
 				for (const event of scope.module.eventsByHost.get(item.id) ?? []) {
 					if (scope.module === rootModule) loweredEvents.add(event.id);
-					if (NOT_ON_PHONES.has(event.eventName)) continue;
+					// A GET form's address is the web's: a phone has none to follow it to.
+					if (NOT_ON_PHONES.has(event.eventName) || event.inPlaceSubmit === 'navigate') continue;
 					if (
 						KEYBOARD_ONLY.has(event.eventName) &&
 						!keptForScripts(event.eventName) &&

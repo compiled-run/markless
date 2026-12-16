@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 import { buildSemanticGraphSync } from '../src/passes/semantic-graph/index.ts';
 
-// A plain form that may post, inside a @try with a @catch and with no submit handler, is one the runtime sends in place.
+// A plain form that may post, inside a @try with a @catch and with no submit handler, is one the runtime sends in place;
+// any other plain form a GET submit may leave is followed in place as a link.
 
 const page = (
 	form: string,
@@ -77,14 +78,34 @@ test('the method is read from the markup, in any case, written as a string or an
 		).toHaveLength(1);
 });
 
-test('a form that does not post, or might hide its method in a spread, stays the browser’s', async () => {
+const navigates = {
+	hostNodeId: expect.any(String),
+	eventName: 'submit',
+	syncPolicy: { when: { type: 'submits-in-place', methods: ['get'] }, actions: ['preventDefault'] },
+	symbolIds: [],
+	inPlaceSubmit: 'navigate',
+};
+
+test('a form whose submit may be a GET becomes a record whose GET submits only are followed in place', async () => {
 	for (const form of [
-		`<form action="/api/todos">${fields}</form>`,
-		`<form method="get" action="/api/todos">${fields}</form>`,
+		`<form action="/search">${fields}</form>`,
+		`<form method="get" action="/search">${fields}</form>`,
+		`<form method="GET">${fields}</form>`,
+		`<form method="other" action="/search">${fields}</form>`,
+	])
+		expect(await submitRecords(page(form)), form).toEqual([navigates]);
+});
+
+test('a form or button that may only ask for the browser’s own submit, or might hide its method in a spread, stays the browser’s', async () => {
+	for (const form of [
 		`<form method="dialog">${fields}</form>`,
 		`<form {...{ method: 'post' }} action="/api/todos">${fields}</form>`,
+		`<form {...{ method: 'get' }} action="/search">${fields}</form>`,
+		`<form action="/search" target="_blank">${fields}</form>`,
+		`<form action="/search" rel="external">${fields}</form>`,
+		`<form action="https://example.com/search">${fields}</form>`,
 	])
-		expect(await submitRecords(page(form))).toEqual([]);
+		expect(await submitRecords(page(form)), form).toEqual([]);
 });
 
 test('a form with a submit handler, on it or around it, is that handler’s', async () => {
@@ -133,12 +154,52 @@ test('an authored aria-busy on a form sent in place is refused, as on a form who
 	]);
 });
 
-test('a page whose forms do not post compiles to the same output as before', async () => {
-	const without = page(`<form method="get" action="/search">${fields}</form>`);
-	const compiled = await compile(without);
+test('a GET form makes no @try catch handlers and loads no sender', async () => {
+	const compiled = await compile(page(`<form method="get" action="/search">${fields}</form>`));
 	const [boundary] = compiled.protocolView.asyncBoundaries;
 	expect(boundary).not.toHaveProperty('catchesHandlers');
-	expect(compiled.semanticGraph.events).toEqual([]);
+	expect(compiled.semanticGraph.events.map((event) => event.inPlaceSubmit)).toEqual(['navigate']);
+	for (const map of Object.values(compiled.runtimeDemandMaps))
+		for (const action of [...map.actions, ...(map.armActions ?? [])])
+			expect(action.runtimeModuleIds).not.toContain('web/form-send');
+});
+
+test('a form outside any @try, or a posting one there with a button that may submit it as a GET, is followed in place on a GET', async () => {
+	const outside = (form: string) => page('', (inside) => `<main>${form}${inside}</main>`);
+	expect(await submitRecords(outside(`<form action="/search">${fields}</form>`))).toEqual([navigates]);
+	expect(
+		await submitRecords(
+			outside(
+				`<form method="post" action="/api/todos"><input name="title" /><button formmethod="get" formaction="/search">Look</button></form>`,
+			),
+		),
+	).toEqual([navigates]);
+});
+
+test('a form sent in place that may also be submitted as a GET keeps its one record, which takes both', async () => {
+	const both = { when: { type: 'submits-in-place', methods: ['post', 'get'] }, actions: ['preventDefault'] };
+	for (const form of [
+		`<form method="post" action="/api/todos"><input name="title" /><button>Add</button><button formmethod="get" formaction="/search">Look</button></form>`,
+		`<form method={method} action="/api/todos">${fields}</form>`,
+	])
+		expect(
+			(await submitRecords(page(form))).map((record) => [record.inPlaceSubmit, record.syncPolicy]),
+			form,
+		).toEqual([['reset', both]]);
+});
+
+test('a GET form with a submit handler, on it or around it, is that handler’s', async () => {
+	const handled = 'onSubmit={(event) => { event.preventDefault(); draft = ""; }}';
+	expect(
+		(await submitRecords(page(`<form action="/search" ${handled}>${fields}</form>`))).map(
+			(record) => record.inPlaceSubmit,
+		),
+	).toEqual([undefined]);
+	expect(
+		(await submitRecords(page(`<div ${handled}><form action="/search">${fields}</form></div>`))).map(
+			(record) => record.inPlaceSubmit,
+		),
+	).toEqual([undefined]);
 });
 
 const rowsPage = (child: string, uses: string, exported = '') => `import { computed } from '@markless/core';

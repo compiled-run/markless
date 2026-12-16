@@ -817,7 +817,8 @@ test('buildSemanticGraph reports unextractable synchronous event policy', async 
 	});
 	const actionStart = unextractableSyncPolicySource.indexOf('event.preventDefault()');
 
-	expect(graph.events).toEqual([
+	// The form around the button gets its own GET submit record; this test is about the click.
+	expect(graph.events.filter((event) => event.eventName === 'click')).toEqual([
 		expect.objectContaining({
 			hasSyncPolicyCandidate: true,
 			syncPolicy: undefined,

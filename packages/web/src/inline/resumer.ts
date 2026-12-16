@@ -19,6 +19,7 @@ import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overla
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
 import type { EarlyEventRoot } from './early-events.ts';
 import { marklessServedCensus } from './served-census.ts';
+import { inPlaceNavigation, IN_PLACE_NAVIGATION } from './in-place-navigation.ts';
 import { inPlaceSubmission } from './sync-policy-core.ts';
 import type { HandlingRoot } from '../event-current-target.ts';
 import { expandRecordTemplates } from '../../../serializer/src/protocol-record-templates.ts';
@@ -348,6 +349,11 @@ export const IN_PLACE_CHECK = '__mInPlace';
 /** The in-place submit check, emitted once per page that has a form the runtime sends in place. */
 export function createInlineInPlaceCheckSource(): string {
 	return `;self.${IN_PLACE_CHECK}||=${inPlaceSubmission.toString()};`;
+}
+
+/** The GET submit check, emitted once per page that has a form whose GET submits the runtime follows as a link. */
+export function createInlineInPlaceNavigationSource(): string {
+	return `;self.${IN_PLACE_NAVIGATION}||=${inPlaceNavigation.toString()};`;
 }
 
 // Appended only to a page whose state declares an app-scoped shared() definition: the
@@ -1123,8 +1129,9 @@ function runInlineResumer(
 	const globalScope = globalThis as typeof globalThis & {
 		__marklessInlineSyncPolicy?: InlineSyncPolicyRuntime;
 		__mxLog?: Set<string>;
-		// IN_PLACE_CHECK: this serialized function cannot import the name.
+		// IN_PLACE_CHECK and IN_PLACE_NAVIGATION: this serialized function cannot import the names.
 		__mInPlace?: typeof inPlaceSubmission;
+		__mGo?: typeof inPlaceNavigation;
 	};
 	if (__MARKLESS_INLINE_GRAPH_SYNC_POLICY__ && __MARKLESS_INLINE_SHARED_GRAPH_POLICY__) {
 		const shared = (globalScope.__marklessInlineSyncPolicy ||= {});
@@ -1302,7 +1309,8 @@ function runInlineResumer(
 		runSyncPolicy = (code, event) => {
 			if (!/\d/.test(code)) {
 				if (code.includes('p')) event.preventDefault();
-				if (code == 'f') globalScope.__mInPlace?.(event as SubmitEvent, true);
+				if (code.includes('f')) globalScope.__mInPlace?.(event as SubmitEvent, true);
+				if (code.includes('g')) globalScope.__mGo?.(event as SubmitEvent, true);
 				if (code.includes('s')) event.stopPropagation();
 				return;
 			}
@@ -1373,11 +1381,11 @@ function runInlineResumer(
 					element.tagName === 'INPUT' ||
 					element.tagName === 'TEXTAREA' ||
 					element.tagName === 'SELECT';
-				// A form whose submit has a policy wakes on a pointer over its submit button or a focus inside it.
+				// A form whose submit has a policy wakes on a pointer over its submit button or a focus inside it, unless the boot alone owns that submit.
 				if (
 					__MARKLESS_INLINE_SYNC_POLICY__ &&
 					element.tagName == 'FORM' &&
-					entryOf(element, 'submit') &&
+					(entryOf(element, 'submit') || ['-'])[0] !== '-' &&
 					(!hover || (event.target as HTMLButtonElement).type == 'submit')
 				) {
 					primed = element;

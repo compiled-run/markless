@@ -557,8 +557,12 @@ across all three cases:
     an element in the form has a bound property (a field showing state),
     otherwise `reset`. The `@try` joins the boundaries whose `@catch` takes
     handler failures, so it carries `catchesHandlers` and its own gate. A
-    form with a method other than `post`, a spread, or no enclosing
-    `@try`/`@catch` gets no record, and the browser submits it. A submit
+    form whose `method` is an expression, or that holds an element with a
+    `formmethod` attribute, may also be submitted as a `GET`: its policy
+    lists `methods: ['post', 'get']` (code `fg`) and its `GET` is followed
+    as below. A form with a spread, or a posting one with no enclosing
+    `@try`/`@catch`, gets no record for its `POST`, and the browser submits
+    it. A submit
     handler in another component around the form is not seen; that form is
     both sent in place and handed to the handler.
   - Never worse than the browser's own submit: with JavaScript on, the
@@ -627,6 +631,31 @@ across all three cases:
     accepted.
   - Opt-out without a new word: `rel="external"` on the form, the same
     token that makes the router leave a link to the browser.
+  - GET form followed in place (2026-12-15, owner): any other `<form>`
+    with no `submit` handler on it or around it, no spread, no `target`,
+    no `rel="external"` and no action on another site, whose `method` is
+    missing, any written value but `post` or `dialog`, or an expression,
+    or that holds an element with a `formmethod` attribute, gets a
+    `submit` record with no symbols, `inPlaceSubmit: 'navigate'` and the
+    policy `{ when: { type: 'submits-in-place', methods: ['get'] },
+    actions: ['preventDefault'] }` (code `g`). It needs no `@try`, makes
+    no boundary catch handlers, and loads no sender. The submit-time check
+    (`inPlaceNavigation`, `packages/web/src/inline/in-place-navigation.ts`)
+    waits for every listener as the POST check does; when the submit is
+    then a same-origin `GET` in this tab (`formmethod`, `formtarget` and
+    `formaction` first, a `<base target>` counted), it keeps the submit
+    from the browser and clicks a link to the action with the form's
+    fields as the query, leaving out each field whose value (a file's
+    name) is empty and writing line breaks as CRLF. The router takes that
+    click as any link: one pushed history entry, the page rendered for the
+    new address, Back and Forward rendering the address they return to,
+    so the fields show what the address says rather than what the browser
+    restored. Without the router the browser loads that address. Its
+    `POST` submits stay the browser's. The check ships as its own inline
+    script only on a page whose records hold a form with `get` among its
+    methods; a page with only `POST` forms carries the POST check alone.
+    Without JavaScript the browser's own `GET` submit runs, empty fields
+    included.
   - Not covered: a prerendered client-rendered page's boot applies no
     sync policies, so its forms keep the browser's submit; a form inside a
     shadow root is not dispatched; a form whose `@try` is in another

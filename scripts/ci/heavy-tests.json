@@ -159,6 +159,7 @@
 		"packages/router/test/vite/fragment-navigation.test.ts",
 		"packages/router/test/vite/fragment-redirect.test.ts",
 		"packages/router/test/vite/fragment-scripts.test.ts",
+		"packages/router/test/vite/get-form-in-place.test.ts",
 		"packages/router/test/vite/hash-route-settle.test.ts",
 		"packages/router/test/vite/idle-wake-refresh.test.ts",
 		"packages/router/test/vite/if-arm-guard.test.ts",
