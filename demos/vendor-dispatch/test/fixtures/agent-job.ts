@@ -1,11 +1,25 @@
-import type { TestClock } from '../../server/clock.ts';
+import { agentFollowUp } from '../../lib/agent-runs.ts';
+import type { AgentDeps } from '../../server/agent/converse.ts';
+import { type Script, standInModel } from '../../server/agent/stand-in.ts';
+import { dispatchTools } from '../../server/agent/tools/index.ts';
+import type { Clock, TestClock } from '../../server/clock.ts';
 import { createJob, moveJob } from '../../server/jobs.ts';
+import { listTasks } from '../../server/queue.ts';
 import { addQuote } from '../../server/quotes.ts';
 import { createSite } from '../../server/sites.ts';
 import { createVendor } from '../../server/vendors.ts';
 
 const licensedUntil = new Date('2099-01-01T00:00:00Z');
 const near = { lat: 52.49, lng: -1.9, serviceRadiusKm: 20, active: true };
+
+export function standIn(clock: Clock, script?: Script): AgentDeps {
+	return { model: standInModel(script), clock, tools: dispatchTools };
+}
+
+export async function pendingFollowUps() {
+	const pending = await listTasks('pending');
+	return pending.filter((task) => task.type === agentFollowUp);
+}
 
 export async function quotingJob(clock: TestClock) {
 	const site = await createSite({ name: 'Depot', lat: 52.48, lng: -1.9 });

@@ -89,7 +89,11 @@ async function repeatsLatestDecision(
 	return latest?.same ?? false;
 }
 
-async function proposeQuote(transaction: TransactionSql, jobId: number, quoteId: number) {
+export async function proposeQuote(
+	transaction: TransactionSql,
+	jobId: number,
+	quoteId: number,
+): Promise<void> {
 	await transaction`
 		update jobs
 		set proposed_quote_id = ${quoteId}
