@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "vp pack && pnpm --filter @markless/router run build:cjs",
+		"build": "vp pack",
 		"check": "vp check",
 		"ci:local": "node scripts/ci/local.mjs",
 		"docs:dev": "pnpm --filter website dev",

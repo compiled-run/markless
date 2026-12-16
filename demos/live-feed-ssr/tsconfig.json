@@ -4,9 +4,6 @@
 		"useDefineForClassFields": true,
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
-		"plugins": [
-			{ "name": "@markless/router/typescript-plugin" }
-		],
 		"strict": true,
 		"jsx": "preserve",
 		"allowImportingTsExtensions": true,

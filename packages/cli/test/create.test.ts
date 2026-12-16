@@ -399,7 +399,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	const tsconfig = JSON.parse(await readFile(join(appRoot, 'tsconfig.json'), 'utf-8')) as {
 		contentMappers?: Array<{ package: string; extensions: string[] }>;
 		tsrx?: { compiler?: string };
-		compilerOptions: { jsx?: string; plugins: Array<{ name: string }> };
+		compilerOptions: { jsx?: string; plugins?: Array<{ name: string }> };
 	};
 	const vscodeSettings = JSON.parse(
 		await readFile(join(appRoot, '.vscode/settings.json'), 'utf-8'),
@@ -482,9 +482,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	// Importing a component with its .tsrx extension resolves to a TSX service script;
 	// without a jsx setting TypeScript reports TS6142 on that import.
 	expect(tsconfig.compilerOptions.jsx).toBe('preserve');
-	expect(tsconfig.compilerOptions.plugins.map((plugin) => plugin.name)).toEqual([
-		'@markless/router/typescript-plugin',
-	]);
+	expect(tsconfig.compilerOptions.plugins).toBeUndefined();
 });
 
 // `npm pack` in a child process took 2 to 7 s at load average 90 to 110 on 18 cores, about 0.6 s of it CPU.
