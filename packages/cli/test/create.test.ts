@@ -426,7 +426,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		dev: 'vp dev',
 		preview: 'vp preview',
 		test: 'vp test',
-		typecheck: 'node scripts/write-route-types.mjs && tsc --runExternalCode',
+		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
 	});
 	expect(packageJson.dependencies).toMatchObject({
 		'@markless/router': expect.any(String),
@@ -462,7 +462,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, '.copilot'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.cursor'))).resolves.toBe(false);
 	expect(packageJson.scripts).not.toHaveProperty('doctor');
-	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual(['write-route-types.mjs']);
+	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual(['route-types.mjs']);
 	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'public'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);

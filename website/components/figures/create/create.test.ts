@@ -246,13 +246,13 @@ describe('the create figure plays the real CLI', () => {
 			'<nav aria-label="Docs">',
 		);
 		expect(template('formats/node/package.json')).toContain(
-			'"typecheck": "node scripts/write-route-types.mjs && tsc --runExternalCode"',
+			'"typecheck": "node scripts/route-types.mjs && tsc --runExternalCode"',
 		);
 		expect(template('common/README.md')).toContain('{{run}} typecheck');
 		expect(template('common/vite.config.ts')).toContain('plugins: [markless(), router()]');
 		expect(template('common/tsconfig.json')).toContain('@tsrx/content-mapper');
 		expect(template('common/gitignore')).toContain('node_modules/');
-		expect(template('common/scripts/write-route-types.mjs')).toContain('writeRouteTypes');
+		expect(template('common/scripts/route-types.mjs')).toContain('writeRouteTypes');
 		expect(template('common/.vscode/extensions.json')).toContain(
 			'TSRX.tsrx-vscode-plugin',
 		);
@@ -611,11 +611,8 @@ describe('the create figure plays the real CLI', () => {
 						.filter((p) => p !== '')
 						.every((p) => COMMON_FILES.includes(p)),
 				).toBe(true);
-				expect(
-					slots
-						.slice(0, PER)
-						.every((p) => p.length <= 'scripts/markless-doctor.mjs'.length),
-				).toBe(true);
+				// 27 characters is the widest name a left-column slot was drawn for.
+				expect(slots.slice(0, PER).every((p) => p.length <= 27)).toBe(true);
 				const order = dropOrder(slots).filter((_, i) => slots[i] !== '');
 				expect([...order].sort((a, b) => a - b)).toEqual(order.map((_, i) => i));
 			}

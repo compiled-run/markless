@@ -9,7 +9,7 @@
 		"check": "vp check && vp run typecheck",
 		"fmt": "vp fmt",
 		"test": "vp test",
-		"typecheck": "node scripts/write-route-types.mjs && tsc --runExternalCode"
+		"typecheck": "node scripts/route-types.mjs && tsc --runExternalCode"
 	},
 	"dependencies": {
 		"@markless/core": "{{marklessVersion}}",

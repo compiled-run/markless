@@ -97,7 +97,7 @@ export const COMMON_FILES = [
 	'.zed/settings.json',
 	'README.md',
 	'public/.gitkeep',
-	'scripts/write-route-types.mjs',
+	'scripts/route-types.mjs',
 	'tsconfig.json',
 	'vite.config.ts',
 ];
@@ -205,7 +205,7 @@ export const NOTES: Record<string, string> = {
 	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
 	'README.md': 'The commands to start, test, type-check and build the app.',
 	'.gitignore': 'Tells git which files not to save, like node_modules and build output.',
-	'scripts/write-route-types.mjs':
+	'scripts/route-types.mjs':
 		'Writes the types of your routes before the type-check, so links are checked.',
 	'public/.gitkeep': 'Files you put in public/, like images, are served as they are.',
 	'.vscode/extensions.json': 'Suggests the extensions VS Code needs to read .tsrx files.',
