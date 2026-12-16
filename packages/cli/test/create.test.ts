@@ -500,6 +500,8 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	]);
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
 	expect(viteConfig).not.toContain('lint');
+	// `test` passes on a new app before it has a test file.
+	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });
 
 // `npm pack` in a child process took 2 to 7 s at load average 90 to 110 on 18 cores, about 0.6 s of it CPU.

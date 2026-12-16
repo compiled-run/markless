@@ -4,6 +4,9 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	plugins: [markless(), router()],
+	test: {
+		passWithNoTests: true,
+	},
 	fmt: {
 		useTabs: true,
 		tabWidth: 4,
