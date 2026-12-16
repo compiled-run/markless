@@ -176,7 +176,8 @@ export function slowReview(ms: number) {
 Keep in mind:
 
 - Data that is ready within a few milliseconds goes out with the rest, and `@pending` is never sent.
-- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first, unless the page sets its status from that value: then the page waits for it ([a page can answer with a status](/router/pages#when-the-lookup-is-async)).
+- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first, with two exceptions: a `@try` with only `@catch`, and a page that sets its status from that value ([a page can answer with a status](/router/pages#when-the-lookup-is-async)). In both, the page waits for the value, so the content shows even without JavaScript.
+- Without JavaScript, `@pending` stays on screen when the data comes after the rest of the page, because putting that content in place needs JavaScript.
 - On the server, a `fetch` to your own API route goes out without the visitor's cookies, so a route that checks who is asking refuses it. Call the server code directly, as `loadReviews` does.
 
 <Collapsible
