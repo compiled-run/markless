@@ -1,11 +1,16 @@
 import type { ISql, TransactionSql } from 'postgres';
 import { stateInWords } from '../lib/job-states.ts';
 import type { Job, JobFilters, JobList, JobState, JobSummary, NewJob } from '../lib/jobs.ts';
+import type { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, NotFoundError, violates } from './errors.ts';
 import { appendEvent, type Evidence } from './events.ts';
+import insertJob from './jobs/create-job.sql';
+import selectJob from './jobs/get-job.sql';
 import { pageOf } from './paging.ts';
+
+type JobRow = (typeof selectJob)['~reylo']['element'];
 
 export type Mover = 'person' | 'agent' | 'approval' | 'rejection' | 'vendor';
 
@@ -33,24 +38,16 @@ export async function createJob(
 	clock: Clock,
 	database: ISql = sql,
 ): Promise<Job<'new'>> {
-	const now = clock.now();
-	const description = job.description ?? null;
-	const priority = job.priority ?? null;
 	try {
-		const [created] = await database<Job<'new'>[]>`
-			insert into jobs (site_id, trade, title, description, priority, created_at, updated_at)
-			values (
-				${job.siteId},
-				${job.trade},
-				${job.title},
-				${description},
-				${priority},
-				${now},
-				${now}
-			)
-			returning *
-		`;
-		return created;
+		const created = await insertJob.run(database, {
+			siteId: job.siteId,
+			trade: job.trade,
+			title: job.title,
+			description: job.description,
+			priority: job.priority,
+			now: clock.now().toISOString(),
+		});
+		return jobFromRow(created) as Job<'new'>;
 	} catch (error) {
 		if (violates(error, 'jobs_site_id_fkey')) throw new NotFoundError(`No site ${job.siteId}`);
 		throw error;
@@ -74,13 +71,24 @@ export async function listJobs(filters: JobFilters): Promise<JobList> {
 }
 
 export async function getJob(id: number, database: ISql = sql): Promise<Job> {
-	const [job] = await database<Job[]>`
-		select *
-		from jobs
-		where id = ${id}
-	`;
+	const job = await selectJob.run(database, { id });
 	if (!job) throw new NotFoundError(`No job ${id}`);
-	return job;
+	return jobFromRow(job);
+}
+
+export function jobFromRow(row: JobRow): Job {
+	return {
+		id: Number(row.id),
+		siteId: Number(row.site_id),
+		trade: row.trade as Trade,
+		title: row.title,
+		description: row.description,
+		priority: row.priority,
+		state: row.state,
+		proposedQuoteId: row.proposed_quote_id === null ? null : Number(row.proposed_quote_id),
+		createdAt: new Date(row.created_at),
+		updatedAt: new Date(row.updated_at),
+	};
 }
 
 export async function lockJob(transaction: TransactionSql, id: number): Promise<Job> {
