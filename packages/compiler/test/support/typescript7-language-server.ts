@@ -218,6 +218,67 @@ export class TypeScript7LanguageServer {
 		return String(resolved?.detail ?? item.detail ?? '');
 	}
 
+	/** Where go to definition lands from `position`, as file path and LSP range start. */
+	async definition(
+		file: string,
+		position: LspPosition,
+	): Promise<Array<{ file: string } & LspPosition>> {
+		const result = await this.#request('textDocument/definition', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+		});
+		const locations: any[] = Array.isArray(result) ? result : result ? [result] : [];
+		return locations.map((location) => ({
+			file: fileURLToPath(location.targetUri ?? location.uri),
+			...(location.targetSelectionRange ?? location.range).start,
+		}));
+	}
+
+	/** Every reference to the symbol at `position`, declaration included. */
+	async references(
+		file: string,
+		position: LspPosition,
+	): Promise<Array<{ file: string } & LspPosition>> {
+		const result = await this.#request('textDocument/references', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: { includeDeclaration: true },
+		});
+		return (result ?? []).map((location: any) => ({
+			file: fileURLToPath(location.uri),
+			...location.range.start,
+		}));
+	}
+
+	/** The edits renaming the symbol at `position` to `newName` makes, per file. */
+	async rename(
+		file: string,
+		position: LspPosition,
+		newName: string,
+	): Promise<Array<{ file: string; newText: string } & LspPosition>> {
+		const result = await this.#request('textDocument/rename', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			newName,
+		});
+		const edits: Array<{ file: string; newText: string } & LspPosition> = [];
+		for (const [uri, changes] of Object.entries<any[]>(result?.changes ?? {}))
+			for (const change of changes)
+				edits.push({
+					file: fileURLToPath(uri),
+					newText: change.newText,
+					...change.range.start,
+				});
+		for (const documentChange of result?.documentChanges ?? [])
+			for (const change of documentChange.edits ?? [])
+				edits.push({
+					file: fileURLToPath(documentChange.textDocument.uri),
+					newText: change.newText,
+					...change.range.start,
+				});
+		return edits;
+	}
+
 	/** The closing tag TypeScript 7.1 inserts after a `>` typed just before `position`, if any. */
 	async closingTagAfter(file: string, position: LspPosition): Promise<string | undefined> {
 		const result = await this.#request('textDocument/_vs_onAutoInsert', {
