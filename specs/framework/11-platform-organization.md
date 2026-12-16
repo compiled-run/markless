@@ -143,6 +143,12 @@ the dependencies it pre-bundles. The Vite adapter fails with
   that bundles it. A `require("x")` with a literal name is judged by the
   module it reaches.
 
+A production build or worker bundle judges what its output keeps after
+tree-shaking: an import of a built-in that nothing the page keeps uses, or a
+global used only inside an export the page drops, does not fail. The dev
+server and its pre-bundling do not tree-shake, so they fail on any such
+import or use in a module the browser loads.
+
 The error lists every module from the page entry to the Node import and tells
 the author to move what the browser needs (often one constant or type) into a
 module that imports nothing from Node. There is no allow list and no warning
@@ -154,8 +160,8 @@ browser files a second time, independently (`scripts/ci/browser-output-scan.mjs`
 A production browser build also fails, with `MARKLESS_SERVER_IN_BROWSER` and
 the import chain, when:
 
-- an env file Vite loads (`.env` or `.env.<anything>` in `envDir`) is in the
-  browser's module graph, for example through `?raw` or `?url`;
+- the browser output keeps an env file Vite loads (`.env` or
+  `.env.<anything>` in `envDir`), for example through `?raw` or `?url`;
 - the app's own code keeps a `process.env.NAME` read (any name but
   `NODE_ENV`, not under a `typeof process` guard) after tree-shaking. The
   browser would read `undefined`. Reads in packages are left alone.
@@ -165,6 +171,10 @@ module does: needing Node is `MARKLESS_NODE_IN_BROWSER` above; reading a server
 env value or importing an env file is this error. A module that does neither
 builds into the browser wherever it sits. Web worker bundles get the same
 checks.
+
+In the browser build, an env file is loaded as a stand-in value that no
+constant folding inlines, so whether the output renders it tells whether the
+page keeps the file's text; the text is never bundled.
 
 These checks run on the module graph after Rolldown has dropped the
 `import.meta.env.SSR` half of a loader, so the documented split
