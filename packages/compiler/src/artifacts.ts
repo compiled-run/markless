@@ -2274,6 +2274,10 @@ export type SemanticGraphArtifact = {
 	readonly serverOnlyProps?: ReadonlyArray<{
 		readonly componentName: string;
 		readonly propName: string;
+		/** The prop's members the component's code reads, sorted. */
+		readonly reads: ReadonlyArray<string>;
+		/** The code hands the prop on or reads it where no member can be named, so it may read any member. */
+		readonly wholeRead?: true;
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;

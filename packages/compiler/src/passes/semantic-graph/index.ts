@@ -126,6 +126,7 @@ import {
 import { collectSubmitHoldFacts } from './submit-hold-marks.ts';
 import { collectInPlaceForms } from './in-place-forms.ts';
 import { buildResultImports, collectBuildResultCalls } from './build-results.ts';
+import { serverOnlyPropReads } from './server-only-prop-reads.ts';
 import { chunkRootIsOneElement } from '../row-range.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
@@ -496,7 +497,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		const component = graph.components.find(
 			(entry) => entry.exportName === declared.exportName,
 		);
-		return component ? [{ componentName: component.name, propName: declared.propName }] : [];
+		if (!component) return [];
+		const declarations = graph.componentPropBindings.filter(
+			(declaration) => declaration.componentName === component.name,
+		);
+		return [
+			{
+				componentName: component.name,
+				propName: declared.propName,
+				...serverOnlyPropReads(state.semantic(), declarations, declared.propName),
+			},
+		];
 	});
 
 	const misplacedAttributes = elementOnlyAttributeDiagnostics({

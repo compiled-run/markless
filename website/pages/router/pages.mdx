@@ -100,4 +100,6 @@ export default function Job({ params, http }: PageProps<{ id: string }>) @{
 
 `http` exists only on the server, so read it in the page body, never in a handler ([why the build stops](/errors/MARKLESS_SERVER_ONLY_PROP_BROWSER_READ)).
 
+A page that reads `http.request` (cookies, headers) or `http.locals` is that visitor's own, so it answers `Cache-Control: private`. A shared cache, such as a CDN, then never hands it to someone else. Set your own `Cache-Control` with `http.response.headers.set` to choose differently.
+
 Next, [link between your pages](/router/links) so the build checks every link.

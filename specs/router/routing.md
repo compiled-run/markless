@@ -193,6 +193,17 @@ Rules:
   matched page, a page that set an error status, and the `404`/`500` status
   pages. A page header replaces a middleware header of the same name;
   `set-cookie` values are kept from both.
+- A page response whose render reads `http.request` (its cookies and headers)
+  or `http.locals` belongs to that visitor: the router answers it, and its
+  fragment and prefetch responses, with `Cache-Control: private` and adds
+  `cookie` to `Vary`, as it does for a page that renders `storage()`. The
+  compiler records which members of `http` a page's code reads, so a read in an
+  `@try` arm that settles after the headers went out still counts, and so does
+  a page that hands `http` to other code. A read the document makes before the
+  headers go out counts too. A `Cache-Control` or `Vary` the page or middleware
+  sets replaces the router's. A page that reads only `http.url` or writes
+  `http.response` keeps the headers it had. Request data read another way, such
+  as Nitro's `useRequest()`, is not seen.
 - Page props are serialized into the resumable payload; the router leaves
   `http` out of that payload.
 - The compiler refuses browser code that reads `http`: event handlers,
