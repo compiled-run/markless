@@ -149,6 +149,8 @@ export async function renderToStream(
 		output = await renderSsrOutput(component, options.props, renderContext);
 	}
 	const shell = await assembleSsrContainer(component, output, options);
+	if (options.onAnswers)
+		(await import('./render-loaded-answers.ts')).reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
 	const pendingArms = pendingStreamArms(output, renderContext);
 	const resumeModuleUrl = options.resumeModuleUrl ?? artifactResumeModuleUrl(component);
 	return {

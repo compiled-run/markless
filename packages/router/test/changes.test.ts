@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { changesAt, heard, openChanges, reportChange, type CheckedAnswer } from '../src/changes.ts';
+import { changesAt, heard, openChanges, recordServed, reportChange, type CheckedAnswer } from '../src/changes.ts';
 
 const opened: AbortController[] = [];
 afterEach(() => {
@@ -20,8 +20,15 @@ function answers(values: Record<string, unknown>, failed: string[] = []): Checke
 	];
 }
 
-/** A page's connection whose check answers whatever `data` holds when it runs. */
-function connect(load: string, viewer: string, data: { current: CheckedAnswer[] | Error }, at = changesAt()) {
+/** A page's connection whose check answers whatever `data` holds when it runs; its render first records what it served. */
+function connect(
+	load: string,
+	viewer: string,
+	data: { current: CheckedAnswer[] | Error },
+	at = changesAt(),
+	served = true,
+) {
+	if (served && !(data.current instanceof Error)) recordServed(load, at, data.current);
 	const controller = new AbortController();
 	opened.push(controller);
 	let checks = 0;
@@ -60,13 +67,38 @@ function connect(load: string, viewer: string, data: { current: CheckedAnswer[] 
 let loads = 0;
 const distinctLoad = () => `load-${loads++}`;
 
-test('a page current at connect hears only that it is caught up, and its first check is its baseline', async () => {
+test('a page current at connect hears only that it is caught up, and costs no check', async () => {
 	const data = { current: answers({ job: 'open', ledger: [1] }) };
 	const page = connect(distinctLoad(), 'a', data);
 	await tick(300);
 	expect(page.response.headers.get('content-type')).toBe('text/event-stream');
 	expect(page.messages).toEqual([{ at: changesAt() }]);
-	expect(page.checks()).toBe(1);
+	expect(page.checks()).toBe(0);
+});
+
+test('a current page whose render recorded nothing is sent every answer at the first change', async () => {
+	const data = { current: answers({ job: 'open', ledger: [1] }) };
+	const page = connect(distinctLoad(), 'a', data, changesAt(), false);
+	await tick(300);
+	expect(page.checks()).toBe(0);
+
+	reportChange();
+	await tick(300);
+	expect(page.messages.at(-1)?.values?.map((value) => value.graphNodeId)).toEqual(['computed:job', 'computed:ledger']);
+});
+
+test('a page that connects before its render recorded what it served takes the record when it arrives', async () => {
+	const load = distinctLoad();
+	const data = { current: answers({ job: 'open' }) };
+	const at = changesAt();
+	const page = connect(load, 'a', data, at, false);
+	await tick(300);
+	recordServed(load, at, data.current);
+	const before = page.messages.length;
+
+	reportChange();
+	await tick(300);
+	expect(page.messages).toHaveLength(before);
 });
 
 test('after a change, a viewer is sent only the values whose answer differs', async () => {
@@ -88,7 +120,7 @@ test('a change that leaves every answer as it was sends the viewer nothing', asy
 
 	reportChange('jobs');
 	await tick(300);
-	expect(page.checks()).toBe(2);
+	expect(page.checks()).toBe(1);
 	expect(page.messages).toHaveLength(before);
 });
 

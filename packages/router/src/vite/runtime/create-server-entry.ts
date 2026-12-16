@@ -58,7 +58,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderLoadedAnswers } from '../../../../web/src/render-loaded-answers.ts';
-import { CHANGES_META_NAME, CHANGES_PATH, changesAt, openChanges } from '../../changes.ts';
+import { CHANGES_META_NAME, CHANGES_PATH, changesAt, openChanges, recordServed } from '../../changes.ts';
 import { rememberRequestLocals, requestLocals } from '../../request-locals.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -573,6 +573,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 		const renderOptions = {
 			cookie,
+			// What this render served is what a page connecting at its count holds, so it is compared with that, not checked first.
+			onAnswers: (answers: Parameters<typeof recordServed>[2]) => {
+				if (showsLoaded && allFulfilled)
+					recordServed(
+						loadKey(url, pageRequestHeaders(request.headers), requestLocals(request), readsVisitor),
+						producedAt,
+						answers,
+					);
+			},
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,

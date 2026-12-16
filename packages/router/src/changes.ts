@@ -52,6 +52,8 @@ type Hub = {
 	readonly process: string;
 	count: number;
 	readonly loads: Map<string, Load>;
+	/** What page renders served, by distinct load and the count they were produced at. */
+	readonly served: Map<string, Held>;
 	readonly parked: Map<string, { readonly load: string; readonly held: Held | undefined; readonly at: number; readonly until: number }>;
 	readonly hear: Set<(change: ChangeReport) => void>;
 };
@@ -62,6 +64,7 @@ function hub(): Hub {
 		process: Math.random().toString(36).slice(2, 8),
 		count: 0,
 		loads: new Map(),
+		served: new Map(),
 		parked: new Map(),
 		hear: new Set(),
 	});
@@ -71,6 +74,19 @@ function hub(): Hub {
 export function changesAt(): string {
 	const { process, count } = hub();
 	return `${process}.${count}`;
+}
+
+const SERVED_MAX = 10_000;
+
+/** Records what a page render served, so a page connecting at that count is compared with it and needs no check first. */
+export function recordServed(load: string, at: string, answers: ReadonlyArray<CheckedAnswer>): void {
+	const { served } = hub();
+	if (served.size >= SERVED_MAX) served.delete(served.keys().next().value!);
+	const held: Held = new Map(answers.map((answer) => [answer.graphNodeId, JSON.stringify(answer.snapshot)]));
+	served.set(`${at} ${load}`, held);
+	// A page that connected before its own render's answers had all settled takes them now.
+	const count = countFrom(at);
+	for (const viewer of hub().loads.get(load)?.viewers ?? []) if (!viewer.held && viewer.at === count) viewer.held = held;
 }
 
 function countFrom(at: string | null | undefined): number | undefined {
@@ -260,13 +276,19 @@ export function openChanges(connection: ChangesConnection): Response {
 			const pageAt = countFrom(connection.at);
 			const parked = takeParked(connection.viewer, connection.load);
 			const known = parked ?? (pageAt === undefined ? undefined : { held: undefined, at: pageAt });
-			viewer = { id: connection.viewer, send, held: known?.held, at: known?.at ?? -1 };
+			viewer = {
+				id: connection.viewer,
+				send,
+				held: known?.held ?? (pageAt === undefined ? undefined : state.served.get(`${connection.at} ${connection.load}`)),
+				at: known?.at ?? -1,
+			};
 			// The page's answers are current: the last check made at this count is what it holds.
 			if (!viewer.held && viewer.at === state.count && load.answers?.at === state.count) viewer.held = load.answers.held;
 			load.viewers.add(viewer);
 			send(`retry: 1000\n${message(changesAt(), {}).replace(/^id: [^\n]*\n/, '')}`);
-			// A page from before a change, from another process, or whose answers this process never saw, is checked now.
-			if (!viewer.held || viewer.at < state.count) {
+			// A page from before a change, or from another process or render, is checked now; a current page waits for
+			// what its render served, or for the next change.
+			if (viewer.at < state.count) {
 				load.others = true;
 				load.dirty = true;
 				schedule(load);
