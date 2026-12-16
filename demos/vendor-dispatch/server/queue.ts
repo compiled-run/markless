@@ -5,7 +5,7 @@ import { sql } from './db.ts';
 import claimNextTask from './queue/claim-next-task.sql';
 import markTaskDone from './queue/mark-task-done.sql';
 
-type TaskRow = (typeof claimNextTask)['~reylo']['element'];
+type TaskRow = (typeof markTaskDone)['~reylo']['element'];
 
 export type TaskHandler = (transaction: TransactionSql, task: Task, clock: Clock) => Promise<void>;
 
@@ -52,7 +52,14 @@ export async function claimNext(
 	clock: Clock,
 ): Promise<Task | undefined> {
 	const due = await claimNextTask.run(transaction, { now: clock.now().toISOString() });
-	return due ? taskFromRow(due) : undefined;
+	if (!due) return undefined;
+	const { payload, runAt, createdAt } = due;
+	return {
+		...due,
+		payload: payload as Task['payload'],
+		runAt: new Date(runAt),
+		createdAt: new Date(createdAt),
+	};
 }
 
 function taskFromRow(row: TaskRow): Task {

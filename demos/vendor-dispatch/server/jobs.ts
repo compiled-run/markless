@@ -12,7 +12,7 @@ import selectJobs from './jobs/list-jobs.sql';
 import updateJobState from './jobs/move-job.sql';
 import { pageOf } from './paging.ts';
 
-type JobRow = (typeof selectJob)['~reylo']['element'];
+type JobRow = (typeof insertJob)['~reylo']['element'];
 type JobSummaryRow = (typeof selectJobs)['~reylo']['element'];
 
 export type Mover = 'person' | 'agent' | 'approval' | 'rejection' | 'vendor';
@@ -73,7 +73,13 @@ export async function listJobs(filters: JobFilters): Promise<JobList> {
 export async function getJob(id: number, database: ISql = sql): Promise<Job> {
 	const job = await selectJob.run(database, { id });
 	if (!job) throw new NotFoundError(`No job ${id}`);
-	return jobFromRow(job);
+	const { trade, createdAt, updatedAt } = job;
+	return {
+		...job,
+		trade: trade as Trade,
+		createdAt: new Date(createdAt),
+		updatedAt: new Date(updatedAt),
+	};
 }
 
 export function jobFromRow(row: JobRow): Job {
