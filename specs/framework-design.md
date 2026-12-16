@@ -94,3 +94,7 @@ or reconciling a VDOM.
   sounds and data files as build facts, with hashed names, immutable caching
   and fetching ahead of need on web, one shared fact for iOS and Android, and
   the encoder hook. Draft for owner review.
+- [17-values-stay-current.md](./framework/17-values-stay-current.md): a page's
+  loaded values receive new answers after anyone's write, with no page code;
+  the change counter, who is asking, and the server check. Draft for owner
+  review.

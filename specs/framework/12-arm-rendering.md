@@ -403,6 +403,10 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
+- Changes someone else made (draft, 2026-12-16, awaiting owner): a page
+  showing loaded values receives their new answers after any successful
+  write to the app, not only its own save, quietly and with no author code.
+  See [17-values-stay-current.md](./17-values-stay-current.md).
 - Matched values during a re-settle (2026-11-04, async-error-states): the
   held content keeps showing pairs that belong together. A binding in the
   arm that reads the refreshing value beside an input of its key shows that

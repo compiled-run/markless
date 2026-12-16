@@ -337,7 +337,10 @@ extension: application reads of the cache, optimistic or offline writes,
 write logs and conflict resolution, cross-tab propagation, record-level
 identity or normalization, suppressing revalidation, TTL policy. A future
 record-id cache is a separate package that plugs into the same
-snapshot-source seam as a smarter source.
+snapshot-source seam as a smarter source. Pages receiving new answers after
+someone else's write ([17-values-stay-current.md](./17-values-stay-current.md),
+draft) is not cross-tab propagation in this sense: the answers come from the
+server, with no client cache, write log or conflict resolution.
 
 Deferred within this feature (see 08-deferred-decisions.md): a
 `revalidate(computed)` core API for manual refresh (returns void — no status
