@@ -249,7 +249,7 @@ const expected: Record<string, string> = {
 	computedAsync: 'const jobs: Job[]',
 	tryValue: 'const jobs: Job[]',
 	forRow: 'const job: Job',
-	forIndex: 'let i: number',
+	forIndex: '(parameter) i: number',
 	rowMember: '(property) title: string',
 	ifNarrowed: '(parameter) value: string',
 	storage: 'let theme: string',

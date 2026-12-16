@@ -180,10 +180,10 @@ test('compileTsrxForTypeService emits the ruled TSX envelopes for child construc
 		"{(() => { switch (value.kind) { case 'a': return <><span>{value.label}</span></>; default: return <><span>{value.count}</span></>; } return null; })()}",
 	);
 	expect(compact).toContain(
-		'{((__pending: boolean) => { if (__pending) return <><span>pending</span></>; try { return <><span>{load()}</span></>; } catch (__caught) { const error: any = __caught; return <><span>{error.message}</span></>; } })(false as boolean)}',
+		'{((__pending: boolean) => { if (__pending) return <><span>pending</span></>; try { return <><span>{load()}</span></>; } catch (__caught) { return ((error: any) => { return <><span>{error.message}</span></>; })(__caught); } })(false as boolean)}',
 	);
 	expect(compact).toContain(
-		'{(() => { const __rows: Array<Markless.Element> = []; let i = 0; for (const item of items) { void (item.id); __rows.push(<><span>{i.toFixed()} {item.id}</span></>); i += 1; } if (__rows.length === 0) __rows.push(<><span>empty</span></>); return __rows; })()}',
+		'{(() => { const __rows: Array<Markless.Element> = []; let __index = 0; for (const item of items) { __rows.push(((i: number) => { void (item.id); return <><span>{i.toFixed()} {item.id}</span></>; })(__index)); __index += 1; } if (__rows.length === 0) __rows.push(<><span>empty</span></>); return __rows; })()}',
 	);
 	expect(result.code).not.toContain('@ts-expect-error');
 	expect(result.code).not.toContain('@ts-ignore');
@@ -455,7 +455,7 @@ function formatParseDiagnostics(source: string): string[] {
 		);
 }
 
-test('compileTsrxForTypeService declares the @catch reset binding as a function', () => {
+test('compileTsrxForTypeService declares the @catch bindings as function parameters', () => {
 	const source = `export function Retry(props: { load: () => Promise<string> }) @{
 	<section>
 		@try { <span>{props.load()}</span> } @catch (failure, again) { <button onClick={again}>{String(failure)}</button> }
@@ -466,6 +466,7 @@ test('compileTsrxForTypeService declares the @catch reset binding as a function'
 
 	expect(result.errors).toEqual([]);
 	expect(formatParseDiagnostics(result.code)).toEqual([]);
-	expect(result.code.replace(/\s+/g, ' ')).toContain('const again = (): void => {};');
+	expect(result.code.replace(/\s+/g, ' ')).toContain('return ((failure: any, again: () => void) => {');
+	expect(result.code.replace(/\s+/g, ' ')).toContain('})(__caught, () => {});');
 	expectExactMapping(result, source, 'again');
 });

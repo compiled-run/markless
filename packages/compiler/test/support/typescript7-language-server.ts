@@ -20,7 +20,10 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
  * A throwaway project whose tsconfig hands `.tsrx` to `@tsrx/content-mapper`, which compiles it
  * through `@markless/compiler/editor`: the TypeScript 7.1 editor path a Markless app runs on.
  */
-export function createEditorProject(packages: Readonly<Record<string, string>> = {}): string {
+export function createEditorProject(
+	packages: Readonly<Record<string, string>> = {},
+	compilerOptions: Readonly<Record<string, unknown>> = {},
+): string {
 	const project = mkdtempSync(join(tmpdir(), 'markless-ts7-editor-'));
 	const links: Record<string, string> = {
 		'@tsrx/content-mapper': join(repoRoot, 'node_modules/@tsrx/content-mapper'),
@@ -48,6 +51,7 @@ export function createEditorProject(packages: Readonly<Record<string, string>> =
 				strict: true,
 				target: 'ES2023',
 				types: [],
+				...compilerOptions,
 			},
 		}),
 	);
@@ -151,6 +155,22 @@ export class TypeScript7LanguageServer {
 		});
 		const value: string = result?.contents?.value ?? '';
 		return /```\w*\n([\s\S]*?)\n```/.exec(value)?.[1] ?? '';
+	}
+
+	/** The file's diagnostics as the server reports them: code, message, severity and tags. */
+	async diagnostics(
+		file: string,
+	): Promise<Array<{ code: unknown; message: string; severity?: number; tags?: number[]; line: number }>> {
+		const result = await this.#request('textDocument/diagnostic', {
+			textDocument: { uri: pathToFileURL(file).href },
+		});
+		return (result?.items ?? []).map((item: any) => ({
+			code: item.code,
+			message: item.message,
+			severity: item.severity,
+			tags: item.tags,
+			line: item.range.start.line,
+		}));
 	}
 
 	/** Every inlay hint over the file, as label text. */
