@@ -1,7 +1,7 @@
 import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 import AppHeader from './components/app-header.tsrx';
-import './styles/app.css';
+import './app.css';
 
 export default function Document({ children }: { readonly children?: Children }) @{
 	<Html>

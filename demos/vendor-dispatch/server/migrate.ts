@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Sql } from 'postgres';
 import type { Clock } from './clock.ts';
 
-export const migrationsDirectory = join(import.meta.dirname, '..', 'db', 'migrations');
+export const migrationsDirectory = join(import.meta.dirname, '..', 'migrations');
 
 const migrationLockKey = 72_406_001;
 
