@@ -26,6 +26,8 @@ const linkedDependencies = [
 	['@markless/core', join(repoRoot, 'packages/core')],
 	['@markless/router', join(repoRoot, 'packages/router')],
 	['@markless/typescript-plugin', join(repoRoot, 'packages/typescript-plugin')],
+	['@tsrx/content-mapper', join(repoRoot, 'node_modules/@tsrx/content-mapper')],
+	['typescript', join(repoRoot, 'scripts/typescript-7/node_modules/typescript')],
 	['vite-plus', join(repoRoot, 'node_modules/vite-plus')],
 	['vite', join(repoRoot, 'node_modules/vite')],
 	['nitro', join(repoRoot, 'packages/router/node_modules/nitro')],
@@ -44,7 +46,7 @@ const servedPages: Record<Starter, ReadonlyArray<readonly [path: string, text: s
 		['/docs/getting-started', '<nav aria-label="Docs">'],
 		[
 			'/docs/getting-started',
-			'<h1>Guide</h1><p>This catch-all MDX route renders its markdown inside a TSRX layout component.</p>',
+			'<h1>Guide</h1><p>This catch-all MDX route renders its markdown inside a TSRX component.</p>',
 		],
 	],
 };
@@ -156,7 +158,7 @@ test.each(STARTER_CHOICES.map((choice) => choice.value))(
 		await check(appRoot);
 		expect(await build(appRoot)).toEqual([]);
 		expect(scanBrowserOutput(clientOutputDir(appRoot), appRoot)).toEqual([]);
-		expect(await check(appRoot)).not.toContain('triple-slash-reference');
+		expect(existsSync(join(appRoot, 'markless-router-env.d.ts'))).toBe(false);
 
 		const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), {
 			cwd: appRoot,

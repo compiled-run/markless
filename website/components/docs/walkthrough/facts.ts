@@ -4,7 +4,7 @@
 export const SHOWN_SCRIPTS = ['dev', 'build', 'preview'] as const;
 
 /** Files every starter gets, before its own. */
-export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'public/', '.vscode/', '.zed/'] as const;
+export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'scripts/write-route-types.mjs', 'public/', '.vscode/', '.zed/'] as const;
 
 /** The four starters as the menu shows them, and the files each writes on top of the common ones. The first file is the page you edit. */
 export const STARTERS = [
@@ -21,8 +21,8 @@ export const STARTERS = [
 		key: 3,
 		id: 'docs',
 		label: 'Write docs',
-		note: 'A docs site written in MDX, with a layout and a sidebar.',
-		files: ['pages/index.mdx', 'document.tsrx', 'pages/docs/index.mdx', 'pages/docs/[...slug].mdx', 'components/layouts/DocsLayout.tsrx', 'components/docs/Sidebar.tsrx'],
+		note: 'A docs site written in MDX, with an article and a nav.',
+		files: ['pages/index.mdx', 'document.tsrx', 'pages/docs/index.mdx', 'pages/docs/[...slug].mdx', 'components/docs/Article.tsrx', 'components/docs/Nav.tsrx'],
 	},
 ] as const;
 
