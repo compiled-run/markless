@@ -1850,8 +1850,6 @@ export type SemanticTemplateRead = {
 	}>;
 	// Names a composite read with no route reads, resolved by scope analysis.
 	readonly readNames?: ReadonlyArray<string>;
-	// The reads into a prop's members that kept the composite from a computed, such as `label.length`.
-	readonly propMemberReads?: ReadonlyArray<string>;
 	// The names in `readNames` no binding in this file declares, such as `String`: never graph state or a prop.
 	readonly globalReadNames?: ReadonlyArray<string>;
 	// The expression as written, when `source` carries a body function spliced into its call.

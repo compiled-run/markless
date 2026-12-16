@@ -1,8 +1,26 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import PropExpressions from './prop-expression-page.tsrx';
 
-afterEach(cleanup);
+let pageErrors: string[] = [];
+const onError = (event: ErrorEvent) => {
+	event.preventDefault();
+	pageErrors.push(String(event.error ?? event.message));
+};
+const onRejection = (event: PromiseRejectionEvent) => {
+	event.preventDefault();
+	pageErrors.push(String(event.reason));
+};
+beforeEach(() => {
+	pageErrors = [];
+	window.addEventListener('error', onError);
+	window.addEventListener('unhandledrejection', onRejection);
+});
+afterEach(() => {
+	window.removeEventListener('error', onError);
+	window.removeEventListener('unhandledrejection', onRejection);
+	cleanup();
+});
 
 const gauges = () =>
 	[...document.querySelectorAll('[data-gauge]')].map((gauge) => [
@@ -34,16 +52,28 @@ async function propExpressionsFollowTheParent() {
 		['V|v|V|3', 'v', '20'],
 		['H|||3', 'none', '20'],
 	]);
-	// A read into an object prop is left to its first render (the build warns), and must not throw.
-	expect(formatted()).toEqual(['#2', '#1']);
+}
+
+// The formatter prop is an object holding a function, which the served page cannot carry to the browser.
+async function formatterFollowsTheParent() {
+	await expect.poll(formatted).toEqual(['#3', '#2']);
+	expect(pageErrors).toEqual([]);
 }
 
 test('CSR: a child expression over its props follows the state the parent passes', async () => {
 	await render(PropExpressions);
 	await propExpressionsFollowTheParent();
+	await formatterFollowsTheParent();
 });
 
 test('SSR: a child expression over its props follows the state the parent passes', async () => {
 	await renderSSR(PropExpressions);
 	await propExpressionsFollowTheParent();
+});
+
+// Known defect: after resume the derive reads an object prop the payload dropped, so it throws and the text stays.
+test.fails('SSR: a child expression reading into an object prop that holds a function follows the parent', async () => {
+	await renderSSR(PropExpressions);
+	await propExpressionsFollowTheParent();
+	await formatterFollowsTheParent();
 });

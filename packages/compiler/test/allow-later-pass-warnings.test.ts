@@ -13,7 +13,7 @@ const choice = (directive: string) => `export function Choice({ options, value }
 	<input
 		type="radio"
 		${directive}
-		checked={first === value}
+		checked={((option) => option === value)(first)}
 	/>
 }
 `;

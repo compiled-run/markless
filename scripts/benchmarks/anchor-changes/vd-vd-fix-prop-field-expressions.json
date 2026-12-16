@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 450,
+			"reason": "components that read into an object prop through a call or template literal now ship update records so they follow the prop: bench disclosure's node.id template literals, docs navbar and sidebar entry reads",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 450,
+			"reason": "components that read into an object prop through a call or template literal now ship update records so they follow the prop: bench disclosure's node.id template literals, docs navbar and sidebar entry reads",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 450,
+			"reason": "components that read into an object prop through a call or template literal now ship update records so they follow the prop: bench disclosure's node.id template literals, docs navbar and sidebar entry reads",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 1251,
+			"reason": "components that read into an object prop through a call or template literal now ship update records so they follow the prop: bench disclosure's node.id template literals, docs navbar and sidebar entry reads",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": -409,
+			"reason": "components that read into an object prop through a call or template literal now ship update records so they follow the prop: bench disclosure's node.id template literals, docs navbar and sidebar entry reads",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 1500,
+			"reason": "components that read into an object prop through a call or template literal now ship update records so they follow the prop: bench disclosure's node.id template literals, docs navbar and sidebar entry reads",
+			"date": "2026-12-16"
+		}
+	]
+}

@@ -1,74 +1,79 @@
 import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
-// An expression reading into a prop names where it sits, the prop, and a rewrite that updates.
-async function staticWarnings(markup: string) {
+// A markup expression that reads a field of an object prop through a call, a template literal or an
+// object literal becomes a computed that follows the caller's value, as a plain `{job.title}` does.
+
+const card = (markup: string) => `import { format, hrefFor } from './job.ts';
+import Badge from './badge.tsrx';
+
+export default function JobCard({ job, open }: { readonly job: { readonly id: number; readonly state: string; readonly createdAt: number; readonly tags: string[] }; readonly open: boolean }) @{
+	<article>
+		${markup}
+	</article>
+}
+`;
+
+async function compileCard(markup: string) {
+	const result = await compileTsrxModule({ filename: '/app/job-card.tsrx', source: card(markup), symbols: [] });
+	return {
+		result,
+		diagnostics: collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code),
+		reads: result.semanticGraph.templateReads,
+	};
+}
+
+test.each([
+	['a global call', '<a title={String(job.id)}>x</a>', 'String(job.id)'],
+	['a template literal', '<span data-label={`#${job.id}`}>x</span>', '`#${job.id}`'],
+	[
+		'an object literal argument, as <Link params> becomes',
+		`<a href={hrefFor('/jobs/[id]', { id: String(job.id) })}>x</a>`,
+		`hrefFor('/jobs/[id]', { id: String(job.id) })`,
+	],
+	['an imported call in text', '<time>{format(job.createdAt)}</time>', 'format(job.createdAt)'],
+	['a method on a field', '<b>{job.state.toUpperCase()}</b>', 'job.state.toUpperCase()'],
+	[
+		'an @if arm',
+		'@if (open) {\n\t\t\t<p title={String(job.id)}>x</p>\n\t\t}',
+		'String(job.id)',
+	],
+])('%s over an object prop becomes a computed with no warning', async (_, markup, source) => {
+	const { diagnostics, reads } = await compileCard(markup);
+	expect(diagnostics).toEqual([]);
+	const read = reads.find((candidate) => (candidate.authoredSource ?? candidate.source) === source);
+	expect(read?.computedGraphNodeId, source).toMatch(/^computed:templateExpression:/);
+});
+
+test('an @for row reading a field of an object prop builds with no warning', async () => {
+	const { diagnostics } = await compileCard(
+		'<ul>\n\t\t\t@for (const tag of job.tags; key tag) {\n\t\t\t\t<li title={`${job.id}-${tag}`}>{tag}</li>\n\t\t\t}\n\t\t</ul>',
+	);
+	expect(diagnostics).toEqual([]);
+});
+
+test('a child prop built from a field of an object prop builds and follows it', async () => {
+	const { result, diagnostics } = await compileCard('<Badge value={job.state.toUpperCase()} />');
+	expect(diagnostics).toEqual([]);
+	const edge = result.semanticGraph.componentEdges[0]!;
+	expect(edge.props.find((prop) => prop.name === 'value')).toMatchObject({
+		kind: 'graph-reference',
+		graphBindingKind: 'computed',
+	});
+});
+
+test("a page's own props never change, so an expression reading into them stays its first render", async () => {
 	const result = await compileTsrxModule({
-		filename: '/app/badge.tsrx',
-		source: `const classFor = (label: string) => (label.endsWith('1') ? 'badge odd' : 'badge');
-export function Badge({ label, note, size }: { readonly label: string; readonly note: string; readonly size: number }) @{
-	${markup}
+		filename: '/app/pages/jobs/[id].tsrx',
+		source: `export default function Job({ params }: { readonly params: { readonly id: string } }) @{
+	<a href={'/jobs/' + String(params.id) + '/edit'}>{params.id}</a>
 }
 `,
 		symbols: [],
+		routeRoot: true,
 	});
-	return collectTsrxModuleDiagnostics(result)
-		.filter((diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_STATIC')
-		.map((diagnostic) => [diagnostic.message, diagnostic.suggestions?.[0]?.message]);
-}
-
-test('a ternary class over a method call on a prop names the class attribute and the prop', async () => {
-	const [[message, suggestion] = []] = await staticWarnings(
-		`<span class={label.endsWith('1') ? 'badge odd' : 'badge'}>{label}</span>`,
-	);
-	expect(message).toContain('This class attribute reads into the prop `label`');
-	expect(message).not.toContain('This text');
-	expect(suggestion).toContain('`class={classFor(label)}`');
-});
-
-test('an attribute and a text over a prop member name their own place', async () => {
-	expect((await staticWarnings(`<a title={label.length > 2 ? 'long' : 'short'}>x</a>`))[0]?.[0]).toContain(
-		'This title attribute reads into the prop `label`',
-	);
-	expect((await staticWarnings(`<p>{label.toUpperCase()}</p>`))[0]?.[0]).toContain(
-		'This text reads into the prop `label`',
-	);
-});
-
-test('the rewrite the warning names compiles without it', async () => {
-	expect(await staticWarnings(`<span class={classFor(label)}>{label}</span>`)).toEqual([]);
-});
-
-test('every prop the expression reads into, and every prop it reads, is named', async () => {
-	const [[message, suggestion] = []] = await staticWarnings(
-		`<span title={label.length > note.length ? 'long' : size}>{label}</span>`,
-	);
-	expect(message).toContain('This title attribute reads into the props `label` and `note`');
-	expect(message).toContain('never changes when `label`, `note` or `size` changes');
-	expect(suggestion).toContain('`title={valueFor(label, note)}`');
-});
-
-async function decidedBy(markup: string) {
-	const result = await compileTsrxModule({
-		filename: '/app/pager.tsrx',
-		source: `export function Pager({ page }: { readonly page: { readonly n: number } }) @{
-	const next = page.n + 1;
-	${markup}
-}
-`,
-		symbols: [],
-	});
-	return collectTsrxModuleDiagnostics(result)
-		.filter((diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_STATIC')
-		.map((diagnostic) => diagnostic.decidedByProps ?? null);
-}
-
-test('a global called on a prop leaves the warning to the props, marked as reading a global', async () => {
-	expect(await decidedBy(`<a href={'/list?page=' + String(page.n + 1)}>next</a>`)).toEqual([
-		{ componentName: 'Pager', props: ['page'], readsGlobals: true },
-	]);
-	expect(await decidedBy(`<p>{page.n.toFixed(1)}</p>`)).toEqual([
-		{ componentName: 'Pager', props: ['page'] },
-	]);
-	expect(await decidedBy(`<p>{String(next) + page.n.toFixed(1)}</p>`)).toEqual([null]);
+	expect(result.semanticGraph.templateReads.find((read) => read.target.kind === 'attribute')?.computedGraphNodeId).toBeUndefined();
+	expect(
+		result.semanticGraph.graphBindings.filter((binding) => binding.id.startsWith('computed:templateExpression:')),
+	).toEqual([]);
 });

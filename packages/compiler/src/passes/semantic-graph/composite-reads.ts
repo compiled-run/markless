@@ -68,7 +68,7 @@ export type CompositeReadOptions = {
 	readonly unaryOperators?: boolean;
 	/** A component prop says yes: `rows ?? []` falls back to a literal that reads only what it is built from. */
 	readonly literalBranches?: boolean;
-	/** The derive's reads into a prop follow the caller's value, so an object or array prop is lowered too. */
+	/** A branch condition says yes: it is lowered even when it reads into nothing but a page's own props. */
 	readonly readsIntoProps?: boolean;
 	/** A call may take an expression-bodied arrow, `opened.some((id) => id === post.id)`; names it binds are not reads. */
 	readonly arrowArguments?: boolean;
@@ -530,7 +530,7 @@ export function mintTemplateExpressionComputed(
 	scope?: GraphReadScope,
 	// A collection lifted for its row handlers is a graph node even when nothing moves it.
 	allowConstant = false,
-	// A prop cell carries only scalars, so a derive reading into an object prop would see undefined.
+	// Names the expression reads members of, which count as reads into a page's props.
 	propObjectRoots?: ReadonlySet<string>,
 	joinsText = false,
 	readsIntoProps = false,
@@ -546,7 +546,7 @@ export function mintTemplateExpressionComputed(
 		!allowConstant &&
 		!readsIntoProps &&
 		!armRebuildsFromGraph(state) &&
-		propMemberReads(dependencies, propObjectRoots).length > 0
+		readsIntoPageProps(dependencies, state, propObjectRoots)
 	)
 		return null;
 
@@ -619,39 +619,24 @@ function graphReadDependencies(
 	return dependencies;
 }
 
-// A prop cell carries only scalars, so a derive reading into a prop would see undefined when the caller passes an object.
-function propMemberReads(
+// The router renders a page anew rather than changing its props, so an expression reading into them alone needs no computed.
+function readsIntoPageProps(
 	dependencies: ReadonlyArray<SemanticGraphDependency>,
-	propObjectRoots?: ReadonlySet<string>,
-): ReadonlyArray<string> {
-	if (!dependencies.every((dependency) => dependency.graphNodeId.startsWith('prop:'))) return [];
-	return dependencies
-		.filter(
-			(dependency) =>
-				propObjectRoots?.has(dependency.source) ||
-				dependency.path.length > (dependency.graphNodeId === 'prop:props' ? 1 : 0),
-		)
-		.map((dependency) => dependency.source);
-}
-
-/** The props whose members an expression reads, when that alone kept it from becoming a computed. */
-export function refusedPropMemberReads(
-	expression: AnyNode,
 	state: WalkState,
-	options: CompositeReadOptions,
-): ReadonlyArray<string> {
-	if (armRebuildsFromGraph(state) || !isCompositeTemplateExpression(expression, options)) return [];
-	const readSources = pureCompositeReadSources(expression, state, options);
-	const dependencies = readSources && graphReadDependencies(readSources, state);
-	if (!dependencies?.length) return [];
-	const members = new Set(propMemberReads(dependencies, memberRoots(expression)));
-	return [
-		...new Set(
-			dependencies.flatMap((dependency) =>
-				members.has(dependency.source) && dependency.local ? [dependency.local.name] : [],
-			),
-		),
-	];
+	propObjectRoots?: ReadonlySet<string>,
+): boolean {
+	if (!state.routeRoot || !dependencies.every((dependency) => dependency.graphNodeId.startsWith('prop:')))
+		return false;
+	if (
+		state.graph.components.find((component) => component.name === state.currentComponentName)
+			?.exportName !== 'default'
+	)
+		return false;
+	return dependencies.some(
+		(dependency) =>
+			propObjectRoots?.has(dependency.source) ||
+			dependency.path.length > (dependency.graphNodeId === 'prop:props' ? 1 : 0),
+	);
 }
 
 /**
