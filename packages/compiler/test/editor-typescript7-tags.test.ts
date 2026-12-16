@@ -50,7 +50,7 @@ const families = [
 describe.each(families)('a @markless/ui %s tag still being typed', (family, parts) => {
 	const imports = `import { ${family} } from '@markless/ui';`;
 
-	test.fails.each([
+	test.each([
 		['beside other elements', `\t\t<${family}.§\n\t\t<p>after</p>`],
 		['inside a parent element', `\t\t<section>\n\t\t\t<${family}.§\n\t\t</section>`],
 		['with part of a name typed', `\t\t<${family}.it§\n\t\t<p>after</p>`],
@@ -64,9 +64,11 @@ describe.each(families)('a @markless/ui %s tag still being typed', (family, part
 		);
 	});
 
-	test.fails('completes the props of a part whose opening tag is still open', async () => {
+	test('completes the props of a part whose opening tag is still open', async () => {
 		const file = join(project, `${family}-props.tsrx`);
-		const { text, position } = cursorAt(page(imports, `\t\t<${family}.item §\n\t\t<p>after</p>`));
+		const { text, position } = cursorAt(
+			page(imports, `\t\t<${family}.item §\n\t\t<p>after</p>`),
+		);
 		server.show(file, text);
 
 		expect(await server.completionLabels(file, position)).toEqual(
@@ -75,7 +77,7 @@ describe.each(families)('a @markless/ui %s tag still being typed', (family, part
 	});
 });
 
-test.fails.each([
+test.each([
 	['a tag typed above an @try block', `\t\t<div>§`, '$0</div>'],
 	['a fragment typed above an @try block', `\t\t<>§`, '$0</>'],
 	['a component typed above an @try block', `\t\t<Panel tone="calm">§`, '$0</Panel>'],
@@ -83,7 +85,10 @@ test.fails.each([
 ])('TypeScript 7.1 closes %s', async (_, markup, closing) => {
 	const file = join(project, 'closing.tsrx');
 	const { text, position } = cursorAt(
-		page(`function Panel(props: { tone: string; children?: unknown }) @{\n\t<div>{props.tone}</div>\n}`, markup),
+		page(
+			`function Panel(props: { tone: string; children?: unknown }) @{\n\t<div>{props.tone}</div>\n}`,
+			markup,
+		),
 	);
 	server.show(file, text);
 

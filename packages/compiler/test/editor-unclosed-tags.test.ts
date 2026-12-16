@@ -101,7 +101,12 @@ function typedTagFacts(text: string, cursor: number) {
 
 const openTags = [
 	['a tag typed above an @try block', board, '<h1>Board</h1>\n', '\t\t<div>§\n'],
-	['a component typed above an @try block', board, '<h1>Board</h1>\n', '\t\t<Panel tone="calm">§\n'],
+	[
+		'a component typed above an @try block',
+		board,
+		'<h1>Board</h1>\n',
+		'\t\t<Panel tone="calm">§\n',
+	],
 	['a fragment typed above an @try block', board, '<h1>Board</h1>\n', '\t\t<>§\n'],
 	['a tag typed first in an @try block', board, '\t\t@try {\n', '\t\t\t<div>§\n'],
 	['a fragment typed last in an @try block', board, '<p>{count}</p>\n', '\t\t\t<>§\n'],
@@ -111,26 +116,39 @@ const openTags = [
 	['a tag typed in an @for row', board, '<li>{item}</li>\n', '\t\t\t\t<b>§\n'],
 	['a tag typed between two elements', board, '</ul>\n', '\t\t<aside>§\n'],
 	['a fragment typed between two elements', board, '</ul>\n', '\t\t<>§\n'],
-	['a tag typed last in the template', board, '<footer title={String(count)} />\n', '\t\t<nav>§\n'],
-	['a tag typed in an attribute expression', board, '<footer title={String(count)}', ' slot={<i>§}'],
+	[
+		'a tag typed last in the template',
+		board,
+		'<footer title={String(count)} />\n',
+		'\t\t<nav>§\n',
+	],
+	[
+		'a tag typed in an attribute expression',
+		board,
+		'<footer title={String(count)}',
+		' slot={<i>§}',
+	],
 	['a tag typed in a table row', ledger, '<td>{row}</td>\n', '\t\t\t\t\t\t<td>§\n'],
 	['a tag typed above a table', ledger, '<header>Ledger</header>\n', '\t\t<Panel>§\n'],
-	['a tag typed as a whole component body', ledger, '}\n', '\nexport function Note() @{\n\t<p>§\n}\n'],
+	[
+		'a tag typed as a whole component body',
+		ledger,
+		'}\n',
+		'\nexport function Note() @{\n\t<p>§\n}\n',
+	],
 ] as const;
 
 describe('an open tag typed into a template', () => {
-	test.fails.each(openTags)('%s keeps the file compiled, the > mapped and the element unclosed', (
-		_name,
-		source,
-		after,
-		typed,
-	) => {
-		const { text, cursor } = typedAt(source, after, typed);
-		const facts = typedTagFacts(text, cursor);
+	test.each(openTags)(
+		'%s keeps the file compiled, the > mapped and the element unclosed',
+		(_name, source, after, typed) => {
+			const { text, cursor } = typedAt(source, after, typed);
+			const facts = typedTagFacts(text, cursor);
 
-		expect(facts.typedCloseMapped).toBe(true);
-		expect(facts.element?.unclosed).toBe(true);
-	});
+			expect(facts.typedCloseMapped).toBe(true);
+			expect(facts.element?.unclosed).toBe(true);
+		},
+	);
 });
 
 test('a self-closing tag compiles as written and nothing is marked unclosed', () => {
