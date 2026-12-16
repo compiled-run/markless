@@ -166,7 +166,12 @@ async function runTransformSteps(request: TransformRequest) {
 function reportCompilerWarnings(request: TransformRequest, transformed: TransformTsrxModuleResult) {
 	request.ctx.state.compilerWarnings.report(
 		request.pluginContext,
-		{ filename: request.source, source: request.code, root: request.ctx.getRoot() },
+		{
+			filename: request.source,
+			source: request.code,
+			root: request.ctx.getRoot(),
+			dev: request.ctx.internalOptions.dev === true,
+		},
 		transformed.compilerWarnings,
 	);
 }

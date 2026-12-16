@@ -35,7 +35,7 @@ export const entry: ErrorEntry = {
 	sources: [
 		{
 			id: 'f0',
-			file: 'packages/compiler/src/passes/symbol-modules.ts',
+			file: 'packages/compiler/src/passes/arm-renders-in-browser.ts',
 		},
 	],
 	moreSources: 0,

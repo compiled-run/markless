@@ -80,6 +80,42 @@ function branchTest(
 	return { testSource };
 }
 
+function presenceTestOf(
+	test: AnyNode | undefined,
+): { readonly name: string; readonly presentArm: 0 | 1 } | undefined {
+	const node = unparenthesized(test);
+	if (node?.type === 'Identifier' && typeof node.name === 'string' && node.name !== 'undefined')
+		return { name: node.name, presentArm: 0 };
+	if (node?.type === 'UnaryExpression' && node.operator === '!') {
+		const inner = presenceTestOf(node.argument as AnyNode | undefined);
+		return inner ? { name: inner.name, presentArm: inner.presentArm === 0 ? 1 : 0 } : undefined;
+	}
+	if (node?.type !== 'BinaryExpression') return undefined;
+	const operator = node.operator;
+	if (operator !== '===' && operator !== '==' && operator !== '!==' && operator !== '!=')
+		return undefined;
+	const left = unparenthesized(node.left as AnyNode | undefined);
+	const right = unparenthesized(node.right as AnyNode | undefined);
+	const local = isAbsent(right) ? left : isAbsent(left) ? right : undefined;
+	if (local?.type !== 'Identifier' || typeof local.name !== 'string' || isAbsent(local))
+		return undefined;
+	const equal = operator === '===' || operator === '==';
+	return { name: local.name, presentArm: equal ? 1 : 0 };
+}
+
+function isAbsent(node: AnyNode | undefined): boolean {
+	return (
+		(node?.type === 'Literal' && node.value === null && node.raw === 'null') ||
+		(node?.type === 'Identifier' && node.name === 'undefined')
+	);
+}
+
+function unparenthesized(node: AnyNode | undefined): AnyNode | undefined {
+	let current = node;
+	while (current?.type === 'ParenthesizedExpression') current = current.expression as AnyNode;
+	return current;
+}
+
 // A function the condition passes whose body hides its reads would leave a condition over state that never updates.
 function refuseUnreadableFunctionCondition(tests: ReadonlyArray<AnyNode>, state: WalkState): void {
 	// A row of a keyed @for decides its own branches when it renders, as text in a row does.
@@ -162,6 +198,7 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 		);
 		const ifTest = branchTest(test, state);
 		const ifPropTest = ifTest.testReadsRowItem ? undefined : propTestOf(test, state);
+		const presenceTest = ifTest.testReadsRowItem ? undefined : presenceTestOf(test);
 		state.graph.branchSites.push({
 			id: `branch-site:${state.nextBranchSiteId++}`,
 			kind: 'if',
@@ -171,6 +208,7 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 				? { testExpression: nativeCollectors(state.nativeFacts).expression(test as never) }
 				: {}),
 			...(ifPropTest ? { propTest: ifPropTest } : {}),
+			...(presenceTest ? { presenceTest } : {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...branchKeywordSpan(node, '@if', state),
