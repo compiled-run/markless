@@ -1018,9 +1018,18 @@ importers:
         specifier: workspace:*
         version: link:../tools
     devDependencies:
+      '@markless/compiler':
+        specifier: workspace:*
+        version: link:../../compiler
+      '@markless/typescript-plugin':
+        specifier: workspace:*
+        version: link:../../typescript-plugin
       '@markless/vitest-browser':
         specifier: workspace:*
         version: link:../../vitest-browser
+      '@tsrx/content-mapper':
+        specifier: 0.1.2
+        version: 0.1.2
       '@tsrx/yuku':
         specifier: 0.9.0
         version: 0.9.0
