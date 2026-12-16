@@ -246,13 +246,10 @@ describe('the create figure plays the real CLI', () => {
 		expect(template('starters/docs/components/docs/Sidebar.tsrx')).toContain(
 			'<nav aria-label="Docs">',
 		);
-		expect(template('formats/node/package.json')).toContain(
-			'"doctor": "node scripts/markless-doctor.mjs"',
-		);
+		expect(template('formats/node/package.json')).toContain('"check": "vp check && markless-tsc"');
 		expect(template('common/vite.config.ts')).toContain('plugins: [markless(), router()]');
 		expect(template('common/tsconfig.json')).toContain('@markless/typescript-plugin');
 		expect(template('common/gitignore')).toContain('node_modules/');
-		expect(template('common/scripts/markless-doctor.mjs')).toContain('hint:');
 		expect(template('common/.vscode/extensions.json')).toContain(
 			'TSRX.tsrx-vscode-plugin',
 		);
@@ -575,7 +572,7 @@ describe('the create figure plays the real CLI', () => {
 		let run = enter(START);
 		for (let i = 0; i < PROMPTS.length; i++) run = enter(run);
 		expect(say(run)).toBe(
-			'Created my-markless-app: 11 files dropped into the folder, and pages/index.tsrx is your first page.',
+			'Created my-markless-app: 10 files dropped into the folder, and pages/index.tsrx is your first page.',
 		);
 	});
 
@@ -614,7 +611,7 @@ describe('the create figure plays the real CLI', () => {
 				expect(
 					slots
 						.slice(0, PER)
-						.every((p) => p.length <= 'scripts/markless-doctor.mjs'.length),
+						.every((p) => p.length <= '.vscode/extensions.json'.length),
 				).toBe(true);
 				const order = dropOrder(slots).filter((_, i) => slots[i] !== '');
 				expect([...order].sort((a, b) => a - b)).toEqual(order.map((_, i) => i));

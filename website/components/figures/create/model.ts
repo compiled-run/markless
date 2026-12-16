@@ -97,7 +97,6 @@ export const COMMON_FILES = [
 	'.zed/settings.json',
 	'README.md',
 	'public/.gitkeep',
-	'scripts/markless-doctor.mjs',
 	'tsconfig.json',
 	'vite.config.ts',
 ];
@@ -206,8 +205,6 @@ export const NOTES: Record<string, string> = {
 	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
 	'README.md': 'How to start the app and set up your editor.',
 	'.gitignore': 'Tells git which files not to save, like node_modules and build output.',
-	'scripts/markless-doctor.mjs':
-		'Run npm run doctor to check your setup and see how to fix problems.',
 	'public/.gitkeep': 'Files you put in public/, like images, are served as they are.',
 	'.vscode/extensions.json': 'Suggests the extension VS Code needs to read .tsrx files.',
 	'.vscode/settings.json': 'Turns on HTML shortcuts (Emmet) for .tsrx files in VS Code.',

@@ -26,6 +26,3 @@ do — so completions, hover, and go-to-definition work in `.tsrx` files. Cursor
 other VS Code forks install the same extension [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin).
 
 {{editorNote}}
-
-`scripts/markless-doctor.mjs` checks the same wiring from the command line, as the `doctor`
-script.
