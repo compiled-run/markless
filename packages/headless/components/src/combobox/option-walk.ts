@@ -29,6 +29,11 @@ function isWalkable(option: HTMLElement): boolean {
 	return option.getAttribute('aria-disabled') !== 'true';
 }
 
+/** Whether `node` sits in an option a person may choose. */
+export function isWalkableOption(options: Options | undefined, node: Node | null): boolean {
+	return options?.some((option) => isWalkable(option) && option.contains(node)) === true;
+}
+
 /**
  * Where the highlight lands for one movement key.
  *

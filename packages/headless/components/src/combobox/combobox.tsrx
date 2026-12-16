@@ -1,6 +1,11 @@
 import { computed, element, shared, state } from '@markless/core';
 import VisuallyHidden from '../base/visually-hidden.tsrx';
-import { clickOptionWithValue, nextHighlightValue, scrollOptionIntoView } from './option-walk.ts';
+import {
+	clickOptionWithValue,
+	isWalkableOption,
+	nextHighlightValue,
+	scrollOptionIntoView,
+} from './option-walk.ts';
 import type {
 	ComboboxContentProps,
 	ComboboxDescriptionProps,
@@ -38,8 +43,8 @@ export const comboboxState = shared(
 			inline: false,
 			name: '',
 			placeholder: '',
-			isPointerInContent: false,
-			isKeyboardMove: false,
+			pointerX: -1,
+			pointerY: -1,
 			wasFieldEmpty: false,
 			wasFieldReset: false,
 			pressGraceUntil: 0,
@@ -259,11 +264,9 @@ export function ComboboxInput({
 				// Closed: the key opens the list and lands the highlight at the end it asks for.
 				combobox.setOpen(true);
 				const landing = nextHighlightValue(options, '', key, isLooping);
-				if (landing !== undefined) combobox.isKeyboardMove = true;
 				if (landing !== undefined) combobox.highlighted = landing;
 			} else if ((isStepKey || isJumpKey) && isShowing) {
 				const landing = nextHighlightValue(options, highlighted, key, isLooping);
-				if (landing !== undefined) combobox.isKeyboardMove = true;
 				if (landing !== undefined) combobox.highlighted = landing;
 				if (landing !== undefined) scrollOptionIntoView(options, landing);
 			} else if (key === 'Enter' && isShowing && highlighted !== '') {
@@ -324,7 +327,6 @@ export function ComboboxTrigger({ children, onClick, ...rest }: ComboboxTriggerP
 export function ComboboxContent({
 	children,
 	onDismiss,
-	onPointerenter,
 	...rest
 }: ComboboxContentProps) @{
 	const combobox = comboboxState();
@@ -340,12 +342,6 @@ export function ComboboxContent({
 		hidden={isShowing !== true}
 		ui-open={isShowing}
 		ui-closed={isShowing !== true}
-		onPointerenter={(event) => {
-			// A keyboard walk must not be overruled by a mouse that merely happens to be resting over the list.
-			combobox.isKeyboardMove = false;
-			combobox.isPointerInContent = true;
-			onPointerenter?.(event);
-		}}
 		onDismiss={(event) => {
 			const isInline = combobox.inline === true;
 			const pressed = event.detail.pressTarget;
@@ -368,7 +364,8 @@ export function ComboboxItem({
 	children,
 	onClick,
 	onFocus,
-	onPointerover,
+	onPointerleave,
+	onPointermove,
 	...rest
 }: ComboboxItemProps) @{
 	const combobox = comboboxState();
@@ -420,12 +417,32 @@ export function ComboboxItem({
 			combobox.inputEl?.focus();
 			onFocus?.(event);
 		}}
-		onPointerover={(event) => {
-			// Without this guard a list opening under a resting mouse steals the keyboard's highlight.
-			if (combobox.isPointerInContent === true || combobox.inline === true) {
-				if (item.disabled !== true) combobox.highlighted = item.value;
+		onPointermove={(event) => {
+			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const x = event.clientX;
+			const y = event.clientY;
+			const isPointing =
+				event.pointerType !== 'touch' && (x !== combobox.pointerX || y !== combobox.pointerY);
+			if (isPointing) {
+				combobox.pointerX = x;
+				combobox.pointerY = y;
 			}
-			onPointerover?.(event);
+			if (
+				isPointing &&
+				item.disabled !== true &&
+				combobox.disabled !== true &&
+				combobox.highlighted !== item.value
+			) {
+				combobox.highlighted = item.value;
+			}
+			onPointermove?.(event);
+		}}
+		onPointerleave={(event) => {
+			const isOntoOption = isWalkableOption(combobox.optionEls, event.relatedTarget as Node | null);
+			if (event.pointerType !== 'touch' && combobox.highlighted === item.value && isOntoOption !== true) {
+				combobox.highlighted = '';
+			}
+			onPointerleave?.(event);
 		}}
 	>{children}</div>
 }
