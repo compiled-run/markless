@@ -32,9 +32,8 @@ function guardrailRefusal(answer: Answer, candidates: QuoteCandidate[]): string 
 
 	const proposed = candidates.find((candidate) => candidate.quoteId === answer.quoteId);
 	if (!proposed) return `Quote ${answer.quoteId} is not a pending quote on this job`;
-	if (proposed.disqualifiedBecause !== null) {
-		return `Quote ${answer.quoteId} is from an ineligible vendor: ${proposed.disqualifiedBecause}`;
-	}
+	const because = proposed.disqualifiedBecause;
+	if (because !== null) return `Quote ${answer.quoteId} is from an ineligible vendor: ${because}`;
 	return null;
 }
 

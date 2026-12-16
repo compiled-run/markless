@@ -13,7 +13,7 @@ import { glazier, jobWithThreeQuotes, quoteFrom, quotingJob } from './fixtures/a
 
 const phone = '+447700900301';
 
-test('list_quotes gives every pending quote, cheapest eligible first, with why a vendor is not eligible', async () => {
+test('list_quotes gives pending quotes, cheapest eligible first, and why a vendor is not', async () => {
 	const clock = testClock();
 	const { jobId, ineligible, cheapest, dearer } = await jobWithThreeQuotes(clock);
 
@@ -37,7 +37,7 @@ test('list_quotes gives every pending quote, cheapest eligible first, with why a
 	});
 });
 
-test('a tool given input it does not take answers with an error result instead of throwing', async () => {
+test('a tool given input it does not take answers with an error result', async () => {
 	const clock = testClock();
 	const { jobId } = await jobWithThreeQuotes(clock);
 

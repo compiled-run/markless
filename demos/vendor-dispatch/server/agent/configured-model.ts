@@ -1,7 +1,7 @@
 import { exampleHttpModel } from './example-http-model.ts';
 import type { Model } from './model.ts';
 import { standInModel } from './stand-in.ts';
-import { dispatchTools } from './tools/index.ts';
+import { dispatchTools } from './tools/dispatch-tools.ts';
 
 export function configuredModel(): Model {
 	const choice = process.env.DISPATCH_MODEL ?? 'stand-in';

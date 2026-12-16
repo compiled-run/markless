@@ -30,7 +30,7 @@ test('asking twice for a run queues one task, and the worker runs it to a propos
 	expect(await getJob(jobId)).toMatchObject({ proposedQuoteId: cheapest.id });
 });
 
-test('the second quote on a job queues an agent run, and later quotes do not queue another', async () => {
+test('the second quote on a job queues an agent run; the third queues none', async () => {
 	const clock = testClock();
 	const jobId = await quotingJob(clock);
 	await quoteFrom(jobId, (await glazier('First')).id, 20_000, clock);

@@ -9,7 +9,7 @@ import { getJob } from '../server/jobs.ts';
 import { listTasks, runNext } from '../server/queue.ts';
 import { glazier, quoteFrom, quotingJob, unlicensedVendor } from './fixtures/agent-job.ts';
 
-test('quotes arrive, the second queues the agent, the worker records its steps and proposal, and a person approves', async () => {
+test('the second quote queues the agent, the worker records a proposal, a person approves', async () => {
 	const clock = testClock();
 	const jobId = await quotingJob(clock);
 	const clearView = await glazier('Clear view');
@@ -47,7 +47,7 @@ test('quotes arrive, the second queues the agent, the worker records its steps a
 	expect(await listAgentProposals()).toEqual({ proposals: [] });
 });
 
-test('a model that proposes an ineligible vendor is refused, the rule decides, and a person approves', async () => {
+test('an ineligible proposal is refused, the rule decides, and a person approves', async () => {
 	const clock = testClock();
 	const jobId = await quotingJob(clock);
 	const ineligible = await quoteFrom(jobId, (await unlicensedVendor('Cheap')).id, 9_000, clock);

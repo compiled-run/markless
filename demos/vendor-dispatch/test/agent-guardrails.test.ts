@@ -38,7 +38,8 @@ function fallbackProposal(quoteId: number, because: string) {
 
 test('a proposal from an ineligible vendor is refused and the rule decides instead', async () => {
 	const run = await runWith(() => ({ kind: 'proposes-ineligible-vendor' }));
-	const refusal = `Quote ${run.ineligible.id} is from an ineligible vendor: vendor does not do glazing`;
+	const refusal =
+		`Quote ${run.ineligible.id} is from an ineligible vendor: ` + 'vendor does not do glazing';
 
 	expect(run.evidence).toMatchObject({
 		...fallbackProposal(run.cheapest.id, refusal),
@@ -73,7 +74,7 @@ test('a malformed answer is stored as returned and the rule decides', async () =
 	});
 });
 
-test('a tool call with bad input gets an error result, and the model carries on to its answer', async () => {
+test('a tool call with bad input gets an error result, and the model carries on', async () => {
 	const run = await runWith(() => ({ kind: 'bad-tool-input' }));
 
 	expect(run.evidence).toMatchObject({ decidedBy: 'model', quoteId: run.cheapest.id });

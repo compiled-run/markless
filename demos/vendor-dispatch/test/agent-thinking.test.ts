@@ -41,7 +41,7 @@ async function jobWithOneQuote(clock: TestClock) {
 	return { jobId, first };
 }
 
-test('a quote added while the model thinks is not blocked, and the run starts over to see it', async () => {
+test('a quote added while the model thinks is not blocked, and the run starts over', async () => {
 	const clock = testClock();
 	const { jobId } = await jobWithOneQuote(clock);
 	const cheaperVendor = await glazier('Cheaper');
@@ -62,7 +62,7 @@ test('a quote added while the model thinks is not blocked, and the run starts ov
 	expect(await listTasks('pending')).toEqual([]);
 });
 
-test('a quote added during the last allowed run is part of the final check, which still decides', async () => {
+test('a quote added during the last allowed run is part of the final check', async () => {
 	const clock = testClock();
 	const { jobId, first } = await jobWithOneQuote(clock);
 	const addedIds: number[] = [];

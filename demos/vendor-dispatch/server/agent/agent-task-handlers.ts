@@ -5,7 +5,7 @@ import type { TaskHandlers } from '../queue.ts';
 import { enqueueAgentRun } from './agent-tasks.ts';
 import type { Model } from './model.ts';
 import { runDispatchAgent } from './run.ts';
-import { dispatchTools } from './tools/index.ts';
+import { dispatchTools } from './tools/dispatch-tools.ts';
 
 export function agentTaskHandlers(model: Model): TaskHandlers {
 	return {

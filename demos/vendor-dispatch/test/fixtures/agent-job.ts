@@ -1,7 +1,7 @@
 import { agentFollowUp } from '../../lib/agent-runs.ts';
 import type { AgentDeps } from '../../server/agent/converse.ts';
 import { type Script, standInModel } from '../../server/agent/stand-in.ts';
-import { dispatchTools } from '../../server/agent/tools/index.ts';
+import { dispatchTools } from '../../server/agent/tools/dispatch-tools.ts';
 import type { Clock, TestClock } from '../../server/clock.ts';
 import { createJob, moveJob } from '../../server/jobs.ts';
 import { listTasks } from '../../server/queue.ts';

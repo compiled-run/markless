@@ -1,14 +1,15 @@
+import type { ToolCall } from '../../lib/agent-answer.ts';
 import type { AgentRunEvidence, AgentStep } from '../../lib/agent-runs.ts';
 import type { CandidateEvidence } from '../../lib/quotes.ts';
 import type { QuoteCandidate } from '../vendors.ts';
 import type { Conversed } from './converse.ts';
 import type { Final } from './final.ts';
-import type { Conversation } from './model.ts';
+import type { Conversation, ToolResult } from './model.ts';
 
-export const inputCharacters = 200;
-export const resultCharacters = 400;
-export const answerCharacters = 1_000;
-export const candidatesKept = 20;
+const inputCharacters = 200;
+const resultCharacters = 400;
+const answerCharacters = 1_000;
+const candidatesKept = 20;
 
 export type RunFacts = {
 	model: string;
@@ -22,6 +23,7 @@ export type RunFacts = {
 
 export function runEvidence(facts: RunFacts): AgentRunEvidence {
 	const { final, conversed } = facts;
+	const candidates = facts.candidates.slice(0, candidatesKept);
 	return {
 		model: facts.model,
 		decidedBy: final.decidedBy,
@@ -34,7 +36,7 @@ export function runEvidence(facts: RunFacts): AgentRunEvidence {
 		reason: final.reason,
 		confidence: final.confidence,
 		answerAsReturned: answerText(conversed.ending.returned),
-		candidates: facts.candidates.slice(0, candidatesKept).map(candidateFor(final.quoteId)),
+		candidates: candidates.map((candidate) => candidateEvidence(candidate, final.quoteId)),
 		steps: stepsOf(conversed.conversation),
 		stepCount: conversed.stepCount,
 		restarts: facts.restarts,
@@ -43,36 +45,38 @@ export function runEvidence(facts: RunFacts): AgentRunEvidence {
 	};
 }
 
-export function bounded(value: unknown, characters: number): string {
-	const text = asText(value).replaceAll('\u0000', '');
-	if (text.length <= characters) return text;
-	return `${text.slice(0, characters)}…`;
-}
-
 function stepsOf(conversation: Conversation): AgentStep[] {
-	return conversation.turns.flatMap((turn, index) =>
-		turn.calls.map((call, callIndex) => {
-			const result = turn.results[callIndex];
-			return {
-				step: index + 1,
-				tool: bounded(call.tool, inputCharacters),
-				input: bounded(call.input, inputCharacters),
-				ok: result.ok,
-				result: bounded(result.ok ? result.output : result.error, resultCharacters),
-			};
-		}),
-	);
+	const steps: AgentStep[] = [];
+	for (const [index, turn] of conversation.turns.entries()) {
+		for (const [callIndex, call] of turn.calls.entries()) {
+			steps.push(stepOf(index + 1, call, turn.results[callIndex]));
+		}
+	}
+	return steps;
 }
 
-function candidateFor(chosenQuoteId: number | null) {
-	return (candidate: QuoteCandidate): CandidateEvidence => ({
+function stepOf(step: number, call: ToolCall, result: ToolResult): AgentStep {
+	return {
+		step,
+		tool: bounded(call.tool, inputCharacters),
+		input: bounded(call.input, inputCharacters),
+		ok: result.ok,
+		result: bounded(result.ok ? result.output : result.error, resultCharacters),
+	};
+}
+
+function candidateEvidence(
+	candidate: QuoteCandidate,
+	chosenQuoteId: number | null,
+): CandidateEvidence {
+	return {
 		vendorId: candidate.vendorId,
 		vendorName: candidate.vendorName,
 		quoteId: candidate.quoteId,
 		amountCents: candidate.amountCents,
 		distanceKm: candidate.distanceKm,
 		lostBecause: lostBecause(candidate, chosenQuoteId),
-	});
+	};
 }
 
 function lostBecause(candidate: QuoteCandidate, chosenQuoteId: number | null): string | null {
@@ -84,6 +88,12 @@ function lostBecause(candidate: QuoteCandidate, chosenQuoteId: number | null): s
 function answerText(returned: unknown): string | null {
 	if (returned === null || returned === undefined) return null;
 	return bounded(returned, answerCharacters);
+}
+
+function bounded(value: unknown, characters: number): string {
+	const text = asText(value).replaceAll('\u0000', '');
+	if (text.length <= characters) return text;
+	return `${text.slice(0, characters)}…`;
 }
 
 function asText(value: unknown): string {

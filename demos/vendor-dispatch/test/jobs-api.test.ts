@@ -229,7 +229,7 @@ async function proposeThroughTheAgent(params: { id: string }) {
 	await runNext(handlers, systemClock);
 }
 
-test('POST /api/jobs/:id/agent queues one run and answers 202 with its task, then 409 once the job has moved on', async () => {
+test('POST /api/jobs/:id/agent queues one run and answers 202, then 409 once decided', async () => {
 	const { params, quoteId } = await quotingJobWithQuote();
 	const queued = await call(queueAgentRun, '/', { params, body: {} });
 	expect(queued.status).toBe(202);

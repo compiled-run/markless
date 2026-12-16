@@ -13,7 +13,7 @@ import {
 	unlicensedVendor,
 } from './fixtures/agent-job.ts';
 
-test('the stand-in reads the quotes, then the shortlisted vendors, then proposes the cheapest eligible quote', async () => {
+test('the stand-in reads quotes, then vendor histories, then proposes the cheapest', async () => {
 	const clock = testClock();
 	const { jobId, cheapest, clearView, pane } = await jobWithThreeQuotes(clock);
 
@@ -58,7 +58,7 @@ test('the stand-in reads the quotes, then the shortlisted vendors, then proposes
 	]);
 });
 
-test('with no eligible quote the stand-in asks for more: the job keeps quoting and a follow-up is due later', async () => {
+test('with no eligible quote the agent asks for more and schedules a follow-up', async () => {
 	const clock = testClock();
 	const jobId = await quotingJob(clock);
 	const vendor = await unlicensedVendor('Cheap');
