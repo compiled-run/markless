@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
@@ -197,17 +197,35 @@ export function nodeGlobalUses(code: string): NodeGlobalUse[] {
 	return module ? globalUsesIn(module, code) : [];
 }
 
+interface GlobalUseSite {
+	readonly use: NodeGlobalUse;
+	readonly name: string;
+	readonly start: number;
+	readonly end: number;
+	readonly write: boolean;
+}
+
 function globalUsesIn(module: Module, code: string): NodeGlobalUse[] {
-	const uses: NodeGlobalUse[] = [];
+	return globalUseSites(module, code).map((site) => site.use);
+}
+
+function globalUseSites(module: Module, code: string): GlobalUseSite[] {
+	const sites: GlobalUseSite[] = [];
 	for (const reference of module.references) {
 		if (reference.binding !== null) continue;
 		if (!(NODE_ONLY_GLOBALS as readonly string[]).includes(reference.name)) continue;
 		if (reference.inTypePosition) continue;
 		if (allowedUse(module, reference)) continue;
 		const node = reference.node as unknown as AstNode;
-		uses.push({ name: reference.name, ...lineAndColumn(code, node.start) });
+		sites.push({
+			use: { name: reference.name, ...lineAndColumn(code, node.start) },
+			name: reference.name,
+			start: node.start,
+			end: node.end,
+			write: isWriteTarget(module, node),
+		});
 	}
-	return uses;
+	return sites;
 }
 
 export const SERVER_IN_BROWSER_ERROR = 'MARKLESS_SERVER_IN_BROWSER';
@@ -217,6 +235,10 @@ const SERVER_ENV_SPECIFIER = 'virtual:markless-server-env';
 const SERVER_ENV_ID_PREFIX = `\0${SERVER_ENV_SPECIFIER}?`;
 const SERVER_ENV_SPECIFIER_RE = /^virtual:markless-server-env\?/;
 const SERVER_ENV_LOCAL = '__marklessServerEnv';
+const NODE_GLOBAL_SPECIFIER = 'virtual:markless-node-global';
+const NODE_GLOBAL_ID_PREFIX = `\0${NODE_GLOBAL_SPECIFIER}?`;
+const NODE_GLOBAL_SPECIFIER_RE = /^virtual:markless-node-global\?/;
+const NODE_GLOBAL_LOCAL = '__marklessNodeGlobal';
 
 export interface ServerEnvRead {
 	/** The variable read, or `process.env` for the whole object or a computed key. */
@@ -264,36 +286,38 @@ function envReadsIn(module: Module): ServerEnvRead[] {
 
 /** The module a browser build imports in place of `importer`'s env reads, one export per variable. */
 export function serverEnvSpecifier(importer: string, names: readonly string[]): string {
-	return `${SERVER_ENV_SPECIFIER}?${new URLSearchParams({ from: importer, names: names.join(',') })}`;
+	return valuesSpecifier(SERVER_ENV_SPECIFIER, importer, names);
 }
 
-function serverEnvQuery(id: string) {
-	const query = new URLSearchParams(id.slice(SERVER_ENV_ID_PREFIX.length));
+function valuesSpecifier(specifier: string, importer: string, names: readonly string[]) {
+	return `${specifier}?${new URLSearchParams({ from: importer, names: names.join(',') })}`;
+}
+
+function valuesQuery(id: string) {
+	const query = new URLSearchParams(id.slice(id.indexOf('?') + 1));
 	return { importer: query.get('from') ?? '', names: (query.get('names') ?? '').split(',') };
 }
 
-// The browser build reads each env value from a module of its own, so tree-shaking tells which reads the page keeps; dev calls it, and the call throws.
-function withServerEnvImports(code: string, id: string, reads: readonly ServerEnvRead[], dev: boolean) {
-	const names = [...new Set(reads.map((read) => read.name))];
-	const output = new RolldownMagicString(code);
-	for (const read of reads)
-		output.overwrite(
-			read.start,
-			read.end,
-			`${SERVER_ENV_LOCAL}${names.indexOf(read.name)}${dev ? '()' : ''}`,
-		);
-	const bindings = names.map(
-		(name, index) => `${JSON.stringify(name)} as ${SERVER_ENV_LOCAL}${index}`,
-	);
+// Each site reads its value from a module of its own, so tree-shaking tells which sites the page keeps; dev calls it, and the call throws.
+function importValues(
+	output: RolldownMagicString,
+	sites: readonly { readonly name: string; readonly start: number; readonly end: number }[],
+	specifier: string,
+	local: string,
+	id: string,
+	call: boolean,
+) {
+	const names = [...new Set(sites.map((site) => site.name))];
+	for (const site of sites)
+		output.overwrite(site.start, site.end, `${local}${names.indexOf(site.name)}${call ? '()' : ''}`);
+	const bindings = names.map((name, index) => `${JSON.stringify(name)} as ${local}${index}`);
 	output.prepend(
-		`import { ${bindings.join(', ')} } from ${JSON.stringify(serverEnvSpecifier(id, names))};\n`,
+		`import { ${bindings.join(', ')} } from ${JSON.stringify(valuesSpecifier(specifier, id, names))};\n`,
 	);
-	return { code: output.toString(), map: output.generateMap({ hires: true }).toString() };
 }
 
-// Each export holds a value no constant folding sees through, so a read the browser keeps names its export.
-function serverEnvModule(id: string) {
-	const { names } = serverEnvQuery(id);
+// Each export holds a value no constant folding sees through, so a use the browser keeps names its export.
+function valuesModule(names: readonly string[]) {
 	return names
 		.map(
 			(name, index) =>
@@ -301,6 +325,27 @@ function serverEnvModule(id: string) {
 		)
 		.join('\n');
 }
+
+// A browser build loads a server-only module or env file as such values, one per export, so its rendered exports tell what the page keeps; its re-exports stay, so each module they reach is judged on its own.
+function standInModule(module: Module): string | undefined {
+	if (module.moduleFlags.usesModule || module.moduleFlags.usesExports) return undefined;
+	const lines: string[] = [];
+	for (const entry of module.exports) {
+		if (entry.typeOnly) continue;
+		const name = JSON.stringify(entry.name);
+		const from = JSON.stringify(entry.specifier);
+		const index = lines.length;
+		if (entry.kind === 'named') lines.push(`const v${index} = [];\nexport { v${index} as ${name} };`);
+		else if (entry.kind === 'reExport')
+			lines.push(`export { ${JSON.stringify(entry.fromName)} as ${name} } from ${from};`);
+		else if (entry.kind === 'namespace') lines.push(`export * as ${name} from ${from};`);
+		else if (entry.kind === 'star') lines.push(`export * from ${from};`);
+		else return undefined;
+	}
+	return lines.join('\n');
+}
+
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 
 export interface ChainLink {
 	readonly id: string;
@@ -512,6 +557,53 @@ function devChain(environment: GuardedEnvironment, id: string): ChainLink[] {
 // Rolldown's helper module: its Node-only helpers are emitted only for Node output.
 const ROLLDOWN_RUNTIME = '\0rolldown/runtime.js';
 
+// What the browser output keeps: each rendered module's exports, and the external modules its chunks import.
+interface Kept {
+	readonly exports: ReadonlyMap<string, readonly string[]>;
+	readonly imports: ReadonlySet<string>;
+}
+
+type OutputBundle = Record<
+	string,
+	| {
+			readonly type: 'chunk';
+			readonly imports: readonly string[];
+			readonly dynamicImports: readonly string[];
+			readonly modules: Record<string, { readonly renderedExports: readonly string[] }>;
+	  }
+	| { readonly type: 'asset' }
+>;
+
+function keptIn(bundle: OutputBundle): Kept {
+	const exports = new Map<string, readonly string[]>();
+	const imports = new Set<string>();
+	for (const output of Object.values(bundle)) {
+		if (output.type !== 'chunk') continue;
+		for (const id of [...output.imports, ...output.dynamicImports]) imports.add(id);
+		for (const [id, module] of Object.entries(output.modules))
+			exports.set(id, [...(exports.get(id) ?? []), ...module.renderedExports]);
+	}
+	return { exports, imports };
+}
+
+// The names a module's value module renders, for every importer that rewrote its sites to one.
+function keptValues(kept: Kept, prefix: string) {
+	const byImporter = new Map<string, string[]>();
+	for (const [id, names] of kept.exports) {
+		if (!id.startsWith(prefix) || names.length === 0) continue;
+		const { importer } = valuesQuery(id);
+		byImporter.set(importer, [...(byImporter.get(importer) ?? []), ...names]);
+	}
+	return byImporter;
+}
+
+interface Finding<Violation> {
+	readonly violation: Violation;
+	readonly kept: (kept: Kept) => boolean;
+}
+
+const always = () => true;
+
 /**
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
@@ -530,13 +622,25 @@ export function browserNodeGuard(
 		const name = basename(file);
 		return dirname(file) === envDir && (name === '.env' || name.startsWith('.env.'));
 	};
-	const violationsByEnvironment = new Map<string, NodeInBrowserViolation[]>();
+	const standInFor = (id: string) => {
+		if (isEnvFile(id)) return valuesModule(['default']);
+		if (id.includes('?') || !SCRIPT_FILE.test(id) || !isServerOnly(id)) return undefined;
+		const module = parse(readFileSync(id, 'utf8'), { path: id, analyze: true });
+		if (module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) return undefined;
+		return standInModule(module);
+	};
+	const globalsByEnvironment = new Map<string, Finding<NodeInBrowserViolation>[]>();
 	// A resolve is a question any plugin may ask; it counts once the module graph holds the import it answered.
 	const resolvesByEnvironment = new Map<string, { violation: NodeInBrowserViolation; id: string }[]>();
-	const record = (environment: string, violation: NodeInBrowserViolation) => {
-		const list = violationsByEnvironment.get(environment) ?? [];
-		list.push(violation);
-		violationsByEnvironment.set(environment, list);
+	const standInsByEnvironment = new Map<string, Set<string>>();
+	const findingsByEnvironment = new Map<
+		string,
+		{ node: Finding<NodeInBrowserViolation>[]; server: Finding<ServerInBrowserViolation>[] }
+	>();
+	const listIn = <Value>(map: Map<string, Value[]>, environment: string) => {
+		const list = map.get(environment) ?? [];
+		map.set(environment, list);
+		return list;
 	};
 	let root = '';
 	return {
@@ -586,14 +690,14 @@ export function browserNodeGuard(
 			});
 		},
 		buildStart() {
-			violationsByEnvironment.delete(this.environment.name);
-			resolvesByEnvironment.delete(this.environment.name);
+			for (const map of [globalsByEnvironment, resolvesByEnvironment, standInsByEnvironment, findingsByEnvironment])
+				map.delete(this.environment.name);
 		},
 		resolveId: {
 			order: 'pre',
-			filter: { id: [NODE_BUILTIN_SPECIFIER, SERVER_ENV_SPECIFIER_RE] },
+			filter: { id: [NODE_BUILTIN_SPECIFIER, SERVER_ENV_SPECIFIER_RE, NODE_GLOBAL_SPECIFIER_RE] },
 			async handler(source, importer, options) {
-				if (SERVER_ENV_SPECIFIER_RE.test(source))
+				if (SERVER_ENV_SPECIFIER_RE.test(source) || NODE_GLOBAL_SPECIFIER_RE.test(source))
 					return { id: `\0${source}`, moduleSideEffects: false };
 				if (!importer || options.custom?.[CALL_REACH_RESOLVE]) return null;
 				const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
@@ -616,10 +720,9 @@ export function browserNodeGuard(
 						),
 					);
 				}
-				const resolves = resolvesByEnvironment.get(environment.name) ?? [];
-				resolves.push({ violation, id: resolved.id });
-				resolvesByEnvironment.set(environment.name, resolves);
-				return resolved;
+				listIn(resolvesByEnvironment, environment.name).push({ violation, id: resolved.id });
+				// The stand-in does nothing when loaded, so an import nothing uses leaves no trace in the output.
+				return isBrowserExternal(resolved.id) ? { ...resolved, moduleSideEffects: false } : resolved;
 			},
 		},
 		transform: {
@@ -632,35 +735,55 @@ export function browserNodeGuard(
 				if (environment.depsOptimizer?.isOptimizedDepFile(id)) return null;
 				const module = parsed(code);
 				if (!module) return null;
-				const violations = globalUsesIn(module, code).map(
-					(use) => ({ kind: 'global', importer: id, use }) as const,
-				);
-				if (violations.length > 0 && environment.mode === 'dev') {
+				const dev = environment.mode === 'dev';
+				const sites = globalUseSites(module, code);
+				if (sites.length > 0 && dev) {
 					throw new Error(
 						nodeInBrowserMessage(
 							environment.name,
-							violations,
+							sites.map((site) => ({ kind: 'global', importer: id, use: site.use }) as const),
 							(target) => devChain(environment, target),
 							environment.config.root,
 						),
 					);
 				}
-				for (const violation of violations) record(environment.name, violation);
+				// CommonJS is bundled whole, so it keeps a use exactly when the module renders; a write to the global itself always counts.
+				const commonJs =
+					module.sourceType !== 'module' ||
+					(module.imports.length === 0 &&
+						module.exports.length === 0 &&
+						(module.moduleFlags.usesModule || module.moduleFlags.usesExports));
+				const rewritten = commonJs ? [] : sites.filter((site) => !site.write);
+				for (const site of sites) {
+					const violation = { kind: 'global', importer: id, use: site.use } as const;
+					listIn(globalsByEnvironment, environment.name).push({
+						violation,
+						kept: rewritten.includes(site)
+							? (kept) => keptValues(kept, NODE_GLOBAL_ID_PREFIX).get(id)?.includes(site.name) === true
+							: site.write
+								? always
+								: (kept) => kept.exports.has(id),
+					});
+				}
 				// A package may leave process.env to the app; the app's own reads must not survive tree-shaking.
-				if (!isAppModule(id, environment.config.root)) return null;
-				const reads = envReadsIn(module);
-				return reads.length === 0
-					? null
-					: withServerEnvImports(code, id, reads, environment.mode === 'dev');
+				const reads = isAppModule(id, environment.config.root) ? envReadsIn(module) : [];
+				if (rewritten.length === 0 && reads.length === 0) return null;
+				const output = new RolldownMagicString(code);
+				if (rewritten.length > 0)
+					importValues(output, rewritten, NODE_GLOBAL_SPECIFIER, NODE_GLOBAL_LOCAL, id, false);
+				if (reads.length > 0)
+					importValues(output, reads, SERVER_ENV_SPECIFIER, SERVER_ENV_LOCAL, id, dev);
+				return { code: output.toString(), map: output.generateMap({ hires: true }).toString() };
 			},
 		},
-		load: {
-			filter: { id: /^\0virtual:markless-server-env\?/ },
-			handler(id) {
-				const environment = this.environment as unknown as GuardedEnvironment;
-				if (environment.mode !== 'dev') return { code: serverEnvModule(id), moduleSideEffects: false };
+		load(id) {
+			const environment = this.environment as unknown as GuardedEnvironment;
+			if (id.startsWith(NODE_GLOBAL_ID_PREFIX))
+				return { code: valuesModule(valuesQuery(id).names), moduleSideEffects: false };
+			if (id.startsWith(SERVER_ENV_ID_PREFIX)) {
+				const { importer, names } = valuesQuery(id);
+				if (environment.mode !== 'dev') return { code: valuesModule(names), moduleSideEffects: false };
 				// Dev does not tree-shake, so a read reports when the browser performs it.
-				const { importer, names } = serverEnvQuery(id);
 				const failures = names.map((name, index) => {
 					const message = serverInBrowserMessage(
 						environment.name,
@@ -671,7 +794,14 @@ export function browserNodeGuard(
 					return `const v${index} = () => { throw new Error(${JSON.stringify(message)}); };\nexport { v${index} as ${JSON.stringify(name)} };`;
 				});
 				return { code: failures.join('\n'), moduleSideEffects: false };
-			},
+			}
+			if (environment.mode === 'dev') return null;
+			const standIn = standInFor(id);
+			if (standIn === undefined) return null;
+			let standIns = standInsByEnvironment.get(environment.name);
+			if (!standIns) standInsByEnvironment.set(environment.name, (standIns = new Set()));
+			standIns.add(id);
+			return { code: standIn, moduleSideEffects: false };
 		},
 		buildEnd(error) {
 			if (error) return;
@@ -680,85 +810,89 @@ export function browserNodeGuard(
 				const info = this.getModuleInfo(importer);
 				return !!info && (info.importedIds.includes(id) || info.dynamicallyImportedIds.includes(id));
 			};
-			const violations = [
+			const inOutput = (id: string) => (kept: Kept) => kept.exports.has(id) || kept.imports.has(id);
+			const node: Finding<NodeInBrowserViolation>[] = [
 				...(resolvesByEnvironment.get(environment.name) ?? [])
 					.filter(({ violation, id }) => imported(violation.importer, id))
-					.map(({ violation }) => violation),
-				...(violationsByEnvironment.get(environment.name) ?? []),
+					.map(({ violation, id }) => ({ violation, kept: inOutput(id) })),
+				...(globalsByEnvironment.get(environment.name) ?? []),
 			];
-			violationsByEnvironment.delete(environment.name);
-			resolvesByEnvironment.delete(environment.name);
-			const graph = importerGraph(this);
-			// Only the first server-only module on each path: what it imports is the server's business.
-			const serverOnly: ServerInBrowserViolation[] = [];
-			for (const id of this.getModuleIds()) {
-				const kind = isEnvFile(id) ? 'env-file' : isServerOnly(id) ? 'server-only' : undefined;
-				if (!kind) continue;
-				const { static: staticImporters, dynamic } = graph.importers(id);
-				if ([...staticImporters, ...dynamic].some((importer) => !isServerOnly(importer)))
-					serverOnly.push({ kind, importer: id });
-			}
-			if (serverOnly.length > 0)
-				this.error(
-					serverInBrowserMessage(
-						environment.name,
-						serverOnly,
-						(id) => importChain(graph, id),
-						environment.config.root,
-					),
-				);
-
 			const recorded = new Set(
-				violations.map((violation) =>
+				node.map(({ violation }) =>
 					violation.kind === 'builtin' ? `${violation.importer}\0${violation.specifier}` : '',
 				),
 			);
 			const explained = new Set(
-				violations.filter((violation) => violation.kind === 'builtin').map((violation) => violation.importer),
+				node.filter(({ violation }) => violation.kind === 'builtin').map(({ violation }) => violation.importer),
 			);
 			for (const importer of this.getModuleIds()) {
 				const info = this.getModuleInfo(importer);
 				for (const id of [...(info?.importedIds ?? []), ...(info?.dynamicallyImportedIds ?? [])]) {
 					if (isNodeBuiltinSpecifier(id)) {
 						if (!recorded.has(`${importer}\0${id}`))
-							violations.push({ kind: 'builtin', importer, specifier: id });
+							node.push({ violation: { kind: 'builtin', importer, specifier: id }, kept: inOutput(id) });
 					} else if (isBrowserExternal(id) && !explained.has(importer)) {
-						violations.push({ kind: 'browser-field', importer });
+						node.push({ violation: { kind: 'browser-field', importer }, kept: always });
 					}
 				}
 			}
-			if (violations.length === 0) return;
-			this.error(
-				nodeInBrowserMessage(
-					environment.name,
-					violations,
-					(id) => importChain(graph, id),
-					environment.config.root,
-				),
-			);
+
+			const graph = importerGraph(this);
+			const standIns = standInsByEnvironment.get(environment.name) ?? new Set<string>();
+			const isServerSide = (id: string) => isServerOnly(id) || isEnvFile(id);
+			// A stand-in counts when the page keeps one of its own exports; a module loaded as itself counts by being in the graph.
+			const keeps = (id: string, kept: Kept) => !standIns.has(id) || (kept.exports.get(id)?.length ?? 0) > 0;
+			// Only the first server-only module on each path is named; what it reaches through other server modules counts toward it.
+			const server: Finding<ServerInBrowserViolation>[] = [];
+			for (const id of this.getModuleIds()) {
+				const kind = isEnvFile(id) ? 'env-file' : isServerOnly(id) ? 'server-only' : undefined;
+				if (!kind) continue;
+				const { static: staticImporters, dynamic } = graph.importers(id);
+				if (![...staticImporters, ...dynamic].some((importer) => !isServerOnly(importer))) continue;
+				const region = new Set([id]);
+				for (const member of region) {
+					const info = this.getModuleInfo(member);
+					for (const next of [...(info?.importedIds ?? []), ...(info?.dynamicallyImportedIds ?? [])])
+						if (isServerSide(next)) region.add(next);
+				}
+				server.push({
+					violation: { kind, importer: id },
+					kept: (kept) => [...region].some((member) => keeps(member, kept)),
+				});
+			}
+			findingsByEnvironment.set(environment.name, { node, server });
 		},
 		generateBundle(_, bundle) {
-			const reads: ServerInBrowserViolation[] = [];
-			for (const output of Object.values(bundle)) {
-				if (output.type !== 'chunk') continue;
-				for (const [id, module] of Object.entries(output.modules)) {
-					if (!id.startsWith(SERVER_ENV_ID_PREFIX) || module.renderedExports.length === 0)
-						continue;
-					const { importer } = serverEnvQuery(id);
-					reads.push({ kind: 'server-env', importer, names: module.renderedExports });
-				}
-			}
-			if (reads.length === 0) return;
 			const environment = this.environment as unknown as GuardedEnvironment;
+			const kept = keptIn(bundle as unknown as OutputBundle);
 			const graph = importerGraph(this);
-			this.error(
-				serverInBrowserMessage(
-					environment.name,
-					reads,
-					(id) => importChain(graph, id),
-					environment.config.root,
-				),
+			const chainOf = (id: string) => importChain(graph, id);
+			const findings = findingsByEnvironment.get(environment.name);
+			const server = (findings?.server ?? []).filter((finding) => finding.kept(kept));
+			if (server.length > 0)
+				this.error(
+					serverInBrowserMessage(
+						environment.name,
+						server.map((finding) => finding.violation),
+						chainOf,
+						environment.config.root,
+					),
+				);
+			const node = (findings?.node ?? []).filter((finding) => finding.kept(kept));
+			if (node.length > 0)
+				this.error(
+					nodeInBrowserMessage(
+						environment.name,
+						node.map((finding) => finding.violation),
+						chainOf,
+						environment.config.root,
+					),
+				);
+			const reads: ServerInBrowserViolation[] = [...keptValues(kept, SERVER_ENV_ID_PREFIX)].map(
+				([importer, names]) => ({ kind: 'server-env', importer, names }),
 			);
+			if (reads.length > 0)
+				this.error(serverInBrowserMessage(environment.name, reads, chainOf, environment.config.root));
 		},
 	};
 }

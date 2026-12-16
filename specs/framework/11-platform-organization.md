@@ -143,6 +143,12 @@ the dependencies it pre-bundles. The Vite adapter fails with
   that bundles it. A `require("x")` with a literal name is judged by the
   module it reaches.
 
+A production build or worker bundle judges what its output keeps after
+tree-shaking: an import of a built-in that nothing the page keeps uses, or a
+global used only inside an export the page drops, does not fail. The dev
+server and its pre-bundling do not tree-shake, so they fail on any such
+import or use in a module the browser loads.
+
 The error lists every module from the page entry to the Node import and tells
 the author to move what the browser needs (often one constant or type) into a
 module that imports nothing from Node. There is no allow list and no warning
@@ -153,12 +159,15 @@ browser files a second time, independently (`scripts/ci/browser-output-scan.mjs`
 
 A production browser build also fails, with `MARKLESS_SERVER_IN_BROWSER`, when:
 
-- a module in the app's `server/`, `api/` or `middleware/` folder is in the
-  browser's module graph. The router declares these folders to the bundler's
-  guard; the error names the chain to the first such module on each path,
-  not the modules it imports in turn;
-- an env file Vite loads (`.env` or `.env.<anything>` in `envDir`) is in the
-  browser's module graph, for example through `?raw` or `?url`;
+- the browser output keeps anything from a module in the app's `server/`,
+  `api/` or `middleware/` folder: an export the page uses, even one the
+  bundler would inline as a constant, or anything reached through re-exports,
+  `export *` or `export * as`, at any depth. The router declares these
+  folders to the bundler's guard; the error names the chain to the first
+  such module on each path, not the modules it imports in turn. A browser
+  module may import one and use none of it; nothing of it ships;
+- the browser output keeps an env file Vite loads (`.env` or
+  `.env.<anything>` in `envDir`), for example through `?raw` or `?url`;
 - the app's own code keeps a `process.env.NAME` read (any name but
   `NODE_ENV`, not under a `typeof process` guard) after tree-shaking. The
   browser would read `undefined`. Reads in packages are left alone.
@@ -167,6 +176,12 @@ A folder is judged by the module's real path on disk, so another letter
 case (`../Server/db.ts` on a case-insensitive file system) or a symlinked
 folder counts as the folder it names. Web worker bundles get the same
 checks.
+
+In the browser build, each such module is loaded as one stand-in value per
+export, which no constant folding inlines, so its rendered exports tell what
+the page keeps; its source is never bundled. A server-only module the
+analyzer cannot read as a JavaScript or TypeScript ES module (CommonJS, or
+another language) is judged by being in the browser's module graph.
 
 These checks run on the module graph after Rolldown has dropped the
 `import.meta.env.SSR` half of a loader, so the documented split

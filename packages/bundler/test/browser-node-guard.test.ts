@@ -543,6 +543,16 @@ describe('a browser build that keeps server code or a server env read', () => {
 		expect(message).not.toContain('server/rows.ts');
 	});
 
+	test('a server-only constant the bundler would inline into the page still fails', async () => {
+		const root = await app({
+			'index.html': html,
+			'main.ts': "import { LIMIT, NAME } from './limits.ts';\nconsole.log(LIMIT, NAME);",
+			'limits.ts': "export const LIMIT = 42;\nexport const NAME = 'n';",
+		});
+		const message = await guardedBuild(root, (id) => id === join(root, 'limits.ts'));
+		expect(message).toContain('  → limits.ts\n      is server-only');
+	});
+
 	test.each(['raw', 'url'])(
 		'an env file imported with ?%s fails and its text ships nowhere',
 		async (query) => {
@@ -782,13 +792,13 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 		for (const rule of rules) {
 			// Dev does not tree-shake: the browser requests the whole module, and an env read throws only when it runs.
 			const devLoadsAll = mode === 'dev' && rule !== 'env read';
-			// The build fails on a module whose export the browser drops: fixed in the next commit.
-			const knownFalseFailure = mode !== 'dev' && rule !== 'env read';
 			for (const variant of ['own', 're-export', 'import'] as const) {
-				(knownFalseFailure ? test.fails : test)(`${mode}, ${rule}: an export the browser drops, ${variant}`, async () => {
+				test(`${mode}, ${rule}: an export the browser drops, ${variant}`, async () => {
 					const shape = dropped(variant, rule, false);
 					const message = await outcome(mode, rule, shape);
-					if (devLoadsAll) expectFailure(message, rule, shape);
+					// A server-only module's other export is server code too.
+					const keepsServerCode = variant === 'own' && rule.startsWith('server-only');
+					if (devLoadsAll || keepsServerCode) expectFailure(message, rule, shape);
 					else expect(message).toBe('');
 				});
 				test(`${mode}, ${rule}: the same export kept, ${variant}`, async () => {
