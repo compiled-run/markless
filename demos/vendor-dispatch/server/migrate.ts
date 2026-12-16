@@ -52,3 +52,11 @@ async function migrationFiles(directory: string): Promise<string[]> {
 	}
 	return files;
 }
+
+if (import.meta.main) {
+	const { sql } = await import('./db.ts');
+	const { systemClock } = await import('./clock.ts');
+	const applied = await migrate(sql, systemClock);
+	console.log(applied.length === 0 ? 'Nothing to apply.' : `Applied ${applied.join(', ')}.`);
+	await sql.end();
+}
