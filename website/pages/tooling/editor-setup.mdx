@@ -59,7 +59,7 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 - `@markless/typescript-plugin` adds Markless suggestions, hints, errors and `.tsrx` imports.
 - `@markless/router/typescript-plugin` suggests your page addresses inside `href`.
 
-Not sure a line is right? Run `npm run doctor -- --no-build`. It prints the `tsrx.compiler` line to add if it's missing.
+Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `tsrx` block, hovering a name in a `.tsrx` file shows nothing.
 
 ## Each editor finds the pieces its own way
 

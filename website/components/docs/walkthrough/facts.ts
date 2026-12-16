@@ -4,7 +4,7 @@
 export const SHOWN_SCRIPTS = ['dev', 'build', 'preview'] as const;
 
 /** Files every starter gets, before its own. */
-export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'scripts/markless-doctor.mjs', 'public/', '.vscode/', '.zed/'] as const;
+export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'public/', '.vscode/', '.zed/'] as const;
 
 /** The four starters as the menu shows them, and the files each writes on top of the common ones. The first file is the page you edit. */
 export const STARTERS = [

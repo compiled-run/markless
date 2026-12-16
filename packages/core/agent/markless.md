@@ -16,9 +16,9 @@ Use this file as the guidance for the installed `@markless/core` version in the 
 - Prefer build diagnostics over guesses. If the compiler rejects an authored shape, change that shape instead of suppressing the gate.
 - In tests, wait for an observable DOM result. A graph flush is not necessarily a DOM commit barrier.
 
-## Run the project doctor
+## Build and check the app first
 
-Run the app's `doctor` package script first for environment, dependency, and production-build failures. Follow the concrete failing check, then run the consuming application's own checks; framework package tests alone do not prove that an application still works.
+Run the app's `build` and `check` package scripts first. A Markless build error names the construct it refuses and the fix; change that shape rather than suppressing the gate. Then run the consuming application's own checks; framework package tests alone do not prove that an application still works.
 
 ## Analyzer and Witness evidence
 
@@ -35,7 +35,7 @@ Do not copy channel protocol strings or configuration constants into application
 ## Diagnose resume failures
 
 1. Reproduce against a production build as well as development.
-2. Run the doctor and fix version skew or build failures first.
+2. Fix build failures first, and check that every installed `@markless/*` package is the same version.
 3. Use the analyzer's public payload-wiring and locator-resolution collectors to compare served payload claims, runtime registrations, and resolved DOM targets.
 4. Use the preload-integrity and request-window helpers for code that arrives too late, and the debug-strip evaluator to distinguish debug-enabled evidence from an unflagged production artifact.
 5. When testing explicit resume entry points, import the public resume helpers from `@markless/core` or its documented runtime entry points. Do not invent a rerender or a second run of component bodies as a recovery path.
