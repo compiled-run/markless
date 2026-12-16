@@ -544,6 +544,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// A page that shows loaded values carries the change count its answers include, read before they load.
 		const producedAt = changesAt();
 		let showsLoaded = false;
+		// A value that failed, or was still loading when the head went out, is not what a check at this count finds.
+		let allFulfilled = true;
 		const routedArtifact = {
 			...pageArtifact,
 			...(options.prerenderWakeEntryPath
@@ -554,6 +556,10 @@ export function createServerEntry(options: ServerEntryOptions) {
 				if (documentStorageRecords(output.state).length > 0) rendersStorage = true;
 				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0)
 					showsLoaded = true;
+				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
+				allFulfilled = ((output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? []).every(
+					(record) => record.async !== true || record.snapshot?.status === 'fulfilled',
+				);
 				return output;
 			},
 		};
@@ -588,7 +594,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		if (options.render === 'blocking') {
 			const pageHtml = withChangesMeta(
 				splitPageHtml(await renderToString(routedArtifact as never, renderOptions)),
-				showsLoaded && producedAt,
+				showsLoaded && (allFulfilled ? producedAt : UNSETTLED_AT),
 			);
 			const shell = await renderDocumentShell(
 				documentModule,
@@ -608,7 +614,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
-		const pageHtml = withChangesMeta(splitPageHtml(stream.shell), showsLoaded && producedAt);
+		const pageHtml = withChangesMeta(splitPageHtml(stream.shell), showsLoaded && (allFulfilled ? producedAt : UNSETTLED_AT));
 		const shell = await renderDocumentShell(
 			documentModule,
 			pageProps,
@@ -698,6 +704,9 @@ function loadKey(url: URL, headers: Headers, locals: object | undefined, readsVi
 		readsVisitor ? [...headers.entries()].sort(([left], [right]) => (left < right ? -1 : 1)) : null,
 	]);
 }
+
+// No count: the page is checked when it connects and sent every answer.
+const UNSETTLED_AT = 'unsettled';
 
 function withChangesMeta(page: PageHtml, at: string | false): PageHtml {
 	return at ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${at}">` } : page;
