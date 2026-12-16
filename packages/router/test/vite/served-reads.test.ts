@@ -60,16 +60,16 @@ async function responses(path: string): Promise<Record<string, string>> {
 }
 
 describe.each([
-	{ path: '/row', shown: ['Ada'], unread: [HASH_ADA, EMAIL_ADA], leaks: true },
-	{ path: '/child', shown: ['Ada'], unread: [HASH_ADA, EMAIL_ADA], leaks: true },
-	{ path: '/imported-child', shown: ['Ada'], unread: [HASH_ADA, EMAIL_ADA], leaks: true },
-	{ path: '/list', shown: ['Ada', 'Bo'], unread: [HASH_ADA, HASH_BO, EMAIL_ADA], leaks: true },
-	{ path: '/derived', shown: ['ADA'], unread: [HASH_ADA, EMAIL_ADA], leaks: true },
-	{ path: '/handler-later', shown: ['Ada', EMAIL_ADA], unread: [HASH_ADA], leaks: true },
-	{ path: '/error-hidden', shown: ['Could not load.'], unread: [ERROR_MESSAGE], leaks: true },
-	{ path: '/error-shown', shown: [ERROR_MESSAGE], unread: [], leaks: false },
-])('$path', ({ path, shown, unread, leaks }) => {
-	(leaks ? test.fails : test)('sends what its code reads and nothing else', async () => {
+	{ path: '/row', shown: ['Ada'], unread: [HASH_ADA, EMAIL_ADA] },
+	{ path: '/child', shown: ['Ada'], unread: [HASH_ADA, EMAIL_ADA] },
+	{ path: '/imported-child', shown: ['Ada'], unread: [HASH_ADA, EMAIL_ADA] },
+	{ path: '/list', shown: ['Ada', 'Bo'], unread: [HASH_ADA, HASH_BO, EMAIL_ADA] },
+	{ path: '/derived', shown: ['ADA'], unread: [HASH_ADA, EMAIL_ADA] },
+	{ path: '/handler-later', shown: ['Ada', EMAIL_ADA], unread: [HASH_ADA] },
+	{ path: '/error-hidden', shown: ['Could not load.'], unread: [ERROR_MESSAGE] },
+	{ path: '/error-shown', shown: [ERROR_MESSAGE], unread: [] },
+])('$path', ({ path, shown, unread }) => {
+	test('sends what its code reads and nothing else', async () => {
 		for (const [transport, body] of Object.entries(await responses(path))) {
 			for (const field of shown) expect(body, `${transport} shows ${field}`).toContain(field);
 			for (const field of unread)
@@ -90,7 +90,7 @@ async function open(path: string): Promise<{ page: Page; errors: string[] }> {
 	return { page, errors };
 }
 
-test.fails('narrowed rows still re-render from the served items after resume', async () => {
+test('narrowed rows still re-render from the served items after resume', async () => {
 	expect((await responses('/list-toggle')).document).not.toContain(HASH_ADA);
 	const { page, errors } = await open('/list-toggle');
 	const rows = () => page.locator('[data-list] li').allTextContents();

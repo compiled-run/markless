@@ -279,7 +279,7 @@ async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext
 	const marklessSsrState = marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren);
 	return {
 		html: marklessSsrHtml,
-		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots),
+		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots, [["computed:details",[["title"]],0]]),
 		view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) },
 		servedBranches: marklessSsrBranches,
 		elementCount: marklessSsrComposition.elementCount,

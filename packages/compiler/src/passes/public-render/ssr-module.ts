@@ -1,4 +1,5 @@
 import { componentCatchErrorNames } from './boundary-runner.ts';
+import { servedValueReadsArgument } from './served-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import { stripAuthoredExpression, stripAuthoredStatements } from './authored-strip.ts';
 import {
@@ -362,7 +363,7 @@ export function emitPublicSsrRenderModule(
 		`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, rootInfo.componentName)};`,
 		'	return {',
 		'		html: marklessSsrHtml,',
-		'		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots),',
+		`		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots${servedValueReadsArgument(input, rootInfo.componentName)}),`,
 		'		view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) },',
 		...(streamsArms ? ['		servedBranches: marklessSsrBranches,'] : []),
 		'		elementCount: marklessSsrComposition.elementCount,',

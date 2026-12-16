@@ -42,7 +42,13 @@ import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
-import { ASYNC_BOUNDARY_ARM, serializeGraphValue, valueAlongPaths } from '@markless/serializer';
+import {
+	ASYNC_BOUNDARY_ARM,
+	serializeGraphValue,
+	snapshotAlongReads,
+	valueAlongPaths,
+	type ServedValueRead,
+} from '@markless/serializer';
 import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
@@ -810,9 +816,16 @@ async function marklessSsrSettleAsyncComputed(
 export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
 	state: T,
 	snapshots: ReadonlyArray<SsrAsyncSnapshotEntry>,
+	reads: ReadonlyArray<ServedValueRead> = [],
 ) {
 	if (snapshots.length === 0) return state;
-	const byId = new Map(snapshots.map((entry) => [entry.graphNodeId, entry.snapshot]));
+	const readOf = new Map(reads.map((read) => [read[0], read]));
+	const byId = new Map(
+		snapshots.map((entry) => {
+			const read = readOf.get(entry.graphNodeId);
+			return [entry.graphNodeId, read ? snapshotAlongReads(entry.snapshot, read) : entry.snapshot];
+		}),
+	);
 	// The record that replaces a composed state stands in for it at the level
 	// above, so the render registry composition filed on it travels along.
 	return marklessCarryWidgetRegistry(state, {
