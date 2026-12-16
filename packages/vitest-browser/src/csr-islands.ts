@@ -30,6 +30,8 @@ export type CsrIslandComponent = CsrRenderArtifact | (() => unknown);
 export type ComposedCsrIslands = {
 	/** The merged mount @markless/web render() starts one runtime over. */
 	readonly output: CsrRenderOutput;
+	/** Every island's row parts, which an MDX page's runtime gets from its islands. */
+	readonly rowParts: NonNullable<CsrRenderArtifact['rowParts']>;
 	readonly state: CsrRenderOutput['state'];
 	readonly view: CsrRenderOutput['view'];
 };
@@ -111,6 +113,9 @@ export async function composeCsrIslands(
 				? { renderData: composeIslandRenderData(islandRenderData) as CsrRenderOutput['renderData'] }
 				: {}),
 		},
+		rowParts: components.flatMap((component) =>
+			typeof component === 'function' ? [] : (component.rowParts ?? []),
+		),
 		state,
 		view,
 	};

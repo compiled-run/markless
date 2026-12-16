@@ -101,7 +101,7 @@ export async function renderCsrIslands(
 	options: BrowserRenderOptions = {},
 ): Promise<CsrIslandsRenderResult> {
 	const composed = await composeCsrIslands(components, globalDomDocument());
-	const result = await render({ renderCsr: () => composed.output }, options);
+	const result = await render({ renderCsr: () => composed.output, rowParts: composed.rowParts }, options);
 	return { ...result, state: composed.state, view: composed.view };
 }
 
