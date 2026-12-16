@@ -269,9 +269,9 @@ describe('generator controls', () => {
 			demo,
 			meta({ family: 'resizable', showAll: [{ part: 'root', prop: 'onChange' }] }),
 		);
-		expect(controls[0]?.parameter).toBe('resizable.ResizableSizes');
-		expect(module).toContain('onChange={(next: resizable.ResizableSizes) => {');
-		expect(module).not.toMatch(/next: ResizableSizes/);
+		expect(controls[0]?.parameter).toBe('resizable.Sizes');
+		expect(module).toContain('onChange={(next: resizable.Sizes) => {');
+		expect(module).not.toMatch(/next: Sizes/);
 	});
 
 	it('leaves a parameter of plain and global types unqualified', async () => {

@@ -1,5 +1,4 @@
 import { computed } from '@markless/core';
-import type { PadPoint } from '../index.ts';
 import { pad } from '../../index.ts';
 
 const FIELD = 'display: block; width: 200px; height: 200px';
@@ -11,7 +10,7 @@ const CONTROLS = [
 
 // The curve is the consumer's own drawing: the family holds two points and knows
 // nothing about easing.
-function curvePath(points: readonly PadPoint[]): string {
+function curvePath(points: readonly pad.Point[]): string {
 	const first = points[0] ?? { id: 'p1', x: 0, y: 0 };
 	const second = points[1] ?? { id: 'p2', x: 1, y: 1 };
 	const x1 = first.x * 100;

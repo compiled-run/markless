@@ -4,15 +4,13 @@ export {
 	AccordionItemLabel as itemlabel,
 	AccordionItemTrigger as itemtrigger,
 	AccordionRoot as root,
-	accordionItemState,
 	accordionItemState as itemstate,
-	accordionState,
 	accordionState as state,
 } from './accordion.tsrx';
 export type {
-	AccordionItemContentProps,
-	AccordionItemLabelProps,
-	AccordionItemProps,
-	AccordionItemTriggerProps,
-	AccordionRootProps,
+	AccordionItemContentProps as ItemContentProps,
+	AccordionItemLabelProps as ItemLabelProps,
+	AccordionItemProps as ItemProps,
+	AccordionItemTriggerProps as ItemTriggerProps,
+	AccordionRootProps as RootProps,
 } from './accordion-types.ts';

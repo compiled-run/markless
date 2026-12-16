@@ -4,13 +4,12 @@ export {
 	ProgressRoot as root,
 	ProgressTrack as track,
 	ProgressValueLabel as valuelabel,
-	progressState,
 	progressState as state,
 } from './progress.tsrx';
 export type {
-	ProgressIndicatorProps,
-	ProgressLabelProps,
-	ProgressRootProps,
-	ProgressTrackProps,
-	ProgressValueLabelProps,
+	ProgressIndicatorProps as IndicatorProps,
+	ProgressLabelProps as LabelProps,
+	ProgressRootProps as RootProps,
+	ProgressTrackProps as TrackProps,
+	ProgressValueLabelProps as ValueLabelProps,
 } from './progress-types.ts';

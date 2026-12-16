@@ -1,5 +1,4 @@
 import { computed, element, state } from '@markless/core';
-import type { PadPoint } from '@markless/ui/pad';
 import {
 	buttongroup,
 	calendar,
@@ -1039,7 +1038,7 @@ const CONTROLS = [
 
 // The curve is the page's own drawing: the family holds two points and knows
 // nothing about easing.
-function curvePath(points: readonly PadPoint[]): string {
+function curvePath(points: readonly pad.Point[]): string {
 	const first = points[0] ?? { id: 'p1', x: 0, y: 0 };
 	const second = points[1] ?? { id: 'p2', x: 1, y: 1 };
 	return `M 0 100 C ${first.x * 100} ${100 - first.y * 100} ${second.x * 100} ${100 - second.y * 100} 100 0`;

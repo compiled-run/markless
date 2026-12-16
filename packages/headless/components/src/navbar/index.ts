@@ -5,14 +5,13 @@ export {
 	NavbarItemTrigger as itemtrigger,
 	NavbarRoot as root,
 	NavbarTrigger as trigger,
-	navbarState,
 	navbarState as state,
 } from './navbar.tsrx';
 export type {
-	NavbarItemContentProps,
-	NavbarItemLinkProps,
-	NavbarItemProps,
-	NavbarItemTriggerProps,
-	NavbarRootProps,
-	NavbarTriggerProps,
+	NavbarItemContentProps as ItemContentProps,
+	NavbarItemLinkProps as ItemLinkProps,
+	NavbarItemProps as ItemProps,
+	NavbarItemTriggerProps as ItemTriggerProps,
+	NavbarRootProps as RootProps,
+	NavbarTriggerProps as TriggerProps,
 } from './navbar-types.ts';

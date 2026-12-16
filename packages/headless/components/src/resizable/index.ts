@@ -2,7 +2,6 @@ export {
 	ResizableItem as item,
 	ResizableRoot as root,
 	ResizableThumb as thumb,
-	resizableState,
 	resizableState as state,
 } from './resizable.tsrx';
 export {
@@ -31,9 +30,9 @@ export {
 	startingSizes,
 } from './resizable-walk.ts';
 export type {
-	ResizableItemProps,
-	ResizableOrientation,
-	ResizableRootProps,
-	ResizableSizes,
-	ResizableThumbProps,
+	ResizableItemProps as ItemProps,
+	ResizableOrientation as Orientation,
+	ResizableRootProps as RootProps,
+	ResizableSizes as Sizes,
+	ResizableThumbProps as ThumbProps,
 } from './resizable-types.ts';

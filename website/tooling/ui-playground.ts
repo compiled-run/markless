@@ -611,8 +611,8 @@ const GLOBAL_TYPES = new Set([
 ]);
 
 /**
- * A parameter typed with the family's own alias (`ResizableSizes`) is written
- * through the family namespace the module already imports (`resizable.ResizableSizes`).
+ * A parameter typed with the family's own alias (`Sizes`) is written
+ * through the family namespace the module already imports (`resizable.Sizes`).
  */
 function qualifiedParameter(family: string, parameter: string): string {
 	const names = [...new Set(parameter.match(/(?<![.\w$'"])[A-Z][\w$]*/g) ?? [])].filter(

@@ -8,7 +8,7 @@ export default function App() @{
 		<p>{`Picked ${picked.value}`}</p>
 		<calendar.root
 			month="2026-08-01"
-			onChange={(next: calendar.CalendarValue) => {
+			onChange={(next: calendar.Value) => {
 				picked.value = typeof next === 'string' ? next : 'none';
 			}}
 		>

@@ -6,15 +6,14 @@ export {
 	ToggleRoot as root,
 	ToggleThumb as thumb,
 	ToggleTrigger as trigger,
-	toggleState,
 	toggleState as state,
 } from './toggle.tsrx';
 export type {
-	ToggleDescriptionProps,
-	ToggleErrorProps,
-	ToggleFieldProps,
-	ToggleLabelProps,
-	ToggleRootProps,
-	ToggleThumbProps,
-	ToggleTriggerProps,
+	ToggleDescriptionProps as DescriptionProps,
+	ToggleErrorProps as ErrorProps,
+	ToggleFieldProps as FieldProps,
+	ToggleLabelProps as LabelProps,
+	ToggleRootProps as RootProps,
+	ToggleThumbProps as ThumbProps,
+	ToggleTriggerProps as TriggerProps,
 } from './toggle-types.ts';
