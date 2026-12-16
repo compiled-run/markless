@@ -544,7 +544,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// A page that shows loaded values carries the change count its answers include, read before they load.
 		const producedAt = changesAt();
 		let showsLoaded = false;
-		// A value that failed, or was still loading when the head went out, is not what a check at this count finds.
+		// A value that failed is not what a check at this count finds; one still loading streams the answer this count gives.
 		let allFulfilled = true;
 		const routedArtifact = {
 			...pageArtifact,
@@ -558,7 +558,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					showsLoaded = true;
 				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
 				allFulfilled = ((output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? []).every(
-					(record) => record.async !== true || record.snapshot?.status === 'fulfilled',
+					(record) => record.async !== true || record.snapshot?.status !== 'rejected',
 				);
 				return output;
 			},

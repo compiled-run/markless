@@ -7,8 +7,8 @@
 				"@fixtures/vite-csr",
 				"web/fns/changes-connection"
 			],
-			"set": 4526,
-			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it (+814 B rendered in resume-return-reask, +187 B in resume-async-wiring); the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"set": 5119,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
 			"date": "2026-12-16"
 		},
 		{
@@ -47,24 +47,12 @@
 		{
 			"surface": "fixture-runtime",
 			"path": [
-				"walls",
-				"@fixtures/vite-csr",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": -15,
-			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it; the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
-			"date": "2026-12-16"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
 				"modules",
 				"@fixtures/vite-plus",
 				"web/fns/changes-connection"
 			],
-			"set": 4526,
-			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it (+814 B rendered in resume-return-reask, +187 B in resume-async-wiring); the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"set": 5119,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
 			"date": "2026-12-16"
 		},
 		{
@@ -108,8 +96,8 @@
 				"maxRuntimeChunkGzipBytes",
 				"measured"
 			],
-			"delta": 4,
-			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it; the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"delta": -1,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
 			"date": "2026-12-16"
 		},
 		{
@@ -120,8 +108,8 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": -13,
-			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it; the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"delta": -12,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
 			"date": "2026-12-16"
 		}
 	]

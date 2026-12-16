@@ -1,9 +1,13 @@
-import type { AsyncComputedPlane, RuntimeGraphRead } from '@markless/runtime';
+import type { AsyncComputedPlane, RuntimeGraph, RuntimeGraphRead } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { nameSavesFor } from '../resume-return-reask.ts';
 import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_PATH, type ChangesHandoff } from './changes-protocol.ts';
 
-type Graph = { readonly asyncPlane?: () => AsyncComputedPlane | undefined; readonly read?: RuntimeGraphRead };
+type Graph = {
+	readonly asyncPlane?: () => AsyncComputedPlane | undefined;
+	readonly read?: RuntimeGraphRead;
+	readonly subscribe?: RuntimeGraph['subscribe'];
+};
 type Answer = { readonly graphNodeId: string; readonly value: unknown };
 type Message = { readonly at: string; readonly values?: readonly Answer[]; readonly load?: readonly string[] | 'all' };
 
@@ -112,10 +116,27 @@ async function apply(
 		for (const answer of message.values) {
 			const value = await decode(answer.value as SerializedGraphPayload);
 			const key = served.get(answer.graphNodeId);
+			let inputsKept = false;
+			const take = () =>
+				served.has(answer.graphNodeId) &&
+				plane.answer?.(answer.graphNodeId, value, (next) => (inputsKept = sameKey(next, key)));
+			if (take()) continue;
+			// A value still waiting for its first answer (one the page's own stream delivers) takes this one once it lands.
+			if (inputsKept && plane.nodes.get(answer.graphNodeId)?.snapshot.status === 'pending' && graph.subscribe) {
+				let landed = false;
+				let stop: (() => void) | undefined;
+				const settle = () => {
+					if (landed || plane.nodes.get(answer.graphNodeId)?.snapshot.status === 'pending') return;
+					landed = true;
+					stop?.();
+					take();
+				};
+				stop = graph.subscribe({ id: `markless:changes:${answer.graphNodeId}`, graphNodeId: answer.graphNodeId, run: settle });
+				if (landed) stop();
+				continue;
+			}
 			// A value the person keyed differently, or that was not shown when the page connected, loads again itself.
-			const fits = served.has(answer.graphNodeId) && plane.answer?.(answer.graphNodeId, value, (next) => sameKey(next, key));
-			if (!fits && plane.nodes.has(answer.graphNodeId))
-				load.add(answer.graphNodeId);
+			if (plane.nodes.has(answer.graphNodeId)) load.add(answer.graphNodeId);
 		}
 	}
 	for (const graphNodeId of load) if (!plane.rerun(graphNodeId, true)) plane.rerun(graphNodeId);
