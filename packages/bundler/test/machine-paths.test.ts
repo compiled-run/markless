@@ -84,6 +84,18 @@ test('machinePathLeaks catches a checkout path minted into an identifier', () =>
 	expect(leaks).toEqual(['build/minted.js', 'build/raw-minted.js']);
 });
 
+test.fails('machinePathLeaks catches a bare root spelled as a query value, as a source map names it', () => {
+	const source = `../entries/client-entry.ts?markless-router-root=${encodeURIComponent(root)}&lang.ts`;
+	const leaks = machinePathLeaks(
+		{
+			'build/clean.js.map': { type: 'asset', source: '{"sources":["../src/a.ts"]}' },
+			'build/scoped.js.map': { type: 'asset', source: JSON.stringify({ sources: [source] }) },
+		},
+		[root],
+	);
+	expect(leaks).toEqual(['build/scoped.js.map']);
+});
+
 test('a file linked in from outside the checkout is spelled by its package, not a climb out of the root', async () => {
 	const base = await realpath(await mkdtemp(join(tmpdir(), 'markless-module-id-')));
 	try {
