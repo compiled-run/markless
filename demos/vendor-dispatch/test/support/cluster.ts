@@ -5,9 +5,17 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
-import { isAlive } from './databases.ts';
 
 const run = promisify(execFile);
+
+export function isAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return error instanceof Error && 'code' in error && error.code === 'EPERM';
+	}
+}
 const clustersDirectory = join(tmpdir(), 'vendor-dispatch-postgres');
 
 export type PostgresServer = { serverUrl: string; stop(): Promise<void> };

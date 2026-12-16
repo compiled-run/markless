@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 import { inject } from 'vitest';
+import { isAlive } from './cluster.ts';
 
 export type Admin = postgres.Sql;
 
@@ -57,13 +58,4 @@ export async function emptyTestDatabase(): Promise<{ url: string; drop(): Promis
 			await admin.end();
 		},
 	};
-}
-
-export function isAlive(pid: number): boolean {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch (error) {
-		return error instanceof Error && 'code' in error && error.code === 'EPERM';
-	}
 }
