@@ -8,9 +8,11 @@ import { ConflictError, NotFoundError, violates } from './errors.ts';
 import { appendEvent, type Evidence } from './events.ts';
 import insertJob from './jobs/create-job.sql';
 import selectJob from './jobs/get-job.sql';
+import selectJobs from './jobs/list-jobs.sql';
 import { pageOf } from './paging.ts';
 
 type JobRow = (typeof selectJob)['~reylo']['element'];
+type JobSummaryRow = (typeof selectJobs)['~reylo']['element'];
 
 export type Mover = 'person' | 'agent' | 'approval' | 'rejection' | 'vendor';
 
@@ -55,17 +57,14 @@ export async function createJob(
 }
 
 export async function listJobs(filters: JobFilters): Promise<JobList> {
-	const jobs = await sql<JobSummary[]>`
-		select jobs.*, sites.name as site_name
-		from jobs
-		join sites on sites.id = jobs.site_id
-		where jobs.id < ${filters.before ?? Number.MAX_SAFE_INTEGER}
-		${filters.state ? sql`and jobs.state = ${filters.state}` : sql``}
-		${filters.trade ? sql`and jobs.trade = ${filters.trade}` : sql``}
-		${filters.siteId ? sql`and jobs.site_id = ${filters.siteId}` : sql``}
-		order by jobs.id desc
-		limit ${filters.limit + 1}
-	`;
+	const rows = await selectJobs.run(sql, {
+		before: filters.before,
+		state: filters.state,
+		trade: filters.trade,
+		siteId: filters.siteId,
+		limit: filters.limit + 1,
+	});
+	const jobs: JobSummary[] = rows.map(jobSummaryFromRow);
 	const page = pageOf(jobs, filters.limit);
 	return { jobs: page.rows, nextBefore: page.next };
 }
@@ -89,6 +88,10 @@ export function jobFromRow(row: JobRow): Job {
 		createdAt: new Date(row.created_at),
 		updatedAt: new Date(row.updated_at),
 	};
+}
+
+function jobSummaryFromRow(row: JobSummaryRow): JobSummary {
+	return { ...jobFromRow(row), siteName: row.site_name };
 }
 
 export async function lockJob(transaction: TransactionSql, id: number): Promise<Job> {
