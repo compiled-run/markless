@@ -894,13 +894,17 @@ const East = page.getByTestId('east');
 const West = page.getByTestId('west');
 const Valley = page.getByTestId('valley');
 
+let pointerSteps = 0;
+
+/** A mouse moving over `target`, each call to a new place unless `init` names one. */
 function pointerMove(target: Element, init: PointerEventInit = {}) {
+	pointerSteps += 1;
 	target.dispatchEvent(
 		new PointerEvent('pointermove', {
 			bubbles: true,
 			pointerType: 'mouse',
-			movementX: 1,
-			movementY: 1,
+			clientX: pointerSteps,
+			clientY: pointerSteps,
 			...init,
 		}),
 	);
@@ -975,14 +979,14 @@ for (const mode of MODES) {
 		expect(document.activeElement).toBe(el(Valley));
 	});
 
-	// A list scrolling under a still pointer is reported by WebKit as a move with no movement.
-	test(`${mode}: a pointer event with no movement does not move the highlight`, async () => {
+	// A list scrolling under a still pointer is reported by WebKit as a move to the same place.
+	test(`${mode}: a pointer event where the pointer already was does not move the highlight`, async () => {
 		if (mode === 'CSR') await render(PointerList);
 		else await renderSSR(PointerList);
 
-		await userEvent.hover(North);
+		pointerMove(el(North), { clientX: 40, clientY: 40 });
 		await expect.poll(async () => await focused()).toBe(el(North));
-		pointerMove(el(West), { movementX: 0, movementY: 0 });
+		pointerMove(el(West), { clientX: 40, clientY: 40 });
 		await settle();
 		expect(document.activeElement).toBe(el(North));
 	});

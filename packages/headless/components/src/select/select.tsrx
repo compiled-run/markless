@@ -2,10 +2,12 @@ import { computed, element, shared, state } from '@markless/core';
 import VisuallyHidden from '../base/visually-hidden.tsrx';
 import { toolbarState } from '../toolbar/toolbar.tsrx';
 import {
+	clearPointerHighlight,
 	commitFocusedOption,
 	focusMatchingOption,
 	focusNeighbourOption,
 	focusOpeningOption,
+	highlightOption,
 } from './option-focus.ts';
 import type {
 	SelectContentProps,
@@ -33,6 +35,8 @@ export const selectState = shared(
 			name: '',
 			search: '',
 			searchAt: 0,
+			pointerX: -1,
+			pointerY: -1,
 		});
 		const labelEl = element<HTMLLabelElement | undefined>();
 		const contentEl = element<HTMLDivElement | undefined>();
@@ -184,6 +188,7 @@ export function SelectContent({ children, onDismiss, onKeydown, ...rest }: Selec
 		el={select.contentEl}
 		overlay
 		role="listbox"
+		tabindex={-1}
 		aria-labelledby={select.labelEl}
 		hidden={select.open !== true}
 		ui-open={select.open}
@@ -258,6 +263,8 @@ export function SelectItem({
 	disabled = false,
 	children,
 	onClick,
+	onPointerleave,
+	onPointermove,
 	...rest
 }: SelectItemProps) @{
 	const select = selectState();
@@ -284,6 +291,32 @@ export function SelectItem({
 				select.triggerEl?.focus({ preventScroll: true });
 			}
 			onClick?.(event);
+		}}
+		onPointermove={(event) => {
+			// A move to where the last one was is a list scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const x = event.clientX;
+			const y = event.clientY;
+			const isPointing =
+				event.pointerType !== 'touch' && (x !== select.pointerX || y !== select.pointerY);
+			if (isPointing) {
+				select.pointerX = x;
+				select.pointerY = y;
+			}
+			if (isPointing && item.disabled !== true && select.disabled !== true) {
+				highlightOption(select.optionEls, event.target as HTMLElement);
+			}
+			onPointermove?.(event);
+		}}
+		onPointerleave={(event) => {
+			if (event.pointerType !== 'touch') {
+				clearPointerHighlight(
+					select.optionEls,
+					select.contentEl,
+					event.target as HTMLElement,
+					event.relatedTarget as Node | null,
+				);
+			}
+			onPointerleave?.(event);
 		}}
 	>{children}</div>
 }
