@@ -99,6 +99,21 @@ export async function reviews(recipe: string, page: number): Promise<Review[]> {
 }
 ```
 
+### Shorter import paths
+
+To write `#server/db.ts` instead of `../../server/db.ts`, declare the alias once in `package.json`. This is Node's own `imports` field, and Vite, TypeScript and Markless all read it:
+
+```json title="package.json"
+{
+	"imports": {
+		"#server/*": "./server/*",
+		"#components/*": "./components/*"
+	}
+}
+```
+
+The build checks an aliased import like any other: browser code that imports `#server/db.ts` still stops it with `MARKLESS_SERVER_IN_BROWSER`. A `resolve.alias` in `vite.config.ts` works too, but TypeScript then needs the same alias again as tsconfig `paths`. To use tsconfig `paths` alone, set `resolve: { tsconfigPaths: true }` in `vite.config.ts` and add `"**/*.tsrx"` to the tsconfig's `include`. Vite applies `paths` only to files the tsconfig includes, and a folder entry such as `"pages"` covers no `.tsrx` file.
+
 ## What the build can't check
 
 The build stops server code from reaching the browser. It can't tell which of your data is secret, so these stay your job:

@@ -67,10 +67,30 @@ async function app(extraPage?: string): Promise<string> {
 	return root;
 }
 
-async function buildError(root: string): Promise<string> {
+// Vite applies tsconfig paths only to files the tsconfig includes, and a folder entry covers no .tsrx file.
+async function withAliasSetup(root: string): Promise<void> {
+	await writeFile(
+		join(root, 'package.json'),
+		JSON.stringify({
+			name: 'server-boundary-app',
+			private: true,
+			imports: { '#server/*': './server/*' },
+		}),
+	);
+	await writeFile(
+		join(root, 'tsconfig.json'),
+		JSON.stringify({
+			compilerOptions: { paths: { '@/*': ['./*'] } },
+			include: ['**/*.ts', '**/*.tsrx'],
+			exclude: ['node_modules', '.output'],
+		}),
+	);
+}
+
+async function buildError(root: string, resolveOptions?: Record<string, unknown>): Promise<string> {
 	vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
 	try {
-		await buildFixture({ root });
+		await buildFixture({ root, ...(resolveOptions && { resolve: resolveOptions }) });
 	} catch (error) {
 		return (error as Error).message;
 	} finally {
@@ -120,6 +140,29 @@ describe('server-only code and server env values stay out of the browser', () =>
 			expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 			expectChain(message, ['pages/server-case.tsrx', 'Server/rates.ts']);
 			expect(message).toContain('is server-only');
+		},
+	);
+
+	test.each([
+		[
+			'a Vite resolve.alias',
+			'aliased-server-import',
+			(root: string) => ({ alias: { '@': root } }),
+		],
+		[
+			'tsconfig paths read by resolve.tsconfigPaths',
+			'aliased-server-import',
+			() => ({ tsconfigPaths: true }),
+		],
+		['a package.json imports entry', 'subpath-server-import', () => ({})],
+	])(
+		'a page that imports a server/ module through %s stops the build',
+		async (_, page, options) => {
+			const root = await app(page);
+			await withAliasSetup(root);
+			const message = await buildError(root, options(root));
+			expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+			expectChain(message, [`pages/${page}.tsrx`, 'server/vendors.ts']);
 		},
 	);
 
@@ -193,6 +236,37 @@ describe('server-only code and server env values stay out of the browser', () =>
 				expect(body, path).not.toContain('VENDOR_API_KEY');
 				expect(body, path).not.toContain('Response.json');
 			}
+		} finally {
+			await server.close();
+		}
+	});
+
+	test('a page and its lib module reached through tsconfig paths and package.json imports build, and server/ stays out of the browser', async () => {
+		const root = await app('aliased-quotes');
+		await withAliasSetup(root);
+		vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
+		try {
+			await buildFixture({ root, resolve: { tsconfigPaths: true } });
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		const attribution = JSON.parse(
+			await readFile(
+				marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
+				'utf8',
+			),
+		) as ByteAttribution;
+		const shipped = Object.values(attribution.chunks).flatMap((chunk) =>
+			chunk.modules.map(([, key]) => key),
+		);
+		expect(shipped).toContain('lib/aliased-quotes.ts');
+		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual([]);
+		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+		});
+		try {
+			const html = await (await fetch(`${server.origin}/aliased-quotes`)).text();
+			expect(html).toContain(`<p data-total="">${100 + RUN_KEY.length}</p>`);
 		} finally {
 			await server.close();
 		}

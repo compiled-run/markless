@@ -17,6 +17,8 @@ import { readExecutionDemandAsset } from '../src/build/execution-demand.ts';
 import { UNSHIPPED_HOOK_REASON } from '../src/build/execution-sizes.ts';
 import { verifyGeneratedSymbolTableRoutes } from '../src/build/symbol-table.ts';
 import { moduleIdFor } from '../src/module-id.ts';
+import { symbolVirtualModuleId } from '../src/source-module.ts';
+import { triggerGroupVirtualModuleId } from '../src/trigger-groups.ts';
 import { RESIDENT_LOAD_MODULE } from '../src/rebound-symbol-route.ts';
 import { marklessWhenLoaded } from '@markless/web/fns/resident-load';
 import {
@@ -810,6 +812,30 @@ let active = state(true);
 		expect(resolve).toHaveBeenCalledWith('./items', filename, { skipSelf: true });
 		expect(result).toEqual({ id: '/workspace/app/src/items.ts' });
 	});
+
+	test.each([
+		['symbol', (file: string) => symbolVirtualModuleId(file, 'symbol:0')],
+		['resume', resumeVirtualModuleId],
+		['prerender wake', prerenderWakeVirtualModuleId],
+		['trigger group', (file: string) => triggerGroupVirtualModuleId(file, 0)],
+	])(
+		'an aliased import in a %s module resolves from the source module, as tsconfig paths need',
+		async (_, virtualId) => {
+			const plugin = marklessClient();
+			const filename = '/workspace/app/components/list-controls.tsrx';
+			const resolve = vi.fn(async (specifier: string, importer?: string) =>
+				specifier === '@/lib/items.ts' && importer === filename
+					? { id: '/workspace/app/lib/items.ts' }
+					: null,
+			);
+
+			const result = await callResolveId(plugin, '@/lib/items.ts', `\0${virtualId(filename)}`, {
+				resolve,
+			});
+
+			expect(result).toEqual({ id: '/workspace/app/lib/items.ts' });
+		},
+	);
 
 	test('base plugin resolves generated inline helper imports from the web package source', async () => {
 		const plugin = marklessClient();
