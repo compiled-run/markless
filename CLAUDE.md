@@ -17,6 +17,11 @@ Before adding a boolean, nullable field, timer or promise that tracks a lifecycl
 The yuku analyzer analyzes the whole project once: modules, imports and exports, scopes, bindings, references and the semantic graph. That analysis is the single source of truth. Every later stage (compiler, bundler, router, migrator, editor tooling) consumes those facts and never re-derives them by scanning text, matching regexes or re-parsing its own output. Emit correct output from the facts rather than editing output afterwards. If a stage needs a fact the analysis lacks, add it to the analyzer once so every stage gets it.
 Agents: before writing any check, scan, probe or rewrite over code or build output, name the analyzer or build fact that answers it and use that. A regex, string search or ad hoc parse over code is an architecture violation, not a shortcut; if the fact is missing, add it to the analyzer or return blocked.
 
+## Decide at build time
+
+Assume the build knows. Markless compiles the whole app, so before putting a decision, a check, a cost or a registry in the browser, name the build fact that settles it and use that fact. Whether a page uses a feature is such a fact: a page that does not use a feature downloads and runs nothing for it, and its bytes match a build without the feature. Code for an opt-in feature lives in its own chunk, reached only from pages whose analysis shows the feature; the always-loaded runtime and router never reference it.
+Do the work at runtime only when deciding at build time is seriously impractical, and say why in the pull request with the evidence. A byte or time cost on pages that do not use the feature is never recorded as an accepted budget change; it is a defect to remove.
+
 ## No library-specific code in the framework
 
 Markless supports JavaScript libraries by handing them an element, a moment and build facts; it never knows a library. No production package imports, names, detects or special-cases a third-party library (three.js, Babylon, Chart.js, MapLibre, GSAP, anime.js, Motion and the like): no check on a package name, and none on a library's classes, methods, file layout or object shapes, in code, diagnostics or specs.
