@@ -239,22 +239,25 @@ describe('the create figure plays the real CLI', () => {
 		expect(template('starters/full-stack/middleware/request.ts')).toContain(
 			"headers.set('x-markless-router', '1')",
 		);
-		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<DocsLayout');
-		expect(template('starters/docs/components/layouts/DocsLayout.tsrx')).toContain(
-			'<Sidebar active={active} />',
-		);
-		expect(template('starters/docs/components/docs/Sidebar.tsrx')).toContain(
+		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<Nav />');
+		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<Article');
+		expect(template('starters/docs/components/docs/Article.tsrx')).toContain('<h1>{title}</h1>');
+		expect(template('starters/docs/components/docs/Nav.tsrx')).toContain(
 			'<nav aria-label="Docs">',
 		);
-		expect(template('formats/node/package.json')).toContain('"check": "vp check && markless-tsc"');
+		expect(template('formats/node/package.json')).toContain(
+			'"typecheck": "node scripts/route-types.mjs && tsc --runExternalCode"',
+		);
+		expect(template('common/README.md')).toContain('{{run}} typecheck');
 		expect(template('common/vite.config.ts')).toContain('plugins: [markless(), router()]');
-		expect(template('common/tsconfig.json')).toContain('@markless/typescript-plugin');
+		expect(template('common/tsconfig.json')).toContain('@tsrx/content-mapper');
 		expect(template('common/gitignore')).toContain('node_modules/');
+		expect(template('common/scripts/route-types.mjs')).toContain('writeRouteTypes');
 		expect(template('common/.vscode/extensions.json')).toContain(
 			'TSRX.tsrx-vscode-plugin',
 		);
-		expect(template('common/.vscode/settings.json')).toContain('emmet.includeLanguages');
-		expect(template('common/.zed/settings.json')).toContain('@markless/typescript-plugin');
+		expect(template('common/.vscode/settings.json')).toContain('js/ts.experimental.useTsgo');
+		expect(template('common/.zed/settings.json')).toContain('"tsrx": true');
 	});
 
 	it('takes Ctrl+C like a terminal: a fresh prompt at the shell, Create cancelled at a question', () => {
@@ -572,7 +575,7 @@ describe('the create figure plays the real CLI', () => {
 		let run = enter(START);
 		for (let i = 0; i < PROMPTS.length; i++) run = enter(run);
 		expect(say(run)).toBe(
-			'Created my-markless-app: 10 files dropped into the folder, and pages/index.tsrx is your first page.',
+			'Created my-markless-app: 11 files dropped into the folder, and pages/index.tsrx is your first page.',
 		);
 	});
 
@@ -608,11 +611,8 @@ describe('the create figure plays the real CLI', () => {
 						.filter((p) => p !== '')
 						.every((p) => COMMON_FILES.includes(p)),
 				).toBe(true);
-				expect(
-					slots
-						.slice(0, PER)
-						.every((p) => p.length <= '.vscode/extensions.json'.length),
-				).toBe(true);
+				// 27 characters is the widest name a left-column slot was drawn for.
+				expect(slots.slice(0, PER).every((p) => p.length <= 27)).toBe(true);
 				const order = dropOrder(slots).filter((_, i) => slots[i] !== '');
 				expect([...order].sort((a, b) => a - b)).toEqual(order.map((_, i) => i));
 			}
