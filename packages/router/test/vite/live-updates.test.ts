@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { MARKLESS_PENDING_SETTLE_DEADLINE_MS, MARKLESS_REVEAL_TRAIN_CADENCE_MS } from '@markless/web';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -58,27 +59,17 @@ async function statsUntil(origin: string, channel: string, done: (stats: Stats) 
 	return last;
 }
 
-const HEADERS_DEADLINE_MS = 5_000;
-
 type OpenStream = {
 	readonly headers: IncomingHttpHeaders;
-	readonly firstChunkMs: number;
 	readonly firstChunk: string;
 	next(): Promise<string>;
 	close(): void;
 };
 
 // One chunk off the socket per next(): a server that buffers would hand two events to one read, or none until it ends.
-function openStream(url: string, headers: Record<string, string> = {}): Promise<OpenStream> {
-	const started = performance.now();
+function openStream(url: string, signal: AbortSignal, headers: Record<string, string> = {}): Promise<OpenStream> {
 	return new Promise((done, fail) => {
-		let req: ClientRequest | undefined;
-		const deadline = setTimeout(() => {
-			req?.destroy();
-			fail(new Error(`${url} sent no response headers within ${HEADERS_DEADLINE_MS} ms`));
-		}, HEADERS_DEADLINE_MS);
-		req = request(url, { headers: { accept: 'text/event-stream', ...headers } }, (response) => {
-			clearTimeout(deadline);
+		const req: ClientRequest = request(url, { headers: { accept: 'text/event-stream', ...headers } }, (response) => {
 			const chunks: string[] = [];
 			const waiting: Array<(chunk: string) => void> = [];
 			response.on('data', (chunk: Buffer) => {
@@ -91,20 +82,18 @@ function openStream(url: string, headers: Record<string, string> = {}): Promise<
 				chunks.length > 0
 					? Promise.resolve(chunks.shift()!)
 					: new Promise<string>((resolveChunk) => waiting.push(resolveChunk));
-			void next().then((firstChunk) =>
-				done({
-					headers: response.headers,
-					firstChunk,
-					firstChunkMs: performance.now() - started,
-					next,
-					close: () => req!.destroy(),
-				}),
-			);
+			void next().then((firstChunk) => {
+				signal.removeEventListener('abort', stalled);
+				done({ headers: response.headers, firstChunk, next, close: () => req.destroy() });
+			});
 		});
-		req.on('error', (error) => {
-			clearTimeout(deadline);
-			fail(error);
-		});
+		// The stream stays open until the client leaves, so a server holding the body back never sends a first chunk.
+		const stalled = () => {
+			req.destroy();
+			fail(new Error(`${url} sent no first chunk while its stream was open: the response is buffered`));
+		};
+		signal.addEventListener('abort', stalled, { once: true });
+		req.on('error', fail);
 		req.end();
 	});
 }
@@ -117,12 +106,12 @@ const servers = () => [
 describe.each(['built Node server', 'dev server'] as const)('an event stream from an api/ route on the %s', (name) => {
 	const origin = () => servers().find(([label]) => label === name)![1];
 
-	test('sends each event as it is written, and runs the stream’s cancel when the client goes away', async () => {
+	test('sends each event as it is written, and runs the stream’s cancel when the client goes away', async ({ signal }) => {
 		const channel = `plain-${name.split(' ')[0]}`;
-		const stream = await openStream(`${origin()}/api/events/${channel}`);
+		const stream = await openStream(`${origin()}/api/events/${channel}`, signal);
 		expect(stream.headers['content-type']).toBe('text/event-stream');
 		expect(stream.firstChunk).toBe(': open\n\n');
-		expect(stream.firstChunkMs).toBeLessThan(1_000);
+		expect(await stats(origin(), channel)).toMatchObject({ count: 0, listening: 1, cancels: 0 });
 		for (let round = 0; round < 3; round++) {
 			const count = await bump(origin(), channel);
 			expect(await stream.next()).toBe(`data: ${count}\n\n`);
@@ -131,17 +120,17 @@ describe.each(['built Node server', 'dev server'] as const)('an event stream fro
 		expect(await statsUntil(origin(), channel, (now) => now.listening === 0)).toMatchObject({ opened: 1, cancels: 1 });
 	});
 
-	test('a route that also exports cache answers at once and still runs cancel when the client goes away', async () => {
-		const stream = await openStream(`${origin()}/api/cached-events`);
+	test('a route that also exports cache answers at once and still runs cancel when the client goes away', async ({ signal }) => {
+		const stream = await openStream(`${origin()}/api/cached-events`, signal);
 		expect(stream.firstChunk).toBe(': open\n\n');
 		stream.close();
 		await statsUntil(origin(), 'cached', (now) => now.listening === 0);
 	});
 });
 
-test('the built server leaves an event stream uncompressed and unbuffered when the client accepts brotli and gzip', async () => {
+test('the built server leaves an event stream uncompressed and unbuffered when the client accepts brotli and gzip', async ({ signal }) => {
 	const channel = 'compressed';
-	const stream = await openStream(`${built!.origin}/api/events/${channel}`, { 'accept-encoding': 'gzip, deflate, br' });
+	const stream = await openStream(`${built!.origin}/api/events/${channel}`, signal, { 'accept-encoding': 'gzip, deflate, br' });
 	expect(stream.headers['content-encoding']).toBeUndefined();
 	expect(stream.firstChunk).toBe(': open\n\n');
 	const count = await bump(built!.origin, channel);
@@ -170,6 +159,21 @@ async function watchedPage(): Promise<Page> {
 	});
 	return page;
 }
+
+// Waits on the page's own timer queue, so a loaded machine delays this wait exactly as much as the page's timers.
+const pageTimers = (page: Page, every: number, times: number) =>
+	page.evaluate(
+		([every, times]) =>
+			new Promise<void>((done) => {
+				let fired = 0;
+				const timer = setInterval(() => {
+					if (++fired < times) return;
+					clearInterval(timer);
+					done();
+				}, every);
+			}),
+		[every, times] as const,
+	);
 
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
 
@@ -228,8 +232,8 @@ test('a setInterval poll in attach refreshes quietly and stops when the page is 
 	await page.click('[data-nav="away"]');
 	await page.waitForSelector('[data-page="away"]');
 	const left = (await stats(origin, 'polled')).reads;
-	// Ten poll intervals with the page gone: a timer still running would have asked again.
-	await page.waitForTimeout(1_000);
+	// Ten of the fixture's 100 ms poll intervals with the page gone: a timer still running would have asked again.
+	await pageTimers(page, 100, 10);
 	expect((await stats(origin, 'polled')).reads - left).toBeLessThanOrEqual(1);
 	await page.close();
 });
@@ -241,8 +245,8 @@ test('an async value re-run by an EventSource message refreshes as quietly as a 
 	await statsUntil(origin, 'refetched', (now) => now.listening === 1);
 	for (let round = 0; round < 3; round++) {
 		await bumpAndSee(page, origin, 'refetched');
-		// The announcer speaks a beat after a refresh settles; the next event waits for that beat.
-		await page.waitForTimeout(500);
+		// The announcer's line is due a beat after a refresh settles; a timer queued after it, no shorter, fires after it.
+		await pageTimers(page, Math.max(MARKLESS_PENDING_SETTLE_DEADLINE_MS, MARKLESS_REVEAL_TRAIN_CADENCE_MS), 1);
 	}
 	expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
 	await page.close();
