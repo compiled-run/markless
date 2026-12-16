@@ -72,6 +72,22 @@ function hover(target: Element, from: Element | null = null) {
 	target.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, relatedTarget: from }));
 }
 
+let pointerSteps = 0;
+
+/** A mouse moving over `target`, each call to a new place unless `init` names one: a person pointing always moves. */
+function pointerMove(target: Element, init: PointerEventInit = {}) {
+	pointerSteps += 1;
+	target.dispatchEvent(
+		new PointerEvent('pointermove', {
+			bubbles: true,
+			pointerType: 'mouse',
+			clientX: pointerSteps,
+			clientY: pointerSteps,
+			...init,
+		}),
+	);
+}
+
 function leave(target: Element, to: Element | null) {
 	target.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: to }));
 }
@@ -377,6 +393,21 @@ for (const mode of MODES) {
 		el('item-paste').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 		await wait(QUIET_MS / 4);
 		expect(document.activeElement).toBe(el('item-undo'));
+	});
+
+	// A menu scrolling under a still pointer is reported by WebKit as a move to the same place.
+	test(`${mode}: a pointer event where the pointer already was, or a finger on its way to a tap, moves no focus`, async () => {
+		if (mode === 'CSR') await render(Disabled);
+		else await renderSSR(Disabled);
+
+		await openByClick();
+		pointerMove(el('item-cut'), { clientX: 40, clientY: 40 });
+		await expectFocused('item-cut');
+
+		pointerMove(el('item-undo'), { clientX: 40, clientY: 40 });
+		pointerMove(el('item-undo'), { pointerType: 'touch' });
+		await wait(QUIET_MS / 4);
+		expect(document.activeElement).toBe(el('item-cut'));
 	});
 
 	test(`${mode}: a disabled menu does not open`, async () => {
