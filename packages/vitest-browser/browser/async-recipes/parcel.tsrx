@@ -18,8 +18,11 @@ export default function Parcel() @{
 						onClick={() => {
 							following = true;
 							const timer = setInterval(() => {
-								if (parcel.delivered) clearInterval(timer);
-								else if (!document.hidden) tick++;
+								if (parcel.delivered) {
+									clearInterval(timer);
+								} else if (!document.hidden) {
+									tick++;
+								}
 							}, 5000);
 						}}
 					>

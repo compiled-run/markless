@@ -9,7 +9,9 @@ export default function Inbox() @{
 		return loadInbox(signal);
 	});
 
-	<section attach={() => onReturn(() => returned++)}>
+	<section
+		attach={() => onReturn(() => returned++)}
+	>
 		@try {
 			<p>{inbox.unread} unread</p>
 		} @pending {

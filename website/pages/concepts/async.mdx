@@ -974,7 +974,9 @@ export default function Inbox() @{
 		return loadInbox(signal);
 	});
 
-	<section attach={() => onReturn(() => returned++)}>
+	<section
+		attach={() => onReturn(() => returned++)}
+	>
 		@try {
 			<p>{inbox.unread} unread</p>
 		} @pending {
@@ -1179,7 +1181,8 @@ export default function Scores() @{
 	<section
 		attach={() => {
 			const timer = setInterval(() => {
-				if (!document.hidden && !loading()) tick++;
+				if (document.hidden || loading()) return;
+				tick++;
 			}, 5000);
 			return () => clearInterval(timer);
 		}}
@@ -1213,11 +1216,12 @@ export async function track<T>(load: Promise<T>) {
 ```
 
 ```ts title="scores.ts"
+type Score = { home: number; away: number };
 let checks = 0;
 
 export function loadScores(signal: AbortSignal) {
 	const home = checks++;
-	return new Promise<{ home: number; away: number }>(
+	return new Promise<Score>(
 		(resolve, reject) => {
 			const timer = setTimeout(() => {
 				resolve({ home, away: 0 });
@@ -1256,8 +1260,11 @@ export default function Parcel() @{
 						onClick={() => {
 							following = true;
 							const timer = setInterval(() => {
-								if (parcel.delivered) clearInterval(timer);
-								else if (!document.hidden) tick++;
+								if (parcel.delivered) {
+									clearInterval(timer);
+								} else if (!document.hidden) {
+									tick++;
+								}
 							}, 5000);
 						}}
 					>
@@ -1273,15 +1280,21 @@ export default function Parcel() @{
 ```
 
 ```ts title="parcel.ts"
-const steps = ['Packed', 'On the van', 'Delivered'];
+type Parcel = {
+	status: string;
+	delivered: boolean;
+};
+
+const steps = ['Packed', 'Shipped', 'Delivered'];
 let checks = 0;
 
 export function loadParcel(signal: AbortSignal) {
-	const status = steps[Math.min(checks++, steps.length - 1)];
-	return new Promise<{ status: string; delivered: boolean }>(
+	const status = steps[Math.min(checks++, 2)];
+	return new Promise<Parcel>(
 		(resolve, reject) => {
 			const timer = setTimeout(() => {
-				resolve({ status, delivered: status === 'Delivered' });
+				const delivered = status === 'Delivered';
+				resolve({ status, delivered });
 			}, 400);
 			signal.addEventListener('abort', () => {
 				clearTimeout(timer);

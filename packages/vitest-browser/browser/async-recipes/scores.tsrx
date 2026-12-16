@@ -12,7 +12,8 @@ export default function Scores() @{
 	<section
 		attach={() => {
 			const timer = setInterval(() => {
-				if (!document.hidden && !loading()) tick++;
+				if (document.hidden || loading()) return;
+				tick++;
 			}, 5000);
 			return () => clearInterval(timer);
 		}}
