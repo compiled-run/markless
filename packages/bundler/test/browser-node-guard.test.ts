@@ -69,7 +69,7 @@ describe('a browser build fails on Node code', () => {
 	test('a bare built-in hidden behind export * and a named re-export', async () => {
 		const root = await app({
 			'index.html': html,
-			'main.ts': "import { PORT, run } from './cli/index.ts';\nconsole.log(PORT, run);",
+			'main.ts': "import { PORT, isMac, run } from './cli/index.ts';\nconsole.log(PORT, isMac, run);",
 			'cli/index.ts': "export * from './ports.ts';\nexport { run } from './spawn.ts';",
 			'cli/ports.ts': "export * from './env.ts';\nexport const PORT = 5173;",
 			'cli/env.ts': "import { platform } from 'os';\nexport const isMac = () => platform() === 'darwin';",
