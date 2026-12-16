@@ -174,6 +174,41 @@ describe('module edges', () => {
 		expect((await select({ files }, ['pkg/src/util.ts'])).tests).toEqual(spawners);
 		expect((await select({ files }, ['pkg/scripts/other.ts'])).tests).toEqual([]);
 	});
+	test("a package.json imports entry links a #specifier to the file it maps to, from that package's files only", async () => {
+		const files = {
+			'app/components/filters.tsrx':
+				"import { shout } from '#lib/format.ts'; export const f = shout;",
+			'app/lib/format.ts': 'export const shout = 1;',
+			'app/test/filters.test.ts': "import { f } from '#components/filters.tsrx'; f;",
+			'other/test/other.test.ts': "import { x } from '#lib/format.ts'; x;",
+		};
+		const packages = [
+			{
+				dir: 'app',
+				name: 'app',
+				imports: { '#components/*': './components/*', '#lib/*': { default: './lib/*' } },
+			},
+		];
+		expect(await select({ files, packages }, ['app/lib/format.ts'])).toEqual({
+			tests: ['app/test/filters.test.ts'],
+			runAll: null,
+		});
+	});
+
+	test('an alias the graph cannot map, such as a Vite or tsconfig @/ path, runs everything instead of counting as a package', async () => {
+		const files = {
+			'app/pages/index.ts':
+				"import { shout } from '@/lib/format.ts'; export const page = shout;",
+			'app/lib/format.ts': 'export const shout = 1;',
+			'app/lib/other.ts': "import { x } from '~/lib/x.ts'; export const other = x;",
+			'app/test/index.test.ts': "import { page } from '../pages/index.ts'; page;",
+		};
+		expect((await select({ files }, ['app/pages/index.ts'])).runAll).toBe(
+			"unresolved import: app/pages/index.ts imports '@/lib/format.ts'",
+		);
+		const graph = await graphOf({ files });
+		expect(graph.unresolved.get('app/lib/other.ts')).toEqual(['~/lib/x.ts']);
+	});
 });
 
 describe('computed specifiers with static parts', () => {
