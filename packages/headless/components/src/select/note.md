@@ -347,7 +347,7 @@ this family:
   and `ElementHandle<T extends Element>`. `HTMLDivElement[]` does not satisfy
   `Element`, so the declaration is `TS2344`.
 - `packages/typescript-plugin/src/markless-tsrx.d.ts` — `el?: E | undefined` on
-  `MarklessAttributes`. Binding a plural handle on a `<div>` is `TS2322`.
+  `Markless.Attributes`. Binding a plural handle on a `<div>` is `TS2322`.
 
 The capability's own witnesses do not catch this because they live under
 `packages/vitest-browser/browser/`, and the root `tsconfig.json` includes only

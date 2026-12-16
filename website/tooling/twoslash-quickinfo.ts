@@ -100,9 +100,6 @@ const SCRIPT_KINDS: Readonly<Record<string, ts.ScriptKind>> = {
 /** Identifier runs are the only positions worth asking the checker about. */
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g;
 
-/** The generated TSX names its element type inside a namespace no reader should meet. */
-const INTERNAL_NAMESPACE = /\b__MarklessTypeService\./g;
-
 function extensionOf(fileName: string): string {
 	const at = fileName.lastIndexOf('.');
 	return at < 0 ? '' : fileName.slice(at);
@@ -114,11 +111,7 @@ function displayPartsToString(parts: readonly ts.SymbolDisplayPart[] | undefined
 
 /** One line, the way a tooltip shows it. Quick info puts the signature on the first. */
 function signatureLine(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
-	return displayPartsToString(parts)
-		.split('\n', 1)[0]
-		.replace(INTERNAL_NAMESPACE, '')
-		.replace(/\s+/g, ' ')
-		.trim();
+	return displayPartsToString(parts).split('\n', 1)[0].replace(/\s+/g, ' ').trim();
 }
 
 /** A doc comment as the plain sentences a tooltip reads: a closing link-only paragraph goes, other links keep their text, emphasis marks go, backticks stay. */

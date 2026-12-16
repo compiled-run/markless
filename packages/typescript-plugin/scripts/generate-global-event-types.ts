@@ -114,7 +114,7 @@ export function generateGlobalEventTypes(): { readonly dts: string; readonly com
 	].join('\n');
 	const union = (names: string[]) => names.map((name) => `'${name}'`).join(' | ');
 	const dts = `${header}
-declare namespace __MarklessTypeService {
+declare namespace Markless {
 	/** The DOM events an element may listen for on the document: \`onDocumentKeyDown\`. */
 	type DocumentEventType = ${union(documentTypes)};
 	/** The DOM events an element may listen for on the window: \`onWindowResize\`. */

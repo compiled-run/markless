@@ -448,7 +448,7 @@ coordinates, on the report.
 
 The stopgap `overlay-dismiss.d.ts` that used to live in this folder is deleted.
 The `dismiss` event is now declared in the type service itself
-(`packages/typescript-plugin/src/markless-tsrx.d.ts`, `MarklessEventMap`
+(`packages/typescript-plugin/src/markless-tsrx.d.ts`, `Markless.EventMap`
 intersected into `ElementEventMap` — deliberately not the global
 `GlobalEventHandlersEventMap`, so unrelated consumer DOM code is untouched).
 
@@ -591,7 +591,7 @@ to wire at fan-in.
   chartering; the hover delay works today only because the timer can bounce the
   crossing back through the browser.
 - ~~`dismiss` has no type in the type service.~~ RESOLVED 2026-08-23: declared in
-  `markless-tsrx.d.ts` via `MarklessEventMap`; the folder stopgap is deleted.
+  `markless-tsrx.d.ts` via `Markless.EventMap`; the folder stopgap is deleted.
 - ~~A `dismiss` report says why, not where.~~ RESOLVED 2026-08-23: the detail
   carries `pressTarget` for `outside-press` and omits the key for `escape`, so
   `navbar.itemcontent` arms the swallow by identity — only when the press landed
