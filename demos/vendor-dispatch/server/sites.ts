@@ -13,8 +13,12 @@ export async function createSite(site: NewSite, database: ISql = sql): Promise<S
 	return created;
 }
 
-export async function getSite(id: number): Promise<Site> {
-	const [site] = await sql<Site[]>`select id, name, lat, lng from sites where id = ${id}`;
+export async function getSite(id: number, database: ISql = sql): Promise<Site> {
+	const [site] = await database<Site[]>`
+		select id, name, lat, lng
+		from sites
+		where id = ${id}
+	`;
 	if (!site) throw new NotFoundError(`No site ${id}`);
 	return site;
 }

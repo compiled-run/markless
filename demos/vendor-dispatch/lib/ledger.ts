@@ -1,7 +1,12 @@
 import * as v from 'valibot';
-import { Cents, Timestamp } from './fields.ts';
+import { Cents, Text, Timestamp } from './fields.ts';
 
-const Memo = v.optional(v.pipe(v.string(), v.trim()));
+const Memo = Text(500, 'Enter a memo or leave it out');
+
+export const CreateLedgerEntryRequest = v.object({
+	amountCents: Cents,
+	memo: v.optional(Memo),
+});
 
 const Pounds = v.pipe(
 	v.string('Enter an amount in pounds'),
@@ -11,10 +16,8 @@ const Pounds = v.pipe(
 	Cents,
 );
 
-export const CreateLedgerEntryRequest = v.object({ amountCents: Cents, memo: Memo });
-
 export const CreateLedgerEntryForm = v.pipe(
-	v.object({ amount: Pounds, memo: Memo }),
+	v.object({ amount: Pounds, memo: v.optional(v.union([v.literal(''), Memo])) }),
 	v.transform(({ amount, memo }) => ({ amountCents: amount, memo: memo || undefined })),
 );
 

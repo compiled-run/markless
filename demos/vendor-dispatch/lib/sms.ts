@@ -1,11 +1,12 @@
 import * as v from 'valibot';
+import { LinesOfText, Text } from './fields.ts';
 
 export const SmsReplyRequest = v.object({
 	type: v.literal('message.received'),
 	data: v.object({
-		id: v.pipe(v.string(), v.nonEmpty('Enter the message id')),
-		from: v.pipe(v.string(), v.nonEmpty('Enter the sender number')),
-		text: v.string(),
+		id: Text(200, 'Enter the message id'),
+		from: Text(32, 'Enter the sender number'),
+		text: v.pipe(v.string(), v.maxLength(1600, 'Keep it to 1600 characters'), LinesOfText),
 	}),
 });
 

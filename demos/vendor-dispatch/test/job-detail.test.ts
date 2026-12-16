@@ -33,7 +33,7 @@ test('a job detail names the site, and each quote its vendor and distance', asyn
 	expect(detail.quotes[0]?.distanceKm).toBeCloseTo(1.11, 2);
 });
 
-test('a job detail carries the newest 50 events, oldest first, and a cursor for the rest', async () => {
+test('a job detail carries its newest 50 events and a cursor for the rest', async () => {
 	const site = await createSite({ name: 'Busy depot', lat: 51, lng: 0 });
 	const job = await createJob({ siteId: site.id, trade: 'roofing', title: 'Leaks' }, clock);
 	const note = {

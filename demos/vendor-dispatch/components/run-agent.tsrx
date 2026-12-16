@@ -1,6 +1,7 @@
 import { element, state } from '@markless/core';
 import { errorReason } from '../lib/error-text.ts';
 import type { JobState } from '../lib/jobs.ts';
+import { agentOutcome } from '../lib/agent-text.ts';
 import { agentPath, runAgent } from '../lib/run-agent.ts';
 
 type RunAgentProps = {
@@ -17,8 +18,8 @@ export default function RunAgent({ jobId, jobState }: RunAgentProps) @{
 		outcome = 'The agent is deciding.';
 		area?.focus();
 		try {
-			const decision = await runAgent(jobId);
-			outcome = `The agent decided: ${decision.reason}.`;
+			const run = await runAgent(jobId);
+			outcome = agentOutcome(run);
 		} catch (error) {
 			outcome = `The agent did not run: ${errorReason(error)}.`;
 			throw error;

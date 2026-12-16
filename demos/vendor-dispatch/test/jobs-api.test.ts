@@ -97,7 +97,7 @@ test('POST /api/jobs answers 400 per bad field and 404 for a missing site', asyn
 		params: {},
 		body: { siteId: 999_999, trade: 'electrical', title: 'Lights out' },
 	});
-	expect(missing).toEqual({ status: 404, body: { error: 'No site 999999' } });
+	expect(missing).toEqual({ status: 404, body: { message: 'No site 999999' } });
 });
 
 test('POST /api/jobs takes an optional description and priority, and refuses an unknown priority', async () => {
@@ -203,7 +203,7 @@ test('POST /api/jobs/:id/transition answers 400, 404 and 409', async () => {
 	expect((await move({ to: 'quoting', actor: 'user:ada' }, { id: '999999' })).status).toBe(404);
 	expect(await move({ to: 'completed', actor: 'user:ada' })).toEqual({
 		status: 409,
-		body: { error: 'A new job cannot move to completed' },
+		body: { message: `Job ${jobId} is new and cannot become completed` },
 	});
 	expect((await move({ to: 'quoting', actor: 'user:ada' })).body.state).toBe('quoting');
 });

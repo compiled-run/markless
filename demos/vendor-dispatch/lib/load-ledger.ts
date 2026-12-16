@@ -14,7 +14,10 @@ export async function loadLedger(id: string, signal: AbortSignal): Promise<JobLe
 	if (import.meta.env.SSR) {
 		const { listEntries } = await import('../server/ledger.ts');
 		const { balance } = await import('../server/balance.ts');
-		const [entries, balanceCents] = await Promise.all([listEntries(jobId), balance(jobId)]);
+		const { plainly } = await import('../server/errors.ts');
+		const [entries, balanceCents] = await plainly(() =>
+			Promise.all([listEntries(jobId), balance(jobId)]),
+		);
 		return { entries, balanceCents };
 	}
 	const [entries, owed] = await trackCheck(

@@ -1,4 +1,5 @@
 import type { ISql, TransactionSql } from 'postgres';
+import { stateInWords } from '../lib/job-states.ts';
 import type { Job, JobFilters, JobList, JobState, JobSummary, NewJob } from '../lib/jobs.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -6,17 +7,26 @@ import { ConflictError, NotFoundError, violates } from './errors.ts';
 import { appendEvent, type Evidence } from './events.ts';
 import { pageOf } from './paging.ts';
 
-export const transitions = {
-	new: ['quoting', 'cancelled'],
-	quoting: ['awaiting_approval', 'cancelled'],
-	awaiting_approval: ['assigned', 'quoting', 'cancelled'],
-	assigned: ['in_progress', 'quoting', 'cancelled'],
-	in_progress: ['completed'],
-	completed: [],
-	cancelled: [],
-} as const satisfies Record<JobState, readonly JobState[]>;
+export type Mover = 'person' | 'agent' | 'approval' | 'rejection' | 'vendor';
 
-export type Next<State extends JobState> = (typeof transitions)[State][number];
+export const transitions = {
+	new: { quoting: 'person', cancelled: 'person' },
+	quoting: { awaiting_approval: 'agent', cancelled: 'person' },
+	awaiting_approval: { assigned: 'approval', quoting: 'rejection', cancelled: 'person' },
+	assigned: { in_progress: 'vendor', quoting: 'vendor', cancelled: 'person' },
+	in_progress: { completed: 'person' },
+	completed: {},
+	cancelled: {},
+} as const satisfies Record<JobState, Partial<Record<JobState, Mover>>>;
+
+export type Next<State extends JobState> = keyof (typeof transitions)[State] & JobState;
+
+const howToMove = {
+	agent: 'Run the agent, which proposes a quote',
+	approval: 'Approve a quote to assign the job',
+	rejection: 'Reject the proposed quote to reopen quoting',
+	vendor: "The vendor's SMS reply moves the job on",
+} as const satisfies Record<Exclude<Mover, 'person'>, string>;
 
 export async function createJob(
 	job: NewJob,
@@ -63,8 +73,8 @@ export async function listJobs(filters: JobFilters): Promise<JobList> {
 	return { jobs: page.rows, nextBefore: page.next };
 }
 
-export async function getJob(id: number): Promise<Job> {
-	const [job] = await sql<Job[]>`
+export async function getJob(id: number, database: ISql = sql): Promise<Job> {
+	const [job] = await database<Job[]>`
 		select *
 		from jobs
 		where id = ${id}
@@ -73,9 +83,20 @@ export async function getJob(id: number): Promise<Job> {
 	return job;
 }
 
+export async function lockJob(transaction: TransactionSql, id: number): Promise<Job> {
+	const [job] = await transaction<Job[]>`
+		select *
+		from jobs
+		where id = ${id}
+		for update
+	`;
+	if (!job) throw new NotFoundError(`No job ${id}`);
+	return job;
+}
+
 export async function moveJob(id: number, to: JobState, actor: string, clock: Clock): Promise<Job> {
 	const job = await getJob(id);
-	if (!canMove(job, to)) throw new ConflictError(`A ${job.state} job cannot move to ${to}`);
+	if (!isDirectMove(job, to)) throw new ConflictError(refusal(job, to));
 	return await sql.begin((transaction) => transition(transaction, job, to, actor, clock));
 }
 
@@ -89,11 +110,11 @@ export async function transition<State extends JobState, To extends Next<State>>
 ): Promise<Job<To>> {
 	const [moved] = await transaction<Job<To>[]>`
 		update jobs
-		set state = ${to}, updated_at = ${clock.now()}
+		set state = ${to}, proposed_quote_id = null, updated_at = ${clock.now()}
 		where id = ${job.id} and state = ${job.state}
 		returning *
 	`;
-	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${job.state}`);
+	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${stateInWords(job.state)}`);
 
 	const event = {
 		jobId: job.id,
@@ -111,7 +132,21 @@ export function hasState<State extends JobState>(job: Job, state: State): job is
 	return job.state === state;
 }
 
-export function canMove<State extends JobState>(job: Job<State>, to: JobState): to is Next<State> {
-	const allowed: readonly JobState[] = transitions[job.state];
-	return allowed.includes(to);
+function isDirectMove<State extends JobState>(job: Job<State>, to: JobState): to is Next<State> {
+	return moverOf(job.state, to) === 'person';
+}
+
+function refusal(job: Job, to: JobState): string {
+	const from = stateInWords(job.state);
+	const into = stateInWords(to);
+	const mover = moverOf(job.state, to);
+	if (mover === undefined || mover === 'person') {
+		return `Job ${job.id} is ${from} and cannot become ${into}`;
+	}
+	return `Job ${job.id} cannot be moved to ${into} directly. ${howToMove[mover]}.`;
+}
+
+function moverOf(from: JobState, to: JobState): Mover | undefined {
+	const moves: Partial<Record<JobState, Mover>> = transitions[from];
+	return moves[to];
 }

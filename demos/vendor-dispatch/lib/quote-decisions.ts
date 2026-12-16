@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { Assignment, Quote, type QuoteStatus } from './quotes.ts';
-import { readJson } from './read-json.ts';
+import { reach, readJson } from './read-json.ts';
 
 export type QuoteOutcome = Exclude<QuoteStatus, 'pending'>;
 
@@ -21,12 +21,10 @@ export function decisionPath(quoteId: number, outcome: QuoteOutcome): string {
 }
 
 export async function sendQuoteDecision(decision: QuoteDecision): Promise<void> {
-	const response = await fetch(decisionPath(decision.quoteId, decision.outcome), {
+	const response = await reach(decisionPath(decision.quoteId, decision.outcome), {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ actor }),
-	}).catch(() => {
-		throw new Error('the server could not be reached');
 	});
 	await readJson(response, routes[decision.outcome].answer);
 }

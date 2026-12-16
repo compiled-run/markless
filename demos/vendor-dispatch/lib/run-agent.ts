@@ -1,13 +1,11 @@
-import { type Decision, Decision as DecisionSchema } from './quotes.ts';
-import { readJson } from './read-json.ts';
+import { type AgentRun, AgentRun as AgentRunSchema } from './quotes.ts';
+import { reach, readJson } from './read-json.ts';
 
 export function agentPath(jobId: number): string {
 	return `/api/jobs/${jobId}/agent`;
 }
 
-export async function runAgent(jobId: number): Promise<Decision> {
-	const response = await fetch(agentPath(jobId), { method: 'POST' }).catch(() => {
-		throw new Error('the server could not be reached');
-	});
-	return await readJson(response, DecisionSchema);
+export async function runAgent(jobId: number): Promise<AgentRun> {
+	const response = await reach(agentPath(jobId), { method: 'POST' });
+	return await readJson(response, AgentRunSchema);
 }

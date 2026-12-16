@@ -76,7 +76,7 @@ test('a refused approve is undone and says which quote and why', async () => {
 
 	await page.getByRole('button', { name: `Approve quote from ${chosen}` }).click();
 	await approving.arrived;
-	await approving.answer(409, { error: 'Quote 3 is no longer pending' });
+	await approving.answer(409, { message: 'Quote 3 is no longer pending' });
 
 	const reason = 'Quote 3 is no longer pending';
 	const said = `Could not approve the quote from ${chosen}, so it is pending again: ${reason}.`;
@@ -96,7 +96,7 @@ test('a press that cannot reach the server is undone and says so in plain words'
 
 	await page.getByRole('button', { name: `Reject quote from ${chosen}` }).click();
 
-	await expect(quoteRow(page, chosen)).toContainText('the server could not be reached');
+	await expect(quoteRow(page, chosen)).toContainText('Could not reach the server');
 	await expect(page.getByRole('heading', { name: 'Quotes' })).toBeFocused();
 });
 

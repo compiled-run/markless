@@ -12,7 +12,7 @@ async function failWhile(page: Page, pattern: string) {
 		if (!failing) return await route.continue();
 		await route.fulfill({
 			status: 503,
-			json: { error: 'connect ECONNREFUSED 127.0.0.1:5432' },
+			json: { message: 'connect ECONNREFUSED 127.0.0.1:5432' },
 		});
 	});
 	return () => {

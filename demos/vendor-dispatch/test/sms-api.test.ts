@@ -70,7 +70,16 @@ test('a body that is not JSON answers 400', async () => {
 	expect((await post('From=%2B447700900007&Body=YES')).status).toBe(400);
 });
 
-test('a server started without the secret refuses to run rather than accept everything', async () => {
+test('a server started without the secret refuses every message and logs why', async () => {
 	vi.stubEnv('SMS_WEBHOOK_SECRET', '');
-	await expect(post(yesFromVendor('msg-12'))).rejects.toThrow('SMS_WEBHOOK_SECRET is not set');
+	const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+	const response = await post(yesFromVendor('msg-12'));
+
+	expect(response.status).toBe(500);
+	expect(await response.json()).toEqual({
+		message: 'Something went wrong on the server. Try again.',
+	});
+	expect(String(logged.mock.calls[0]?.[0])).toMatch('SMS_WEBHOOK_SECRET is not set');
+	logged.mockRestore();
 });

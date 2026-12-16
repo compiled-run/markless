@@ -52,6 +52,11 @@ export const Decision = v.object({
 	evidence: v.object({ candidates: v.array(CandidateEvidence) }),
 });
 
+export const AgentRun = v.object({
+	...Decision.entries,
+	recorded: v.boolean(),
+});
+
 export const DecisionEvidence = v.object({
 	reason: v.string(),
 	candidates: v.array(CandidateEvidence),
@@ -65,3 +70,4 @@ export type Assignment = v.InferOutput<typeof Assignment>;
 export type AssignmentStatus = v.InferOutput<typeof AssignmentStatus>;
 export type CandidateEvidence = v.InferOutput<typeof CandidateEvidence>;
 export type Decision = v.InferOutput<typeof Decision>;
+export type AgentRun = v.InferOutput<typeof AgentRun>;

@@ -61,6 +61,6 @@ test('a refused agent run says why, beside the button, and keeps focus there', a
 
 async function refuseAgentRuns() {
 	await session.page.route('**/api/jobs/*/agent', (route) =>
-		route.fulfill({ status: 409, json: { error: 'The agent is busy' } }),
+		route.fulfill({ status: 409, json: { message: 'The agent is busy' } }),
 	);
 }

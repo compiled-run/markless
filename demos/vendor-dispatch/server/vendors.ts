@@ -1,3 +1,4 @@
+import type { ISql } from 'postgres';
 import type { Trade } from '../lib/trades.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
@@ -61,8 +62,12 @@ export async function cheapestQualifiedVendor(
 	return first;
 }
 
-export async function quoteCandidates(jobId: number, clock: Clock): Promise<QuoteCandidate[]> {
-	return await sql<QuoteCandidate[]>`
+export async function quoteCandidates(
+	jobId: number,
+	clock: Clock,
+	database: ISql = sql,
+): Promise<QuoteCandidate[]> {
+	return await database<QuoteCandidate[]>`
 		select
 			quotes.id as quote_id,
 			vendors.id as vendor_id,

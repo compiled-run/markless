@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { Actor, Id, IdText, PageSize, Timestamp } from './fields.ts';
+import { Actor, Id, IdText, LongText, PageSize, Query, Text, Timestamp } from './fields.ts';
 import { Assignment, QuoteOffer } from './quotes.ts';
 import { Site } from './sites.ts';
 import { Trade, trades } from './trades.ts';
@@ -20,13 +20,11 @@ export const jobPriorities = ['emergency', 'urgent', 'routine', 'planned'] as co
 
 export type JobPriority = (typeof jobPriorities)[number];
 
-const Text = (message: string) => v.pipe(v.string(message), v.trim(), v.nonEmpty(message));
-
 export const CreateJobRequest = v.object({
 	siteId: Id,
 	trade: Trade,
-	title: Text('Enter a title'),
-	description: v.optional(Text('Enter a description or leave it out')),
+	title: Text(200, 'Enter a title'),
+	description: v.optional(LongText(4000, 'Enter a description or leave it out')),
 	priority: v.optional(v.picklist(jobPriorities, `Choose one of ${jobPriorities.join(', ')}`)),
 });
 
@@ -35,7 +33,7 @@ export const TransitionRequest = v.object({
 	actor: Actor,
 });
 
-export const ListJobsQuery = v.object({
+export const ListJobsQuery = Query({
 	state: v.optional(v.picklist(jobStates, 'Choose a job state')),
 	trade: v.optional(Trade),
 	siteId: v.optional(IdText),
@@ -43,7 +41,7 @@ export const ListJobsQuery = v.object({
 	limit: PageSize(20, 100),
 });
 
-export const ListEventsQuery = v.object({
+export const ListEventsQuery = Query({
 	before: v.optional(IdText),
 	limit: PageSize(50, 200),
 });
@@ -56,6 +54,7 @@ export const Job = v.object({
 	description: v.nullable(v.string()),
 	priority: v.nullable(v.picklist(jobPriorities)),
 	state: v.picklist(jobStates),
+	proposedQuoteId: v.nullable(v.number()),
 	createdAt: Timestamp,
 	updatedAt: Timestamp,
 });

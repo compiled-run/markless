@@ -1,9 +1,11 @@
 import type { TransactionSql } from 'postgres';
+import { stateInWords } from '../lib/job-states.ts';
+import type { Job } from '../lib/jobs.ts';
 import type { Assignment, Quote } from '../lib/quotes.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
 import { ConflictError, violates } from './errors.ts';
-import { getJob, hasState, transition } from './jobs.ts';
+import { hasState, lockJob, transition } from './jobs.ts';
 import { getQuote } from './quotes.ts';
 
 export async function approveQuote(
@@ -12,11 +14,8 @@ export async function approveQuote(
 	clock: Clock,
 ): Promise<Assignment> {
 	const quote = await getQuote(quoteId);
-	const job = await getJob(quote.jobId);
-	if (!hasState(job, 'awaiting_approval')) {
-		throw new ConflictError(`Job ${job.id} is ${job.state}, not awaiting approval`);
-	}
 	return await sql.begin(async (transaction) => {
+		const job = await lockAwaitingJob(transaction, quote.jobId);
 		const assignment = await insertAssignment(transaction, quote, clock);
 		await settlePendingQuote(transaction, quote.id, 'approved');
 		await transaction`
@@ -32,16 +31,27 @@ export async function approveQuote(
 
 export async function rejectQuote(quoteId: number, actor: string, clock: Clock): Promise<Quote> {
 	const quote = await getQuote(quoteId);
-	const job = await getJob(quote.jobId);
-	if (!hasState(job, 'awaiting_approval')) {
-		throw new ConflictError(`Job ${job.id} is ${job.state}, not awaiting approval`);
-	}
 	return await sql.begin(async (transaction) => {
+		const job = await lockAwaitingJob(transaction, quote.jobId);
 		const rejected = await settlePendingQuote(transaction, quote.id, 'rejected');
-		const evidence = { quoteId: quote.id, vendorId: quote.vendorId };
-		await transition(transaction, job, 'quoting', actor, clock, evidence);
+		if (job.proposedQuoteId === quote.id) {
+			const evidence = { quoteId: quote.id, vendorId: quote.vendorId };
+			await transition(transaction, job, 'quoting', actor, clock, evidence);
+		}
 		return rejected;
 	});
+}
+
+async function lockAwaitingJob(
+	transaction: TransactionSql,
+	jobId: number,
+): Promise<Job<'awaiting_approval'>> {
+	const job = await lockJob(transaction, jobId);
+	if (!hasState(job, 'awaiting_approval')) {
+		const state = stateInWords(job.state);
+		throw new ConflictError(`Job ${jobId} is ${state}, not awaiting approval`);
+	}
+	return job;
 }
 
 async function insertAssignment(
