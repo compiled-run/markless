@@ -1,3 +1,4 @@
+// Separate from vite.config.ts: with the router plugin loaded, Nitro starts in the test process and api-route tests fail.
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
