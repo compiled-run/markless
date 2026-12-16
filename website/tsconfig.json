@@ -1,11 +1,5 @@
 {
-	"contentMappers": [
-		{
-			"package": "@tsrx/content-mapper",
-			"extensions": [".tsrx"],
-			"options": { "compiler": "@markless/compiler/editor-strict" }
-		}
-	],
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
