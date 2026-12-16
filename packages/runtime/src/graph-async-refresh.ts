@@ -19,7 +19,7 @@ import {
 	type RunCause,
 	type RuntimeAsyncComputedNode,
 } from './graph-async-load.ts';
-import { lastGood } from './graph-kept.ts';
+import { keysEqual, lastGood } from './graph-kept.ts';
 
 // The publish that ends a save's mark: a failure says so, and a page left behind ends it without a word.
 function saysOutcome(snapshot: RuntimeGraphAsyncSnapshot, outcome: SavesOutcome): RuntimeGraphAsyncSnapshot {
@@ -234,7 +234,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		node.given = undefined;
 		try {
 			Promise.resolve(
-				given && Object.is(given.key, key) ? given.value : node.run({ key, signal: controller.signal, read }),
+				given && keysEqual(given.key, key) ? given.value : node.run({ key, signal: controller.signal, read }),
 			).then(
 				(value) =>
 					land(

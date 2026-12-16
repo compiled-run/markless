@@ -390,7 +390,7 @@ export function createAsyncPlane(
 		answer(graphNodeId, value, sameKey) {
 			const node = nodes.get(graphNodeId);
 			if (!node || node.snapshot.status === 'idle') return false;
-			const key = (node.snapshot as { readonly key?: unknown }).key;
+			const key = node.key(internals.readGraph);
 			if (!sameKey(key)) return false;
 			// A load in flight may predate the answer, so the answer replaces it, as loud or quiet as that load was.
 			if (node.phase === NODE_RUNNING) {

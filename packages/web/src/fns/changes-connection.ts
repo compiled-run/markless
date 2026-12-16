@@ -1,40 +1,62 @@
-import type { AsyncComputedPlane } from '@markless/runtime';
+import type { AsyncComputedPlane, RuntimeGraphRead } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { nameSavesFor } from '../resume-return-reask.ts';
 import { CHANGES_PATH } from './changes-protocol.ts';
 
-type Graph = { readonly asyncPlane?: () => AsyncComputedPlane | undefined };
-type Answer = { readonly graphNodeId: string; readonly snapshot: { readonly key?: unknown; readonly value?: unknown } };
+type Graph = { readonly asyncPlane?: () => AsyncComputedPlane | undefined; readonly read?: RuntimeGraphRead };
+type Answer = { readonly graphNodeId: string; readonly value: unknown };
 type Message = { readonly at: string; readonly values?: readonly Answer[]; readonly load?: readonly string[] | 'all' };
 
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 
 /** Holds one connection while the page is shown and settles each value it is sent a new answer for; the call it returns closes it. */
-export function followChanges(graph: Graph, shown: () => Iterable<string>, producedAt: string): () => void {
-	const viewer = Math.random().toString(36).slice(2, 12);
-	let at = producedAt;
+export function followChanges(
+	graph: Graph,
+	shown: () => Iterable<string>,
+	start: { source?: EventSource; readonly viewer: string | undefined; readonly at: string; readonly queue: readonly string[] },
+): () => void {
+	const viewer = start.viewer ?? Math.random().toString(36).slice(2, 12);
+	let at = start.at;
 	let source: EventSource | undefined;
 	let retry: ReturnType<typeof setTimeout> | undefined;
 	let failures = 0;
 	let applying = Promise.resolve();
+	// The server checks each value as this address serves it, so an answer fits only a value whose inputs are still those.
+	const served = new Map<string, unknown>();
+	const plane = graph.asyncPlane?.();
+	if (graph.read)
+		for (const graphNodeId of shown()) {
+			const node = plane?.nodes.get(graphNodeId);
+			if (node) served.set(graphNodeId, node.key(graph.read));
+		}
 	nameSavesFor(viewer);
 
-	const open = () => {
-		clearTimeout(retry);
-		if (source || document.hidden) return;
-		const address = `${CHANGES_PATH}?page=${encodeURIComponent(location.pathname + location.search)}&viewer=${viewer}&at=${encodeURIComponent(at)}`;
-		const opened = (source = new EventSource(address));
+	const hear = (data: string) => {
+		const message = JSON.parse(data) as Message;
+		at = message.at;
+		applying = applying.then(() => apply(graph, shown, served, message));
+	};
+	const listen = (opened: EventSource) => {
+		source = opened;
 		opened.onmessage = (event) => {
 			failures = 0;
-			const message = JSON.parse(event.data) as Message;
-			at = message.at;
-			applying = applying.then(() => apply(graph, shown, message));
+			hear(event.data);
 		};
 		opened.onerror = () => {
 			if (opened.readyState !== EventSource.CLOSED) return;
 			close();
 			retry = setTimeout(open, RETRY_MS[Math.min(failures++, RETRY_MS.length - 1)]);
 		};
+		if (opened.readyState === EventSource.CLOSED) opened.onerror(new Event('error'));
+	};
+	const open = () => {
+		clearTimeout(retry);
+		if (source || document.hidden) return;
+		listen(
+			new EventSource(
+				`${CHANGES_PATH}?page=${encodeURIComponent(location.pathname + location.search)}&viewer=${viewer}&at=${encodeURIComponent(at)}`,
+			),
+		);
 	};
 	const close = () => {
 		source?.close();
@@ -43,7 +65,9 @@ export function followChanges(graph: Graph, shown: () => Iterable<string>, produ
 	// A hidden page hears nothing; shown again, it reconnects with the count it last heard and is sent what differs.
 	const visibility = () => (document.hidden ? close() : open());
 	document.addEventListener('visibilitychange', visibility);
-	open();
+	for (const data of start.queue) hear(data);
+	if (start.source) listen(start.source);
+	else open();
 	return () => {
 		document.removeEventListener('visibilitychange', visibility);
 		clearTimeout(retry);
@@ -52,17 +76,23 @@ export function followChanges(graph: Graph, shown: () => Iterable<string>, produ
 	};
 }
 
-async function apply(graph: Graph, shown: () => Iterable<string>, message: Message): Promise<void> {
+async function apply(
+	graph: Graph,
+	shown: () => Iterable<string>,
+	served: ReadonlyMap<string, unknown>,
+	message: Message,
+): Promise<void> {
 	const plane = graph.asyncPlane?.();
 	if (!plane) return;
 	const load = new Set(message.load === 'all' ? shown() : (message.load ?? []));
 	if (message.values?.length) {
 		const { deserializeGraphValueForClient: decode } = await import('../../../serializer/src/value-decode-client-lazy.ts');
 		for (const answer of message.values) {
-			const key = await decode(answer.snapshot.key as SerializedGraphPayload);
-			const value = await decode(answer.snapshot.value as SerializedGraphPayload);
-			// A value the person keyed differently, or that the server's render did not show, loads again itself.
-			if (!plane.answer?.(answer.graphNodeId, value, (held) => sameKey(held, key)) && plane.nodes.has(answer.graphNodeId))
+			const value = await decode(answer.value as SerializedGraphPayload);
+			const key = served.get(answer.graphNodeId);
+			// A value the person keyed differently, or that was not shown when the page connected, loads again itself.
+			const fits = served.has(answer.graphNodeId) && plane.answer?.(answer.graphNodeId, value, (next) => sameKey(next, key));
+			if (!fits && plane.nodes.has(answer.graphNodeId))
 				load.add(answer.graphNodeId);
 		}
 	}

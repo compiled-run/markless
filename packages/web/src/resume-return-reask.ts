@@ -3,7 +3,12 @@ import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
-import { CHANGES_META_NAME, CHANGES_VIEWER_HEADER } from './fns/changes-protocol.ts';
+import {
+	CHANGES_HANDOFF_PROPERTY,
+	CHANGES_META_NAME,
+	CHANGES_VIEWER_HEADER,
+	type ChangesHandoff,
+} from './fns/changes-protocol.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -558,15 +563,21 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 }
 
 /** On a page the server marked as showing loaded values, opens its changes connection once the page is idle; the call it returns closes it. */
-export function followChangesWhenIdle(graph: Container[0], boundaries: Container[1]): () => void {
-	const at = typeof document === 'undefined' ? null : document.querySelector(`meta[name="${CHANGES_META_NAME}"]`)?.getAttribute('content');
+export function followChangesWhenIdle(root: object, graph: Container[0], boundaries: Container[1]): () => void {
+	// The page's inline opener may already hold the connection, with what arrived before the runtime woke.
+	const handoff = (root as { [CHANGES_HANDOFF_PROPERTY]?: ChangesHandoff })[CHANGES_HANDOFF_PROPERTY];
+	if (handoff) handoff.taken = true;
+	const at =
+		handoff?.at ??
+		(typeof document === 'undefined' ? null : document.querySelector(`meta[name="${CHANGES_META_NAME}"]`)?.getAttribute('content'));
 	if (!at || typeof EventSource !== 'function') return () => {};
 	let stop: (() => void) | undefined;
 	let stopped = false;
 	const start = () =>
 		void import('./fns/changes-connection.ts').then(({ followChanges }) => {
-			if (!stopped) stop = followChanges(graph, () => shownIds(boundaries), at);
+			if (!stopped) stop = followChanges(graph, () => shownIds(boundaries), handoff ?? { viewer: undefined, at, queue: [] });
 		});
+	// At idle, so answers that arrived before the runtime woke land after its blocks are wired to show them.
 	if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
 	else setTimeout(start, 1);
 	return () => {

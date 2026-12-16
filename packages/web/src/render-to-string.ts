@@ -50,6 +50,7 @@ import {
 	createInlineResumerSelfWakeSource,
 	createInlineResumerSource,
 	createInlineResumerReturnWakeSource,
+	authoredInlineWakeSources,
 	createInlineResumerStorageWakeSource,
 	createInlineResumerSharedWakeSource,
 	createInlineInPlaceCheckSource,
@@ -85,6 +86,7 @@ import {
 	globalEventNames,
 } from './inline/global-relay.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
+import { createInlineChangesWakeSource } from './inline/changes-wake.ts';
 import {
 	servedElementAt,
 	servedElementTree,
@@ -787,7 +789,8 @@ function returnWakeSource(
 ): string {
 	return Object.keys(view.asyncRunners ?? {}).length > 0 ||
 		view.asyncBoundaries.some((boundary) => boundary.asyncReads.some((read) => !!read.runnerSymbolId))
-		? createInlineResumerReturnWakeSource(resumeModuleUrl, CONTAINER_REASK_PROPERTY, wakes)
+		? createInlineResumerReturnWakeSource(resumeModuleUrl, CONTAINER_REASK_PROPERTY, wakes) +
+				createInlineChangesWakeSource(resumeModuleUrl, wakes ?? authoredInlineWakeSources())
 		: '';
 }
 

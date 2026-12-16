@@ -153,7 +153,12 @@ async function run(load: Load): Promise<void> {
 			if (differing.length > 0 || failed.length > 0)
 				viewer.send(
 					message(stamp, {
-						...(differing.length > 0 && { values: differing }),
+						...(differing.length > 0 && {
+							values: differing.map((answer) => ({
+								graphNodeId: answer.graphNodeId,
+								value: (answer.snapshot as { readonly value?: unknown }).value,
+							})),
+						}),
 						...(failed.length > 0 && { load: failed }),
 					}),
 				);

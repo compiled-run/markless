@@ -289,7 +289,7 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 	if (!disposed) {
 		stopReasking = reaskOnReturn(input.root, input.graph, input.asyncBoundariesById);
 		stopWriteRefresh = registerWriteRefresh(input.graph, input.asyncBoundariesById);
-		stopFollowing = followChangesWhenIdle(input.graph, input.asyncBoundariesById);
+		stopFollowing = followChangesWhenIdle(input.root, input.graph, input.asyncBoundariesById);
 	}
 	return {
 		add(boundary, shown) {
