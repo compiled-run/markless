@@ -1,6 +1,7 @@
 # 12. Arm Rendering: Update Escalation Ladder, Arm-Relative Coordinates, Out-of-Order Streaming
 
-Status: Ratified and implemented. Checked against main on 2026-11-10 (b79a5bab0).
+Status: Ratified and implemented. Checked against main on 2026-11-10 (b79a5bab0);
+the arm-expression rule under "Arms picked by index" on 2026-12-15.
 Ratified with owner: 2026-07-07; D8 ratified 2026-07-08 and revised 2026-10-25,
 2026-11-04 and 2026-11-06. The ladder, arm-relative records, streaming and
 client navigation landed through goals/arm-rendering; the async error and
@@ -62,6 +63,16 @@ index expression as `armIndexSource`, which the SSR module, the browser
 prerender evaluator, and row templates evaluate wherever they would otherwise
 evaluate the authored test text. Both shapes stay in tier 3: the flip rebuilds
 the chosen arm from compiled markup and never escalates for the chain itself.
+
+An expression an arm shows runs only while that arm is shown: on the server
+render, at resume and after a flip. A value the compiler lifts into a computed
+(a call or operator over graph values, as text, an attribute, a component prop
+or a `@for` collection) carries every enclosing `@if`/`@switch` test as a guard
+and answers `undefined` while a test does not hold; a `@try` block that waits on
+it settles on that answer instead of running the arm's code. One exception: a
+value that reads no async value is not guarded by a test that reads one, so it
+stays a plain-state value; it cannot fail on the async test's input because it
+does not read it.
 
 ## D2. Escalation is never silent
 
@@ -148,7 +159,9 @@ decide):
 1. Entry: streaming default; `render: 'blocking'`-style option opts out.
 2. Boundary: an authored @pending arm IS the boundary's streaming declaration
    (it is the waiting UI). A @try without @pending (if the grammar permits one)
-   HOLDS the stream — the structural deferStream equivalent.
+   HOLDS the stream — the structural deferStream equivalent. A value a page-body
+   statement sets the response from also HOLDS the stream, whatever arms read
+   it (specs/router/routing.md, page `http`).
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
@@ -414,7 +427,8 @@ across all three cases:
   after it, inside the same boundary, in a range opened by a runtime comment
   anchor that page-level comment walks skip. A later refresh that fulfills
   commits the `@try` arm over the whole boundary, which removes the `@catch`
-  content; one that rejects again replaces only that range. On the first load
+  content; one that rejects again replaces only that range. A `@catch` a
+  handler's rejection opened is the exception (handler rejection, below). On the first load
   `@catch` is still the only content. Every boundary follows this rule, nested
   or not; a nested boundary's failure is handled by that boundary and never
   reaches an outer `@catch`, because the outer boundary does not read the
@@ -469,8 +483,12 @@ across all three cases:
   failure reaches only the nearest `@try` around the handler's element, also
   when the handler is a callback prop a child or grandchild calls. Nothing
   rejected among the block's async values, so `reset` clears the `@catch`
-  without fetching again. A promise the handler starts but neither returns
-  nor awaits is not watched.
+  without fetching again. The `@catch` stays until `reset` or the next
+  failure: a later refresh of the block's values that fulfills, such as
+  the reload after another press's save, updates the kept content and
+  leaves the `@catch` open, so a failure is never erased before the person
+  saw it. A promise the handler starts but neither returns nor awaits is
+  not watched.
 - Form submit pending (2026-11-11, owner; extent per the async-dx
   research): while a `submit` handler's returned promise runs, the
   submitted form carries `aria-busy="true"` and the control that submitted

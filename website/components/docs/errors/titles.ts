@@ -185,6 +185,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ROUTER_RESPONSE_COMMITTED: 'A page changed its status after streaming began',
 	MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED: 'An API route refused a write sent from another site',
 	MARKLESS_NODE_IN_BROWSER: 'Node-only code reaches the browser',
+	MARKLESS_SERVER_IN_BROWSER: 'Server-only code or a server env value reaches the browser',
 	// Codes whose diagnostic title is written for the compiler, not for you.
 	MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: 'A child prop is not known at build time',
 	MARKLESS_ARTIFACT_CHILD_RENDER_INVALID: 'A child rendered no HTML at build time',
@@ -364,6 +365,8 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_SSR_DATA_REPEAT_MISSING: 'Server data is missing a list',
 	MARKLESS_SSR_DATA_RESIDUE_MISSING: 'Server data left out part of the page',
 	MARKLESS_SSR_DATA_SERVED_ARM_INVALID: 'The server sent an @if branch that does not exist',
+	MARKLESS_SSR_RESPONSE_VALUE_MISSING: 'A page sets its response from a value the server cannot load',
+	MARKLESS_SSR_RESPONSE_VALUE_REJECTED: 'A value a page sets its response from failed to load',
 	MARKLESS_SSR_ROSTER_COUNT_UNANSWERED: 'The server could not count a list',
 	MARKLESS_SSR_ROSTER_POSITION_UNANSWERED: 'The server could not place a list row',
 	MARKLESS_SSR_STRIP_FAILED: 'Server-only code could not be removed',

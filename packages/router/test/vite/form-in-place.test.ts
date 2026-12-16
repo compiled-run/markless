@@ -645,3 +645,41 @@ describe('forms in keyed rows and in a component rendered several times', () => 
 		await close();
 	});
 });
+
+describe('a form in an arm of @if, @else or @switch, or in a component there, is sent like one beside them', () => {
+	const arms = ['if', 'else', 'nested', 'switch', 'component', 'opened'];
+	const form = (arm: string) => `[data-arm-form="${arm}"]`;
+	const reveal = async (page: Page, arm: string) => {
+		if (arm === 'opened') await page.click('[data-open]');
+		await page.waitForSelector(form(arm));
+	};
+
+	for (const arm of arms)
+		test(`with JavaScript on, the ${arm} arm's form posts without leaving the page`, async () => {
+			const { page, documents, posts, errors, close } = await open(true, '/arms');
+			await reveal(page, arm);
+			await page.fill(`${form(arm)} input`, `Added in ${arm}`);
+			await page.click(`${form(arm)} button`);
+			await listed(page, `Added in ${arm}`);
+			expect(documents).toEqual(['GET /arms']);
+			expect(posts).toEqual([['/api/todos', 200]]);
+			expect(await page.inputValue(`${form(arm)} input`)).toBe('');
+			await page.click(`${form(arm)} button`);
+			await page.waitForSelector('[data-arms-error]', { timeout: 10_000 });
+			expect(await page.textContent('[data-arms-error]')).toContain('A title is required.');
+			expect(documents).toEqual(['GET /arms']);
+			expect(errors).toEqual([]);
+			await close();
+		});
+
+	for (const arm of arms.filter((arm) => arm !== 'opened'))
+		test(`with JavaScript off, the ${arm} arm's form is the browser's`, async () => {
+			const { page, documents, close } = await open(false, '/arms');
+			await page.fill(`${form(arm)} input`, `Plain in ${arm}`);
+			await page.click(`${form(arm)} button`);
+			await page.waitForURL(server!.origin + '/arms');
+			expect(await titles(page)).toContain(`Plain in ${arm}`);
+			expect(documents).toEqual(['GET /arms', 'POST /api/todos', 'GET /arms']);
+			await close();
+		});
+});

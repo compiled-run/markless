@@ -1477,6 +1477,7 @@ type CompiledTransformInput = Pick<
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
+	| 'routeModule'
 	| 'buildResults'
 	| 'dev'
 >;
@@ -1517,12 +1518,28 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 				diagnostic.suppressed !== true &&
 				// A build fails at bundle time on a caller that can change these props, so what it ships is proven fixed.
 				!(diagnostic.decidedByProps &&
-					(input.dev !== true || diagnostic.decidedByProps.props.length === 0)),
+					(routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
+						(!diagnostic.decidedByProps.readsGlobals &&
+							(input.dev !== true || diagnostic.decidedByProps.props.length === 0)))),
 		),
 		blockingDiagnostics: moduleDiagnostics(compiled).filter(
 			(diagnostic) => diagnostic.severity === 'error',
 		),
 	};
+}
+
+// The router renders a page anew rather than changing its props; only a build knows no module renders it as a child.
+function routerRendered(
+	input: CompiledTransformInput,
+	compiled: Awaited<ReturnType<typeof compileTsrxModule>>,
+	componentName: string,
+): boolean {
+	return (
+		(input.dev === true ? input.routeModule : input.routeRoot) === true &&
+		compiled.semanticGraph.components?.some(
+			(component) => component.name === componentName && component.exportName === 'default',
+		) === true
+	);
 }
 
 // A memoized compile hands every request the same result; walking its whole graph again finds nothing new.

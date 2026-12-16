@@ -338,6 +338,13 @@ export type SemanticComponentNativeFacts = {
 // shared legacy prop graph cell. This lets lazy-symbol consumers distinguish
 // same-named props declared by different components while package 2 migrates
 // emitted reads away from `prop:props`.
+export type SemanticResponseStatement = {
+	readonly componentName: string;
+	readonly sourceSpan: SourceSpan;
+	/** The async values the statement reads, which the server awaits before running it. */
+	readonly asyncGraphNodeIds: ReadonlyArray<string>;
+};
+
 export type SemanticComponentPropDeclaration = {
 	readonly componentId: string;
 	readonly componentName: string;
@@ -1837,6 +1844,8 @@ export type SemanticTemplateRead = {
 	readonly readNames?: ReadonlyArray<string>;
 	// The reads into a prop's members that kept the composite from a computed, such as `label.length`.
 	readonly propMemberReads?: ReadonlyArray<string>;
+	// The names in `readNames` no binding in this file declares, such as `String`: never graph state or a prop.
+	readonly globalReadNames?: ReadonlyArray<string>;
 	// The expression as written, when `source` carries a body function spliced into its call.
 	readonly authoredSource?: string;
 	// The graph path a plain read names when written through `?.` or `!`: `data.name` for `data?.name`.
@@ -2262,6 +2271,8 @@ export type SemanticGraphArtifact = {
 		readonly componentName: string;
 		readonly propName: string;
 	}>;
+	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
+	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
 	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	readonly moduleImports: ReadonlyArray<SemanticModuleImport>;

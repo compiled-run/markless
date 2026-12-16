@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 361,
-	guided: 68,
+	total: 364,
+	guided: 69,
 	groups: [
 		{
 			area: 'state',
@@ -1033,7 +1033,7 @@ export const errorIndex: ErrorIndex = {
 					chip: 'error',
 					kind: 'compile error',
 					guided: true,
-					words: 'an async value is read outside @try markless_async_boundary_required the markup reads an async computed() outside an @try block.',
+					words: 'an async value is read outside @try markless_async_boundary_required the markup or a component body statement reads an async computed() outside an @try block.',
 				},
 				{
 					code: 'MARKLESS_ASYNC_POST_AWAIT_READ',
@@ -1548,6 +1548,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'node-only code reaches the browser markless_node_in_browser code that only runs in node is reachable from code the browser loads.',
 				},
 				{
+					code: 'MARKLESS_SERVER_IN_BROWSER',
+					title: 'Server-only code or a server env value reaches the browser',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'server-only code or a server env value reaches the browser markless_server_in_browser code the browser loads reaches a server-only folder, or reads a server env value.',
+				},
+				{
 					code: 'MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT',
 					title: '<label> is not rendered by the public render path yet',
 					chip: 'error',
@@ -2052,6 +2060,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a page reads an async value no compiled code set up markless_async_plane_missing a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_SSR_RESPONSE_VALUE_MISSING',
+					title: 'A page sets its response from a value the server cannot load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page sets its response from a value the server cannot load markless_ssr_response_value_missing a markless runtime error from @markless/web.',
+				},
+				{
 					code: 'MARKLESS_SYMBOL_UNKNOWN',
 					title: 'A piece of code is unknown',
 					chip: 'error',
@@ -2266,6 +2282,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a text update has no record markless_text_update_record_missing a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_SSR_RESPONSE_VALUE_REJECTED',
+					title: 'A value a page sets its response from failed to load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a value a page sets its response from failed to load markless_ssr_response_value_rejected a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_COMPOSED_GRAPH_NODE_UNCLASSIFIED',

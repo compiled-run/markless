@@ -377,8 +377,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Pick a key field that is unique across the whole list, like an id. Then check the data for repeated values.',
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {
-		summary: 'The markup reads an async computed() outside an @try block.',
-		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases.',
+		summary: 'The markup or a component body statement reads an async computed() outside an @try block.',
+		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases. A statement in the component body runs once, before the value arrives. The one exception is a page body statement that also sets `http.response`: the server runs it once the value has arrived, before the response starts.',
 		how: 'Put the read inside `@try`, with a `@pending` branch for loading and a `@catch` branch for failure.',
 		example: [
 			'@try {',
@@ -722,6 +722,20 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'export const STARTER_DEV_PORTS = { minimal: 5173 } as const;',
 			'',
 			"import { STARTER_DEV_PORTS } from './starter-ports.ts';",
+		],
+	},
+	MARKLESS_SERVER_IN_BROWSER: {
+		summary: 'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		what: 'Files in `server/`, `api/` and `middleware/` run only on the server. A page that imports one at the top of a file sends it to the browser too, where its env values are `undefined` and its source is public. A `process.env` read in code the browser keeps is `undefined` there as well. The build stops and lists every module from the page to the first server-only file, or to the read. Only `NODE_ENV` is filled in for the browser.',
+		how: 'Load server code inside `if (import.meta.env.SSR)` with `await import(…)`, and in the browser half fetch an [API route](/router/api-routes) that calls it. The build drops the server half from the browser. A value the browser really needs goes in a `VITE_` variable, which is public. See [Data](/router/data).',
+		example: [
+			'export async function loadQuote(jobs: number) {',
+			'\tif (import.meta.env.SSR) {',
+			"\t\tconst { quote } = await import('../server/quotes.ts');",
+			'\t\treturn quote(jobs);',
+			'\t}',
+			'\treturn (await fetch(`/api/quote?jobs=${jobs}`)).json();',
+			'}',
 		],
 	},
 };

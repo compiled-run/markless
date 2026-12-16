@@ -45,7 +45,7 @@ export default function Recipe({ params }: PageProps<{ name: string }>) @{
 
 The reviews load on the server for the first visit. They load again in the browser when `page` changes. So the code an async value runs goes to the browser too.
 
-A database can't run in a browser. If the page imports one, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. So give the loading its own file, with one half for each side:
+A database can't run in a browser. If the page imports one, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. Files in `server/`, `api/` and `middleware/` are server-only too: if code the browser keeps imports one, or reads `process.env`, the build stops with `MARKLESS_SERVER_IN_BROWSER`. So give the loading its own file, with one half for each side:
 
 ```ts title="src/reviews.ts"
 export type Review = { id: number; text: string };
@@ -176,7 +176,7 @@ export function slowReview(ms: number) {
 Keep in mind:
 
 - Data that is ready within a few milliseconds goes out with the rest, and `@pending` is never sent.
-- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first.
+- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first, unless the page sets its status from that value: then the page waits for it ([a page can answer with a status](/router/pages#when-the-lookup-is-async)).
 - On the server, a `fetch` to your own API route goes out without the visitor's cookies, so a route that checks who is asking refuses it. Call the server code directly, as `loadReviews` does.
 
 <Collapsible

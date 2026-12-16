@@ -128,6 +128,31 @@ export type LinkProps = MarklessRouterGeneratedRoutes extends { readonly link: i
 			}
 	: DefaultLinkProps;
 
+type GeneratedLinkRoutes = MarklessRouterGeneratedRoutes extends {
+	readonly linkHref: infer Href extends string;
+	readonly routeParams: infer Params;
+}
+	? { readonly href: Href; readonly params: Params }
+	: { readonly href: string; readonly params: {} };
+
+/** Every href a `<Link>` takes: a page route, a route pattern, an asset or an external URL. */
+export type LinkHref = GeneratedLinkRoutes['href'];
+
+type LinkParams<Href> = Href extends keyof GeneratedLinkRoutes['params']
+	? { readonly params: GeneratedLinkRoutes['params'][Href] }
+	: { readonly params?: never };
+
+/** The props of a `<Link>` to `Href`: a route pattern takes its params, any other href takes none. */
+export type LinkPropsFor<Href extends LinkHref> = MarklessRouterGeneratedRoutes extends {
+	readonly linkHref: unknown;
+}
+	? { readonly href?: Href } & LinkParams<Href> &
+			LinkNavigationProps &
+			Pick<DefaultLinkProps, 'children' | 'class' | 'id' | 'target' | 'rel'> & {
+				readonly [prop: string]: unknown;
+			}
+	: DefaultLinkProps;
+
 export interface AppLocals {}
 
 export interface HttpResponse {
@@ -237,6 +262,33 @@ export function __marklessAnswerInPlace(event: RuntimeHttpEvent, answer: unknown
 	return new Response(null, { status: 200, headers });
 }
 
+const UNCACHED_STREAM_HEADER = 'x-markless-uncached-stream';
+const uncachedStreams = new WeakMap<object, Response>();
+
+/** In a cached api/ route, sets an event stream aside for its request: the cache reads a whole body before it answers, and a stream never ends. */
+export async function __marklessSetAsideStream(event: object, answer: unknown): Promise<unknown> {
+	const settled = await answer;
+	if (!(settled instanceof Response)) return settled;
+	const type = settled.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase();
+	if (type !== 'text/event-stream') return settled;
+	uncachedStreams.set(event, settled);
+	return new Response(null, { headers: { 'cache-control': 'no-store', [UNCACHED_STREAM_HEADER]: '1' } });
+}
+
+/** The cached route's answer: its own stream set aside, or a fresh run when it shared another request's stream run. */
+export function __marklessTakeSetAsideStream(
+	event: object,
+	cached: unknown,
+	run: () => unknown,
+): unknown {
+	const stream = uncachedStreams.get(event);
+	if (stream) {
+		uncachedStreams.delete(event);
+		return stream;
+	}
+	return cached instanceof Response && cached.headers.has(UNCACHED_STREAM_HEADER) ? run() : cached;
+}
+
 export const Html = Object.assign(
 	function Html(props: HtmlAttributes & { readonly children?: JsxChild }): unknown {
 		return props.children;
@@ -258,7 +310,8 @@ export const Html = Object.assign(
 );
 
 type LinkComponent = {
-	(props?: LinkProps): unknown;
+	// Generic in its href and with required props: completing a half-typed href then offers every route, not the props union narrowed by that text.
+	<Href extends LinkHref = LinkHref>(props: LinkPropsFor<Href>): unknown;
 	renderCsr(props?: LinkProps): {
 		root: HTMLAnchorElement;
 		view: ReturnType<typeof createExternalDelegateView>;
@@ -276,7 +329,7 @@ type LinkComponent = {
 };
 
 export const Link: LinkComponent = Object.assign(
-	function Link(props: LinkProps = {}): unknown {
+	function Link(props: DefaultLinkProps = {}): unknown {
 		return props.children;
 	},
 	{

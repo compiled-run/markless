@@ -40,6 +40,8 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 export type GraphReadScope = {
 	readonly bindings: ReadonlyMap<string, SemanticGraphBinding>;
 	readonly aliases: ReadonlyMap<string, SemanticGraphAlias>;
+	/** A `@catch (error)` name resolves here to the boundary's error cell. */
+	readonly catchErrors?: true;
 };
 
 /**
@@ -549,7 +551,7 @@ export function mintTemplateExpressionComputed(
 		return null;
 
 	// A value reading only module constants never goes stale under a test that stopped holding.
-	const guard = scope || dependencies.length === 0 ? null : armShownGuard(state);
+	const guard = scope?.catchErrors || dependencies.length === 0 ? null : armShownGuard(state, dependencies);
 	const index = state.graph.graphBindings.filter((binding) =>
 		binding.id.startsWith('computed:templateExpression:'),
 	).length;

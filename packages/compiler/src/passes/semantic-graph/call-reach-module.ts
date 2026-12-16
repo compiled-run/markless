@@ -12,6 +12,7 @@ import {
 	type Ast,
 	type Binding,
 } from './call-reach-ast.ts';
+import type { AnyNode } from '../../ast/nodes.ts';
 import { hostReadKind, isEngineMathMethod } from './call-reach-host-reads.ts';
 import type {
 	CallReachHostRead,
@@ -29,6 +30,7 @@ import type {
 	ModuleCallReach,
 } from './call-reach-types.ts';
 import { unfollowableCall } from './call-reach-unfollowable.ts';
+import { takenBranch } from './client-env.ts';
 import { isNumberExpression } from './number-expressions.ts';
 
 const UNPARSED: ModuleCallReach = {
@@ -453,6 +455,12 @@ class ModuleReader {
 		if (node.type === 'IfStatement' || node.type === 'ConditionalExpression') {
 			const test = node.test as Ast;
 			this.#visit(test, unit, guards);
+			// Only the client build runs a call ahead of time, so the arm it drops is never reached.
+			const branch = takenBranch(node as AnyNode);
+			if (branch) {
+				if (branch.taken) this.#visit(branch.taken as Ast, unit, guards);
+				return true;
+			}
 			this.#visit(node.consequent as Ast, unit, this.#guardsAfter(test, true, guards));
 			if (node.alternate)
 				this.#visit(node.alternate as Ast, unit, this.#guardsAfter(test, false, guards));

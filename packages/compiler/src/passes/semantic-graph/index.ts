@@ -30,6 +30,11 @@ import {
 } from './imports.ts';
 import { collectComponentProps } from './collect-components.ts';
 import {
+	collectBodyStatementReads,
+	collectResponseStatements,
+	type BodyStatementReads,
+} from './response-statements.ts';
+import {
 	componentsWithBehaviors,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
@@ -199,6 +204,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	if (deviceObjects.length > 0) graph.deviceObjects = deviceObjects;
 	const absentComponents =
 		state.deviceTarget?.componentsAbsentOnTarget(statements as never, state as never) ?? new Set<string>();
+	const bodyStatementReads: BodyStatementReads[] = [];
 	for (const statement of statements) {
 		const componentFunction = getComponentFunction(statement);
 		if (!componentFunction || absentComponents.has(componentFunction.name)) continue;
@@ -238,6 +244,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectComponentProps(componentFunction.node, state);
 		collectDirectSharedReferences(componentFunction.node, state);
 		walk(componentFunction.node.body as AnyNode, state);
+		bodyStatementReads.push(...collectBodyStatementReads(componentFunction.node, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
 				ast,
@@ -286,6 +293,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.source,
 	);
 	collectAsyncBoundaryDiagnostics(graph, state.repeatCollectionSpans);
+	collectResponseStatements(graph, bodyStatementReads);
 	collectAsyncInputBesideValueDiagnostics(graph);
 	markControlWrittenInputs(graph, state.hostParents);
 	collectManagedAriaBusyDiagnostics(graph, state.authoredAriaBusy);

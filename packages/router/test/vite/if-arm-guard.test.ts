@@ -26,7 +26,112 @@ export default function Document({ children }: { readonly children?: Children })
 }
 `;
 
+const lookup = `export type Found = { readonly name: string; readonly tags: ReadonlyArray<string> };
+
+const known: Record<string, Found> = { a: { name: 'ada', tags: ['x', 'y'] } };
+
+export async function find(id: string): Promise<Found | null> {
+	return known[id] ?? null;
+}
+
+export function label(found: Found): string {
+	return found.name.toUpperCase();
+}
+`;
+
+const parts = `export function Name({ name }: { readonly name: string }) @{
+	<b>{name}</b>
+}
+
+export function Box({ children }: { readonly children?: unknown }) @{
+	<div>{children}</div>
+}
+`;
+
+// One page per shape: each puts a helper call over the async value in an arm the server does not take.
+const asyncArm = (id: string, arms: string) => `import { computed, state } from '@markless/core';
+import { find, label } from '../lookup.ts';
+import { Box, Name } from '../parts.tsrx';
+
+export default function Page() @{
+	let id = state('${id}');
+	const found = computed(async () => await find(id));
+
+	<main>
+		<button onClick={() => (id = id === 'a' ? 'missing' : 'a')}>Swap</button>
+		@try {
+			${arms}
+		} @pending {
+			<p>Loading</p>
+		} @catch (error) {
+			<p>Failed: {error.message}</p>
+		}
+	</main>
+}
+`;
+
+const NONE = '@if (found === null) { <p>Nothing found</p> } @else { ';
+const asyncShapes: Record<string, string> = {
+	prop: `${NONE}<p><Name name={label(found)} /></p> }`,
+	attribute: `${NONE}<p title={label(found)}>Found</p> }`,
+	text: `${NONE}<p>{label(found)}</p> }`,
+	joined: `${NONE}<p>Hello {label(found)}</p> }`,
+	children: `${NONE}<Box><i>{label(found)}</i></Box> }`,
+	switch: `@switch (found === null ? 'none' : 'some') { @case 'none': { <p>Nothing found</p> } @default: { <p>{label(found)}</p> } }`,
+	'else-if': `@if (found === null) { <p>Nothing found</p> } @else if (id === 'a') { <p>{label(found)}</p> } @else { <p>Other</p> }`,
+	rows: `${NONE}<ul>@for (const tag of found.tags.map((tag) => tag.toUpperCase()); key tag) { <li>{tag}</li> }</ul> }`,
+	first: `@if (found !== null) { <p>{label(found)}</p> } @else { <p>Nothing found</p> }`,
+};
+
 const pages: Record<string, string> = {
+	...Object.fromEntries(
+		Object.entries(asyncShapes).map(([shape, arms]) => [`async-${shape}.tsrx`, asyncArm('missing', arms)]),
+	),
+	'async-flip.tsrx': asyncArm('a', `${NONE}<><p><Name name={label(found)} /></p><p title={label(found)}>{label(found)}</p></> }`),
+	'row-arm.tsrx': `import { computed, state } from '@markless/core';
+import { find, label } from '../lookup.ts';
+
+export default function RowArm() @{
+	let ids = state(['a', 'missing']);
+	const rows = computed(async () => Promise.all(ids.map(async (id) => ({ id, found: await find(id) }))));
+
+	<main>
+		<button onClick={() => (ids = [...ids, 'gone'])}>Add</button>
+		@try {
+			<ul>
+				@for (const row of rows; key row.id) {
+					<li>
+						@if (row.found === null) {
+							<i>none</i>
+						} @else {
+							<b>{label(row.found)}</b>
+						}
+					</li>
+				}
+			</ul>
+		} @catch (error) {
+			<p>Failed: {error.message}</p>
+		}
+	</main>
+}
+`,
+	'sync-prop.tsrx': `import { state } from '@markless/core';
+import { label } from '../lookup.ts';
+import { Name } from '../parts.tsrx';
+
+export default function SyncProp() @{
+	let found = state<{ name: string; tags: string[] } | null>({ name: 'ada', tags: [] });
+
+	<article>
+		<button onClick={() => (found = null)}>Forget</button>
+		@if (found === null) {
+			<em>Nobody</em>
+		} @else {
+			<p><Name name={label(found)} /></p>
+		}
+	</article>
+}
+`,
 	'guarded.tsrx': `import { computed, storage } from '@markless/core';
 
 export default function Guarded() @{
@@ -90,6 +195,8 @@ import { router } from '@markless/router/vite';
 export default { plugins: [markless(), router()] };
 `,
 		'document.tsrx': document,
+		'lookup.ts': lookup,
+		'parts.tsrx': parts,
 		...Object.fromEntries(Object.entries(pages).map(([path, source]) => [`pages/${path}`, source])),
 	};
 	for (const [path, source] of Object.entries(files)) {
@@ -163,3 +270,44 @@ test('a page that starts on the other arm renders it on the server and resumes w
 	});
 });
 
+
+for (const shape of Object.keys(asyncShapes))
+	test(`a helper call over an async value in an arm not taken (${shape}) never runs, on the server or after resume`, async () => {
+		const context = await browser.newContext({ baseURL: server.origin });
+		try {
+			const served = await (await context.request.get(`/async-${shape}`)).text();
+			expect(served).toContain('Nothing found');
+			expect(served).not.toContain('Failed');
+		} finally {
+			await context.close();
+		}
+		await visit(`/async-${shape}`, async (page) => {
+			await expect.poll(() => page.locator('main').textContent()).toBe('SwapNothing found');
+		});
+	});
+
+test('an async value that turns null in the browser shows the arm for null, and back', async () => {
+	await visit('/async-flip', async (page) => {
+		await expect.poll(() => page.locator('main').textContent()).toBe('SwapADAADA');
+		await page.getByRole('button', { name: 'Swap' }).click();
+		await expect.poll(() => page.locator('main').textContent()).toBe('SwapNothing found');
+		await page.getByRole('button', { name: 'Swap' }).click();
+		await expect.poll(() => page.locator('main').textContent()).toBe('SwapADAADA');
+	});
+});
+
+test('a helper call passed as a component prop stops running when its @else arm closes', async () => {
+	await visit('/sync-prop', async (page) => {
+		await expect.poll(() => page.locator('article').textContent()).toBe('ForgetADA');
+		await page.getByRole('button', { name: 'Forget' }).click();
+		await expect.poll(() => page.locator('article').textContent()).toBe('ForgetNobody');
+	});
+});
+
+test('a row whose @else arm calls a helper on a null field shows its first arm, on the server and for a row added later', async () => {
+	await visit('/row-arm', async (page) => {
+		await expect.poll(() => page.locator('main').textContent()).toBe('AddADAnone');
+		await page.getByRole('button', { name: 'Add' }).click();
+		await expect.poll(() => page.locator('main').textContent()).toBe('AddADAnonenone');
+	});
+});

@@ -130,7 +130,8 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_ASYNC_ARM_RENDER_UNSUPPORTED.ts'),
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {
-		description: 'The markup reads an async computed() outside an @try block.',
+		description:
+			'The markup or a component body statement reads an async computed() outside an @try block.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -2940,6 +2941,18 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_SERVER_DERIVE_UNREACHABLE.ts'),
 	},
+	MARKLESS_SERVER_IN_BROWSER: {
+		description:
+			'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: true,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SERVER_IN_BROWSER.ts'),
+	},
 	MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: {
 		description: "Code that runs in the browser reads a page's http prop.",
 		internal: false,
@@ -3464,6 +3477,28 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_SSR_DATA_SERVED_ARM_INVALID.ts'),
+	},
+	MARKLESS_SSR_RESPONSE_VALUE_MISSING: {
+		description: 'A Markless runtime error from @markless/web.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SSR_RESPONSE_VALUE_MISSING.ts'),
+	},
+	MARKLESS_SSR_RESPONSE_VALUE_REJECTED: {
+		description: 'A Markless runtime error from @markless/web.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SSR_RESPONSE_VALUE_REJECTED.ts'),
 	},
 	MARKLESS_SSR_ROSTER_COUNT_UNANSWERED: {
 		description: 'A Markless build tooling error from @markless/compiler.',

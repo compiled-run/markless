@@ -47,3 +47,28 @@ test('every prop the expression reads into, and every prop it reads, is named', 
 	expect(message).toContain('never changes when `label`, `note` or `size` changes');
 	expect(suggestion).toContain('`title={valueFor(label, note)}`');
 });
+
+async function decidedBy(markup: string) {
+	const result = await compileTsrxModule({
+		filename: '/app/pager.tsrx',
+		source: `export function Pager({ page }: { readonly page: { readonly n: number } }) @{
+	const next = page.n + 1;
+	${markup}
+}
+`,
+		symbols: [],
+	});
+	return collectTsrxModuleDiagnostics(result)
+		.filter((diagnostic) => diagnostic.code === 'MARKLESS_TEMPLATE_EXPRESSION_STATIC')
+		.map((diagnostic) => diagnostic.decidedByProps ?? null);
+}
+
+test('a global called on a prop leaves the warning to the props, marked as reading a global', async () => {
+	expect(await decidedBy(`<a href={'/list?page=' + String(page.n + 1)}>next</a>`)).toEqual([
+		{ componentName: 'Pager', props: ['page'], readsGlobals: true },
+	]);
+	expect(await decidedBy(`<p>{page.n.toFixed(1)}</p>`)).toEqual([
+		{ componentName: 'Pager', props: ['page'] },
+	]);
+	expect(await decidedBy(`<p>{String(next) + page.n.toFixed(1)}</p>`)).toEqual([null]);
+});
