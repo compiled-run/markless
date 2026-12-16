@@ -457,7 +457,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 					? { resume: options.routeResumeModules[file] }
 					: {}),
 			},
-			options.navigationEntryPath,
+			// Under a nonce policy links load fresh documents: scripts swapped into this one would carry their own response's nonce.
+			nonce ? undefined : options.navigationEntryPath,
 			(pageStylesheets(options, file) ?? []).map((href) =>
 				inlineStylesheets.injection(
 					href,

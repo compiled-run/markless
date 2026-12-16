@@ -40,27 +40,24 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
-async function visitor(policy: boolean): Promise<{ context: BrowserContext; violations: () => Promise<string[]> }> {
+async function visitor(
+	policy: boolean,
+): Promise<{ context: BrowserContext; violations: () => string[] }> {
 	const context = await browser!.newContext();
 	if (policy) await context.addCookies([{ name: 'policy', value: 'nonce', url: server!.origin }]);
-	await context.addInitScript(() => {
-		const seen: string[] = ((window as unknown as { __violations: string[] }).__violations = []);
+	const seen: string[] = [];
+	await context.exposeBinding('__violation', (_source, line: string) => void seen.push(line));
+	await context.addInitScript(() =>
 		document.addEventListener('securitypolicyviolation', (event) =>
-			seen.push(`${event.effectiveDirective} ${event.blockedURI}`),
-		);
-	});
-	const violations = async () =>
-		(
-			await Promise.all(
-				context.pages().map((page) =>
-					page.evaluate(() => (window as unknown as { __violations: string[] }).__violations),
-				),
-			)
-		).flat();
-	return { context, violations };
+			(window as unknown as { __violation: (line: string) => void }).__violation(
+				`${location.pathname} ${event.effectiveDirective} ${event.blockedURI}`,
+			),
+		),
+	);
+	return { context, violations: () => seen };
 }
 
-test('under a nonce policy set by middleware, a streamed page shows its late content, resumes and navigates in place', async () => {
+test('under a nonce policy set by middleware, a streamed page shows its late content and resumes, and its links load fresh documents that do too', async () => {
 	const { context, violations } = await visitor(true);
 	const page = await context.newPage();
 	const response = await page.goto(`${server!.origin}/streamed`);
@@ -71,20 +68,17 @@ test('under a nonce policy set by middleware, a streamed page shows its late con
 	await page.click('[data-press]');
 	await expect.poll(() => page.locator('[data-press]').textContent()).toBe('pressed 1');
 
-	await page.evaluate(() => ((window as unknown as { __sameDocument: boolean }).__sameDocument = true));
 	await page.click('[data-to-home]');
 	await expect.poll(() => page.locator('h1').textContent()).toBe('Home');
-	expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
 	await page.click('[data-press]');
 	await expect.poll(() => page.locator('[data-press]').textContent()).toBe('pressed 1');
 
 	await page.click('[data-to-streamed]');
 	await expect.poll(() => page.locator('[data-report]').textContent()).toBe('report ready');
-	expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
 	await page.click('[data-press]');
 	await expect.poll(() => page.locator('[data-press]').textContent()).toBe('pressed 1');
 
-	expect(await violations()).toEqual([]);
+	expect(violations()).toEqual([]);
 	await context.close();
 });
 
@@ -104,7 +98,7 @@ test('under a nonce policy, a press made before the page resumes is replayed onc
 	for (const go of held.splice(0)) go();
 
 	await expect.poll(() => page.locator('[data-press]').textContent()).toBe('pressed 1');
-	expect(await violations()).toEqual([]);
+	expect(violations()).toEqual([]);
 	await context.close();
 });
 
