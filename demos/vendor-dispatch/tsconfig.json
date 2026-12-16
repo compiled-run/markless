@@ -19,7 +19,7 @@
 		"noEmit": true
 	},
 	"include": [
-		"markless-router-env.d.ts",
+		".output/markless/router/types/routes.d.ts",
 		"document.tsrx",
 		"api",
 		"components",
