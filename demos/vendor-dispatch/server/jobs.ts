@@ -9,6 +9,7 @@ import { appendEvent, type Evidence } from './events.ts';
 import insertJob from './jobs/create-job.sql';
 import selectJob from './jobs/get-job.sql';
 import selectJobs from './jobs/list-jobs.sql';
+import updateJobState from './jobs/move-job.sql';
 import { pageOf } from './paging.ts';
 
 type JobRow = (typeof selectJob)['~reylo']['element'];
@@ -119,13 +120,14 @@ export async function transition<State extends JobState, To extends Next<State>>
 	clock: Clock,
 	evidence: Evidence = {},
 ): Promise<Job<To>> {
-	const [moved] = await transaction<Job<To>[]>`
-		update jobs
-		set state = ${to}, proposed_quote_id = null, updated_at = ${clock.now()}
-		where id = ${job.id} and state = ${job.state}
-		returning *
-	`;
-	if (!moved) throw new ConflictError(`Job ${job.id} is no longer ${stateInWords(job.state)}`);
+	const row = await updateJobState.run(transaction, {
+		id: job.id,
+		from: job.state,
+		to,
+		now: clock.now().toISOString(),
+	});
+	if (!row) throw new ConflictError(`Job ${job.id} is no longer ${stateInWords(job.state)}`);
+	const moved = jobFromRow(row) as Job<To>;
 
 	const event = {
 		jobId: job.id,

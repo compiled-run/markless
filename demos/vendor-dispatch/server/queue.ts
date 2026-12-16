@@ -2,6 +2,10 @@ import type { ISql, TransactionSql } from 'postgres';
 import type { Task, TaskStatus } from '../lib/tasks.ts';
 import type { Clock } from './clock.ts';
 import { sql } from './db.ts';
+import claimNextTask from './queue/claim-next-task.sql';
+import markTaskDone from './queue/mark-task-done.sql';
+
+type TaskRow = (typeof claimNextTask)['~reylo']['element'];
 
 export type TaskHandler = (transaction: TransactionSql, task: Task, clock: Clock) => Promise<void>;
 
@@ -47,15 +51,21 @@ export async function claimNext(
 	transaction: TransactionSql,
 	clock: Clock,
 ): Promise<Task | undefined> {
-	const due = await transaction<Task[]>`
-		select *
-		from tasks
-		where status = 'pending' and run_at <= ${clock.now()}
-		order by run_at, id
-		limit 1
-		for update skip locked
-	`;
-	return due.at(0);
+	const due = await claimNextTask.run(transaction, { now: clock.now().toISOString() });
+	return due ? taskFromRow(due) : undefined;
+}
+
+function taskFromRow(row: TaskRow): Task {
+	return {
+		id: Number(row.id),
+		type: row.type,
+		runAt: new Date(row.run_at),
+		payload: row.payload as Task['payload'],
+		status: row.status,
+		attempts: row.attempts,
+		lastError: row.last_error,
+		createdAt: new Date(row.created_at),
+	};
 }
 
 export async function listTasks(status: TaskStatus): Promise<Task[]> {
@@ -68,13 +78,9 @@ export async function listTasks(status: TaskStatus): Promise<Task[]> {
 }
 
 async function markDone(transaction: TransactionSql, task: Task): Promise<Task> {
-	const [done] = await transaction<Task[]>`
-		update tasks
-		set status = 'done', attempts = attempts + 1
-		where id = ${task.id}
-		returning *
-	`;
-	return done;
+	const done = await markTaskDone.run(transaction, { id: task.id });
+	if (!done) throw new Error(`Task ${task.id} vanished while its claim was held`);
+	return taskFromRow(done);
 }
 
 async function recordFailure(task: Task, error: unknown): Promise<Task> {
