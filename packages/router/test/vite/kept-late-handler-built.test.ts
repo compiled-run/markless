@@ -51,7 +51,7 @@ async function swapDeadline(page: Page, ms: number): Promise<void> {
 	}, ms);
 }
 
-test('a lean handler whose returned promise is still out does not hold back the link click after it', async () => {
+test('a handler whose returned promise is still out does not hold back the link click after it', async () => {
 	const page = await browser!.newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -66,7 +66,7 @@ test('a lean handler whose returned promise is still out does not hold back the 
 	await page.waitForLoadState('load');
 	await page.click('[data-hold]');
 	await sent;
-	// The lean path ran the handler: no runtime started.
+	// A returned call can only let the next press start on the page runtime, so the handler ran there, not on the lean path.
 	expect(
 		await page.evaluate(
 			() =>
@@ -76,7 +76,7 @@ test('a lean handler whose returned promise is still out does not hold back the 
 					}
 				).__asyncResumeRuntimeStarted,
 		),
-	).toBe(false);
+	).toBe(true);
 	await page.click('[data-nav="reference"]');
 	await page.waitForFunction(() => document.querySelector('[data-title]')?.textContent === 'Reference page');
 	expect(new URL(page.url()).pathname).toBe('/reference');
