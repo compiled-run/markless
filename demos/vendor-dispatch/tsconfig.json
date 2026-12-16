@@ -1,5 +1,8 @@
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"contentMappers": [
+		{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] },
+		{ "package": "reylo" }
+	],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
@@ -20,6 +23,7 @@
 	},
 	"include": [
 		"markless-router-env.d.ts",
+		"sql-modules.d.ts",
 		"document.tsrx",
 		"api",
 		"components",

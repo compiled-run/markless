@@ -31,8 +31,11 @@ export default async function setup(project: TestProject) {
 		const templatePool = postgres(`${serverUrl}/${template}`, { max: 1, onnotice: false });
 		await migrate(templatePool, testClock());
 		await templatePool.end();
+		const schema = await createDatabase(admin, template, process.pid);
+		process.env.DATABASE_URL ??= `${serverUrl}/${schema}`;
 		project.provide('postgres', { serverUrl, template, ownerPid: process.pid });
 		return async () => {
+			await dropDatabase(admin, schema);
 			await dropDatabase(admin, template);
 			await admin.end();
 			await server.stop();

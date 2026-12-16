@@ -20,6 +20,7 @@
 		"@markless/ui": "workspace:*",
 		"nitro": "catalog:",
 		"postgres": "4.3.0",
+		"reylo": "0.12.0",
 		"valibot": "1.6.0",
 		"vite-plus": "1.3.0"
 	},
