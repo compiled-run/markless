@@ -611,7 +611,6 @@ describe.skipIf(!enabled || !fullEnabled)('full template smoke', () => {
 			expect(Object.keys(manifest.dependencies).sort()).toEqual([
 				'@markless/core',
 				'@markless/router',
-				'nitro',
 				'vite-plus',
 			]);
 			expect(manifest.dependencies[DEPENDENCY]).toBeUndefined();

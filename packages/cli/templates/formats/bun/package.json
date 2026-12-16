@@ -14,7 +14,6 @@
 	"dependencies": {
 		"@markless/core": "{{marklessVersion}}",
 		"@markless/router": "{{marklessVersion}}",
-		"nitro": "3.0.260903-beta",
 		"vite-plus": "1.3.0"
 	},
 	"devDependencies": {

@@ -16,11 +16,7 @@ export type {
 	RouteManifestRoute,
 	RouteManifestStatusPages,
 } from './route-manifest.ts';
-export {
-	normalizeRequestFileId,
-	parseRequestFile,
-	transformRequestFileSource,
-} from './request-files.ts';
+export { normalizeRequestFileId, requestFileRoute } from './request-files.ts';
 export type {
 	ApiRequestFileCache,
 	ApiRequestFileMethod,
@@ -30,7 +26,7 @@ export type {
 	RequestFileDiagnosticCode,
 	RequestFileParam,
 	RequestFileParseResult,
-	RequestFileTransformResult,
+	RequestFileRoute,
 } from './request-files.ts';
 export { navigate } from './navigate.ts';
 export type { NavigateOptions } from './navigate.ts';

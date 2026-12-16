@@ -9,7 +9,6 @@ import {
 	sortUserPlugins,
 	type Plugin,
 	type PluginOption,
-	type ResolvedConfig,
 	type UserConfig,
 } from 'vite';
 import type { InputOption, OutputChunk } from 'rolldown';
@@ -51,7 +50,6 @@ import {
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
 } from '@markless/bundler/rolldown';
-import { transformRequestFileSource } from '../request-files.ts';
 import { anchorTransformPlugin } from './anchor-transform.ts';
 import {
 	clientAssetFileName,
@@ -112,6 +110,8 @@ import {
 	pageServerHandlersState,
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
+import { routerNitroImportsPlugin } from './nitro-imports.ts';
+export { parseRequestFile } from './request-file-exports.ts';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
@@ -235,7 +235,6 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		return [
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
-			outsideVitest(requestFileTransformPlugin()),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(),
 			htmlTransformPlugin(),
@@ -273,7 +272,6 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
-		outsideVitest(requestFileTransformPlugin()),
 		routeTypegenPlugin(),
 		anchorTransformPlugin(),
 		htmlTransformPlugin(),
@@ -828,73 +826,6 @@ function configureRouteInputs(name: string, config: EnvironmentOptions): void {
 	}
 }
 
-function requestFileTransformPlugin(): Plugin {
-	let root = '';
-
-	return {
-		name: 'markless-router:request-files',
-		enforce: 'pre',
-		configResolved(config: ResolvedConfig) {
-			root = config.root;
-		},
-		transform: {
-			filter: { id: REQUEST_FILE_ID_FILTER },
-			handler(code, id) {
-				const fileId = requestFileIdForTransform(root, id);
-				if (!fileId) {
-					return undefined;
-				}
-
-				const transform = transformRequestFileSource(fileId, code);
-				return transform ? { code: transform.code, map: null } : undefined;
-			},
-		},
-	};
-}
-
-// A superset of requestFileIdForTransform: every request file sits under an api/ or middleware/ directory.
-const REQUEST_FILE_ID_FILTER = /[\\/](?:api|middleware)[\\/]/;
-
-function requestFileIdForTransform(root: string, id: string): string | undefined {
-	if (id.startsWith('\0')) {
-		return undefined;
-	}
-
-	const pathname = decodePath(parseURL(id).pathname);
-	if (!isAbsolute(pathname)) {
-		return undefined;
-	}
-
-	const relativeFileId = root
-		? withoutLeadingSlash(normalize(relative(root, pathname)))
-		: withoutLeadingSlash(normalize(pathname));
-	if (relativeFileId.startsWith('api/') || relativeFileId.startsWith('middleware/')) {
-		return relativeFileId;
-	}
-	// A module beside the pages under pages/api/ is page code, not an endpoint.
-	if (relativeFileId.startsWith('pages/')) return undefined;
-
-	return relativeFileId.match(/(?:^|\/)((?:api|middleware)\/.+\.ts)$/)?.[1];
-}
-
-function requestFileBuildTransformPlugin(root: string): Plugin {
-	return {
-		name: 'markless-router:nitro-request-files',
-		transform: {
-			filter: { id: REQUEST_FILE_ID_FILTER },
-			handler(code, id) {
-				const fileId = requestFileIdForTransform(root, id);
-				if (!fileId) {
-					return undefined;
-				}
-
-				const transform = transformRequestFileSource(fileId, code);
-				return transform ? { code: transform.code, map: null } : undefined;
-			},
-		},
-	};
-}
-
 function createNitroConfig(
 	nitroConfig: UserConfig['nitro'] | undefined,
 	root = '.',
@@ -960,11 +891,11 @@ function createNitroConfig(
 				...nitroConfig?.routeRules,
 			},
 		}),
-		rolldownConfig: withRequestFileBuildPlugin(nitroConfig?.rolldownConfig, root, [
+		rolldownConfig: withRouterNitroPlugins(nitroConfig?.rolldownConfig, [
 			pageServerHandlerImportsPlugin(pageServerHandlers, !isBuild),
 			...(isBuild ? [] : [devAppCloseImportsPlugin()]),
 		]),
-		rollupConfig: withRequestFileBuildPlugin(nitroConfig?.rollupConfig, root),
+		rollupConfig: withRouterNitroPlugins(nitroConfig?.rollupConfig),
 		scanDirs: [...new Set(['.', ...scanDirs])],
 		watchOptions,
 	} as NonNullable<UserConfig['nitro']>;
@@ -1006,9 +937,8 @@ function isPatternList<Pattern>(value: Pattern | readonly Pattern[]): value is r
 	return Array.isArray(value);
 }
 
-function withRequestFileBuildPlugin(
+function withRouterNitroPlugins(
 	config: unknown,
-	root: string,
 	extraPlugins: readonly unknown[] = [],
 ): Record<string, unknown> {
 	const configObject = isRecord(config) ? config : {};
@@ -1020,7 +950,7 @@ function withRequestFileBuildPlugin(
 
 	return {
 		...configObject,
-		plugins: [requestFileBuildTransformPlugin(root), ...extraPlugins, ...plugins],
+		plugins: [routerNitroImportsPlugin(VITE_PLUGIN_FILE), ...extraPlugins, ...plugins],
 	};
 }
 

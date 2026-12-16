@@ -431,9 +431,9 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(packageJson.dependencies).toMatchObject({
 		'@markless/router': expect.any(String),
 		'@markless/core': expect.any(String),
-		nitro: expect.any(String),
 		'vite-plus': expect.any(String),
 	});
+	expect(packageJson.dependencies).not.toHaveProperty('nitro');
 	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
 		'@markless/compiler',
 		'@markless/typescript-plugin',
