@@ -14,5 +14,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["markless-router-env.d.ts", "document.tsrx", "pages", "src", "vite.config.ts"]
+	"include": [".output/markless/types/routes.d.ts", "document.tsrx", "pages", "src", "vite.config.ts"]
 }

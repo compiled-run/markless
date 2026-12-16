@@ -11,7 +11,6 @@ const fixturesRoot = join(repoRoot, 'packages/router/fixtures');
 const ignoredFixtureEntries = new Set([
 	MARKLESS_TOOLING_DIR,
 	'.output',
-	'markless-router-env.d.ts',
 	'node_modules',
 ]);
 
