@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { nitro } from 'nitro/vite';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
@@ -234,7 +234,6 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	if (options.nitro === false) {
 		return [
 			pageServerOnlyPropsPlugin(),
-			serverOnlyFoldersPlugin(),
 			mdxTransformPlugin(),
 			outsideVitest(requestFileTransformPlugin()),
 			routeTypegenPlugin(),
@@ -273,7 +272,6 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		outsideVitest(devProxyPrecedencePlugin()),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
-		serverOnlyFoldersPlugin(),
 		mdxTransformPlugin(),
 		outsideVitest(requestFileTransformPlugin()),
 		routeTypegenPlugin(),
@@ -336,51 +334,6 @@ function pageServerOnlyPropsPlugin(): Plugin {
 			markless?.api.declareElementOnlyAttributes?.([
 				{ name: PREFETCH_ATTRIBUTE, tagName: 'a', authored: 'prefetch={false}' },
 			]);
-		},
-	};
-}
-
-// Code in these folders runs only on the server; a browser build that reaches one stops.
-const SERVER_ONLY_FOLDERS = ['server/', 'api/', 'middleware/'];
-
-function isServerOnlyModule(realRoot: string, id: string, realPath: (path: string) => string): boolean {
-	if (id.startsWith('\0')) return false;
-	const pathname = decodePath(parseURL(id).pathname);
-	if (!isAbsolute(pathname)) return false;
-	const file = withoutLeadingSlash(normalize(relative(realRoot, realPath(pathname))));
-	return SERVER_ONLY_FOLDERS.some((folder) => file.startsWith(folder));
-}
-
-// The path as the file system spells it, so another letter case or a symlink names the same folder.
-function realPathOf(cache: Map<string, string>, path: string): string {
-	let real = cache.get(path);
-	if (real === undefined) {
-		try {
-			real = normalize(realpathSync.native(path));
-		} catch {
-			real = path;
-		}
-		cache.set(path, real);
-	}
-	return real;
-}
-
-function serverOnlyFoldersPlugin(): Plugin {
-	return {
-		name: 'markless-router:server-only-folders',
-		configResolved(config) {
-			const realPaths = new Map<string, string>();
-			const realPath = (path: string) => realPathOf(realPaths, path);
-			const guard = config.plugins.find(
-				(plugin) =>
-					typeof (plugin as { api?: { declareServerOnlyModules?: unknown } }).api
-						?.declareServerOnlyModules === 'function',
-			) as
-				| { api: { declareServerOnlyModules(isServerOnly: (id: string) => boolean): void } }
-				| undefined;
-			guard?.api.declareServerOnlyModules((id) =>
-				isServerOnlyModule(realPath(config.root), id, realPath),
-			);
 		},
 	};
 }

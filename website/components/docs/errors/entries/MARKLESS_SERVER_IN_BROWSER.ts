@@ -3,104 +3,75 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_SERVER_IN_BROWSER',
-	title: 'Server-only code or a server env value reaches the browser',
+	title: 'A server env value reaches the browser',
 	area: 'build',
 	packageName: '@markless/bundler',
 	stage: 'build',
 	severity: 'error',
-	description:
-		'Code the browser loads reaches a server-only folder, or reads a server env value.',
+	description: 'Code the browser loads reads a server env value or imports an env file.',
 	printed: [
-		'MARKLESS_SERVER_IN_BROWSER: server-only code or a server env value is reachable from the browser build ("<environment>").',
+		'MARKLESS_SERVER_IN_BROWSER: a server env value or env file is reachable from the browser build ("<environment>").',
 	],
 	structured: false,
 	guide: {
-		summary:
-			'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		summary: 'Code the browser loads reads a server env value or imports an env file.',
 		what: [
 			{
 				id: 's0',
-				text: 'Files in ',
+				text: 'A ',
 			},
 			{
 				id: 's1',
-				text: 'server/',
+				text: 'process.env',
 				code: true,
 			},
 			{
 				id: 's2',
-				text: ', ',
+				text: ' read in code the browser keeps is ',
 			},
 			{
 				id: 's3',
-				text: 'api/',
+				text: 'undefined',
 				code: true,
 			},
 			{
 				id: 's4',
-				text: ' and ',
+				text: ' there: Vite fills in only ',
 			},
 			{
 				id: 's5',
-				text: 'middleware/',
-				code: true,
-			},
-			{
-				id: 's6',
-				text: ' run only on the server. A page that imports one at the top of a file sends it to the browser too, where its env values are ',
-			},
-			{
-				id: 's7',
-				text: 'undefined',
-				code: true,
-			},
-			{
-				id: 's8',
-				text: ' and its source is public. A ',
-			},
-			{
-				id: 's9',
-				text: 'process.env',
-				code: true,
-			},
-			{
-				id: 's10',
-				text: ' read in code the browser keeps is ',
-			},
-			{
-				id: 's11',
-				text: 'undefined',
-				code: true,
-			},
-			{
-				id: 's12',
-				text: ' there as well. The build stops and lists every module from the page to the first server-only file, or to the read. Importing a ',
-			},
-			{
-				id: 's13',
-				text: '.env',
-				code: true,
-			},
-			{
-				id: 's14',
-				text: ' file stops it the same way. Only ',
-			},
-			{
-				id: 's15',
 				text: 'NODE_ENV',
 				code: true,
 			},
 			{
-				id: 's16',
-				text: ' is filled in for the browser. The dev server refuses to send these files, and a ',
+				id: 's6',
+				text: ' for the browser. The build stops and lists every module from the page to the read. Importing a ',
 			},
 			{
-				id: 's17',
+				id: 's7',
+				text: '.env',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: ' file stops it the same way, since its text would ship to every visitor. The dev server refuses to send ',
+			},
+			{
+				id: 's9',
+				text: '.env',
+				code: true,
+			},
+			{
+				id: 's10',
+				text: ' files, and a ',
+			},
+			{
+				id: 's11',
 				text: 'process.env',
 				code: true,
 			},
 			{
-				id: 's18',
+				id: 's12',
 				text: ' read throws this error when the browser runs it.',
 			},
 		],

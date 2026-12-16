@@ -1,7 +1,7 @@
 import { computed, state } from '@markless/core';
-import { rateFor } from '../Server/rates.ts';
+import { rateFor } from '../server/rates.ts';
 
-export default function JobsByAnotherSpelling() @{
+export default function JobsFromPlainServerFolder() @{
 	let jobs = state(1);
 	const rate = computed(async () => rateFor(jobs));
 
