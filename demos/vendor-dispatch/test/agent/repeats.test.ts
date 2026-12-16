@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { runAgent } from '../../server/agent.ts';
+import { runAgent } from '../../server/agent/agent.ts';
 import { testClock } from '../../server/clock.ts';
 import { listEvents } from '../../server/jobs/events.ts';
 import { moveJob } from '../../server/jobs/jobs.ts';

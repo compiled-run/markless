@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import moveRoute from '../api/jobs/[id]/transition.post.ts';
-import { runAgent } from '../server/agent.ts';
+import { runAgent } from '../server/agent/agent.ts';
 import { testClock } from '../server/clock.ts';
 import { sql } from '../server/db.ts';
 import { getJob, moveJob } from '../server/jobs/jobs.ts';

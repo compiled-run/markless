@@ -85,6 +85,6 @@ test('the agent passed over the lapsed licence for the loading bay lights', asyn
 		where jobs.title = 'Loading bay lights flicker' and job_events.kind = 'agent_decision'
 	`;
 	expect(decision.evidence.reason).toBe(
-		'Bright Sparks Electrical is the cheapest qualified electrical vendor in range',
+		'Bright Sparks Electrical is the cheapest eligible quote at £240.00',
 	);
 });

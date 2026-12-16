@@ -1,4 +1,4 @@
-import { runAgent } from '../../server/agent.ts';
+import { runAgent } from '../../server/agent/agent.ts';
 import { approveQuote } from '../../server/quotes/approvals.ts';
 import type { Clock } from '../../server/clock.ts';
 import { createJob, moveJob } from '../../server/jobs/jobs.ts';

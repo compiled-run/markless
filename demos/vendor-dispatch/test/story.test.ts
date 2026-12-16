@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { runAgent } from '../server/agent.ts';
+import { runAgent } from '../server/agent/agent.ts';
 import { approveQuote } from '../server/quotes/approvals.ts';
 import { getAssignment } from '../server/quotes/assignments.ts';
 import { balance } from '../server/ledger/balance.ts';
@@ -68,17 +68,20 @@ test('a work order becomes a job, is dispatched, started by SMS, invoiced, chase
 	const cheaper = await addQuote(jobId, { vendorId: quay.id, amountCents: 42_000 }, clock);
 	await addQuote(jobId, { vendorId: harbour.id, amountCents: 55_000 }, clock);
 
-	const decision = await runAgent(jobId, clock);
-	expect(decision.quoteId).toBe(cheaper.id);
+	expect(await runNext(handlers, clock)).toMatchObject({
+		type: 'dispatch_agent',
+		status: 'done',
+	});
+	expect((await getJob(jobId)).proposedQuoteId).toBe(cheaper.id);
 	const decisionEvent = (await listEvents(jobId)).find(
 		(event) => event.kind === 'agent_decision',
 	);
 	expect(decisionEvent?.evidence).toMatchObject({
 		vendorId: quay.id,
-		reason: 'Quay Plumbing is the cheapest qualified plumbing vendor in range',
+		reason: 'Quay Plumbing is the cheapest eligible quote at £420.00',
 		candidates: [
 			{ vendorName: 'Quay Plumbing', amountCents: 42_000, lostBecause: null },
-			{ vendorName: 'Harbour Pipes', amountCents: 55_000, lostBecause: 'higher price' },
+			{ vendorName: 'Harbour Pipes', amountCents: 55_000, lostBecause: 'not proposed' },
 		],
 	});
 

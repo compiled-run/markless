@@ -1,13 +1,13 @@
 import type { TransactionSql } from 'postgres';
-import { stateInWords } from '../lib/jobs/states.ts';
-import type { Job } from '../lib/jobs/jobs.ts';
-import type { AgentRun, Decision } from '../lib/quotes/quotes.ts';
-import type { Clock } from './clock.ts';
-import { sql } from './db.ts';
-import { ConflictError } from './errors.ts';
-import { appendEvent, type Evidence } from './jobs/events.ts';
-import { hasState, lockJob, transition } from './jobs/jobs.ts';
-import { type QuoteCandidate, quoteCandidates } from './vendors.ts';
+import { stateInWords } from '../../lib/jobs/states.ts';
+import type { Job } from '../../lib/jobs/jobs.ts';
+import type { AgentRun, Decision } from '../../lib/quotes/quotes.ts';
+import type { Clock } from '../clock.ts';
+import { sql } from '../db.ts';
+import { ConflictError } from '../errors.ts';
+import { appendEvent, type Evidence } from '../jobs/events.ts';
+import { hasState, lockJob, transition } from '../jobs/jobs.ts';
+import { type QuoteCandidate, quoteCandidates } from '../vendors.ts';
 
 export function decide(job: Pick<Job, 'trade'>, rankedCandidates: QuoteCandidate[]): Decision {
 	const winner = rankedCandidates.find((candidate) => candidate.disqualifiedBecause === null);
@@ -89,7 +89,11 @@ async function repeatsLatestDecision(
 	return latest?.same ?? false;
 }
 
-async function proposeQuote(transaction: TransactionSql, jobId: number, quoteId: number) {
+export async function proposeQuote(
+	transaction: TransactionSql,
+	jobId: number,
+	quoteId: number,
+): Promise<void> {
 	await transaction`
 		update jobs
 		set proposed_quote_id = ${quoteId}

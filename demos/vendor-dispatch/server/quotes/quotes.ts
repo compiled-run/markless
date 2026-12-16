@@ -1,6 +1,7 @@
 import type { ISql, TransactionSql } from 'postgres';
 import { stateInWords } from '../../lib/jobs/states.ts';
 import type { NewQuote, Quote, QuoteOffer } from '../../lib/quotes/quotes.ts';
+import { enqueueAgentRun, quotesBeforeAgentRuns } from '../agent/tasks.ts';
 import type { Clock } from '../clock.ts';
 import { sql } from '../db.ts';
 import { ConflictError, NotFoundError, violates } from '../errors.ts';
@@ -13,7 +14,11 @@ export async function addQuote(jobId: number, quote: NewQuote, clock: Clock): Pr
 			const state = stateInWords(job.state);
 			throw new ConflictError(`Job ${jobId} is ${state}, so it is not taking quotes`);
 		}
-		return await insertQuote(transaction, jobId, quote, clock);
+		const added = await insertQuote(transaction, jobId, quote, clock);
+		if ((await countQuotes(transaction, jobId)) === quotesBeforeAgentRuns) {
+			await enqueueAgentRun(transaction, jobId, clock);
+		}
+		return added;
 	});
 }
 
@@ -49,6 +54,15 @@ export async function getQuote(id: number): Promise<Quote> {
 	`;
 	if (!quote) throw new NotFoundError(`No quote ${id}`);
 	return quote;
+}
+
+async function countQuotes(transaction: TransactionSql, jobId: number): Promise<number> {
+	const [row] = await transaction<{ count: number }[]>`
+		select count(*)::int as count
+		from quotes
+		where job_id = ${jobId}
+	`;
+	return row.count;
 }
 
 async function insertQuote(

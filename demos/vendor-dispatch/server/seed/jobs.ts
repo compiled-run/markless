@@ -1,9 +1,11 @@
 import type { NewJob } from '../../lib/jobs/jobs.ts';
 import type { SmsReply } from '../../lib/sms.ts';
-import { runAgent } from '../agent.ts';
+import { agentTaskHandlers } from '../agent/task-handlers.ts';
+import { standInModel } from '../agent/stand-in.ts';
 import { approveQuote } from '../quotes/approvals.ts';
 import type { Clock } from '../clock.ts';
-import { createJob, moveJob } from '../jobs/jobs.ts';
+import { createJob, getJob, moveJob } from '../jobs/jobs.ts';
+import { runNext } from '../tasks/queue.ts';
 import { addQuote } from '../quotes/quotes.ts';
 import { type SeededVendors, seedPhones } from './vendors.ts';
 import { createSite } from '../sites.ts';
@@ -15,6 +17,8 @@ export type SeededJobs = { inProgressJobId: number; completedJobId: number };
 type Quotes = [Vendor, number][];
 
 const actor = 'user:seed';
+
+const agentOnly = agentTaskHandlers(standInModel());
 
 export async function seedJobs(vendors: SeededVendors, clock: Clock): Promise<SeededJobs> {
 	const { flowRight, pipeline, brightSparks, lapsed } = vendors;
@@ -45,7 +49,8 @@ export async function seedJobs(vendors: SeededVendors, clock: Clock): Promise<Se
 		[lapsed, 18_000],
 		[brightSparks, 24_000],
 	];
-	await runAgent(await quotingJob(lights, lightsQuotes, clock), clock);
+	await quotingJob(lights, lightsQuotes, clock);
+	await runNext(agentOnly, clock);
 
 	const plumbingQuotes: Quotes = [
 		[flowRight, 31_000],
@@ -97,11 +102,12 @@ async function quotingJob(job: NewJob, quotes: Quotes, clock: Clock): Promise<nu
 
 async function assignedJob(job: NewJob, quotes: Quotes, clock: Clock): Promise<number> {
 	const jobId = await quotingJob(job, quotes, clock);
-	const decision = await runAgent(jobId, clock);
-	if (decision.quoteId === null) {
-		throw new Error(`The seed expected a qualified quote for ${job.title}`);
+	await runNext(agentOnly, clock);
+	const { proposedQuoteId } = await getJob(jobId);
+	if (proposedQuoteId === null) {
+		throw new Error(`The seed expected the agent to propose a quote for ${job.title}`);
 	}
-	await approveQuote(decision.quoteId, actor, clock);
+	await approveQuote(proposedQuoteId, actor, clock);
 	return jobId;
 }
 

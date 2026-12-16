@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Job } from '../../lib/jobs/jobs.ts';
-import { decide } from '../../server/agent.ts';
+import { decide } from '../../server/agent/agent.ts';
 import type { QuoteCandidate } from '../../server/vendors.ts';
 
 const job: Pick<Job, 'trade'> = { trade: 'plumbing' };
