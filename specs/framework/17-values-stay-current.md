@@ -122,6 +122,9 @@ due), and a cost for one that only displays it; such a field belongs outside the
 - **A value still loading.** A value loading when its new answer arrives does not keep that load's answer:
   the received answer replaces it (same key). A value loading when the page is told to load it again starts
   that load over (`rerun(id, true)` restarts a run in flight, PR #1613); it is never skipped.
+- **A page whose own render failed.** A page that went out with a failed value carries no count, so it is
+  checked when it connects and sent its answers. A value still streaming when the head went out carries the
+  answer its render produced; an answer that reaches the page before it lands waits for it, then replaces it.
 - **A failed check.** When a check fails for a value (the load throws or rejects), the server tells that
   page to load the value again itself; the page's own load then follows the failed-refresh rule (D8): the
   last answer stays and `@catch` opens after it.
