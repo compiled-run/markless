@@ -674,8 +674,9 @@ and the facts are enough for one to be written.
 Platforms: web, iOS, Android (the phone build adds its packaged files to the
 same report, with `fetched` reading `packaged`).
 
-The build writes `assets.json` beside `byte-attribution.json` (in the
-`.markless` folder next to the client output, never served). One entry per
+The build writes `assets.json` beside `byte-attribution.json` (in
+`.output/markless/build/`, the `markless/build` folder next to the client
+output, never served). One entry per
 file:
 
 - `file`: source path; `emitted`: hashed name; `bytes` and gzip bytes;

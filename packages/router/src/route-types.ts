@@ -1,10 +1,10 @@
+import { MARKLESS_TOOLING_DIR, MARKLESS_TYPES_DIR } from '@markless/bundler/output-layout';
 import { PREFETCH_LINK_CHOICES } from './link-attributes.ts';
 import type { RouteManifest, RouteManifestRoute } from './route-manifest.ts';
 
 export const routeTypesEnvPath = 'markless-router-env.d.ts';
-export const routeTypesOutputPath = '.output/markless/router/types/routes.d.ts';
-export const routeTypesEnvDeclaration =
-	'/// <reference path="./.output/markless/router/types/routes.d.ts" />\n';
+export const routeTypesOutputPath = `.output/${MARKLESS_TOOLING_DIR}/${MARKLESS_TYPES_DIR}/routes.d.ts`;
+export const routeTypesEnvDeclaration = `/// <reference path="./${routeTypesOutputPath}" />\n`;
 
 export function createRouteTypesDeclaration(manifest: RouteManifest): string {
 	const routes = manifest.routes;

@@ -466,7 +466,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(viteConfig).not.toContain('DevTools');
 	expect(viteConfig).not.toContain('nitro()');
 	expect(gitignore).toBe(
-		'node_modules/\ndist/\n.vite/\n.markless/\n.output/\n*.log\n.DS_Store\n',
+		'node_modules/\ndist/\n.vite/\n.output/\n*.log\n.DS_Store\n',
 	);
 	await expect(exists(join(appRoot, 'gitignore'))).resolves.toBe(false);
 	await expect(readFile(join(appRoot, 'tsconfig.json'), 'utf-8')).resolves.not.toContain('tsx');

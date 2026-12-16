@@ -181,6 +181,7 @@ const buildOrder: PackUserConfig[] = [
 			'build-time-setup-child': './src/build-time-setup/evaluate-child.ts',
 			'stored-setup-runtime': './src/build-time-setup/stored-setup-runtime.ts',
 			'dev-error': './src/dev-error/index.ts',
+			'output-layout': './src/output-layout.ts',
 			preload: './src/preload.ts',
 			rolldown: './src/rolldown.ts',
 			vite: './src/vite/index.ts',

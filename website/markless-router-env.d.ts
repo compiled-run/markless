@@ -1,1 +1,1 @@
-/// <reference path="./.output/markless/router/types/routes.d.ts" />
+/// <reference path="./.output/markless/types/routes.d.ts" />
