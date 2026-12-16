@@ -18,6 +18,7 @@ import {
 	SERVER_IN_BROWSER_ERROR,
 	serverEnvReads,
 } from '../src/vite/browser-node-guard.ts';
+import { scanBrowserFile } from '../../../scripts/ci/browser-output-scan.mjs';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -212,6 +213,19 @@ describe('a browser build fails on Node code', () => {
 });
 
 describe('a browser build still passes', () => {
+	test("a page that uses one constant from a CLI barrel ships none of the CLI's Node code", async () => {
+		const fixture = join(import.meta.dirname, '../fixtures/vite-node-in-browser');
+		const output = (await build({
+			root: fixture,
+			configFile: join(fixture, 'vite.config.ts'),
+			logLevel: 'silent',
+			build: { write: false },
+		})) as { output: Array<{ type: string; fileName: string; code?: string }> };
+		const chunks = output.output.filter((file) => file.type === 'chunk');
+		expect(chunks.length).toBeGreaterThan(0);
+		for (const chunk of chunks) expect(scanBrowserFile(chunk.code!), chunk.fileName).toEqual([]);
+	});
+
 	test('code that only tests for Node, and process.env reads Vite replaces', async () => {
 		const root = await app({
 			'index.html': html,
