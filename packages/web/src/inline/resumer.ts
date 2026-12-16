@@ -145,6 +145,10 @@ export type InlineResumerSourceVariants = {
 	readonly wakes?: InlineWakeSources;
 	/** The document and window relay function, minified. */
 	readonly globalRelay?: string;
+	/** The in-place POST submit check, minified. */
+	readonly inPlaceCheck?: string;
+	/** The in-place GET submit check, minified. */
+	readonly inPlaceNavigation?: string;
 };
 
 /** Function expressions the wake scripts call, plus the module loader they pass. */
@@ -347,13 +351,15 @@ export function createInlineResumerStorageWakeSource(
 export const IN_PLACE_CHECK = '__mInPlace';
 
 /** The in-place submit check, emitted once per page that has a form the runtime sends in place. */
-export function createInlineInPlaceCheckSource(): string {
-	return `;self.${IN_PLACE_CHECK}||=${inPlaceSubmission.toString()};`;
+export function createInlineInPlaceCheckSource(check = inPlaceSubmission.toString()): string {
+	return `;self.${IN_PLACE_CHECK}||=${check};`;
 }
 
 /** The GET submit check, emitted once per page that has a form whose GET submits the runtime follows as a link. */
-export function createInlineInPlaceNavigationSource(): string {
-	return `;self.${IN_PLACE_NAVIGATION}||=${inPlaceNavigation.toString()};`;
+export function createInlineInPlaceNavigationSource(
+	check = inPlaceNavigation.toString(),
+): string {
+	return `;self.${IN_PLACE_NAVIGATION}||=${check};`;
 }
 
 // Appended only to a page whose state declares an app-scoped shared() definition: the

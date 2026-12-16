@@ -286,6 +286,7 @@ export default function Leak({ http }: PageProps) @{
 test("the page data pattern the docs show builds, and keeps the visitor's cookie on both sides", async () => {
 	expect([...(await docsAppFiles()).keys()].toSorted()).toEqual([
 		'api/reviews/[name].get.ts',
+		'package.json',
 		'pages/recipes/[name].tsrx',
 		'server/db.ts',
 		'server/session.ts',

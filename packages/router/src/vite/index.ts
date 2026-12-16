@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { nitro } from 'nitro/vite';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
@@ -68,6 +68,7 @@ import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { routeTypegenPlugin } from './route-typegen.ts';
+import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
@@ -233,9 +234,8 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	if (options.nitro === false) {
 		return [
 			pageServerOnlyPropsPlugin(),
-			serverOnlyFoldersPlugin(),
 			mdxTransformPlugin(),
-			requestFileTransformPlugin(),
+			outsideVitest(requestFileTransformPlugin()),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(),
 			htmlTransformPlugin(),
@@ -243,7 +243,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		];
 	}
 
-	const nitroPlugins = nitro();
+	const nitroPlugins = nitroOutsideVitest(nitro());
 	const resumeEntry = resumeEntryState();
 	const prerenderWakeEntry = resumeEntryState();
 	const navigationEntry = resumeEntryState();
@@ -269,12 +269,11 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
-		devProxyPrecedencePlugin(),
+		outsideVitest(devProxyPrecedencePlugin()),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
-		serverOnlyFoldersPlugin(),
 		mdxTransformPlugin(),
-		requestFileTransformPlugin(),
+		outsideVitest(requestFileTransformPlugin()),
 		routeTypegenPlugin(),
 		anchorTransformPlugin(),
 		htmlTransformPlugin(),
@@ -288,7 +287,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
-		devNitroClosePlugin(devNitro),
+		outsideVitest(devNitroClosePlugin(devNitro)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
@@ -335,51 +334,6 @@ function pageServerOnlyPropsPlugin(): Plugin {
 			markless?.api.declareElementOnlyAttributes?.([
 				{ name: PREFETCH_ATTRIBUTE, tagName: 'a', authored: 'prefetch={false}' },
 			]);
-		},
-	};
-}
-
-// Code in these folders runs only on the server; a browser build that reaches one stops.
-const SERVER_ONLY_FOLDERS = ['server/', 'api/', 'middleware/'];
-
-function isServerOnlyModule(realRoot: string, id: string, realPath: (path: string) => string): boolean {
-	if (id.startsWith('\0')) return false;
-	const pathname = decodePath(parseURL(id).pathname);
-	if (!isAbsolute(pathname)) return false;
-	const file = withoutLeadingSlash(normalize(relative(realRoot, realPath(pathname))));
-	return SERVER_ONLY_FOLDERS.some((folder) => file.startsWith(folder));
-}
-
-// The path as the file system spells it, so another letter case or a symlink names the same folder.
-function realPathOf(cache: Map<string, string>, path: string): string {
-	let real = cache.get(path);
-	if (real === undefined) {
-		try {
-			real = normalize(realpathSync.native(path));
-		} catch {
-			real = path;
-		}
-		cache.set(path, real);
-	}
-	return real;
-}
-
-function serverOnlyFoldersPlugin(): Plugin {
-	return {
-		name: 'markless-router:server-only-folders',
-		configResolved(config) {
-			const realPaths = new Map<string, string>();
-			const realPath = (path: string) => realPathOf(realPaths, path);
-			const guard = config.plugins.find(
-				(plugin) =>
-					typeof (plugin as { api?: { declareServerOnlyModules?: unknown } }).api
-						?.declareServerOnlyModules === 'function',
-			) as
-				| { api: { declareServerOnlyModules(isServerOnly: (id: string) => boolean): void } }
-				| undefined;
-			guard?.api.declareServerOnlyModules((id) =>
-				isServerOnlyModule(realPath(config.root), id, realPath),
-			);
 		},
 	};
 }
@@ -1254,7 +1208,7 @@ function virtualModulesPlugin(
 			filter: { id: /^\0/ },
 			handler(id) {
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options);
+					return serverEntrySource(root, options, serving);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
 					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
@@ -1520,7 +1474,11 @@ function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): s
 	return [...files];
 }
 
-function serverEntrySource(root: string, options: MarklessRouterOptions): string {
+function serverEntrySource(
+	root: string,
+	options: MarklessRouterOptions,
+	serving: boolean,
+): string {
 	const query = rootScopeQuery(root);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
@@ -1534,7 +1492,8 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
 		`const linkBridgePathsJson = globalThis.__marklessRouterLinkBridgePathsJson ?? ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)};`,
 		`const entry = createServerEntry({`,
-		`  dev: import.meta.env.DEV,`,
+		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
+		`  dev: ${serving},`,
 		`  linkBridgePaths: linkBridgePathsJson === ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)} ? undefined : JSON.parse(linkBridgePathsJson),`,
 		`  base: import.meta.env.BASE_URL,`,
 		`  resumeEntryPath,`,
@@ -2044,7 +2003,8 @@ function routeModulePreloadsFromBundle(input: {
 			for (const fileName of reveal)
 				includeChunk(revealFileNames, { chunks: everyChunk, everyChunk }, fileName);
 			const later = [...revealFileNames].filter((fileName) => !ssrFileNames.has(fileName));
-			if (later.length) idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
+			if (later.length)
+				idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
 		}
 		styles[routeFile] = routeStylesheetsForChunks(
 			routeFileChunks,

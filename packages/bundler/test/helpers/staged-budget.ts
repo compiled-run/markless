@@ -253,15 +253,22 @@ export function scriptSrc(script: ScriptTag): string | undefined {
 	return match ? attributeValue(match) : undefined;
 }
 
-// Every JS file the page makes the browser fetch before any interaction:
+// Every build chunk the page makes the browser fetch before any interaction:
 // modulepreload hints plus whatever a script tag names outright.
 export function eagerChunkNames(html: string, scripts: readonly ScriptTag[]): string[] {
+	const hrefs = eagerScriptHrefs(html, scripts).filter((href) =>
+		href.includes(MARKLESS_BUILD_PREFIX),
+	);
+	return [...new Set(hrefs.map(chunkName))];
+}
+
+// Every eager script as the page names it, build chunks or not (a production page's link bridge).
+export function eagerScriptHrefs(html: string, scripts: readonly ScriptTag[]): string[] {
 	const eager = new Set<string>();
-	for (const match of html.matchAll(MODULEPRELOAD_LINK))
-		eager.add(chunkName(attributeValue(match)));
+	for (const match of html.matchAll(MODULEPRELOAD_LINK)) eager.add(attributeValue(match));
 	for (const script of scripts) {
 		const src = scriptSrc(script);
-		if (src) eager.add(chunkName(src));
+		if (src) eager.add(src);
 	}
 	return [...eager];
 }

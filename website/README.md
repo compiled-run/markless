@@ -101,7 +101,7 @@ collapsibles. Five pages have an obvious skip target and carry one.
 ## Checks
 
 ```sh
-npm run doctor     # environment and build sanity (from create-markless)
+npm run build      # fails with a named Markless diagnostic on any shape it cannot compile
 npm run witness    # builds must exist: serves .output, curls the routes, clicks a demo in Chrome
 ```
 

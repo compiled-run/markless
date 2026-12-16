@@ -411,7 +411,6 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		build: 'vp build',
 		check: 'vp check && markless-tsc',
 		dev: 'vp dev',
-		doctor: 'node scripts/markless-doctor.mjs',
 		preview: 'vp preview',
 		test: 'vp test',
 	});
@@ -449,9 +448,8 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, '.gemini'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.copilot'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.cursor'))).resolves.toBe(false);
-	await expect(
-		readFile(join(appRoot, 'scripts/markless-doctor.mjs'), 'utf-8'),
-	).resolves.toBeTruthy();
+	expect(packageJson.scripts).not.toHaveProperty('doctor');
+	await expect(exists(join(appRoot, 'scripts'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'public'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);
@@ -503,7 +501,7 @@ test('packs no repository agent configuration templates', async () => {
 	expect(packedPaths).not.toContain(
 		'templates/common/.claude/skills/markless-debugging/SKILL.md',
 	);
-	expect(packedPaths).toContain('templates/common/scripts/markless-doctor.mjs');
+	expect(packedPaths).not.toContain('templates/common/scripts/markless-doctor.mjs');
 	expect(packedPaths).toContain('templates/common/gitignore');
 	expect(packedPaths).not.toContain('templates/common/.gitignore');
 }, 30_000);

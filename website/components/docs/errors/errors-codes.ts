@@ -2942,8 +2942,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_SERVER_DERIVE_UNREACHABLE.ts'),
 	},
 	MARKLESS_SERVER_IN_BROWSER: {
-		description:
-			'Code the browser loads reaches a server-only folder, or reads a server env value.',
+		description: 'Code the browser loads reads a server env value or imports an env file.',
 		internal: false,
 		guide: true,
 		before: false,

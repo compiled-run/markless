@@ -134,6 +134,11 @@ import {
 	SSR_CALLBACKS_PROP_NAME,
 } from './public-render/shared.ts';
 import { captureSlotFoldsToConstant } from './symbol-resolver.ts';
+import {
+	armsNeedTheTestedValue,
+	boundaryArmRendersInBrowserDiagnostic,
+	branchArmRendersInBrowserDiagnostic,
+} from './arm-renders-in-browser.ts';
 import { captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
@@ -1660,13 +1665,14 @@ function renderBranchArms(
 					branchSiteId: branch.branchSiteId,
 					symbolId: symbol.id,
 				});
-				diagnostics.push(
-					branchArmRendersInBrowserDiagnostic(
-						branch,
-						armComponentNames(input, branch).map((name) => ({ detail: `<${name}>` })),
-						symbol.id,
-					),
+				const site = input.semanticGraph?.branchSites.find(
+					(candidate) => candidate.id === branch.branchSiteId,
 				);
+				const warning =
+					site && input.semanticGraph
+						? boundaryArmRendersInBrowserDiagnostic(site, input.semanticGraph, symbol.id)
+						: undefined;
+				if (warning) diagnostics.push(warning);
 			}
 			continue;
 		}
@@ -1742,9 +1748,18 @@ function renderBranchArms(
 						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 					});
-					diagnostics.push(
-						branchArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+					const site = input.semanticGraph?.branchSites.find(
+						(candidate) => candidate.id === branch.branchSiteId,
 					);
+					const quiet =
+						site !== undefined &&
+						input.semanticGraph !== undefined &&
+						refusals.every((refusal) => refusal.runs === undefined) &&
+						armsNeedTheTestedValue(site, input.semanticGraph);
+					if (!quiet)
+						diagnostics.push(
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+						);
 				}
 			}
 			continue;
@@ -1842,52 +1857,22 @@ function readPropNames(
 	);
 }
 
-const BRANCH_ARM_RENDERS_IN_BROWSER_CODE = 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER' as const;
-
-function armComponentNames(input: SymbolModulesInput, branch: RenderDataBranch): string[] {
-	const edges = input.semanticGraph?.componentEdges ?? [];
-	return branch.armChunkIds.flatMap((chunkId) =>
-		(input.renderData?.chunks.find((chunk) => chunk.id === chunkId)?.slots ?? []).flatMap(
-			(slot) =>
-				slot.kind === 'child-component'
-					? (edges.find((edge) => edge.id === slot.componentEdgeId)?.childComponentName ??
-						[])
-					: [],
-		),
-	);
-}
-
-// Spec 12 D2: an arm the browser renders by running its components says so, with the restructure that avoids it.
-function branchArmRendersInBrowserDiagnostic(
+function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
 ): SymbolModulesDiagnostic {
-	const label = branch.kind === 'switch' ? '@switch' : '@if';
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
 	].map((name) => `<${name}>`);
 	names.push(...new Set(refusals.flatMap((refusal) => refusal.runs ?? [])));
-	const shown = names.length > 0 ? names.join(', ') : 'its components';
-	return {
-		code: BRANCH_ARM_RENDERS_IN_BROWSER_CODE,
-		severity: 'warning',
-		phase: 'public-render',
-		title: `This ${label} renders ${shown} in the browser when it changes`,
-		message: `when ${branch.testSource} changes, the browser renders this ${label}'s content by running ${shown}, instead of rebuilding it from compiled markup. Each time the content appears, ${shown} starts fresh: anything it kept from the last time it was shown is gone.`,
-		why: 'A flip rebuilds plain markup and value reads without running anything. Content that only running a component can produce is rendered in the browser the way the server rendered it, which loads that component and its records on the first flip.',
-		...(refusals[0]?.span ? { primarySpan: refusals[0].span } : {}),
-		passId: 'symbol-modules',
-		artifactKeys: ['renderData', 'symbolResolver', 'symbolModules'],
+	return branchArmRendersInBrowserDiagnostic({
+		kind: branch.kind,
+		testSource: branch.testSource,
+		shown: names,
+		span: refusals[0]?.span,
 		symbolId,
-		source: branch.testSource,
-		suggestions: [
-			{
-				message: `To keep ${shown} and what it holds across changes, render it outside the ${label} and hide it with an attribute instead.`,
-			},
-		],
-		docsUrl: `https://markless.dev/errors/${BRANCH_ARM_RENDERS_IN_BROWSER_CODE}`,
-	};
+	});
 }
 
 function branchArmUnsupportedDiagnostic(

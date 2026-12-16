@@ -7,7 +7,6 @@ Markless Router generates route declarations from `pages/`.
 Generated files:
 
 ```txt
-markless-router-env.d.ts
 .output/markless/types/routes.d.ts
 ```
 

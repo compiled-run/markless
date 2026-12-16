@@ -4,7 +4,7 @@
 export const SHOWN_SCRIPTS = ['dev', 'build', 'preview'] as const;
 
 /** Files every starter gets, before its own. */
-export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'scripts/markless-doctor.mjs', 'public/', '.vscode/', '.zed/'] as const;
+export const COMMON_FILES = ['package.json', 'vite.config.ts', 'tsconfig.json', 'README.md', '.gitignore', 'public/', '.vscode/', '.zed/'] as const;
 
 /** The four starters as the menu shows them, and the files each writes on top of the common ones. The first file is the page you edit. */
 export const STARTERS = [
@@ -14,8 +14,8 @@ export const STARTERS = [
 		key: 2,
 		id: 'full-stack',
 		label: 'Full-stack app',
-		note: 'Build an app, plus an api/ and a middleware/ file.',
-		files: ['pages/index.tsrx', 'document.tsrx', 'pages/404.tsrx', 'pages/500.tsrx', 'api/health.ts', 'middleware/request.ts'],
+		note: 'Build an app, plus an api/ file, a middleware/ file and a test of the api/ file.',
+		files: ['pages/index.tsrx', 'document.tsrx', 'pages/404.tsrx', 'pages/500.tsrx', 'api/health.ts', 'middleware/request.ts', 'test/health.test.ts'],
 	},
 	{
 		key: 3,

@@ -35,11 +35,7 @@ async function linkPackages() {
 	}
 }
 
-const cleanOutput = (dir: string) =>
-	Promise.all([
-		rm(resolve(dir, '.output'), { force: true, recursive: true }),
-		rm(resolve(dir, 'markless-router-env.d.ts'), { force: true }),
-	]);
+const cleanOutput = (dir: string) => rm(resolve(dir, '.output'), { force: true, recursive: true });
 
 let server: BuiltServer;
 let browser: Browser;

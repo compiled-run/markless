@@ -7,7 +7,6 @@
 		"build": "vp build",
 		"preview": "vp preview",
 		"check": "vp check && markless-tsc",
-		"doctor": "node scripts/markless-doctor.mjs",
 		"fmt": "vp fmt",
 		"test": "vp test"
 	},

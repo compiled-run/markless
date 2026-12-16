@@ -218,6 +218,16 @@ export class TypeScript7LanguageServer {
 		return String(resolved?.detail ?? item.detail ?? '');
 	}
 
+	/** The closing tag TypeScript 7.1 inserts after a `>` typed just before `position`, if any. */
+	async closingTagAfter(file: string, position: LspPosition): Promise<string | undefined> {
+		const result = await this.#request('textDocument/_vs_onAutoInsert', {
+			_vs_textDocument: { uri: pathToFileURL(file).href },
+			_vs_position: position,
+			_vs_ch: '>',
+		});
+		return result?._vs_textEdit?.newText;
+	}
+
 	async close(): Promise<void> {
 		const exited = new Promise((resolve) => this.#process.once('exit', resolve));
 		this.#process.kill();

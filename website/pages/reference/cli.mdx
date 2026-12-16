@@ -67,7 +67,7 @@ With npm, everything after **`--`** goes to the CLI. Without it, npm reads `--ye
 
 ## Each starter's files
 
-Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/markless-doctor.mjs`, plus `.vscode/` or `.zed/` for the editor you pick.
+Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore` and `public/`, plus `.vscode/` or `.zed/` for the editor you pick.
 
 ```txt title="minimal"
 document.tsrx
@@ -105,7 +105,6 @@ components/layouts/DocsLayout.tsrx
 | `build` | `vp build` | Builds the app and its server into `.output/`. |
 | `preview` | `vp preview` | Serves the build. |
 | `check` | `vp check && markless-tsc` | Checks formatting and lint, then type-checks `.tsrx` files (from the next release). |
-| `doctor` | `node scripts/markless-doctor.mjs` | Checks the Markless packages and `tsconfig.json`, then builds. Add `-- --no-build` to skip the build. |
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test` | Runs Vitest. |
 

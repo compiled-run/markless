@@ -97,14 +97,13 @@ export const COMMON_FILES = [
 	'.zed/settings.json',
 	'README.md',
 	'public/.gitkeep',
-	'scripts/markless-doctor.mjs',
 	'tsconfig.json',
 	'vite.config.ts',
 ];
 const FORMAT_FILE: Record<Format, string> = { node: 'package.json', bun: 'package.json' };
 const MINIMAL = ['pages/index.tsrx', 'document.tsrx'];
 const APP = ['pages/404.tsrx', 'pages/500.tsrx'];
-const FULL_STACK = ['api/health.ts', 'middleware/request.ts'];
+const FULL_STACK = ['api/health.ts', 'middleware/request.ts', 'test/health.test.ts'];
 const DOCS = [
 	'pages/index.mdx',
 	'document.tsrx',
@@ -195,6 +194,7 @@ export const NOTES: Record<string, string> = {
 	'pages/500.tsrx': 'The page people see when a page breaks with an error.',
 	'api/health.ts': 'A server endpoint at /api/health. It answers with data, not a page.',
 	'middleware/request.ts': 'Code that runs on the server before every request.',
+	'test/health.test.ts': 'A test that calls /api/health. Run it with npm test.',
 	'pages/docs/index.mdx': 'The docs home page, at /docs.',
 	'pages/docs/[...slug].mdx': 'Every other page under /docs, wrapped in the docs layout.',
 	'components/layouts/DocsLayout.tsrx':
@@ -205,8 +205,6 @@ export const NOTES: Record<string, string> = {
 	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
 	'README.md': 'How to start the app and set up your editor.',
 	'.gitignore': 'Tells git which files not to save, like node_modules and build output.',
-	'scripts/markless-doctor.mjs':
-		'Run npm run doctor to check your setup and see how to fix problems.',
 	'public/.gitkeep': 'Files you put in public/, like images, are served as they are.',
 	'.vscode/extensions.json': 'Suggests the extension VS Code needs to read .tsrx files.',
 	'.vscode/settings.json': 'Turns on HTML shortcuts (Emmet) for .tsrx files in VS Code.',
