@@ -23,9 +23,6 @@ import { startFixtureDev } from '../support/fixture-dev.ts';
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 240_000 });
 
-// Fails on main: the router writes an import of nitro into each api/ and middleware/ file.
-const untilFixed = test.fails;
-
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 const routerNitro = resolve(packagesRoot, 'router/node_modules/nitro');
 const roots: string[] = [];
@@ -142,77 +139,65 @@ describe('production build of an app that does not list nitro', () => {
 		await server?.close();
 	});
 
-	untilFixed(
-		'routes, a cached route, a route with params, middleware and a Nitro plugin answer',
-		async () => {
-			await build();
-			await expectAppAnswers(server!.origin);
-		},
-	);
+	test('routes, a cached route, a route with params, middleware and a Nitro plugin answer', async () => {
+		await build();
+		await expectAppAnswers(server!.origin);
+	});
 
-	untilFixed(
-		'a form sent in place reaches its route and the page fetches the new list',
-		async () => {
-			await build();
-			const context = await browser!.newContext();
-			const page = await context.newPage();
-			const documents: string[] = [];
-			page.on('request', (request) => {
-				if (request.isNavigationRequest()) documents.push(request.method());
-			});
-			try {
-				await page.goto(server!.origin);
-				await page.fill('[data-item]', 'nuts');
-				await page.click('[data-submit]');
-				await page.waitForFunction(() =>
-					[...document.querySelectorAll('[data-orders] li')].some(
-						(li) => li.textContent === 'nuts',
-					),
-				);
-				expect(documents).toEqual(['GET']);
-			} finally {
-				await context.close();
-			}
-		},
-	);
+	test('a form sent in place reaches its route and the page fetches the new list', async () => {
+		await build();
+		const context = await browser!.newContext();
+		const page = await context.newPage();
+		const documents: string[] = [];
+		page.on('request', (request) => {
+			if (request.isNavigationRequest()) documents.push(request.method());
+		});
+		try {
+			await page.goto(server!.origin);
+			await page.fill('[data-item]', 'nuts');
+			await page.click('[data-submit]');
+			await page.waitForFunction(() =>
+				[...document.querySelectorAll('[data-orders] li')].some(
+					(li) => li.textContent === 'nuts',
+				),
+			);
+			expect(documents).toEqual(['GET']);
+		} finally {
+			await context.close();
+		}
+	});
 
-	untilFixed('the server holds one nitro: the one the router runs', async () => {
+	test('the server holds one nitro: the one the router runs', async () => {
 		await build();
 		expect(await nitroCopies(root)).toEqual([await realpath(routerNitro)]);
 	});
 });
 
-untilFixed(
-	'production build of an app that lists its own nitro holds one nitro: the one the router runs',
-	async () => {
-		const root = await app(await separateNitroCopy());
-		await buildFixture({ root, configFile: join(root, 'vite.config.ts') });
-		expect(await nitroCopies(root)).toEqual([await realpath(routerNitro)]);
-		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-			env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
-		});
-		try {
-			await expectAppAnswers(server.origin);
-		} finally {
-			await server.close();
-		}
-	},
-);
+test('production build of an app that lists its own nitro holds one nitro: the one the router runs', async () => {
+	const root = await app(await separateNitroCopy());
+	await buildFixture({ root, configFile: join(root, 'vite.config.ts') });
+	expect(await nitroCopies(root)).toEqual([await realpath(routerNitro)]);
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	try {
+		await expectAppAnswers(server.origin);
+	} finally {
+		await server.close();
+	}
+});
 
-untilFixed(
-	'dev server of an app that does not list nitro answers its routes, middleware and plugin',
-	async () => {
-		const root = await app();
-		const server = await startFixtureDev(root);
-		try {
-			await expectAppAnswers(server.origin);
-		} catch (error) {
-			throw new Error(`${String(error)}\n${server.output()}`);
-		} finally {
-			await server.close();
-		}
-	},
-);
+test('dev server of an app that does not list nitro answers its routes, middleware and plugin', async () => {
+	const root = await app();
+	const server = await startFixtureDev(root);
+	try {
+		await expectAppAnswers(server.origin);
+	} catch (error) {
+		throw new Error(`${String(error)}\n${server.output()}`);
+	} finally {
+		await server.close();
+	}
+});
 
 afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
