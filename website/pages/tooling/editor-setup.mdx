@@ -9,26 +9,24 @@ import EditorFigure from '../../components/figures/editor-setup/editor-figure.ts
 
 # Editor setup
 
-<PageMeta time="2 min" assumes="reading-tsrx" />
+<PageMeta time="3 min" assumes="reading-tsrx" />
 
-<Subtitle text="Your editor reads a .tsrx file with two pieces: an extension that colours it and a TypeScript plugin that understands it." />
+<Subtitle text="Your editor reads a .tsrx file with two pieces: an extension that colours it and TypeScript 7.1, which reads it through a content mapper." />
 
 ```json title="tsconfig.json"
 {
-	"compilerOptions": {
-		"plugins": [
-			{ "name": "@markless/typescript-plugin" },
-			{ "name": "@markless/router/typescript-plugin" }
-		]
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"tsrx": {
+		"compiler": "@markless/compiler/editor"
 	}
 }
 ```
 
-The **TSRX Syntax** extension colours the file and knows `@if` and `@{ }`. The **Markless TypeScript plugin**, named here, adds hover types, suggestions and red lines.
+The **TSRX Syntax** extension colours the file and knows `@if` and `@{ }`. **TypeScript 7.1** adds hover types, suggestions and red lines. It can't read `.tsrx` itself, so these two lines hand each file to a *content mapper*: a small program that turns `.tsrx` into TypeScript, using the Markless compiler.
 
-## The extension colours, the plugin understands
+## The extension colours, TypeScript understands
 
-You get the colours once the extension is installed, and the rest once the plugin runs. Install the extension, hover `name`, then click `{name}` on line 7 to misspell it:
+You get the colours once the extension is installed, and the rest once TypeScript 7.1 reads the file. Install the extension, hover `name`, then click `{name}` on line 7 to misspell it:
 
 <EditorFigure />
 
@@ -38,58 +36,73 @@ You get the colours once the extension is installed, and the rest once the plugi
 
 ## A new app is already set up
 
-An app from `npm create markless` writes these lines into `tsconfig.json`:
+An app from `npm create markless` has everything after its first install:
 
-```json title="tsconfig.json"
+- `tsconfig.json` has the two lines above and no `compilerOptions.plugins`. `contentMappers` sends `.tsrx` files to `@tsrx/content-mapper`, and `tsrx.compiler` tells it to read them the Markless way. Its `include` lists only folders the app has, so add a folder there when you create one.
+- `package.json` installs `typescript` 7.1 and `@tsrx/content-mapper`, and its `typecheck` script runs the same check from a terminal with `tsc --runExternalCode`.
+- `.vscode/settings.json` turns TypeScript 7 on, points it at the app's own copy, and closes tags as you type:
+
+```json title=".vscode/settings.json"
 {
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	},
-	"compilerOptions": {
-		"jsx": "preserve",
-		"plugins": [
-			{ "name": "@markless/typescript-plugin" },
-			{ "name": "@markless/router/typescript-plugin" }
-		]
-	}
+	"tsrx.autoClosingTags.enabled": true,
+	"js/ts.experimental.useTsgo": true,
+	"js/ts.tsdk.path": "node_modules/typescript",
+	"emmet.includeLanguages": { "tsrx": "html" }
 }
 ```
 
-- `tsrx.compiler` tells the TSRX tools to read `.tsrx` files the Markless way, using the Markless compiler from `@markless/compiler`.
-- `@markless/typescript-plugin` adds Markless suggestions, hints, errors and `.tsrx` imports.
-- `@markless/router/typescript-plugin` suggests your page addresses inside `href`.
+## VS Code needs two extensions
 
-Not sure a line is right? Run `npm run doctor -- --no-build`. It prints the `tsrx.compiler` line to add if it's missing.
+Install both. The app's `.vscode/extensions.json` recommends them, so VS Code offers them when you open the folder:
 
-## Each editor finds the pieces its own way
-
-- **VS Code, Cursor or Windsurf.** Install [TSRX Syntax for VS Code](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin) from the Marketplace. Cursor, Windsurf and other VS Code forks install it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin). The app's `.vscode/extensions.json` recommends it, so the editor offers it when you open the folder.
-- **Zed.** Nothing to install. The app's `.zed/settings.json` opens `.tsrx` files as TSX and loads the plugin.
-- **Any other editor** that runs TypeScript's own language server, such as WebStorm, reads the same `tsconfig.json` lines.
+- [TSRX Syntax for VS Code](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin) (`TSRX.tsrx-vscode-plugin`) colours `.tsrx` and suggests the `@` blocks.
+- [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview) (`TypeScriptTeam.native-preview`) runs TypeScript 7.
 
 ```bash
 code --install-extension TSRX.tsrx-vscode-plugin
+code --install-extension TypeScriptTeam.native-preview
 ```
 
-That installs the extension from a terminal. If you have the older `ripple-ts.ripple-ts-vscode-plugin` installed, uninstall it, or the two fight over `.tsrx` files.
+Cursor, Windsurf and other VS Code forks install the same extensions [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin). If you have the older `ripple-ts.ripple-ts-vscode-plugin` installed, uninstall it, or the two fight over `.tsrx` files.
 
-## Hints name the element
+## Allow the content mapper once
 
-A *part hint* names the HTML element a tag's props come from: `<tabs.trigger` shows `: button`. Turn the hints off with `"partHints": false`:
+The content mapper is a program from your `node_modules`, so TypeScript asks before it runs it. The first time you open a `.tsrx` file, VS Code asks two things:
 
-```json title="tsconfig.json"
-{ "name": "@markless/typescript-plugin", "partHints": false }
-```
+- whether to use the workspace's TypeScript version: allow it, so the editor uses the app's 7.1;
+- whether to run external code for this workspace: allow it, or `.tsrx` files get no hover, suggestions or red lines.
 
-## TypeScript 7.1 is experimental
+The terminal check asks the same way: `tsc --runExternalCode` is that permission, and the app's `typecheck` script passes it.
 
-The plugin runs on TypeScript 5.9. TypeScript 7 can't load plugins, so it reads `.tsrx` files through [`@tsrx/content-mapper`](https://github.com/tsrx-org/tsrx/tree/main/packages/vscode-plugin#native-backend-setup) instead. Hover, go to definition, member suggestions and type errors work there, but these don't yet:
+## Check that 7.1 is serving the file
 
-- `@` block suggestions and part hints.
+Open a `.tsrx` file and look at the status bar:
+
+- The TSRX item names the TypeScript serving the file. It should say 7.1.
+- Hover a `state()` value. You should see its type, such as `let name: string`, not `any`.
+
+If hover shows nothing, the content mapper isn't running: allow external code (above), and check that `tsconfig.json` has both lines from the top of this page.
+
+## Zed reads .tsrx through the TSRX extension
+
+The app's `.zed/settings.json` installs the TSRX Zed extension, which colours `.tsrx` files and serves hover, suggestions and red lines for them.
+
+- That extension runs its own TypeScript 5, because Zed can't run TypeScript 7 for `.tsrx` files yet.
+- For `.ts` files, add Zed's `tsgo` extension to use TypeScript 7.
+- Don't map `.tsrx` to TSX in Zed's `file_types`. The TSX grammar can't read `@{ }`, `@for` or `<style>`, so those show as plain text or errors.
+
+Other editors work when they run TypeScript 7.1's own language server (`tsc --lsp --stdio`) with external code allowed.
+
+## What doesn't work on 7.1 yet
+
+Hover, go to definition, member and prop suggestions, page addresses inside `<Link href>`, and type errors all work. These don't yet:
+
 - An auto-import that adds a new `import` line ([microsoft/TypeScript#64119](https://github.com/microsoft/TypeScript/issues/64119)).
 - Rename, in some files ([microsoft/TypeScript#63879](https://github.com/microsoft/TypeScript/issues/63879)).
-- Suggestions straight after a fresh `.`, Find File References and Go to Source Definition.
+- Go to definition from an `href` to its page.
+- Part hints, such as `: button` after `<tabs.trigger`.
+- The `@` suggestions also show up inside a tag's attribute list, where they don't belong.
 
-Stay on TypeScript 5.9 for daily work. [tsrx-org/tsrx#136](https://github.com/tsrx-org/tsrx/issues/136) tracks every known gap.
+[tsrx-org/tsrx#136](https://github.com/tsrx-org/tsrx/issues/136) tracks every known gap.
 
-[Type checking](/tooling/type-checking) shows the errors the plugin catches.
+[Type checking](/tooling/type-checking) shows the errors TypeScript catches.
