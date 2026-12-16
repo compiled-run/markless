@@ -164,6 +164,6 @@ its own locks and background marks, so there is nothing left to gate.
 4. **`dismiss` has no slot in the intrinsic element types.** `onDismiss` on a `<div>` does not
    type-check, so `modal-types.ts` augments `GlobalEventHandlersEventMap` to add it. The event is
    the framework's, not modal's, so the declaration belongs in
-   `packages/typescript-plugin/src/markless-tsrx.d.ts` beside the `overlay` attribute it pairs with.
+   `packages/compiler/src/jsx/markless-tsrx.d.ts` beside the `overlay` attribute it pairs with.
 5. **`alertdialog` has no vocabulary slot.** `Conveys.role` is `keyof Vocabulary`, so the alert
    screen-reader row reads the reader's word out of the raw phrase instead.

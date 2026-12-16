@@ -2274,7 +2274,6 @@ try {
 		for (const name of [
 			'@markless/core',
 			'@markless/router',
-			'@markless/typescript-plugin',
 			'@markless/ui',
 			'@markless/vitest-browser',
 			'@markless/compiler',

@@ -10,14 +10,6 @@
 		"jsx": "preserve",
 		"strict": true,
 		"types": ["vite/client"],
-		"plugins": [
-			{
-				"name": "@markless/typescript-plugin"
-			},
-			{
-				"name": "@markless/router/typescript-plugin"
-			}
-		],
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
 		"noEmit": true

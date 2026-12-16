@@ -104,7 +104,7 @@ components/layouts/DocsLayout.tsrx
 | `dev` | `vp dev` | Starts the dev server on `http://localhost:3000`. |
 | `build` | `vp build` | Builds the app and its server into `.output/`. |
 | `preview` | `vp preview` | Serves the build. |
-| `check` | `vp check && markless-tsc` | Checks formatting and lint, then type-checks `.tsrx` files (from the next release). |
+| `check` | `vp check && tsc --runExternalCode` | Checks formatting and lint, then type-checks `.tsrx` and `.ts` files with TypeScript 7.1. |
 | `doctor` | `node scripts/markless-doctor.mjs` | Checks the Markless packages and `tsconfig.json`, then builds. Add `-- --no-build` to skip the build. |
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test` | Runs Vitest. |

@@ -10,7 +10,7 @@
 	},
 	"exclude": [],
 	"include": [
-		"../../../typescript-plugin/src/markless-tsrx.d.ts",
+		"../../../compiler/src/jsx/markless-tsrx.d.ts",
 		"ui-plugin.test-d.ts",
 		"tsrx.d.ts"
 	]

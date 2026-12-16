@@ -346,7 +346,7 @@ this family:
 - `packages/core/src/framework-api.ts` — `element<T extends Element = Element>()`
   and `ElementHandle<T extends Element>`. `HTMLDivElement[]` does not satisfy
   `Element`, so the declaration is `TS2344`.
-- `packages/typescript-plugin/src/markless-tsrx.d.ts` — `el?: E | undefined` on
+- `packages/compiler/src/jsx/markless-tsrx.d.ts` — `el?: E | undefined` on
   `MarklessAttributes`. Binding a plural handle on a `<div>` is `TS2322`.
 
 The capability's own witnesses do not catch this because they live under

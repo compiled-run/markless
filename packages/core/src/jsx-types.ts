@@ -1,4 +1,4 @@
-// The JSX contract in @markless/typescript-plugin owns these shapes; core only names them.
+// The JSX contract in @markless/compiler owns these shapes; core only names them.
 
 /** Anything that can sit in a component's `children` position. */
 export type Children = __MarklessTypeService.Child;

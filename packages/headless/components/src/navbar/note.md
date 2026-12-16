@@ -448,7 +448,7 @@ coordinates, on the report.
 
 The stopgap `overlay-dismiss.d.ts` that used to live in this folder is deleted.
 The `dismiss` event is now declared in the type service itself
-(`packages/typescript-plugin/src/markless-tsrx.d.ts`, `MarklessEventMap`
+(`packages/compiler/src/jsx/markless-tsrx.d.ts`, `MarklessEventMap`
 intersected into `ElementEventMap` — deliberately not the global
 `GlobalEventHandlersEventMap`, so unrelated consumer DOM code is untouched).
 
@@ -598,7 +598,7 @@ to wire at fan-in.
   on this item's own trigger. What that bought is in
   [The trigger-collision guard is armed by identity](#the-trigger-collision-guard-is-armed-by-identity).
 - **`pressTarget` is declared with the wrong `Element`.** One bare `Element` in
-  `packages/typescript-plugin/src/markless-tsrx.d.ts` where every neighbour says
+  `packages/compiler/src/jsx/markless-tsrx.d.ts` where every neighbour says
   `globalThis.Element`; the folder carries a cast until it is fixed. Section
   [The trigger-collision guard is armed by identity](#the-trigger-collision-guard-is-armed-by-identity)
   has the error and the one-word fix.

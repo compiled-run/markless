@@ -320,7 +320,7 @@ function emitProgramForTypeService(
 		if (emitted) parts.push(emitted);
 		if (span) cursor = Math.max(cursor, span.end);
 	}
-	return `/** @jsxImportSource @markless/typescript-plugin */\n${parts.join('\n')}`;
+	return `/** @jsxImportSource @markless/compiler */\n${parts.join('\n')}`;
 }
 
 function emitTopLevelStatement(statement: TsrxAstNode, source: string): string {

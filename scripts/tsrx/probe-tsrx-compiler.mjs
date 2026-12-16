@@ -41,7 +41,7 @@
  *               compiler that knows nothing about Markless.
  *
  * `--require-marker` is the independent cross-check on all of it. The Markless entry emits
- * a jsxImportSource pragma naming @markless/typescript-plugin as the first line of the
+ * a jsxImportSource pragma naming @markless/compiler as the first line of the
  * virtual TSX; upstream's bundled compiler cannot. "accepted" plus a missing marker means
  * the wrong compiler ran, and the probe fails loudly rather than reporting success.
  *

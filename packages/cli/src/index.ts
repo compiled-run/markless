@@ -89,8 +89,8 @@ export const EDITOR_CHOICES = [
 const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/', zed: '.zed/' } as const;
 
 const EDITOR_README_NOTES: Record<Editor, string> = {
-	vscode: '`.vscode/extensions.json` recommends that TSRX extension, and `.vscode/settings.json` turns on\nEmmet in `.tsrx` files.',
-	zed: "`.zed/settings.json` opens `.tsrx` files as TSX and loads the Markless TypeScript plugin into\nZed's TypeScript language server.",
+	vscode: '`.vscode/extensions.json` recommends both extensions, and `.vscode/settings.json` turns on\nTypeScript 7 from this app\'s `node_modules`, closing tags and Emmet in `.tsrx` files.',
+	zed: "`.zed/settings.json` installs the TSRX Zed extension, which serves `.tsrx` files. It runs its\nown TypeScript 5, because Zed cannot run TypeScript 7 for `.tsrx` files yet.",
 	none: 'This app was created without editor settings files, so your editor reads `tsconfig.json` alone.',
 };
 

@@ -14,7 +14,7 @@ const repoRoot = resolve(import.meta.dirname, '../..');
 // Derived, never restated. This file used to carry an eight-name literal — the
 // third copy of the release set — and a copy like it is exactly how
 // `verify-publish-ready.mjs --all` silently stopped covering
-// @markless/analyzer and @markless/typescript-plugin.
+// @markless/analyzer.
 const releasePackageEntries = releasePackages();
 const releasePackagesByName = new Map(releasePackageEntries.map((entry) => [entry.name, entry]));
 
@@ -69,8 +69,7 @@ function targetPaths(target: ExportTarget): string[] {
 
 /**
  * A TypeScript declaration file. `.d.cts` is the correct extension for the
- * declarations of a CommonJS entry inside a `"type": "module"` package
- * (@markless/typescript-plugin ships CJS because tsserver `require`s plugins);
+ * declarations of a CommonJS entry inside a `"type": "module"` package;
  * naming it `.d.ts` there would declare it ESM-flavoured and misresolve.
  */
 function isDeclarationTarget(path: string): boolean {
@@ -443,7 +442,7 @@ describe('the pack config produces every published dist target', () => {
 		const pack = packConfigs.find(
 			(candidate) => resolve(candidate.cwd ?? '.') === entry.packageDir,
 		);
-		// A package built by its own script (@markless/typescript-plugin ships CJS) has no pack entry.
+		// A release package with no pack entry ships its dist from its own build script.
 		if (pack === undefined) continue;
 		test(`${entry.name} builds or copies every published dist target`, () => {
 			const produced = new Set<string>();

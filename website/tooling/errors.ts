@@ -807,8 +807,7 @@ function stageOf(site: Site, sites: readonly Site[]): ErrorStage {
 	const f = site.file;
 	if (
 		f.startsWith('packages/compiler/') ||
-		f.startsWith('packages/bundler/') ||
-		f.startsWith('packages/typescript-plugin/')
+		f.startsWith('packages/bundler/')
 	)
 		return 'build';
 	if (

@@ -96,7 +96,7 @@ export interface LinkNavigationProps {
 
 declare global {
 	namespace __MarklessTypeService {
-		/** Filled in by @markless/typescript-plugin's JSX contract; a plain TypeScript program loads none. */
+		/** Filled in by @markless/compiler's JSX contract; a plain TypeScript program loads none. */
 		interface RouterContract {}
 	}
 }
