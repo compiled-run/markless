@@ -15,8 +15,8 @@ export const SERVED_HTML_ATTRIBUTES_PROPERTY = '__marklessServedHtmlAttributes';
 export const SERVED_BODY_ATTRIBUTES_PROPERTY = '__marklessServedBodyAttributes';
 
 // <body> is not parsed yet in <head>; the parser inserts it with its attributes, and the observer reads them before any body script runs.
-export function servedHtmlAttributesScript(): string {
-	return `<script>(()=>{const r=document.documentElement,p=(e)=>Array.from(e.attributes,(a)=>[a.name,a.value]),b=()=>!!document.body&&!!(r.${SERVED_BODY_ATTRIBUTES_PROPERTY}=p(document.body));r.${SERVED_HTML_ATTRIBUTES_PROPERTY}=p(r);b()||new MutationObserver((_,o)=>{b()&&o.disconnect()}).observe(r,{childList:true})})()</script>`;
+export function servedHtmlAttributesScript(nonceAttribute = ''): string {
+	return `<script${nonceAttribute}>(()=>{const r=document.documentElement,p=(e)=>Array.from(e.attributes,(a)=>[a.name,a.value]),b=()=>!!document.body&&!!(r.${SERVED_BODY_ATTRIBUTES_PROPERTY}=p(document.body));r.${SERVED_HTML_ATTRIBUTES_PROPERTY}=p(r);b()||new MutationObserver((_,o)=>{b()&&o.disconnect()}).observe(r,{childList:true})})()</script>`;
 }
 
 export function routeMountTarget(document: Document, currentRoot?: Element) {

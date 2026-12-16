@@ -314,7 +314,31 @@ function runnable(d: Document, script: HTMLScriptElement): HTMLScriptElement {
 	const clone = d.createElement('script');
 	for (const attribute of script.attributes) clone.setAttribute(attribute.name, attribute.value);
 	clone.textContent = script.textContent;
+	runsUnderPolicy(d, clone);
 	return clone;
+}
+
+const landingNonces = new WeakMap<Document, string>();
+
+// Under a nonce policy only the landing response's nonce runs a script; a destination's scripts carry their own response's.
+function landingNonce(d: Document): string {
+	let nonce = landingNonces.get(d);
+	if (nonce === undefined)
+		landingNonces.set(d, (nonce = d.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''));
+	return nonce;
+}
+
+function runsUnderPolicy(d: Document, script: HTMLScriptElement): void {
+	const nonce = landingNonce(d);
+	if (nonce) script.nonce = nonce;
+}
+
+// Each response carries its own nonce, so a head element the destination repeats differs from the landing's only there.
+function withoutNonce(element: Element): string {
+	if (!element.hasAttribute('nonce')) return element.outerHTML;
+	const copy = element.cloneNode(true) as Element;
+	copy.removeAttribute('nonce');
+	return copy.outerHTML;
 }
 
 const settles = (script: HTMLScriptElement) =>
@@ -476,7 +500,7 @@ export async function mergeHead(
 	deadlineMs: number,
 ) {
 	// A stylesheet's name is a URL and outerHTML starts with "<", so the two never collide.
-	const key = (element: Element) => element.getAttribute(stylesheetKey) ?? element.outerHTML;
+	const key = (element: Element) => element.getAttribute(stylesheetKey) ?? withoutNonce(element);
 	const current = new Map<string, Element[]>();
 	for (const element of d.head.children) {
 		const list = current.get(key(element));
@@ -1154,7 +1178,9 @@ async function streamAppends(
 		if (signal.aborted || !piece.trim() || !parent) return;
 		const range = d.createRange();
 		range.selectNodeContents(parent);
-		parent.insertBefore(range.createContextualFragment(piece), end);
+		const pieces = range.createContextualFragment(piece);
+		for (const script of pieces.querySelectorAll('script')) runsUnderPolicy(d, script);
+		parent.insertBefore(pieces, end);
 	};
 	const flush = (final: boolean) => {
 		const pieces = text.split(marker);
@@ -1198,6 +1224,7 @@ export async function navigate(
 	const state = (d as FragmentHost).__marklessFragmentNav;
 	const w = d.defaultView;
 	if (!state || !w) return;
+	landingNonce(d);
 	containerAttribute = state.config.containerAttributes[0];
 	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', ''];
 	const session = sessionFor(d);

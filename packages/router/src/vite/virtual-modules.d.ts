@@ -27,7 +27,7 @@ declare module 'virtual:markless-router/route-preloads' {
 	// Server lane only: the client build omits this export, and the server
 	// emits `undefined` when preloads were not persisted.
 	export const routeStylesheets: AssetRoutes['styles'] | undefined;
-	export const documentImportMap: string;
+	export const documentImportMap: { readonly imports: Record<string, string> } | undefined;
 	// Server lane only: the text of each stylesheet a page carries inline.
 	export const stylesheetSources: Readonly<Record<string, string>>;
 	// Server lane only: route stylesheets whose text the page modules carry.
