@@ -266,7 +266,7 @@ const expected: Record<string, string> = {
 	elProp: 'const field: HTMLInputElement',
 	sharedDefinition: 'const player: SharedDefinition<{',
 	sharedRead: 'const track: string',
-	pageComponent: 'function Job({ params }: PageProps<{\n    id: string;\n}>): Markless.Element',
+	pageComponent: 'function Job(props: PageProps<{\n    id: string;\n}>): Markless.Element',
 	domElementVar: 'let node: Element | undefined',
 	ulTag: '(property) ul: Markless.PropsOf<"ul">',
 	inputTag: '(property) input: Markless.PropsOf<"input">',

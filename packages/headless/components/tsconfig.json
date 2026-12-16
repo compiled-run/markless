@@ -1,0 +1,19 @@
+{
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"tsrx": {
+		"compiler": "@markless/compiler/editor"
+	},
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"jsx": "preserve",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"noEmit": true,
+		"skipLibCheck": true,
+		"strict": true,
+		"target": "ES2022",
+		"types": []
+	},
+	"include": ["src"]
+}

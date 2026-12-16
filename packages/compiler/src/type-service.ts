@@ -362,7 +362,63 @@ function emitFunctionWithTsrxBody(node: TsrxAstNode, source: string): string {
 	if (!isNode(body)) return sourceSlice(node, source);
 	const prefix = sourcePrefixBefore(node, body, source);
 	if (!prefix) return sourceSlice(node, source);
-	return `${prefix}${emitTsrxCodeBlock(body, source)}`;
+	const props = destructuredProps(node);
+	const nodeSpan = sourceSpan(node);
+	const bodySpan = sourceSpan(body);
+	if (!props || !nodeSpan || !bodySpan) return `${prefix}${emitTsrxCodeBlock(body, source)}`;
+	const header = `${sourceSliceRange(node, source, nodeSpan.start, props.start)}${emitPropsParameter(props, source)}${sourceSliceRange(node, source, props.end, bodySpan.start)}`;
+	return `${header}{\nreturn (${emitPropsPattern(props, source)} => ${emitTsrxCodeBlock(body, source)})(props);\n}`;
+}
+
+type DestructuredProps = {
+	readonly param: TsrxAstNode;
+	readonly pattern: TsrxAstNode;
+	readonly start: number;
+	readonly end: number;
+	readonly patternStart: number;
+	readonly patternEnd: number;
+	readonly annotationStart: number;
+};
+
+// A destructured component parameter is declared as `props: <its type>`, so a hover prints the call rather than the pattern; the authored pattern then destructures `props` as an inner arrow's parameter, so its names stay parameters at their authored positions.
+function destructuredProps(fn: TsrxAstNode): DestructuredProps | null {
+	if (fn.async || fn.generator) return null;
+	const params = asNodes(fn.params);
+	if (params.length !== 1) return null;
+	const [param] = params;
+	const pattern = param.type === 'AssignmentPattern' ? param.left : param;
+	if (!isNode(pattern) || (pattern.type !== 'ObjectPattern' && pattern.type !== 'ArrayPattern'))
+		return null;
+	const paramSpan = sourceSpan(param);
+	const patternSpan = sourceSpan(pattern);
+	const annotationSpan = sourceSpan(pattern.typeAnnotation);
+	if (!paramSpan || !patternSpan || !annotationSpan || namesProps(fn)) return null;
+	return {
+		param,
+		pattern,
+		start: paramSpan.start,
+		end: paramSpan.end,
+		patternStart: patternSpan.start,
+		patternEnd: patternSpan.end,
+		annotationStart: annotationSpan.start,
+	};
+}
+
+// Any `props` the component binds or reads would meet the declared parameter, so such a component keeps its authored parameter.
+function namesProps(fn: TsrxAstNode): boolean {
+	let found = false;
+	walkNode(fn, (node) => {
+		if (node.type === 'Identifier' && node.name === 'props') found = true;
+	});
+	return found;
+}
+
+function emitPropsParameter(props: DestructuredProps, source: string): string {
+	return `props${sourceSliceRange(props.pattern, source, props.annotationStart, props.patternEnd)}${sourceSliceRange(props.param, source, props.patternEnd, props.end)}`;
+}
+
+function emitPropsPattern(props: DestructuredProps, source: string): string {
+	return `(${sourceSliceRange(props.pattern, source, props.patternStart, props.annotationStart).trimEnd()}: typeof props)`;
 }
 
 function emitTsrxCodeBlock(block: TsrxAstNode, source: string): string {
@@ -954,6 +1010,19 @@ function collectPlainStatementTemplateReplacements(
 	replacements: Array<{ readonly start: number; readonly end: number; readonly text: string }>,
 ): void {
 	if (!isNode(node)) return;
+	const props = node.type === 'ArrowFunctionExpression' && isFunctionWithTsrxBody(node) ? destructuredProps(node) : null;
+	const bodySpan = props ? sourceSpan(node.body) : undefined;
+	if (props && bodySpan) {
+		replacements.push(
+			{ start: props.start, end: props.end, text: emitPropsParameter(props, source) },
+			{
+				start: bodySpan.start,
+				end: bodySpan.end,
+				text: `(${emitPropsPattern(props, source)} => ${emitTemplateExpression(node.body as TsrxAstNode, source)})(props)`,
+			},
+		);
+		return;
+	}
 	if (isExpressionPositionTemplateNode(node)) {
 		const span = sourceSpan(node);
 		if (!span) return;

@@ -54,6 +54,16 @@ test.each([
 		['event'],
 	],
 	[
+		'an unused destructured prop',
+		'export function A({ used, spare }: { used: string; spare: string }) @{\n\t<p>{used}</p>\n}\n',
+		['spare'],
+	],
+	[
+		'an unused prop in a destructured arrow component',
+		'export const A = ({ used, spare }: { used: string; spare: string }) => @{\n\t<p>{used}</p>\n};\n',
+		['spare'],
+	],
+	[
 		'an unused handler parameter named with _',
 		'export function A() @{\n\t<button onClick={(_event) => {}}>x</button>\n}\n',
 		[],

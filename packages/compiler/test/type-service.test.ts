@@ -51,6 +51,64 @@ export function List({ items, emptyLabel }: { items: { id: string; tag: string; 
 	expect(result.cssMappings[0]?.data?.customData?.content).toContain('.row { color: red; }');
 });
 
+test('a destructured component parameter is declared as props, and each destructured name still maps to its authored position', () => {
+	const shapes = [
+		`export function Meter({ amount, label: caption = 'Meter', ...rest }: MeterProps) @{\n\t<p {...rest}>{caption}{amount}</p>\n}`,
+		`export default function <Row,>([first, second]: readonly Row[] = []) @{\n\t<p>{String(first)}{String(second)}</p>\n}`,
+		`export const Chip = <Tone extends string>({ tone }: { readonly tone: Tone }) => @{\n\t<span>{tone}</span>\n};`,
+	];
+	for (const source of shapes) {
+		const result = compileTsrxForTypeService(source, 'Shape.tsrx', { loose: true });
+		expect(result.errors).toEqual([]);
+		expect(result.code).toMatch(/\(props(: |\?)/);
+		expect(result.code).toContain(': typeof props) =>');
+		const parsed = ts.transpileModule(result.code, {
+			fileName: 'Shape.tsx',
+			reportDiagnostics: true,
+			compilerOptions: { jsx: ts.JsxEmit.Preserve },
+		});
+		expect(parsed.diagnostics).toEqual([]);
+		const parameter = (result.sourceAst.body[0] as any).declaration;
+		const fn =
+			parameter.type === 'VariableDeclaration' ? parameter.declarations[0].init : parameter;
+		const pattern =
+			fn.params[0].type === 'AssignmentPattern' ? fn.params[0].left : fn.params[0];
+		const names =
+			pattern.type === 'ObjectPattern'
+				? pattern.properties.map((property: any) =>
+						property.type === 'RestElement'
+							? property.argument
+							: property.value.type === 'AssignmentPattern'
+								? property.value.left
+								: property.value,
+					)
+				: pattern.elements;
+		expect(names.length).toBeGreaterThan(0);
+		for (const name of names) {
+			const mapping = result.mappings.find(
+				(candidate) =>
+					candidate.sourceOffsets[0] === name.start &&
+					candidate.lengths[0] === name.end - name.start,
+			);
+			expect(mapping, `${name.name} in ${source}`).toBeDefined();
+			expect(mapping!.data).toMatchObject({
+				navigation: true,
+				semantic: true,
+				completion: true,
+			});
+			const generated = result.code.slice(
+				mapping!.generatedOffsets[0],
+				mapping!.generatedOffsets[0] + mapping!.generatedLengths[0],
+			);
+			expect(generated).toBe(name.name);
+			expect(mapping!.generatedOffsets[0]).toBeGreaterThan(result.code.indexOf('props'));
+			expect(mapping!.generatedOffsets[0]).toBeLessThan(
+				result.code.indexOf(': typeof props'),
+			);
+		}
+	}
+});
+
 test('compile_to_volar_mappings aliases the Markless type-service artifact for TSRX tooling', () => {
 	const source = `export function App() @{ <button onClick={() => count++}>{count}</button> }`;
 
@@ -432,16 +490,17 @@ function expectExactMapping(
 	text: string,
 ): void {
 	const sourceOffset = source.indexOf(text);
-	const generatedOffset = result.code.indexOf(text);
 	expect(sourceOffset, `source offset for ${text}`).toBeGreaterThanOrEqual(0);
-	expect(generatedOffset, `generated offset for ${text}`).toBeGreaterThanOrEqual(0);
 	expect(
 		result.mappings.find(
 			(mapping) =>
 				mapping.sourceOffsets[0] === sourceOffset &&
-				mapping.generatedOffsets[0] === generatedOffset &&
 				mapping.lengths[0] === text.length &&
-				mapping.generatedLengths[0] === text.length,
+				mapping.generatedLengths[0] === text.length &&
+				result.code.slice(
+					mapping.generatedOffsets[0],
+					mapping.generatedOffsets[0] + text.length,
+				) === text,
 		),
 		`exact mapping for ${text}`,
 	).toBeDefined();
