@@ -224,7 +224,7 @@ test('returns recoverable usage errors and throws unusable files as fatal errors
 
 	let fatal: unknown;
 	try {
-		compileToVolarMappings('export default function Broken() @{ <div>', 'Broken.tsrx', {
+		compileToVolarMappings('export default function Broken() @{ <div>{)}</div> }', 'Broken.tsrx', {
 			loose: true,
 		});
 	} catch (error) {
@@ -421,7 +421,7 @@ test('a half-typed CSS declaration beside sibling markup keeps both usable', () 
 test('an unusable file without a style element still throws as fatal', () => {
 	let fatal: unknown;
 	try {
-		compileToVolarMappings('export default function Sketch() @{ <section>', 'Sketch.tsrx', {
+		compileToVolarMappings('export default function Sketch() @{ <section>{)}</section> }', 'Sketch.tsrx', {
 			loose: true,
 		});
 	} catch (error) {

@@ -77,6 +77,49 @@ describe.each(families)('a @markless/ui %s tag still being typed', (family, part
 	});
 });
 
+describe('a @markless/ui select tag or member access still being typed as the last thing in a block', () => {
+	const imports = `import { select } from '@markless/ui';`;
+	const parts = ['root', 'trigger', 'content', 'item'];
+	const component = (body: string) =>
+		`${imports}\n\nexport default function Board({ open }: { open: boolean }) @{\n${body}`;
+	const ends = [
+		['a component body', (typed: string) => component(`\t<main />\n\t${typed}\n}\n`)],
+		['a component body at the end of the file', (typed: string) => component(`\t<main />\n\t${typed}`)],
+		['an @if block', (typed: string) => component(`\t<main>\n\t\t@if (open) {\n\t\t\t${typed}\n\t\t}\n\t</main>\n}\n`)],
+		[
+			'an @for block',
+			(typed: string) =>
+				component(`\t<ul>\n\t\t@for (const row of [1, 2]; key row) {\n\t\t\t${typed}\n\t\t}\n\t</ul>\n}\n`),
+		],
+		[
+			'an @try block',
+			(typed: string) =>
+				component(`\t<main>\n\t\t@try {\n\t\t\t${typed}\n\t\t} @pending {\n\t\t\t<p>wait</p>\n\t\t}\n\t</main>\n}\n`),
+		],
+		['a fragment', (typed: string) => component(`\t<>\n\t\t<p>first</p>\n\t\t${typed}\n\t</>\n}\n`)],
+	] as const;
+
+	test.each(ends)('completes the parts after <select. at the end of %s', async (_, place) => {
+		const file = join(project, 'select-tail-tag.tsrx');
+		const { text, position } = cursorAt(place('<select.§'));
+		server.show(file, text);
+
+		expect(await server.completionLabels(file, position, '.')).toEqual(
+			expect.arrayContaining(parts),
+		);
+	});
+
+	test.each(ends)('completes the parts after <p>{select.}</p> at the end of %s', async (_, place) => {
+		const file = join(project, 'select-tail-member.tsrx');
+		const { text, position } = cursorAt(place('<p>{select.§}</p>'));
+		server.show(file, text);
+
+		expect(await server.completionLabels(file, position, '.')).toEqual(
+			expect.arrayContaining(parts),
+		);
+	});
+});
+
 test.each([
 	['a tag typed above an @try block', `\t\t<div>§`, '$0</div>'],
 	['a fragment typed above an @try block', `\t\t<>§`, '$0</>'],
