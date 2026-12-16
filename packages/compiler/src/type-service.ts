@@ -1214,7 +1214,38 @@ function collectSourceMappingSpans(
 		if (childEnd <= start || childSpan.sourceOffset >= end) continue;
 		spans.push(...collectSourceMappingSpans(child, source, start, end));
 	}
+	if (span && isTagNode(node)) spans.push(...tagPunctuationSpans(span, spans, source, start, end));
 	return spans;
+}
+
+// A tag's `<`, `</`, `>` and `/>` map too, so the editor can find the tag the author just typed.
+function isTagNode(node: TsrxAstNode): boolean {
+	return (
+		node.type === 'JSXOpeningElement' ||
+		node.type === 'JSXClosingElement' ||
+		node.type === 'JSXOpeningFragment' ||
+		node.type === 'JSXClosingFragment'
+	);
+}
+
+function tagPunctuationSpans(
+	tag: SourceTextSpan,
+	inner: readonly SourceTextSpan[],
+	source: string,
+	start: number,
+	end: number,
+): SourceTextSpan[] {
+	const gaps: SourceTextSpan[] = [];
+	let cursor = Math.max(tag.sourceOffset, start);
+	const tagEnd = Math.min(tag.sourceOffset + tag.text.length, end);
+	for (const span of [...inner].sort((left, right) => left.sourceOffset - right.sourceOffset)) {
+		if (span.sourceOffset > cursor) {
+			gaps.push({ sourceOffset: cursor, text: source.slice(cursor, Math.min(span.sourceOffset, tagEnd)) });
+		}
+		cursor = Math.max(cursor, span.sourceOffset + span.text.length);
+	}
+	if (tagEnd > cursor) gaps.push({ sourceOffset: cursor, text: source.slice(cursor, tagEnd) });
+	return gaps.filter((gap) => gap.text.length > 0);
 }
 
 function shouldMapWholeSourceNode(node: TsrxAstNode): boolean {
