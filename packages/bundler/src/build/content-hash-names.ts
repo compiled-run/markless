@@ -660,9 +660,7 @@ async function specifierKeys(
 	return keys;
 }
 
-export function importMapScript(importMap: { readonly imports: Record<string, string> }): string {
-	return `<script type="importmap">${JSON.stringify(importMap).replaceAll('<', '\\u003c')}</script>`;
-}
+export { importMapScript } from './import-map-script.ts';
 
 // The map must precede every module script and modulepreload; after <meta charset> keeps the charset in the first 1024 bytes.
 export function insertImportMapScript(html: string, script: string): string {
