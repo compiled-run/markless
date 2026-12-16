@@ -4,7 +4,7 @@ import {
 	type TsrxCodeMapping,
 	type TsrxTypeServiceOptions,
 } from './type-service.ts';
-import { openTagStop, unfinishedMemberAccesses } from './js-ast.ts';
+import { type OpenTagStop, openTagStop, unfinishedMemberAccesses } from './js-ast.ts';
 
 /**
  * Compile Markless TSRX into the TSX and mappings consumed by Volar language tools.
@@ -119,7 +119,6 @@ export function compileEditorSource(
 	const transformations = [
 		removeDanglingMemberDots,
 		replaceIncompleteConstructs,
-		wrapMultiSiblingRenderRuns,
 		closeUnclosedTags,
 	] as const;
 	for (const transform of transformations) {
@@ -415,28 +414,6 @@ function replaceIncompleteConstructs(
 	return withRecoveryEdits(candidate, originalSource, edits);
 }
 
-function wrapMultiSiblingRenderRuns(
-	candidate: RecoveryCandidate,
-	originalSource: string,
-): RecoveryCandidate {
-	const insertions: RecoveryEdit[] = [];
-	for (const run of multiSiblingRenderRuns(candidate.source)) {
-		insertions.push(
-			{
-				offset: selectedOffsetToOriginal(run.start, candidate.edits),
-				deletedText: '',
-				replacement: '<>',
-			},
-			{
-				offset: selectedOffsetToOriginal(run.end, candidate.edits),
-				deletedText: '',
-				replacement: '</>',
-			},
-		);
-	}
-	return withRecoveryEdits(candidate, originalSource, insertions);
-}
-
 // The parser reports one stop at a time, so each repair is made and the source reparsed.
 const openTagRoundLimit = 32;
 
@@ -455,42 +432,41 @@ function closeUnclosedTags(
 	for (let round = 0; round < openTagRoundLimit; round++) {
 		const stop = openTagStop(recovered.source, fileName);
 		if (!stop) break;
-		const edits: RecoveryEdit[] =
-			stop.kind === 'unended-opening-tag'
-				? [
-						{
-							offset: selectedOffsetToOriginal(stop.offset, recovered.edits),
-							deletedText: '',
-							replacement: '/>',
-						},
-					]
-				: stop.kind === 'closing-tag'
-					? [
-							{
-								offset: selectedOffsetToOriginal(stop.offset, recovered.edits),
-								deletedText: '',
-								replacement: stop.closingTag,
-								closesAuthoredTag: true,
-							},
-						]
-					: [
-							{
-								offset: selectedOffsetToOriginal(
-									stop.previousStart,
-									recovered.edits,
-								),
-								deletedText: '',
-								replacement: '<>',
-							},
-							{
-								offset: selectedOffsetToOriginal(stop.end, recovered.edits),
-								deletedText: '',
-								replacement: '</>',
-							},
-						];
-		recovered = withRecoveryEdits(recovered, originalSource, edits);
+		let edits = recovered.edits;
+		for (const insertion of stopInsertions(stop).toSorted((left, right) => right.at - left.at))
+			edits = insertedAt(edits, insertion);
+		recovered = withRecoveryEdits({ source: recovered.source, edits: [] }, originalSource, edits);
 	}
 	return recovered;
+}
+
+type Insertion = {
+	readonly at: number;
+	readonly replacement: string;
+	readonly closesAuthoredTag?: true;
+};
+
+function stopInsertions(stop: OpenTagStop): Insertion[] {
+	switch (stop.kind) {
+		case 'unended-opening-tag':
+			return [{ at: stop.offset, replacement: '/>' }];
+		case 'closing-brace':
+			return [{ at: stop.offset, replacement: '}' }];
+		case 'closing-tag':
+			return [{ at: stop.offset, replacement: stop.closingTag, closesAuthoredTag: true }];
+		case 'extra-block-node':
+			return [
+				{ at: stop.previousStart, replacement: '<>' },
+				{ at: stop.end, replacement: '</>' },
+			];
+	}
+}
+
+// Several repairs can land at one authored offset (`/>`, `</>` and `}` at the end of a file), so an insertion keeps its place among them by its offset in the recovered source.
+function insertedAt(edits: readonly RecoveryEdit[], { at, ...rest }: Insertion): RecoveryEdit[] {
+	const index = selectedStarts(edits).findIndex((start) => start >= at);
+	const edit: RecoveryEdit = { offset: selectedOffsetToOriginal(at, edits), deletedText: '', ...rest };
+	return index < 0 ? [...edits, edit] : edits.toSpliced(index, 0, edit);
 }
 
 function withRecoveryEdits(
@@ -512,43 +488,6 @@ function withRecoveryEdits(
 	return { source: recovered, edits };
 }
 
-function componentBodies(source: string): Array<{ readonly start: number; readonly end: number }> {
-	const bodies: Array<{ start: number; end: number }> = [];
-	for (const match of source.matchAll(/@\{/g)) {
-		const lineStart = source.lastIndexOf('\n', match.index - 1) + 1;
-		const indentation = source.slice(lineStart, match.index).match(/^\s*/)?.[0] ?? '';
-		const closing = new RegExp(`^${indentation.replace(/\t/g, '\\t')}\\}`, 'gmu');
-		closing.lastIndex = match.index + 2;
-		const close = closing.exec(source);
-		if (!close) continue;
-		bodies.push({ start: match.index + 2, end: close.index });
-	}
-	return bodies;
-}
-
-function multiSiblingRenderRuns(
-	source: string,
-): Array<{ readonly start: number; readonly end: number }> {
-	const runs: Array<{ start: number; end: number }> = [];
-	for (const component of componentBodies(source)) {
-		const body = source.slice(component.start, component.end);
-		const tagLines = [...body.matchAll(/^([ \t]+)<(?!\/)/gmu)];
-		if (tagLines.length < 2) continue;
-		const rootIndentLength = Math.min(...tagLines.map((match) => match[1].length));
-		const roots = tagLines.filter((match) => match[1].length === rootIndentLength);
-		if (roots.length < 2) continue;
-		const first = roots[0];
-		const runStart = component.start + first.index + first[1].length;
-		const runEnd = component.start + body.trimEnd().length;
-		const run = source.slice(runStart, runEnd);
-		const crossesAuthoredStatement = [...run.matchAll(/^([ \t]*)(\S.*)$/gmu)].some(
-			(line) =>
-				line[1].length <= rootIndentLength && !line[2].startsWith('<') && line[2] !== '>',
-		);
-		if (!crossesAuthoredStatement) runs.push({ start: runStart, end: runEnd });
-	}
-	return runs;
-}
 
 function removeInferredClosingTagsFromGenerated(
 	compiled: MarklessTsrxTypeServiceResult,

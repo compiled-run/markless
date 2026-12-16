@@ -152,6 +152,17 @@ describe('an open tag typed into a template', () => {
 	);
 });
 
+test.each([
+	['a tag typed as the last text of the file', 'export default function Note() @{\n\t<p>§'],
+	['a tag typed after a sibling as the last text of the file', 'export default function Note() @{\n\t<hr />\n\t<p>§'],
+	['a fragment typed as the last text of the file', 'export default function Note() @{\n\t<>§'],
+])('%s keeps the file compiled, the > mapped and the element unclosed', (_name, marked) => {
+	const facts = typedTagFacts(marked.replace('§', ''), marked.indexOf('§'));
+
+	expect(facts.typedCloseMapped).toBe(true);
+	expect(facts.element?.unclosed).toBe(true);
+});
+
 test('a self-closing tag compiles as written and nothing is marked unclosed', () => {
 	const { text, cursor } = typedAt(board, '<h1>Board</h1>\n', '\t\t<div />§\n');
 	const facts = typedTagFacts(text, cursor);
