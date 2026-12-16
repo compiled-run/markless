@@ -85,6 +85,8 @@ export type AsyncComputedPlane = {
 	readonly define: (asyncComputed: RuntimeGraphAsyncComputed) => void;
 	/** Re-runs a rejected async value with the key it already has, or quietly revalidates a fulfilled one when `revalidate` is set; false otherwise. */
 	readonly rerun: (graphNodeId: string, revalidate?: boolean) => boolean;
+	/** Quietly settles an async value with an answer received from elsewhere, when `sameKey` accepts the key it holds; a load in flight is replaced. False when the value cannot take it. */
+	readonly answer?: (graphNodeId: string, value: unknown, sameKey: (key: unknown) => boolean) => boolean;
 	/** The listed async values and every async value they read through sync computeds, each input before its readers. */
 	readonly withInputs: (graphNodeIds: Iterable<string>) => RuntimeAsyncComputedNode[];
 	/** Reads `path` of an async value as `read` does, with `value` standing in for its answer. */

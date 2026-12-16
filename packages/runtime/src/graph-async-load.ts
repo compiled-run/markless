@@ -91,6 +91,8 @@ export type RuntimeAsyncComputedNode = RuntimeGraphAsyncComputed & {
 	pinned?: Set<ReadonlyArray<RuntimeGraphComputedDependency>>;
 	/** The key a served value was fetched with; its snapshot carries none. */
 	servedKey?: { readonly key: unknown };
+	/** An answer received from elsewhere that the next run on its key lands instead of running the recipe. */
+	given?: { readonly key: unknown; readonly value: unknown };
 	/** The key of the run on held inputs, in flight or landed, while its async inputs still refresh. */
 	waitingFor?: { readonly key: unknown };
 	/**
@@ -383,6 +385,24 @@ export function createAsyncPlane(
 			// A reset re-runs a rejected value, and a page shown again re-asks a fulfilled one, though the key has not changed.
 			moveNode(node, NODE_PLANNED);
 			withRefresh((loaded) => loaded.advance(node, revalidate ? 'revalidate' : undefined), node);
+			return true;
+		},
+		answer(graphNodeId, value, sameKey) {
+			const node = nodes.get(graphNodeId);
+			if (!node || node.snapshot.status === 'idle') return false;
+			const key = (node.snapshot as { readonly key?: unknown }).key;
+			if (!sameKey(key)) return false;
+			// A load in flight may predate the answer, so the answer replaces it, as loud or quiet as that load was.
+			if (node.phase === NODE_RUNNING) {
+				node.given = { key, value };
+				const quiet = node.quiet === true;
+				withRefresh((loaded) => loaded.start(node, key, undefined, undefined, quiet ? 'revalidate' : undefined), node);
+				return true;
+			}
+			if (node.snapshot.status !== 'fulfilled' && node.snapshot.status !== 'rejected') return false;
+			node.given = { key, value };
+			moveNode(node, NODE_PLANNED);
+			withRefresh((loaded) => loaded.advance(node, 'revalidate'), node);
 			return true;
 		},
 		readAnswer(graphNodeId, value, path) {

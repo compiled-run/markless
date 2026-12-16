@@ -1,0 +1,272 @@
+import { CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER } from '@markless/web/fns/changes-protocol';
+
+export { CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER };
+
+// Api files and the page server entry are separate bundles in one process, so the hub lives on globalThis.
+const CHANGES_HUB = Symbol.for('@markless/router/changes');
+
+// Changes heard within this long of a check's start wait and merge into one more check: four a second at most per load.
+const MERGE_MS = 250;
+const KEEP_ALIVE_MS = 15_000;
+// A connection a hidden page closed keeps what it held this long, so the page is compared, not resent, when shown.
+const PARKED_MS = 5 * 60_000;
+const PARKED_MAX = 10_000;
+
+/** A loaded value's answer in payload form, as the page render produces it. */
+export type CheckedAnswer = {
+	readonly graphNodeId: string;
+	readonly snapshot: { readonly status: string };
+};
+
+export type ChangeReport = { readonly names?: ReadonlyArray<string>; readonly viewer?: string };
+
+type Held = Map<string, string>;
+
+type Viewer = {
+	readonly id: string;
+	readonly send: (event: string) => void;
+	/** What the page shows, by value, as the text of its payload answer; undefined when unknown. */
+	held: Held | undefined;
+	at: number;
+};
+
+type Load = {
+	readonly key: string;
+	readonly check: () => Promise<ReadonlyArray<CheckedAnswer>>;
+	readonly viewers: Set<Viewer>;
+	running: boolean;
+	again: boolean;
+	startedAt: number;
+	timer?: ReturnType<typeof setTimeout>;
+	/** The viewers whose writes are among the changes since the last check began. */
+	readonly own: Set<string>;
+	/** Whether a change since the last check began came from no viewer's own write. */
+	others: boolean;
+	dirty: boolean;
+	answers?: { readonly at: number; readonly held: Held };
+};
+
+type Hub = {
+	readonly process: string;
+	count: number;
+	readonly loads: Map<string, Load>;
+	readonly parked: Map<string, { readonly load: string; readonly held: Held | undefined; readonly at: number; readonly until: number }>;
+	readonly hear: Set<(change: ChangeReport) => void>;
+};
+
+function hub(): Hub {
+	const scope = globalThis as { [CHANGES_HUB]?: Hub };
+	return (scope[CHANGES_HUB] ??= {
+		process: Math.random().toString(36).slice(2, 8),
+		count: 0,
+		loads: new Map(),
+		parked: new Map(),
+		hear: new Set(),
+	});
+}
+
+/** The change count answers produced now include, as `<process>.<count>`. */
+export function changesAt(): string {
+	const { process, count } = hub();
+	return `${process}.${count}`;
+}
+
+function countFrom(at: string | null | undefined): number | undefined {
+	const [process, count] = (at ?? '').split('.');
+	return process === hub().process && count !== undefined && /^\d+$/.test(count) ? Number(count) : undefined;
+}
+
+/**
+ * Tells every open page that shows loaded values that the app's data changed, so each value whose answer differs is sent
+ * its new answer. A successful write through an api/ route reports itself; call this for writes made any other way.
+ */
+export function reportChange(...names: string[]): void {
+	heard(names.length > 0 ? { names } : {});
+}
+
+/** Counts a change and checks every load on screen. */
+export function heard(change: ChangeReport): void {
+	const state = hub();
+	state.count++;
+	for (const listener of state.hear) listener(change);
+	for (const load of state.loads.values()) {
+		if (change.viewer) load.own.add(change.viewer);
+		else load.others = true;
+		load.dirty = true;
+		schedule(load);
+	}
+}
+
+function schedule(load: Load): void {
+	if (load.running) {
+		load.again = true;
+		return;
+	}
+	if (load.timer) return;
+	const wait = load.startedAt + MERGE_MS - Date.now();
+	if (wait > 0) load.timer = setTimeout(() => ((load.timer = undefined), void run(load)), wait);
+	else void run(load);
+}
+
+async function run(load: Load): Promise<void> {
+	const state = hub();
+	load.running = true;
+	load.again = false;
+	load.startedAt = Date.now();
+	const at = state.count;
+	const ownOnly = load.others ? undefined : new Set(load.own);
+	load.own.clear();
+	load.others = false;
+	load.dirty = false;
+	let answers: ReadonlyArray<CheckedAnswer> | undefined;
+	try {
+		answers = await load.check();
+	} catch {
+		answers = undefined;
+	}
+	load.running = false;
+	const stamp = `${state.process}.${at}`;
+	if (!answers) {
+		for (const viewer of load.viewers) {
+			viewer.held = undefined;
+			viewer.send(message(stamp, { load: 'all' }));
+		}
+	} else {
+		const now: Held = new Map(answers.map((answer) => [answer.graphNodeId, JSON.stringify(answer.snapshot)]));
+		load.answers = { at, held: now };
+		const failed = answers.filter((answer) => answer.snapshot.status !== 'fulfilled').map((answer) => answer.graphNodeId);
+		for (const viewer of load.viewers) {
+			// A page produced at this check's count holds what it found, unless a change landed while it ran.
+			if (!viewer.held && viewer.at === at) {
+				if (state.count === at) viewer.held = now;
+				continue;
+			}
+			const own = ownOnly?.has(viewer.id) === true && ownOnly.size === 1;
+			const differing = answers.filter(
+				(answer) =>
+					answer.snapshot.status === 'fulfilled' && viewer.held?.get(answer.graphNodeId) !== now.get(answer.graphNodeId),
+			);
+			viewer.held = now;
+			viewer.at = at;
+			// A page's own save reloads what it shows itself, so it is sent no copy of the same answers.
+			if (own) continue;
+			if (differing.length > 0 || failed.length > 0)
+				viewer.send(
+					message(stamp, {
+						...(differing.length > 0 && { values: differing }),
+						...(failed.length > 0 && { load: failed }),
+					}),
+				);
+		}
+	}
+	if (load.again || load.dirty) schedule(load);
+}
+
+function message(at: string, body: object): string {
+	return `id: ${at}\ndata: ${JSON.stringify({ at, ...body })}\n\n`;
+}
+
+/** What a changes connection asks for: its distinct load, how to check it, and who is asking. */
+export type ChangesConnection = {
+	readonly load: string;
+	readonly check: () => Promise<ReadonlyArray<CheckedAnswer>>;
+	readonly viewer: string;
+	readonly at: string | null;
+	readonly signal: AbortSignal;
+};
+
+/** The event stream a page holds to hear its loaded values' new answers. */
+export function openChanges(connection: ChangesConnection): Response {
+	const state = hub();
+	const encoder = new TextEncoder();
+	let keepAlive: ReturnType<typeof setInterval> | undefined;
+	let viewer: Viewer | undefined;
+	let load: Load | undefined;
+	const close = () => {
+		clearInterval(keepAlive);
+		if (!viewer || !load) return;
+		load.viewers.delete(viewer);
+		park(viewer, load.key);
+		if (load.viewers.size === 0 && !load.running) {
+			clearTimeout(load.timer);
+			state.loads.delete(load.key);
+		}
+		viewer = undefined;
+	};
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			const send = (text: string) => {
+				try {
+					controller.enqueue(encoder.encode(text));
+				} catch {
+					close();
+				}
+			};
+			load = state.loads.get(connection.load);
+			if (!load) {
+				load = {
+					key: connection.load,
+					check: connection.check,
+					viewers: new Set(),
+					running: false,
+					again: false,
+					startedAt: 0,
+					own: new Set(),
+					others: false,
+					dirty: false,
+				};
+				state.loads.set(connection.load, load);
+			}
+			const pageAt = countFrom(connection.at);
+			const parked = takeParked(connection.viewer, connection.load);
+			const known = parked ?? (pageAt === undefined ? undefined : { held: undefined, at: pageAt });
+			viewer = { id: connection.viewer, send, held: known?.held, at: known?.at ?? -1 };
+			// The page's answers are current: the last check made at this count is what it holds.
+			if (!viewer.held && viewer.at === state.count && load.answers?.at === state.count) viewer.held = load.answers.held;
+			load.viewers.add(viewer);
+			send(`retry: 1000\n${message(changesAt(), {}).replace(/^id: [^\n]*\n/, '')}`);
+			// A page from before a change, from another process, or whose answers this process never saw, is checked now.
+			if (!viewer.held || viewer.at < state.count) {
+				load.others = true;
+				load.dirty = true;
+				schedule(load);
+			}
+			keepAlive = setInterval(() => send(': keep-alive\n\n'), KEEP_ALIVE_MS);
+			connection.signal.addEventListener('abort', () => {
+				close();
+				try {
+					controller.close();
+				} catch {}
+			});
+		},
+		cancel: close,
+	});
+	return new Response(body, {
+		headers: {
+			'content-type': 'text/event-stream',
+			'cache-control': 'no-store',
+			'x-accel-buffering': 'no',
+		},
+	});
+}
+
+function park(viewer: Viewer, load: string): void {
+	const { parked } = hub();
+	if (parked.size >= PARKED_MAX) parked.delete(parked.keys().next().value!);
+	parked.set(viewer.id, { load, held: viewer.held, at: viewer.at, until: Date.now() + PARKED_MS });
+}
+
+function takeParked(id: string, load: string): { held: Held | undefined; at: number } | undefined {
+	const { parked } = hub();
+	const kept = parked.get(id);
+	if (!kept) return undefined;
+	parked.delete(id);
+	return kept.load === load && kept.until > Date.now() ? kept : undefined;
+}
+
+/** Listens for every change this process hears; the call it returns stops listening. */
+export function hearChanges(listener: (change: ChangeReport) => void): () => void {
+	const { hear } = hub();
+	hear.add(listener);
+	return () => hear.delete(listener);
+}
