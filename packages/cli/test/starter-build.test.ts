@@ -176,6 +176,25 @@ test.each(STARTER_CHOICES.map((choice) => choice.value))(
 	180_000,
 );
 
+// The scaffold's own `test` script, from its one vite.config.ts.
+async function runTests(appRoot: string): Promise<string> {
+	const bin = join(repoRoot, 'node_modules/.bin');
+	const result = await execFileAsync(join(bin, 'vp'), ['run', 'test', '--run'], {
+		cwd: appRoot,
+		env: { ...process.env, NO_COLOR: '1', PATH: `${bin}:${process.env.PATH}` },
+	}).catch((error: { stdout?: string; stderr?: string }) => {
+		throw new Error(`vp run test failed:\n${error.stdout ?? ''}${error.stderr ?? ''}`);
+	});
+	return result.stdout + result.stderr;
+}
+
+test("a freshly scaffolded full-stack starter's test script calls its api handler with no server", async () => {
+	const appRoot = await scaffold('full-stack');
+	const output = await runTests(appRoot);
+	expect(output).toMatch(/Tests\s+1 passed/);
+	expect(existsSync(join(appRoot, 'node_modules/.nitro'))).toBe(false);
+}, 60_000);
+
 test('a type error in a .tsrx fails the scaffold check at its file, line and column, and passes once fixed', async () => {
 	const appRoot = await scaffold('minimal');
 	await mkdir(join(appRoot, 'components'));
