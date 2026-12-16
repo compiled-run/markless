@@ -67,7 +67,7 @@ describe('Vite adapter structure', () => {
 		expect(cacheable('/app/node_modules/@markless/web/src/fns/ssr-data.ts')).toBe(true);
 	});
 
-	test('prints the debugging playbook hint when the dev server starts', () => {
+	test('prints nothing when the dev server starts or restarts', () => {
 		const plugin = getAsyncPlugin();
 		const info = vi.fn();
 
@@ -76,9 +76,7 @@ describe('Vite adapter structure', () => {
 			environments: {},
 		});
 
-		expect(info).toHaveBeenCalledExactlyOnceWith(
-			'markless diagnostics available - window.__MARKLESS_DEBUG__ records containers, lifecycles, and event routing; markless debugging playbook: run the doctor script (npm run doctor), or read agent/markless.md in the installed @markless/core package.',
-		);
+		expect(info).not.toHaveBeenCalled();
 	});
 
 	test('lets the framework bundle graph own app preloading instead of Vite modulepreload', () => {

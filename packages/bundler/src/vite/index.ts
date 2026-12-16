@@ -11,11 +11,7 @@ import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'pathe';
-import {
-	DEBUGGING_PLAYBOOK_HINT,
-	useCompileRunner,
-	usePersistentCompileStore,
-} from '@markless/compiler';
+import { useCompileRunner, usePersistentCompileStore } from '@markless/compiler';
 import {
 	compilerFingerprint,
 	createPersistentCompileCache,
@@ -503,9 +499,6 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			);
 		},
 		configureServer(server: ViteDevServer) {
-			server.config.logger?.info(
-				`markless diagnostics available - window.__MARKLESS_DEBUG__ records containers, lifecycles, and event routing; ${DEBUGGING_PLAYBOOK_HINT}.`,
-			);
 			rolldownOptions.devServer = {
 				transformRequest: (url, environment) =>
 					transformMarklessRequest(server, url, environment, options),
