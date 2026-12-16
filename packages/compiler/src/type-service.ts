@@ -671,7 +671,7 @@ function emitForExpression(node: TsrxAstNode, source: string): string {
 			empty = `\n${emptyKeyword} (__rows.length === 0) {\n${emptyArm.statements.join('\n')}\n__rows.push(<>${emptyArm.render}</>);\n}`;
 		}
 	}
-	return `(() => {\nconst __rows: Array<__MarklessTypeService.Element> = [];${setup}\n${emitKeywordAt(node.start, '@for', 'for', source)} (${left} of ${emitValue(node.right, source)}) {${keyCheck}\n${body.statements.join('\n')}\n__rows.push(<>${body.render}</>);${increment}\n}${empty}\nreturn __rows;\n})()`;
+	return `(() => {\nconst __rows: Array<Markless.Element> = [];${setup}\n${emitKeywordAt(node.start, '@for', 'for', source)} (${left} of ${emitValue(node.right, source)}) {${keyCheck}\n${body.statements.join('\n')}\n__rows.push(<>${body.render}</>);${increment}\n}${empty}\nreturn __rows;\n})()`;
 }
 
 function emitTryExpression(node: TsrxAstNode, source: string): string {

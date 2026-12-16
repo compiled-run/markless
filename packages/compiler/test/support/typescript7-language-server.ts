@@ -73,10 +73,12 @@ export class TypeScript7LanguageServer {
 	readonly #pending = new Map<number, (message: Message) => void>();
 	readonly #versions = new Map<string, number>();
 	readonly #stderr: string[] = [];
+	readonly #settings: Readonly<Record<string, unknown>>;
 	#buffer = Buffer.alloc(0);
 	#nextId = 0;
 
-	private constructor(project: string) {
+	private constructor(project: string, settings: Readonly<Record<string, unknown>>) {
+		this.#settings = settings;
 		const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
 		this.#process = spawn(process.execPath, [tsc, '--lsp', '--stdio'], {
 			cwd: project,
@@ -86,15 +88,23 @@ export class TypeScript7LanguageServer {
 		this.#process.stderr.on('data', (chunk: Buffer) => this.#stderr.push(String(chunk)));
 	}
 
-	static async start(project: string): Promise<TypeScript7LanguageServer> {
-		const server = new TypeScript7LanguageServer(project);
+	/** `settings` answers the server's `workspace/configuration` pulls by section, as an editor's settings do. */
+	static async start(
+		project: string,
+		settings: Readonly<Record<string, unknown>> = {},
+	): Promise<TypeScript7LanguageServer> {
+		const server = new TypeScript7LanguageServer(project, settings);
 		const rootUri = pathToFileURL(project).href;
 		await server.#request('initialize', {
 			processId: process.pid,
 			rootUri,
 			workspaceFolders: [{ uri: rootUri, name: 'project' }],
 			capabilities: {
-				textDocument: { completion: { completionItem: { snippetSupport: true } } },
+				workspace: { configuration: true },
+				textDocument: {
+					completion: { completionItem: { snippetSupport: true } },
+					hover: { contentFormat: ['markdown'] },
+				},
 			},
 			initializationOptions: { runExternalCode: true },
 		});
@@ -131,6 +141,47 @@ export class TypeScript7LanguageServer {
 		});
 		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
 		return items.map((item) => String(item.label));
+	}
+
+	/** The type line a hover shows at `position`: the code block TypeScript puts first, without its docs. */
+	async hoverText(file: string, position: LspPosition): Promise<string> {
+		const result = await this.#request('textDocument/hover', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+		});
+		const value: string = result?.contents?.value ?? '';
+		return /```\w*\n([\s\S]*?)\n```/.exec(value)?.[1] ?? '';
+	}
+
+	/** Every inlay hint over the file, as label text. */
+	async inlayHintLabels(file: string, text: string): Promise<string[]> {
+		const lines = text.split('\n');
+		const result = await this.#request('textDocument/inlayHint', {
+			textDocument: { uri: pathToFileURL(file).href },
+			range: {
+				start: { line: 0, character: 0 },
+				end: { line: lines.length - 1, character: lines.at(-1)!.length },
+			},
+		});
+		return (result ?? []).map((hint: { label: string | Array<{ value: string }> }) =>
+			typeof hint.label === 'string'
+				? hint.label
+				: hint.label.map((part) => part.value).join(''),
+		);
+	}
+
+	/** The detail line the server gives a completion item once resolved. */
+	async completionDetail(file: string, position: LspPosition, label: string): Promise<string> {
+		const result = await this.#request('textDocument/completion', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: { triggerKind: 1 },
+		});
+		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
+		const item = items.find((candidate) => candidate.label === label);
+		if (!item) return '';
+		const resolved = await this.#request('completionItem/resolve', item);
+		return String(resolved?.detail ?? item.detail ?? '');
 	}
 
 	/** The closing tag TypeScript 7.1 inserts after a `>` typed just before `position`, if any. */
@@ -187,7 +238,10 @@ export class TypeScript7LanguageServer {
 				// The server asks for settings and registrations; an empty answer keeps its defaults.
 				const result =
 					message.method === 'workspace/configuration'
-						? message.params.items.map(() => null)
+						? message.params.items.map(
+								(item: { section?: string }) =>
+									this.#settings[item.section ?? ''] ?? null,
+							)
 						: null;
 				this.#send({ jsonrpc: '2.0', id: message.id, result });
 			} else if (message.id !== undefined) {

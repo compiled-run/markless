@@ -95,17 +95,17 @@ export interface LinkNavigationProps {
 }
 
 declare global {
-	namespace __MarklessTypeService {
+	namespace Markless {
 		/** Filled in by @markless/typescript-plugin's JSX contract; a plain TypeScript program loads none. */
 		interface RouterContract {}
 	}
 }
 
-type JsxChild = __MarklessTypeService.RouterContract extends { readonly child: infer Child }
+type JsxChild = Markless.RouterContract extends { readonly child: infer Child }
 	? Child
 	: unknown;
 
-type HtmlAttributes = __MarklessTypeService.RouterContract extends {
+type HtmlAttributes = Markless.RouterContract extends {
 	readonly htmlAttributes: infer Attributes;
 }
 	? Attributes

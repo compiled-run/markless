@@ -425,7 +425,7 @@ describe('server entry rendering', () => {
 			routeModulePreloads: { 'pages/about.tsrx': ['/build/about.js'] },
 			documentModuleLoader: async () => ({
 				default: {
-					renderSsr(props: { readonly children?: __MarklessTypeService.Child }) {
+					renderSsr(props: { readonly children?: Markless.Child }) {
 						return {
 							html: `<head></head><body><nav><a href="/about" data-markless-router-link>About</a></nav>${String(props.children ?? '')}</body>`,
 						};
@@ -768,7 +768,7 @@ describe('server entry rendering', () => {
 				}),
 				default: {
 					renderSsr(props: {
-						readonly children?: __MarklessTypeService.Child;
+						readonly children?: Markless.Child;
 						readonly url: { pathname: string };
 					}) {
 						return {
@@ -809,7 +809,7 @@ describe('server entry rendering', () => {
 				documentModuleLoader: documentModule
 					? async () => ({
 							default: {
-								renderSsr(props: { readonly children?: __MarklessTypeService.Child }) {
+								renderSsr(props: { readonly children?: Markless.Child }) {
 									return {
 										html: `<head><meta charset="utf-8"><link rel="stylesheet" href="/site.css"><title>Docs</title><link rel="stylesheet" href="/theme.css"></head><body>${props.children}</body>`,
 									};
@@ -845,7 +845,7 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: async () => ({
 				default: {
-					renderSsr(props: { readonly children?: __MarklessTypeService.Child }) {
+					renderSsr(props: { readonly children?: Markless.Child }) {
 						return {
 							html: `<head><title>Compiled</title></head><body>${escapeTestHtml(String(props.children ?? ''))}</body>`,
 						};

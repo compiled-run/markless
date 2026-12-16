@@ -183,7 +183,7 @@ test('compileTsrxForTypeService emits the ruled TSX envelopes for child construc
 		'{((__pending: boolean) => { if (__pending) return <><span>pending</span></>; try { return <><span>{load()}</span></>; } catch (__caught) { const error: any = __caught; return <><span>{error.message}</span></>; } })(false as boolean)}',
 	);
 	expect(compact).toContain(
-		'{(() => { const __rows: Array<__MarklessTypeService.Element> = []; let i = 0; for (const item of items) { void (item.id); __rows.push(<><span>{i.toFixed()} {item.id}</span></>); i += 1; } if (__rows.length === 0) __rows.push(<><span>empty</span></>); return __rows; })()}',
+		'{(() => { const __rows: Array<Markless.Element> = []; let i = 0; for (const item of items) { void (item.id); __rows.push(<><span>{i.toFixed()} {item.id}</span></>); i += 1; } if (__rows.length === 0) __rows.push(<><span>empty</span></>); return __rows; })()}',
 	);
 	expect(result.code).not.toContain('@ts-expect-error');
 	expect(result.code).not.toContain('@ts-ignore');

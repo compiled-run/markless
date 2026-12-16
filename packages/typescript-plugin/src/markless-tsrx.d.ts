@@ -4,7 +4,7 @@
 /// <reference path="./global-event-types.generated.d.ts" />
 type __MarklessFrameworkApiIndex = typeof import('@markless/core');
 
-declare namespace __MarklessTypeService {
+declare namespace Markless {
 	const elementBrand: unique symbol;
 
 	interface Element {
@@ -93,7 +93,7 @@ declare namespace __MarklessTypeService {
 	 * typechecks without also blessing `dismiss` for every `addEventListener` in a
 	 * consumer's unrelated DOM code.
 	 */
-	type MarklessEventMap = {
+	type EventMap = {
 		dismiss: CustomEvent<OverlayDismissDetail>;
 		/** Fires once, the first time the element scrolls into view; `target` is the element. */
 		visible: { readonly type: 'visible'; readonly target: globalThis.Element };
@@ -102,7 +102,7 @@ declare namespace __MarklessTypeService {
 	};
 
 	type ElementEventMap<E extends globalThis.Element> = GlobalEventHandlersEventMap &
-		MarklessEventMap &
+		EventMap &
 		(E extends HTMLMediaElement ? HTMLMediaElementEventMap : {}) &
 		(E extends HTMLVideoElement ? HTMLVideoElementEventMap : {});
 
@@ -287,7 +287,7 @@ declare namespace __MarklessTypeService {
 		| undefined
 	)[];
 
-	type MarklessAttributes<E extends globalThis.Element> = {
+	type Attributes<E extends globalThis.Element> = {
 		/**
 		 * Runs code that owns this element, such as a chart or map library: `attach={chart(points)}`.
 		 * The behavior gets the element and may return nothing, a cleanup function, or
@@ -512,8 +512,8 @@ declare namespace __MarklessTypeService {
 		scope?: 'row' | 'col' | 'rowgroup' | 'colgroup';
 	};
 
-	type Attributes<E extends globalThis.Element> = GlobalAttributes &
-		MarklessAttributes<E> &
+	type ElementAttributes<E extends globalThis.Element> = GlobalAttributes &
+		Attributes<E> &
 		NativeEventAttributes<E> &
 		GlobalEventAttributes;
 
@@ -656,9 +656,9 @@ declare namespace __MarklessTypeService {
 			: never;
 
 	type TypedAttributes<Tag extends PropertyKey> = Tag extends keyof HTMLElementTagNameMap
-		? Attributes<HTMLElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
+		? ElementAttributes<HTMLElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
 		: Tag extends keyof SVGElementTagNameMap
-			? Attributes<SVGElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
+			? ElementAttributes<SVGElementTagNameMap[Tag]> & TagNameSpecificAttributes<Tag>
 			: never;
 
 	type CamelCaseAttributeSpelling<Tag extends PropertyKey> = Tag extends keyof HTMLElementTagNameMap
@@ -721,24 +721,24 @@ declare namespace __MarklessTypeService {
 
 declare module '@markless/typescript-plugin/jsx-runtime' {
 	export namespace JSX {
-		type Element = __MarklessTypeService.Element;
-		type ElementClass = __MarklessTypeService.ElementClass;
-		type ElementType = __MarklessTypeService.ElementType;
+		type Element = Markless.Element;
+		type ElementClass = Markless.ElementClass;
+		type ElementType = Markless.ElementType;
 		interface ElementChildrenAttribute {
 			children: unknown;
 		}
-		type IntrinsicElements = __MarklessTypeService.IntrinsicElements;
+		type IntrinsicElements = Markless.IntrinsicElements;
 	}
 }
 
 declare module '@markless/typescript-plugin/jsx-dev-runtime' {
 	export namespace JSX {
-		type Element = __MarklessTypeService.Element;
-		type ElementClass = __MarklessTypeService.ElementClass;
-		type ElementType = __MarklessTypeService.ElementType;
+		type Element = Markless.Element;
+		type ElementClass = Markless.ElementClass;
+		type ElementType = Markless.ElementType;
 		interface ElementChildrenAttribute {
 			children: unknown;
 		}
-		type IntrinsicElements = __MarklessTypeService.IntrinsicElements;
+		type IntrinsicElements = Markless.IntrinsicElements;
 	}
 }
