@@ -566,16 +566,18 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 export function followChangesWhenIdle(root: object, graph: Container[0], boundaries: Container[1]): () => void {
 	// The page's inline opener may already hold the connection, with what arrived before the runtime woke.
 	const handoff = (root as { [CHANGES_HANDOFF_PROPERTY]?: ChangesHandoff })[CHANGES_HANDOFF_PROPERTY];
-	if (handoff) handoff.taken = true;
 	const at =
 		handoff?.at ??
 		(typeof document === 'undefined' ? null : document.querySelector(`meta[name="${CHANGES_META_NAME}"]`)?.getAttribute('content'));
 	if (!at || typeof EventSource !== 'function') return () => {};
 	let stop: (() => void) | undefined;
 	let stopped = false;
+	// The opener keeps queueing what arrives until the connection is taken over here, so nothing is dropped in between.
 	const start = () =>
 		void import('./fns/changes-connection.ts').then(({ followChanges }) => {
-			if (!stopped) stop = followChanges(graph, () => shownIds(boundaries), handoff ?? { viewer: undefined, at, queue: [] });
+			if (stopped) return;
+			if (handoff) handoff.taken = true;
+			stop = followChanges(graph, () => shownIds(boundaries), handoff ?? { viewer: undefined, at, queue: [] });
 		});
 	// At idle, so answers that arrived before the runtime woke land after its blocks are wired to show them.
 	if (typeof requestIdleCallback === 'function') requestIdleCallback(start);

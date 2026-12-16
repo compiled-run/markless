@@ -388,9 +388,10 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const cookie = headers.get('cookie');
 		return openChanges({
 			load: loadKey(url, headers, locals, pageReadsVisitor(pageModule.default?.serverOnlyPropReads)),
-			check: () =>
+			check: (needed) =>
 				renderLoadedAnswers({ renderSsr: renderSsr as never }, {
 					cookie,
+					needed,
 					props: {
 						http: createPageHttp(checkRequest, url).context,
 						params: match.params,
@@ -401,6 +402,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			viewer,
 			at: requestUrl.searchParams.get('at') ?? request.headers.get('last-event-id'),
 			signal: request.signal,
+			gzip: /\bgzip\b/.test(request.headers.get('accept-encoding') ?? ''),
 		});
 	}
 

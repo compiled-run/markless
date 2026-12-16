@@ -155,7 +155,7 @@ test('a check that throws tells the page to load everything it shows itself', as
 	expect(page.messages.at(-1)?.load).toBe('all');
 });
 
-test('a burst of changes costs one check at once and one more after the merge window', async () => {
+test('changes heard in one turn, such as one write heard from its api route and from the database, cost one check', async () => {
 	const data = { current: answers({ ledger: [0] }) };
 	const page = connect(distinctLoad(), 'a', data);
 	await tick(300);
@@ -166,7 +166,23 @@ test('a burst of changes costs one check at once and one more after the merge wi
 		reportChange();
 	}
 	await tick(600);
-	expect(page.checks() - before).toBe(2);
+	expect(page.checks() - before).toBe(1);
+	expect(page.messages.at(-1)?.values?.[0]?.value).toEqual([50]);
+});
+
+test('a burst spread over a second costs at most four checks a second, and the last answer arrives', async () => {
+	const data = { current: answers({ ledger: [0] }) };
+	const page = connect(distinctLoad(), 'a', data);
+	await tick(300);
+	const before = page.checks();
+
+	for (let write = 1; write <= 50; write++) {
+		data.current = answers({ ledger: [write] });
+		reportChange();
+		await tick(20);
+	}
+	await tick(600);
+	expect(page.checks() - before).toBeLessThanOrEqual(6);
 	expect(page.messages.at(-1)?.values?.[0]?.value).toEqual([50]);
 });
 

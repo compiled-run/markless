@@ -8,6 +8,8 @@ const CHANGES_HUB = Symbol.for('@markless/router/changes');
 // Changes heard within this long of a check's start wait and merge into one more check: four a second at most per load.
 const MERGE_MS = 250;
 const KEEP_ALIVE_MS = 15_000;
+// One write is often heard twice a millisecond apart (its api route and the app's own report): measured, 0 ms ran 1.6 checks a write, 2 ms ran 1.
+const COALESCE_MS = 2;
 // A connection a hidden page closed keeps what it held this long, so the page is compared, not resent, when shown.
 const PARKED_MS = 5 * 60_000;
 const PARKED_MAX = 10_000;
@@ -32,7 +34,7 @@ type Viewer = {
 
 type Load = {
 	readonly key: string;
-	readonly check: () => Promise<ReadonlyArray<CheckedAnswer>>;
+	readonly check: (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
 	readonly viewers: Set<Viewer>;
 	running: boolean;
 	again: boolean;
@@ -103,9 +105,8 @@ function schedule(load: Load): void {
 		return;
 	}
 	if (load.timer) return;
-	const wait = load.startedAt + MERGE_MS - Date.now();
-	if (wait > 0) load.timer = setTimeout(() => ((load.timer = undefined), void run(load)), wait);
-	else void run(load);
+	const wait = Math.max(load.startedAt + MERGE_MS - Date.now(), COALESCE_MS);
+	load.timer = setTimeout(() => ((load.timer = undefined), void run(load)), wait);
 }
 
 async function run(load: Load): Promise<void> {
@@ -119,8 +120,13 @@ async function run(load: Load): Promise<void> {
 	load.others = false;
 	load.dirty = false;
 	let answers: ReadonlyArray<CheckedAnswer> | undefined;
+	// The values every viewer already holds an answer for; a viewer that holds none needs the whole page.
+	let needed: Set<string> | undefined = new Set();
+	for (const viewer of load.viewers)
+		if (!viewer.held) needed = undefined;
+		else if (needed) for (const graphNodeId of viewer.held.keys()) needed.add(graphNodeId);
 	try {
-		answers = await load.check();
+		answers = await load.check(needed);
 	} catch {
 		answers = undefined;
 	}
@@ -174,16 +180,35 @@ function message(at: string, body: object): string {
 /** What a changes connection asks for: its distinct load, how to check it, and who is asking. */
 export type ChangesConnection = {
 	readonly load: string;
-	readonly check: () => Promise<ReadonlyArray<CheckedAnswer>>;
+	readonly check: (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
 	readonly viewer: string;
 	readonly at: string | null;
 	readonly signal: AbortSignal;
+	/** Whether the connection request accepts a gzip body. */
+	readonly gzip?: boolean;
 };
+
+type Zlib = {
+	createGzip(): {
+		write(chunk: Uint8Array): void;
+		flush(kind: number, done: () => void): void;
+		on(event: 'data', listener: (chunk: Uint8Array) => void): void;
+		end(): void;
+	};
+	readonly constants: { readonly Z_SYNC_FLUSH: number };
+};
+
+// The answers repeat their record shapes, so gzip folds them as it folds a page's payload; a host without zlib sends them plain.
+function hostZlib(): Zlib | undefined {
+	const host = (globalThis as { process?: { getBuiltinModule?: (name: string) => unknown } }).process;
+	return host?.getBuiltinModule?.('node:zlib') as Zlib | undefined;
+}
 
 /** The event stream a page holds to hear its loaded values' new answers. */
 export function openChanges(connection: ChangesConnection): Response {
 	const state = hub();
 	const encoder = new TextEncoder();
+	const zlib = connection.gzip ? hostZlib() : undefined;
 	let keepAlive: ReturnType<typeof setInterval> | undefined;
 	let viewer: Viewer | undefined;
 	let load: Load | undefined;
@@ -200,9 +225,19 @@ export function openChanges(connection: ChangesConnection): Response {
 	};
 	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
+			const gzip = zlib?.createGzip();
+			gzip?.on('data', (chunk) => {
+				try {
+					controller.enqueue(chunk);
+				} catch {
+					close();
+				}
+			});
 			const send = (text: string) => {
 				try {
-					controller.enqueue(encoder.encode(text));
+					if (!gzip) return controller.enqueue(encoder.encode(text));
+					gzip.write(encoder.encode(text));
+					gzip.flush(zlib!.constants.Z_SYNC_FLUSH, () => {});
 				} catch {
 					close();
 				}
@@ -251,6 +286,7 @@ export function openChanges(connection: ChangesConnection): Response {
 			'content-type': 'text/event-stream',
 			'cache-control': 'no-store',
 			'x-accel-buffering': 'no',
+			...(zlib && { 'content-encoding': 'gzip', vary: 'accept-encoding' }),
 		},
 	});
 }

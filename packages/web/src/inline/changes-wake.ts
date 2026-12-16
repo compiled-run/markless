@@ -46,12 +46,12 @@ export function runInlineChangesWake(
 		};
 	};
 	const shown = () => {
-		if (handoff.taken) return removeEventListener('visibilitychange', shown);
+		if (handoff.taken) return document.removeEventListener('visibilitychange', shown);
 		if (!document.hidden) return open();
 		handoff.source?.close();
 		handoff.source = undefined;
 	};
-	addEventListener('visibilitychange', shown);
+	document.addEventListener('visibilitychange', shown);
 	(globalThis.requestIdleCallback ?? setTimeout)(open);
 }
 
