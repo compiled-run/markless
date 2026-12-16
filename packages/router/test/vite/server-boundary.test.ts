@@ -109,7 +109,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
 
-	test.fails('a server/ module that needs no Node and reads no env value builds into the browser like any module', async () => {
+	test('a server/ module that needs no Node and reads no env value builds into the browser like any module', async () => {
 		const root = await app('server-plain-import');
 		await buildFixture({ root });
 		const attribution = JSON.parse(
