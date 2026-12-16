@@ -14,8 +14,8 @@ export const STARTERS = [
 		key: 2,
 		id: 'full-stack',
 		label: 'Full-stack app',
-		note: 'Build an app, plus an api/ and a middleware/ file.',
-		files: ['pages/index.tsrx', 'document.tsrx', 'pages/404.tsrx', 'pages/500.tsrx', 'api/health.ts', 'middleware/request.ts'],
+		note: 'Build an app, plus an api/ file, a middleware/ file and a test of the api/ file.',
+		files: ['pages/index.tsrx', 'document.tsrx', 'pages/404.tsrx', 'pages/500.tsrx', 'api/health.ts', 'middleware/request.ts', 'test/health.test.ts'],
 	},
 	{
 		key: 3,

@@ -68,6 +68,7 @@ import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { routeTypegenPlugin } from './route-typegen.ts';
+import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
@@ -235,7 +236,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerOnlyPropsPlugin(),
 			serverOnlyFoldersPlugin(),
 			mdxTransformPlugin(),
-			requestFileTransformPlugin(),
+			outsideVitest(requestFileTransformPlugin()),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(),
 			htmlTransformPlugin(),
@@ -243,7 +244,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		];
 	}
 
-	const nitroPlugins = nitro();
+	const nitroPlugins = nitroOutsideVitest(nitro());
 	const resumeEntry = resumeEntryState();
 	const prerenderWakeEntry = resumeEntryState();
 	const navigationEntry = resumeEntryState();
@@ -269,12 +270,12 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
-		devProxyPrecedencePlugin(),
+		outsideVitest(devProxyPrecedencePlugin()),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		serverOnlyFoldersPlugin(),
 		mdxTransformPlugin(),
-		requestFileTransformPlugin(),
+		outsideVitest(requestFileTransformPlugin()),
 		routeTypegenPlugin(),
 		anchorTransformPlugin(),
 		htmlTransformPlugin(),
@@ -288,7 +289,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
-		devNitroClosePlugin(devNitro),
+		outsideVitest(devNitroClosePlugin(devNitro)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
@@ -2044,7 +2045,8 @@ function routeModulePreloadsFromBundle(input: {
 			for (const fileName of reveal)
 				includeChunk(revealFileNames, { chunks: everyChunk, everyChunk }, fileName);
 			const later = [...revealFileNames].filter((fileName) => !ssrFileNames.has(fileName));
-			if (later.length) idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
+			if (later.length)
+				idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
 		}
 		styles[routeFile] = routeStylesheetsForChunks(
 			routeFileChunks,

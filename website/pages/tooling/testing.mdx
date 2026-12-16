@@ -9,7 +9,7 @@ import RunnerFigure from '../../components/figures/testing/runner-figure.tsrx';
 
 # Testing
 
-<PageMeta time="2 min" assumes="state,events" />
+<PageMeta time="3 min" assumes="state,events" />
 
 <Subtitle text="A browser test puts your component in a real browser, clicks its elements the way a visitor would, and checks what the page shows." terms="component elements" />
 
@@ -101,5 +101,48 @@ If your app renders its pages on a server, use `renderSSR(TodoItem)` instead of 
 
 - `testSSR()` must come before `markless()` in the config. Without it, `renderSSR()` throws `was not transformed`.
 - Write `renderSSR(TodoItem)` by name, with a component from its own `.tsrx` file and no props. A helper that gets `renderSSR` passed in as a value skips the rewrite and throws.
+
+## Test an API route without a server
+
+An [API route](/router/api-routes)'s default export is a plain function, so a test can import it and call it with a context it builds. The app's one `vite.config.ts` runs the test: a new app's `test` script is `vp test`, and it needs no second config.
+
+```ts title="test/orders.test.ts"
+import type { EndpointHttpContext } from '@markless/router';
+import { expect, test } from 'vite-plus/test';
+import createOrder from '../api/orders.post.ts';
+import { orders } from '../server/store.ts';
+
+function context(request: Request): EndpointHttpContext {
+	return {
+		request,
+		url: new URL(request.url),
+		params: {},
+		locals: {},
+		response: { headers: new Headers() },
+	};
+}
+
+test('POST /api/orders saves the order', async () => {
+	const request = new Request('http://localhost/api/orders', {
+		method: 'POST',
+		body: JSON.stringify({ item: 'bolts' }),
+	});
+	const response = await createOrder(context(request));
+	expect(response.status).toBe(201);
+	expect(orders).toEqual(['bolts']);
+});
+```
+
+- The test calls your function directly. It skips what the server adds around it, such as the 403 for a [write from another site](/router/api-routes#writes-from-other-sites-are-refused).
+- A test run starts no server and loads none of your Nitro plugins. A module in `server/` that needs a setting can get it from a setup file, which runs before the test imports it:
+
+```ts title="vite.config.ts"
+export default defineConfig({
+	plugins: [markless(), router()],
+	test: { setupFiles: ['test/setup.ts'] },
+});
+```
+
+- A module in `server/`, a [loader](/router/data#keep-the-database-on-the-server) that reads `import.meta.env.SSR`, and a `.tsrx` component are imported the same way. Tests run as server code, so the loader takes its server half.
 
 [Diagnostics](/tooling/diagnostics) reads what Markless says when something fails to build.

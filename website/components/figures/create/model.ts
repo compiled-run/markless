@@ -104,7 +104,7 @@ export const COMMON_FILES = [
 const FORMAT_FILE: Record<Format, string> = { node: 'package.json', bun: 'package.json' };
 const MINIMAL = ['pages/index.tsrx', 'document.tsrx'];
 const APP = ['pages/404.tsrx', 'pages/500.tsrx'];
-const FULL_STACK = ['api/health.ts', 'middleware/request.ts'];
+const FULL_STACK = ['api/health.ts', 'middleware/request.ts', 'test/health.test.ts'];
 const DOCS = [
 	'pages/index.mdx',
 	'document.tsrx',
@@ -195,6 +195,7 @@ export const NOTES: Record<string, string> = {
 	'pages/500.tsrx': 'The page people see when a page breaks with an error.',
 	'api/health.ts': 'A server endpoint at /api/health. It answers with data, not a page.',
 	'middleware/request.ts': 'Code that runs on the server before every request.',
+	'test/health.test.ts': 'A test that calls /api/health. Run it with npm test.',
 	'pages/docs/index.mdx': 'The docs home page, at /docs.',
 	'pages/docs/[...slug].mdx': 'Every other page under /docs, wrapped in the docs layout.',
 	'components/layouts/DocsLayout.tsrx':
