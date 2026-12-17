@@ -209,8 +209,8 @@ export default () =>
 		const inside = await sql.begin(async (tx) => {
 			await tx\`SET LOCAL statement_timeout = '4321ms'\`;
 			const [{ statement_timeout }] = await tx\`SHOW statement_timeout\`;
-			const claimed = await tx\`SELECT id FROM tasks ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED\`;
-			return { timeout: statement_timeout, claimed: claimed.length };
+			const [claimed] = await tx\`UPDATE tasks SET done = true WHERE id = (SELECT id FROM tasks WHERE NOT done ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id\`;
+			return { timeout: statement_timeout, claimed: claimed?.id ?? null };
 		});
 		const [{ statement_timeout: after }] = await sql\`SHOW statement_timeout\`;
 		return Response.json({ ...inside, after });
@@ -262,7 +262,7 @@ describe.skipIf(!enabled || !postgresBin)('a Cloudflare starter reaching Postgre
 				'-d',
 				'postgres',
 				'-c',
-				'CREATE TABLE tasks (id int PRIMARY KEY); INSERT INTO tasks VALUES (1), (2);',
+				'CREATE TABLE tasks (id int PRIMARY KEY, done boolean NOT NULL DEFAULT false); INSERT INTO tasks (id) SELECT generate_series(1, 20);',
 			],
 			root,
 			{ PGPASSWORD: 'local-only' },
@@ -290,12 +290,19 @@ describe.skipIf(!enabled || !postgresBin)('a Cloudflare starter reaching Postgre
 		origin = await startPreview(appRoot);
 	}, 600_000);
 
-	test('concurrent requests each open their own client, and SET LOCAL holds for its transaction only', async () => {
+	test('20 concurrent requests each open their own client, claim a different task, and SET LOCAL lasts one transaction', async () => {
 		const answers = await Promise.all(
 			Array.from({ length: 20 }, () => fetch(new URL('/api/tasks', origin))),
 		);
 		expect(answers.map((answer) => answer.status)).toEqual(Array(20).fill(200));
-		for (const answer of answers)
-			expect(await answer.json()).toEqual({ timeout: '4321ms', claimed: 1, after: '0' });
+		const bodies = (await Promise.all(answers.map((answer) => answer.json()))) as {
+			timeout: string;
+			claimed: number | null;
+			after: string;
+		}[];
+		expect(bodies.map((body) => body.claimed).toSorted((a, b) => a! - b!)).toEqual(
+			Array.from({ length: 20 }, (_, index) => index + 1),
+		);
+		for (const body of bodies) expect(body).toMatchObject({ timeout: '4321ms', after: '0' });
 	});
 });

@@ -1939,7 +1939,8 @@ jobs:
     # by its `preview` script in wrangler's local Workers runtime. Its own job: packing, a real install and two
     # builds would push a unit shard past its CPU budget.
     cloudflare-starter:
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
+        # A hosted image: its preinstalled PostgreSQL is the server the starter reaches through its binding.
+        runs-on: ubuntu-26.04
         timeout-minutes: 20
         env:
             MARKLESS_CLOUDFLARE_STARTER: '1'
@@ -1963,6 +1964,12 @@ jobs:
 
             - name: Build every package's dist for packing
               run: pnpm run build
+
+            - name: Name the PostgreSQL binaries
+              run: |
+                  bin=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+                  test -x "$bin/initdb"
+                  echo "MARKLESS_POSTGRES_BIN=$bin" >> "$GITHUB_ENV"
 
             - name: Create, build and serve a Cloudflare starter from the packed packages
               run: pnpm exec vp test run packages/cli/test/cloudflare-starter.test.ts --project node
