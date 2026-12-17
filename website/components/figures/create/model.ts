@@ -4,7 +4,7 @@ import { completion, isInvalid, NO_WAIT, ranWith, waitsOf } from './managers.ts'
 import { STARTER_DEV_PORTS } from '../../../../packages/cli/src/starter-ports.ts';
 
 export type Starter = 'minimal' | 'app' | 'docs' | 'full-stack';
-export type Format = 'node' | 'bun';
+export type Format = 'node' | 'bun' | 'cloudflare';
 export type Editor = 'vscode' | 'zed' | 'none';
 
 export interface Option {
@@ -50,6 +50,11 @@ export const FORMATS: readonly Option[] = [
 		hint: 'Creates a package.json project for pnpm, npm, or yarn.',
 	},
 	{ value: 'bun', label: 'Bun', hint: 'Creates a package.json project tuned for Bun.' },
+	{
+		value: 'cloudflare',
+		label: 'Cloudflare',
+		hint: 'Builds a Worker you run locally with wrangler, then deploy.',
+	},
 ];
 export const EDITORS: readonly Option[] = [
 	{ value: 'vscode', label: 'VS Code', hint: 'Also Cursor and Windsurf.' },
@@ -101,7 +106,11 @@ export const COMMON_FILES = [
 	'tsconfig.json',
 	'vite.config.ts',
 ];
-const FORMAT_FILE: Record<Format, string> = { node: 'package.json', bun: 'package.json' };
+const FORMAT_FILES: Record<Format, readonly string[]> = {
+	node: ['package.json'],
+	bun: ['package.json'],
+	cloudflare: ['package.json', 'wrangler.jsonc'],
+};
 const MINIMAL = ['pages/index.tsrx', 'document.tsrx'];
 const APP = ['pages/404.tsrx', 'pages/500.tsrx'];
 const FULL_STACK = ['api/health.ts', 'middleware/request.ts', 'test/health.test.ts'];
@@ -132,11 +141,11 @@ export function filesFor(starter: Starter, format: Format, editor: Editor = 'vsc
 			!isEditorFile(path) ||
 			(EDITOR_DIRECTORY[editor] !== '' && path.startsWith(EDITOR_DIRECTORY[editor])),
 	);
-	return [...own, FORMAT_FILE[format], ...common];
+	return [...own, ...FORMAT_FILES[format], ...common];
 }
-export const MOST_FILES = 16;
-/** Slots per column: 0–7 the left column back to front, 8–15 the right one; slot 8, top of the right column, is always the first page. */
-export const PER = 8;
+export const MOST_FILES = 18;
+/** Slots per column: 0–8 the left column back to front, 9–17 the right one; slot 9, top of the right column, is always the first page. */
+export const PER = 9;
 export const PAGE_SLOT = PER;
 /** The files lying in the folder: none until the run creates the app. */
 export const landed = (run: Run) =>
@@ -201,6 +210,7 @@ export const NOTES: Record<string, string> = {
 	'components/docs/Article.tsrx': 'A docs article: its title, then the text you write.',
 	'components/docs/Nav.tsrx': 'The links between the docs pages.',
 	'package.json': 'Lists the packages your app uses and its commands, like npm run dev.',
+	'wrangler.jsonc': 'Names your Worker and holds its bindings, like a database.',
 	'vite.config.ts': 'Sets up Vite, which serves and builds your app. Markless plugs in here.',
 	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
 	'README.md': 'The commands to start, test, type-check and build the app.',
