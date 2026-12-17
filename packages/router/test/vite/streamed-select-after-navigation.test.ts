@@ -134,6 +134,18 @@ beforeAll(async () => {
 		}),
 		startFixtureDev(root),
 	]);
+	// The dev server compiles each module on its first request, which under load outlasts a press's 1 s poll.
+	const warm = await browser.newContext({ baseURL: dev.origin });
+	try {
+		const page = await warm.newPage();
+		await page.goto('/filters');
+		await page.getByTestId('state').click();
+		await page.locator('[data-testid="state"][aria-expanded="true"]').waitFor();
+		await page.getByTestId('state-closed').click();
+		await page.getByTestId('state-shown').filter({ hasText: 'closed' }).waitFor();
+	} finally {
+		await warm.close();
+	}
 }, 240_000);
 
 afterAll(async () => {
