@@ -3,9 +3,9 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
 import { createDevErrorClientAsset } from '../src/dev-error/client-asset.ts';
 import {
-	MARKLESS_DEV_EDITED_ATTRIBUTE,
 	MARKLESS_DEV_PAGE_EDIT_EVENT,
 	MARKLESS_DEV_RELOADS_ATTRIBUTE,
+	MARKLESS_DEV_STALE_CODE_PROPERTY,
 } from '../src/dev-error/index.ts';
 
 const ORIGIN = 'http://dev.test';
@@ -95,8 +95,14 @@ test('an error with no Markless code leaves the page alone', async () => {
 	await page.close();
 });
 
-// An edit to any page after this one was served marks it, so its next in-place navigation loads a document.
-test('a page edit made after the page was served marks it; an earlier one does not', async () => {
+// The router asks this before swapping a page in; true makes the navigation load a document instead.
+const staleCode = (page: Page) =>
+	page.evaluate(
+		(property) => (document as unknown as Record<string, () => boolean>)[property]!(),
+		MARKLESS_DEV_STALE_CODE_PROPERTY,
+	);
+
+test('a page edit made after the page was served makes its code stale; an earlier one does not', async () => {
 	const page = await servedPage(3);
 	const deliver = (edit: number) =>
 		page.evaluate(
@@ -106,16 +112,9 @@ test('a page edit made after the page was served marks it; an earlier one does n
 				]!({ edit }),
 			[MARKLESS_DEV_PAGE_EDIT_EVENT, edit] as const,
 		);
-	const marked = () =>
-		page.evaluate(
-			([served, edited]) =>
-				document.querySelector(`script[${served}]`)!.hasAttribute(edited!),
-			[MARKLESS_DEV_RELOADS_ATTRIBUTE, MARKLESS_DEV_EDITED_ATTRIBUTE],
-		);
-
 	await deliver(2);
-	expect(await marked()).toBe(false);
+	expect(await staleCode(page)).toBe(false);
 	await deliver(3);
-	expect(await marked()).toBe(true);
+	expect(await staleCode(page)).toBe(true);
 	await page.close();
 });

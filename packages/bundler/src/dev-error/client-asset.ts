@@ -1,7 +1,7 @@
 import {
 	MARKLESS_DEV_ERROR_CLEAR_EVENT,
 	MARKLESS_DEV_ERROR_CLIENT_ID,
-	MARKLESS_DEV_EDITED_ATTRIBUTE,
+	MARKLESS_DEV_STALE_CODE_PROPERTY,
 	MARKLESS_DEV_ERROR_EVENT,
 	MARKLESS_DEV_PAGE_EDIT_EVENT,
 	MARKLESS_DEV_RELOADS_ATTRIBUTE,
@@ -20,7 +20,7 @@ const CLEAR_EVENT = ${JSON.stringify(MARKLESS_DEV_ERROR_CLEAR_EVENT)};
 const RELOADS_EVENT = ${JSON.stringify(MARKLESS_DEV_RELOADS_EVENT)};
 const RELOADS_ATTRIBUTE = ${JSON.stringify(MARKLESS_DEV_RELOADS_ATTRIBUTE)};
 const PAGE_EDIT_EVENT = ${JSON.stringify(MARKLESS_DEV_PAGE_EDIT_EVENT)};
-const EDITED_ATTRIBUTE = ${JSON.stringify(MARKLESS_DEV_EDITED_ATTRIBUTE)};
+const STALE_CODE_PROPERTY = ${JSON.stringify(MARKLESS_DEV_STALE_CODE_PROPERTY)};
 const RUNTIME_WHY = ${JSON.stringify('A check Markless runs in the browser failed, so part of this page may not respond: its buttons, inputs or updates can be left without code.')};
 const RUNTIME_SUGGESTION = ${JSON.stringify('Reload the page. If it happens again on a fresh load, report it with the page and the steps that led here.')};
 const ELEMENT = 'markless-dev-error-overlay';
@@ -99,10 +99,12 @@ if (window.__MARKLESS_DEV_ERROR__) show(window.__MARKLESS_DEV_ERROR__);
 const servedAfter = document.querySelector('script[' + RELOADS_ATTRIBUTE + ']')?.getAttribute(RELOADS_ATTRIBUTE);
 const report = (edit) => hot.send(RELOADS_EVENT, { reloads: servedAfter != null ? Number(servedAfter) : edit, href: location.href });
 if (servedAfter != null) report();
+let editedSinceServed = false;
 hot.on(PAGE_EDIT_EVENT, ({ edit }) => {
-  if (servedAfter != null && edit >= Number(servedAfter)) document.querySelector('script[' + RELOADS_ATTRIBUTE + ']')?.setAttribute(EDITED_ATTRIBUTE, '');
+  if (servedAfter != null && edit >= Number(servedAfter)) editedSinceServed = true;
   report(edit);
 });
+document[STALE_CODE_PROPERTY] = () => editedSinceServed;
 function showRuntimeError(error) {
   if (!error || typeof error.code !== 'string' || !error.code.startsWith('MARKLESS_') || typeof error.message !== 'string') return;
   show({ version: 1, id: 'runtime:' + error.code, kind: 'runtime', diagnostics: [{ code: error.code, message: error.message, why: RUNTIME_WHY, suggestion: RUNTIME_SUGGESTION, ...(error.docsUrl ? { docsUrl: error.docsUrl } : {}) }], details: error.message, ...(error.stack ? { stack: error.stack } : {}) });

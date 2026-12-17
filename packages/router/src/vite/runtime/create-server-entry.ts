@@ -53,8 +53,7 @@ import {
 	PROTOCOL_VARY_TEXT,
 } from '@markless/web/fns/keep-parts';
 import {
-	MARKLESS_DEV_EDITED_ATTRIBUTE,
-	MARKLESS_DEV_RELOADS_ATTRIBUTE,
+	MARKLESS_DEV_STALE_CODE_PROPERTY,
 	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
@@ -1443,9 +1442,7 @@ function boundFragmentRun(
 	const config = {
 		...fragmentConfig(fragment, documentLoads),
 		strictMoves: !built,
-		...(built
-			? {}
-			: { devEdits: [MARKLESS_DEV_RELOADS_ATTRIBUTE, MARKLESS_DEV_EDITED_ATTRIBUTE] as const }),
+		...(built ? {} : { devStaleCode: MARKLESS_DEV_STALE_CODE_PROPERTY }),
 	};
 	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson(config)},...a${viewport})`;
 }
