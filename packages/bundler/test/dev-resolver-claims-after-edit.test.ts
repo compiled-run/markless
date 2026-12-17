@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { MarklessCompileError, normalizeMarklessDevError } from '../src/dev-error/index.ts';
 import { createMarklessDevGraph } from '../src/dev.ts';
 import { createPluginState, registerTransformArtifacts } from '../src/plugin-state.ts';
 import { transformTsrxModule } from '../src/transform.ts';
@@ -109,11 +110,24 @@ test('after an edit the server and client transforms keep the claim set a fresh 
 test('two sibling requests of one build that publish disjoint claim sets still contradict', async () => {
 	const { state, input, edited } = await published();
 
-	expect(() =>
+	let thrown: unknown;
+	try {
 		registerTransformArtifacts(state, {
 			...input,
 			owner: `${filename}?markless-symbols`,
 			result: edited,
-		}),
-	).toThrow('MARKLESS_RESOLVER_CLAIMS_DIVERGED');
+		});
+	} catch (error) {
+		thrown = error;
+	}
+
+	expect(thrown).toBeInstanceOf(MarklessCompileError);
+	expect((thrown as Error).message).toContain('MARKLESS_RESOLVER_CLAIMS_DIVERGED');
+	// The overlay's card: a short title naming the file, why it stopped, and what to do.
+	const [shown] = normalizeMarklessDevError(thrown).diagnostics;
+	expect(shown).toMatchObject({ code: 'MARKLESS_RESOLVER_CLAIMS_DIVERGED' });
+	expect(shown?.message).toContain(filename);
+	expect(shown?.message).not.toContain('virtual:');
+	expect(shown?.why).toBeTruthy();
+	expect(shown?.suggestion).toContain('restart the dev server');
 });

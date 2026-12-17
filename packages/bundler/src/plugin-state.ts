@@ -15,6 +15,7 @@ import {
 	moduleLinkArtifact,
 	publishModuleLinkArtifact,
 } from './link-driver.ts';
+import { createCompileErrorPayload, MarklessCompileError } from './dev-error/index.ts';
 import { hasExecutionLogModuleHook, requalifyExecutionLogModuleHook } from './execution-log.ts';
 import { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import { RunningSourceCompiles } from './source-compiles.ts';
@@ -216,7 +217,7 @@ export function registerTransformArtifacts(
 			(devFinal &&
 				module.type === 'resolver' &&
 				startsResolverBuild(state, module.id, input.owner)) ||
-			publishesVirtualModule(stored, state.virtualModules.get(module.id));
+			publishesVirtualModule(stored, state.virtualModules.get(module.id), input.source);
 		if (published) {
 			state.virtualModules.set(module.id, stored);
 		}
@@ -301,6 +302,7 @@ function startsResolverBuild(
 function publishesVirtualModule(
 	next: MarklessVirtualModule,
 	current: MarklessVirtualModule | undefined,
+	source: string,
 ): boolean {
 	if (!current) return true;
 	if (next.provisional === true) return false;
@@ -309,10 +311,21 @@ function publishesVirtualModule(
 	if (next.type === 'resolver' && current.type === 'resolver') {
 		const verdict = linkedResolverClaimVerdict({
 			resolverId: next.id,
+			component: source,
 			current: current.symbolClaims,
 			next: next.symbolClaims,
 		});
-		if (verdict.action === 'diverged') throw new Error(verdict.diagnostic.message);
+		if (verdict.action === 'diverged') {
+			const { diagnostic } = verdict;
+			throw new MarklessCompileError(
+				createCompileErrorPayload({
+					filename: source,
+					source: '',
+					diagnostics: [diagnostic],
+					details: `${diagnostic.code}: ${diagnostic.message} Resolver: ${next.id}`,
+				}),
+			);
+		}
 		return verdict.action === 'replace';
 	}
 	// Parallel sibling transforms share this id: canonical render data must not be replaced.
