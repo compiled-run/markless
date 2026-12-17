@@ -6,6 +6,7 @@ import {
 	encodeStreamedArmRecords,
 	type ProtocolStatePayload,
 	type ProtocolStreamedArmPatch,
+	type ProtocolStreamedStatePatch,
 	type ProtocolSyncPolicy,
 	type ProtocolSyncPolicyCondition,
 } from '@markless/serializer';
@@ -504,10 +505,23 @@ function renderArmAppend(
 			)
 			.map((definition) => [definition.graphNodeId, definition]),
 	);
-	const patch: Pick<ProtocolStatePayload, 'cells' | 'computed'> = encodeProtocolPayloadLists(
-		'markless/state',
-		{ cells, computed: serializeRuntimeAsyncSnapshots([...computedById.values()]) },
+	// A shared family first rendered in this arm was never in the shell's state.
+	const shellDefinitionIds = new Set(
+		(shellState?.sharedDefinitions ?? []).map((definition) => definition.id),
 	);
+	const sharedDefinitions = (output.state?.sharedDefinitions ?? []).filter(
+		(definition) => !shellDefinitionIds.has(definition.id),
+	);
+	const shellSeedIds = new Set((shellState?.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	const sharedSeeds = (output.state?.sharedSeeds ?? []).filter(
+		(seed) => !shellSeedIds.has(seed.graphNodeId),
+	);
+	const patch: ProtocolStreamedStatePatch = encodeProtocolPayloadLists('markless/state', {
+		cells,
+		computed: serializeRuntimeAsyncSnapshots([...computedById.values()]),
+		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
+		...(sharedSeeds.length ? { sharedSeeds } : {}),
+	});
 	const armEvents = withPaintedBlockEvents(
 		armRecords,
 		nested,
