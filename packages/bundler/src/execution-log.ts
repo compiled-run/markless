@@ -38,6 +38,26 @@ export const EXECUTION_LOG_GESTURE_EVENTS = [
 	'keydown',
 ] as const;
 
+// Fired many times a second, so a line prints only for new cost or a record's first run; discrete events always print.
+const EXECUTION_LOG_CONTINUOUS_EVENTS = [
+	'pointermove',
+	'pointerover',
+	'pointerout',
+	'pointerenter',
+	'pointerleave',
+	'pointerrawupdate',
+	'mousemove',
+	'mouseover',
+	'mouseout',
+	'mouseenter',
+	'mouseleave',
+	'touchmove',
+	'wheel',
+	'scroll',
+	'drag',
+	'dragover',
+] as const;
+
 export const EXECUTION_LOG_FRAMEWORK_ID_PATTERN =
 	'/^(?:web|runtime|serializer|router|core|analyzer):/';
 
@@ -120,6 +140,8 @@ let marklessSizesPromise;
 let marklessAttribution;
 let marklessInstallPromise;
 let marklessRenderSummaryTurn;
+const marklessContinuousEvents = new Set(${JSON.stringify(EXECUTION_LOG_CONTINUOUS_EVENTS)});
+const marklessContinuousRecordsSeen = new Set();
 function modules(log) { return log ? [...log] : []; }
 function sizeRecord(input) { return !input ? undefined : typeof input === 'number' ? { raw: input, estimated: true } : input; }
 function normalizeSizes(input) { if (!input) return undefined; const map = new Map(); for (const id of Object.keys(input)) if (id !== 'attribution' && id !== 'unshipped') map.set(id, sizeRecord(input[id])); return map; }
@@ -280,11 +302,19 @@ export async function installMarklessExecutionLog(input = {}) {
 		if (event.eventRecord) event = { ...event, eventRecord: { ...event.eventRecord, symbolIds } };
 		const after = capturedAfter; const before = event.before || new Set(); if (log.has(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}) && !after.includes(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)})) after.push(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}); const woken = after.filter((id) => !before.has(id)); const warm = warmIds(event);
 		const l = marklessLedger(); const label = '[' + (event.selector || 'event target') + ']';
+		const continuous = marklessContinuousEvents.has(event.eventName);
 		if (event.noMatch) {
+			if (continuous) return;
 			const turn = ledgerApply(l, event.eventName, label, ledgerCharge(l, [], moduleSizes)); const line = ledgerLine(l, turn) + ' · no event record matched ' + label;
 			console.info(line); mirrorInteraction(l, turn, line); return;
 		}
-		const turn = ledgerApply(l, event.eventName, label, ledgerCharge(l, [...woken, ...warm], moduleSizes)); const header = ledgerLine(l, turn);
+		const delta = ledgerCharge(l, [...woken, ...warm], moduleSizes);
+		if (continuous) {
+			const key = event.eventRecord && event.eventName + ' ' + event.eventRecord.hostNodeId;
+			const ranBefore = !key || marklessContinuousRecordsSeen.has(key); if (key) marklessContinuousRecordsSeen.add(key);
+			if (ranBefore && !l.carry && !delta.modules.length && !delta.unmapped.length && !delta.instrument) return;
+		}
+		const turn = ledgerApply(l, event.eventName, label, delta); const header = ledgerLine(l, turn);
 		console.groupCollapsed(header);
 		console.log(event.eventName + ' ' + label + ' · woke ' + woken.length + ' modules · ran warm ' + warm.length + ' modules');
 		for (const row of causeRows({ ...event, after: new Set(after), moduleSizes })) console.log(row);
