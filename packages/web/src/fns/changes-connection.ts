@@ -1,5 +1,6 @@
 import type { AsyncComputedPlane, RuntimeGraph, RuntimeGraphRead } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
+import { afterSaves } from '../resume-return-reask.ts';
 import { CHANGES_HANDOFF_PROPERTY, type ChangesHandoff, type LoadsAnswer } from './changes-protocol.ts';
 
 type Graph = {
@@ -23,7 +24,8 @@ export function followWhenIdle(root: object, graph: Graph, shown: () => Iterable
 			values: answers.filter((one) => !one.failed).map((one) => ({ graphNodeId: one.id, value: one.value })),
 			load: answers.filter((one) => one.failed).map((one) => one.id),
 		};
-		applying = applying.then(() => apply(graph, served, message));
+		// A page's own save reloads what it shows; an answer the save's signal fetched lands after that reload, not before.
+		afterSaves(() => (applying = applying.then(() => apply(graph, served, message))));
 	};
 	// At idle, so answers that arrived before the runtime woke land after its blocks are wired to show them.
 	const start = () => {

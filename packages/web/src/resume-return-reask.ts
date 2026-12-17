@@ -274,6 +274,18 @@ function move(next: WriteState): void {
 		if ('inFlight' in next && next.inFlight < 1) throw new Error('Markless write refresh: writing with no write in flight');
 	}
 	state = next;
+	if (next.phase === WRITE_IDLE) queueMicrotask(runAfterSaves);
+}
+
+const afterSavesQueue: Array<() => void> = [];
+/** Runs `then` once no save is in flight and no reload a save started is still loading. */
+export function afterSaves(then: () => void): void {
+	afterSavesQueue.push(then);
+	runAfterSaves();
+}
+
+function runAfterSaves(): void {
+	if (state.phase === WRITE_IDLE && reloads.size === 0) for (const run of afterSavesQueue.splice(0)) run();
 }
 
 // Shown values and every async value they read, inputs first, so a value never re-runs on an input's old answer.
@@ -356,6 +368,7 @@ function settleReload(reload: Reload, landed?: Promise<void>): void {
 	reloads.delete(reload);
 	for (const stop of reload.stops.splice(0)) stop?.();
 	roundDone(reload.senders, false, landed);
+	queueMicrotask(runAfterSaves);
 }
 
 // `wentOn` is a sender that went on past its save, so the reload need not wait for it to return.
