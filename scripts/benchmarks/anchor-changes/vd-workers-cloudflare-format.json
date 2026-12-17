@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 5190,
+			"reason": "the create figure draws two more file sheets so a --format cloudflare full-stack app's 17 files fit",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "the create figure draws two more file sheets so a --format cloudflare full-stack app's 17 files fit",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "the create figure draws two more file sheets so a --format cloudflare full-stack app's 17 files fit",
+			"date": "2026-12-17"
+		}
+	]
+}

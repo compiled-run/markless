@@ -1,0 +1,156 @@
+import {
+	ANSWERS_PATH_PREFIX,
+	CHANGES_META_NAME,
+	ANSWERS_NONE,
+	CHANGES_LATE_PROPERTY,
+	CHANGES_PATH,
+	type ChangesHandoff,
+	type ChangesStamp,
+} from '../fns/changes-protocol.ts';
+import type { InlineWakeSources } from './resumer.ts';
+
+type Root = HTMLElement & {
+	__mChanges?: ChangesHandoff;
+	__mResume?: Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>;
+	__marklessDelegatedDispatch?: boolean | string;
+	__mReask?: unknown;
+};
+
+// One connection per document, whatever pages it shows in turn: the signal says nothing about any page.
+type Line = {
+	readonly viewer: string;
+	readonly pages: Set<{ readonly here: () => boolean; readonly hear: (version: string | undefined) => void }>;
+	source?: EventSource;
+	version?: string;
+	retry?: ReturnType<typeof setTimeout>;
+	failures: number;
+	watching?: true;
+};
+
+// Appended only to a page that shows loaded values. The document's connection says only that something changed; the
+// page then asks for its loaded values again through an ordinary request of its own, with its own cookies, and wakes
+// the runtime only when an answer differs from what it shows.
+export function runInlineChangesWake(
+	metaName: string,
+	path: string,
+	answersPrefix: string,
+	none: string,
+	lateProperty: string,
+	resumeModuleUrl: string | undefined,
+	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
+): void {
+	const root = (document.currentScript as HTMLScriptElement | null)?.closest<Root>('[data-async-container]');
+	const content = document.querySelector(`meta[name="${metaName}"]`)?.getAttribute('content');
+	if (!root || !content || !resumeModuleUrl || typeof EventSource !== 'function' || root.__mChanges) return;
+	const stamp = JSON.parse(content) as ChangesStamp;
+	const held: Record<string, string> = { ...stamp.held };
+	const address = location.pathname + location.search;
+	const line: Line = ((globalThis as { __mChangesLine?: Line }).__mChangesLine ??= {
+		viewer: Math.random().toString(36).slice(2, 12),
+		pages: new Set(),
+		failures: 0,
+	});
+	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
+	// Values that settled after the head are stamped at the document's end, for this address and version only.
+	(globalThis as Record<string, unknown>)[lateProperty] = (late: ChangesStamp) => {
+		if (late.page === address && late.v === stamp.v) for (const name in late.held) held[name] ??= late.held[name]!;
+	};
+	let version = stamp.v;
+	let pulling = false;
+	let again = false;
+	const wake = async () => {
+		if (typeof root.__mReask === 'function') return;
+		root.__marklessDelegatedDispatch = true;
+		const module = await (root.__mResume ||= loadModule(resumeModuleUrl).catch((error) => {
+			throw ((root.__mResume = undefined), error);
+		}));
+		await module.resumeContainerEvent({ root, event: 0 });
+	};
+	const close = () => {
+		line.source?.close();
+		line.source = undefined;
+	};
+	const page = {
+		here: () => !handoff.ended && root.isConnected && location.pathname + location.search === address,
+		hear: (next: string | undefined) => {
+			if (next === version) return;
+			version = next;
+			void pull();
+		},
+	};
+	// One ask in flight; signals that arrive meanwhile make one more ask once it lands.
+	const pull = async (): Promise<void> => {
+		if (pulling) return void (again = true);
+		if (!page.here()) return;
+		pulling = true;
+		again = false;
+		try {
+			// Sorted, so every viewer holding the same answers asks for the same address.
+			const names = Object.keys(held).sort();
+			const digests = names.length
+				? btoa(JSON.stringify(names.map((name) => [name, held[name]])))
+						.replace(/\+/g, '-')
+						.replace(/\//g, '_')
+						.replace(/=+$/, '')
+				: none;
+			const response = await fetch(`${answersPrefix}/${version || none}/${digests}${address}`, {
+				credentials: 'same-origin',
+				cache: 'no-store',
+				redirect: 'manual',
+			});
+			if (response.status === 200 && response.headers.get('content-type')?.startsWith('application/json')) {
+				const text = await response.text();
+				const answered = JSON.parse(text) as ChangesStamp & { readonly values?: unknown; readonly load?: unknown };
+				Object.assign(held, answered.held);
+				// A shared cache's "nothing differs" is an empty answer, which leaves the page asleep like a 204.
+				if (answered.values || answered.load)
+					if (handoff.deliver) handoff.deliver(text);
+					else {
+						handoff.queue.push(text);
+						void wake();
+					}
+				// A redirect or a refusal is what a request for the page now answers: what it shows is no longer this viewer's, so it loads again.
+			} else if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 500)) {
+				handoff.ended = true;
+				close();
+				location.reload();
+			}
+		} catch {}
+		pulling = false;
+		if (again && page.here()) setTimeout(pull, 250);
+	};
+	const open = () => {
+		clearTimeout(line.retry);
+		for (const shown of line.pages) if (!shown.here()) line.pages.delete(shown);
+		if (line.pages.size === 0) return close();
+		if (line.source || document.hidden) return;
+		const opened = (line.source = new EventSource(`${path}?viewer=${line.viewer}`));
+		opened.onmessage = (event) => {
+			line.failures = 0;
+			line.version = (JSON.parse(event.data) as { readonly v?: string }).v;
+			for (const shown of line.pages)
+				if (shown.here()) shown.hear(line.version);
+				else line.pages.delete(shown);
+			if (line.pages.size === 0) close();
+		};
+		opened.onerror = () => {
+			if (opened.readyState !== EventSource.CLOSED) return;
+			if (line.source === opened) line.source = undefined;
+			line.retry = setTimeout(open, [1, 2, 4, 8, 16, 30][Math.min(line.failures++, 5)]! * 1000);
+		};
+	};
+	if (!line.watching) {
+		line.watching = true;
+		document.addEventListener('visibilitychange', () => (document.hidden ? close() : open()));
+	}
+	line.pages.add(page);
+	// A page that lands in place after the connection heard a version asks at once if its own is another.
+	if (line.version !== undefined) page.hear(line.version);
+	(globalThis.requestIdleCallback ?? setTimeout)(open);
+}
+
+export function createInlineChangesWakeSource(resumeModuleUrl: string | undefined, wakes: InlineWakeSources): string {
+	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, resumeModuleUrl]
+		.map((value) => JSON.stringify(value ?? null))
+		.join(',')},${wakes.moduleLoader});`;
+}

@@ -61,18 +61,24 @@ async function splitAtArmCommit(upstream: string) {
 		const decoder = new TextDecoder();
 		let held = '';
 		let split = false;
-		for await (const chunk of answer.body as unknown as AsyncIterable<Uint8Array>) {
-			if (split) {
-				response.write(chunk);
-				continue;
+		try {
+			for await (const chunk of answer.body as unknown as AsyncIterable<Uint8Array>) {
+				if (split) {
+					response.write(chunk);
+					continue;
+				}
+				held += decoder.decode(chunk, { stream: true });
+				const at = held.search(/<script[^>]*>__mArm\(/);
+				if (at < 0) continue;
+				response.write(held.slice(0, at));
+				await released;
+				response.write(held.slice(at));
+				split = true;
 			}
-			held += decoder.decode(chunk, { stream: true });
-			const at = held.search(/<script[^>]*>__mArm\(/);
-			if (at < 0) continue;
-			response.write(held.slice(0, at));
-			await released;
-			response.write(held.slice(at));
-			split = true;
+		} catch {
+			// A long-lived answer (the page's changes connection) is cut when the server closes.
+			response.destroy();
+			return;
 		}
 		if (!split) response.write(held);
 		response.end();

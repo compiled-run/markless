@@ -1,3 +1,4 @@
+import { reportServedAnswers, type LoadedAnswer } from './served-answers.ts';
 import {
 	ASYNC_BOUNDARY_ARM,
 	serializeRuntimeAsyncSnapshots,
@@ -74,6 +75,8 @@ export type MarklessSsrStream = {
 	readonly shell: string;
 	readonly pendingArmCount: number;
 	readonly appends: () => AsyncGenerator<string, void, void>;
+	// The answers of the loaded values the shell shows that have been fulfilled by now; after appends(), the late ones too.
+	readonly settledAnswers: () => LoadedAnswer[];
 	// Abandon pending appends and abort runner work that observes its signal.
 	readonly cancel: (reason?: unknown) => void;
 };
@@ -151,6 +154,8 @@ export async function renderToStream(
 		output = await renderSsrOutput(component, options.props, renderContext);
 	}
 	const shell = await assembleSsrContainer(component, output, options);
+	if (options.onAnswers)
+		reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
 	const pendingArms = pendingStreamArms(output, renderContext);
 	const resumeModuleUrl = options.resumeModuleUrl ?? artifactResumeModuleUrl(component);
 	return {
@@ -165,6 +170,11 @@ export async function renderToStream(
 				resumeModuleUrl,
 				shellState: output.state,
 			}),
+		settledAnswers: () => {
+			let answers: LoadedAnswer[] = [];
+			reportServedAnswers(runs as never, output.state?.computed, (settled) => (answers = settled));
+			return answers;
+		},
 		cancel: (reason) => settleController.abort(reason),
 	};
 }

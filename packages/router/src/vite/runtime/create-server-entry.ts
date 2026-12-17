@@ -58,6 +58,19 @@ import {
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
+import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
+import { CHANGES_LATE_PROPERTY, type ChangesStamp } from '@markless/web/fns/changes-protocol';
+import { answerDigest, CHANGES_META_NAME, CHANGES_PATH, changesVersion, connectChanges } from '../../changes.ts';
+import {
+	answersAsk,
+	createSharedRuns,
+	differingAnswers,
+	digestAnswers,
+	sharedKeepMs,
+	type AnswersAsk,
+	type SharedRun,
+} from './shared-answers.ts';
+import { __marklessSentFromAnotherSite } from '../../index.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -316,9 +329,17 @@ export function createServerEntry(options: ServerEntryOptions) {
 
 	async function fetch(request: Request): Promise<Response> {
 		const requestUrl = new URL(request.url);
-		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
+		if (requestUrl.pathname === CHANGES_PATH) return followChanges(request, requestUrl);
+		const asked = answersAsk(requestUrl);
+		const answersUrl = asked?.page;
+		if (asked) {
+			if (request.method !== 'GET') return plainResponse('Bad request', 400);
+			if (__marklessSentFromAnotherSite(request, requestUrl)) return plainResponse('Forbidden', 403);
+			answerRequests.set(request, asked);
+		}
+		const fragmentUrl = !answersUrl && fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
 		const fragment = fragmentUrl !== undefined;
-		const url = fragmentUrl ?? requestUrl;
+		const url = answersUrl ?? fragmentUrl ?? requestUrl;
 		const match = matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
@@ -363,6 +384,24 @@ export function createServerEntry(options: ServerEntryOptions) {
 				});
 			}
 		}
+	}
+
+	// A page's own ask for its loaded values, answered by the page itself with its own status, gates and context.
+	const answerRequests = new WeakMap<Request, AnswersAsk>();
+	const sharedRuns = createSharedRuns();
+
+	// A page's changes connection carries only "something changed"; the page then asks for its values as itself.
+	function followChanges(request: Request, requestUrl: URL): Response | Promise<Response> {
+		if (request.method !== 'GET') return plainResponse('Bad request', 400);
+		if (__marklessSentFromAnotherSite(request, requestUrl)) return plainResponse('Forbidden', 403);
+		const viewer = requestUrl.searchParams.get('viewer') ?? '';
+		if (!/^[\w-]{1,64}$/.test(viewer)) return plainResponse('Bad request', 400);
+		const client = (request as { readonly ip?: unknown }).ip;
+		return connectChanges(request, {
+			viewer,
+			...(typeof client === 'string' && { client }),
+			signal: request.signal,
+		});
 	}
 
 	function renderDevelopmentError(url: URL, error: unknown): Response {
@@ -500,6 +539,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 			fragment ? undefined : options.routeFilePreloads?.[file],
 		);
 		let rendersStorage = false;
+		// The change version the page's answers include, read before they load.
+		const producedVersion = changesVersion();
+		let showsLoaded = false;
+		// A page whose head went out with a failed value asks again as soon as it connects.
+		let allFulfilled = true;
 		const routedArtifact = {
 			...pageArtifact,
 			...(options.prerenderWakeEntryPath
@@ -508,6 +552,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 			async renderSsr(renderProps?: unknown, renderContext?: unknown) {
 				const output = await pageArtifact.renderSsr(renderProps, renderContext);
 				if (documentStorageRecords(output.state).length > 0) rendersStorage = true;
+				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0)
+					showsLoaded = true;
+				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
+				allFulfilled = ((output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? []).every(
+					(record) => record.async !== true || record.snapshot?.status !== 'rejected',
+				);
 				return output;
 			},
 		};
@@ -519,8 +569,68 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
+		const asked = answerRequests.get(request);
+		if (asked) {
+			// No cookie and no authorization, on a page the build shows never reads the visitor: one run may answer everyone so asking.
+			const anonymous = !cookie && !request.headers.has('authorization') && !readsVisitor;
+			const runOwn = async (): Promise<{ readonly response: Response; readonly shared: SharedRun }> => {
+				const answers = digestAnswers(await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps }));
+				const pageHeaders = new Headers(http.context.response.headers);
+				const sent = http.commit(status, { 'content-type': 'application/json' });
+				if (sent.status !== 200) {
+					sent.headers.delete('content-type');
+					sent.headers.set('cache-control', 'private, no-store');
+					return { response: new Response(null, sent), shared: { kind: 'own' } };
+				}
+				const keepMs = anonymous && !rendersStorage && !readsVisitor && !http.readVisitor() ? sharedKeepMs(pageHeaders) : undefined;
+				const shared: SharedRun = keepMs === undefined ? { kind: 'own' } : { kind: 'shared', answers, pageHeaders, keepMs };
+				return { response: answersResponse(answers, asked.held, sent, shared.kind === 'shared'), shared };
+			};
+			if (!anonymous) return (await runOwn()).response;
+			const ran: { response?: Response } = {};
+			const taken = sharedRuns.take(`${asked.version}\n${url.pathname}${url.search}`, async () => {
+				const own = await runOwn();
+				ran.response = own.response;
+				return own.shared;
+			});
+			const shared = await taken.run;
+			if (ran.response) return ran.response;
+			if (shared.kind === 'own') return (await runOwn()).response;
+			// This ask's own middleware headers, and the page's, around answers another ask's run produced.
+			for (const [name, value] of shared.pageHeaders) http.context.response.headers.set(name, value);
+			return answersResponse(shared.answers, asked.held, http.commit(status, { 'content-type': 'application/json' }), true);
+		}
+		let shownAnswers: readonly LoadedAnswer[] = [];
+		let stamped: ChangesStamp | undefined;
+		// A page that shows loaded values carries the version it was produced at and a digest of each value settled in its head.
+		const changesMeta = async () => {
+			const answered = http.context.response.status ?? status;
+			if (!showsLoaded || answered < 200 || answered > 299) return undefined;
+			const held: Record<string, string> = {};
+			for (const answer of shownAnswers)
+				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = answerDigest(answer.snapshot);
+			stamped = { v: allFulfilled ? producedVersion : '', held };
+			return JSON.stringify(stamped);
+		};
+		// A document's values that settle after its head went out are stamped at its end, so a cached or prerendered copy
+		// asks for nothing it already shows. The script hands the stamp to the opener, which takes only one naming its own
+		// address and version, and removes itself so the document's elements stay as the page renders them.
+		const lateStamp = (settled: readonly LoadedAnswer[]): string => {
+			if (fragment || !stamped) return '';
+			const held: Record<string, string> = {};
+			for (const answer of settled)
+				if (answer.snapshot.status === 'fulfilled' && !(answer.graphNodeId in stamped.held))
+					held[answer.graphNodeId] = answerDigest(answer.snapshot);
+			if (Object.keys(held).length === 0) return '';
+			const late = JSON.stringify({ v: stamped.v, page: url.pathname + url.search, held } satisfies ChangesStamp);
+			return `<script>self.${CHANGES_LATE_PROPERTY}?.(${late.replace(/</g, '\\u003c')});document.currentScript.remove()</script>`;
+		};
 		const renderOptions = {
 			cookie,
+			onAnswers: (answers: LoadedAnswer[]) => {
+				shownAnswers = answers;
+			},
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
@@ -540,8 +650,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 
 		// Blocking opt-out: the pre-T107 whole-page await.
 		if (options.render === 'blocking') {
-			const pageHtml = splitPageHtml(
-				await renderToString(routedArtifact as never, renderOptions),
+			const pageHtml = withChangesMeta(
+				splitPageHtml(await renderToString(routedArtifact as never, renderOptions)),
+				await changesMeta(),
 			);
 			const shell = await renderDocumentShell(
 				documentModule,
@@ -561,7 +672,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
-		const pageHtml = splitPageHtml(stream.shell);
+		const pageHtml = withChangesMeta(splitPageHtml(stream.shell), await changesMeta());
 		const shell = await renderDocumentShell(
 			documentModule,
 			pageProps,
@@ -604,6 +715,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 					return;
 				}
 				if (cancelled) return;
+				const late = lateStamp(stream.settledAnswers());
+				if (late) controller.enqueue(encoder.encode(late));
 				if (suffix) controller.enqueue(encoder.encode(suffix));
 				controller.close();
 				completed = true;
@@ -618,6 +731,39 @@ export function createServerEntry(options: ServerEntryOptions) {
 	}
 
 	return { fetch, linkBridgeModules };
+}
+
+/**
+ * A 200 answers response: the values that differ from what the page holds. Answers one run gave every viewer who
+ * cannot differ keep the page's own `cache-control` and vary on cookie and authorization, so a shared cache never
+ * hands them to a viewer who carries either; anything else, or a response setting a cookie, is private. When nothing
+ * differs a private answer is a 204, and a shared one `{}`, because Cloudflare's cache keeps no 204.
+ */
+function answersResponse(
+	answers: Parameters<typeof differingAnswers>[0],
+	held: AnswersAsk['held'],
+	sent: ResponseInit & { headers: Headers },
+	shared: boolean,
+): Response {
+	const differing = differingAnswers(answers, held);
+	if (shared && !sent.headers.has('set-cookie')) {
+		const vary = new Set((sent.headers.get('vary') ?? '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean));
+		vary.add('cookie');
+		vary.add('authorization');
+		sent.headers.set('vary', [...vary].join(', '));
+		return new Response(differing ?? '{}', sent);
+	}
+	sent.headers.set('cache-control', 'private, no-store');
+	return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
+}
+
+function plainResponse(text: string, status: number): Response {
+	return new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+function withChangesMeta(page: PageHtml, stamp: string | undefined): PageHtml {
+	const content = stamp?.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+	return content ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${content}">` } : page;
 }
 
 function flattenError(error: unknown): string {

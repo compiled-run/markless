@@ -5,6 +5,13 @@
 // Lives outside `entries/` because that directory ships as published source and
 // is scanned for monorepo-relative imports.
 
+declare module 'virtual:markless-router/coordinators' {
+	export function coordinator(
+		name: string,
+		key?: string,
+	): import('../coordinators.ts').CoordinatorStub;
+}
+
 declare module 'virtual:markless-router/resume-entry-path' {
 	export const resumeEntryPath: string;
 }

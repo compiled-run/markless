@@ -27,7 +27,12 @@ const freePort = () =>
 /** Starts a Vite dev server for a router fixture in a child process and resolves once it says where it listens. */
 export async function startFixtureDev(
 	root: string,
-	options: { readonly watch?: boolean; readonly env?: NodeJS.ProcessEnv } = {},
+	options: {
+		readonly watch?: boolean;
+		readonly env?: NodeJS.ProcessEnv;
+		/** The app's Nitro config, as an app's Vite config would set it. */
+		readonly nitro?: Record<string, unknown>;
+	} = {},
 ): Promise<FixtureDevServer> {
 	const port = await freePort();
 	const proc = spawn(
@@ -37,6 +42,7 @@ export async function startFixtureDev(
 			root,
 			String(port),
 			options.watch ? 'watch' : '',
+			JSON.stringify(options.nitro ?? null),
 		],
 		{ stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...options.env } },
 	);

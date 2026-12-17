@@ -1935,11 +1935,52 @@ jobs:
             - name: Run the package-manager workspace matrix
               run: pnpm exec vp test run packages/cli/test/workspace-matrix.test.ts --project node
 
+<<<<<<< HEAD
             # Packs every release package and installs each starter from the tarballs with pnpm 12.
             - name: Install each starter from the packed packages and run its own scripts
               env:
                   MARKLESS_STARTER_INSTALL: '1'
               run: pnpm exec vp test run packages/cli/test/starter-packed-install.test.ts --project node
+=======
+    # A `--format cloudflare` app installed from this commit's packed packages, built by its own script and served
+    # by its `preview` script in wrangler's local Workers runtime. Its own job: packing, a real install and two
+    # builds would push a unit shard past its CPU budget.
+    cloudflare-starter:
+        # A hosted image: its preinstalled PostgreSQL is the server the starter reaches through its binding.
+        runs-on: ubuntu-26.04
+        timeout-minutes: 20
+        env:
+            MARKLESS_CLOUDFLARE_STARTER: '1'
+
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10.33.2
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
+
+            - name: Install Markless dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Build every package's dist for packing
+              run: pnpm run build
+
+            - name: Name the PostgreSQL binaries
+              run: |
+                  bin=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+                  test -x "$bin/initdb"
+                  echo "MARKLESS_POSTGRES_BIN=$bin" >> "$GITHUB_ENV"
+
+            - name: Create, build and serve a Cloudflare starter from the packed packages
+              run: pnpm exec vp test run packages/cli/test/cloudflare-starter.test.ts --project node
+>>>>>>> 896b784ce (router, web, cli: stack the Workers round-one drafts (#1616, #1662, #1667, #1663, #1658, #1656, #1657, #1660))
 
     # A generated app built at 100 and 300 pages: build memory, the largest chunk and the largest
     # build artifact against scripts/benchmarks/build-scale/budgets.json, and the built server answers.

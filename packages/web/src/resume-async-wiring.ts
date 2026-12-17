@@ -5,7 +5,7 @@ import type { ArmCommitUpdate } from './resume-commit-arm.ts';
 import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
-import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
+import { followChangesWhenIdle, reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
 import type {
 	ResumeArmRecordSet,
 	ResumeAsyncBoundaryRecord,
@@ -149,10 +149,12 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 	let disposed = false;
 	let stopReasking: (() => void) | undefined;
 	let stopWriteRefresh: (() => void) | undefined;
+	let stopFollowing: (() => void) | undefined;
 	input.storeContainerSubscription(() => {
 		disposed = true;
 		stopReasking?.();
 		stopWriteRefresh?.();
+		stopFollowing?.();
 		for (const boundaryId of releasesById.keys()) release(boundaryId);
 	});
 	const wire = (
@@ -287,6 +289,7 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 	if (!disposed) {
 		stopReasking = reaskOnReturn(input.root, input.graph, input.asyncBoundariesById);
 		stopWriteRefresh = registerWriteRefresh(input.graph, input.asyncBoundariesById);
+		stopFollowing = followChangesWhenIdle(input.root, input.graph, input.asyncBoundariesById);
 	}
 	return {
 		add(boundary, shown) {

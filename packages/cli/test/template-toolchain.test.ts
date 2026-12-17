@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'pathe';
 import { satisfies } from 'semver';
 import { expect, test } from 'vitest';
@@ -10,6 +10,8 @@ const json = (path: string) => JSON.parse(read(path));
 
 const root = json('../../../package.json');
 const typescript7 = json('../../../scripts/typescript-7/package.json');
+const router = json('../../router/package.json');
+const formats = readdirSync(new URL('../templates/formats/', import.meta.url));
 
 interface Manifest {
 	name: string;
@@ -60,7 +62,8 @@ function unmetPeers(app: Manifest): string[] {
 }
 
 test('every starter format pins the vite-plus, vite alias, TypeScript 7 and content mapper the workspace checks with, and leaves nitro to the router', () => {
-	for (const format of ['node', 'bun']) {
+	expect(formats.toSorted()).toEqual(['bun', 'cloudflare', 'node']);
+	for (const format of formats) {
 		const manifest = json(`../templates/formats/${format}/package.json`);
 		expect(manifest.dependencies['vite-plus'], format).toBe(root.devDependencies['vite-plus']);
 		expect(manifest.devDependencies.vite, format).toBe(root.devDependencies.vite);
@@ -76,4 +79,9 @@ test('every starter format pins the vite-plus, vite alias, TypeScript 7 and cont
 
 test('every peer the node starter installs accepts what the starter pins, so npm installs it without --legacy-peer-deps', () => {
 	expect(unmetPeers(json('../templates/formats/node/package.json'))).toEqual([]);
+});
+
+test('the cloudflare format pins the wrangler the router runs its Workers output under', () => {
+	const manifest = json('../templates/formats/cloudflare/package.json');
+	expect(manifest.devDependencies.wrangler).toBe(router.devDependencies.wrangler);
 });
