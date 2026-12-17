@@ -203,7 +203,7 @@ export const NOTES: Record<string, string> = {
 	'package.json': 'Lists the packages your app uses and its commands, like npm run dev.',
 	'vite.config.ts': 'Sets up Vite, which serves and builds your app. Markless plugs in here.',
 	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
-	'README.md': 'The commands to start, test, type-check and build the app.',
+	'README.md': 'The commands to start, test, type-check, lint and build the app.',
 	'.gitignore': 'Tells git which files not to save, like node_modules and build output.',
 	'scripts/route-types.mjs':
 		'Writes the types of your routes before the type-check, so links are checked.',

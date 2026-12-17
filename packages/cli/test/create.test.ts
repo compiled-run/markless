@@ -425,7 +425,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		check: 'vp check && vp run typecheck',
 		dev: 'vp dev',
 		lint: 'vp lint',
-		postinstall: 'node scripts/lint-setup.mjs',
+		postinstall: "node -e \"import('@tsrx/oxc/compat').then((oxc) => oxc.setupCompatibility())\"",
 		preview: 'vp preview',
 		test: 'vp test',
 		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
@@ -465,10 +465,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, '.copilot'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.cursor'))).resolves.toBe(false);
 	expect(packageJson.scripts).not.toHaveProperty('doctor');
-	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual([
-		'lint-setup.mjs',
-		'route-types.mjs',
-	]);
+	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual(['route-types.mjs']);
 	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'public'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);
