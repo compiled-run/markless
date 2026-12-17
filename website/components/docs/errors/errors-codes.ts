@@ -2417,7 +2417,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_REPEAT_ROWS_FROZEN.ts'),
 	},
 	MARKLESS_RESOLVER_CLAIMS_DIVERGED: {
-		description: 'Resolver claim sets disagree: a Markless build error.',
+		description: 'Two compiles of one component disagree: a Markless build error.',
 		internal: true,
 		guide: false,
 		before: false,
