@@ -1,9 +1,9 @@
 # Loaded Values Stay Current
 
 Status: Draft for owner review (2026-12-17). The restart rule under "A value still loading" landed in PR #1613. The
-core (signal connection, the page's own ask, change version, api writes, Nitro tasks) is built on a draft branch;
-the host-preset rule, the phone note, one shared ask for public pages, and a signal bus for more than one server
-process are not built. The feature adds no name an author writes.
+core (signal connection, the page's own ask, change version, api writes, Nitro tasks) is built on a draft branch,
+and one run for every viewer of a public page on a draft stacked on it; the host-preset rule, the phone note, and a
+signal bus for more than one server process are not built. The feature adds no name an author writes.
 Evidence: the live-data funnel ledger (rounds one and two, variants 1e and 1g), the reload research note, the
 isolation review of the first build (its failing tests are the safety suite) and the design comparison of
 17 December 2026, all kept with the task handoff, not in this repository.
@@ -42,6 +42,39 @@ have been given at that moment.** The design makes any other outcome impossible 
 
 This is the same safety `shared()` has: the value is made inside the viewer's own request, the server keeps
 nothing after the response, and the value travels only in that response.
+
+### One run for viewers who cannot differ
+
+A public page with thousands of anonymous viewers would otherwise run its loads once per viewer per write. When
+a page's answer cannot depend on who asks, one request produces it and every such viewer receives it, through the
+page's own cacheability rather than a second mechanism. An ask is answered from one run when all of these hold,
+which is the rule the router's edge cache already uses for whole pages:
+
+- the ask carries no `cookie` and no `authorization`;
+- the build shows the page never reads the visitor (no read of `http.request` or `http.locals`), and the run did
+  not read either or render a `storage()` value;
+- the page's own `cache-control`, as the run committed it, says `public` and neither `private` nor `no-store`,
+  and the page sets no cookie;
+- the run answered 200.
+
+Such a run is any anonymous request's answer, so sharing it cannot leak an identity. Its stated hole is the edge
+cache's: a load that tells anonymous visitors apart through a request context (`useRequest()`: language, address,
+a proxy's user header) must not say `public`.
+
+- **Keyed by address and version.** The ask's address carries the version the page heard and the digests it holds
+  (below), so after one write every viewer who cannot differ asks for the same address.
+- **No stampede.** Asks that arrive while the run is going wait for it. Later asks at the same version take its
+  answers for as long as the page's `s-maxage` (else `max-age`) says a shared cache may keep it; a page that states
+  no lifetime is shared only while its run is going. A process drops every kept run when it signals a change.
+- **A cache in front answers too.** The response keeps the page's own `cache-control` and adds `vary: cookie,
+  authorization`, so a shared cache keeps it for asks that carry neither and never hands it to one that does. The
+  router's Cloudflare edge cache, which only ever serves requests with neither, keeps such answers.
+- **Everyone else asks as themselves,** exactly as above, and is answered `private, no-store` whatever the page
+  says. A viewer whose page turns personal mid-session (a cookie appears, someone signs in) is answered as itself
+  from its next ask, at the same address.
+- **The object holding the connections on Workers** keeps only the sockets and the version, and relays the signal.
+  It never runs app code, never makes the shared run and holds no credential: the run is an ordinary request to a
+  Worker, answered by the edge cache after the first.
 
 ## What the build records
 
@@ -96,15 +129,15 @@ other wake scripts hold it and make the asks without waking the page: a page who
 none of its own code.
 
 **After a change:** the server sends every open connection the new version, at most four times a second
-(below). Each page that hears a version other than its own asks: `GET /_markless/answers<page path and query>`,
-carrying the digests of the values it shows. The router serves that request exactly as it serves the page
+(below). Each page that hears a version other than its own asks: `GET /_markless/answers/<version>/<held><page
+path and query>`, naming the version it heard and the digests of the values it shows. The router serves that request exactly as it serves the page
 (route rules and middleware see the page path, the page's code runs with the same props and `http` object, the
 page's status is committed the same way), and then:
 
 - a status other than 200: that status, with its headers and no body;
 - otherwise the loaded values whose answer's digest differs from the page's, as payload records, with their
   new digests;
-- `204` when none differ.
+- `204` when none differ, or `{}` when the answer came from one shared run (a shared cache keeps a 200, not a 204).
 
 **On the page:** the script keeps each value's digest. When values arrive it wakes the runtime and hands them
 over; a value received for inputs the page still holds replaces the shown answer quietly, as a repeating
@@ -140,9 +173,13 @@ ask, so it is sent after every change. Such a field belongs outside the loaded v
 
 For signed-in viewers, each write costs one ask per open page: one request and one run of that page's loads
 for that viewer. The first build ran one check per distinct cookie too, so the loads run the same number of
-times; the ask adds one small request per viewer per write, answered `204` when nothing differs. A public page
-with very many anonymous viewers asks once per viewer; one shared ask for such pages (the edge cache's rule:
-no cookie, no authorization, the page does not read the visitor) is proposed, not built.
+times; the ask adds one small request per viewer per write, answered `204` when nothing differs.
+
+A public page's anonymous viewers cost one run per address per write, plus one cheap answer per viewer (or none,
+behind a shared cache). Measured on a built Node server with no cache in front, one write, a page whose load makes
+nine sequential store reads: at 1,000 viewers 1,002 runs and 628 ms of server processor before, 2 runs (one shared,
+one signed-in viewer's own) and 88 ms after; at 10,000 viewers 10,002 runs and 5.6 s before, 2 runs and 0.48 s
+after, the last viewer answered at 5.1 s before and 0.49 s after.
 
 ## More than one server process
 
@@ -169,21 +206,26 @@ not yet stay current on phones, and the work is recorded in `docs/goals/native-t
 ## Wire format
 
 The head tag `<meta name="markless-changes" content="…">` holds `{ "v": "<version>", "held": { "<graphNodeId>": "<digest>" } }`.
+A digest is 53 bits of a fast string hash of the value's payload form, in base 36. A streamed document whose
+values settle after its head ends with a script that hands the opener `{ "v", "page": "<path and query>", "held" }`
+for those values and removes itself; the opener takes it only for its own address and version.
 
 Page to server: `GET /_markless/changes?viewer=<id>`; no page, no identity, no data.
 
 Server to page, one JSON object per event: `{ "v": "<version>" }`. Comment lines every 15 s keep the
 connection open through proxies.
 
-The ask: `GET /_markless/answers<path and query>` with header `x-markless-held: { "<graphNodeId>": "<digest>" }`.
-Its 200 body:
+The ask: `GET /_markless/answers/<version>/<held><path and query>`. `<held>` is the base64url form of
+`[["<graphNodeId>", "<digest>"], …]` sorted by name, so equal holdings give equal addresses; `-` stands for no
+version or no digests. Its 200 body:
 
 ```txt
 { "held": { "<graphNodeId>": "<digest>" }, "values": [{ "graphNodeId", "value" }], "load": ["<graphNodeId>"] }
 ```
 
 `values` are new answers in payload form; `load` names values whose answer failed, which the page loads again
-itself. The response is `cache-control: private, no-store`.
+itself. An answer from one shared run keeps the page's own `cache-control` and adds `vary: cookie,
+authorization`; every other answer is `cache-control: private, no-store`.
 
 ## Rulings this revises
 
@@ -205,8 +247,9 @@ itself. The response is `cache-control: private, no-store`.
 
 - What a page does when an ask answers a redirect or a refusal: built as "stop following and keep what it
   shows"; the alternative is a full reload, which runs the page's own guard visibly.
-- One shared ask for public pages, under the edge cache's rule, with its stated hole: a load that tells
-  anonymous visitors apart through a request context must mark the page private.
+- One run for every anonymous viewer of a page whose own `cache-control` says `public`, under the edge cache's
+  rule, with its stated hole: a load that tells anonymous visitors apart through a request context must not say
+  `public`. Built on a draft; the alternative is one run per viewer per write.
 - Whether a page may learn when writes happen at all: the signal is app-wide, so it tells every open page
   that some write happened (never how many, never which). Per-page topics would narrow it.
 
@@ -218,6 +261,10 @@ itself. The response is `cache-control: private, no-store`.
   write by one account never reaches another viewer as that account; a cross-site connection and ask are
   refused; a sign-out, a session ended on the server and a role taken away while connected are answered as such
   at the next ask; an ask whose page now redirects sends no values; the connection carries only opaque versions.
+- One run per address and version for asks with no cookie and no authorization on a page that says `public`
+  (200 simultaneous asks, one run); a viewer with a cookie or an authorization header at the same address is
+  answered from its own run, `private, no-store`; a page that does not say `public`, or reads the visitor, runs
+  once per ask; under `wrangler dev`, the edge cache answers later asks with no run.
 - The vendor dispatch app with its hand-written stream removed: zero missed changes on the ledger's 19
   changed answers, and the app's own tests passing.
 - Runtime: a received value for a value still loading replaces that load; a re-ask of a running load
