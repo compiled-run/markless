@@ -204,6 +204,8 @@ export interface MarklessTransformManifest {
 	symbolGroups?: Readonly<Record<string, string>>;
 	/** This client module mounts through the direct-DOM renderer, which never reaches render()'s other paths. */
 	directCsr?: boolean;
+	/** The names the authored file exports besides its components and shared definitions. */
+	plainExports?: ReadonlyArray<string>;
 }
 
 export interface MarklessBuildModuleReference {

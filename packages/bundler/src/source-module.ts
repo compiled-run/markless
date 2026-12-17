@@ -9,7 +9,11 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
-import type { RuntimeDemandMapArtifact, SemanticGraphArtifact } from '@markless/compiler';
+import type {
+	PlainExportsArtifact,
+	RuntimeDemandMapArtifact,
+	SemanticGraphArtifact,
+} from '@markless/compiler';
 import { emitScalarPlanLoader } from './scalar-plan-loader.ts';
 import { scalarPlanSourceReference } from './scalar-plan-source.ts';
 import { RESIDENT_LOAD_MODULE, emitSymbolRouteTable } from './rebound-symbol-route.ts';
@@ -318,6 +322,7 @@ export function emitSourceModule(input: {
 	 * links.
 	 */
 	readonly sharedDefinitionExports?: ReadonlyArray<string>;
+	readonly plainExports?: PlainExportsArtifact;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly hasBoundSymbols?: boolean;
 	readonly prerenderRecords?: boolean;
@@ -546,6 +551,10 @@ export function emitSourceModule(input: {
 			input.sharedDefinitionExports ?? [],
 			input.publicRenderSsrComponentExports ?? [],
 		),
+		...emitPlainExports(input.plainExports, emitsSsrBody, [
+			...(input.publicRenderSsrComponentExports ?? []).map((component) => component.exportName),
+			...(input.sharedDefinitionExports ?? []),
+		]),
 		'',
 	]
 		.filter((line): line is string => line !== null)
@@ -587,6 +596,30 @@ function emitSharedDefinitionExports(
 		const message = `${MARKLESS_SHARED_CALL_UNCOMPILED}: ${name} — a shared definition can only be called from a compiled module; this call site was not compiled.`;
 		return `export const ${name} = () => { throw new Error(${JSON.stringify(message)}); };`;
 	});
+}
+
+// The SSR body already declares the file's module scope; every other variant carries what the exports reach.
+function emitPlainExports(
+	plainExports: PlainExportsArtifact | undefined,
+	declaredHere: boolean,
+	exportedHere: ReadonlyArray<string>,
+): ReadonlyArray<string> {
+	if (!plainExports) return [];
+	const taken = new Set([...RESERVED_MODULE_BINDINGS, ...exportedHere]);
+	for (const { exportName, localName } of plainExports.names) {
+		if (taken.has(exportName) || (!declaredHere && RESERVED_MODULE_BINDINGS.has(localName)))
+			throw new Error(`MARKLESS_PLAIN_EXPORT_NAME_RESERVED: ${exportName}`);
+		taken.add(exportName);
+	}
+	const specifiers = plainExports.names
+		.map(({ exportName, localName }) =>
+			exportName === localName ? localName : `${localName} as ${exportName}`,
+		)
+		.join(', ');
+	return [
+		...(declaredHere ? [] : [...plainExports.imports, ...plainExports.declarations]),
+		`export { ${specifiers} };`,
+	];
 }
 
 /**

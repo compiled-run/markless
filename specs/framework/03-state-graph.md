@@ -380,6 +380,11 @@ host runtime and has no home in the per-document serialization payload.
 Request, container, and page state is declared with `shared()` definitions
 instead.
 
+A plain function, constant or class a `.tsrx` file exports is a real export of
+its compiled modules on the server and in the browser, carried with the
+module-scope declarations and imports it reaches, so other code imports it
+statically or through `import()` as from a `.ts` file.
+
 ### Implementation: compiler-owned graph state
 
 **Imported framework APIs (compiler-rewritten).** The compiler knows every

@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 363,
+	total: 364,
 	guided: 68,
 	groups: [
 		{
@@ -1691,6 +1691,14 @@ export const errorIndex: ErrorIndex = {
 			icon: 'gear',
 			blurb: 'Markless checking itself. If you see one, it is a Markless bug: please open an issue.',
 			codes: [
+				{
+					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
+					title: '',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: ' markless_plain_export_name_reserved a markless build tooling error from @markless/bundler.',
+				},
 				{
 					code: 'MARKLESS_CATCH_RESET_GRAPH_MISSING',
 					title: 'A @catch reset has no graph to re-run values in',

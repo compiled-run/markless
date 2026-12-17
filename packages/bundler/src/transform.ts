@@ -557,6 +557,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		...(input.directCsr === true && compiled.publicRenderModule.moduleSource
 			? { directCsr: true }
 			: {}),
+		...(compiled.publicRenderModule.plainExports
+			? {
+					plainExports: compiled.publicRenderModule.plainExports.names.map(
+						(entry) => entry.exportName,
+					),
+				}
+			: {}),
 	};
 	// The settle module and the fill plan travel together: both exist only for a
 	// prerendered page whose wake variant is emitted, so a page that never ships
@@ -1006,6 +1013,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					sharedDefinitionExports: compiled.moduleGraphInterface?.sharedDefinitions?.map(
 						(published) => published.exportName,
 					),
+					plainExports: compiled.publicRenderModule.plainExports,
 					hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
 					symbols: symbolRows,
 					behaviorSymbols,
