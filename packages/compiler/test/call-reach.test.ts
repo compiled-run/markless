@@ -244,6 +244,36 @@ export function share() { return handed; }
 	expect(facts.changingExports).toEqual(['Count', 'config']);
 });
 
+test('a table of literals only searched or copied by its own methods never changes', () => {
+	const changing = (source: string) => analyzeModuleCallReach({ filename: '/app/codes.ts', source }).changing;
+	expect(
+		changing(`const busy = ['55P03', '57014'];
+const words = ['stop', 'end'];
+export const isBusy = (code: string) => busy.includes(code) || busy.indexOf(code) > 0;
+export const list = () => words.join(', ') + words.slice(1).at(0);`),
+	).toEqual([]);
+	expect(changing(`const busy = ['55P03']; export const add = (code: string) => busy.push(code);`)).toEqual(['busy']);
+	expect(changing(`const busy = ['55P03']; export const each = (f) => busy.forEach(f);`)).toEqual(['busy']);
+	expect(changing(`const rows = [{ n: 1 }]; export const has = (row) => rows.includes(row);`)).toEqual(['rows']);
+});
+
+test('a class extending a built-in error class keeps to the process', () => {
+	const unfollowable = (source: string) =>
+		analyzeModuleCallReach({ filename: '/app/errors.ts', source }).units.flatMap((unit) => unit.unfollowable.map((site) => site.reason));
+	expect(unfollowable('export class NotFound extends Error {}\nexport class Bad extends TypeError {}')).toEqual([]);
+	expect(unfollowable('export class Widget extends HTMLElement {}')).toEqual(['reflection']);
+	expect(unfollowable('export class Odd extends globalThis.Error {}')).toEqual(['reflection']);
+});
+
+test('a module that names the global object can share values with modules it never imports', () => {
+	const facts = (source: string) => analyzeModuleCallReach({ filename: '/app/shared.ts', source });
+	expect(facts('const store = (globalThis.store ??= new Map()); export const get = (k) => store.get(k);').usesGlobalObject).toBe(true);
+	expect(facts('export function read() { return self["cache"]; }').usesGlobalObject).toBe(true);
+	expect(facts('export const ok = typeof globalThis !== "undefined";').usesGlobalObject).toBeUndefined();
+	expect(facts('const globalThis = {}; export const x = globalThis;').usesGlobalObject).toBeUndefined();
+	expect(facts('export const now = () => Date.now();').usesGlobalObject).toBeUndefined();
+});
+
 test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {
 	const source = `function f() { 'use strict'; for (const x of [1]) g(x); }\nconst g = (x: number) => ({ x }) as const;\nwhile (g(1)) { new new Map()(); }\n`;
 	const sites = analyzeModuleCallReach({ filename: '/app/sites.ts', source }).workSites.map((site) =>

@@ -4,6 +4,7 @@ import {
 	CHANGES_PATH,
 	HELD_HEADER,
 	type ChangesHandoff,
+	type ChangesSignal,
 	type ChangesStamp,
 } from '../fns/changes-protocol.ts';
 import type { InlineWakeSources } from './resumer.ts';
@@ -18,9 +19,9 @@ type Root = HTMLElement & {
 // One connection per document, whatever pages it shows in turn: the signal says nothing about any page.
 type Line = {
 	readonly viewer: string;
-	readonly pages: Set<{ readonly here: () => boolean; readonly hear: (version: string | undefined) => void }>;
+	readonly pages: Set<{ readonly here: () => boolean; readonly hear: (signal: ChangesSignal) => void }>;
 	source?: EventSource;
-	version?: string;
+	signal?: ChangesSignal;
 	retry?: ReturnType<typeof setTimeout>;
 	failures: number;
 	watching?: true;
@@ -50,8 +51,26 @@ export function runInlineChangesWake(
 	});
 	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
 	let version = stamp.v;
+	let tokens = stamp.t;
+	let key = stamp.k;
 	let pulling = false;
 	let again = false;
+	let heard = Promise.resolve();
+	// The tokens stand for what the server read for the values it served; once the runtime wakes it may run a value on
+	// other inputs, so from then on the page asks at every signal.
+	const trusted = () => typeof root.__mReask !== 'function';
+	const touches = async (signal: ChangesSignal) => {
+		const subtle = globalThis.crypto?.subtle;
+		if (!subtle || !tokens) return true;
+		const sent = new Set(signal.t);
+		for (const token of tokens) {
+			const bytes = new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(`${signal.s}.${token}`)));
+			let text = '';
+			for (const byte of bytes.subarray(0, 9)) text += String.fromCharCode(byte);
+			if (sent.has(btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))) return true;
+		}
+		return false;
+	};
 	const wake = async () => {
 		if (typeof root.__mReask === 'function') return;
 		root.__marklessDelegatedDispatch = true;
@@ -66,10 +85,23 @@ export function runInlineChangesWake(
 	};
 	const page = {
 		here: () => !handoff.ended && root.isConnected && location.pathname + location.search === address,
-		hear: (next: string | undefined) => {
-			if (next === version) return;
-			version = next;
-			void pull();
+		hear: (signal: ChangesSignal) => {
+			heard = heard.then(async () => {
+				if (signal.v === version) return;
+				const previous = version;
+				version = signal.v;
+				// A page that heard every signal since it was answered, and holds none of the data this one names, keeps what it shows.
+				if (
+					!pulling &&
+					signal.t &&
+					signal.p === previous &&
+					signal.k === key &&
+					trusted() &&
+					!(await touches(signal))
+				)
+					return;
+				void pull();
+			});
 		},
 	};
 	// One ask in flight; signals that arrive meanwhile make one more ask once it lands.
@@ -87,15 +119,23 @@ export function runInlineChangesWake(
 			});
 			if (response.status === 200 && response.headers.get('content-type')?.startsWith('application/json')) {
 				const text = await response.text();
-				Object.assign(held, (JSON.parse(text) as ChangesStamp).held);
-				if (handoff.deliver) handoff.deliver(text);
-				else {
-					handoff.queue.push(text);
-					void wake();
+				const answer = JSON.parse(text) as ChangesStamp & { readonly values?: unknown; readonly load?: unknown };
+				Object.assign(held, answer.held);
+				tokens = answer.t;
+				key = answer.k;
+				if (answer.values || answer.load) {
+					if (handoff.deliver) handoff.deliver(text);
+					else {
+						handoff.queue.push(text);
+						void wake();
+					}
 				}
 				// A redirect, a refusal or an error is what a request for the page now answers: these values are no longer this viewer's.
-			} else if (response.status !== 204) handoff.ended = true;
-		} catch {}
+			} else if (response.status === 204) tokens = undefined;
+			else handoff.ended = true;
+		} catch {
+			tokens = undefined;
+		}
 		pulling = false;
 		if (again && page.here()) setTimeout(pull, 250);
 	};
@@ -107,9 +147,9 @@ export function runInlineChangesWake(
 		const opened = (line.source = new EventSource(`${path}?viewer=${line.viewer}`));
 		opened.onmessage = (event) => {
 			line.failures = 0;
-			line.version = (JSON.parse(event.data) as { readonly v?: string }).v;
+			const signal = (line.signal = JSON.parse(event.data) as ChangesSignal);
 			for (const shown of line.pages)
-				if (shown.here()) shown.hear(line.version);
+				if (shown.here()) shown.hear(signal);
 				else line.pages.delete(shown);
 			if (line.pages.size === 0) close();
 		};
@@ -125,7 +165,7 @@ export function runInlineChangesWake(
 	}
 	line.pages.add(page);
 	// A page that lands in place after the connection heard a version asks at once if its own is another.
-	if (line.version !== undefined) page.hear(line.version);
+	if (line.signal) page.hear({ v: line.signal.v });
 	(globalThis.requestIdleCallback ?? setTimeout)(open);
 }
 
