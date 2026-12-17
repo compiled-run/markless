@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { dirname, isAbsolute, join, relative } from 'pathe';
-import type { Plugin } from 'vite';
-import { analyzeModuleCallReach, type ModuleCallReach } from '@markless/compiler';
+import { createIdResolver, type Plugin } from 'vite';
+import {
+	analyzeModuleCallReach,
+	builtinModuleReadKind,
+	type ModuleCallReach,
+} from '@markless/compiler';
 import { isPageModuleFile, normalizeRouteFileId } from '../route-manifest.ts';
 import type { DataFacts } from '../data-names.ts';
 import {
@@ -27,12 +32,17 @@ const OUTSIDE_READS = new Set(['network', 'worker', 'code']);
 
 type ModuleKind = 'reports' | 'framework' | 'outside' | 'state' | 'none';
 
+/** A module the server loads at run time rather than from the build: a Node built-in, or an installed file and its code. */
+export type RuntimeModule = { readonly builtin: string } | { readonly id: string; readonly code: string };
+
 export type GraphView = {
 	readonly imports: (id: string) => readonly string[] | undefined;
 	readonly external: (id: string) => boolean;
 	readonly transformed: (id: string) => string | null | undefined;
 	readonly rendered: (id: string) => string | null | undefined;
 	readonly reports: (id: string) => boolean;
+	/** What an import the build leaves to run time loads, as the server resolves it; undefined when it cannot be found. */
+	readonly runtimeModule: (specifier: string, importer: string) => RuntimeModule | undefined;
 };
 
 /** The module source as served by the virtual id: the facts, filled in once the server build's graph is known. */
@@ -89,27 +99,11 @@ export function moduleKind(id: string, view: GraphView): ModuleKind {
 	// What the compiler splits out of an app module is judged in that module's own source; its imports are still followed.
 	if (id.startsWith('\0virtual:markless:')) return 'none';
 	const rendered = view.rendered(id);
+	if (rendered && reachesOutside(factsOf(id, rendered))) return 'outside';
 	if (rendered) {
-		const shipped = factsOf(id, rendered);
-		if (shipped.unparsed || shipped.usesGlobalObject) return 'outside';
-		for (const unit of shipped.units) {
-			if (unit.unfollowable.some((site) => site.reason !== 'import-meta')) return 'outside';
-			for (const read of unit.hostReads)
-				if (
-					OUTSIDE_READS.has(read.kind) ||
-					(read.kind === 'node' && !read.name.startsWith('process.env'))
-				)
-					return 'outside';
-		}
-	}
-	// Module state as the author wrote it: the compiled code also keeps the compiler's own per-render values.
-	const path = id.replace(/[?#].*$/, '');
-	const source =
-		SOURCE_FILE.test(path) && isAbsolute(path) ? readSource(path) : view.transformed(id);
-	if (rendered) {
-		if (!source) return 'outside';
-		const facts = factsOf(path, source);
-		if (facts.unparsed) return 'outside';
+		const facts = authoredFacts(id, view);
+		if (!facts || facts.unparsed) return 'outside';
+		const path = id.replace(/[?#].*$/, '');
 		// A component's kept values are made anew at each render; anywhere else a kept value may outlive the request.
 		const component = path.endsWith('.tsrx');
 		if (facts.changing.some((name) => !component || outlivesACall(facts, name))) return 'state';
@@ -118,6 +112,100 @@ export function moduleKind(id: string, view: GraphView): ModuleKind {
 }
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|tsrx)$/;
+
+// What code reaches past the process, or cannot be followed.
+function reachesOutside(facts: ModuleCallReach): boolean {
+	if (facts.unparsed || facts.usesGlobalObject) return true;
+	return facts.units.some(
+		(unit) =>
+			unit.unfollowable.some((site) => site.reason !== 'import-meta') ||
+			unit.hostReads.some(
+				(read) =>
+					OUTSIDE_READS.has(read.kind) ||
+					(read.kind === 'node' && !read.name.startsWith('process.env')),
+			),
+	);
+}
+
+const authoredByBuild = new WeakMap<GraphView, Map<string, ModuleCallReach | undefined>>();
+
+// The module as the author wrote it: the compiled code also keeps the compiler's own per-render values.
+function authoredFacts(id: string, view: GraphView): ModuleCallReach | undefined {
+	let authoredByModule = authoredByBuild.get(view);
+	if (!authoredByModule) authoredByBuild.set(view, (authoredByModule = new Map()));
+	if (authoredByModule.has(id)) return authoredByModule.get(id);
+	const path = id.replace(/[?#].*$/, '');
+	const source =
+		SOURCE_FILE.test(path) && isAbsolute(path) ? readSource(path) : view.transformed(id);
+	const facts = source ? factsOf(path, source) : undefined;
+	authoredByModule.set(id, facts);
+	return facts;
+}
+
+const installedByFile = new Map<string, { readonly code: string; readonly facts: ModuleCallReach }>();
+
+function installedFacts(module: { readonly id: string; readonly code: string }): ModuleCallReach {
+	const known = installedByFile.get(module.id);
+	if (known?.code === module.code) return known.facts;
+	const facts = factsOf(module.id, module.code);
+	installedByFile.set(module.id, { code: module.code, facts });
+	return facts;
+}
+
+// An installed file runs as written, so its own code decides: no tree-shaking, no component values.
+function installedKind(facts: ModuleCallReach): ModuleKind {
+	if (reachesOutside(facts)) return 'outside';
+	return facts.changing.length > 0 ? 'state' : 'none';
+}
+
+/**
+ * Whether the importer only hands what it imports from `specifier` to `instanceof`: every use is such a test, and the
+ * import is neither re-exported nor loaded dynamically.
+ */
+function onlyTestedImport(importer: ModuleCallReach, specifier: string): ReadonlySet<string> | undefined {
+	const index = importer.imports.findIndex((entry) => entry.specifier === specifier);
+	if (index < 0 || importer.imports[index]!.dynamic) return undefined;
+	if (importer.imports.findIndex((entry, at) => at > index && entry.specifier === specifier) >= 0) return undefined;
+	if (Object.values(importer.exports).some((target) => 'import' in target && target.import === index)) return undefined;
+	if (importer.starExports.includes(index)) return undefined;
+	const names = new Set<string>();
+	for (const unit of importer.units)
+		for (const use of unit.uses) {
+			if (!('import' in use.target) || use.target.import !== index) continue;
+			if (use.how !== 'escape' || !use.instanceOf || use.target.name === '*') return undefined;
+			names.add(use.target.name);
+		}
+	return names.size > 0 ? names : undefined;
+}
+
+/**
+ * Whether `instanceof` against the export `name` runs no code: it is a class extending a built-in error class (or
+ * nothing), whose body holds only its constructor and methods under plain names, so it has no `Symbol.hasInstance`.
+ */
+function plainErrorClass(specifier: string, importer: string, name: string, view: GraphView, depth = 0): boolean {
+	if (depth > 16) return false;
+	const module = view.runtimeModule(specifier, importer);
+	if (!module || 'builtin' in module) return false;
+	const facts = installedFacts(module);
+	const target = facts.exports[name];
+	if (!target) return false;
+	if ('import' in target) {
+		const next = facts.imports[target.import]?.specifier;
+		return next !== undefined && target.name !== '*' && plainErrorClass(next, module.id, target.name, view, depth + 1);
+	}
+	const owner = facts.units[target.unit];
+	if (owner?.kind !== 'class' || owner.superClass || owner.unfollowable.length > 0) return false;
+	const initialised = facts.units.some((unit) =>
+		unit.uses.some((use) => 'unit' in use.target && use.target.unit === target.unit && use.how === 'member'),
+	);
+	if (initialised) return false;
+	const accounted = new Set<number>([target.unit]);
+	for (const use of owner.uses) if ('unit' in use.target && use.how === 'call') accounted.add(use.target.unit);
+	for (const member of facts.members) accounted.add(member.unit);
+	return facts.units.every(
+		(unit, index) => accounted.has(index) || unit.offset <= owner.offset || unit.offset >= owner.end,
+	);
+}
 
 /**
  * Whether a changing value lives as long as the module: a module variable, or a value a function keeps between calls
@@ -189,8 +277,36 @@ export function entryFacts(
 	const reach = (starts: readonly string[]): string[] | undefined => {
 		const names = new Set<string>();
 		const seen = new Set<string>();
+		const seenInstalled = new Set<string>();
 		const pending = [...starts];
-		while (pending.length > 0) {
+		const installed: Array<{ readonly id: string; readonly code: string }> = [];
+		// An import the build leaves to run time, from the module that names it; false when it reaches past the process.
+		const followRuntime = (specifier: string, importer: string, importerFacts: ModuleCallReach | undefined) => {
+			const tested = importerFacts && onlyTestedImport(importerFacts, specifier);
+			if (tested && [...tested].every((name) => plainErrorClass(specifier, importer, name, view))) {
+				// Only the class's identity is read; whatever its package does at load stays in that package.
+				names.add(IN_PROCESS_STATE);
+				return true;
+			}
+			const module = view.runtimeModule(specifier, importer);
+			if (!module) return false;
+			if ('builtin' in module) return builtinModuleReadKind(module.builtin) !== undefined;
+			installed.push(module);
+			return true;
+		};
+		while (pending.length > 0 || installed.length > 0) {
+			const file = installed.pop();
+			if (file) {
+				if (seenInstalled.has(file.id)) continue;
+				seenInstalled.add(file.id);
+				const facts = installedFacts(file);
+				const kind = installedKind(facts);
+				if (kind === 'outside') return undefined;
+				if (kind === 'state') names.add(IN_PROCESS_STATE);
+				for (const { specifier } of facts.imports)
+					if (!followRuntime(specifier, file.id, facts)) return undefined;
+				continue;
+			}
 			const id = pending.pop()!;
 			if (seen.has(id)) continue;
 			seen.add(id);
@@ -200,7 +316,10 @@ export function entryFacts(
 			if (kind === 'state') names.add(IN_PROCESS_STATE);
 			const imports = view.imports(id);
 			if (!imports) return undefined;
-			pending.push(...imports);
+			for (const imported of imports) {
+				if (!view.external(imported) || view.reports(imported)) pending.push(imported);
+				else if (!followRuntime(imported, id, authoredFacts(id, view))) return undefined;
+			}
 		}
 		return [...names].sort();
 	};
@@ -235,7 +354,7 @@ export function dataFactsPlugin(handlers: PageServerHandlersState): Plugin {
 		},
 		generateBundle: {
 			order: 'post',
-			handler(_options, bundle) {
+			async handler(_options, bundle) {
 				if (this.environment?.name !== 'ssr') return;
 				const chunks = Object.values(bundle).filter((output) => output.type === 'chunk');
 				const target = chunks.find((chunk) =>
@@ -264,6 +383,33 @@ export function dataFactsPlugin(handlers: PageServerHandlersState): Plugin {
 					transformed: (id) => this.getModuleInfo(id)?.code,
 					rendered: (id) => rendered.get(id),
 					reports: (id) => reporters.some((reporter) => reporter.reports(id)),
+					runtimeModule: (specifier, importer) => {
+						if (isBuiltin(specifier)) return { builtin: specifier };
+						const key = `${importer}\0${specifier}`;
+						if (installed.has(key)) return installed.get(key) ?? undefined;
+						unresolved.set(key, { specifier, importer });
+						return undefined;
+					},
+				};
+				// The run-time imports the facts asked about, resolved as the server will load them; judged again until none is new.
+				// Node's own choice for an import from ES modules: its conditions, `main` and no `module` field, nothing left out.
+				const resolveRuntime = createIdResolver(this.environment.config, {
+					conditions: ['node', 'import', 'module-sync'],
+					mainFields: [],
+					external: [],
+					noExternal: true,
+				});
+				const installed = new Map<string, RuntimeModule | null>();
+				const unresolved = new Map<string, { readonly specifier: string; readonly importer: string }>();
+				const settle = async () => {
+					await Promise.all(
+						[...unresolved].map(async ([key, { specifier, importer }]) => {
+							const file = await resolveRuntime(this.environment, specifier, importer).catch(() => undefined);
+							const code = file && isAbsolute(file) && !/[?#]/.test(file) ? readSource(file) : undefined;
+							installed.set(key, file && code !== undefined ? { id: file, code } : null);
+						}),
+					);
+					unresolved.clear();
 				};
 				const pages = new Map<string, string>();
 				for (const id of rendered.keys()) {
@@ -290,9 +436,12 @@ export function dataFactsPlugin(handlers: PageServerHandlersState): Plugin {
 				const writes = new Map<string, string>();
 				for (const file of [...served, ...appTaskFiles(handlers.nitro)])
 					if (!middleware.includes(file)) writes.set(relative(handlerRoot, file), file);
-				const filled = JSON.stringify(
-					JSON.stringify(entryFacts({ pages, writes, middleware }, view)),
-				);
+				let facts = entryFacts({ pages, writes, middleware }, view);
+				while (unresolved.size > 0) {
+					await settle();
+					facts = entryFacts({ pages, writes, middleware }, view);
+				}
+				const filled = JSON.stringify(JSON.stringify(facts));
 				target.code = target.code.replace(
 					JSON.stringify(DATA_FACTS_PLACEHOLDER),
 					() => filled,
