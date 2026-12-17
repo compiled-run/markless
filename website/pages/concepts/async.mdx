@@ -278,6 +278,54 @@ const mugs = computed(async () => {
 
 The bare `reload;` line is the read. It is what makes a change to `reload` run the recipe again. The list is marked busy from the moment you press **Reload**.
 
+## Load it again after anyone's save
+
+A save made somewhere else, by another person or in another tab, reaches every open page that shows that data. You write nothing for it: the mugs page above, with its one `computed`, already does it.
+
+```tsrx
+const mugs = computed(async () => await loadMugs());
+```
+
+When someone adds a mug from another tab, the list on this page shows it a few milliseconds after their save answers. Here is what Markless does, and why:
+
+- **What counts as a save.** A request to a file in your app's `api/` folder with any method other than `GET`, `HEAD` or `OPTIONS` that answers with a status below 400, from any page, any person, or a script such as curl. A save that fails changes nothing, so nothing is sent.
+- **Only what changed is sent.** After a save, Markless runs each value that open pages show once, as each person who shows it, and compares the answer with the one that person's page already has. A page whose answers are all the same hears nothing and sends no request. A page whose answer changed receives the new answer, and makes no request for it.
+- **Quiet, like a poll.** A new answer that arrives this way swaps in with no busy mark and no announcement, the way a [poll](#a-poll-refreshes-quietly) does. Text someone is typing, focus and the scroll position stay as they are.
+- **Your own save is not sent back.** The page that saved loads its values again itself, as [after any save](#load-it-again-after-a-save), so it is not also sent the same answers.
+- **A value still loading takes the new answer.** If a value is loading when its new answer arrives, the new answer replaces that load, so an answer from before the save never shows.
+- **A burst counts once.** Many saves in a row cost at most four rounds of checks a second, and the last answer always arrives.
+- **A hidden tab hears nothing.** It catches up when it is shown again, with only what changed while it was hidden.
+- **Each person gets their own answer.** Two people share one check only when the page address, their cookies and their authorization are the same, so one person's data is never sent to another.
+- **A value you changed by hand loads itself.** When someone changes what a value reads, for example by picking a filter, a new answer for the old choice does not fit, so that value loads again on its own, quietly.
+- **A failed check says so.** If a value cannot be read after a save, the page loads it itself, keeps the last answer, and shows `@catch` after it, as [a failed refresh](#a-failed-refresh-keeps-the-last-answer) does. The next save that works clears it.
+
+### Work your server runs on its own
+
+A [Nitro task](https://nitro.build/docs/tasks) counts as a save when it finishes without throwing, whether Nitro runs it on its schedule or your code starts it with `runTask`. A task that changes data on a timer, such as one that marks overdue invoices, reaches open pages the same way:
+
+```ts title="tasks/overdue.ts"
+import { defineTask } from 'nitro/task';
+import { markOverdueInvoices } from '../server/invoices.ts';
+
+export default defineTask({
+	meta: { description: 'Marks invoices past their due date' },
+	async run() {
+		return { result: await markOverdueInvoices() };
+	},
+});
+```
+
+Turn tasks on with `nitro: { experimental: { tasks: true }, scheduledTasks: { '*/5 * * * *': ['overdue'] } }` in your Vite config.
+
+### Limits
+
+- **Data your app never hears about**, such as another company's API, never arrives this way. Check it [on a timer](#check-for-new-data-on-a-timer).
+- **A separate program that writes to your database**, such as a script you run by hand, is not supported yet: open pages do not hear its writes.
+- **Several copies of your server** each hear only the saves and tasks they ran themselves.
+- **A value that holds the time it loaded**, such as `loadedAt: new Date()`, is different on every check, so it is sent after every save. Keep a time like that outside the loaded value if only one part of the page shows it.
+- **Phone apps** do not receive new answers yet. Their values load again after their own saves and when the person comes back to the page.
+- **A host that runs each request as a short function** cannot keep the page's connection open. Nothing breaks: values load again after the page's own saves and when the person comes back.
+
 ## The old answer stays until the new one is ready
 
 Once a forecast is on the page, picking another city keeps it there while the new one loads, however long that takes. `@pending` does not come back. Swapping the forecast out would lose what the person was doing in it: where they had scrolled, which field had focus, and what they had typed. Meanwhile each element that shows the value gets `aria-busy="true"`, so you can style the wait.
@@ -1097,6 +1145,8 @@ export function loadForecast(
 - When a refresh times out, the last forecast stays, and the message shows after it.
 
 ### Check for new data on a timer
+
+Data your own app saves needs no timer: [it arrives on its own](#load-it-again-after-anyones-save). A timer is for data that changes somewhere your app does not hear about.
 
 `setInterval` in `attach` adds one to `tick` every five seconds. The function `attach` returns stops the timer when the section leaves the page.
 
