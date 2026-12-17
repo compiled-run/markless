@@ -952,6 +952,29 @@ test('generated logger formats specialized interaction snapshots in the lazy bri
 	expect(attributes.get('data-markless-log-last')).toContain('this keydown +');
 });
 
+test('a pointer move the inline resumer forwards only to be logged prints nothing', async () => {
+	const attributes = stubExecutionLogDom();
+	(globalThis as ExecutionLogGlobal).__mxLog = new Set();
+	const printed: string[] = [];
+	for (const method of ['info', 'log', 'groupCollapsed'] as const)
+		vi.spyOn(console, method).mockImplementation((line: unknown) => printed.push(String(line)));
+	vi.spyOn(console, 'groupEnd').mockImplementation(() => {});
+
+	const mod = await importExecutionLogModule(executionLogVirtualModuleSource());
+	await mod.installMarklessExecutionLog({
+		printResumeSummary: false,
+		moduleSizes: { [MARKLESS_EXECUTION_LOG_MODULE_ID]: { raw: 2048, instrument: true } },
+	});
+	for (const type of ['pointermove', 'pointerout'])
+		await mod.logMarklessSpecializedInteraction(
+			{ event: { type, target: { tagName: 'SECTION' } }, eventRecord: null, logOnly: true },
+			new Set((globalThis as ExecutionLogGlobal).__mxLog),
+		);
+
+	expect(printed).toEqual([]);
+	expect(attributes.has('data-markless-log-last')).toBe(false);
+});
+
 // The inline resumer wakes with `event: 0`; the click that caused it arrives a
 // task later. Counting the wake charges one user gesture as two interactions.
 test('generated logger counts an eventless wake as a resume, not an interaction', async () => {
