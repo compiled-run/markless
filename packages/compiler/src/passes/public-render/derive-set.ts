@@ -120,9 +120,7 @@ function moduleConstantComputedGraphNodeIds(input: PublicRenderModuleInput): Rea
 		...input.protocolState.computed.flatMap((computed) =>
 			computed.deriveOnRead ? [computed.graphNodeId] : [],
 		),
-		...keyedCollectionGraphNodeIds(input).filter(
-			(id) => !rowsComposeFromCollection(input, id),
-		),
+		...keyedCollectionGraphNodeIds(input).filter((id) => !rowsComposeFromCollection(input, id)),
 	]);
 	return new Set(
 		input.symbolResolver.symbols.flatMap((symbol) =>
@@ -160,7 +158,10 @@ function rowsComposeFromCollection(input: PublicRenderModuleInput, collectionId:
 	};
 	return input.renderData.chunks.some((chunk) =>
 		chunk.slots.some(
-			(slot) => slot.kind === 'repeat' && repeatIds.has(slot.repeatId) && composes(slot.rowTemplateId),
+			(slot) =>
+				slot.kind === 'repeat' &&
+				repeatIds.has(slot.repeatId) &&
+				composes(slot.rowTemplateId),
 		),
 	);
 }
@@ -365,16 +366,17 @@ function directDeriveRootGraphNodeIds(
 		...repeatCollectionGraphNodeIds(chunks, input.renderData.repeats),
 		// A node this component reads ONLY to hand to the child it composes is
 		// still read by this render: without it the child is composed from the
-		// factory placeholder rather than from what this body just seeded. Row
-		// -scoped edges stay out - their props read locals only the row has.
+		// factory placeholder rather than from what this body just seeded. A row
+		// edge's other props read locals only the row has; an inline expression's
+		// computed never reads one, so it derives here too.
 		...componentEdgesFor(input, componentName).flatMap((edge) =>
-			rowScopedEdges.has(edge.id)
-				? []
-				: edge.props.flatMap((prop) =>
-						prop.kind === 'graph-reference' || prop.kind === 'spread'
-							? [prop.graphNodeId]
-							: [],
-					),
+			edge.props.flatMap((prop) =>
+				(prop.kind === 'graph-reference' || prop.kind === 'spread') &&
+				(!rowScopedEdges.has(edge.id) ||
+					prop.graphNodeId.startsWith(TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX))
+					? [prop.graphNodeId]
+					: [],
+			),
 		),
 		...componentHandlerReadGraphNodeIds(input, componentName),
 		// A composite residue over a shared instance (`checkbox.checked === true`)
@@ -551,7 +553,10 @@ function computedReadingExpressions(
 				return [
 					{
 						id: symbol.id,
-						emission: { kind: 'callback', description: `"${symbol.eventName}" handler` },
+						emission: {
+							kind: 'callback',
+							description: `"${symbol.eventName}" handler`,
+						},
 						source: symbol.source,
 						reads: symbol.reads ?? [],
 					},
@@ -560,7 +565,10 @@ function computedReadingExpressions(
 				return [
 					{
 						id: symbol.id,
-						emission: { kind: 'callback', description: `"${symbol.propName}" callback` },
+						emission: {
+							kind: 'callback',
+							description: `"${symbol.propName}" callback`,
+						},
 						source: symbol.source,
 						reads: symbol.reads ?? [],
 					},
@@ -669,7 +677,9 @@ function foreignCopiedBodies(input: PublicRenderModuleInput): ReadonlyArray<Fore
 }
 
 // A shared() async computed the server runs from a copy of its authored function.
-function foreignAsyncRunnerBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
+function foreignAsyncRunnerBodies(
+	input: PublicRenderModuleInput,
+): ReadonlyArray<ForeignCopiedBody> {
 	return input.symbolResolver.symbols.flatMap((symbol) => {
 		if (symbol.kind !== 'async-computed-runner') return [];
 		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
@@ -687,7 +697,6 @@ function foreignAsyncRunnerBodies(input: PublicRenderModuleInput): ReadonlyArray
 	});
 }
 
-
 // A shared state's initializer the server render evaluates in place when its value could not be folded.
 function foreignStateSeedBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
 	return input.semanticGraph.graphBindings.flatMap((binding) => {
@@ -695,7 +704,14 @@ function foreignStateSeedBodies(input: PublicRenderModuleInput): ReadonlyArray<F
 		const definedIn = sharedDefinitionFilename(binding.id);
 		return definedIn === null || definedIn === moduleIdOf(input.source)
 			? []
-			: [{ graphNodeId: binding.id, name: binding.name, source: binding.initializerSource, definedIn }];
+			: [
+					{
+						graphNodeId: binding.id,
+						name: binding.name,
+						source: binding.initializerSource,
+						definedIn,
+					},
+				];
 	});
 }
 
