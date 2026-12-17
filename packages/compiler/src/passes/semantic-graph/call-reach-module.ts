@@ -123,6 +123,17 @@ const VALUE_WRAPPERS = new Set([
 ]);
 // A computed read off one of these can reach any global.
 const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'global']);
+const ERROR_CLASSES = new Set([
+	'Error',
+	'TypeError',
+	'RangeError',
+	'SyntaxError',
+	'ReferenceError',
+	'EvalError',
+	'URIError',
+	'AggregateError',
+]);
+const READ_ONLY_TABLE_METHODS = new Set(['includes', 'indexOf', 'lastIndexOf', 'join', 'at', 'slice', 'concat', 'toString']);
 
 class ModuleReader {
 	readonly #module: AnalyzedModule;
@@ -595,6 +606,12 @@ class ModuleReader {
 				: null;
 		const target = binding ? this.#targetOf(binding) : null;
 		if (target) this.#units[unit]!.superClass = target;
+		else if (
+			superClass.type === 'Identifier' &&
+			this.#module.referenceOf(superClass as never)?.binding === null &&
+			ERROR_CLASSES.has(String(superClass.name))
+		)
+			return;
 		else
 			this.#units[unit]!.unfollowable.push({
 				reason: 'reflection',
@@ -721,6 +738,7 @@ class ModuleReader {
 		const called = parent?.type === 'CallExpression' && parent.callee === node;
 		if (!called || unit === TOP_LEVEL) return;
 		const root = this.#rootBinding(object);
+		if (root && this.#searchesLiteralTable(node, object, root)) return;
 		if (root) this.#closureWrite(root, unit, 'method-call', node.start);
 		if (root && this.#isModuleValue(root)) {
 			facts.moduleWrites.push({ name: root.name, how: 'method-call', offset: node.start });
@@ -815,7 +833,8 @@ class ModuleReader {
 			parent = parentOf(this.#module, current);
 		}
 		if (!parent) return false;
-		if (parent.type === 'CallExpression' && parent.callee === current) return current === node;
+		if (parent.type === 'CallExpression' && parent.callee === current)
+			return current === node || this.#searchesLiteralTable(current, node, binding);
 		switch (parent.type) {
 			case 'BinaryExpression':
 			case 'TemplateLiteral':
@@ -835,6 +854,17 @@ class ModuleReader {
 			default:
 				return false;
 		}
+	}
+
+	// `codes.includes(code)`: a method of a table of literals that takes no callback and never changes its array.
+	#searchesLiteralTable(callee: Ast, node: Ast, binding: Binding): boolean {
+		return (
+			callee.type === 'MemberExpression' &&
+			unwrap(callee.object as Ast) === unwrap(node) &&
+			!callee.computed &&
+			READ_ONLY_TABLE_METHODS.has(String(unwrap(callee.property as Ast).name)) &&
+			this.#holdsLiteralTable(binding)
+		);
 	}
 
 	// A `const` whose value is a literal can never change, wherever it is handed.
