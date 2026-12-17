@@ -779,6 +779,48 @@ function componentResidueLocals(
 	};
 }
 
+// Expressions the browser never shows that read a server-only prop, directly or through a body `const`: it has no such prop.
+function unshownServerOnlyResidues(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	componentAst: AnyNode | undefined,
+	sources: ReadonlyArray<string>,
+	shown: ClientResidueScope,
+	readDependencies: ReturnType<typeof createResidueDependencyReader>,
+): ReadonlySet<string> {
+	const propNames = new Set(
+		(input.semanticGraph.serverOnlyProps ?? []).flatMap((prop) =>
+			prop.componentName === componentName ? [prop.propName] : [],
+		),
+	);
+	if (propNames.size === 0) return new Set();
+	const names = new Set(
+		input.semanticGraph.componentPropBindings.flatMap((declaration) =>
+			declaration.componentName === componentName &&
+			declaration.propPath.length === 1 &&
+			propNames.has(declaration.propPath[0]!)
+				? [declaration.localName]
+				: [],
+		),
+	);
+	if (names.size === 0) return new Set();
+	const kept = new Set(clientResidueSources(input, componentName, shown));
+	const readsName = (source: string) => {
+		const dependencies = readDependencies(source, 'expression');
+		return !dependencies.analysisFailed && [...names].some((name) => dependencies.names.has(name));
+	};
+	return new Set(
+		sources.filter(
+			(source) =>
+				!kept.has(source) &&
+				(readsName(source) ||
+				componentResidueLocals(input, componentAst, [source], readDependencies).declarations.some(
+					(local) => readsName(local.source),
+				)),
+		),
+	);
+}
+
 // The client reader is the same compiled switch the server module emits; only
 // its prelude differs, because the browser has no render body to stand in for
 // component scope and must bind each referenced name from the evaluated graph.
@@ -788,6 +830,8 @@ export function emitClientResidueReader(
 	rootComponentName: string | undefined,
 	componentAst: AnyNode | undefined,
 	scope?: ClientResidueScope,
+	// What the browser shows; the rest it draws only around a @try it settles, and drops.
+	shown?: ClientResidueScope,
 ): string | null {
 	const componentChunks = input.renderData.chunks.filter(
 		(chunk) => chunk.componentName === componentName,
@@ -796,8 +840,20 @@ export function emitClientResidueReader(
 	const handles = elementHandleIdSources(componentChunks);
 	if (sources.length === 0 && handles.length === 0) return null;
 	const literals = constantPropLiterals(input, componentName);
-	const evaluatedSources = sources.filter((source) => !literals.has(source));
 	const readDependencies = createResidueDependencyReader();
+	const serverOnly = shown
+		? unshownServerOnlyResidues(
+				input,
+				componentName,
+				componentAst,
+				sources.filter((source) => !literals.has(source)),
+				shown,
+				readDependencies,
+			)
+		: new Set<string>();
+	const evaluatedSources = sources.filter(
+		(source) => !literals.has(source) && !serverOnly.has(source),
+	);
 	const {
 		declarations: locals,
 		text,
@@ -925,6 +981,7 @@ export function emitClientResidueReader(
 				return entry.replace(':return ', `:{${declarations}return `) + '}';
 			})
 			.join(''),
+		[...serverOnly].map((source) => `case ${JSON.stringify(source)}:return undefined;`).join(''),
 		sources
 			.flatMap((source) => {
 				const literal = literals.get(source);

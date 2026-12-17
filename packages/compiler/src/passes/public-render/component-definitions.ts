@@ -11,6 +11,7 @@ import {
 	componentInitializerResidues,
 	emitClientResidueReader,
 	emitClientResidueReaderPrelude,
+	type ClientResidueScope,
 } from './residue-reader.ts';
 import { resumeReadGraphNodeIds } from './derive-set.ts';
 import {
@@ -34,6 +35,7 @@ import {
 	staticHostLocators,
 } from './shared.ts';
 import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
+import { browserRenderedParts } from './browser-rendered.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
 import { armEscalationCandidateSiteIds } from '../symbol-modules.ts';
@@ -62,6 +64,12 @@ export function collectPublicRenderComponentDefinitions(
 	});
 
 	const residueReaderPrelude = emitClientResidueReaderPrelude(input, [...componentNames]);
+	let browserParts: ReturnType<typeof browserRenderedParts> | undefined;
+	const shownParts = () => (browserParts ??= browserRenderedParts(input));
+	const shownResidues: ClientResidueScope = {
+		inChunk: (chunkId) => shownParts().chunkIds.has(chunkId),
+		withInitializers: (componentName) => shownParts().componentNames.has(componentName),
+	};
 	// A CSR mount derives these for the render and then drops the value, so they are served as on a resumed page.
 	const resumeReads = resumeReadGraphNodeIds(input);
 	const resumeReadComputedIds = new Set(
@@ -444,6 +452,8 @@ export function collectPublicRenderComponentDefinitions(
 				componentName,
 				rootInfo.componentName,
 				componentNode,
+				undefined,
+				shownResidues,
 			);
 			if (!readerSource) return {};
 			return {
