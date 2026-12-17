@@ -240,6 +240,7 @@
 		"packages/router/test/vite/stream-arm-adopted.test.ts",
 		"packages/router/test/vite/stream-settle-failure.test.ts",
 		"packages/router/test/vite/submit-hold-preload.test.ts",
+		"packages/router/test/vite/tabs-streamed-arm-built.test.ts",
 		"packages/router/test/vite/top-level-control-flow.test.ts",
 		"packages/router/test/vite/tracked-files.test.ts",
 		"packages/router/test/vite/unminified-build.test.ts",
