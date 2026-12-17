@@ -7,10 +7,15 @@ export default defineConfig({
 	test: {
 		passWithNoTests: true,
 	},
+	lint: {
+		categories: { correctness: 'error' },
+	},
 	fmt: {
 		useTabs: true,
 		tabWidth: 4,
 		printWidth: 100,
 		singleQuote: true,
+		// oxfmt 0.68 ends each page's template with `;`, which the Markless docs do not write.
+		ignorePatterns: ['**/*.tsrx'],
 	},
 });

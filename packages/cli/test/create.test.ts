@@ -312,8 +312,14 @@ test('an --editor that npm create kept as its own setting still picks the editor
 	const cases = [
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'zed' }, editor: 'zed' },
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'none' }, editor: 'none' },
-		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' }, editor: 'vscode' },
-		{ env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' }, editor: 'vscode' },
+		{
+			env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' },
+			editor: 'vscode',
+		},
+		{
+			env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' },
+			editor: 'vscode',
+		},
 	] as const;
 	for (const { env, editor } of cases) {
 		const root = await makeWorkspace();
@@ -424,6 +430,8 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		build: 'vp build',
 		check: 'vp check && vp run typecheck',
 		dev: 'vp dev',
+		lint: 'vp lint',
+		postinstall: 'node scripts/lint-setup.mjs',
 		preview: 'vp preview',
 		test: 'vp test',
 		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
@@ -438,6 +446,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		'@markless/compiler',
 		'@markless/typescript-plugin',
 		'@tsrx/content-mapper',
+		'@tsrx/oxc',
 		'typescript',
 		'vite',
 	]);
@@ -462,7 +471,10 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, '.copilot'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.cursor'))).resolves.toBe(false);
 	expect(packageJson.scripts).not.toHaveProperty('doctor');
-	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual(['route-types.mjs']);
+	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual([
+		'lint-setup.mjs',
+		'route-types.mjs',
+	]);
 	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'public'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);
@@ -499,7 +511,9 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		'vite.config.ts',
 	]);
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
-	expect(viteConfig).not.toContain('lint');
+	expect(viteConfig).not.toContain('markless-router-env');
+	expect(viteConfig).toContain("lint: {\n\t\tcategories: { correctness: 'error' },\n\t},");
+	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsrx'],");
 	// `test` passes on a new app before it has a test file.
 	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });
@@ -638,10 +652,7 @@ test('generates docs with MDX routes and the components they show', async () => 
 	await expect(readdir(join(appRoot, 'components'))).resolves.toEqual(['docs']);
 	await expect(
 		readdir(join(appRoot, 'components/docs')).then((names) => names.toSorted()),
-	).resolves.toEqual([
-		'Article.tsrx',
-		'Nav.tsrx',
-	]);
+	).resolves.toEqual(['Article.tsrx', 'Nav.tsrx']);
 	expect(indexMdx).toContain('# Markless Router Docs');
 	expect(catchAllMdx).toContain('<Nav />');
 	expect(catchAllMdx).toContain('<Article title="Guide">');
@@ -689,11 +700,12 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 				expect(range, `${format} dep ${name}`).not.toContain('catalog:');
 				expect(range, `${format} dep ${name}`).not.toContain('link:');
 				expect(range, `${format} dep ${name}`).not.toContain('file:');
-				expect(range, `${format} dep ${name}`).toMatch(/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/);
+				expect(range, `${format} dep ${name}`).toMatch(
+					/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/,
+				);
 			}
 		}),
 	);
-
 });
 
 test('a node-format manifest lets npm and pnpm install the vite-plus vite alias', async () => {
@@ -1091,7 +1103,9 @@ test('refuses, explains, and still succeeds when a declared member cannot instal
 			`To install: run \`${manager} install\` at ${root}, or move packages/newapp outside that workspace.`,
 		);
 		// A skipped install is not a failed one: the app is still scaffolded.
-		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(true);
+		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(
+			true,
+		);
 	}
 });
 
