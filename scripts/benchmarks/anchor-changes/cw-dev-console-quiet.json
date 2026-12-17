@@ -1,0 +1,136 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 77,
+			"reason": "dev console load line printed by the inline resumer (localhost-only log), a handler-threw flag in resume-events, and router link hints that prefetch a not-yet-followed destination's stylesheet instead of preloading it (Chrome's unused-preload warning); PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 77,
+			"reason": "dev console load line printed by the inline resumer (localhost-only log), a handler-threw flag in resume-events, and router link hints that prefetch a not-yet-followed destination's stylesheet instead of preloading it (Chrome's unused-preload warning); PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 77,
+			"reason": "dev console load line printed by the inline resumer (localhost-only log), a handler-threw flag in resume-events, and router link hints that prefetch a not-yet-followed destination's stylesheet instead of preloading it (Chrome's unused-preload warning); PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 110,
+			"reason": "dev console load line printed by the inline resumer (localhost-only log), a handler-threw flag in resume-events, and router link hints that prefetch a not-yet-followed destination's stylesheet instead of preloading it (Chrome's unused-preload warning); PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 110,
+			"reason": "dev console load line printed by the inline resumer (localhost-only log), a handler-threw flag in resume-events, and router link hints that prefetch a not-yet-followed destination's stylesheet instead of preloading it (Chrome's unused-preload warning); PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"executedChars"
+			],
+			"delta": 56,
+			"reason": "executed at load: the inline dev log load line, the handler-threw flag and the link stylesheet hint; measured +56 chars (bench) / +189 chars (docs) on PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 56,
+			"reason": "executed at load: the inline dev log load line, the handler-threw flag and the link stylesheet hint; measured +56 chars (bench) / +189 chars (docs) on PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 56,
+			"reason": "executed at load: the inline dev log load line, the handler-threw flag and the link stylesheet hint; measured +56 chars (bench) / +189 chars (docs) on PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 189,
+			"reason": "executed at load: the inline dev log load line, the handler-threw flag and the link stylesheet hint; measured +56 chars (bench) / +189 chars (docs) on PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 189,
+			"reason": "executed at load: the inline dev log load line, the handler-threw flag and the link stylesheet hint; measured +56 chars (bench) / +189 chars (docs) on PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 189,
+			"reason": "executed at load: the inline dev log load line, the handler-threw flag and the link stylesheet hint; measured +56 chars (bench) / +189 chars (docs) on PR #1648 run 50096304795 over 4319069e6 run 49933284881",
+			"date": "2026-12-17"
+		}
+	]
+}
