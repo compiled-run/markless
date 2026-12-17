@@ -165,9 +165,21 @@ function rowsComposeFromCollection(input: PublicRenderModuleInput, collectionId:
 	);
 }
 
+// A child's handler reads the node its prop was passed from, so the composer serves it.
+function handlerCaptureRouteReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return input.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+		symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
+			? symbol.captureSlots.flatMap((slot) =>
+					slot.routes.flatMap((route) => (route.kind === 'graph-reference' ? [route.graphNodeId] : [])),
+				)
+			: [],
+	);
+}
+
 function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
 	return [
 		...input.symbolResolver.symbols.flatMap(authoredHandlerReads),
+		...handlerCaptureRouteReads(input),
 		...flippedArmReadGraphNodeIds(input),
 		...rowSlotReadGraphNodeIds(input),
 		// A lifted collection's derive can read a constant prop no browser graph holds.
