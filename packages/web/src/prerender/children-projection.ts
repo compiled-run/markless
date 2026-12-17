@@ -254,21 +254,13 @@ export function childrenProjectionChain(
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
-			const owner = chain[chain.length - 1];
-			const ownerSurface = owner
-				? childSurfaceOf(owner.surface, owner.edge.childComponentName, owner.edge.importSource)
-				: own;
-			const ownerDefinition = owner
-				? ownerSurface?.components[owner.edge.childComponentName]
-				: definition;
-			if (!ownerSurface || !ownerDefinition) continue;
+			// Every link is written in this component's own template, nested only by projection.
 			chain.push({
 				edge,
-				surface: ownerSurface,
-				definition: ownerDefinition,
+				surface: own,
+				definition,
 				rootsWidget:
-					widgetRootsOf(ownerSurface, edge.childComponentName, undefined, edge.importSource)
-						.length > 0,
+					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0,
 			});
 			if (walk(slot.projectionChunkId)) {
 				const rooted = chain.map((link) => link.rootsWidget).lastIndexOf(true);
@@ -289,9 +281,7 @@ export function childrenWidgetRootPath(
 	componentName: string,
 	importSource?: string,
 ): string {
-	return childrenProjectionChain(surface, componentName, importSource)
-		.map((link) => link.edge.symbolPrefix)
-		.join('');
+	return childrenProjectionChain(surface, componentName, importSource).at(-1)?.edge.symbolPrefix ?? '';
 }
 
 // The one slot that renders the component's own `children` prop, raw.

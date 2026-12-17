@@ -75,7 +75,8 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 		rootEdge.childComponentName,
 		rootEdge.importSource,
 	);
-	const composedRoot = chain.map((link) => link.edge.symbolPrefix).join('');
+	// A projected edge's prefix already spells the edges it is projected through.
+	const composedRoot = chain.at(-1)?.edge.symbolPrefix ?? '';
 	const inheritedSeeds = new Map(inherited ?? []);
 	// A carrier of an unseeded family roots it when the page gives it composition's
 	// standing, so the token has to be asked with WHERE this child stands, not just
@@ -149,8 +150,8 @@ function seedEdgeAndOwnTemplate(
 
 /**
  * The composed roots between a placed child's own template and the slot that
- * renders its `children`, innermost last. Each link's seeds belong to the widget
- * instance the parts read, so they run in the LINK OWNER's scope: its props, and
+ * renders its `children`, innermost last. Every link is written in the placed
+ * child's own template, so its seeds run in that child's scope: its props, and
  * the derives its module already emitted. A prop like `checked={group.allChecked}`
  * is a computed read, so the scope evaluates the same staged reads the render
  * would — no seed-time derive of its own.
@@ -163,24 +164,15 @@ function applyComposedChainSeeds(
 	props: Record<string, unknown>,
 	seeded: Map<string, unknown>,
 ): Awaitable<void> {
-	let ownerProps = props;
-	let ownerPrefix = symbolPrefix;
-	let ownerEdge = rootEdge;
-	return marklessWalk(chain.length, (index) => {
-		const link = chain[index]!;
-		return marklessThen(
-			composedScopeRead(context, link.definition, ownerEdge, ownerPrefix, ownerProps, seeded),
-			(read) =>
-				marklessThen(
-					applySharedSeeds(context, link.surface, ownerPrefix, link.edge, read, seeded),
-					() => {
-						ownerProps = edgeChildProps(context, link.surface, link.edge, read);
-						ownerPrefix += link.edge.symbolPrefix;
-						ownerEdge = link.edge;
-					},
-				),
-		);
-	});
+	const first = chain[0];
+	if (!first) return undefined;
+	return marklessThen(
+		composedScopeRead(context, first.definition, rootEdge, symbolPrefix, props, seeded),
+		(read) =>
+			marklessWalk(chain.length, (index) =>
+				applySharedSeeds(context, chain[index]!.surface, symbolPrefix, chain[index]!.edge, read, seeded),
+			),
+	);
 }
 
 /**
@@ -287,21 +279,13 @@ function childrenForwardChain(
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
-			const owner = chain[chain.length - 1];
-			const ownerSurface = owner
-				? childSurfaceOf(owner.surface, owner.edge.childComponentName, owner.edge.importSource)
-				: own;
-			const ownerDefinition = owner
-				? ownerSurface?.components[owner.edge.childComponentName]
-				: definition;
-			if (!ownerSurface || !ownerDefinition) continue;
+			// Every link is written in this component's own template, nested only by projection.
 			chain.push({
 				edge,
-				surface: ownerSurface,
-				definition: ownerDefinition,
+				surface: own,
+				definition,
 				rootsWidget:
-					widgetRootsOf(ownerSurface, edge.childComponentName, undefined, edge.importSource)
-						.length > 0,
+					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0,
 			});
 			if (walk(slot.projectionChunkId)) {
 				found = [...chain];
