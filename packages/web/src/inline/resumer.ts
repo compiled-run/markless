@@ -17,6 +17,7 @@ import {
 import type { MarklessExecutionLogMode } from '../dev-log.ts';
 import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overlay-handoff.ts';
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
+import { runInlineChangesWake } from './changes-wake.ts';
 import type { EarlyEventRoot } from './early-events.ts';
 import { marklessServedCensus } from './served-census.ts';
 import { inPlaceNavigation, IN_PLACE_NAVIGATION } from './in-place-navigation.ts';
@@ -156,6 +157,7 @@ export type InlineWakeSources = {
 	readonly selfWake: string;
 	readonly returnWake: string;
 	readonly storageWake: string;
+	readonly changesWake: string;
 	readonly moduleLoader: string;
 	/** The head script that fills in a prerendered page's saved storage() values, minified. */
 	readonly storagePaint?: string;
@@ -166,6 +168,7 @@ export function authoredInlineWakeSources(): InlineWakeSources {
 		selfWake: runInlineResumerSelfWake.toString(),
 		returnWake: runInlineResumerReturnWake.toString(),
 		storageWake: runInlineResumerStorageWake.toString(),
+		changesWake: runInlineChangesWake.toString(),
 		moduleLoader: INLINE_MODULE_LOADER_SOURCE,
 	};
 }

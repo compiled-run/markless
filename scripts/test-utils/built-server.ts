@@ -17,6 +17,8 @@ export type BuiltServer = {
 	waitForOutput(text: string): Promise<string>;
 	/** Stops the server and resolves once its process has exited; a server still running after a short grace is killed. */
 	close(signal?: NodeJS.Signals): Promise<void>;
+	/** The signal that ended the process, once it has exited: `SIGKILL` when it outlived the grace. */
+	exitSignal(): NodeJS.Signals | null;
 };
 
 /**
@@ -83,6 +85,7 @@ export function startBuiltServer(
 					output: () => output,
 					waitForOutput,
 					close,
+					exitSignal: () => child.signalCode,
 				});
 		});
 		child.stderr.on('data', append);

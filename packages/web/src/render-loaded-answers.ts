@@ -1,0 +1,45 @@
+import { serializeRuntimeAsyncSnapshots } from '@markless/serializer';
+import { renderSsrOutput, storageRenderContext, type SsrRenderable } from './render-to-string.ts';
+
+import type { LoadedAnswer, Run } from './served-answers.ts';
+
+export type { LoadedAnswer };
+
+/**
+ * Renders a page as a document request would and returns the settled answer of each async value it shows. When every
+ * value in `needed` settled in the first pass, those answers are returned without the second pass that would reach
+ * values only a settled answer reveals.
+ */
+export async function renderLoadedAnswers(
+	component: SsrRenderable,
+	options: { readonly props?: unknown; readonly cookie?: string | null; readonly needed?: ReadonlySet<string> },
+): Promise<LoadedAnswer[]> {
+	const runs = new Map<string, Run>();
+	const storage = storageRenderContext(options.cookie);
+	let output = await renderSsrOutput(component, options.props, { ...storage, streaming: { runs, prestart: true } });
+	if (runs.size > 0) await Promise.all([...runs.values()].map((run) => run.promise));
+	const { needed } = options;
+	if (needed && needed.size > 0 && [...needed].every((graphNodeId) => runs.get(graphNodeId)?.settled))
+		return serializeRuntimeAsyncSnapshots(
+			[...needed].map((graphNodeId) => ({ graphNodeId, async: true, snapshot: runs.get(graphNodeId)!.settled }) as never),
+		)
+			.filter((record) => record.snapshot?.status === 'fulfilled' || record.snapshot?.status === 'rejected')
+			.map((record) => ({ graphNodeId: record.graphNodeId, snapshot: record.snapshot! }));
+	if (runs.size > 0) {
+		output = await renderSsrOutput(component, options.props, {
+			...storage,
+			streaming: { runs, deadline: new Promise<never>(() => {}) },
+		});
+	}
+	const computed = serializeRuntimeAsyncSnapshots(
+		(output.state?.computed ?? []).filter(
+			// A @try's own gate is derived on the page from the values it shows, so it is never sent.
+			(record) =>
+				record.async === true &&
+				!record.boundaryGate &&
+				(record.snapshot?.status === 'fulfilled' || record.snapshot?.status === 'rejected'),
+		),
+	);
+	return computed.map((record) => ({ graphNodeId: record.graphNodeId, snapshot: record.snapshot! }));
+}
+

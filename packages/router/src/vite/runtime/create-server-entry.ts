@@ -57,6 +57,9 @@ import {
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
+import { renderLoadedAnswers } from '../../../../web/src/render-loaded-answers.ts';
+import { CHANGES_META_NAME, CHANGES_PATH, changesAt, openChanges, recordServed } from '../../changes.ts';
+import { rememberRequestLocals, requestLocals } from '../../request-locals.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -315,6 +318,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 
 	async function fetch(request: Request): Promise<Response> {
 		const requestUrl = new URL(request.url);
+		if (requestUrl.pathname === CHANGES_PATH) return followChanges(request, requestUrl);
 		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
 		const fragment = fragmentUrl !== undefined;
 		const url = fragmentUrl ?? requestUrl;
@@ -362,6 +366,44 @@ export function createServerEntry(options: ServerEntryOptions) {
 				});
 			}
 		}
+	}
+
+	// A page's changes connection: each change checks its loaded values as this viewer and sends the answers that differ.
+	async function followChanges(request: Request, requestUrl: URL): Promise<Response> {
+		const page = requestUrl.searchParams.get('page') ?? '';
+		const viewer = requestUrl.searchParams.get('viewer') ?? '';
+		if (request.method !== 'GET' || !page.startsWith('/') || page.startsWith('//') || !/^[\w-]{1,64}$/.test(viewer))
+			return new Response('Bad request', { status: 400 });
+		const url = new URL(page, requestUrl.origin);
+		const match = matchRouteManifest(url.pathname, manifest);
+		const loadPageModule = match && options.pageModuleLoaders[match.route.file];
+		if (!match || !loadPageModule) return new Response('Not found', { status: 404 });
+		const pageModule = (await loadPageModule()) as PageModule;
+		const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
+		if (!renderSsr) return new Response('Not found', { status: 404 });
+		const headers = pageRequestHeaders(request.headers);
+		const checkRequest = new Request(url, { headers });
+		const locals = requestLocals(request);
+		if (locals) rememberRequestLocals(checkRequest, locals);
+		const cookie = headers.get('cookie');
+		return openChanges({
+			load: loadKey(url, headers, locals, pageReadsVisitor(pageModule.default?.serverOnlyPropReads)),
+			check: (needed) =>
+				renderLoadedAnswers({ renderSsr: renderSsr as never }, {
+					cookie,
+					needed,
+					props: {
+						http: createPageHttp(checkRequest, url).context,
+						params: match.params,
+						url: new URL(url),
+						status: 200,
+					} satisfies PageComponentProps,
+				}),
+			viewer,
+			at: requestUrl.searchParams.get('at') ?? request.headers.get('last-event-id'),
+			signal: request.signal,
+			gzip: /\bgzip\b/.test(request.headers.get('accept-encoding') ?? ''),
+		});
 	}
 
 	function renderDevelopmentError(url: URL, error: unknown): Response {
@@ -499,6 +541,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 			fragment ? undefined : options.routeFilePreloads?.[file],
 		);
 		let rendersStorage = false;
+		// A page that shows loaded values carries the change count its answers include, read before they load.
+		const producedAt = changesAt();
+		let showsLoaded = false;
+		// A value that failed is not what a check at this count finds; one still loading streams the answer this count gives.
+		let allFulfilled = true;
 		const routedArtifact = {
 			...pageArtifact,
 			...(options.prerenderWakeEntryPath
@@ -507,6 +554,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 			async renderSsr(renderProps?: unknown, renderContext?: unknown) {
 				const output = await pageArtifact.renderSsr(renderProps, renderContext);
 				if (documentStorageRecords(output.state).length > 0) rendersStorage = true;
+				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0)
+					showsLoaded = true;
+				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
+				allFulfilled = ((output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? []).every(
+					(record) => record.async !== true || record.snapshot?.status !== 'rejected',
+				);
 				return output;
 			},
 		};
@@ -520,6 +573,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 		const renderOptions = {
 			cookie,
+			// What this render served is what a page connecting at its count holds, so it is compared with that, not checked first.
+			onAnswers: (answers: Parameters<typeof recordServed>[2]) => {
+				if (showsLoaded && allFulfilled)
+					recordServed(
+						loadKey(url, pageRequestHeaders(request.headers), requestLocals(request), readsVisitor),
+						producedAt,
+						answers,
+					);
+			},
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
@@ -539,8 +601,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 
 		// Blocking opt-out: the pre-T107 whole-page await.
 		if (options.render === 'blocking') {
-			const pageHtml = splitPageHtml(
-				await renderToString(routedArtifact as never, renderOptions),
+			const pageHtml = withChangesMeta(
+				splitPageHtml(await renderToString(routedArtifact as never, renderOptions)),
+				showsLoaded && (allFulfilled ? producedAt : UNSETTLED_AT),
 			);
 			const shell = await renderDocumentShell(
 				documentModule,
@@ -560,7 +623,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
-		const pageHtml = splitPageHtml(stream.shell);
+		const pageHtml = withChangesMeta(splitPageHtml(stream.shell), showsLoaded && (allFulfilled ? producedAt : UNSETTLED_AT));
 		const shell = await renderDocumentShell(
 			documentModule,
 			pageProps,
@@ -617,6 +680,45 @@ export function createServerEntry(options: ServerEntryOptions) {
 	}
 
 	return { fetch, linkBridgeModules };
+}
+
+// Headers that describe only the changes connection's own request; a check sends a page load's instead.
+const CONNECTION_ONLY_HEADERS = ['accept', 'accept-encoding', 'cache-control', 'pragma', 'last-event-id', 'upgrade', 'connection', 'keep-alive', 'priority'];
+
+function pageRequestHeaders(connection: Headers): Headers {
+	const headers = new Headers(connection);
+	for (const name of Array.from(headers.keys()))
+		if (CONNECTION_ONLY_HEADERS.includes(name) || name.startsWith('sec-fetch-') || name.startsWith('sec-websocket-'))
+			headers.delete(name);
+	headers.set('accept', 'text/html');
+	headers.set('sec-fetch-dest', 'document');
+	headers.set('sec-fetch-mode', 'navigate');
+	return headers;
+}
+
+// Two viewers share one check only when the page, the cookies, the authorization and the middleware locals match; every
+// other header too when the page reads the request.
+function loadKey(url: URL, headers: Headers, locals: object | undefined, readsVisitor: boolean): string {
+	let localsText: string;
+	try {
+		localsText = JSON.stringify(locals ?? null) ?? '';
+	} catch {
+		localsText = `unshared:${Math.random()}`;
+	}
+	return JSON.stringify([
+		url.pathname + url.search,
+		headers.get('cookie'),
+		headers.get('authorization'),
+		localsText,
+		readsVisitor ? [...headers.entries()].sort(([left], [right]) => (left < right ? -1 : 1)) : null,
+	]);
+}
+
+// No count: the page is checked when it connects and sent every answer.
+const UNSETTLED_AT = 'unsettled';
+
+function withChangesMeta(page: PageHtml, at: string | false): PageHtml {
+	return at ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${at}">` } : page;
 }
 
 function flattenError(error: unknown): string {

@@ -9,7 +9,7 @@ import {
 	requestHandlerModuleSource,
 } from './request-file-exports.ts';
 
-// Nitro's scanned handlers (api/, middleware/) and the app's own Nitro plugins run from the page server's build, so all share one instance of each module.
+// Nitro's scanned handlers (api/, middleware/), the app's tasks and its own Nitro plugins run from the page server's build, so all share one instance of each module.
 
 interface RoutedHandler {
 	readonly handler: string;
@@ -21,6 +21,7 @@ interface HandlerScanningNitro {
 		readonly plugins?: readonly string[];
 		readonly rootDir?: string;
 		readonly buildDir?: string;
+		readonly tasks?: Readonly<Record<string, { readonly handler?: string }>>;
 	};
 	readonly scannedHandlers: readonly RoutedHandler[];
 	readonly routing: {
@@ -59,7 +60,10 @@ export function pageServerHandlersModule(state: PageServerHandlersState) {
 }
 
 function scannedHandlerFiles(state: PageServerHandlersState): ReadonlySet<string> {
-	return new Set(state.nitro?.scannedHandlers.map((handler) => handler.handler) ?? []);
+	return new Set([
+		...(state.nitro?.scannedHandlers.map((handler) => handler.handler) ?? []),
+		...appTaskFiles(state.nitro),
+	]);
 }
 
 const inside = (dir: string, file: string) => {
@@ -69,9 +73,19 @@ const inside = (dir: string, file: string) => {
 
 /** The Nitro plugins that are app source: under the app root, outside node_modules and Nitro's build dir. */
 export function appPluginFiles(nitro: HandlerScanningNitro | undefined): string[] {
-	const { plugins = [], rootDir, buildDir } = nitro?.options ?? {};
+	return appSourceFiles(nitro, nitro?.options?.plugins ?? []);
+}
+
+/** The Nitro tasks that are app source, from tasks/ or the app's config. */
+export function appTaskFiles(nitro: HandlerScanningNitro | undefined): string[] {
+	const tasks = Object.values(nitro?.options?.tasks ?? {});
+	return appSourceFiles(nitro, tasks.flatMap((task) => (task.handler ? [task.handler] : [])));
+}
+
+function appSourceFiles(nitro: HandlerScanningNitro | undefined, files: readonly string[]): string[] {
+	const { rootDir, buildDir } = nitro?.options ?? {};
 	if (!rootDir) return [];
-	return [...new Set(plugins)].filter(
+	return [...new Set(files)].filter(
 		(file) =>
 			isAbsolute(file) &&
 			inside(rootDir, file) &&
@@ -98,9 +112,11 @@ export function pageServerHandlerFiles(nitro: HandlerScanningNitro | undefined):
 }
 
 const REQUEST_HANDLER_PREFIX = 'virtual:markless-router/request-handler:';
+const TASK_HANDLER_PREFIX = 'virtual:markless-router/task-handler:';
 
-/** What the page server imports for a scanned handler: an api/ or middleware/ file through the router's handler around it. */
+/** What the page server imports for a scanned handler: an api/ or middleware/ file, or a task, through the router's handler around it. */
 function handlerModule(state: PageServerHandlersState, file: string): string {
+	if (appTaskFiles(state.nitro).includes(file)) return `${TASK_HANDLER_PREFIX}${file}`;
 	const root = state.nitro?.options?.rootDir;
 	return root && requestFileId(root, file) ? `${REQUEST_HANDLER_PREFIX}${file}` : file;
 }
@@ -120,7 +136,8 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 		},
 		resolveId(source) {
 			if (source === PAGE_SERVER_HANDLERS_ID) return RESOLVED_PAGE_SERVER_HANDLERS_ID;
-			if (source.startsWith(REQUEST_HANDLER_PREFIX)) return `\0${source}`;
+			if (source.startsWith(REQUEST_HANDLER_PREFIX) || source.startsWith(TASK_HANDLER_PREFIX))
+				return `\0${source}`;
 			return source.startsWith(HANDLER_ENTRY_PREFIX) ? source : null;
 		},
 		async load(id) {
@@ -133,13 +150,24 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 					file,
 				);
 			}
+			if (id.startsWith(`\0${TASK_HANDLER_PREFIX}`)) {
+				const file = id.slice(TASK_HANDLER_PREFIX.length + 1);
+				return `import task from ${JSON.stringify(file)};
+import { taskHandler } from "@markless/router/vite/runtime/task-handler";
+export default taskHandler(task);
+`;
+			}
 			if (id.startsWith(HANDLER_ENTRY_PREFIX)) {
 				const file = id.slice(HANDLER_ENTRY_PREFIX.length);
 				return `export { default } from ${JSON.stringify(handlerModule(state, file))};`;
 			}
 			if (id !== RESOLVED_PAGE_SERVER_HANDLERS_ID) return null;
 			const files = build
-				? [...pageServerHandlerFiles(state.nitro), ...appPluginFiles(state.nitro)]
+				? [
+						...pageServerHandlerFiles(state.nitro),
+						...appPluginFiles(state.nitro),
+						...appTaskFiles(state.nitro),
+					]
 				: [];
 			return `export const pageServerHandlers = [${files
 				.map((file) => `() => import(${JSON.stringify(`${HANDLER_ENTRY_PREFIX}${file}`)})`)
@@ -167,6 +195,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 
 const DEV_HANDLER_PREFIX = '\0markless-router:page-server-handler:';
 const DEV_PLUGIN_PREFIX = '\0markless-router:page-server-plugin:';
+const DEV_TASK_PREFIX = '\0markless-router:page-server-task:';
 
 /** Points Nitro's import of each scanned handler and app plugin at the page server's copy of it. */
 export function pageServerHandlerImportsPlugin(
@@ -180,7 +209,9 @@ export function pageServerHandlerImportsPlugin(
 			handler(source) {
 				const plugin = appPluginFiles(state.nitro).includes(source);
 				if (!plugin && !scannedHandlerFiles(state).has(source)) return null;
-				if (dev) return `${plugin ? DEV_PLUGIN_PREFIX : DEV_HANDLER_PREFIX}${source}`;
+				const task = appTaskFiles(state.nitro).includes(source);
+				if (dev)
+					return `${plugin ? DEV_PLUGIN_PREFIX : task ? DEV_TASK_PREFIX : DEV_HANDLER_PREFIX}${source}`;
 				const built = state.built.get(source);
 				if (!built) this.error(missingPageServerHandlerMessage(source));
 				return built;
@@ -189,6 +220,8 @@ export function pageServerHandlerImportsPlugin(
 		load(id) {
 			if (id.startsWith(DEV_PLUGIN_PREFIX))
 				return devPluginSource(id.slice(DEV_PLUGIN_PREFIX.length));
+			if (id.startsWith(DEV_TASK_PREFIX))
+				return devTaskSource(handlerModule(state, id.slice(DEV_TASK_PREFIX.length)));
 			if (!id.startsWith(DEV_HANDLER_PREFIX)) return null;
 			return devHandlerSource(handlerModule(state, id.slice(DEV_HANDLER_PREFIX.length)));
 		},
@@ -249,6 +282,15 @@ function devHandlerSource(module: string): string {
 	if (typeof handler?.handler === "function") return handler.handler(event, ...rest);
 	return handler.fetch(event.req);
 }
+`;
+}
+
+function devTaskSource(module: string): string {
+	return `export default {
+	async run(event) {
+		return (await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(module)})).default.run(event);
+	},
+};
 `;
 }
 

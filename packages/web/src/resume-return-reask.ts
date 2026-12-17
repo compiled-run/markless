@@ -3,6 +3,7 @@ import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
+import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_VIEWER_HEADER } from './fns/changes-protocol.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -500,27 +501,40 @@ function leavesPage(answer: Response, inPlace: boolean): boolean {
 	return landed.origin !== location.origin || landed.pathname + landed.search !== location.pathname + location.search;
 }
 
+let viewer: string | undefined;
+/** Names this page's changes connection on its saves; undefined stops naming it. */
+export function nameSavesFor(id: string | undefined): void {
+	viewer = id;
+}
+
 let patched = false;
 function patchFetch(): void {
 	if (patched || typeof globalThis.fetch !== 'function' || typeof location === 'undefined') return;
 	patched = true;
 	const send = globalThis.fetch;
 	globalThis.fetch = function fetch(input: RequestInfo | URL, init?: RequestInit) {
-		const response = send.call(globalThis, input, init);
 		const request = input instanceof Request ? input : undefined;
 		const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
 		const url = request?.url ?? String(input);
-		if (READS.has(method) || !sameOrigin(url)) return response;
+		if (READS.has(method) || !sameOrigin(url)) return send.call(globalThis, input, init);
 		if (recipe) writerRuns.add(recipe);
 		const open = dispatchSpans();
 		const current = currentDispatch();
 		// A write no dispatch can be named for, sent while a reload that no named dispatch started is loading, may be what a
 		// recipe that reload re-ran sends after an await; counting it could loop, so the reload chain stops there.
 		if (open.size === 0 || (!(current && open.has(current)) && reloadingUnattributed())) {
+			const response = send.call(globalThis, input, init);
 			if (!recipe && (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__))
 				warnIfResent(method, url);
 			return response;
 		}
+		// A save reloads what this page shows itself, so its changes connection is named and sent no copy of those answers.
+		if (viewer) {
+			const headers = new Headers(init?.headers ?? request?.headers);
+			headers.set(CHANGES_VIEWER_HEADER, viewer);
+			init = { ...init, headers };
+		}
+		const response = send.call(globalThis, input, init);
 		const sender = begin(open);
 		const inPlace = new Headers(init?.headers ?? request?.headers).has(IN_PLACE_REQUEST_HEADER);
 		response.then(
@@ -541,6 +555,24 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 	} finally {
 		recipe = outer;
 	}
+}
+
+/** On a page the server marked as showing loaded values, follows its changes connection; the call it returns stops. */
+export function followChangesWhenIdle(root: object, graph: Container[0], boundaries: Container[1]): () => void {
+	if (
+		typeof document === 'undefined' ||
+		(!(root as Record<string, unknown>)[CHANGES_HANDOFF_PROPERTY] && !document.querySelector(`meta[name="${CHANGES_META_NAME}"]`))
+	)
+		return () => {};
+	let stop: (() => void) | undefined;
+	let stopped = false;
+	void import('./fns/changes-connection.ts').then(({ followWhenIdle }) => {
+		if (!stopped) stop = followWhenIdle(root, graph, () => shownIds(boundaries));
+	});
+	return () => {
+		stopped = true;
+		stop?.();
+	};
 }
 
 /** Registers a wired container; the call it returns forgets it. */
