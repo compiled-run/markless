@@ -2881,6 +2881,7 @@ export type PlannedSymbol =
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
+				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
 				readonly catchResets?: ReadonlyArray<{
 					readonly name: string;
 					readonly resets: ReadonlyArray<ReadonlyArray<string>>;
