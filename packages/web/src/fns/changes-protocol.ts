@@ -13,8 +13,11 @@ export const CHANGES_VIEWER_HEADER = 'x-markless-viewer';
 /** The head tag carrying the change version the page was produced at and the digest of each loaded value it shows. */
 export const CHANGES_META_NAME = 'markless-changes';
 
-/** What the changes meta tag and each answers response carry. */
-export type ChangesStamp = { readonly v?: string; readonly held: Readonly<Record<string, string>> };
+/**
+ * What the changes meta tag and each answers response carry. A document's last tag, for values that settled after its
+ * head, also names the page address it belongs to.
+ */
+export type ChangesStamp = { readonly v?: string; readonly page?: string; readonly held: Readonly<Record<string, string>> };
 
 /** What the page's inline opener shares with the runtime once it wakes: its viewer, and the answers that arrived. */
 export type ChangesHandoff = {

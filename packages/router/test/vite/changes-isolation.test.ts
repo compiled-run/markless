@@ -306,6 +306,29 @@ test('a write starts one new run for the next version, never the answers kept fo
 	expect(await runsOf('board')).toBe(runs + 2);
 });
 
+test('a value that settles after the head is stamped at the document’s end, so a copy of the page asks for nothing it shows', async () => {
+	const html = await (await fetch(`${built!.origin}/slow`)).text();
+	const stamps = [...html.matchAll(new RegExp(`<meta name="${CHANGES_META_NAME}" content="([^"]*)"`, 'g'))].map(
+		(match) => JSON.parse(match[1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as ChangesStamp,
+	);
+	expect(stamps).toHaveLength(2);
+	const [head, late] = stamps as [ChangesStamp, ChangesStamp];
+	expect(Object.keys(head.held)).toHaveLength(0);
+	expect(late.page).toBe('/slow');
+	expect(late.v).toBe(head.v);
+	expect(Object.keys(late.held)).toHaveLength(1);
+	expect(html.indexOf(`content="${JSON.stringify(late).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)).toBeGreaterThan(html.indexOf('data-board'));
+	// A write that changes nothing the page shows moves the version; the page asks, and nothing comes back.
+	await post('/api/touch');
+	await settle();
+	const version = await currentVersion();
+	expect(version).not.toBe(head.v);
+	const asked = await ask('/slow', {}, { ...head.held, ...late.held }, version);
+	expect(asked.status).toBe(200);
+	expect(asked.body).toBe('{}');
+	expect((await ask('/slow', {}, head.held, version)).body).toContain('guest');
+});
+
 test('a page that does not say public, or that reads the visitor, runs once per ask', async () => {
 	const version = await currentVersion();
 	for (const page of ['plain', 'greeting']) {

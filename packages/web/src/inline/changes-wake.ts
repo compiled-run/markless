@@ -79,6 +79,11 @@ export function runInlineChangesWake(
 		pulling = true;
 		again = false;
 		try {
+			// Values that settled after the head are stamped at the document's end, for this address and version only.
+			for (const tag of document.querySelectorAll(`meta[name="${metaName}"]`)) {
+				const late = JSON.parse(tag.getAttribute('content') ?? '{}') as ChangesStamp;
+				if (late.page === address && late.v === stamp.v) for (const name in late.held) held[name] ??= late.held[name]!;
+			}
 			// Sorted, so every viewer holding the same answers asks for the same address.
 			const names = Object.keys(held).sort();
 			const digests = names.length

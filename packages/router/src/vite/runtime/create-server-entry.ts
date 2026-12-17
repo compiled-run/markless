@@ -58,6 +58,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
+import type { ChangesStamp } from '@markless/web/fns/changes-protocol';
 import { answerDigest, CHANGES_META_NAME, CHANGES_PATH, changesVersion, openChanges } from '../../changes.ts';
 import {
 	answersAsk,
@@ -601,14 +602,27 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return answersResponse(shared.answers, asked.held, http.commit(status, { 'content-type': 'application/json' }), true);
 		}
 		let shownAnswers: readonly LoadedAnswer[] = [];
+		let stamped: ChangesStamp | undefined;
 		// A page that shows loaded values carries the version it was produced at and a digest of each value settled in its head.
 		const changesMeta = async () => {
 			const answered = http.context.response.status ?? status;
 			if (!showsLoaded || answered < 200 || answered > 299) return undefined;
 			const held: Record<string, string> = {};
 			for (const answer of shownAnswers)
-				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = await answerDigest(answer.snapshot);
-			return JSON.stringify({ v: allFulfilled ? producedVersion : '', held });
+				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = answerDigest(answer.snapshot);
+			stamped = { v: allFulfilled ? producedVersion : '', held };
+			return JSON.stringify(stamped);
+		};
+		// A document's values that settle after its head went out are stamped at its end, so a cached or prerendered copy
+		// asks for nothing it already shows; the opener takes only a stamp naming its own address and version.
+		const lateStamp = (settled: readonly LoadedAnswer[]): string => {
+			if (fragment || !stamped) return '';
+			const held: Record<string, string> = {};
+			for (const answer of settled)
+				if (answer.snapshot.status === 'fulfilled' && !(answer.graphNodeId in stamped.held))
+					held[answer.graphNodeId] = answerDigest(answer.snapshot);
+			if (Object.keys(held).length === 0) return '';
+			return changesMetaTag(JSON.stringify({ v: stamped.v, page: url.pathname + url.search, held } satisfies ChangesStamp));
 		};
 		const renderOptions = {
 			cookie,
@@ -699,6 +713,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 					return;
 				}
 				if (cancelled) return;
+				const late = lateStamp(stream.settledAnswers());
+				if (late) controller.enqueue(encoder.encode(late));
 				if (suffix) controller.enqueue(encoder.encode(suffix));
 				controller.close();
 				completed = true;
@@ -744,8 +760,11 @@ function plainResponse(text: string, status: number): Response {
 }
 
 function withChangesMeta(page: PageHtml, stamp: string | undefined): PageHtml {
-	const content = stamp?.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-	return content ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${content}">` } : page;
+	return stamp ? { ...page, headHtml: `${page.headHtml}${changesMetaTag(stamp)}` } : page;
+}
+
+function changesMetaTag(stamp: string): string {
+	return `<meta name="${CHANGES_META_NAME}" content="${stamp.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">`;
 }
 
 function flattenError(error: unknown): string {
