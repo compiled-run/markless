@@ -10,20 +10,49 @@ index 0ac43930fcf7dd37a9a8a1e91fc157b24ffb6d3a..30e2f208f40b5444b62efa70152e3f8d
  				test: NODE_MODULES_RE,
  				name: (id) => libChunkName(id)
  			}] },
+diff --git a/dist/presets/node/runtime/node-server.mjs b/dist/presets/node/runtime/node-server.mjs
+index 3a33199e0b3579aa0dd77059932f32325123fce9..74eaf4a3f8ec4e4b7c3937c027292ab1ebae8af5 100644
+--- a/dist/presets/node/runtime/node-server.mjs
++++ b/dist/presets/node/runtime/node-server.mjs
+@@ -46,6 +46,9 @@ setupCloseHooks(server);
+ trapUnhandledErrors();
+ 
+ if (import.meta._tasks) {
+-	startScheduleRunner({ waitUntil: server.waitUntil });
++	const stopSchedule = startScheduleRunner({ waitUntil: server.waitUntil });
++	// A stopping server starts no more scheduled runs.
++	const close = server.close.bind(server);
++	server.close = (...args) => (stopSchedule?.(), close(...args));
+ }
+ export default {};
 diff --git a/dist/runtime/internal/task.mjs b/dist/runtime/internal/task.mjs
-index 758bd149d1f22fa0e277629eeca28cb099476a2d..6375877732e3327de9fd8bfde9f9d50fc21e264d 100644
+index 758bd149d1f22fa0e277629eeca28cb099476a2d..e9d603fd63581db0177c013aade32dbfffba92c2 100644
 --- a/dist/runtime/internal/task.mjs
 +++ b/dist/runtime/internal/task.mjs
-@@ -49,7 +49,8 @@ export function startScheduleRunner({ waitUntil } = {}) {
+@@ -48,16 +48,21 @@ export function startScheduleRunner({ waitUntil } = {}) {
+ 		return;
  	}
  	const payload = { scheduledTime: Date.now() };
++	const crons = [];
  	for (const schedule of scheduledTasks) {
 -		new Cron(schedule.cron, async () => {
 +		// A schedule alone does not keep a stopping server alive.
-+		new Cron(schedule.cron, { unref: true }, async () => {
++		crons.push(new Cron(schedule.cron, { unref: true }, async () => {
  			await Promise.all(schedule.tasks.map((name) => runTask(name, {
  				payload,
  				context: { waitUntil }
+ 			}).catch((error) => {
+ 				console.error(`Error while running scheduled task "${name}"`, error);
+ 			})));
+-		});
++		}));
+ 	}
++	return () => {
++		for (const cron of crons) cron.stop();
++	};
+ }
+ 
+ export function getCronTasks(cron) {
 diff --git a/dist/runtime/internal/vite/dev-worker.mjs b/dist/runtime/internal/vite/dev-worker.mjs
 index 3ced9371804165a184fbed4a1d5256537ab734f1..d7096304701a5f2b7e0fc1edd388567bf8fc185d 100644
 --- a/dist/runtime/internal/vite/dev-worker.mjs
