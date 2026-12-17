@@ -146,6 +146,11 @@ async function run(load: Load): Promise<void> {
 		answers = undefined;
 	}
 	load.running = false;
+	if (load.viewers.size === 0) {
+		clearTimeout(load.timer);
+		if (state.loads.get(load.key) === load) state.loads.delete(load.key);
+		return;
+	}
 	const stamp = `${state.process}.${at}`;
 	if (!answers) {
 		for (const viewer of load.viewers) {

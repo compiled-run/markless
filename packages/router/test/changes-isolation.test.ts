@@ -30,7 +30,7 @@ function connect(load: string, viewer: string, check: () => Promise<CheckedAnswe
 let loads = 0;
 const distinctLoad = () => `isolation-load-${loads++}`;
 
-test.fails('a load whose last viewer left while its check ran is not checked again at later changes', async () => {
+test('a load whose last viewer left while its check ran is not checked again at later changes', async () => {
 	let checks = 0;
 	let release: () => void = () => {};
 	const page = connect(distinctLoad(), 'leaver', async () => {
