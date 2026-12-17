@@ -37,7 +37,6 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
-	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -1112,7 +1111,7 @@ export function evaluatePrerenderDataComponent(input: {
 			// A widget part's shared() reads name the instance its enclosing root holds on the page.
 			const id = instanceCellIds?.has(graphNodeId)
 				? input.symbolPrefix + graphNodeId
-				: input.symbolPrefix && marklessPageSpaceId(graphNodeId) && !marklessInstancePath(graphNodeId)
+				: input.symbolPrefix && graphNodeId.startsWith('shared:')
 					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
 					: graphNodeId;
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
