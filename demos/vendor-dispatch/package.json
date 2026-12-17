@@ -6,8 +6,10 @@
 	"scripts": {
 		"dev": "vp dev",
 		"build": "vp build",
+		"postinstall": "node scripts/write-route-types.ts",
 		"route-types": "node scripts/write-route-types.ts",
-		"typecheck": "pnpm run route-types && node ../../packages/typescript-plugin/src/tsc.ts -p tsconfig.json",
+		"typecheck": "pnpm run route-types && node ../../packages/typescript-plugin/src/tsc.ts -p tsconfig.json && pnpm run typecheck:ts7",
+		"typecheck:ts7": "node ../../scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.json --runExternalCode",
 		"test": "vitest run --config vitest.config.ts",
 		"migrate": "node scripts/migrate.ts",
 		"seed": "node scripts/seed.ts"
@@ -23,6 +25,7 @@
 	"devDependencies": {
 		"@markless/compiler": "workspace:*",
 		"@markless/typescript-plugin": "workspace:*",
+		"@tsrx/content-mapper": "0.1.2",
 		"@types/node": "24.12.2",
 		"typescript": "^5.9.3",
 		"vite": "npm:@voidzero-dev/vite-plus-core@1.3.0",

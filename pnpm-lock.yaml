@@ -615,6 +615,9 @@ importers:
       '@markless/typescript-plugin':
         specifier: workspace:*
         version: link:../../packages/typescript-plugin
+      '@tsrx/content-mapper':
+        specifier: 0.1.2
+        version: 0.1.2
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
