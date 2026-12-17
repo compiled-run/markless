@@ -364,7 +364,7 @@ export function createResumeRuntime(
 			loadSymbol: input.loadSymbol,
 			getElementHandle: elementHandles.get,
 			storeHostSubscription,
-			registerKeyedRepeats: async (records, painted, computed) => {
+			registerKeyedRepeats: async (records, painted, computed, shownArmComputed) => {
 				await eventWiring.prepareSyncPolicy(
 					[],
 					records.flatMap((repeat) => repeat.rowEvents),
@@ -378,6 +378,7 @@ export function createResumeRuntime(
 					rowComponentHost,
 					painted,
 					computed,
+					shownArmComputed,
 				);
 			},
 			addBehaviors: behaviors
@@ -389,9 +390,9 @@ export function createResumeRuntime(
 					}
 				: undefined,
 			asyncBoundaryWiring: () => asyncBoundaryWiring?.(),
-			registerArmBranches: async (boundaryId, records, armLists) => {
+			registerArmBranches: async (boundaryId, records, armLists, armComputed) => {
 				const branches = await loadBranchRuntime();
-				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists))
+				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists, armComputed))
 					await behaviorRuntime?.activateBehaviors(hostNodeId, { flush: false });
 			},
 		};

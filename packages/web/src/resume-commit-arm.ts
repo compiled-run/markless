@@ -114,6 +114,7 @@ export function createArmCommitter(
 			boundaryId: string,
 			records: ReadonlyArray<ResumeArmBranchRecord>,
 			armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
+			armComputed?: ArmCommitUpdate['computed'],
 		) => Promise<void>;
 		readonly graph?: import('@markless/runtime').RuntimeGraph;
 		// The live registration census: a born-late registration grows it, because a
@@ -129,6 +130,7 @@ export function createArmCommitter(
 			records: ReadonlyArray<ResumeKeyedRepeatRecord>,
 			painted?: PaintSnapshot,
 			computed?: ArmCommitUpdate['computed'],
+			shownArmComputed?: ArmCommitUpdate['computed'],
 		) => Promise<void>;
 		readonly asyncBoundaryWiring?: () => Promise<AsyncBoundaryWiring> | undefined;
 		readonly documentHost?: CommitDocument;
@@ -291,7 +293,7 @@ function registerArmNow(
 			for (const [hostNodeId, records] of byHost) await deps.addBehaviors(hostNodeId, records);
 		}
 		if (materialized.branches.length)
-			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats);
+			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
 		if (update.armRecords.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,
@@ -336,8 +338,10 @@ function assertNativeArmRecordHosts(update: ArmCommitUpdate): void {
 		for (const record of records)
 			if (!elements.has(record.hostNodeId))
 				throw armRecordHostMissingError(record.hostNodeId, 'native');
+	// A list whose parent an @if arm renders is its branch's to wire.
+	const armLists = (update.armRecords.branches ?? []).flatMap((branch) => (branch.armRecords ?? []).flatMap((arm) => arm.repeatParents ?? []));
 	const repeat = (update.armRecords.keyedRepeats ?? []).find(
-		(record) => !elements.has(record.parentHostNodeId),
+		(record) => !elements.has(record.parentHostNodeId) && !armLists.some((list) => list.repeatId === record.id),
 	);
 	if (repeat) throw armRecordHostMissingError(repeat.parentHostNodeId, 'keyed repeat');
 }

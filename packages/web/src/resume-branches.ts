@@ -17,6 +17,7 @@ type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
 	readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>;
+	readonly armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>;
 };
 
 export function wireBranches(input: any) {
@@ -282,6 +283,8 @@ function createBranchRegistration(
 		records: ReadonlyArray<RegisteredResumeBranch>,
 		// The lists the arm's record set carries: a streamed arm brings them with it.
 		armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
+		// The arm's computed records, which those lists' collections may derive from.
+		armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>,
 	): Promise<string[]> {
 		for (const release of armFlipReleasesByBoundary.get(boundaryId) ?? []) release();
 		armFlipReleasesByBoundary.delete(boundaryId);
@@ -298,12 +301,17 @@ function createBranchRegistration(
 				continue;
 			}
 			if (!live) continue;
-			const branch = { ...record, armBoundaryId: boundaryId, ...(armLists?.length && { armLists }) };
+			const branch = {
+				...record,
+				armBoundaryId: boundaryId,
+				...(armLists?.length && { armLists }),
+				...(armLists?.length && armComputed?.length && { armComputed }),
+			};
 			wireBranchRecord(branch);
 			const arm = currentArmByBranchId.get(branch.id);
 			if (arm === undefined || !branch.armRecords?.[arm]) continue;
 			behaviorHostIds.push(...materializeBranchArmRecords(input, branch, arm));
-			lists.push(wireArmLists(input, branch, arm));
+			lists.push(wireArmLists(input, branch, arm, undefined, true));
 		}
 		await Promise.all(lists);
 		return behaviorHostIds;
@@ -480,11 +488,13 @@ function wireArmLists(
 	armIndex: number,
 	// The lists an arm's own commit wired.
 	committed?: ReadonlyArray<{ readonly id: string }>,
+	// The arm's commit drew these rows, from the values its records carry.
+	drawn?: true,
 ): Promise<void> | undefined {
 	const lists = branch.armRecords?.[armIndex]?.repeatParents;
 	if (lists)
 		return import('./resume-arm-lists.ts').then((module) =>
-			module.wireArmLists(input, branch, armIndex, lists, nodesBetweenAnchors(branch.startAnchor, branch.endAnchor), committed),
+			module.wireArmLists(input, branch, armIndex, lists, nodesBetweenAnchors(branch.startAnchor, branch.endAnchor), committed, drawn),
 		);
 }
 
