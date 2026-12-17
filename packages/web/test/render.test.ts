@@ -3727,8 +3727,7 @@ test('renderToString defaults to auto execution log bootstrap for interactive SS
 	expect(resumerSource).toContain(
 		'new URLSearchParams(currentLocation.search).has("markless-log")',
 	);
-	expect(resumerSource).toContain('localStorage.getItem("marklessLog")');
-	expect(resumerSource).toContain('switched === "1" || switched === "all"');
+	expect(resumerSource).toContain('localStorage.getItem("marklessLog") === "1"');
 	expect(resumerSource).toContain('globalScope.__mxLog ||= new Set()');
 	expect(resumerSource).toContain('querySelectorAll("link[rel=modulepreload]")');
 	expect(resumerSource).not.toContain('rel="modulepreload"');

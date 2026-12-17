@@ -147,22 +147,17 @@ export function startFragmentNavigation(
 		const href = new URL(typeof item === 'string' ? item : item.href, d.baseURI).href;
 		if (arriving.has(href)) return;
 		const link = d.createElement('link');
+		// An unused preload is a browser warning, so a link not yet pressed only prefetches its stylesheet, and nothing waits on that.
 		if (typeof item !== 'string' && 'as' in item) {
-			// A preload the page does not use within seconds is a browser warning: a link not yet pressed only prefetches its stylesheet, and nothing waits on it.
-			if (!pressing) {
-				link.rel = 'prefetch';
-				link.href = href;
-				d.head.appendChild(link);
-				return;
-			}
-			link.rel = 'preload';
+			link.rel = pressing ? 'preload' : 'prefetch';
 			link.as = item.as;
 		} else {
 			link.rel = 'modulepreload';
 			link.crossOrigin = 'anonymous';
 		}
 		link.href = href;
-		arriving.set(href, new Promise((done) => (link.onload = link.onerror = done)));
+		if (link.rel !== 'prefetch')
+			arriving.set(href, new Promise((done) => (link.onload = link.onerror = done)));
 		d.head.appendChild(link);
 	};
 	const anchorOf = (event: Event) => {
@@ -482,12 +477,11 @@ export function runFragmentNavigation(
 	// Its stylesheets are preloaded only once the visitor follows the link: before that they are prefetched, which no swap waits on.
 	const preloadCode = (url: URL, low: boolean, following = false) => {
 		const present = new Set(
-			[...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
-				(link) => link.href,
-			),
-		);
-		const prefetched = new Set(
-			[...d.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"]')].map((link) => link.href),
+			[
+				...d.querySelectorAll<HTMLLinkElement>(
+					following ? 'link[rel="modulepreload"]' : 'link[rel="prefetch"],link[rel="modulepreload"]',
+				),
+			].map((link) => link.href),
 		);
 		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
 		for (const item of [
@@ -499,18 +493,10 @@ export function runFragmentNavigation(
 			const entry = typeof item === 'string' ? { href: item } : item;
 			const href = new URL(entry.href, d.baseURI).href;
 			if (present.has(href) || arriving.has(href)) continue;
-			const link = d.createElement('link');
-			if ('as' in entry && !following) {
-				if (prefetched.has(href)) continue;
-				prefetched.add(href);
-				link.rel = 'prefetch';
-				link.href = href;
-				d.head.appendChild(link);
-				continue;
-			}
 			present.add(href);
+			const link = d.createElement('link');
 			if ('as' in entry) {
-				link.rel = 'preload';
+				link.rel = following ? 'preload' : 'prefetch';
 				link.as = entry.as;
 			} else {
 				link.rel = 'modulepreload';
@@ -518,7 +504,8 @@ export function runFragmentNavigation(
 			}
 			link.href = href;
 			if (low) link.fetchPriority = 'low';
-			arriving.set(
+			if (link.rel !== 'prefetch')
+				arriving.set(
 				href,
 				new Promise((done) => {
 					link.addEventListener('load', done, { once: true });

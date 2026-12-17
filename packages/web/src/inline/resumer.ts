@@ -727,8 +727,7 @@ function runPrerenderInlineResumerLogSummary(mode: 'always' | 'auto'): void {
 		)
 			return true;
 		try {
-			const switched = localStorage.getItem('marklessLog');
-			return switched === '1' || switched === 'all';
+			return localStorage.getItem('marklessLog') === '1';
 		} catch {
 			return false;
 		}
@@ -811,8 +810,7 @@ function runGeneralInlineLogSummary(mode: 'always' | 'auto'): void {
 		)
 			return true;
 		try {
-			const switched = localStorage.getItem('marklessLog');
-			return switched === '1' || switched === 'all';
+			return localStorage.getItem('marklessLog') === '1';
 		} catch {
 			return false;
 		}

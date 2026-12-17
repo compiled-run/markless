@@ -125,8 +125,8 @@ let marklessAttribution;
 let marklessInstallPromise;
 let marklessRenderSummaryTurn;
 const marklessContinuousSeen = new Set();
-// The console prints the load line and turns that ran new code or went wrong; ?markless-log=all or localStorage marklessLog=all prints every turn.
-const marklessEveryTurn = (() => { try { return new URLSearchParams(location.search).get('markless-log') === 'all' || localStorage.getItem('marklessLog') === 'all'; } catch { return false; } })();
+// The console prints the load line and turns that ran new code or went wrong; ?markless-log=all prints every turn. Never read from storage: a page's storage reads are its own.
+const marklessEveryTurn = (() => { try { return new URLSearchParams(location.search).get('markless-log') === 'all'; } catch { return false; } })();
 function modules(log) { return log ? [...log] : []; }
 function sizeRecord(input) { return !input ? undefined : typeof input === 'number' ? { raw: input, estimated: true } : input; }
 function normalizeSizes(input) { if (!input) return undefined; const map = new Map(); for (const id of Object.keys(input)) if (id !== 'attribution' && id !== 'unshipped') map.set(id, sizeRecord(input[id])); return map; }
@@ -396,7 +396,7 @@ export function executionLogActivationInjection(
 	const predicate =
 		mode === 'always'
 			? 'true'
-			: "/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::|$)/.test(l.origin) || new URLSearchParams(l.search).has('markless-log') || (() => { try { return ['1', 'all'].includes(localStorage.getItem('marklessLog')); } catch { return false; } })()";
+			: "/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::|$)/.test(l.origin) || new URLSearchParams(l.search).has('markless-log') || (() => { try { return localStorage.getItem('marklessLog') === '1'; } catch { return false; } })()";
 	return {
 		tag: 'script',
 		location: 'head' as const,
