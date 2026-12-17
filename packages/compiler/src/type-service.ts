@@ -127,6 +127,7 @@ export function compileTsrxForTypeService(
 	const sourceAst = parseModule(source, filename, {
 		...options,
 		authoredAttributeNames: true,
+		authoredEmptyArms: true,
 		collect: true,
 		loose: !!options?.loose,
 		errors,

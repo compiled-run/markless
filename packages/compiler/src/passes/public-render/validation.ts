@@ -123,11 +123,11 @@ export function collectUnsupportedConstructDiagnostics(root: AnyNode, filename: 
 				unsupportedRenderConstructDiagnostic({
 					label: '@empty',
 					message:
-						'@empty content with components or control flow is dropped from rendered HTML; only host elements, text, and expressions render in the empty branch.',
+						'This @for is inside a @try, or is the whole content of an @if or @switch arm, and there its @empty content with components or control flow is dropped from rendered HTML; only host elements, text, and expressions render in that empty branch.',
 					node: node.empty as AnyNode,
 					filename,
 					suggestion:
-						'Keep the @empty branch to host elements, text, and expressions, or wrap the list in @if for richer empty states.',
+						'Outside a @try, put the list inside an element in the arm, for example <ul>@for (...) {...} @empty {...}</ul>, and the @empty branch can hold anything an @if arm can. Inside a @try, keep the @empty branch to host elements, text, and expressions.',
 				}),
 			);
 		}
