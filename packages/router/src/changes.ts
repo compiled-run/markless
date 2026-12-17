@@ -1,12 +1,12 @@
 import {
+	ANSWERS_NONE,
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
 	CHANGES_PATH,
 	CHANGES_VIEWER_HEADER,
-	HELD_HEADER,
 } from '@markless/web/fns/changes-protocol';
 
-export { ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER, HELD_HEADER };
+export { ANSWERS_NONE, ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER };
 
 // Api files and the page server entry are separate bundles in one process, so the hub lives on globalThis.
 const CHANGES_HUB = Symbol.for('@markless/router/changes');
@@ -185,10 +185,20 @@ export function hearChanges(listener: (change: ChangeReport) => void): () => voi
 	return () => hear.delete(listener);
 }
 
-/** A short digest of one loaded value's answer in payload form, for comparing what a page shows with what it would be served. */
-export async function answerDigest(snapshot: unknown): Promise<string> {
-	const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(snapshot))));
-	let text = '';
-	for (const byte of bytes.subarray(0, 12)) text += String.fromCharCode(byte);
-	return btoa(text).replace(/\+/g, '-').replace(/\//g, '_');
+/**
+ * A short digest of one loaded value's answer in payload form, for comparing what a page shows with what it would be
+ * served: 53 bits of a fast string hash, so two answers that differ collide about once in 9 * 10^15 comparisons.
+ */
+export function answerDigest(snapshot: unknown): string {
+	const text = JSON.stringify(snapshot);
+	let h1 = 0xdeadbeef;
+	let h2 = 0x41c6ce57;
+	for (let index = 0; index < text.length; index++) {
+		const code = text.charCodeAt(index);
+		h1 = Math.imul(h1 ^ code, 2654435761);
+		h2 = Math.imul(h2 ^ code, 1597334677);
+	}
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }

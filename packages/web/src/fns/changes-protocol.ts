@@ -1,9 +1,13 @@
 /** The address a page that shows loaded values opens to hear that something changed; it carries no data. */
 export const CHANGES_PATH = '/_markless/changes';
-/** Prefixed to a page's own path, the address a page asks again for its loaded values, as an ordinary request of its own. */
+/**
+ * Prefixed to a page's own path, the address a page asks again for its loaded values, as an ordinary request of its own:
+ * `<prefix>/<version>/<held><page path and query>`. The version it heard and the digests it holds are in the address, so
+ * every viewer who cannot differ asks for the same address, and a shared cache can answer them all from one run.
+ */
 export const ANSWERS_PATH_PREFIX = '/_markless/answers';
-/** The header a page's ask carries: a digest of each loaded value it shows, so only values whose answer differs come back. */
-export const HELD_HEADER = 'x-markless-held';
+/** Stands in the answers address for a version or a set of digests the page does not have. */
+export const ANSWERS_NONE = '-';
 /** The header a page's own save names its changes connection with, so it is not signalled about its own save. */
 export const CHANGES_VIEWER_HEADER = 'x-markless-viewer';
 /** The head tag carrying the change version the page was produced at and the digest of each loaded value it shows. */

@@ -58,15 +58,16 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
+import { answerDigest, CHANGES_META_NAME, CHANGES_PATH, changesVersion, openChanges } from '../../changes.ts';
 import {
-	answerDigest,
-	ANSWERS_PATH_PREFIX,
-	CHANGES_META_NAME,
-	CHANGES_PATH,
-	changesVersion,
-	HELD_HEADER,
-	openChanges,
-} from '../../changes.ts';
+	answersAsk,
+	createSharedRuns,
+	differingAnswers,
+	digestAnswers,
+	sharedKeepMs,
+	type AnswersAsk,
+	type SharedRun,
+} from './shared-answers.ts';
 import { __marklessSentFromAnotherSite } from '../../index.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -327,11 +328,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 	async function fetch(request: Request): Promise<Response> {
 		const requestUrl = new URL(request.url);
 		if (requestUrl.pathname === CHANGES_PATH) return followChanges(request, requestUrl);
-		const answersUrl = answersPageUrl(requestUrl);
-		if (answersUrl) {
+		const asked = answersAsk(requestUrl);
+		const answersUrl = asked?.page;
+		if (asked) {
 			if (request.method !== 'GET') return plainResponse('Bad request', 400);
 			if (__marklessSentFromAnotherSite(request, requestUrl)) return plainResponse('Forbidden', 403);
-			answerRequests.add(request);
+			answerRequests.set(request, asked);
 		}
 		const fragmentUrl = !answersUrl && fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
 		const fragment = fragmentUrl !== undefined;
@@ -383,7 +385,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 	}
 
 	// A page's own ask for its loaded values, answered by the page itself with its own status, gates and context.
-	const answerRequests = new WeakSet<Request>();
+	const answerRequests = new WeakMap<Request, AnswersAsk>();
+	const sharedRuns = createSharedRuns();
 
 	// A page's changes connection carries only "something changed"; the page then asks for its values as itself.
 	function followChanges(request: Request, requestUrl: URL): Response {
@@ -566,15 +569,36 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
 		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
-		if (answerRequests.has(request)) {
-			const answers = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps });
-			const sent = http.commit(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
-			if (sent.status !== 200) {
-				sent.headers.delete('content-type');
-				return new Response(null, sent);
-			}
-			const differing = await differingAnswers(answers, request.headers.get(HELD_HEADER));
-			return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
+		const asked = answerRequests.get(request);
+		if (asked) {
+			// No cookie and no authorization, on a page the build shows never reads the visitor: one run may answer everyone so asking.
+			const anonymous = !cookie && !request.headers.has('authorization') && !readsVisitor;
+			const runOwn = async (): Promise<{ readonly response: Response; readonly shared: SharedRun }> => {
+				const answers = digestAnswers(await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps }));
+				const pageHeaders = new Headers(http.context.response.headers);
+				const sent = http.commit(status, { 'content-type': 'application/json' });
+				if (sent.status !== 200) {
+					sent.headers.delete('content-type');
+					sent.headers.set('cache-control', 'private, no-store');
+					return { response: new Response(null, sent), shared: { kind: 'own' } };
+				}
+				const keepMs = anonymous && !rendersStorage && !readsVisitor && !http.readVisitor() ? sharedKeepMs(pageHeaders) : undefined;
+				const shared: SharedRun = keepMs === undefined ? { kind: 'own' } : { kind: 'shared', answers, pageHeaders, keepMs };
+				return { response: answersResponse(answers, asked.held, sent, shared.kind === 'shared'), shared };
+			};
+			if (!anonymous) return (await runOwn()).response;
+			const ran: { response?: Response } = {};
+			const taken = sharedRuns.take(`${asked.version}\n${url.pathname}${url.search}`, async () => {
+				const own = await runOwn();
+				ran.response = own.response;
+				return own.shared;
+			});
+			const shared = await taken.run;
+			if (ran.response) return ran.response;
+			if (shared.kind === 'own') return (await runOwn()).response;
+			// This ask's own middleware headers, and the page's, around answers another ask's run produced.
+			for (const [name, value] of shared.pageHeaders) http.context.response.headers.set(name, value);
+			return answersResponse(shared.answers, asked.held, http.commit(status, { 'content-type': 'application/json' }), true);
 		}
 		let shownAnswers: readonly LoadedAnswer[] = [];
 		// A page that shows loaded values carries the version it was produced at and a digest of each value settled in its head.
@@ -691,35 +715,28 @@ export function createServerEntry(options: ServerEntryOptions) {
 	return { fetch, linkBridgeModules };
 }
 
-/** The page an answers request asks about: its own path and query under the answers prefix. */
-function answersPageUrl(requestUrl: URL): URL | undefined {
-	if (!requestUrl.pathname.startsWith(`${ANSWERS_PATH_PREFIX}/`)) return undefined;
-	const page = new URL(requestUrl.href);
-	page.pathname = requestUrl.pathname.slice(ANSWERS_PATH_PREFIX.length);
-	return page;
-}
-
-// The page's answers whose digest differs from what the asking page holds, with their new digests; undefined when none.
-async function differingAnswers(answers: readonly LoadedAnswer[], heldHeader: string | null): Promise<string | undefined> {
-	let held: Record<string, unknown> = {};
-	try {
-		const parsed = JSON.parse(heldHeader ?? '{}') as unknown;
-		if (parsed && typeof parsed === 'object') held = parsed as Record<string, unknown>;
-	} catch {}
-	const digests: Record<string, string> = {};
-	const values: Array<{ readonly graphNodeId: string; readonly value: unknown }> = [];
-	const load: string[] = [];
-	for (const answer of answers) {
-		const digest = await answerDigest(answer.snapshot);
-		if (held[answer.graphNodeId] === digest) continue;
-		digests[answer.graphNodeId] = digest;
-		// A value whose answer failed is loaded again by the page itself, which reaches @catch as an ordinary error.
-		if (answer.snapshot.status === 'fulfilled')
-			values.push({ graphNodeId: answer.graphNodeId, value: (answer.snapshot as { readonly value?: unknown }).value });
-		else load.push(answer.graphNodeId);
+/**
+ * A 200 answers response: the values that differ from what the page holds. Answers one run gave every viewer who
+ * cannot differ keep the page's own `cache-control` and vary on cookie and authorization, so a shared cache never
+ * hands them to a viewer who carries either; anything else, or a response setting a cookie, is private. When nothing
+ * differs a private answer is a 204, and a shared one `{}`, because Cloudflare's cache keeps no 204.
+ */
+function answersResponse(
+	answers: Parameters<typeof differingAnswers>[0],
+	held: AnswersAsk['held'],
+	sent: ResponseInit & { headers: Headers },
+	shared: boolean,
+): Response {
+	const differing = differingAnswers(answers, held);
+	if (shared && !sent.headers.has('set-cookie')) {
+		const vary = new Set((sent.headers.get('vary') ?? '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean));
+		vary.add('cookie');
+		vary.add('authorization');
+		sent.headers.set('vary', [...vary].join(', '));
+		return new Response(differing ?? '{}', sent);
 	}
-	if (values.length === 0 && load.length === 0) return undefined;
-	return JSON.stringify({ held: digests, ...(values.length > 0 && { values }), ...(load.length > 0 && { load }) });
+	sent.headers.set('cache-control', 'private, no-store');
+	return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
 }
 
 function plainResponse(text: string, status: number): Response {
