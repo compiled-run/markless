@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { parse } from '@tsrx/yuku';
 import { isEventAttribute, normalizeEventName } from '../src/ast/events.ts';
+import { expressionSource } from '../src/ast/source.ts';
 import {
 	parseModule,
 	type MarklessCompileError,
@@ -131,7 +132,7 @@ test('reads control-flow fields on the wrapper itself, an @else if as an @if, an
 }`);
 
 	const repeat = findNode(program, 'JSXForExpression');
-	for (const field of ['left', 'right', 'body', 'index', 'key', 'empty']) {
+	for (const field of ['left', 'right', 'body', 'index', 'key']) {
 		expect(repeat[field]).toBeTruthy();
 	}
 	const boundary = findNode(program, 'JSXTryExpression');
@@ -141,9 +142,54 @@ test('reads control-flow fields on the wrapper itself, an @else if as an @if, an
 	const [first] = choice.cases as AstNode[];
 	expect((first!.consequent as AstNode[]).map((node) => node.type)).toEqual(['JSXElement']);
 
-	const branch = findNode(program, 'JSXIfExpression');
+	const branch = findNode(
+		(findNode(program, 'JSXElement').children as AstNode[]).filter(
+			(child) => child.type === 'JSXIfExpression' && child.alternate,
+		),
+		'JSXIfExpression',
+	);
 	expect((branch.alternate as AstNode).type).toBe('JSXIfExpression');
 	expect(((branch.alternate as AstNode).alternate as AstNode).type).toBe('BlockStatement');
+});
+
+test('reads an @empty arm as the @if after its list that shows while the list has no rows, and keeps it for the type checker', () => {
+	const source = `export function Shelf({ books, extra }) @{
+	<ul>
+		@for (const book of books ?? extra; key book) { <li>{book}</li> } @empty { <li>None</li> }
+	</ul>
+}`;
+	const children = (findNode(parseModule(source), 'JSXElement').children as AstNode[]).filter(
+		(child) => child.type !== 'JSXText',
+	);
+	expect(children.map((child) => child.type)).toEqual(['JSXForExpression', 'JSXIfExpression']);
+	const [repeat, empty] = children as [AstNode, AstNode];
+	expect(repeat.empty).toBeNull();
+	expect(expressionSource(empty.test as AstNode, source)).toBe('!(books ?? extra)?.length');
+	expect(source.slice(empty.start as number, empty.end as number)).toBe('{ <li>None</li> }');
+	expect(empty.alternate).toBeNull();
+
+	const authored = findNode(parseModule(source, 'module.tsrx', { authoredEmptyArms: true }), 'JSXForExpression');
+	expect((authored.empty as AstNode).type).toBe('BlockStatement');
+});
+
+test('keeps rows that are a whole @if arm with their @empty arm, which that arm rebuilds', () => {
+	const repeat = findNode(
+		parseModule(`export function Shelf({ books, open }) @{
+	<ul>@if (open) { @for (const book of books; key book) { <li>{book}</li> } @empty { <li>None</li> } }</ul>
+}`),
+		'JSXForExpression',
+	);
+	expect((repeat.empty as AstNode).type).toBe('BlockStatement');
+});
+
+test('keeps a list inside a @try with its @empty arm', () => {
+	const repeat = findNode(
+		parseModule(`export function Shelf({ books }) @{
+	<div>@try { <ul>@for (const book of books; key book) { <li>{book}</li> } @empty { <li>None</li> }</ul> } @pending { <p>Wait</p> }</div>
+}`),
+		'JSXForExpression',
+	);
+	expect((repeat.empty as AstNode).type).toBe('BlockStatement');
 });
 
 test('drops comment lines and empty containers among JSX children, and keeps `//` that is text', () => {

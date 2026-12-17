@@ -10,7 +10,8 @@ import {
 } from '../src/index.ts';
 
 /**
- * What the payload says about a repeat's `@empty` arm.
+ * What the payload says about the `@empty` arm of a list that is a whole `@if` arm; anywhere else
+ * the arm is an `@if` beside the list.
  *
  * A repeat served with rows never paints its arm, so the client has no markup to
  * raise when the collection empties later. The record carries that markup - but
@@ -45,6 +46,7 @@ test('a repeat with no @empty arm carries no arm markup', async () => {
 	const view = await viewOf(`${preamble}
 export function App() @{
 	let rows = state([{ id: 'a' }]);
+	let open = state(true);
 	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> }</ul>
 }
 `);
@@ -70,7 +72,8 @@ test('a static @empty arm ships its finished markup', async () => {
 	const view = await viewOf(`${preamble}
 export function App() @{
 	let rows = state([{ id: 'a' }]);
-	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li>nothing</li> }</ul>
+	let open = state(true);
+	<ul><li>header</li>@if (open) { @for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li>nothing</li> } }</ul>
 }
 `);
 	expect(view.keyedRepeats?.[0]?.emptyArm).toEqual({ html: '<li>nothing</li>' });
@@ -81,8 +84,9 @@ test('an @empty arm that reads state ships its markup with the reads it fills', 
 	const view = await viewOf(`${preamble}
 export function App() @{
 	let rows = state([{ id: 'a' }]);
+	let open = state(true);
 	let note = state('nothing');
-	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li title={note}>No {note} here</li> }</ul>
+	<ul><li>header</li>@if (open) { @for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li title={note}>No {note} here</li> } }</ul>
 }
 `);
 	expect(view.keyedRepeats?.[0]?.emptyArm).toEqual({
@@ -101,7 +105,8 @@ function Hint(props: { text: string }) @{
 
 export function App() @{
 	let rows = state([{ id: 'a' }]);
-	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li><Hint text="none" /></li> }</ul>
+	let open = state(true);
+	<ul><li>header</li>@if (open) { @for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li><Hint text="none" /></li> } }</ul>
 }
 `);
 	expect(view.keyedRepeats).toHaveLength(1);
@@ -115,11 +120,23 @@ test('an @empty arm carrying a handler ships no markup', async () => {
 	const view = await viewOf(`${preamble}
 export function App() @{
 	let rows = state([{ id: 'a' }]);
-	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li><button onClick={() => rows = [{ id: 'a' }]}>reset</button></li> }</ul>
+	let open = state(true);
+	<ul><li>header</li>@if (open) { @for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li><button onClick={() => rows = [{ id: 'a' }]}>reset</button></li> } }</ul>
 }
 `);
 	expect(view.keyedRepeats).toHaveLength(1);
 	expect(view.keyedRepeats?.[0]).not.toHaveProperty('emptyArm');
+});
+
+test('a list that is not a whole @if arm shows its @empty arm as an @if, so its record carries no arm', async () => {
+	const view = await viewOf(`${preamble}
+export function App() @{
+	let rows = state([{ id: 'a' }]);
+	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li>nothing</li> }</ul>
+}
+`);
+	expect(view.keyedRepeats?.[0]).not.toHaveProperty('emptyArm');
+	expect(view.branches).toHaveLength(1);
 });
 
 // The transport rides the record, so it is gated by everything the record is
@@ -129,6 +146,7 @@ test('a repeat that ships no record ships no arm either', async () => {
 	const view = await viewOf(`${preamble}
 export function App() @{
 	let rows = state([{ id: 'a' }]);
+	let open = state(true);
 	let show = state(true);
 	<ul>@if (show) { <li>header</li> }@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { <li>nothing</li> }@if (show) { <li>footer</li> }</ul>
 }
@@ -144,8 +162,9 @@ test('only an @empty arm showing a live value demands the empty-arm slot module'
 			source: `${preamble}
 export default function App() @{
 	let rows = state([{ id: 'a' }]);
+	let open = state(true);
 	let note = state('nothing');
-	<ul><li>header</li>@for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { ${arm} }</ul>
+	<ul><li>header</li>@if (open) { @for (const row of rows; key row.id) { <li>{row.id}</li> } @empty { ${arm} } }</ul>
 }
 `,
 			symbols: [],

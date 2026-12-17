@@ -101,16 +101,32 @@ export default function ShelfEdit() @{
 ```
 </Code>
 
-`@empty` holds plain elements, text and values. A component, `@if` or `@for` inside it stops the build with `MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT`. When the empty state needs a component, put an `@if` beside the list instead:
+`@empty` is an arm like an `@if` arm. It can hold components, `@if` and `@for`, and a component in it starts fresh each time the list empties:
 
 ```tsrx
-@for (const book of books; key book.id) {
-	<li>{book.title}</li>
-}
-@if (books.length === 0) {
-	<EmptyShelf />
+import { state } from '@markless/core';
+
+export default function Wishlist() @{
+	let books = state<{ id: string; title: string }[]>([]);
+	let asked = state(false);
+
+	<ul>
+		@for (const book of books; key book.id) {
+			<li>{book.title}</li>
+		} @empty {
+			<li>
+				@if (asked) {
+					<p>We will suggest one tomorrow.</p>
+				} @else {
+					<button onClick={() => (asked = true)}>Suggest a book</button>
+				}
+			</li>
+		}
+	</ul>
 }
 ```
+
+Two placements are narrower. Inside a `@try`, and when the `@for` is the whole content of an `@if` or `@switch` arm, `@empty` holds only plain elements, text and values. For the second, put the list inside an element in that arm, such as `<ul>`, and `@empty` can hold anything.
 
 ## A row's own state moves with its key
 
