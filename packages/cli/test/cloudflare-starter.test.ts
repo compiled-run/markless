@@ -1,6 +1,7 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { join } from 'pathe';
@@ -14,15 +15,21 @@ import { createNodeRuntime } from '../src/node-runtime.ts';
 // local Workers runtime. Opt-in: the cloudflare-starter CI job builds every package's dist first and sets the flag.
 const enabled = process.env.MARKLESS_CLOUDFLARE_STARTER === '1';
 
-const execFileAsync = promisify(execFile);
-let root = '';
-let appRoot = '';
-let worker: ChildProcess | undefined;
+// Set by the CI job to a folder holding initdb, pg_ctl and postgres: the Postgres checks need a real server.
+const postgresBin = process.env.MARKLESS_POSTGRES_BIN;
 
-async function run(command: string, args: readonly string[], cwd: string): Promise<string> {
+const execFileAsync = promisify(execFile);
+const stops: Array<() => unknown> = [];
+
+async function run(
+	command: string,
+	args: readonly string[],
+	cwd: string,
+	env: Record<string, string> = {},
+): Promise<string> {
 	const result = await execFileAsync(command, [...args], {
 		cwd,
-		env: { ...process.env, NO_COLOR: '1' },
+		env: { ...process.env, NO_COLOR: '1', ...env },
 		maxBuffer: 64 * 1024 * 1024,
 	}).catch((error: { stdout?: string; stderr?: string }) => {
 		throw new Error(
@@ -69,7 +76,7 @@ function startPreview(cwd: string): Promise<string> {
 			stdio: ['ignore', 'pipe', 'pipe'],
 		},
 	);
-	worker = child;
+	stops.push(() => child.pid && process.kill(-child.pid, 'SIGTERM'));
 	let output = '';
 	return new Promise((ready, fail) => {
 		const read = (chunk: Buffer) => {
@@ -83,62 +90,69 @@ function startPreview(cwd: string): Promise<string> {
 	});
 }
 
+// Scaffolds a full-stack cloudflare starter under `root` and installs it from this checkout's packed packages.
+async function installedStarter(root: string): Promise<string> {
+	await new CreateProgram().run(
+		[
+			'app',
+			'--format',
+			'cloudflare',
+			'--starter',
+			'full-stack',
+			'--no-install',
+			'--no-git',
+			'--agents',
+			'none',
+			'--editor',
+			'none',
+		],
+		createNodeRuntime({
+			cwd: root,
+			env: { npm_config_user_agent: 'pnpm/10.33.2' },
+			isTTY: false,
+			stdout: { write: () => true },
+			stderr: { write: () => true },
+		}),
+	);
+	const appRoot = join(root, 'app');
+
+	const manifestPath = join(appRoot, 'package.json');
+	const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+	const packs = join(root, 'packs');
+	await mkdir(packs);
+	const overrides: Record<string, string> = {};
+	for (const name of packedClosure(manifest)) {
+		const entry = workspacePackages().find((candidate) => candidate.name === name)!;
+		if (!existsSync(join(entry.packageDir, 'dist')))
+			throw new Error(`${name} has no dist; run \`pnpm run build\` first`);
+		const before = new Set(await readdir(packs));
+		await run('pnpm', ['pack', '--pack-destination', packs], entry.packageDir);
+		const tarball = (await readdir(packs)).find((file) => !before.has(file))!;
+		overrides[name] = `file:${join(packs, tarball)}`;
+	}
+	manifest.pnpm = { ...manifest.pnpm, overrides };
+	await writeFile(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
+
+	await run('pnpm', ['install', '--ignore-workspace', '--no-frozen-lockfile'], appRoot);
+	return appRoot;
+}
+
+afterAll(async () => {
+	for (const stop of stops.splice(0).reverse()) await Promise.resolve(stop()).catch(() => {});
+});
+
 describe.skipIf(!enabled)('a Cloudflare starter from packed packages', () => {
 	let origin = '';
 	let buildStderr = '';
+	let appRoot = '';
 
 	beforeAll(async () => {
-		root = await mkdtemp(join(await realpath(tmpdir()), 'markless-cloudflare-starter-'));
-		await new CreateProgram().run(
-			[
-				'app',
-				'--format',
-				'cloudflare',
-				'--starter',
-				'full-stack',
-				'--no-install',
-				'--no-git',
-				'--agents',
-				'none',
-				'--editor',
-				'none',
-			],
-			createNodeRuntime({
-				cwd: root,
-				env: { npm_config_user_agent: 'pnpm/10.33.2' },
-				isTTY: false,
-				stdout: { write: () => true },
-				stderr: { write: () => true },
-			}),
-		);
-		appRoot = join(root, 'app');
-
-		const manifestPath = join(appRoot, 'package.json');
-		const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-		const packs = join(root, 'packs');
-		await mkdir(packs);
-		const overrides: Record<string, string> = {};
-		for (const name of packedClosure(manifest)) {
-			const entry = workspacePackages().find((candidate) => candidate.name === name)!;
-			if (!existsSync(join(entry.packageDir, 'dist')))
-				throw new Error(`${name} has no dist; run \`pnpm run build\` first`);
-			const before = new Set(await readdir(packs));
-			await run('pnpm', ['pack', '--pack-destination', packs], entry.packageDir);
-			const tarball = (await readdir(packs)).find((file) => !before.has(file))!;
-			overrides[name] = `file:${join(packs, tarball)}`;
-		}
-		manifest.pnpm = { ...manifest.pnpm, overrides };
-		await writeFile(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
-
-		await run('pnpm', ['install', '--ignore-workspace', '--no-frozen-lockfile'], appRoot);
+		const root = await mkdtemp(join(await realpath(tmpdir()), 'markless-cloudflare-starter-'));
+		stops.push(() => rm(root, { recursive: true, force: true }));
+		appRoot = await installedStarter(root);
 		buildStderr = await run('pnpm', ['run', 'build'], appRoot);
 		origin = await startPreview(appRoot);
 	}, 600_000);
-
-	afterAll(async () => {
-		if (worker?.pid) process.kill(-worker.pid, 'SIGTERM');
-		if (root) await rm(root, { recursive: true, force: true });
-	});
 
 	test('its own build writes a Worker config from the scaffolded wrangler.jsonc', async () => {
 		// The published nitro names its library chunk group without a debugName; this checkout's patch adds one, so only an installed app prints it.
@@ -163,5 +177,125 @@ describe.skipIf(!enabled)('a Cloudflare starter from packed packages', () => {
 		const api = await fetch(new URL('/api/health', origin));
 		expect(api.status).toBe(200);
 		expect(await api.text()).toBe('ok');
+	});
+});
+
+const freePort = () =>
+	new Promise<number>((done) => {
+		const probe = createServer().listen(0, '127.0.0.1', () => {
+			const { port } = probe.address() as AddressInfo;
+			probe.close(() => done(port));
+		});
+	});
+
+// The deploy guide's way to reach Postgres: a client opened from the binding where the query runs, ended after it.
+const DATABASE_MODULE = `import { env, waitUntil } from 'cloudflare:workers';
+import postgres from 'postgres';
+
+export async function withDatabase(work) {
+	const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
+	try {
+		return await work(sql);
+	} finally {
+		waitUntil(sql.end());
+	}
+}
+`;
+
+const TASKS_ROUTE = `import { withDatabase } from '../server/db.ts';
+
+export default () =>
+	withDatabase(async (sql) => {
+		const inside = await sql.begin(async (tx) => {
+			await tx\`SET LOCAL statement_timeout = '4321ms'\`;
+			const [{ statement_timeout }] = await tx\`SHOW statement_timeout\`;
+			const claimed = await tx\`SELECT id FROM tasks ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED\`;
+			return { timeout: statement_timeout, claimed: claimed.length };
+		});
+		const [{ statement_timeout: after }] = await sql\`SHOW statement_timeout\`;
+		return Response.json({ ...inside, after });
+	});
+`;
+
+describe.skipIf(!enabled || !postgresBin)('a Cloudflare starter reaching Postgres', () => {
+	let origin = '';
+
+	beforeAll(async () => {
+		const root = await mkdtemp(join(await realpath(tmpdir()), 'markless-cloudflare-postgres-'));
+		stops.push(() => rm(root, { recursive: true, force: true }));
+		const data = join(root, 'pg');
+		const password = join(root, 'pg-password');
+		const port = await freePort();
+		await writeFile(password, 'local-only\n');
+		await run(
+			join(postgresBin!, 'initdb'),
+			['-D', data, '-U', 'markless', `--pwfile=${password}`, '-A', 'scram-sha-256'],
+			root,
+		);
+		await run(
+			join(postgresBin!, 'pg_ctl'),
+			[
+				'-D',
+				data,
+				'-l',
+				join(root, 'pg.log'),
+				'-w',
+				'-o',
+				// TCP only: a socket path under the test's temporary folder can pass the 103-byte limit.
+				`-p ${port} -c unix_socket_directories= -c listen_addresses=127.0.0.1`,
+				'start',
+			],
+			root,
+		);
+		stops.push(() =>
+			run(join(postgresBin!, 'pg_ctl'), ['-D', data, '-m', 'fast', 'stop'], root),
+		);
+		await run(
+			join(postgresBin!, 'psql'),
+			[
+				'-h',
+				'127.0.0.1',
+				'-p',
+				String(port),
+				'-U',
+				'markless',
+				'-d',
+				'postgres',
+				'-c',
+				'CREATE TABLE tasks (id int PRIMARY KEY); INSERT INTO tasks VALUES (1), (2);',
+			],
+			root,
+			{ PGPASSWORD: 'local-only' },
+		);
+
+		const appRoot = await installedStarter(root);
+		await run('pnpm', ['add', 'postgres@4.3.0', '--ignore-workspace'], appRoot);
+		await writeFile(
+			join(appRoot, 'wrangler.jsonc'),
+			JSON.stringify({
+				name: 'app',
+				compatibility_date: '2026-10-01',
+				hyperdrive: [
+					{
+						binding: 'HYPERDRIVE',
+						id: '00000000000000000000000000000000',
+						localConnectionString: `postgres://markless:local-only@127.0.0.1:${port}/postgres`,
+					},
+				],
+			}),
+		);
+		await mkdir(join(appRoot, 'server'));
+		await writeFile(join(appRoot, 'server/db.ts'), DATABASE_MODULE);
+		await writeFile(join(appRoot, 'api/tasks.ts'), TASKS_ROUTE);
+		origin = await startPreview(appRoot);
+	}, 600_000);
+
+	test('concurrent requests each open their own client, and SET LOCAL holds for its transaction only', async () => {
+		const answers = await Promise.all(
+			Array.from({ length: 20 }, () => fetch(new URL('/api/tasks', origin))),
+		);
+		expect(answers.map((answer) => answer.status)).toEqual(Array(20).fill(200));
+		for (const answer of answers)
+			expect(await answer.json()).toEqual({ timeout: '4321ms', claimed: 1, after: '0' });
 	});
 });
