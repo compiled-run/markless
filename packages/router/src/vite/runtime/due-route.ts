@@ -1,4 +1,3 @@
-import { defineHandler } from 'nitro';
 import { serverFetch } from 'nitro/app';
 import { heard, hearChanges } from '../../changes.ts';
 import type {
@@ -7,39 +6,9 @@ import type {
 	CoordinatorPlace,
 	CoordinatorStub,
 } from '../../coordinators.ts';
-import { runRequestFile, type RequestFileHandler } from './request-handler.ts';
+import { WAKE_HEADER, wakeSecret } from './wake-secret.ts';
 
-/** The header only the deploy target's own call to the due route carries; its value never leaves the process. */
-export const WAKE_HEADER = 'x-markless-wake';
-
-// Api files and the server entry are separate bundles in one process or isolate, so the secret lives on globalThis.
-const WAKE_SECRET = Symbol.for('@markless/router/wake-secret');
-
-function wakeSecret(): string {
-	const scope = globalThis as { [WAKE_SECRET]?: string };
-	return (scope[WAKE_SECRET] ??= crypto.randomUUID() + crypto.randomUUID());
-}
-
-function sameText(a: string, b: string): boolean {
-	if (a.length !== b.length) return false;
-	let differs = 0;
-	for (let index = 0; index < a.length; index++)
-		differs |= a.charCodeAt(index) ^ b.charCodeAt(index);
-	return differs === 0;
-}
-
-/** The due route's default export, as the route Nitro runs: only the deploy target's own call reaches it; any other request finds nothing. */
-export function dueRouteHandler(handler: RequestFileHandler) {
-	return defineHandler((event) => {
-		const marker = (event as { readonly req?: Request }).req?.headers.get(WAKE_HEADER);
-		if (!marker || !sameText(marker, wakeSecret()))
-			return new Response('Not found', {
-				status: 404,
-				headers: { 'content-type': 'text/plain; charset=utf-8' },
-			});
-		return runRequestFile(handler, event as never);
-	});
-}
+export { WAKE_HEADER };
 
 // Work still due right after a run is held by another server's row lock (or past the run's own cap); asking again at once would spin.
 const HELD_MS = 1_000;

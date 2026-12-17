@@ -74,7 +74,7 @@ export function requestHandlerModuleSource(
 	const runtime = (name: string) => JSON.stringify(`@markless/router/vite/runtime/${name}`);
 	if (isDueRouteFile(request, dueRoute))
 		return `import handler from ${from};
-import { dueRouteHandler } from ${runtime('due-route')};
+import { dueRouteHandler } from ${runtime('due-route-handler')};
 export default dueRouteHandler(handler);
 `;
 	if (request.kind === 'middleware')
