@@ -1,3 +1,4 @@
+import { blindToken } from './data-names.ts';
 import {
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
@@ -18,8 +19,16 @@ const KEEP_ALIVE_MS = 15_000;
 export const CLIENT_CONNECTIONS_MAX = 64;
 export const CONNECTIONS_MAX = 10_000;
 
-/** A write the framework ran to completion; `viewer` names the page whose own save it was. */
-export type ChangeReport = { readonly viewer?: string };
+/**
+ * A write the framework ran to completion; `viewer` names the page whose own save it was. `touched` holds the tokens of
+ * every name the write touched, when the build knows each data source it reaches reports; without it every page asks.
+ */
+export type ChangeReport = { readonly viewer?: string; readonly touched?: TouchedTokens };
+
+export type TouchedTokens = { readonly k: string; readonly t: readonly string[] };
+
+// Past this many names a signal says only that something changed.
+const TOUCHED_MAX = 256;
 
 type Socket = { readonly viewer: string; readonly client: string | undefined; readonly send: (event: string) => void };
 
@@ -32,6 +41,10 @@ type Hub = {
 	/** The viewers whose own saves are among the writes since the last signal, and whether any other write is. */
 	readonly own: Set<string>;
 	others: boolean;
+	/** The tokens the writes since the last signal touched; null once any of them could not say. */
+	touched?: { readonly k: string; readonly t: Set<string> } | null;
+	followed: boolean;
+	sending: Promise<void>;
 	sentAt: number;
 	timer?: ReturnType<typeof setTimeout>;
 };
@@ -45,6 +58,8 @@ function hub(): Hub {
 		hear: new Set(),
 		own: new Set(),
 		others: false,
+		followed: false,
+		sending: Promise.resolve(),
 		sentAt: 0,
 	});
 }
@@ -64,6 +79,10 @@ export function heard(change: ChangeReport): void {
 	for (const listener of state.hear) listener(change);
 	if (change.viewer) state.own.add(change.viewer);
 	else state.others = true;
+	const { touched } = change;
+	if (state.touched === undefined && touched) state.touched = { k: touched.k, t: new Set(touched.t) };
+	else if (state.touched && touched?.k === state.touched.k) for (const token of touched.t) state.touched.t.add(token);
+	else state.touched = null;
 	if (!state.timer) state.timer = setTimeout(signal, Math.max(state.sentAt + MERGE_MS - Date.now(), 0));
 }
 
@@ -71,13 +90,44 @@ function signal(): void {
 	const state = hub();
 	state.timer = undefined;
 	state.sentAt = Date.now();
-	state.version = newVersion();
+	const previous = state.version;
+	const version = (state.version = newVersion());
 	// A page whose own save was the only write reloads what it shows itself.
 	const only = !state.others && state.own.size === 1 ? state.own.values().next().value : undefined;
+	const { touched } = state;
 	state.own.clear();
 	state.others = false;
-	const text = message({ v: state.version });
-	for (const socket of state.sockets) if (socket.viewer !== only) socket.send(text);
+	state.touched = undefined;
+	state.sending = state.sending.then(async () => {
+		const text = message(
+			touched && touched.t.size <= TOUCHED_MAX ? await narrowedSignal(version, previous, touched) : { v: version },
+		);
+		for (const socket of state.sockets) if (socket.viewer !== only) socket.send(text);
+	});
+}
+
+/**
+ * A signal that names what changed, readable only by a page that holds one of its tokens: each token is hashed with a
+ * salt of this signal's own and the list is padded to a power of two, so a page learns whether data it was shown
+ * changed, and of anything else only roughly how much changed.
+ */
+async function narrowedSignal(v: string, p: string, touched: { readonly k: string; readonly t: ReadonlySet<string> }) {
+	const s = newVersion() + newVersion();
+	const t = await Promise.all([...touched.t].map((token) => blindToken(s, token)));
+	let size = 4;
+	while (size < t.length) size *= 2;
+	while (t.length < size) t.push(await blindToken(s, newVersion()));
+	return { v, p, k: touched.k, s, t: t.sort() };
+}
+
+/** Whether this process has shown a loaded value or held a changes connection; until then no request records its data. */
+export function followingChanges(): boolean {
+	return hub().followed;
+}
+
+/** Marks this process as one whose pages follow changes, so requests from now on record what they read and wrote. */
+export function markFollowing(): void {
+	hub().followed = true;
 }
 
 function message(body: object): string {
@@ -154,6 +204,7 @@ export function openChanges(connection: ChangesConnection): Response {
 				}
 			};
 			socket = { viewer: connection.viewer, client, send };
+			state.followed = true;
 			state.sockets.add(socket);
 			if (client !== undefined) state.clients.set(client, (state.clients.get(client) ?? 0) + 1);
 			// The current version: a page produced at another one asks again at once.

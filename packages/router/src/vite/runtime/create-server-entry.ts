@@ -64,9 +64,19 @@ import {
 	CHANGES_META_NAME,
 	CHANGES_PATH,
 	changesVersion,
+	followingChanges,
 	HELD_HEADER,
+	markFollowing,
 	openChanges,
+	type TouchedTokens,
 } from '../../changes.ts';
+import {
+	dataTokens,
+	recordingFor,
+	recordInto,
+	type DataFacts,
+	type DataRecording,
+} from '../../data-names.ts';
 import { __marklessSentFromAnotherSite } from '../../index.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -151,6 +161,8 @@ export interface ServerEntryOptions {
 	readonly documentNavigation?: 'client' | 'document';
 	readonly pageModuleLoaders: Record<string, () => Promise<unknown>>;
 	readonly routeFileIds: readonly string[];
+	// What the build knows of each page's data; a page it does not list is asked again after every write.
+	readonly dataFacts?: DataFacts;
 	// Out-of-order streaming IS the default (owner ruling 2026-07-07): pages
 	// flush with @pending arms in place and settled arms append on the same
 	// open response. 'blocking' opts a host out — the document awaits every
@@ -356,7 +368,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 
 		try {
-			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
+			const recording = recordingFor(request, !!options.dataFacts?.pages[match.route.file] && followingChanges());
+			const render = () => renderPage(url, match.route.file, match.params, 200, fragment, request, recording);
+			return await (recording ? recordInto(recording, render) : render());
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.
 			console.error('[markless-router] page render failed:', error);
@@ -446,6 +460,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		status: number,
 		fragment: boolean,
 		request: Request,
+		recording?: DataRecording,
 	) {
 		const loadPageModule = options.pageModuleLoaders[file];
 		if (!loadPageModule) {
@@ -540,6 +555,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		let showsLoaded = false;
 		// A page whose head went out with a failed value asks again as soon as it connects.
 		let allFulfilled = true;
+		// A value still loading when the head goes out reads more than the head can say.
+		let allSettled = true;
 		const routedArtifact = {
 			...pageArtifact,
 			...(options.prerenderWakeEntryPath
@@ -548,11 +565,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 			async renderSsr(renderProps?: unknown, renderContext?: unknown) {
 				const output = await pageArtifact.renderSsr(renderProps, renderContext);
 				if (documentStorageRecords(output.state).length > 0) rendersStorage = true;
-				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0)
+				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0) {
 					showsLoaded = true;
+					markFollowing();
+				}
 				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
-				allFulfilled = ((output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? []).every(
-					(record) => record.async !== true || record.snapshot?.status !== 'rejected',
+				const computed = (output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? [];
+				allFulfilled = computed.every((record) => record.async !== true || record.snapshot?.status !== 'rejected');
+				allSettled = computed.every(
+					(record) => record.async !== true || record.snapshot?.status === 'fulfilled' || record.snapshot?.status === 'rejected',
 				);
 				return output;
 			},
@@ -565,6 +586,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// The tokens of what the page read: the state the build saw it reach and the names its data sources reported.
+		const readTokens = async () => {
+			const names = options.dataFacts?.pages[file];
+			if (!names || !recording || recording.readsUnknown) return undefined;
+			return dataTokens([...names, ...recording.reads]);
+		};
 		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
 		if (answerRequests.has(request)) {
 			const answers = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps });
@@ -573,7 +600,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				sent.headers.delete('content-type');
 				return new Response(null, sent);
 			}
-			const differing = await differingAnswers(answers, request.headers.get(HELD_HEADER));
+			const differing = await differingAnswers(answers, request.headers.get(HELD_HEADER), await readTokens());
 			return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
 		}
 		let shownAnswers: readonly LoadedAnswer[] = [];
@@ -584,7 +611,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const held: Record<string, string> = {};
 			for (const answer of shownAnswers)
 				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = await answerDigest(answer.snapshot);
-			return JSON.stringify({ v: allFulfilled ? producedVersion : '', held });
+			const tokens = allSettled ? await readTokens() : undefined;
+			return JSON.stringify({ v: allFulfilled ? producedVersion : '', held, ...tokens });
 		};
 		const renderOptions = {
 			cookie,
@@ -700,7 +728,12 @@ function answersPageUrl(requestUrl: URL): URL | undefined {
 }
 
 // The page's answers whose digest differs from what the asking page holds, with their new digests; undefined when none.
-async function differingAnswers(answers: readonly LoadedAnswer[], heldHeader: string | null): Promise<string | undefined> {
+// A page told its tokens is always answered with them, as what it read may change while what it shows does not.
+async function differingAnswers(
+	answers: readonly LoadedAnswer[],
+	heldHeader: string | null,
+	tokens: TouchedTokens | undefined,
+): Promise<string | undefined> {
 	let held: Record<string, unknown> = {};
 	try {
 		const parsed = JSON.parse(heldHeader ?? '{}') as unknown;
@@ -718,8 +751,8 @@ async function differingAnswers(answers: readonly LoadedAnswer[], heldHeader: st
 			values.push({ graphNodeId: answer.graphNodeId, value: (answer.snapshot as { readonly value?: unknown }).value });
 		else load.push(answer.graphNodeId);
 	}
-	if (values.length === 0 && load.length === 0) return undefined;
-	return JSON.stringify({ held: digests, ...(values.length > 0 && { values }), ...(load.length > 0 && { load }) });
+	if (values.length === 0 && load.length === 0 && !tokens) return undefined;
+	return JSON.stringify({ held: digests, ...(values.length > 0 && { values }), ...(load.length > 0 && { load }), ...tokens });
 }
 
 function plainResponse(text: string, status: number): Response {

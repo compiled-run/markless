@@ -244,6 +244,15 @@ export function share() { return handed; }
 	expect(facts.changingExports).toEqual(['Count', 'config']);
 });
 
+test('a module that names the global object can share values with modules it never imports', () => {
+	const facts = (source: string) => analyzeModuleCallReach({ filename: '/app/shared.ts', source });
+	expect(facts('const store = (globalThis.store ??= new Map()); export const get = (k) => store.get(k);').usesGlobalObject).toBe(true);
+	expect(facts('export function read() { return self["cache"]; }').usesGlobalObject).toBe(true);
+	expect(facts('export const ok = typeof globalThis !== "undefined";').usesGlobalObject).toBeUndefined();
+	expect(facts('const globalThis = {}; export const x = globalThis;').usesGlobalObject).toBeUndefined();
+	expect(facts('export const now = () => Date.now();').usesGlobalObject).toBeUndefined();
+});
+
 test('work sites are where a run counts work: function bodies after their directives, loop bodies and allocations', () => {
 	const source = `function f() { 'use strict'; for (const x of [1]) g(x); }\nconst g = (x: number) => ({ x }) as const;\nwhile (g(1)) { new new Map()(); }\n`;
 	const sites = analyzeModuleCallReach({ filename: '/app/sites.ts', source }).workSites.map((site) =>

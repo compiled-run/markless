@@ -9,8 +9,28 @@ export const CHANGES_VIEWER_HEADER = 'x-markless-viewer';
 /** The head tag carrying the change version the page was produced at and the digest of each loaded value it shows. */
 export const CHANGES_META_NAME = 'markless-changes';
 
-/** What the changes meta tag and each answers response carry. */
-export type ChangesStamp = { readonly v?: string; readonly held: Readonly<Record<string, string>> };
+/**
+ * What the changes meta tag and each answers response carry: the version, a digest per value, and, when the server knows
+ * everything the page read, an opaque token per piece of data it read (`t`) under the key `k`.
+ */
+export type ChangesStamp = {
+	readonly v?: string;
+	readonly held: Readonly<Record<string, string>>;
+	readonly k?: string;
+	readonly t?: readonly string[];
+};
+
+/**
+ * One signal: the new version, and, when every write since `p` said what it touched, the tokens it touched under key `k`,
+ * each hashed with the signal's salt `s`. A page that holds none of them and is at `p` need not ask.
+ */
+export type ChangesSignal = {
+	readonly v: string;
+	readonly p?: string;
+	readonly k?: string;
+	readonly s?: string;
+	readonly t?: readonly string[];
+};
 
 /** What the page's inline opener shares with the runtime once it wakes: its viewer, and the answers that arrived. */
 export type ChangesHandoff = {
