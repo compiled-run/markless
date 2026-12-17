@@ -23,8 +23,12 @@ export function answersRequestModule() {
 					"\tnitroApp.hooks?.hook('request', (event) => {",
 					'\t\tconst { pathname } = event.url;',
 					'\t\tif (!pathname.startsWith(prefix)) return;',
+					// The version and the held digests come first, one segment each; the page path follows.
+					"\t\tconst version = pathname.indexOf('/', prefix.length);",
+					"\t\tconst held = version < 0 ? -1 : pathname.indexOf('/', version + 1);",
+					'\t\tif (held < 0) return;',
 					'\t\tconst page = new URL(event.url.href);',
-					'\t\tpage.pathname = pathname.slice(prefix.length - 1);',
+					'\t\tpage.pathname = pathname.slice(held);',
 					'\t\tevent.url = page;',
 					'\t});',
 					'}',
