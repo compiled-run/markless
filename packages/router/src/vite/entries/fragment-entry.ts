@@ -64,6 +64,8 @@ export interface FragmentNavigationConfig {
 	readonly guessBudget: number;
 	// Development and tests: a move a lifecycle does not allow throws; in production it is reported and recovers.
 	readonly strictMoves: boolean;
+	// Development only: the document property where the dev client answers whether this tab's code predates a page edit.
+	readonly devStaleCode?: string;
 	// Performance mark names: [budget spent, guessing skipped].
 	readonly prefetchMarks: readonly [budgetSpent: string, skipped: string];
 	// [intent, viewport, idle]: 0 never, 1 on a fast link, 2 on any (never under Save-Data or in a hidden tab).
@@ -1210,6 +1212,10 @@ export async function navigate(
 		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
+	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
+	const devStaleCode = state.config.devStaleCode;
+	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
+		return fallback(url.href);
 	const started = w.performance.now();
 	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
 	let taken = take(state, url, mode === 'traverse', askedAt ?? started);
