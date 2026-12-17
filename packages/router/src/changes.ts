@@ -18,8 +18,14 @@ export type CheckedAnswer = {
 	readonly snapshot: { readonly status: string };
 };
 
-/** A write the framework ran to completion; `viewer` names the page whose own save it was. */
-export type ChangeReport = { readonly viewer?: string };
+/**
+ * A write the framework ran to completion; `viewer` names the page whose own save it was. `touched` names the data it
+ * wrote when the build knows every data module the write reaches reports; without it every load is checked.
+ */
+export type ChangeReport = { readonly viewer?: string; readonly touched?: ReadonlySet<string> };
+
+type Recording = { readonly names: Set<string>; unnamed: boolean };
+type ContextStorage = { run<Result>(store: Recording, work: () => Result): Result; getStore(): Recording | undefined };
 
 type Held = Map<string, string>;
 
@@ -45,6 +51,10 @@ type Load = {
 	others: boolean;
 	dirty: boolean;
 	answers?: { readonly at: number; readonly held: Held };
+	/** Whether the build knows every data module this page's loads reach reports what it reads. */
+	readonly described: boolean;
+	/** What the last check read, when the page is described and the check named everything it read. */
+	reads?: ReadonlySet<string>;
 };
 
 type Hub = {
@@ -55,7 +65,50 @@ type Hub = {
 	readonly served: Map<string, Held>;
 	readonly parked: Map<string, { readonly load: string; readonly held: Held | undefined; readonly at: number; readonly until: number }>;
 	readonly hear: Set<(change: ChangeReport) => void>;
+	/** The async context a check or a write records its names in; null on a host without one. */
+	recordings?: ContextStorage | null;
 };
+
+function recordings(): ContextStorage | undefined {
+	const state = hub();
+	if (state.recordings === undefined) {
+		const host = (globalThis as { process?: { getBuiltinModule?: (name: string) => unknown } }).process;
+		const hooks = host?.getBuiltinModule?.('node:async_hooks') as { AsyncLocalStorage: new () => ContextStorage } | undefined;
+		state.recordings = hooks ? new hooks.AsyncLocalStorage() : null;
+	}
+	return state.recordings ?? undefined;
+}
+
+/** What the build wraps around a data module's exports calls: the names this call reads or writes, or 'unknown'. */
+export function reportTouched(names: Iterable<string> | 'unknown'): void {
+	const into = hub().recordings?.getStore();
+	if (!into) return;
+	if (names === 'unknown') into.unnamed = true;
+	else for (const name of names) into.names.add(name);
+}
+
+async function recorded<Result>(work: () => Result | Promise<Result>): Promise<{ result: Result; names?: ReadonlySet<string> }> {
+	const storage = hub().loads.size > 0 ? recordings() : undefined;
+	if (!storage) return { result: await work() };
+	const recording: Recording = { names: new Set(), unnamed: false };
+	const result = await storage.run(recording, work);
+	return { result, ...(!recording.unnamed && { names: recording.names }) };
+}
+
+/** Runs a write, recording the names it touched; they count only when the build says the write is `described`. */
+export async function recordWrite<Result>(
+	work: () => Result | Promise<Result>,
+	described: boolean,
+): Promise<{ result: Result; touched?: ReadonlySet<string> }> {
+	if (!described) return { result: await work() };
+	const { result, names } = await recorded(work);
+	return { result, ...(names && { touched: names }) };
+}
+
+function meets(touched: ReadonlySet<string>, reads: ReadonlySet<string>): boolean {
+	for (const name of touched) if (reads.has(name)) return true;
+	return false;
+}
 
 function hub(): Hub {
 	const scope = globalThis as { [CHANGES_HUB]?: Hub };
@@ -99,6 +152,8 @@ export function heard(change: ChangeReport): void {
 	state.count++;
 	for (const listener of state.hear) listener(change);
 	for (const load of state.loads.values()) {
+		// Only a load and a write that both named everything they used can be told apart; anything else is checked.
+		if (!load.dirty && change.touched && load.reads && !meets(change.touched, load.reads)) continue;
 		if (change.viewer) load.own.add(change.viewer);
 		else load.others = true;
 		load.dirty = true;
@@ -133,9 +188,12 @@ async function run(load: Load): Promise<void> {
 		if (!viewer.held) needed = undefined;
 		else if (needed) for (const graphNodeId of viewer.held.keys()) needed.add(graphNodeId);
 	try {
-		answers = await load.check(needed);
+		const checked = await recorded(() => load.check(needed));
+		answers = checked.result;
+		load.reads = load.described ? checked.names : undefined;
 	} catch {
 		answers = undefined;
+		load.reads = undefined;
 	}
 	load.running = false;
 	const stamp = `${state.process}.${at}`;
@@ -193,6 +251,8 @@ export type ChangesConnection = {
 	readonly signal: AbortSignal;
 	/** Whether the connection request accepts a gzip body. */
 	readonly gzip?: boolean;
+	/** Whether the build knows every data module the page's loads reach reports what it reads. */
+	readonly described?: boolean;
 };
 
 type Zlib = {
@@ -254,6 +314,7 @@ export function openChanges(connection: ChangesConnection): Response {
 				load = {
 					key: connection.load,
 					check: connection.check,
+					described: connection.described === true,
 					viewers: new Set(),
 					running: false,
 					again: false,
