@@ -58,7 +58,7 @@ export const PROJECT_FORMAT_CHOICES = [
 	{ value: 'bun', label: 'Bun', hint: 'Creates a package.json project tuned for Bun.' },
 	{
 		value: 'cloudflare',
-		label: 'Cloudflare Workers',
+		label: 'Cloudflare',
 		hint: 'Builds a Worker you run locally with wrangler, then deploy.',
 	},
 ] as const satisfies readonly Choice<ProjectFormat>[];

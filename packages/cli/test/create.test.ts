@@ -72,7 +72,7 @@ test('keeps supported project choices and package shape visible', async () => {
 	expect(PROJECT_FORMAT_CHOICES.map((choice) => choice.label)).toEqual([
 		'Node',
 		'Bun',
-		'Cloudflare Workers',
+		'Cloudflare',
 	]);
 	expect(STARTER_CHOICES.map(({ label, value }) => ({ label, value }))).toEqual([
 		{ label: 'Learn Markless', value: 'minimal' },
@@ -221,7 +221,7 @@ test('prompts interactively when a TTY run has no target', async () => {
 	);
 	expect(events).toContain('text:What should we call it?:my-markless-app:my-markless-app');
 	expect(events).toContain(
-		'select:Where should it run?:node:Node|Creates a package.json project for pnpm, npm, or yarn.,Bun|Creates a package.json project tuned for Bun.,Cloudflare Workers|Builds a Worker you run locally with wrangler, then deploy.',
+		'select:Where should it run?:node:Node|Creates a package.json project for pnpm, npm, or yarn.,Bun|Creates a package.json project tuned for Bun.,Cloudflare|Builds a Worker you run locally with wrangler, then deploy.',
 	);
 	expect(events).toContain(
 		'select:Which editor do you use?:vscode:VS Code|Also Cursor and Windsurf.,Zed|,Other|Writes no editor settings.',
