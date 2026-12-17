@@ -265,6 +265,10 @@
 			"why": "starts the bundler's build-worker pool, whose worker file src/build-workers.ts picks at run time (.ts or .js)"
 		},
 		{
+			"test": "packages/cli/test/cloudflare-starter.test.ts",
+			"why": "packs the packages, installs a starter and runs its `build` and `preview` scripts through execFile and spawn"
+		},
+		{
 			"test": "packages/router/test/navigation-chunk.test.ts",
 			"why": "runs `pnpm --filter @markless/fixture-router build` through execFile"
 		},

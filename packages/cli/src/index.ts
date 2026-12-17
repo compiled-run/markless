@@ -37,7 +37,7 @@ export {
 
 declare const __VERSION__: string | undefined;
 
-export type ProjectFormat = 'node' | 'bun';
+export type ProjectFormat = 'node' | 'bun' | 'cloudflare';
 export type Starter = 'minimal' | 'app' | 'docs' | 'full-stack';
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 export type Editor = 'vscode' | 'zed' | 'none';
@@ -56,6 +56,11 @@ export const PROJECT_FORMAT_CHOICES = [
 		hint: 'Creates a package.json project for pnpm, npm, or yarn.',
 	},
 	{ value: 'bun', label: 'Bun', hint: 'Creates a package.json project tuned for Bun.' },
+	{
+		value: 'cloudflare',
+		label: 'Cloudflare Workers',
+		hint: 'Builds a Worker you run locally with wrangler, then deploy.',
+	},
 ] as const satisfies readonly Choice<ProjectFormat>[];
 
 export const STARTER_CHOICES = [
@@ -827,16 +832,15 @@ async function starterFiles(
 		new URL(`formats/${options.format}/`, TEMPLATE_ROOT),
 		...starterTemplateDirectories(options.starter),
 	];
-	const files = (
+	const read = (
 		await Promise.all(directories.map((directory) => readTemplateDirectory(directory, fs)))
-	)
-		.flat()
-		.filter((file) =>
-			Object.entries(EDITOR_SETTINGS_DIRECTORIES).every(
-				([editor, directory]) =>
-					editor === options.editor || !file.path.startsWith(directory),
-			),
-		);
+	).flat();
+	// A format's own file replaces the common one at the same path.
+	const files = [...new Map(read.map((file) => [file.path, file])).values()].filter((file) =>
+		Object.entries(EDITOR_SETTINGS_DIRECTORIES).every(
+			([editor, directory]) => editor === options.editor || !file.path.startsWith(directory),
+		),
+	);
 
 	const renderedFiles = renderTemplateFiles(files, {
 		devUrl: `http://localhost:${STARTER_DEV_PORTS[options.starter]}`,
@@ -844,6 +848,7 @@ async function starterFiles(
 		marklessVersion: await marklessVersion(fs),
 		packageName: packageName(options.target),
 		run: `${options.packageManager} run`,
+		workerName: workerName(options.target),
 	});
 	return renderedFiles.map((file) =>
 		file.path === 'tsconfig.json'
@@ -943,6 +948,17 @@ function packageName(target: string): string {
 		.replace(/^-+|-+$/g, '');
 
 	return name || 'markless-app';
+}
+
+// A Worker name is lowercase letters, digits and dashes, starting and ending with a letter or digit.
+function workerName(target: string): string {
+	return (
+		packageName(target)
+			.replace(/[^a-z0-9-]+/g, '-')
+			.replace(/^-+|-+$/g, '')
+			.slice(0, 63)
+			.replace(/-+$/, '') || 'markless-app'
+	);
 }
 
 // `npm create markless app --editor zed` without `--` reads `--editor` as npm's own setting and passes it on only as npm_config_editor.
@@ -1104,7 +1120,7 @@ Usage:
 
 Options:
   --yes, -y          Use defaults
-  --format <name>   node or bun
+  --format <name>   node, bun, or cloudflare
   --starter <name>  minimal, app, docs, or full-stack
   --editor <name>   vscode, zed, or none
   --agents <list>   claude-code, codex, gemini-cli, github-copilot, or none

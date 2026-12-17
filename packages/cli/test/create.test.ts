@@ -15,6 +15,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
+import { parse } from 'jsonc-parser';
 import { dirname, join } from 'pathe';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -63,8 +64,16 @@ const exists = async (path: string) =>
 		.catch(() => false);
 
 test('keeps supported project choices and package shape visible', async () => {
-	expect(PROJECT_FORMAT_CHOICES.map((choice) => choice.value)).toEqual(['node', 'bun']);
-	expect(PROJECT_FORMAT_CHOICES.map((choice) => choice.label)).toEqual(['Node', 'Bun']);
+	expect(PROJECT_FORMAT_CHOICES.map((choice) => choice.value)).toEqual([
+		'node',
+		'bun',
+		'cloudflare',
+	]);
+	expect(PROJECT_FORMAT_CHOICES.map((choice) => choice.label)).toEqual([
+		'Node',
+		'Bun',
+		'Cloudflare Workers',
+	]);
 	expect(STARTER_CHOICES.map(({ label, value }) => ({ label, value }))).toEqual([
 		{ label: 'Learn Markless', value: 'minimal' },
 		{ label: 'Build an app', value: 'app' },
@@ -212,7 +221,7 @@ test('prompts interactively when a TTY run has no target', async () => {
 	);
 	expect(events).toContain('text:What should we call it?:my-markless-app:my-markless-app');
 	expect(events).toContain(
-		'select:Where should it run?:node:Node|Creates a package.json project for pnpm, npm, or yarn.,Bun|Creates a package.json project tuned for Bun.',
+		'select:Where should it run?:node:Node|Creates a package.json project for pnpm, npm, or yarn.,Bun|Creates a package.json project tuned for Bun.,Cloudflare Workers|Builds a Worker you run locally with wrangler, then deploy.',
 	);
 	expect(events).toContain(
 		'select:Which editor do you use?:vscode:VS Code|Also Cursor and Windsurf.,Zed|,Other|Writes no editor settings.',
@@ -312,8 +321,14 @@ test('an --editor that npm create kept as its own setting still picks the editor
 	const cases = [
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'zed' }, editor: 'zed' },
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'none' }, editor: 'none' },
-		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' }, editor: 'vscode' },
-		{ env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' }, editor: 'vscode' },
+		{
+			env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' },
+			editor: 'vscode',
+		},
+		{
+			env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' },
+			editor: 'vscode',
+		},
 	] as const;
 	for (const { env, editor } of cases) {
 		const root = await makeWorkspace();
@@ -638,10 +653,7 @@ test('generates docs with MDX routes and the components they show', async () => 
 	await expect(readdir(join(appRoot, 'components'))).resolves.toEqual(['docs']);
 	await expect(
 		readdir(join(appRoot, 'components/docs')).then((names) => names.toSorted()),
-	).resolves.toEqual([
-		'Article.tsrx',
-		'Nav.tsrx',
-	]);
+	).resolves.toEqual(['Article.tsrx', 'Nav.tsrx']);
 	expect(indexMdx).toContain('# Markless Router Docs');
 	expect(catchAllMdx).toContain('<Nav />');
 	expect(catchAllMdx).toContain('<Article title="Guide">');
@@ -663,7 +675,7 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 	const expectedRange = cliManifest.version;
 
 	await Promise.all(
-		(['node', 'bun'] as const).map(async (format) => {
+		(['node', 'bun', 'cloudflare'] as const).map(async (format) => {
 			const root = await makeWorkspace();
 			const program = new CreateProgram();
 
@@ -689,11 +701,46 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 				expect(range, `${format} dep ${name}`).not.toContain('catalog:');
 				expect(range, `${format} dep ${name}`).not.toContain('link:');
 				expect(range, `${format} dep ${name}`).not.toContain('file:');
-				expect(range, `${format} dep ${name}`).toMatch(/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/);
+				expect(range, `${format} dep ${name}`).toMatch(
+					/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/,
+				);
 			}
 		}),
 	);
+});
 
+test('a cloudflare-format app builds a Worker named after its folder and runs it with wrangler; a node app gets none of it', async () => {
+	const root = await makeWorkspace();
+	await new CreateProgram().run(
+		['My_Shop.App', '--format', 'cloudflare', '--no-install', '--no-git'],
+		runtime(root),
+	);
+	await new CreateProgram().run(['node-app', '--no-install', '--no-git'], runtime(root));
+	const app = join(root, 'My_Shop.App');
+
+	const wrangler = parse(await readFile(join(app, 'wrangler.jsonc'), 'utf-8')) as {
+		name: string;
+		compatibility_date: string;
+	};
+	expect(wrangler.name).toBe('my-shop-app');
+	expect(wrangler.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+	expect(await readFile(join(app, 'vite.config.ts'), 'utf-8')).toContain(
+		"nitro: { preset: 'cloudflare-module' }",
+	);
+	expect(await readFile(join(app, '.gitignore'), 'utf-8')).toContain('.wrangler/\n');
+	const manifest = JSON.parse(await readFile(join(app, 'package.json'), 'utf-8')) as {
+		scripts: Record<string, string>;
+	};
+	expect(manifest.scripts.preview).toBe(
+		'vp build && wrangler dev --config .output/server/wrangler.json',
+	);
+	expect(manifest.scripts.deploy).toBe(
+		'vp build && wrangler deploy --config .output/server/wrangler.json',
+	);
+	expect(await readFile(join(app, 'README.md'), 'utf-8')).toContain('npm run preview');
+
+	expect(await exists(join(root, 'node-app/wrangler.jsonc'))).toBe(false);
+	expect(await readFile(join(root, 'node-app/vite.config.ts'), 'utf-8')).not.toContain('nitro');
 });
 
 test('a node-format manifest lets npm and pnpm install the vite-plus vite alias', async () => {
@@ -1091,7 +1138,9 @@ test('refuses, explains, and still succeeds when a declared member cannot instal
 			`To install: run \`${manager} install\` at ${root}, or move packages/newapp outside that workspace.`,
 		);
 		// A skipped install is not a failed one: the app is still scaffolded.
-		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(true);
+		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(
+			true,
+		);
 	}
 });
 

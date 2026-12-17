@@ -1,0 +1,5 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "{{workerName}}",
+	"compatibility_date": "2026-10-01"
+}
