@@ -1,6 +1,6 @@
 import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import { loadBoard } from '../lib/load.ts';
+import { loadBoard } from '../lib/board.ts';
 
 // A public page whose value settles after its head goes out, so it streams.
 export default function Slow({ http }: PageProps) @{

@@ -137,6 +137,7 @@ class ModuleReader {
 	readonly #imports: ImportRecord[] = [];
 	readonly #staticImportBySpecifier = new Map<string, number>();
 	readonly #dynamicImportsByUnit = new Map<number, Map<string, number>>();
+	#usesGlobalObject = false;
 
 	constructor(module: AnalyzedModule) {
 		this.#module = module;
@@ -161,6 +162,7 @@ class ModuleReader {
 			exports,
 			starExports,
 			members: this.#members,
+			...(this.#usesGlobalObject && { usesGlobalObject: true as const }),
 		};
 	}
 
@@ -915,6 +917,7 @@ class ModuleReader {
 	#readGlobal(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
 		if (parent?.type === 'UnaryExpression' && parent.operator === 'typeof') return;
 		const name = String(node.name);
+		if (GLOBAL_OBJECTS.has(name)) this.#usesGlobalObject = true;
 		const property = memberPropertyOf(node, parent);
 		const kind = hostReadKind(name, property, isCalledGlobal(node, parent));
 		if (!kind) return;

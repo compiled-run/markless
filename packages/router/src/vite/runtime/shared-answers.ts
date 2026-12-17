@@ -1,5 +1,5 @@
 import type { LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
-import { ANSWERS_NONE, ANSWERS_PATH_PREFIX, answerDigest, changesVersion } from '../../changes.ts';
+import { ANSWERS_NONE, ANSWERS_PARAM, answerDigest, changesVersion, type TouchedTokens } from '../../changes.ts';
 
 /** A page's ask for its loaded values: the page it names, the version it heard and the digest of each value it holds. */
 export type AnswersAsk = {
@@ -8,17 +8,26 @@ export type AnswersAsk = {
 	readonly held: Readonly<Record<string, string>>;
 };
 
-/** The ask an answers address makes: `<prefix>/<version>/<held><page path and query>`, or undefined for any other address. */
+/**
+ * The ask a request for a page makes when its query ends in the answers parameter, `<version>.<held>`, or undefined for
+ * any other request. The page keeps the rest of its query exactly as it was sent.
+ */
 export function answersAsk(requestUrl: URL): AnswersAsk | undefined {
-	const { pathname } = requestUrl;
-	if (!pathname.startsWith(`${ANSWERS_PATH_PREFIX}/`)) return undefined;
-	const versionEnd = pathname.indexOf('/', ANSWERS_PATH_PREFIX.length + 1);
-	const heldEnd = versionEnd < 0 ? -1 : pathname.indexOf('/', versionEnd + 1);
-	if (heldEnd < 0) return undefined;
+	if (!requestUrl.searchParams.has(ANSWERS_PARAM)) return undefined;
+	const value = requestUrl.searchParams.get(ANSWERS_PARAM) ?? '';
+	const kept = requestUrl.search
+		.slice(1)
+		.split('&')
+		.filter((part) => part !== ANSWERS_PARAM && !part.startsWith(`${ANSWERS_PARAM}=`));
 	const page = new URL(requestUrl.href);
-	page.pathname = pathname.slice(heldEnd);
-	const version = pathname.slice(ANSWERS_PATH_PREFIX.length + 1, versionEnd);
-	return { page, version: version === ANSWERS_NONE ? '' : version, held: heldDigests(pathname.slice(versionEnd + 1, heldEnd)) };
+	page.search = kept.length > 0 ? `?${kept.join('&')}` : '';
+	const dot = value.indexOf('.');
+	const version = dot < 0 ? value : value.slice(0, dot);
+	return {
+		page,
+		version: version === ANSWERS_NONE ? '' : version,
+		held: dot < 0 ? {} : heldDigests(value.slice(dot + 1)),
+	};
 }
 
 function heldDigests(segment: string): Record<string, string> {
@@ -40,8 +49,16 @@ export function digestAnswers(answers: readonly LoadedAnswer[]): DigestedAnswer[
 	return answers.map((answer) => ({ ...answer, digest: answerDigest(answer.snapshot) }));
 }
 
-/** The answers whose digest differs from what the asking page holds, with their new digests; undefined when none differ. */
-export function differingAnswers(answers: readonly DigestedAnswer[], held: Readonly<Record<string, string>>): string | undefined {
+/**
+ * The answers whose digest differs from what the asking page holds, with their new digests; undefined when none differ.
+ * A page told the tokens of what it read is always answered with them, as what it read may change while what it shows
+ * does not.
+ */
+export function differingAnswers(
+	answers: readonly DigestedAnswer[],
+	held: Readonly<Record<string, string>>,
+	tokens?: TouchedTokens,
+): string | undefined {
 	const digests: Record<string, string> = {};
 	const values: Array<{ readonly graphNodeId: string; readonly value: unknown }> = [];
 	const load: string[] = [];
@@ -53,8 +70,8 @@ export function differingAnswers(answers: readonly DigestedAnswer[], held: Reado
 			values.push({ graphNodeId: answer.graphNodeId, value: (answer.snapshot as { readonly value?: unknown }).value });
 		else load.push(answer.graphNodeId);
 	}
-	if (values.length === 0 && load.length === 0) return undefined;
-	return JSON.stringify({ held: digests, ...(values.length > 0 && { values }), ...(load.length > 0 && { load }) });
+	if (values.length === 0 && load.length === 0 && !tokens) return undefined;
+	return JSON.stringify({ held: digests, ...(values.length > 0 && { values }), ...(load.length > 0 && { load }), ...tokens });
 }
 
 /**
@@ -62,8 +79,37 @@ export function differingAnswers(answers: readonly DigestedAnswer[], held: Reado
  * headers the page itself set; or `own`, when the run showed this address answers each viewer as itself.
  */
 export type SharedRun =
-	| { readonly kind: 'shared'; readonly answers: readonly DigestedAnswer[]; readonly pageHeaders: Headers; readonly keepMs: number }
+	| {
+			readonly kind: 'shared';
+			readonly answers: readonly DigestedAnswer[];
+			readonly pageHeaders: Headers;
+			readonly keepMs: number;
+			/** The request headers the page says its answer varies on, as the run's own request carried them. */
+			readonly varied: ReadonlyArray<readonly [string, string | null]>;
+			readonly tokens?: TouchedTokens;
+	  }
 	| { readonly kind: 'own' };
+
+// A shared cache keys on these already, or never shares an answer a request carrying them was given.
+const KEYED_HEADERS = new Set(['accept-encoding', 'cookie', 'authorization']);
+
+/**
+ * The request headers beyond the address an answer varies on by the page's own `vary`, with the values `request`
+ * carries; undefined for `vary: *`, which no other request can match.
+ */
+export function variedHeaders(pageHeaders: Headers, request: Headers): Array<readonly [string, string | null]> | undefined {
+	const names = (pageHeaders.get('vary') ?? '')
+		.split(',')
+		.map((name) => name.trim().toLowerCase())
+		.filter((name) => name && !KEYED_HEADERS.has(name));
+	if (names.includes('*')) return undefined;
+	return [...new Set(names)].sort().map((name) => [name, request.get(name)] as const);
+}
+
+/** Whether `request` carries the same value as the shared run's request for every header the page varies on. */
+export function matchesVaried(varied: ReadonlyArray<readonly [string, string | null]>, request: Headers): boolean {
+	return varied.every(([name, value]) => request.get(name) === value);
+}
 
 type Entry = { readonly version: string; until: number; readonly run: Promise<SharedRun> };
 

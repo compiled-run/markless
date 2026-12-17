@@ -111,6 +111,7 @@ import {
 	pageServerHandlersState,
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
+import { DATA_FACTS_ID, dataFactsPlugin } from './data-facts.ts';
 import { routerNitroImportsPlugin } from './nitro-imports.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import {
@@ -268,6 +269,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerHandlers,
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
+		dataFactsPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
 		outsideVitest(devProxyPrecedencePlugin()),
 		devPageForUrlPlugin(options),
@@ -1420,6 +1422,7 @@ function serverEntrySource(
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
 		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
+		...(options.nitro === false ? [] : [`import { dataFacts } from ${JSON.stringify(DATA_FACTS_ID)};`]),
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
 		`const linkBridgePathsJson = globalThis.__marklessRouterLinkBridgePathsJson ?? ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)};`,
@@ -1456,6 +1459,7 @@ function serverEntrySource(
 		`  documentNavigation,`,
 		`  pageModuleLoaders,`,
 		`  routeFileIds,`,
+		...(options.nitro === false ? [] : [`  dataFacts,`]),
 		`});`,
 		`export const fetch = entry.fetch;`,
 		...(options.nitro === false

@@ -23,7 +23,7 @@ import {
 	pruneRenderedPages,
 	workerFirstPatterns,
 } from '../../src/vite/nitro-cloudflare.ts';
-import { ANSWERS_NONE, ANSWERS_PATH_PREFIX, CHANGES_PATH } from '../../src/changes.ts';
+import { ANSWERS_NONE, ANSWERS_PARAM, CHANGES_PATH } from '../../src/changes.ts';
 import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -605,7 +605,7 @@ test('the edge cache keeps an answer that varies only on cookie and authorizatio
 
 test('a public page’s answers address is run once in the Worker and then answered from the edge cache; a cookie gets its own run', async () => {
 	const runs = async () => ((await (await fetch(`${origin}/api/board-runs`)).json()) as { runs: number }).runs;
-	const address = `${origin}${ANSWERS_PATH_PREFIX}/edgecafe/${ANSWERS_NONE}/board`;
+	const address = `${origin}/board?${ANSWERS_PARAM}=edgecafe.${ANSWERS_NONE}`;
 	const before = await runs();
 	const asks = await Promise.all(
 		Array.from({ length: 100 }, () => fetch(address, { headers: { 'sec-fetch-site': 'same-origin' } })),
@@ -634,7 +634,7 @@ test('the changes connection a Worker holds reads as events, encoded once by the
 	let text = '';
 	while (!text.includes('\n\n')) text += new TextDecoder().decode((await reader.read()).value);
 	controller.abort();
-	expect(text).toMatch(/^retry: 1000\ndata: \{"v":"[\da-f]{8}"\}\n\n/);
+	expect(text).toMatch(/^retry: \d+\ndata: \{"v":"[\da-z]+","w":\d+\}\n\n/);
 });
 
 test("the edge cache keeps an app's own __markless_version query apart from the deployed version", async () => {

@@ -59,16 +59,35 @@ import {
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
 import { CHANGES_LATE_PROPERTY, type ChangesStamp } from '@markless/web/fns/changes-protocol';
-import { answerDigest, CHANGES_META_NAME, CHANGES_PATH, changesVersion, openChanges } from '../../changes.ts';
+import {
+	answerDigest,
+	CHANGES_META_NAME,
+	CHANGES_PATH,
+	followingChanges,
+	markFollowing,
+	openChanges,
+	producedVersion,
+	SHARED_ANSWER_HEADER,
+	type TouchedTokens,
+} from '../../changes.ts';
 import {
 	answersAsk,
 	createSharedRuns,
 	differingAnswers,
 	digestAnswers,
+	matchesVaried,
 	sharedKeepMs,
+	variedHeaders,
 	type AnswersAsk,
 	type SharedRun,
 } from './shared-answers.ts';
+import {
+	dataTokens,
+	recordingFor,
+	recordInto,
+	type DataFacts,
+	type DataRecording,
+} from '../../data-names.ts';
 import { __marklessSentFromAnotherSite } from '../../index.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -153,6 +172,8 @@ export interface ServerEntryOptions {
 	readonly documentNavigation?: 'client' | 'document';
 	readonly pageModuleLoaders: Record<string, () => Promise<unknown>>;
 	readonly routeFileIds: readonly string[];
+	// What the build knows of each page's data; a page it does not list is asked again after every write.
+	readonly dataFacts?: DataFacts;
 	// Out-of-order streaming IS the default (owner ruling 2026-07-07): pages
 	// flush with @pending arms in place and settled arms append on the same
 	// open response. 'blocking' opts a host out — the document awaits every
@@ -359,7 +380,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 
 		try {
-			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
+			const recording = recordingFor(request, !!options.dataFacts?.pages[match.route.file] && followingChanges());
+			const render = () => renderPage(url, match.route.file, match.params, 200, fragment, request, recording);
+			return await (recording ? recordInto(recording, render) : render());
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.
 			console.error('[markless-router] page render failed:', error);
@@ -396,8 +419,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const viewer = requestUrl.searchParams.get('viewer') ?? '';
 		if (!/^[\w-]{1,64}$/.test(viewer)) return plainResponse('Bad request', 400);
 		const client = (request as { readonly ip?: unknown }).ip;
+		const cookie = request.headers.get('cookie');
+		const authorization = request.headers.get('authorization');
 		return openChanges({
 			viewer,
+			...((cookie || authorization) && { person: answerDigest(`${cookie ?? ''}\n${authorization ?? ''}`) }),
 			...(typeof client === 'string' && { client }),
 			signal: request.signal,
 		});
@@ -449,6 +475,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		status: number,
 		fragment: boolean,
 		request: Request,
+		recording?: DataRecording,
 	) {
 		const loadPageModule = options.pageModuleLoaders[file];
 		if (!loadPageModule) {
@@ -539,10 +566,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 		);
 		let rendersStorage = false;
 		// The change version the page's answers include, read before they load.
-		const producedVersion = changesVersion();
+		const produced = producedVersion();
 		let showsLoaded = false;
 		// A page whose head went out with a failed value asks again as soon as it connects.
 		let allFulfilled = true;
+		// A value still loading when the head goes out reads more than the head can say.
+		let allSettled = true;
 		const routedArtifact = {
 			...pageArtifact,
 			...(options.prerenderWakeEntryPath
@@ -551,11 +580,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 			async renderSsr(renderProps?: unknown, renderContext?: unknown) {
 				const output = await pageArtifact.renderSsr(renderProps, renderContext);
 				if (documentStorageRecords(output.state).length > 0) rendersStorage = true;
-				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0)
+				if (((output.view as { readonly asyncBoundaries?: readonly unknown[] } | undefined)?.asyncBoundaries?.length ?? 0) > 0) {
 					showsLoaded = true;
+					markFollowing();
+				}
 				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
-				allFulfilled = ((output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? []).every(
-					(record) => record.async !== true || record.snapshot?.status !== 'rejected',
+				const computed = (output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? [];
+				allFulfilled = computed.every((record) => record.async !== true || record.snapshot?.status !== 'rejected');
+				allSettled = computed.every(
+					(record) => record.async !== true || record.snapshot?.status === 'fulfilled' || record.snapshot?.status === 'rejected',
 				);
 				return output;
 			},
@@ -568,11 +601,20 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// The tokens of what the page read: the state the build saw it reach and the names its data sources reported.
+		const readTokens = async () => {
+			const names = options.dataFacts?.pages[file];
+			if (!names || !recording || recording.readsUnknown) return undefined;
+			return dataTokens([...names, ...recording.reads]);
+		};
 		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
 		const asked = answerRequests.get(request);
 		if (asked) {
-			// No cookie and no authorization, on a page the build shows never reads the visitor: one run may answer everyone so asking.
-			const anonymous = !cookie && !request.headers.has('authorization') && !readsVisitor;
+			// One run may answer every viewer so asking only when nothing it can read differs between them: no cookie, no
+			// authorization, and a page the build shows reads neither the visitor nor the request beyond its address.
+			const contextReaders = options.dataFacts?.requestContext;
+			const anonymous =
+				!cookie && !request.headers.has('authorization') && !readsVisitor && !!contextReaders && !contextReaders.includes(file);
 			const runOwn = async (): Promise<{ readonly response: Response; readonly shared: SharedRun }> => {
 				const answers = digestAnswers(await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps }));
 				const pageHeaders = new Headers(http.context.response.headers);
@@ -582,23 +624,35 @@ export function createServerEntry(options: ServerEntryOptions) {
 					sent.headers.set('cache-control', 'private, no-store');
 					return { response: new Response(null, sent), shared: { kind: 'own' } };
 				}
-				const keepMs = anonymous && !rendersStorage && !readsVisitor && !http.readVisitor() ? sharedKeepMs(pageHeaders) : undefined;
-				const shared: SharedRun = keepMs === undefined ? { kind: 'own' } : { kind: 'shared', answers, pageHeaders, keepMs };
-				return { response: answersResponse(answers, asked.held, sent, shared.kind === 'shared'), shared };
+				const tokens = await readTokens();
+				const keepMs = anonymous && !rendersStorage && !http.readVisitor() ? sharedKeepMs(pageHeaders) : undefined;
+				const varied = keepMs === undefined ? undefined : variedHeaders(pageHeaders, request.headers);
+				const shared: SharedRun =
+					keepMs === undefined || !varied
+						? { kind: 'own' }
+						: { kind: 'shared', answers, pageHeaders, keepMs, varied, ...(tokens && { tokens }) };
+				return { response: answersResponse(answers, asked.held, sent, shared.kind === 'shared', tokens), shared };
 			};
 			if (!anonymous) return (await runOwn()).response;
 			const ran: { response?: Response } = {};
-			const taken = sharedRuns.take(`${asked.version}\n${url.pathname}${url.search}`, async () => {
+			// The address as this request named it, host and protocol included: a run never answers an ask made to another origin.
+			const taken = sharedRuns.take(`${asked.version}\n${url.origin}${url.pathname}${url.search}`, async () => {
 				const own = await runOwn();
 				ran.response = own.response;
 				return own.shared;
 			});
 			const shared = await taken.run;
 			if (ran.response) return ran.response;
-			if (shared.kind === 'own') return (await runOwn()).response;
+			if (shared.kind === 'own' || !matchesVaried(shared.varied, request.headers)) return (await runOwn()).response;
 			// This ask's own middleware headers, and the page's, around answers another ask's run produced.
 			for (const [name, value] of shared.pageHeaders) http.context.response.headers.set(name, value);
-			return answersResponse(shared.answers, asked.held, http.commit(status, { 'content-type': 'application/json' }), true);
+			return answersResponse(
+				shared.answers,
+				asked.held,
+				http.commit(status, { 'content-type': 'application/json' }),
+				true,
+				shared.tokens,
+			);
 		}
 		let shownAnswers: readonly LoadedAnswer[] = [];
 		let stamped: ChangesStamp | undefined;
@@ -609,7 +663,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const held: Record<string, string> = {};
 			for (const answer of shownAnswers)
 				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = answerDigest(answer.snapshot);
-			stamped = { v: allFulfilled ? producedVersion : '', held };
+			const tokens = allSettled ? await readTokens() : undefined;
+			stamped = { v: allFulfilled ? produced : '', held, ...tokens };
 			return JSON.stringify(stamped);
 		};
 		// A document's values that settle after its head went out are stamped at its end, so a cached or prerendered copy
@@ -734,22 +789,25 @@ export function createServerEntry(options: ServerEntryOptions) {
 
 /**
  * A 200 answers response: the values that differ from what the page holds. Answers one run gave every viewer who
- * cannot differ keep the page's own `cache-control` and vary on cookie and authorization, so a shared cache never
- * hands them to a viewer who carries either; anything else, or a response setting a cookie, is private. When nothing
- * differs a private answer is a 204, and a shared one `{}`, because Cloudflare's cache keeps no 204.
+ * cannot differ keep the page's own `cache-control`, vary on cookie and authorization, so a shared cache never hands
+ * them to a viewer who carries either, and are marked for the host's last look at the response; anything else, or a
+ * response setting a cookie, is private. When nothing differs a private answer is a 204, and a shared one `{}`, because
+ * Cloudflare's cache keeps no 204.
  */
 function answersResponse(
 	answers: Parameters<typeof differingAnswers>[0],
 	held: AnswersAsk['held'],
 	sent: ResponseInit & { headers: Headers },
 	shared: boolean,
+	tokens: TouchedTokens | undefined,
 ): Response {
-	const differing = differingAnswers(answers, held);
+	const differing = differingAnswers(answers, held, tokens);
 	if (shared && !sent.headers.has('set-cookie')) {
 		const vary = new Set((sent.headers.get('vary') ?? '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean));
 		vary.add('cookie');
 		vary.add('authorization');
 		sent.headers.set('vary', [...vary].join(', '));
+		sent.headers.set(SHARED_ANSWER_HEADER, '1');
 		return new Response(differing ?? '{}', sent);
 	}
 	sent.headers.set('cache-control', 'private, no-store');

@@ -179,6 +179,11 @@ export type ModuleCallReach = {
 	/** `export * from` modules, by import index. */
 	readonly starExports: ReadonlyArray<number>;
 	readonly members: ReadonlyArray<CallReachMember>;
+	/**
+	 * Code names the global object (`globalThis`, `self`, `window`, `global`), where modules can share values without
+	 * importing each other.
+	 */
+	readonly usesGlobalObject?: true;
 	/** The source did not parse: nothing it does can be followed. */
 	readonly unparsed?: true;
 };

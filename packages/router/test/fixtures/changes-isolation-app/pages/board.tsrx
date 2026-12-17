@@ -1,6 +1,6 @@
 import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import { loadBoard } from '../lib/load.ts';
+import { loadBoard } from '../lib/board.ts';
 
 // A public page: its own cache-control lets a shared cache keep it for a minute.
 export default function Board({ http }: PageProps) @{

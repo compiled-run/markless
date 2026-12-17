@@ -62,7 +62,11 @@ export function parseRequestFile(fileId: string, sourceText: string): RequestFil
  * The module the server imports for a request file: the router's handler around the file's default export, with its
  * cache metadata when the file exports some. A file the router cannot wrap is served as it is.
  */
-export function requestHandlerModuleSource(request: RequestFileParseResult, file: string): string {
+/** The module holding what the server build proved of each page's and write's data (`data-facts.ts`). */
+export const DATA_FACTS_ID = 'virtual:markless-router/data-facts';
+
+/** `dataFile` names the file in the build's data facts, so a write it answers says what it touched. */
+export function requestHandlerModuleSource(request: RequestFileParseResult, file: string, dataFile?: string): string {
 	const from = JSON.stringify(file);
 	if (request.kind === 'none' || request.diagnostics.length > 0 || !request.defaultExport)
 		return `export { default } from ${from};\n`;
@@ -76,6 +80,12 @@ export default middlewareHandler(handler);
 		return `import handler, { cache } from ${from};
 import { cachedEndpointHandler } from ${runtime('cached-request-handler')};
 export default cachedEndpointHandler(handler, cache);
+`;
+	if (dataFile !== undefined)
+		return `import handler from ${from};
+import { endpointHandler } from ${runtime('request-handler')};
+import { dataFacts } from ${JSON.stringify(DATA_FACTS_ID)};
+export default endpointHandler(handler, undefined, { facts: dataFacts, file: ${JSON.stringify(dataFile)} });
 `;
 	return `import handler from ${from};
 import { endpointHandler } from ${runtime('request-handler')};

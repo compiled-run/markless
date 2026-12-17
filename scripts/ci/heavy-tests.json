@@ -133,6 +133,8 @@
 		"packages/router/test/vite/child-component-styles.test.ts",
 		"packages/router/test/vite/changes-isolation.test.ts",
 		"packages/router/test/vite/changes-review.test.ts",
+		"packages/router/test/vite/changes-narrowing-plain.test.ts",
+		"packages/router/test/vite/changes-narrowing.test.ts",
 		"packages/router/test/vite/children-text-beside-element.test.ts",
 		"packages/router/test/vite/cloudflare-output.test.ts",
 		"packages/router/test/vite/closed-arm-preload.test.ts",
