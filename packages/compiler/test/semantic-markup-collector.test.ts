@@ -75,14 +75,9 @@ export function App() @{
 				coordinate: { kind: 'comment-anchor', path: [0, 2] },
 			}),
 			expect.objectContaining({
-				kind: 'branch',
-				branchSiteId: 'branch-site:1',
-				coordinate: { kind: 'comment-anchor', path: [0, 3] },
-			}),
-			expect.objectContaining({
 				kind: 'async',
 				boundaryId: 'boundary:0',
-				coordinate: { kind: 'comment-anchor', path: [0, 4] },
+				coordinate: { kind: 'comment-anchor', path: [0, 3] },
 			}),
 		]),
 	);
@@ -108,7 +103,7 @@ export function App() @{
 					}),
 				]),
 			}),
-			expect.objectContaining({ id: 'branch:branch-site:1:arm:0', statics: ['<i>No rows</i>'] }),
+			expect.objectContaining({ id: 'repeat:repeat:0:empty', statics: ['<i>No rows</i>'] }),
 			expect.objectContaining({ id: 'async:boundary:0:arm:try' }),
 			expect.objectContaining({
 				id: 'async:boundary:0:arm:pending',

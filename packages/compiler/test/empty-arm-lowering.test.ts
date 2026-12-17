@@ -28,8 +28,14 @@ export default function Shelf({ extra }: { readonly extra?: string[] }) @{
 }
 `;
 
+test('an @empty arm of plain elements, text and values stays on its list and costs no branch', async () => {
+	const result = await compile(page('books', ' @empty {\n\t\t\t\t<li title={tips[0]}>No books, <b>{tips[0]}</b></li>\n\t\t\t}'));
+	expect(collectTsrxModuleDiagnostics(result).filter((each) => each.severity === 'error')).toEqual([]);
+	expect(result.renderData.branches).toEqual([]);
+	expect(result.renderData.repeats).toEqual([expect.objectContaining({ emptyChunkId: expect.any(String) })]);
+});
+
 const arms = {
-	text: '<li>No books</li>',
 	component: '<li><Hint text="Nothing yet" /></li>',
 	branch: '@if (open) { <li>Opened</li> } @else { <li>Closed</li> }',
 	list: '<li><ol>@for (const tip of tips; key tip) { <li>{tip}</li> }</ol></li>',
@@ -115,9 +121,10 @@ export default function Shelf() @{
 	</ol>
 }
 `;
-	const lowered = await compile(shelf('@for (const book of books; key book) { <li>{book}</li> } @empty { <li>none</li> }'));
+	const arm = '@if (banner) { <li>none yet</li> } @else { <li>none</li> }';
+	const lowered = await compile(shelf(`@for (const book of books; key book) { <li>{book}</li> } @empty { ${arm} }`));
 	const written = await compile(
-		shelf('@if (!books?.length) { <li>none</li> }\n\t\t@for (const book of books; key book) { <li>{book}</li> }'),
+		shelf(`@if (!books?.length) { ${arm} }\n\t\t@for (const book of books; key book) { <li>{book}</li> }`),
 	);
 	expect(collectTsrxModuleDiagnostics(lowered).filter((each) => each.severity === 'error')).toEqual([]);
 	expect(lowered.protocolView).toEqual(written.protocolView);

@@ -1997,7 +1997,7 @@ export function App() @{ let count = state(0); const handlers = { onClick: () =>
 	expect(result.publicRenderModule.ssrModuleSource).not.toContain('...(handlers)');
 });
 
-test('compileTsrxModule renders the @empty branch as a branch arm of the render data', async () => {
+test('compileTsrxModule renders the @empty branch in the direct render module', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/EmptyRows.tsrx',
 		source: `
@@ -2021,12 +2021,13 @@ export function App() @{
 	});
 
 	expect(result.renderData.repeats).toEqual([
-		expect.not.objectContaining({ emptyChunkId: expect.anything() }),
+		expect.objectContaining({ repeatId: 'repeat:0', emptyChunkId: 'repeat:repeat:0:empty' }),
 	]);
-	const [branch] = result.renderData.branches;
-	const arm = result.renderData.chunks.find((chunk) => chunk.id === branch?.armChunkIds[0]);
-	expect(arm?.statics.join('')).toBe('<p>No drafts</p>');
+	const moduleSource = result.publicRenderModule.moduleSource;
+	// The direct sync renders the empty branch when the collection is empty
+	// instead of leaving a silently blank parent (browser-matrix bug).
 	expect(result.publicRenderModule.renderDataModuleSource).toContain('No drafts');
+	expect(moduleSource).toContain('"emptyChunkId":"repeat:repeat:0:empty"');
 });
 
 test('compileTsrxModule ships keyed repeat records with row events in the view payload', async () => {
@@ -2337,9 +2338,7 @@ export function App() @{
 		}
 	)();
 
-	expect(output.html).toBe(
-		'<main><ul><!--markless:branch:branch-site:0--><li>No items yet</li><!--/markless:branch:branch-site:0--></ul><button>Add</button></main>',
-	);
+	expect(output.html).toBe('<main><ul><li>No items yet</li></ul><button>Add</button></main>');
 	// The taken @empty branch occupies a real dom-order slot; later hosts shift.
 	expect(output.view.locators).toEqual(
 		expect.arrayContaining([expect.objectContaining({ tagName: 'button', index: 3 })]),
@@ -2383,7 +2382,7 @@ export function App() @{
 	)();
 
 	expect(output.html).toBe(
-		'<main><ul><li>Alpha</li><li>Beta</li><!--markless:branch:branch-site:0--><!--/markless:branch:branch-site:0--></ul><button>Add</button></main>',
+		'<main><ul><li>Alpha</li><li>Beta</li></ul><button>Add</button></main>',
 	);
 	expect(output.view.locators).toEqual(
 		expect.arrayContaining([expect.objectContaining({ tagName: 'button', index: 4 })]),
@@ -4598,7 +4597,7 @@ export function DuplicateArticles() @{
 	);
 });
 
-test('T009a direct chunk bootstrap stays DOM-equal for a missing and a populated keyed list', async () => {
+test('T009a direct chunk bootstrap stays DOM-equal for empty and populated keyed rows', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/UndefinedArticles.tsrx',
 		source: `
@@ -4612,6 +4611,8 @@ export function UndefinedArticles() @{
 		<ul>
 			@for (const entry of entries; key entry.code) {
 				<li class="row">{entry.title}</li>
+			} @empty {
+				<li class="empty">No items yet</li>
 			}
 		</ul>
 	</section>
@@ -4652,7 +4653,9 @@ export function UndefinedArticles() @{
 	);
 	const rendered = publicModule.UndefinedArticles() as { readonly root: PublicRenderTestElement };
 
-	expect(elementsByTag(rendered.root, 'li')).toEqual([]);
+	expect(elementsByTag(rendered.root, 'li').map((row) => row.textContent)).toEqual([
+		'No items yet',
+	]);
 	await elementsByTag(rendered.root, 'button')[0]!.dispatch('click');
 	expect(elementsByTag(rendered.root, 'li').map((row) => row.textContent)).toEqual([
 		'Alpha',

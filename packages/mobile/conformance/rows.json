@@ -215,19 +215,21 @@
 			},
 			{
 				"kind": "branch",
-				"id": "branch-site:0",
+				"id": "repeat:0:empty",
 				"parent": "h5",
 				"test": {
-					"unary": "!",
-					"value": {
+					"binary": "===",
+					"left": {
 						"member": {
 							"cell": "state:entries"
 						},
-						"property": "length",
-						"optional": true
+						"property": "length"
+					},
+					"right": {
+						"literal": 0
 					}
 				},
-				"arms": 2
+				"arms": 1
 			},
 			{
 				"kind": "element",
@@ -235,7 +237,7 @@
 				"element": "li",
 				"parent": "h5",
 				"arm": {
-					"branch": "branch-site:0",
+					"branch": "repeat:0:empty",
 					"index": 0
 				}
 			},
@@ -249,7 +251,7 @@
 					}
 				],
 				"arm": {
-					"branch": "branch-site:0",
+					"branch": "repeat:0:empty",
 					"index": 0
 				}
 			},
@@ -420,7 +422,7 @@
 						"component-edge:0/h1:text0",
 						"component-edge:0/h2",
 						"h7:text0",
-						"branch-site:0"
+						"repeat:0:empty"
 					]
 				},
 				"component-edge:0/shared:src/rows.tsrx#lineState/state:line.open": {
@@ -501,8 +503,8 @@
 	],
 	"initialArms": [
 		[
-			"branch-site:0",
-			1
+			"repeat:0:empty",
+			null
 		]
 	],
 	"initialRows": [
@@ -725,7 +727,7 @@
 				},
 				{
 					"op": "arm",
-					"node": "branch-site:0",
+					"node": "repeat:0:empty",
 					"index": 0
 				}
 			]

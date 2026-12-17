@@ -173,19 +173,21 @@
 			},
 			{
 				"kind": "branch",
-				"id": "branch-site:1",
+				"id": "repeat:0:empty",
 				"parent": "h5",
 				"test": {
-					"unary": "!",
-					"value": {
+					"binary": "===",
+					"left": {
 						"member": {
 							"cell": "state:fruits"
 						},
-						"property": "length",
-						"optional": true
+						"property": "length"
+					},
+					"right": {
+						"literal": 0
 					}
 				},
-				"arms": 2,
+				"arms": 1,
 				"arm": {
 					"branch": "branch-site:0",
 					"index": 0
@@ -197,7 +199,7 @@
 				"element": "li",
 				"parent": "h5",
 				"arm": {
-					"branch": "branch-site:1",
+					"branch": "repeat:0:empty",
 					"index": 0
 				}
 			},
@@ -211,7 +213,7 @@
 					}
 				],
 				"arm": {
-					"branch": "branch-site:1",
+					"branch": "repeat:0:empty",
 					"index": 0
 				}
 			},
@@ -355,7 +357,7 @@
 						"h4:text0",
 						"repeat:0",
 						"h6:text0",
-						"branch-site:1"
+						"repeat:0:empty"
 					]
 				}
 			},
@@ -514,8 +516,8 @@
 				},
 				{
 					"op": "arm",
-					"node": "branch-site:1",
-					"index": 1
+					"node": "repeat:0:empty",
+					"index": null
 				}
 			]
 		}

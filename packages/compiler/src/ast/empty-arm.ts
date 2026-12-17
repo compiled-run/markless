@@ -4,7 +4,7 @@ import { getDynamicTagExpression, getElementTagName, isHostTagName } from './tsr
 
 type Node = { type?: unknown; start?: unknown; end?: unknown; [key: string]: unknown };
 
-/** Lowers `@for (...) {...} @empty { arm }` to the list followed by `@if (!list?.length) { arm }`, so every later pass treats the arm as an `@if` arm. */
+/** Lowers `@for (...) {...} @empty { arm }` whose arm holds a component or control flow to the list followed by `@if (!list?.length) { arm }`, so every later pass treats the arm as an `@if` arm. */
 export function lowerEmptyArms(program: object, source: string): void {
 	const pending: Node[] = [program as Node];
 	const armBodies = new Set<unknown>();
@@ -69,6 +69,17 @@ function isConstruct(node: Node | null): boolean {
 	return getDynamicTagExpression(element) !== undefined || !name || !isHostTagName(name);
 }
 
+function holdsConstruct(node: Node): boolean {
+	if (isConstruct(node)) return true;
+	for (const key in node) {
+		const value = node[key];
+		if (!value || typeof value !== 'object') continue;
+		for (const child of (Array.isArray(value) ? value : [value]) as Node[])
+			if (child && typeof child.type === 'string' && holdsConstruct(child)) return true;
+	}
+	return false;
+}
+
 function rendersNode(node: Node | null): boolean {
 	return !!node && !(node.type === 'JSXText' && String(node.value).trim() === '');
 }
@@ -87,6 +98,8 @@ function emptyArmOf(node: Node, source: string): Node | undefined {
 	const empty = node.empty as Node | null | undefined;
 	const collection = node.right as Node | null | undefined;
 	if (node.type !== 'JSXForExpression' || !empty || !collection) return undefined;
+	// The list renders a plain arm itself; only an arm holding a construct needs a branch site.
+	if (!holdsConstruct(empty)) return undefined;
 	node.empty = null;
 	const at = collection.start;
 	const authored = expressionSource(collection as AnyNode, source);

@@ -152,10 +152,10 @@ test('reads control-flow fields on the wrapper itself, an @else if as an @if, an
 	expect(((branch.alternate as AstNode).alternate as AstNode).type).toBe('BlockStatement');
 });
 
-test('reads an @empty arm as the @if after its list that shows while the list has no rows, and keeps it for the type checker', () => {
+test('reads an @empty arm holding a component as the @if after its list that shows while the list has no rows, and keeps it for the type checker', () => {
 	const source = `export function Shelf({ books, extra }) @{
 	<ul>
-		@for (const book of books ?? extra; key book) { <li>{book}</li> } @empty { <li>None</li> }
+		@for (const book of books ?? extra; key book) { <li>{book}</li> } @empty { <li><None /></li> }
 	</ul>
 }`;
 	const children = (findNode(parseModule(source), 'JSXElement').children as AstNode[]).filter(
@@ -165,17 +165,29 @@ test('reads an @empty arm as the @if after its list that shows while the list ha
 	const [repeat, empty] = children as [AstNode, AstNode];
 	expect(repeat.empty).toBeNull();
 	expect(expressionSource(empty.test as AstNode, source)).toBe('!(books ?? extra)?.length');
-	expect(source.slice(empty.start as number, empty.end as number)).toBe('{ <li>None</li> }');
+	expect(source.slice(empty.start as number, empty.end as number)).toBe('{ <li><None /></li> }');
 	expect(empty.alternate).toBeNull();
 
 	const authored = findNode(parseModule(source, 'module.tsrx', { authoredEmptyArms: true }), 'JSXForExpression');
 	expect((authored.empty as AstNode).type).toBe('BlockStatement');
 });
 
+test('keeps an @empty arm of plain elements, text and values on its list, which renders it without a branch', () => {
+	const list = findNode(
+		parseModule(`export function Shelf({ books, note }) @{
+	<ul>@for (const book of books; key book) { <li>{book}</li> } @empty { <li title={note}>None, <b>{note}</b></li> }</ul>
+}`),
+		'JSXElement',
+	);
+	const children = (list.children as AstNode[]).filter((child) => child.type !== 'JSXText');
+	expect(children.map((child) => child.type)).toEqual(['JSXForExpression']);
+	expect((children[0]!.empty as AstNode).type).toBe('BlockStatement');
+});
+
 test('keeps rows that are a whole @if arm with their @empty arm, which that arm rebuilds', () => {
 	const repeat = findNode(
 		parseModule(`export function Shelf({ books, open }) @{
-	<ul>@if (open) { @for (const book of books; key book) { <li>{book}</li> } @empty { <li>None</li> } }</ul>
+	<ul>@if (open) { @for (const book of books; key book) { <li>{book}</li> } @empty { <li><None /></li> } }</ul>
 }`),
 		'JSXForExpression',
 	);
@@ -185,7 +197,7 @@ test('keeps rows that are a whole @if arm with their @empty arm, which that arm 
 test('keeps a list inside a @try with its @empty arm', () => {
 	const repeat = findNode(
 		parseModule(`export function Shelf({ books }) @{
-	<div>@try { <ul>@for (const book of books; key book) { <li>{book}</li> } @empty { <li>None</li> }</ul> } @pending { <p>Wait</p> }</div>
+	<div>@try { <ul>@for (const book of books; key book) { <li>{book}</li> } @empty { <li><None /></li> }</ul> } @pending { <p>Wait</p> }</div>
 }`),
 		'JSXForExpression',
 	);

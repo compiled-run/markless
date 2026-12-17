@@ -2382,10 +2382,15 @@ export function Shelf() @{
 	</section>
 }`);
 		expect(diagnostics).toEqual([]);
-		const [branch, empty] = payload!.nodes.filter((node) => node.kind === 'branch');
+		const branch = payload!.nodes.find(
+			(node) => node.kind === 'branch' && !node.id.endsWith(':empty'),
+		)!;
 		const repeat = payload!.nodes.find((node) => node.kind === 'repeat')!;
-		expect(repeat.arm).toEqual({ branch: branch!.id, index: 0 });
-		expect(empty?.arm).toEqual({ branch: branch!.id, index: 0 });
+		expect(repeat.arm).toEqual({ branch: branch.id, index: 0 });
+		expect(payload!.nodes.find((node) => node.id === `${repeat.id}:empty`)?.arm).toEqual({
+			branch: branch.id,
+			index: 0,
+		});
 		const nested = await nativeView(`import { state } from '@markless/core';
 export function Shelves() @{
 	let shelves = state([{ id: 'a', books: [{ isbn: '1', title: 'One' }] }]);
@@ -2409,16 +2414,16 @@ export function List() @{
 		expect(diagnostics).toEqual([]);
 		const repeat = payload?.nodes.find((node) => node.kind === 'repeat');
 		const empty = payload?.nodes.find((node) => node.kind === 'branch');
-		expect(repeat?.kind).toBe('repeat');
 		expect(empty).toEqual({
 			kind: 'branch',
-			id: 'branch-site:0',
+			id: `${repeat?.id}:empty`,
 			parent: 'h0',
 			test: {
-				unary: '!',
-				value: { member: { cell: 'state:items' }, property: 'length', optional: true },
+				binary: '===',
+				left: { member: { cell: 'state:items' }, property: 'length' },
+				right: { literal: 0 },
 			},
-			arms: 2,
+			arms: 1,
 		});
 		const nothing = payload?.nodes.filter((node) => node.arm?.branch === empty?.id);
 		expect(nothing?.map((node) => node.kind)).toEqual(['element', 'text']);
