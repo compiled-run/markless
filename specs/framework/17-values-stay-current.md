@@ -1,9 +1,8 @@
 # Loaded Values Stay Current
 
 Status: Draft for owner review (2026-12-16). The restart rule under "A value still loading" landed in PR #1613. The
-core (connection, server check, change counter, api writes, `reportChange`) is built on a draft branch; the channel
-between processes, the host-preset rule and the phone note are not built. Names marked **proposed** are not final
-until the owner has seen them.
+core (connection, server check, change counter, api writes, Nitro tasks) is built on a draft branch; more than one
+server process, the host-preset rule and the phone note are not built. The feature adds no name an author writes.
 Evidence: the live-data funnel ledger (rounds one and two, variants 1e and 1g) and the reload research note,
 both kept with the task handoff, not in this repository.
 
@@ -28,24 +27,25 @@ the page. A loaded value stays a plain value.
   build without the feature.
 - **Per app:** whether any page shows a loaded value. Only then does the app's server answer the changes
   connection and count changes. An app with no such page builds exactly as before.
-- **Per api route:** its method, from its file name (`*.post.ts`). Every route that is not `GET`, `HEAD`
-  or `OPTIONS` reports a change when it answers with a status below 400.
-- **Optional, from any tool through a build hook (second step):** "this module reads these named things",
-  used to skip checks a named change cannot affect. Markless never knows which tool supplied a fact. When
-  no tool supplies facts, every check runs.
+- **Per api route:** its method, from its file name (`*.post.ts`).
+- **Per Nitro task:** the task files Nitro registers (`tasks/`, or the app's Nitro `tasks` config). The router
+  serves each through its own wrapper, as it serves api routes.
+- **Deferred:** skipping checks a write cannot affect would need build facts for what each load reads and
+  what each write changes. Neither is recorded, so every check runs.
 
 ## What counts as a change
 
-1. A successful write through the api: any `api/` route answering a non-`GET`/`HEAD`/`OPTIONS` request
-   with a status below 400. The router owns the wrapper every api route runs through, so this needs no
-   author code.
-2. A change the app reports itself, for writers that do not go through the api (a database trigger heard
-   through `LISTEN`, a queue worker, a script): one server call, **proposed** `reportChange()`, optionally
-   with the names of what changed (`reportChange('jobs')`). Names only narrow which checks run (second
-   step); a change with no names checks everything.
+A change is server work the framework ran that finished. There is no call for an author to make.
+
+1. An api write: any `api/` route answering a non-`GET`/`HEAD`/`OPTIONS` request with a status below
+   400. The router owns the wrapper every api route runs through.
+2. A Nitro task (`defineTask`) that finishes without throwing, whether Nitro ran it on its schedule
+   (`scheduledTasks`) or something ran it through `runTask`. The router owns the wrapper every task runs
+   through, the same way.
 
 A failed or refused write (status 400 and above, a thrown handler, a cross-site write refused with 403)
-reports nothing.
+and a task that throws count as nothing. A separate program writing to the database is not supported for
+now: open pages do not hear its writes.
 
 ## The change counter
 
@@ -132,18 +132,15 @@ due), and a cost for one that only displays it; such a field belongs outside the
 - **A failed check.** When a check fails for a value (the load throws or rejects), the server tells that
   page to load the value again itself; the page's own load then follows the failed-refresh rule (D8): the
   last answer stays and `@catch` opens after it.
-- **A lost connection.** The page reconnects after 1 s, then 2 s, 4 s, up to 30 s. How the page says it may
-  be out of date while disconnected is an owner question (below); until decided it says nothing.
+- **A lost connection.** The page reconnects after 1 s, then 2 s, 4 s, up to 30 s, and is caught up on
+  reconnect. It says nothing while disconnected. A load that fails reaches `@catch` as an ordinary error;
+  there is no separate error for out-of-date values.
 
 ## More than one server process
 
-Each process hears the changes made through its own api routes. A change made through another process
-reaches it only through a channel between processes. The default channel is the process itself. An app
-with several processes plugs in one module, **proposed** `router({ changeChannel: './server/change-channel.ts' })`,
-whose default export has `send(change)` and `listen(hear)`, backed by whatever the app already shares
-(a database `LISTEN`, Redis). An app whose database already announces every write to every process (a
-trigger heard in each process through `reportChange()`) needs no channel. Markless names no database and
-no client.
+Each process hears the writes and tasks it ran itself. A page connected to one process does not hear a
+write another process ran. Not built: carrying writes between processes without an author-written
+channel.
 
 ## Hosts that cannot hold a connection open
 
