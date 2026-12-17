@@ -299,24 +299,29 @@ When someone adds a mug from another tab, the list on this page shows it a few m
 - **A value you changed by hand loads itself.** When someone changes what a value reads, for example by picking a filter, a new answer for the old choice does not fit, so that value loads again on its own, quietly.
 - **A failed check says so.** If a value cannot be read after a save, the page loads it itself, keeps the last answer, and shows `@catch` after it, as [a failed refresh](#a-failed-refresh-keeps-the-last-answer) does. The next save that works clears it.
 
-### Changes made outside your `api/` folder
+### Work your server runs on its own
 
-Data can change without a request to `api/`: a database trigger, a queue worker, a script you run by hand. Tell Markless with `reportChange()`, from wherever your app hears about the change:
+A [Nitro task](https://nitro.build/docs/tasks) counts as a save when it finishes without throwing, whether Nitro runs it on its schedule or your code starts it with `runTask`. A task that changes data on a timer, such as one that marks overdue invoices, reaches open pages the same way:
 
-```ts title="server/changes/report.ts"
-import { reportChange } from '@markless/router';
-import { follow } from './listen.ts';
+```ts title="tasks/overdue.ts"
+import { defineTask } from 'nitro/task';
+import { markOverdueInvoices } from '../server/invoices.ts';
 
-follow({ hear: (changes) => reportChange(...changes.map((change) => change.table)) });
+export default defineTask({
+	meta: { description: 'Marks invoices past their due date' },
+	async run() {
+		return { result: await markOverdueInvoices() };
+	},
+});
 ```
 
-Here `follow` listens for a database notification that a trigger sends after each committed write. The names you pass (`'jobs'`, `'ledger_entries'`) are optional. Every page that shows data is checked either way.
-
-When your app runs as several copies at once, each copy hears the saves sent to it. A database trigger that every copy listens to, as above, carries the rest.
+Turn tasks on with `nitro: { experimental: { tasks: true }, scheduledTasks: { '*/5 * * * *': ['overdue'] } }` in your Vite config.
 
 ### Limits
 
 - **Data your app never hears about**, such as another company's API, never arrives this way. Check it [on a timer](#check-for-new-data-on-a-timer).
+- **A separate program that writes to your database**, such as a script you run by hand, is not supported yet: open pages do not hear its writes.
+- **Several copies of your server** each hear only the saves and tasks they ran themselves.
 - **A value that holds the time it loaded**, such as `loadedAt: new Date()`, is different on every check, so it is sent after every save. Keep a time like that outside the loaded value if only one part of the page shows it.
 - **Phone apps** do not receive new answers yet. Their values load again after their own saves and when the person comes back to the page.
 - **A host that runs each request as a short function** cannot keep the page's connection open. Nothing breaks: values load again after the page's own saves and when the person comes back.
