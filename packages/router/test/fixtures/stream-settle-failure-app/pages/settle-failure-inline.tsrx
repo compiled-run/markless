@@ -1,9 +1,9 @@
 import { computed } from '@markless/core';
 import NameList from '../components/name-list.tsrx';
-import { slow } from '../lib/slow.ts';
 
 export default function SettleFailureInline() @{
-	const data = computed(async () => slow({ title: 'Names' }, 0));
+	// Settles in microtasks, so always before the first-flush deadline timer.
+	const data = computed(async () => ({ title: 'Names' }));
 	<main>
 		@try {
 			// @ts-expect-error names is left out on purpose
