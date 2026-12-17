@@ -246,6 +246,22 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await browser?.close();
 		});
 
+		test('a <style> inside <noscript> is served there as written and never joins the page sheets, in both builds', async () => {
+			for (const base of [origin, productionOrigin]) {
+				const { page } = await open(browser, '/other', base);
+				await landedOn(page, 'other');
+				const served = await page.evaluate(() => ({
+					noscript: document.querySelector('[data-noscript]')?.textContent ?? '',
+					sheets: [...document.styleSheets].flatMap((sheet) =>
+						[...sheet.cssRules].map((rule) => rule.cssText),
+					),
+				}));
+				await page.close();
+				expect(served.noscript).toContain('<style>.watch-only { display: block; }</style>');
+				expect(served.sheets.filter((rule) => rule.includes('watch-only'))).toEqual([]);
+			}
+		});
+
 		test('a swapped-in <noscript> holds its markup as text, as a fresh load does, and later handlers still resume', async () => {
 			const noscript = (page: Page) =>
 				page.evaluate(() => {

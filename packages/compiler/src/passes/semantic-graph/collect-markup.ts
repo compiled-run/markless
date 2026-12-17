@@ -57,6 +57,7 @@ import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import type { MutableSemanticGraphArtifact } from './types.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
+import { detachedContentMode } from './detached-content.ts';
 import { aliasedItemPath, repeatItemBinding, type RepeatItemAlias } from './repeat-item-binding.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { NATIVE_FACTS, nativeCollectors, type NativeFactsHandle } from './native-facts-flag.ts';
@@ -94,6 +95,8 @@ type CollectionContext = {
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
+	// Inside a `<noscript>` or `<template>`, whose `<style>` is markup the page keeps as written.
+	inDetachedContent: boolean;
 	styleConstResolver: StyleConstResolver | null;
 	// Names the component being emitted destructured out of its props, so a
 	// spread of the rest binding can say what it can never carry.
@@ -160,6 +163,7 @@ export function collectSemanticMarkup(input: {
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
+		inDetachedContent: false,
 		styleConstResolver: null,
 		destructuredNames: [],
 		restName: null,
@@ -488,6 +492,12 @@ function emitNode(
 		return 1;
 	}
 
+	if (node.type === 'JSXStyleElement') {
+		if (!context.inDetachedContent) return 0;
+		emitDetachedStyle(node, builder);
+		return 1;
+	}
+
 	if (node.type !== 'Element' && node.type !== 'JSXElement') return 0;
 	const dynamicTag = getDynamicTagExpression(node);
 	if (dynamicTag) {
@@ -735,10 +745,28 @@ function emitNode(
 	if (tag === 'select') context.selectValue = selectValue(elementAttributes, context, repeat, builder.componentName);
 	if (textareaValue) emitTextareaValue(textareaValue, path, builder, context, repeat);
 	else if (tagName === 'script') emitScriptBody(node, path, builder, context, repeat);
-	else emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+	else {
+		const enclosingDetached = context.inDetachedContent;
+		if (detachedContentMode(tag)) context.inDetachedContent = true;
+		emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		context.inDetachedContent = enclosingDetached;
+	}
 	context.selectValue = enclosingSelectValue;
 	if (!VOID_TAG_NAMES.has(tagName.toLowerCase())) append(builder, `</${tagName}>`);
 	return 1;
+}
+
+function emitDetachedStyle(node: AnyNode, builder: ChunkBuilder): void {
+	append(builder, '<style');
+	for (const attribute of getElementAttributes(node)) {
+		if (isSpreadAttribute(attribute)) continue;
+		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const value = attribute.value as AnyNode | undefined;
+		const literal = name ? staticAttributeValue(name, value, unwrapExpressionContainer(value)) : null;
+		const text = name && literal ? attributeText(name, literal.value) : null;
+		if (text !== null) append(builder, ` ${name}="${escapeAttribute(text)}"`);
+	}
+	append(builder, `>${rawElementText(node) ?? ''}</style>`);
 }
 
 function emitTextareaValue(
