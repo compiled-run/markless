@@ -190,10 +190,10 @@ export async function linkTransformChildren(
 			: await linkBarrels(transformed.moduleImports);
 	// A real compiled interface wins over the barrel walk's entry, keeping the components the walk found it re-exporting.
 	const barrelLinkedInterfaces = () =>
-		overlayBarrelInterfaces(
-			barrelComponents.interfaces,
-			linkedInterfaces(barrelComponents.children, moduleLinkArtifacts).interfaces,
-		);
+		overlayBarrelInterfaces(barrelComponents.interfaces, {
+			...linkedInterfaces(resolvedInterfaceImports, moduleLinkArtifacts).interfaces,
+			...linkedInterfaces(barrelComponents.children, moduleLinkArtifacts).interfaces,
+		});
 	// A barrel names the parts module, not the components; the symbol routes
 	// below must already point at the `.tsrx` files, so the link runs before
 	// children are resolved from the manifest.
