@@ -120,7 +120,9 @@ function moduleConstantComputedGraphNodeIds(input: PublicRenderModuleInput): Rea
 		...input.protocolState.computed.flatMap((computed) =>
 			computed.deriveOnRead ? [computed.graphNodeId] : [],
 		),
-		...keyedCollectionGraphNodeIds(input).filter((id) => !rowsComposeFromCollection(input, id)),
+		...keyedCollectionGraphNodeIds(input).filter(
+			(id) => !rowsComposeFromCollection(input, id),
+		),
 	]);
 	return new Set(
 		input.symbolResolver.symbols.flatMap((symbol) =>
@@ -158,10 +160,7 @@ function rowsComposeFromCollection(input: PublicRenderModuleInput, collectionId:
 	};
 	return input.renderData.chunks.some((chunk) =>
 		chunk.slots.some(
-			(slot) =>
-				slot.kind === 'repeat' &&
-				repeatIds.has(slot.repeatId) &&
-				composes(slot.rowTemplateId),
+			(slot) => slot.kind === 'repeat' && repeatIds.has(slot.repeatId) && composes(slot.rowTemplateId),
 		),
 	);
 }
@@ -553,10 +552,7 @@ function computedReadingExpressions(
 				return [
 					{
 						id: symbol.id,
-						emission: {
-							kind: 'callback',
-							description: `"${symbol.eventName}" handler`,
-						},
+						emission: { kind: 'callback', description: `"${symbol.eventName}" handler` },
 						source: symbol.source,
 						reads: symbol.reads ?? [],
 					},
@@ -565,10 +561,7 @@ function computedReadingExpressions(
 				return [
 					{
 						id: symbol.id,
-						emission: {
-							kind: 'callback',
-							description: `"${symbol.propName}" callback`,
-						},
+						emission: { kind: 'callback', description: `"${symbol.propName}" callback` },
 						source: symbol.source,
 						reads: symbol.reads ?? [],
 					},
@@ -677,9 +670,7 @@ function foreignCopiedBodies(input: PublicRenderModuleInput): ReadonlyArray<Fore
 }
 
 // A shared() async computed the server runs from a copy of its authored function.
-function foreignAsyncRunnerBodies(
-	input: PublicRenderModuleInput,
-): ReadonlyArray<ForeignCopiedBody> {
+function foreignAsyncRunnerBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
 	return input.symbolResolver.symbols.flatMap((symbol) => {
 		if (symbol.kind !== 'async-computed-runner') return [];
 		const definedIn = sharedDefinitionFilename(symbol.graphNodeId);
@@ -697,6 +688,7 @@ function foreignAsyncRunnerBodies(
 	});
 }
 
+
 // A shared state's initializer the server render evaluates in place when its value could not be folded.
 function foreignStateSeedBodies(input: PublicRenderModuleInput): ReadonlyArray<ForeignCopiedBody> {
 	return input.semanticGraph.graphBindings.flatMap((binding) => {
@@ -704,14 +696,7 @@ function foreignStateSeedBodies(input: PublicRenderModuleInput): ReadonlyArray<F
 		const definedIn = sharedDefinitionFilename(binding.id);
 		return definedIn === null || definedIn === moduleIdOf(input.source)
 			? []
-			: [
-					{
-						graphNodeId: binding.id,
-						name: binding.name,
-						source: binding.initializerSource,
-						definedIn,
-					},
-				];
+			: [{ graphNodeId: binding.id, name: binding.name, source: binding.initializerSource, definedIn }];
 	});
 }
 
