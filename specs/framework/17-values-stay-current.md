@@ -1,10 +1,12 @@
 # Loaded Values Stay Current
 
-Status: Draft for owner review (2026-12-16). The restart rule under "A value still loading" landed in PR #1613. The
-core (connection, server check, change counter, api writes, Nitro tasks) is built on a draft branch; the
-host-preset rule and the phone note are not built, and more than one server process is a stated limit. The feature adds no name an author writes.
-Evidence: the live-data funnel ledger (rounds one and two, variants 1e and 1g) and the reload research note,
-both kept with the task handoff, not in this repository.
+Status: Draft for owner review (2026-12-17). The restart rule under "A value still loading" landed in PR #1613. The
+core (signal connection, the page's own ask, change version, api writes, Nitro tasks) is built on a draft branch;
+the host-preset rule, the phone note, one shared ask for public pages, and a signal bus for more than one server
+process are not built. The feature adds no name an author writes.
+Evidence: the live-data funnel ledger (rounds one and two, variants 1e and 1g), the reload research note, the
+isolation review of the first build (its failing tests are the safety suite) and the design comparison of
+17 December 2026, all kept with the task handoff, not in this repository.
 
 ## The rule
 
@@ -19,6 +21,28 @@ const job = computed(async ({ signal }) => loadJob(params.id, signal));
 There is no counter, no read made only to cause a reload, no refresh call, no timer and no stream code on
 the page. A loaded value stays a plain value.
 
+## Who may receive what
+
+**A viewer is only ever sent an answer that a fresh request by that same viewer, for that same page, would
+have been given at that moment.** The design makes any other outcome impossible rather than checked:
+
+- The server never runs a load on its own. It only tells open pages that something changed. Each page then
+  asks for its loaded values again through an ordinary request of its own: same origin, the browser's current
+  cookies, the page's own path. So nothing runs in another viewer's request context, and nothing is shared
+  between viewers.
+- That request passes every route rule and middleware with the page's own path, and the page's own code
+  decides its status, as a document request would. An answer that is not 200 (a redirect, a refusal, an
+  error) carries no values, and the page stops following its values.
+- Identity is whatever the request carries now. A viewer who signed out, whose session ended on the server,
+  or whose role changed, is answered as who they are at the next ask.
+- The connection names no page and no identity, so naming one gains nothing, and it is refused to a browser
+  on another site exactly as a write is (403). The ask is refused the same way.
+- The server keeps nothing for a page beyond its open connection: no answers, no credentials, no loads.
+- Cookies the ask's middleware or page sets reach the browser like any response's.
+
+This is the same safety `shared()` has: the value is made inside the viewer's own request, the server keeps
+nothing after the response, and the value travels only in that response.
+
 ## What the build records
 
 - **Per page:** whether it shows a loaded value, that is an async `computed` read inside a `@try`. This is
@@ -26,12 +50,12 @@ the page. A loaded value stays a plain value.
   without one gets no code for this feature, no payload field and no header. Its bytes are identical to a
   build without the feature.
 - **Per app:** whether any page shows a loaded value. Only then does the app's server answer the changes
-  connection and count changes. An app with no such page builds exactly as before.
+  connection and the page asks. An app with no such page builds exactly as before.
 - **Per api route:** its method, from its file name (`*.post.ts`).
 - **Per Nitro task:** the task files Nitro registers (`tasks/`, or the app's Nitro `tasks` config). The router
   serves each through its own wrapper, as it serves api routes.
-- **Deferred:** skipping checks a write cannot affect would need build facts for what each load reads and
-  what each write changes. Neither is recorded, so every check runs.
+- **Deferred:** skipping asks a write cannot affect would need build facts for what each load reads and
+  what each write changes. Neither is recorded, so every open page asks after every change.
 
 ## What counts as a change
 
@@ -44,136 +68,122 @@ A change is server work the framework ran that finished. There is no call for an
    through, the same way.
 
 A failed or refused write (status 400 and above, a thrown handler, a cross-site write refused with 403)
-and a task that throws count as nothing. A task run that changed nothing still counts, so each load on
-screen is checked once per run. A separate program writing to the database is not supported for
-now: open pages do not hear its writes.
+and a task that throws count as nothing. A task run that changed nothing still counts, so each open page
+asks once per run. A separate program writing to the database is not supported for now: open pages do not
+hear its writes.
 
-## The change counter
+## The change version
 
-Each server process keeps a counter: its own random identity and the number of changes it has heard,
-written `<process>.<count>`. A page that shows loaded values carries, in its payload, the counter at the
-moment its render started. Every message on the changes connection carries the counter at the moment the
-answers in it were produced. An answer produced at count `k` includes every change up to `k`.
-
-The counter is what makes these cases safe:
+Each server process keeps a version: a short random value, replaced at each signal. A page that shows
+loaded values carries, in its head, the version at the moment its render started, and a digest of each
+loaded value whose answer had settled when the head went out. The version is opaque: a page learns that
+something changed, never how many writes happened.
 
 - **The page's own save.** The page already loads its shown values again after its own save (D8, "Refresh
-  after a save"). The write's request names the page's connection (a header the save path adds to
-  same-origin writes from a handler on a page with a connection), so the server sends that page no copy of the same answer and records
-  that the page holds the answer as of the write.
+  after a save"). The write's request names the page's connection (a header the save path adds), and a
+  signal whose only write was that page's own save is not sent to it. A forged name can only spare the named
+  connection one signal.
 - **A write that lands while a value is still loading.** See "A value still loading" below.
-- **A reconnect.** The page sends the counter it last heard. If no change happened since, nothing is sent.
-- **A server restart, or a different process.** The identity differs, so the server checks the page's
-  values at once and sends every answer that differs from what the page holds.
-
-## Who is asking
-
-A check runs a load as the person viewing it, never as anyone else, and one person's answer is never sent
-to another person. Two viewers share one check only when all of these are equal:
-
-- the page address, path and query;
-- the `Cookie` and `Authorization` headers of the connection request;
-- every other request header the page could read, when the build shows the page reads `http.request` or
-  `http.locals` (the existing per-visitor fact); otherwise only the two headers above;
-- what middleware put in `http.locals` for the connection request.
-
-The check runs with the connection request's headers and middleware locals, with the headers that only
-describe that request (`accept`, `accept-encoding`, `sec-fetch-*`, `cache-control`, `pragma`,
-`last-event-id`, `upgrade`, `sec-websocket-*`) replaced by a page load's. A load that learns who is asking
-in another way, such as a global request context a library keeps, is covered because the check runs with
-that viewer's own request; it is only never shared when the headers above differ.
+- **A reconnect.** The connection's first message is the current version. A page that holds another one
+  asks at once; otherwise nothing happens.
+- **A server restart, or a different process.** The version differs, so the page asks at once.
 
 ## What runs where
 
-**When the page is idle:** a page that shows loaded values opens one connection to the app (`GET
-/_markless/changes`, server-sent events in a browser), sending its address, its connection identity and
-its counter. A few lines of script the page carries beside its other wake scripts open it without waking
-the page: a page whose answers all arrived settled runs none of its own code, and keeps it that way until
-an answer arrives (or the connection fails), when the runtime wakes and takes the open connection over. A
-page navigation in place moves the connection to the new page.
+**When the page is idle:** a page that shows loaded values opens one connection (`GET
+/_markless/changes`, server-sent events in a browser). A few lines of script the page carries beside its
+other wake scripts hold it and make the asks without waking the page: a page whose asks bring nothing new runs
+none of its own code.
 
-**After a change:** the server takes each distinct load on screen (above), at most one at a time per load,
-and renders that page's loaded values for that viewer in place, through the same code and the same payload
-serializer that render the page. It compares each value with the answer the viewer holds and sends only
-the values that differ, as payload records. A value the page holds under a different key than the
-server's (a key the person changed by hand, a value the server's render did not show) cannot be checked
-for that viewer. The page tells: it records each shown value's inputs when it connects, and takes a
-received answer only for a value whose inputs are still those; any other value it loads again itself,
-quietly. The server's render carries no usable key for this comparison (a served snapshot's key is null),
-so the inputs are compared on the page.
+**After a change:** the server sends every open connection the new version, at most four times a second
+(below). Each page that hears a version other than its own asks: `GET /_markless/answers<page path and query>`,
+carrying the digests of the values it shows. The router serves that request exactly as it serves the page
+(route rules and middleware see the page path, the page's code runs with the same props and `http` object, the
+page's status is committed the same way), and then:
 
-**On the page:** a value received for inputs the page still holds replaces the shown answer quietly, as a
-repeating timer's refresh does (D8, "Quiet re-settle"), with no request. Readers of it update as for any
-other new answer. Answers that arrived before the runtime woke are applied once the page is idle, after its
-blocks are wired to show them.
+- a status other than 200: that status, with its headers and no body;
+- otherwise the loaded values whose answer's digest differs from the page's, as payload records, with their
+  new digests;
+- `204` when none differ.
+
+**On the page:** the script keeps each value's digest. When values arrive it wakes the runtime and hands them
+over; a value received for inputs the page still holds replaces the shown answer quietly, as a repeating
+timer's refresh does (D8, "Quiet re-settle"). A value the page holds under different inputs (a key the person
+changed by hand, a value not shown at render) loads again itself. A value whose answer failed is loaded
+again by the page itself. An answer that is not 200 or 204 ends following: the page keeps what it shows and
+closes the connection. A page navigated in place to another address stops following too.
 
 **A value that includes the time it loaded** (a `loadedAt: new Date()` the load adds) differs on every
-check, so it is sent after every change. That is correct for a value that uses the time (which tasks are
-due), and a cost for one that only displays it; such a field belongs outside the loaded value.
+ask, so it is sent after every change. Such a field belongs outside the loaded value.
 
 ## Hygiene
 
-- **Bursts.** Checks of one load never overlap. The first change starts a check at once; changes heard
-  while it runs, or within 250 ms of its start, cause one more check after it. So a single change is shown
-  as fast as possible, a burst costs at most four checks a second per load, and 250 ms is about the
-  shortest gap at which people read two updates as separate events.
-- **Hidden pages.** A page whose document is hidden closes its connection and receives nothing. When shown
-  again it reconnects with its counter and receives only what differs. The server keeps what a closed
-  connection held for five minutes, so a page returning in that time is compared, not resent.
+- **Bursts.** Writes heard in one turn, or within 250 ms of the last signal, make one more signal after it,
+  so a burst sends at most four signals a second, and 250 ms is about the shortest gap at which people read
+  two updates as separate events. On the page, one ask is in flight at a time; signals heard meanwhile make
+  one more ask after it lands.
+- **Hidden pages.** A page whose document is hidden closes its connection. When shown again it reconnects
+  and asks only if the version moved.
 - **A value still loading.** A value loading when its new answer arrives does not keep that load's answer:
   the received answer replaces it (same key). A value loading when the page is told to load it again starts
-  that load over (`rerun(id, true)` restarts a run in flight, PR #1613); it is never skipped.
-- **What a page holds.** A page render records the answers it served, by distinct load and count, once they
-  have all settled (streamed ones included). A page that connects at that count is compared with that record
-  and costs no check, so a page view runs its loads once. A page whose record is missing (another process
-  served it, or it was evicted) is sent every answer at the first change, which costs bytes, not requests.
-- **A page whose own render failed.** A page that went out with a failed value carries no count, so it is
-  checked when it connects and sent its answers. A value still streaming when the head went out carries the
-  answer its render produced; an answer that reaches the page before it lands waits for it, then replaces it.
-- **A failed check.** When a check fails for a value (the load throws or rejects), the server tells that
-  page to load the value again itself; the page's own load then follows the failed-refresh rule (D8): the
-  last answer stays and `@catch` opens after it.
-- **A lost connection.** The page reconnects after 1 s, then 2 s, 4 s, up to 30 s, and is caught up on
-  reconnect. It says nothing while disconnected. A load that fails reaches `@catch` as an ordinary error;
-  there is no separate error for out-of-date values.
+  that load over (`rerun(id, true)` restarts a run in flight, PR #1613); it is never skipped. A value still
+  streaming when the head went out has no digest, so the first ask after a change sends it once.
+- **A page whose own render failed.** A page that went out with a failed value carries an empty version, so it
+  asks as soon as it connects.
+- **A lost connection.** The page reconnects after 1 s, then 2 s, 4 s, up to 30 s. A failed ask (no
+  network) changes nothing; the next signal asks again.
+- **Bounds.** A client address may hold 64 connections, and a process 10,000; past either, a new connection
+  is answered 503 with `retry-after: 30`, and the page retries on its backoff. An ask is an ordinary page
+  request, bounded by whatever limits the app sets on its pages.
+
+## Cost
+
+For signed-in viewers, each write costs one ask per open page: one request and one run of that page's loads
+for that viewer. The first build ran one check per distinct cookie too, so the loads run the same number of
+times; the ask adds one small request per viewer per write, answered `204` when nothing differs. A public page
+with very many anonymous viewers asks once per viewer; one shared ask for such pages (the edge cache's rule:
+no cookie, no authorization, the page does not read the visitor) is proposed, not built.
 
 ## More than one server process
 
-A stated limit for now: each server process hears only the writes and tasks it ran itself, so a page
-connected to one process does not hear a write another process ran.
+A stated limit for now: each server process signals only the connections it holds, after the writes and tasks
+it ran. The only state that would have to cross processes is the signal itself; a bus interface with an
+in-memory and a Durable Object implementation is proposed, not built.
 
 ## Hosts that cannot hold a connection open
 
 On a host that runs each request as a short function, the changes connection is closed when the function
-ends. Nothing breaks: the page reconnects with its counter, is caught up on reconnect, and otherwise its
-values load again on the existing rules (its own save, a return from the back/forward cache). Proposed,
-not built: the build leaves the connection code out for host presets known to run per-request functions
-and says so in its output.
+ends. Nothing breaks: the page reconnects, asks if the version moved, and otherwise its values load again on
+the existing rules (its own save, a return from the back/forward cache). Proposed, not built: the build leaves
+the connection code out for host presets known to run per-request functions and says so in its output.
 
 ## Phones
 
 A phone's script engine has a WebSocket (with the app's cookies) but no `EventSource`, and no page origin,
 so a relative address is refused. A phone page would open the same connection as a WebSocket to the
-absolute server address from build configuration, and the native host would need an op that applies a
-received value to a shown cell (only `reset`, which re-runs failed cells, exists). Not built in the first
-step: a phone build of a page with loaded values says, once per build, that those values do not yet stay
-current on phones, and the work is recorded in `docs/goals/native-targets-api/`.
+absolute server address from build configuration and ask with a plain `fetch`, and the native host would need
+an op that applies a received value to a shown cell (only `reset`, which re-runs failed cells, exists). Not
+built in the first step: a phone build of a page with loaded values says, once per build, that those values do
+not yet stay current on phones, and the work is recorded in `docs/goals/native-targets-api/`.
 
 ## Wire format
 
-Page to server, once per connection, in the address:
-`/_markless/changes?page=<path and query>&viewer=<id>&at=<process>.<count>`.
+The head tag `<meta name="markless-changes" content="…">` holds `{ "v": "<version>", "held": { "<graphNodeId>": "<digest>" } }`.
 
-Server to page, one JSON object per event:
+Page to server: `GET /_markless/changes?viewer=<id>`; no page, no identity, no data.
+
+Server to page, one JSON object per event: `{ "v": "<version>" }`. Comment lines every 15 s keep the
+connection open through proxies.
+
+The ask: `GET /_markless/answers<path and query>` with header `x-markless-held: { "<graphNodeId>": "<digest>" }`.
+Its 200 body:
 
 ```txt
-{ "at": "p1.42" }                                  caught up; nothing differs
-{ "at": "p1.43", "values": [{ "graphNodeId", "value" }] }  new answers, each value in payload form
-{ "at": "p1.43", "load": ["<graphNodeId>", ...] }  load these again yourself (their check failed)
-{ "at": "p1.43", "load": "all" }                   the check threw: load everything shown
+{ "held": { "<graphNodeId>": "<digest>" }, "values": [{ "graphNodeId", "value" }], "load": ["<graphNodeId>"] }
 ```
 
-Comment lines every 15 s keep the connection open through proxies.
+`values` are new answers in payload form; `load` names values whose answer failed, which the page loads again
+itself. The response is `cache-control: private, no-store`.
 
 ## Rulings this revises
 
@@ -191,12 +201,24 @@ Comment lines every 15 s keep the connection open through proxies.
 - `website/pages/concepts/async.mdx`: the rules on what makes a loaded value load again gain "someone else
   changed the data" as a cause.
 
+## Owner decisions open
+
+- What a page does when an ask answers a redirect or a refusal: built as "stop following and keep what it
+  shows"; the alternative is a full reload, which runs the page's own guard visibly.
+- One shared ask for public pages, under the edge cache's rule, with its stated hole: a load that tells
+  anonymous visitors apart through a request context must mark the page private.
+- Whether a page may learn when writes happen at all: the signal is app-wide, so it tells every open page
+  that some write happened (never how many, never which). Per-page topics would narrow it.
+
 ## Validation
 
-- A page with no loaded value: byte-identical build output against main.
+- A page with no loaded value: no changes tag, no opener, byte-identical output against main.
+- The isolation suite on a built server with Nitro's request context on: a guarded page's values reach no one
+  the guard turns away; a page that redirects all but the record's owner sends the record to no one else; a
+  write by one account never reaches another viewer as that account; a cross-site connection and ask are
+  refused; a sign-out, a session ended on the server and a role taken away while connected are answered as such
+  at the next ask; an ask whose page now redirects sends no values; the connection carries only opaque versions.
 - The vendor dispatch app with its hand-written stream removed: zero missed changes on the ledger's 19
-  changed answers, zero requests to viewers whose answer did not change, at least 80% of the ledger's
-  variant 1e on each of its rows, and the app's own tests passing.
+  changed answers, and the app's own tests passing.
 - Runtime: a received value for a value still loading replaces that load; a re-ask of a running load
   restarts it.
-- Server: a check never shares an answer across differing `Cookie` or `Authorization` headers.
