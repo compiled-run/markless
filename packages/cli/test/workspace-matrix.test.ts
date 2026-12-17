@@ -614,7 +614,7 @@ describe.skipIf(!enabled || !fullEnabled)('full template smoke', () => {
 				'vite-plus',
 			]);
 			expect(manifest.dependencies[DEPENDENCY]).toBeUndefined();
-			expect(Object.keys(manifest.devDependencies)).toContain('@markless/analyzer');
+			expect(Object.keys(manifest.devDependencies)).toContain('@markless/compiler');
 
 			expect(install.command).toBe('pnpm');
 			expect(install.args).toEqual([...lane.standaloneArgs]);

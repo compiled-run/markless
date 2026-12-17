@@ -2863,3 +2863,43 @@ export function Shell() @{
 		"import { resumeFromPayloadDocument } from '@markless/core/web/resume';",
 	);
 });
+
+test(
+	'a client build refuses output that spells one of its module ids by its absolute path, and ships one whose strings only look like paths',
+	async () => {
+		const appRoot = await mkdtemp(resolve(import.meta.dirname, '.machine-path-leak-'));
+		const entry = resolve(appRoot, 'src/main.ts');
+		await mkdir(resolve(appRoot, 'src'), { recursive: true });
+		await writeFile(
+			entry,
+			`export const vendored = 'node_modules/@acme/widgets/src/dial.tsrx';\nexport const href = '/src/main';\n`,
+		);
+		const build = (leak: boolean) => {
+			const leaking: Plugin = {
+				name: 'spells-entry-path',
+				transform(code, id) {
+					if (leak && id === entry) return `${code}export const where = ${JSON.stringify(id)};\n`;
+				},
+			};
+			return viteBuild({
+				configFile: false,
+				root: appRoot,
+				logLevel: 'silent',
+				plugins: [marklessClient({ executionLog: 'never', rootDir: appRoot }), leaking],
+				build: {
+					outDir: resolve(appRoot, 'dist'),
+					minify: false,
+					target: 'es2022',
+					rolldownOptions: { input: { main: entry } },
+				},
+			});
+		};
+		try {
+			await expect(build(false)).resolves.toBeDefined();
+			await expect(build(true)).rejects.toThrow("spells this machine's checkout path");
+		} finally {
+			await rm(appRoot, { recursive: true, force: true });
+		}
+	},
+	BUILD_TIMEOUT_MS,
+);

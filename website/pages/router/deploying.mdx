@@ -69,6 +69,21 @@ A host runs many copies of your server, called *instances*, and each has its own
 const pool = (globalThis.dbPool ??= createPool(process.env.DATABASE_URL));
 ```
 
+A Cloudflare Worker can't share a pool. A connection opened while answering one request can't be used by another, and the Worker fails with "Cannot perform I/O on behalf of a different request". There, open the client where it is used and close it before you answer:
+
+```ts title="api/reviews.get.ts"
+import { env } from 'cloudflare:workers';
+
+export default async function list() {
+	const client = createClient(env.DATABASE_URL);
+	try {
+		return Response.json(await client.query('SELECT id, text FROM reviews'));
+	} finally {
+		await client.end();
+	}
+}
+```
+
 ## Code that runs when the server starts and stops
 
 A file in `plugins/` runs once when the server starts. Its `close` hook runs once when the server stops: on SIGTERM or SIGINT in the built Node server, and when the dev server stops or restarts. Pages, api routes and plugins share one copy of each module, so the hook closes the same pool your routes use:

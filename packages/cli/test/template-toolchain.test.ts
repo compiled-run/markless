@@ -1,11 +1,63 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'pathe';
+import { satisfies } from 'semver';
 import { expect, test } from 'vitest';
+import { parse } from 'yaml';
+import { repoRoot, workspacePackages } from '../../../scripts/release/release-packages.mjs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const json = (path: string) => JSON.parse(read(path));
 
 const root = json('../../../package.json');
 const typescript7 = json('../../../scripts/typescript-7/package.json');
+
+interface Manifest {
+	name: string;
+	dependencies?: Record<string, string>;
+	devDependencies?: Record<string, string>;
+	peerDependencies?: Record<string, string>;
+	overrides?: Record<string, string>;
+}
+
+function installedPackageDir(name: string, fromDir: string): string | undefined {
+	for (let dir = fromDir; ; dir = dirname(dir)) {
+		const candidate = join(dir, 'node_modules', name);
+		if (existsSync(join(candidate, 'package.json'))) return realpathSync(candidate);
+		if (dirname(dir) === dir) return undefined;
+	}
+}
+
+// What npm checks at install: every required peer anywhere in the tree must accept the version the app pins.
+function unmetPeers(app: Manifest): string[] {
+	const catalog = parse(readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8')).catalogs
+		.default as Record<string, string>;
+	const workspace = new Map(workspacePackages().map((entry) => [entry.name, entry.packageDir]));
+	const pinned = { ...app.dependencies, ...app.devDependencies };
+	const unmet: string[] = [];
+	const seen = new Set<string>();
+	const pending = Object.keys(pinned)
+		.filter((name) => workspace.has(name))
+		.map((name) => workspace.get(name)!);
+	while (pending.length > 0) {
+		const dir = pending.pop()!;
+		if (seen.has(dir)) continue;
+		seen.add(dir);
+		const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest;
+		for (const [peer, declared] of Object.entries(manifest.peerDependencies ?? {})) {
+			const version = pinned[peer];
+			// An optional peer is still checked when the app installs it.
+			if (!version || app.overrides?.[peer]) continue;
+			const range = declared === 'catalog:' ? catalog[peer]! : declared;
+			if (!satisfies(version, range, { includePrerelease: true }))
+				unmet.push(`${manifest.name} wants ${peer}@${range}, the app pins ${version}`);
+		}
+		for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+			const next = workspace.get(dependency) ?? installedPackageDir(dependency, dir);
+			if (next) pending.push(next);
+		}
+	}
+	return unmet;
+}
 
 test('every starter format pins the vite-plus, vite alias, TypeScript 7 and content mapper the workspace checks with, and leaves nitro to the router', () => {
 	for (const format of ['node', 'bun']) {
@@ -20,4 +72,8 @@ test('every starter format pins the vite-plus, vite alias, TypeScript 7 and cont
 			root.devDependencies['@tsrx/content-mapper'],
 		);
 	}
+});
+
+test('every peer the node starter installs accepts what the starter pins, so npm installs it without --legacy-peer-deps', () => {
+	expect(unmetPeers(json('../templates/formats/node/package.json'))).toEqual([]);
 });

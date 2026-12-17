@@ -1,8 +1,9 @@
 import { parse as parseCss } from 'yuku-css';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
-import { getComponentFunction } from '../../ast/tsrx.ts';
+import { getComponentFunction, getElementTagName, isHostTagName } from '../../ast/tsrx.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
+import { detachedContentMode } from '../semantic-graph/detached-content.ts';
 import { hyphenateStyleName } from '../semantic-graph/style-object.ts';
 import { componentMarkupRoot } from './component-markup-root.ts';
 import { unsupportedRenderConstructDiagnostic } from './diagnostics.ts';
@@ -95,6 +96,7 @@ function findStyleNodes(root: AnyNode): ReadonlyArray<AnyNode> {
 			styleNodes.push(node);
 			return;
 		}
+		if (keepsStylesAsWritten(node)) return;
 		const known = node === root ? undefined : styleNodesByRoot.get(node);
 		if (known) {
 			for (const styleNode of known) styleNodes.push(styleNode);
@@ -123,6 +125,13 @@ function findStyleNodes(root: AnyNode): ReadonlyArray<AnyNode> {
 	visit(root);
 	styleNodesByRoot.set(root, styleNodes);
 	return styleNodes;
+}
+
+// A `<style>` in `<noscript>` or `<template>` content is markup emitted as written, never the component's sheet.
+function keepsStylesAsWritten(node: AnyNode): boolean {
+	if (node.type !== 'Element' && node.type !== 'JSXElement') return false;
+	const tagName = getElementTagName(node);
+	return !!tagName && isHostTagName(tagName) && detachedContentMode(tagName) !== null;
 }
 
 function compileStyleNodes(
