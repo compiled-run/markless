@@ -3,7 +3,7 @@ import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
-import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_VIEWER_HEADER } from './fns/changes-protocol.ts';
+import { CHANGES_HANDOFF_PROPERTY, CHANGES_VIEWER_HEADER } from './fns/changes-protocol.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -559,11 +559,7 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 
 /** On a page the server marked as showing loaded values, follows its changes connection; the call it returns stops. */
 export function followChangesWhenIdle(root: object, graph: Container[0], boundaries: Container[1]): () => void {
-	if (
-		typeof document === 'undefined' ||
-		(!(root as Record<string, unknown>)[CHANGES_HANDOFF_PROPERTY] && !document.querySelector(`meta[name="${CHANGES_META_NAME}"]`))
-	)
-		return () => {};
+	if (typeof document === 'undefined' || !(root as Record<string, unknown>)[CHANGES_HANDOFF_PROPERTY]) return () => {};
 	let stop: (() => void) | undefined;
 	let stopped = false;
 	void import('./fns/changes-connection.ts').then(({ followWhenIdle }) => {

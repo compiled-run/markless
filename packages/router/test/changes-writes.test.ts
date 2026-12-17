@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CHANGES_VIEWER_HEADER, changesAt, hearChanges } from '../src/changes.ts';
+import { CHANGES_VIEWER_HEADER, hearChanges } from '../src/changes.ts';
 import { endpointHandler } from '../src/vite/runtime/request-handler.ts';
 import { taskHandler } from '../src/vite/runtime/task-handler.ts';
 
@@ -8,11 +8,10 @@ const own = 'https://shop.example';
 async function answer(method: string, reply: () => unknown, headers: Record<string, string> = {}) {
 	const heard: unknown[] = [];
 	const stop = hearChanges((change) => heard.push(change));
-	const before = changesAt();
 	const handler = endpointHandler(async () => reply()) as unknown as (event: object) => Promise<unknown>;
 	await handler({ req: new Request(`${own}/api/cart`, { method, headers }), url: new URL(`${own}/api/cart`), context: {} });
 	stop();
-	return { heard, counted: changesAt() !== before };
+	return { heard, counted: heard.length > 0 };
 }
 
 test.each(['POST', 'PUT', 'PATCH', 'DELETE'])('a %s an api route answers below 400 is a change', async (method) => {
@@ -39,17 +38,18 @@ test('a write refused as cross-site is not a change', async () => {
 });
 
 test('a Nitro task that finishes is a change, and one that throws is not', async () => {
-	const before = changesAt();
+	const changes: unknown[] = [];
+	const stop = hearChanges((change) => changes.push(change));
 	const done = taskHandler({ run: () => ({ result: 'sent' }) });
 	expect(await done.run({} as never)).toEqual({ result: 'sent' });
-	expect(changesAt()).not.toBe(before);
+	expect(changes).toHaveLength(1);
 
-	const after = changesAt();
 	const failed = taskHandler({
 		run: () => {
 			throw new Error('down');
 		},
 	});
 	await expect(failed.run({} as never)).rejects.toThrow('down');
-	expect(changesAt()).toBe(after);
+	stop();
+	expect(changes).toHaveLength(1);
 });

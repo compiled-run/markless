@@ -1,195 +1,94 @@
-import { CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER } from '@markless/web/fns/changes-protocol';
+import {
+	ANSWERS_PATH_PREFIX,
+	CHANGES_META_NAME,
+	CHANGES_PATH,
+	CHANGES_VIEWER_HEADER,
+	HELD_HEADER,
+} from '@markless/web/fns/changes-protocol';
 
-export { CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER };
+export { ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER, HELD_HEADER };
 
 // Api files and the page server entry are separate bundles in one process, so the hub lives on globalThis.
 const CHANGES_HUB = Symbol.for('@markless/router/changes');
 
-// Changes heard within this long of a check's start wait and merge into one more check: four a second at most per load.
+// Writes heard within this long of the last signal merge into one more signal: four a second at most.
 const MERGE_MS = 250;
 const KEEP_ALIVE_MS = 15_000;
-// A connection a hidden page closed keeps what it held this long, so the page is compared, not resent, when shown.
-const PARKED_MS = 5 * 60_000;
-const PARKED_MAX = 10_000;
-
-/** A loaded value's answer in payload form, as the page render produces it. */
-export type CheckedAnswer = {
-	readonly graphNodeId: string;
-	readonly snapshot: { readonly status: string };
-};
+/** Signal connections one client address may hold, and all clients together; past either, a new one is answered 503. */
+export const CLIENT_CONNECTIONS_MAX = 64;
+export const CONNECTIONS_MAX = 10_000;
 
 /** A write the framework ran to completion; `viewer` names the page whose own save it was. */
 export type ChangeReport = { readonly viewer?: string };
 
-type Held = Map<string, string>;
-
-type Viewer = {
-	readonly id: string;
-	readonly send: (event: string) => void;
-	/** What the page shows, by value, as the text of its payload answer; undefined when unknown. */
-	held: Held | undefined;
-	at: number;
-};
-
-type Load = {
-	readonly key: string;
-	readonly check: (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
-	readonly viewers: Set<Viewer>;
-	running: boolean;
-	again: boolean;
-	startedAt: number;
-	timer?: ReturnType<typeof setTimeout>;
-	/** The viewers whose writes are among the changes since the last check began. */
-	readonly own: Set<string>;
-	/** Whether a change since the last check began came from no viewer's own write. */
-	others: boolean;
-	dirty: boolean;
-	answers?: { readonly at: number; readonly held: Held };
-};
+type Socket = { readonly viewer: string; readonly client: string | undefined; readonly send: (event: string) => void };
 
 type Hub = {
-	readonly process: string;
-	count: number;
-	readonly loads: Map<string, Load>;
-	/** What page renders served, by distinct load and the count they were produced at. */
-	readonly served: Map<string, Held>;
-	readonly parked: Map<string, { readonly load: string; readonly held: Held | undefined; readonly at: number; readonly until: number }>;
+	/** Opaque: a new random value at each signal, so a page learns that something changed, never how many writes. */
+	version: string;
+	readonly sockets: Set<Socket>;
+	readonly clients: Map<string, number>;
 	readonly hear: Set<(change: ChangeReport) => void>;
+	/** The viewers whose own saves are among the writes since the last signal, and whether any other write is. */
+	readonly own: Set<string>;
+	others: boolean;
+	sentAt: number;
+	timer?: ReturnType<typeof setTimeout>;
 };
 
 function hub(): Hub {
 	const scope = globalThis as { [CHANGES_HUB]?: Hub };
 	return (scope[CHANGES_HUB] ??= {
-		process: Math.random().toString(36).slice(2, 8),
-		count: 0,
-		loads: new Map(),
-		served: new Map(),
-		parked: new Map(),
+		version: newVersion(),
+		sockets: new Set(),
+		clients: new Map(),
 		hear: new Set(),
+		own: new Set(),
+		others: false,
+		sentAt: 0,
 	});
 }
 
-/** The change count answers produced now include, as `<process>.<count>`. */
-export function changesAt(): string {
-	const { process, count } = hub();
-	return `${process}.${count}`;
+function newVersion(): string {
+	return crypto.randomUUID().slice(0, 8);
 }
 
-const SERVED_MAX = 10_000;
-
-/** Records what a page render served, so a page connecting at that count is compared with it and needs no check first. */
-export function recordServed(load: string, at: string, answers: ReadonlyArray<CheckedAnswer>): void {
-	const { served } = hub();
-	if (served.size >= SERVED_MAX) served.delete(served.keys().next().value!);
-	const held: Held = new Map(answers.map((answer) => [answer.graphNodeId, JSON.stringify(answer.snapshot)]));
-	served.set(`${at} ${load}`, held);
-	// A page that connected before its own render's answers had all settled takes them now.
-	const count = countFrom(at);
-	for (const viewer of hub().loads.get(load)?.viewers ?? []) if (!viewer.held && viewer.at === count) viewer.held = held;
+/** The version a page produced now is stamped with; a page that hears another one asks again for its loaded values. */
+export function changesVersion(): string {
+	return hub().version;
 }
 
-function countFrom(at: string | null | undefined): number | undefined {
-	const [process, count] = (at ?? '').split('.');
-	return process === hub().process && count !== undefined && /^\d+$/.test(count) ? Number(count) : undefined;
-}
-
-/** Counts a finished write and checks every load on screen. */
+/** Hears a finished write: every open page is told that something changed, and nothing else. */
 export function heard(change: ChangeReport): void {
 	const state = hub();
-	state.count++;
 	for (const listener of state.hear) listener(change);
-	for (const load of state.loads.values()) {
-		if (change.viewer) load.own.add(change.viewer);
-		else load.others = true;
-		load.dirty = true;
-		schedule(load);
-	}
+	if (change.viewer) state.own.add(change.viewer);
+	else state.others = true;
+	if (!state.timer) state.timer = setTimeout(signal, Math.max(state.sentAt + MERGE_MS - Date.now(), 0));
 }
 
-function schedule(load: Load): void {
-	if (load.running) {
-		load.again = true;
-		return;
-	}
-	if (load.timer) return;
-	const wait = Math.max(load.startedAt + MERGE_MS - Date.now(), 0);
-	load.timer = setTimeout(() => ((load.timer = undefined), void run(load)), wait);
-}
-
-async function run(load: Load): Promise<void> {
+function signal(): void {
 	const state = hub();
-	load.running = true;
-	load.again = false;
-	load.startedAt = Date.now();
-	const at = state.count;
-	const ownOnly = load.others ? undefined : new Set(load.own);
-	load.own.clear();
-	load.others = false;
-	load.dirty = false;
-	let answers: ReadonlyArray<CheckedAnswer> | undefined;
-	// The values every viewer already holds an answer for; a viewer that holds none needs the whole page.
-	let needed: Set<string> | undefined = new Set();
-	for (const viewer of load.viewers)
-		if (!viewer.held) needed = undefined;
-		else if (needed) for (const graphNodeId of viewer.held.keys()) needed.add(graphNodeId);
-	try {
-		answers = await load.check(needed);
-	} catch {
-		answers = undefined;
-	}
-	load.running = false;
-	const stamp = `${state.process}.${at}`;
-	if (!answers) {
-		for (const viewer of load.viewers) {
-			viewer.held = undefined;
-			viewer.send(message(stamp, { load: 'all' }));
-		}
-	} else {
-		const now: Held = new Map(answers.map((answer) => [answer.graphNodeId, JSON.stringify(answer.snapshot)]));
-		load.answers = { at, held: now };
-		const failed = answers.filter((answer) => answer.snapshot.status !== 'fulfilled').map((answer) => answer.graphNodeId);
-		for (const viewer of load.viewers) {
-			// A page produced at this check's count holds what it found, unless a change landed while it ran.
-			if (!viewer.held && viewer.at === at) {
-				if (state.count === at) viewer.held = now;
-				continue;
-			}
-			const own = ownOnly?.has(viewer.id) === true && ownOnly.size === 1;
-			const differing = answers.filter(
-				(answer) =>
-					answer.snapshot.status === 'fulfilled' && viewer.held?.get(answer.graphNodeId) !== now.get(answer.graphNodeId),
-			);
-			viewer.held = now;
-			viewer.at = at;
-			// A page's own save reloads what it shows itself, so it is sent no copy of the same answers.
-			if (own) continue;
-			if (differing.length > 0 || failed.length > 0)
-				viewer.send(
-					message(stamp, {
-						...(differing.length > 0 && {
-							values: differing.map((answer) => ({
-								graphNodeId: answer.graphNodeId,
-								value: (answer.snapshot as { readonly value?: unknown }).value,
-							})),
-						}),
-						...(failed.length > 0 && { load: failed }),
-					}),
-				);
-		}
-	}
-	if (load.again || load.dirty) schedule(load);
+	state.timer = undefined;
+	state.sentAt = Date.now();
+	state.version = newVersion();
+	// A page whose own save was the only write reloads what it shows itself.
+	const only = !state.others && state.own.size === 1 ? state.own.values().next().value : undefined;
+	state.own.clear();
+	state.others = false;
+	const text = message({ v: state.version });
+	for (const socket of state.sockets) if (socket.viewer !== only) socket.send(text);
 }
 
-function message(at: string, body: object): string {
-	return `id: ${at}\ndata: ${JSON.stringify({ at, ...body })}\n\n`;
+function message(body: object): string {
+	return `data: ${JSON.stringify(body)}\n\n`;
 }
 
-/** What a changes connection asks for: its distinct load, how to check it, and who is asking. */
+/** What a signal connection says about itself; it names no page and no identity. */
 export type ChangesConnection = {
-	readonly load: string;
-	readonly check: (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
 	readonly viewer: string;
-	readonly at: string | null;
+	/** The address the connection came from, for the bound on connections per client. */
+	readonly client?: string;
 	readonly signal: AbortSignal;
 	/** Whether the connection request accepts a gzip body. */
 	readonly gzip?: boolean;
@@ -205,30 +104,35 @@ type Zlib = {
 	readonly constants: { readonly Z_SYNC_FLUSH: number };
 };
 
-// The answers repeat their record shapes, so gzip folds them as it folds a page's payload; a host without zlib sends them plain.
+// The keep-alives repeat, so gzip folds them; a host without zlib sends them plain.
 function hostZlib(): Zlib | undefined {
 	const host = (globalThis as { process?: { getBuiltinModule?: (name: string) => unknown } }).process;
 	return host?.getBuiltinModule?.('node:zlib') as Zlib | undefined;
 }
 
-/** The event stream a page holds to hear its loaded values' new answers. */
+/** The event stream a page holds to hear that something changed, or a 503 once the bounds on connections are reached. */
 export function openChanges(connection: ChangesConnection): Response {
 	const state = hub();
+	const { client } = connection;
+	if (state.sockets.size >= CONNECTIONS_MAX || (client !== undefined && (state.clients.get(client) ?? 0) >= CLIENT_CONNECTIONS_MAX))
+		return new Response('Too many open pages are following changes now.', {
+			status: 503,
+			headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30' },
+		});
 	const encoder = new TextEncoder();
 	const zlib = connection.gzip ? hostZlib() : undefined;
 	let keepAlive: ReturnType<typeof setInterval> | undefined;
-	let viewer: Viewer | undefined;
-	let load: Load | undefined;
+	let socket: Socket | undefined;
 	const close = () => {
 		clearInterval(keepAlive);
-		if (!viewer || !load) return;
-		load.viewers.delete(viewer);
-		park(viewer, load.key);
-		if (load.viewers.size === 0 && !load.running) {
-			clearTimeout(load.timer);
-			state.loads.delete(load.key);
+		if (!socket) return;
+		state.sockets.delete(socket);
+		if (client !== undefined) {
+			const held = (state.clients.get(client) ?? 1) - 1;
+			if (held > 0) state.clients.set(client, held);
+			else state.clients.delete(client);
 		}
-		viewer = undefined;
+		socket = undefined;
 	};
 	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
@@ -249,41 +153,11 @@ export function openChanges(connection: ChangesConnection): Response {
 					close();
 				}
 			};
-			load = state.loads.get(connection.load);
-			if (!load) {
-				load = {
-					key: connection.load,
-					check: connection.check,
-					viewers: new Set(),
-					running: false,
-					again: false,
-					startedAt: 0,
-					own: new Set(),
-					others: false,
-					dirty: false,
-				};
-				state.loads.set(connection.load, load);
-			}
-			const pageAt = countFrom(connection.at);
-			const parked = takeParked(connection.viewer, connection.load);
-			const known = parked ?? (pageAt === undefined ? undefined : { held: undefined, at: pageAt });
-			viewer = {
-				id: connection.viewer,
-				send,
-				held: known?.held ?? (pageAt === undefined ? undefined : state.served.get(`${connection.at} ${connection.load}`)),
-				at: known?.at ?? -1,
-			};
-			// The page's answers are current: the last check made at this count is what it holds.
-			if (!viewer.held && viewer.at === state.count && load.answers?.at === state.count) viewer.held = load.answers.held;
-			load.viewers.add(viewer);
-			send(`retry: 1000\n${message(changesAt(), {}).replace(/^id: [^\n]*\n/, '')}`);
-			// A page from before a change, or from another process or render, is checked now; a current page waits for
-			// what its render served, or for the next change.
-			if (viewer.at < state.count) {
-				load.others = true;
-				load.dirty = true;
-				schedule(load);
-			}
+			socket = { viewer: connection.viewer, client, send };
+			state.sockets.add(socket);
+			if (client !== undefined) state.clients.set(client, (state.clients.get(client) ?? 0) + 1);
+			// The current version: a page produced at another one asks again at once.
+			send(`retry: 1000\n${message({ v: state.version })}`);
 			keepAlive = setInterval(() => send(': keep-alive\n\n'), KEEP_ALIVE_MS);
 			connection.signal.addEventListener('abort', () => {
 				close();
@@ -304,23 +178,17 @@ export function openChanges(connection: ChangesConnection): Response {
 	});
 }
 
-function park(viewer: Viewer, load: string): void {
-	const { parked } = hub();
-	if (parked.size >= PARKED_MAX) parked.delete(parked.keys().next().value!);
-	parked.set(viewer.id, { load, held: viewer.held, at: viewer.at, until: Date.now() + PARKED_MS });
-}
-
-function takeParked(id: string, load: string): { held: Held | undefined; at: number } | undefined {
-	const { parked } = hub();
-	const kept = parked.get(id);
-	if (!kept) return undefined;
-	parked.delete(id);
-	return kept.load === load && kept.until > Date.now() ? kept : undefined;
-}
-
 /** Listens for every change this process hears; the call it returns stops listening. */
 export function hearChanges(listener: (change: ChangeReport) => void): () => void {
 	const { hear } = hub();
 	hear.add(listener);
 	return () => hear.delete(listener);
+}
+
+/** A short digest of one loaded value's answer in payload form, for comparing what a page shows with what it would be served. */
+export async function answerDigest(snapshot: unknown): Promise<string> {
+	const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(snapshot))));
+	let text = '';
+	for (const byte of bytes.subarray(0, 12)) text += String.fromCharCode(byte);
+	return btoa(text).replace(/\+/g, '-').replace(/\//g, '_');
 }
