@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { CHANGES_VIEWER_HEADER, changesAt, hearChanges } from '../src/changes.ts';
 import { endpointHandler } from '../src/vite/runtime/request-handler.ts';
 import { taskHandler } from '../src/vite/runtime/task-handler.ts';
+import { changesWho } from '../src/changes-viewer.ts';
 
 const own = 'https://shop.example';
 
@@ -28,7 +29,7 @@ test('a write answered with 400 or above, and a read, are not changes', async ()
 
 test('a write a page sent names that page, so it is sent no copy of what its own save reload fetches', async () => {
 	const { heard } = await answer('POST', () => new Response(null, { status: 201 }), { [CHANGES_VIEWER_HEADER]: 'page-1' });
-	expect(heard).toEqual([{ viewer: 'page-1' }]);
+	expect(heard).toEqual([{ viewer: 'page-1', who: changesWho(new Headers()) }]);
 });
 
 test('a write refused as cross-site is not a change', async () => {

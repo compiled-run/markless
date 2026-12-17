@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, expect, test } from 'vitest';
-import { changesAt, heard, openChanges, type CheckedAnswer } from '../src/changes.ts';
+import { changesAt, heard, openChanges, recordServed, type CheckedAnswer } from '../src/changes.ts';
+import { changesLoadKey, changesWho, pageRequestHeaders } from '../src/changes-viewer.ts';
 
 // What the changes hub must never do across viewers, or let one client make it do; a test.fails is an open defect whose fix makes it a plain test.
 
@@ -51,7 +52,7 @@ test.fails('a load whose last viewer left while its check ran is not checked aga
 	expect(checks).toBe(1);
 });
 
-test.fails('a check a write starts does not run inside the writer’s request context', async () => {
+test('a check a write starts does not run inside the writer’s request context', async () => {
 	const request = new AsyncLocalStorage<string>();
 	const ranAs: Array<string | undefined> = [];
 	await request.run('viewer-a', async () => {
@@ -93,4 +94,105 @@ test.fails('one client cannot make every change run unbounded distinct loads', a
 	heard({});
 	await tick(300);
 	expect(checks).toBeLessThan(200);
+});
+
+// Who a check runs as, who shares one, and whose write may skip a page.
+
+const answerAs = (who: unknown): CheckedAnswer[] => [
+	{ graphNodeId: 'computed:who', snapshot: { status: 'fulfilled', value: who } as CheckedAnswer['snapshot'] },
+];
+
+// A host's request context, as an auth library or the server's own request store keeps it.
+const requestContext = new AsyncLocalStorage<string>();
+let writes = 0;
+
+function connectAs(load: string, viewer: string, who: string) {
+	const at = changesAt();
+	recordServed(load, at, answerAs([who, writes]));
+	const controller = new AbortController();
+	opened.push(controller);
+	const messages: Array<{ values?: Array<{ value: unknown }> }> = [];
+	const response = requestContext.run(who, () =>
+		openChanges({
+			load,
+			viewer,
+			who: changesWho(new Headers({ cookie: `session=${who}` })),
+			at,
+			signal: controller.signal,
+			check: async () => answerAs([requestContext.getStore(), writes]),
+		}),
+	);
+	void (async () => {
+		const decoder = new TextDecoder();
+		for await (const chunk of response.body!)
+			for (const line of decoder.decode(chunk).split('\n'))
+				if (line.startsWith('data: ')) messages.push(JSON.parse(line.slice(6)));
+	})().catch(() => {});
+	return messages;
+}
+
+test('a write naming another person’s connection does not stop that connection’s update', async () => {
+	const carol = connectAs('isolation-own-save', 'carol-page', 'carol');
+	await tick(50);
+	const before = carol.length;
+
+	writes++;
+	heard({ viewer: 'carol-page', who: changesWho(new Headers({ cookie: 'session=mallory' })) });
+	await tick(300);
+	expect(carol.length).toBeGreaterThan(before);
+});
+
+test('the page whose own save it was, from the same person, is still sent no copy of it', async () => {
+	const dave = connectAs('isolation-own-save-kept', 'dave-page', 'dave');
+	await tick(50);
+	const before = dave.length;
+
+	writes++;
+	heard({ viewer: 'dave-page', who: changesWho(new Headers({ cookie: 'session=dave' })) });
+	await tick(300);
+	expect(dave.length).toBe(before);
+});
+
+const browser = {
+	cookie: 'theme=dark',
+	'user-agent': 'Probe/1',
+	'accept-language': 'en',
+	'sec-ch-ua-platform': '"macOS"',
+};
+const navigation = (extra: Record<string, string> = {}) =>
+	new Headers({
+		...browser,
+		accept: 'text/html',
+		'accept-encoding': 'gzip, br',
+		referer: 'https://shop.example/elsewhere',
+		'upgrade-insecure-requests': '1',
+		'sec-fetch-dest': 'document',
+		'sec-fetch-mode': 'navigate',
+		'sec-fetch-user': '?1',
+		...extra,
+	});
+const eventSource = (extra: Record<string, string> = {}) =>
+	new Headers({
+		...browser,
+		accept: 'text/event-stream',
+		'accept-encoding': 'gzip',
+		'cache-control': 'no-cache',
+		referer: 'https://shop.example/board',
+		'sec-fetch-dest': 'empty',
+		'sec-fetch-mode': 'cors',
+		...extra,
+	});
+const page = new URL('https://shop.example/board');
+const key = (headers: Headers) => changesLoadKey(page, pageRequestHeaders(headers), undefined);
+
+test('two viewers whose requests differ in any header that can say who is asking never share a check', () => {
+	expect(key(eventSource({ 'x-user': 'alice' }))).not.toBe(key(eventSource({ 'x-user': 'bob' })));
+	expect(key(eventSource({ 'x-forwarded-for': '10.0.0.1' }))).not.toBe(key(eventSource({ 'x-forwarded-for': '10.0.0.2' })));
+	expect(key(eventSource({ 'accept-language': 'fr' }))).not.toBe(key(eventSource()));
+	expect(key(eventSource({ cookie: 'session=a' }))).not.toBe(key(eventSource({ cookie: 'session=b' })));
+});
+
+test('a browser’s connection shares its page render’s record, and viewers with identical requests share one check', () => {
+	expect(key(eventSource())).toBe(key(navigation()));
+	expect(key(eventSource({ 'last-event-id': 'p1.4' }))).toBe(key(eventSource()));
 });

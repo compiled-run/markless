@@ -73,7 +73,7 @@ test.fails('a page that redirects everyone but the record’s owner sends the re
 	expect(probe.text()).not.toContain('alice-private-notes');
 });
 
-test.fails('a write by one account never sends another viewer answers loaded as the writer', async () => {
+test('a write by one account never sends another viewer answers loaded as the writer', async () => {
 	const alice = await openChanges('/me', 'alice-tab', { cookie: 'user=alice' });
 	await settle();
 	expect(alice.text()).toContain('["user","alice"]');
