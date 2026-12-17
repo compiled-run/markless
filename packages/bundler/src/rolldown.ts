@@ -238,6 +238,7 @@ export function createMarklessRolldownPlugin(input: {
 			rowBehaviors,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
+			symbolManifests: () => state.moduleMetadata.symbolClaimManifests(),
 			recordLiteralComponentInstances: (
 				source: string,
 				instances: ReadonlyArray<LiteralComponentInstance>,

@@ -86,6 +86,7 @@ import { browserNodeGuard } from './browser-node-guard.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
+import { sourceReachRecord } from './source-reach.ts';
 
 export type {
 	BundleGraphAdder,
@@ -210,6 +211,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
 			styleOrder: MarklessRolldownPluginApi['styleOrder'];
+			symbolManifests: MarklessRolldownPluginApi['symbolManifests'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 		};
 	};
@@ -228,6 +230,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				isViteAssetModule,
 			)
 		: undefined;
+	const sourceReach = sourceReachRecord({
+		clientEnvironment: viteEnvironmentName('client', options),
+		symbolManifests: () => basePlugin.api.symbolManifests(),
+	});
 	const packOwnership = packingPlugins?.[0]?.api;
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
@@ -277,6 +283,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			declarePageForUrl: (pageForUrl: (url: string) => string | undefined) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
+			declareRequestHandlers: sourceReach.api.declareRequestHandlers,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -604,6 +611,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		browserSourceMaps(),
 		...fileModulesPlugins(),
 		browserNodeGuard(),
+		sourceReach,
 		constantSlicesPlugin(),
 		setupAtBuildTime,
 		{
@@ -923,6 +931,8 @@ type MarklessVitePluginApi = {
 	runtimeDemandSources: MarklessRolldownPluginApi['runtimeDemandSources'];
 	declareRouteModules: MarklessRolldownPluginApi['declareRouteModules'];
 	recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
+	/** A host plugin names the absolute source files it serves as request handlers, such as API routes, apart from pages it renders. */
+	declareRequestHandlers: (isRequestHandler: (file: string) => boolean) => void;
 	/** A host plugin names the root-relative page module it renders at a URL, so a dev edit reloads only the open pages it reached. */
 	declarePageForUrl: (pageForUrl: (url: string) => string | undefined) => void;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
