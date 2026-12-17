@@ -1303,6 +1303,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_EVENT_SPREAD_UNSUPPORTED.ts'),
 	},
+	MARKLESS_FORWARDED_GLOBAL_EVENTS_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_FORWARDED_GLOBAL_EVENTS_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_FRAMEWORK_API_ALIAS_UNSUPPORTED: {
 		description: 'A Markless function was copied into a variable or passed around as a value.',
 		internal: false,

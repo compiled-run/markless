@@ -1,4 +1,9 @@
-import { protocolGlobalEventName, type ProtocolGlobalEventTarget } from '@markless/serializer/protocol-global-events';
+import {
+	protocolEventPropType,
+	protocolGlobalEventName,
+	protocolGlobalEventProp,
+	type ProtocolGlobalEventTarget,
+} from '@markless/serializer/protocol-global-events';
 import { DOCUMENT_EVENT_TYPES, WINDOW_EVENT_TYPES } from './global-event-types.generated.ts';
 import { EXIT_ATTRIBUTE_NAME, EXIT_EVENT_NAME } from '@markless/web/fns/update-moment-names';
 
@@ -10,31 +15,8 @@ export function isEventAttribute(attribute: string): boolean {
 	);
 }
 
-const GLOBAL_EVENT_PREFIXES = [
-	['onDocument', 'document'],
-	['onWindow', 'window'],
-] as const;
-
-/**
- * The page-wide target an `on*` attribute listens on, and the DOM type it names:
- * `onDocumentKeyDown` is `document` and `keydown`, `onWindowResize` is `window`
- * and `resize`. Undefined for an element's own event.
- */
-export function globalEventAttribute(attribute: string):
-	| {
-			readonly target: ProtocolGlobalEventTarget;
-			readonly type: string;
-			/** The written prefix, `onDocument` or `onWindow`. */
-			readonly prefix: string;
-	  }
-	| undefined {
-	for (const [prefix, target] of GLOBAL_EVENT_PREFIXES) {
-		const first = attribute[prefix.length];
-		if (attribute.startsWith(prefix) && first !== undefined && first !== first.toLowerCase())
-			return { target, type: elementEventType(attribute.slice(prefix.length)), prefix };
-	}
-	return undefined;
-}
+/** The page-wide target and DOM type an `on*` attribute names, undefined for an element's own event. */
+export const globalEventAttribute = protocolGlobalEventProp;
 
 /** Whether `type` is a DOM event that reaches `target`: dispatched at it, or bubbling up to it. */
 export function isGlobalEventType(target: ProtocolGlobalEventTarget, type: string): boolean {
@@ -80,14 +62,5 @@ export function normalizeEventName(attribute: string): string {
 	if (attribute === EXIT_ATTRIBUTE_NAME) return EXIT_EVENT_NAME;
 	const global = globalEventAttribute(attribute);
 	if (global) return protocolGlobalEventName(global.target, global.type);
-	return elementEventType(attribute.slice(2));
-}
-
-function elementEventType(spelled: string): string {
-	let name = spelled;
-	const lower = name.toLowerCase();
-	if (name.endsWith('Capture') && lower !== 'gotpointercapture' && lower !== 'lostpointercapture') {
-		name = name.slice(0, -7);
-	}
-	return name.toLowerCase();
+	return protocolEventPropType(attribute.slice(2));
 }

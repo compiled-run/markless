@@ -114,6 +114,23 @@ export function App() @{
 	).toEqual([]);
 });
 
+test('a document prop passed to a part rides the spread as a document record, and asks the app for the code that names it', async () => {
+	const consumer = (prop: string) => `import { state } from '@markless/core';
+import { Root } from './Parts.tsrx';
+export function App() @{
+	let presses = state(0);
+	<main><Root ${prop}={() => { presses = presses + 1; }}>Hi</Root><output>{presses}</output></main>
+}
+`;
+	const global = await compileConsumer(partsModule, consumer('onDocumentPointerDown'));
+	expect(global.protocolView?.events.map((event) => event.eventName)).toEqual(['document.pointerdown']);
+	expect(global.runtimeDemandMap.forwardedGlobalEvents).toBe(true);
+
+	const element = await compileConsumer(partsModule, consumer('onPointerDown'));
+	expect(element.protocolView?.events.map((event) => event.eventName)).toEqual(['pointerdown']);
+	expect(element.runtimeDemandMap.forwardedGlobalEvents).toBeUndefined();
+});
+
 test('a prop the part destructured or already writes itself never rides the spread', async () => {
 	const result = await compileConsumer(
 		partsModule,

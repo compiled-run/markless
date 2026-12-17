@@ -4,6 +4,7 @@ const compiler = vi.hoisted(() => ({
 	componentEdges: [] as unknown[],
 	protocolState: { version: 1, cells: [], computed: [] },
 	protocolView: {
+		events: [],
 		branches: [],
 		keyedRepeats: [],
 		elementHandles: [],
@@ -106,6 +107,7 @@ test('payload tier selection does not escalate on component edges alone', async 
 		},
 	];
 	compiler.protocolView = {
+		events: [],
 		branches: [],
 		keyedRepeats: [],
 		elementHandles: [],
