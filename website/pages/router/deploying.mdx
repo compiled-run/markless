@@ -69,6 +69,54 @@ A host runs many copies of your server, called *instances*, and each has its own
 const pool = (globalThis.dbPool ??= createPool(process.env.DATABASE_URL));
 ```
 
+A Cloudflare Worker can't share a pool. A connection opened while answering one request can't be used by another, and the Worker fails with "Cannot perform I/O on behalf of a different request". There, open the client where it is used and close it before you answer:
+
+```ts title="api/reviews.get.ts"
+import { env } from 'cloudflare:workers';
+
+export default async function list() {
+	const client = createClient(env.DATABASE_URL);
+	try {
+		return Response.json(await client.query('SELECT id, text FROM reviews'));
+	} finally {
+		await client.end();
+	}
+}
+```
+
+### Postgres from a Worker
+
+A Worker reaches Postgres through a binding, such as Hyperdrive, that you declare in `wrangler.jsonc`. Open a client from the binding inside the page's server half, api route or task that runs the query, and end it after the work, in the background:
+
+```ts title="server/db.ts"
+import { env, waitUntil } from 'cloudflare:workers';
+import postgres from 'postgres';
+
+export async function withDatabase<T>(work: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+	const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
+	try {
+		return await work(sql);
+	} finally {
+		waitUntil(sql.end());
+	}
+}
+```
+
+```ts title="api/tasks.get.ts"
+import { withDatabase } from '../server/db.ts';
+
+export default () =>
+	withDatabase(async (sql) => Response.json(await sql`SELECT id, due_at FROM tasks ORDER BY due_at`));
+```
+
+Hyperdrive, like every transaction pooler, hands each transaction whatever connection is free. Everything inside one transaction works: row locks, `FOR UPDATE SKIP LOCKED`, `pg_advisory_xact_lock`, deferred constraints and prepared statements. Five things fail without an error:
+
+- **Settings made when connecting are dropped.** `statement_timeout`, `lock_timeout` and `plan_cache_mode` given as connection options never reach the server, so nothing stops a stuck query. Start each transaction with `SET LOCAL statement_timeout = '15s'`, or set them on the database role with `ALTER ROLE app SET statement_timeout = '15s'`.
+- **A session `SET` doesn't last.** The next query, even from the same client, may run on another connection. Use `SET LOCAL` inside the transaction that needs it.
+- **`LISTEN` succeeds and hears nothing.** Show other people's changes with a page's loaded values instead.
+- **A client kept at module level can't serve the next request.** The second request fails with "Cannot perform I/O on behalf of a different request"; the built Worker then also logs what to change.
+- **Migrations can't run inside the Worker,** which can't read your `.sql` files. Run them from your machine or CI over the database's direct address, not the pooled one.
+
 ## Code that runs when the server starts and stops
 
 A file in `plugins/` runs once when the server starts. Its `close` hook runs once when the server stops: on SIGTERM or SIGINT in the built Node server, and when the dev server stops or restarts. Pages, api routes and plugins share one copy of each module, so the hook closes the same pool your routes use:

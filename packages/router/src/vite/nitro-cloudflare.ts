@@ -13,6 +13,7 @@ interface CloudflareNitro {
 		readonly dev?: boolean;
 		entry?: string;
 		readonly buildDir?: string;
+		readonly plugins?: string[];
 		readonly rootDir?: string;
 		readonly cloudflare?: {
 			readonly wrangler?: {
@@ -82,6 +83,27 @@ export default {
 };
 `;
 
+/** What the Worker logs, once, when a request used a connection another request opened. */
+export const SHARED_IO_MESSAGE =
+	'[markless-router] A request used a connection that another request opened. A Worker cannot share a database client or pool between requests: open the client inside the page server half, api route or task that runs the query, and end it when the work is done. See https://markless.dev/router/deploying#postgres-from-a-worker';
+
+// workerd names the fault in the error it throws, or in the cause a client library wraps it in.
+const SHARED_IO_PLUGIN_SOURCE = `const fault = 'Cannot perform I/O on behalf of a different request';
+const sharedIo = (error) => {
+	for (let depth = 0; error && depth < 8; error = error.cause, depth++)
+		if (String(error.message ?? error).includes(fault)) return true;
+	return false;
+};
+let told = false;
+export default function cloudflareSharedIo(nitroApp) {
+	nitroApp.hooks.hook('error', (error) => {
+		if (told || !sharedIo(error)) return;
+		told = true;
+		console.error(${JSON.stringify(SHARED_IO_MESSAGE)});
+	});
+}
+`;
+
 // Cloudflare serves an asset only at the URL its file name implies and redirects the other spelling,
 // so a prerendered page is written as `guide.html` for `/guide` and `guide/index.html` for `/guide/`.
 export function cloudflareModule(configured: { readonly autoSubfolderIndex: boolean }) {
@@ -90,6 +112,13 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 		async setup(nitro: CloudflareNitro) {
 			if (nitro.options.dev || !isCloudflarePreset(nitro.options.preset)) return;
 			trim.pages = nitro.options.preset === 'cloudflare-pages';
+			if (nitro.options.buildDir && nitro.options.plugins) {
+				const dir = join(nitro.options.buildDir, 'markless-router');
+				const plugin = join(dir, 'cloudflare-shared-io.mjs');
+				await mkdir(dir, { recursive: true });
+				await writeFile(plugin, SHARED_IO_PLUGIN_SOURCE);
+				nitro.options.plugins.push(plugin);
+			}
 			trim.workerFirst =
 				Boolean(nitro.options.cloudflare?.wrangler?.assets?.run_worker_first) ||
 				(await nearestWranglerSays(nitro.options.rootDir ?? '.', /run_worker_first/));

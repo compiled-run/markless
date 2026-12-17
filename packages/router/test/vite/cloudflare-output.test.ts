@@ -21,6 +21,7 @@ import {
 	cloudflareNodeBuildsPlugin,
 	cloudflareWorkerTrimPlugin,
 	pruneRenderedPages,
+	SHARED_IO_MESSAGE,
 	workerFirstPatterns,
 } from '../../src/vite/nitro-cloudflare.ts';
 import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
@@ -37,6 +38,7 @@ const SERVED_FROM_ASSETS = '<!--served from the uploaded file-->';
 let root = '';
 let origin = '';
 let worker: ChildProcess | undefined;
+let workerLog = '';
 
 // Stylesheets the pages import: intro's only a prerendered page uses, held's only a runtime page, shared both kinds.
 const SHEET_MARKS = {
@@ -110,6 +112,22 @@ beforeAll(async () => {
 			version_metadata: { binding: 'APP_VERSION' },
 			vars: { GREETING: 'hello from a binding' },
 		}),
+	);
+	// Keeps the first request's response body at module level, as a module-level database pool keeps its sockets.
+	await mkdir(join(root, 'api'), { recursive: true });
+	await writeFile(
+		join(root, 'api/shared-body.ts'),
+		[
+			'let kept: ReadableStream<Uint8Array> | null = null;',
+			'export default async function sharedBody() {',
+			'\tif (!kept) {',
+			`\t\tkept = (await fetch(${JSON.stringify(gateUrl)})).body;`,
+			"\t\treturn new Response('kept');",
+			'\t}',
+			'\tawait kept.getReader().read();',
+			"\treturn new Response('read');",
+			'}',
+		].join('\n'),
 	);
 	await mkdir(join(root, 'lib'), { recursive: true });
 	await writeFile(
@@ -275,6 +293,7 @@ function startWrangler(config: string): Promise<string> {
 	return new Promise((ready, fail) => {
 		const read = (chunk: Buffer) => {
 			output += chunk.toString();
+			workerLog += chunk.toString();
 			const listening = /Ready on (http:\/\/\S+)/.exec(output);
 			if (listening) ready(listening[1]!);
 		};
@@ -294,6 +313,14 @@ test("a page and an api route read a binding through the runtime's cloudflare:wo
 	expect(await page.text()).toContain('hello from a binding');
 	const api = await get('/api/greeting');
 	expect(await api.json()).toEqual({ greeting: 'hello from a binding' });
+});
+
+test('a connection kept at module level and used by the next request fails it, and the Worker says once to open the client where it is used', async () => {
+	expect(await (await get('/api/shared-body')).text()).toBe('kept');
+	expect((await get('/api/shared-body')).status).toBe(500);
+	expect((await get('/api/shared-body')).status).toBe(500);
+	await vi.waitFor(() => expect(workerLog).toContain(SHARED_IO_MESSAGE));
+	expect(workerLog.split(SHARED_IO_MESSAGE)).toHaveLength(2);
 });
 
 test('browser code that imports cloudflare:workers fails the build with a message naming the import', async () => {
