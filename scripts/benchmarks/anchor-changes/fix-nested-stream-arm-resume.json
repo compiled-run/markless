@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 45,
+			"reason": "Arm records index the census pinned before streamed arms swap in, so a settled arm resumes after a nested @try streams into it",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 45,
+			"reason": "Arm records index the census pinned before streamed arms swap in, so a settled arm resumes after a nested @try streams into it",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 45,
+			"reason": "Arm records index the census pinned before streamed arms swap in, so a settled arm resumes after a nested @try streams into it",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 44,
+			"reason": "Arm records index the census pinned before streamed arms swap in, so a settled arm resumes after a nested @try streams into it",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 44,
+			"reason": "Arm records index the census pinned before streamed arms swap in, so a settled arm resumes after a nested @try streams into it",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 44,
+			"reason": "Arm records index the census pinned before streamed arms swap in, so a settled arm resumes after a nested @try streams into it",
+			"date": "2026-12-17"
+		}
+	]
+}
