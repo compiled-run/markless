@@ -205,14 +205,29 @@ export function componentEdgeGraphRoutes(
 				},
 	);
 	if (!hasProjection || routes.some((route) => route.name === 'children')) return routes;
-	// Text-only children are one text node whose value the child follows like any prop.
+	return [...routes, childrenRoute(edge)];
+}
+
+// Text-only children are one text node the child follows like any prop; text opening or closing mixed children rides the projection.
+function childrenRoute(edge: ComponentEdge | undefined) {
 	const text = edge?.children.text;
-	return [
-		...routes,
-		text
-			? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
-			: { name: 'children', kind: 'projection' },
-	];
+	const end = edge?.children.endText;
+	return text
+		? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
+		: {
+				name: 'children',
+				kind: 'projection',
+				...(end ? { text: endTextRoute(end) } : {}),
+			};
+}
+
+// The value and the one text node the child's `{children}` write keeps to.
+export function endTextRoute(end: NonNullable<ComponentEdge['children']['endText']>) {
+	return {
+		graphNodeId: end.graphNodeId,
+		path: end.path,
+		target: { kind: 'text', textNode: end.at === 'start' ? 0 : -1 },
+	};
 }
 
 function hasChildrenProjection(node: AnyNode): boolean {

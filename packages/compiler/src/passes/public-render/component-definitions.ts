@@ -33,7 +33,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
 import { armEscalationCandidateSiteIds } from '../symbol-modules.ts';
@@ -94,9 +94,12 @@ export function collectPublicRenderComponentDefinitions(
 			const text = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
 				? undefined
 				: edge.children.text;
+			const endText = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
+				? undefined
+				: edge.children.endText;
 			const passedInputs = new Set([
 				...edge.props.map((prop) => prop.name),
-				...(text ? [PROJECTION_PROP_NAME] : []),
+				...(text || endText ? [PROJECTION_PROP_NAME] : []),
 			]);
 			return {
 				...projectionProp(
@@ -154,7 +157,15 @@ export function collectPublicRenderComponentDefinitions(
 									projected: true,
 								},
 							]
-						: []),
+						: endText
+							? [
+									{
+										name: PROJECTION_PROP_NAME,
+										kind: 'projection',
+										text: endTextRoute(endText),
+									},
+								]
+							: []),
 				],
 				...(materializations[edge.id] ? { materialized: materializations[edge.id] } : {}),
 			};

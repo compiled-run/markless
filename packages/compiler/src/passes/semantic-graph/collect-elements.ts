@@ -510,11 +510,39 @@ function routeProjectedText(node: AnyNode, edgeId: string, state: WalkState): vo
 			? directTextRoute(expression, state)
 			: null;
 	const text = route ?? joinTextParts(children, state, 1);
-	if (!text) return;
+	const endText = text ? undefined : projectedEndText(children, state);
+	if (!text && !endText) return;
 	const edges = state.graph.componentEdges;
 	const at = edges.findIndex((edge) => edge.id === edgeId);
 	const edge = edges[at];
-	if (edge) edges[at] = { ...edge, children: { ...edge.children, text } };
+	if (edge)
+		edges[at] = { ...edge, children: { ...edge.children, ...(text ? { text } : { endText }) } };
+}
+
+// Text opening or closing mixed children beside a component has no element here to sit beside, so the child's `{children}` hole locates it.
+function projectedEndText(
+	children: ReadonlyArray<AnyNode>,
+	state: WalkState,
+): NonNullable<SemanticComponentEdge['children']['endText']> | undefined {
+	const shapes = children.map(hostChildShape);
+	const runs = textRuns(shapes);
+	const opening = runs[0]?.start === 0 ? runs[0] : undefined;
+	const closing = runs.at(-1)?.end === shapes.length ? runs.at(-1) : undefined;
+	for (const [run, end] of [
+		[opening, 'start'],
+		[closing, 'end'],
+	] as const) {
+		const neighbour = run && children[end === 'start' ? run.end : run.start - 1];
+		if (!run || !neighbour || hostChildShape(neighbour) !== 'dynamic') continue;
+		if (isTemplateExpressionChild(neighbour)) continue;
+		const parts = children
+			.slice(run.start, run.end)
+			.filter((_, at) => shapes[run.start + at] !== 'none');
+		const lone = parts.length === 1 ? (parts[0]!.expression as AnyNode | undefined) : undefined;
+		const text = (lone && directTextRoute(lone, state)) ?? joinTextParts(parts, state, 1);
+		if (text) return { ...text, at: end };
+	}
+	return undefined;
 }
 
 // A lone interpolation naming a graph node is that node, as the same value in an attribute would be.

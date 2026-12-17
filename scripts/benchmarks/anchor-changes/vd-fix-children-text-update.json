@@ -1,0 +1,219 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 216,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/ssr"
+			],
+			"delta": -134,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/update-text"
+			],
+			"delta": 274,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/evaluator"
+			],
+			"delta": 30,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"web/fns/update-text"
+			],
+			"delta": 274,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 216,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/ssr"
+			],
+			"delta": -134,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/update-text"
+			],
+			"delta": 274,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/evaluator"
+			],
+			"delta": 30,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 1,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 51,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (+279 B and +215 B rendered, measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 51,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (+279 B and +215 B rendered, measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 51,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (+279 B and +215 B rendered, measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 150,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (+279 B and +215 B rendered, measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 310,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (+279 B and +215 B rendered, measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 150,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (+279 B and +215 B rendered, measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/composition"
+			],
+			"delta": 216,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/update-text"
+			],
+			"delta": 306,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text and the plain text writer keeps to that one node (measured after trimming from +1713 B)",
+			"date": "2026-12-17"
+		}
+	]
+}

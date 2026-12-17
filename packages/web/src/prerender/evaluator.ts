@@ -1573,7 +1573,7 @@ export function evaluatePrerenderDataComponent(input: {
 											elementIdScope: input.elementIdScope,
 										},
 									);
-								} else if (prop.kind === 'absent') {
+								} else if (prop.kind === 'absent' || prop.kind === 'projection') {
 									childProps[prop.name] = undefined;
 								} else if (prop.kind === 'serializable' && 'value' in prop) {
 									childProps[prop.name] = prop.value;
