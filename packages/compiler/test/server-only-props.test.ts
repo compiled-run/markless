@@ -271,3 +271,48 @@ test('a component that never names the prop records no reads', async () => {
 	expect(await propReads(`\t<p>plain</p>`)).toMatchObject({ reads: [] });
 	expect((await propReads(`\t<p>plain</p>`))?.wholeRead).toBeUndefined();
 });
+
+const derivedPage = (arm: string) => `
+import { computed } from '@markless/core';
+
+function Tag({ mode }: { mode: boolean }) @{
+	<p>{mode ? 'slides' : 'still'}</p>
+}
+
+function slides(http: { request: Request }): boolean {
+	return http.request.headers.get('sec-fetch-mode') === 'cors';
+}
+
+export default function Jobs({ http }: { http: { request: Request } }) @{
+	const isSliding = slides(http);
+	const list = computed(async () => (await fetch('/jobs')).status);
+	<main>
+		@try {
+			${arm}
+		} @catch (error, reset) {
+			<button onClick={reset}>again</button>
+		}
+		<Tag mode={isSliding} />
+	</main>
+}
+`;
+
+test('a value derived from a server-only prop outside every arm the browser redraws compiles clean, and its browser reader never reads the prop', async () => {
+	const { compiled, diagnostics } = await serverOnlyDiagnostics(derivedPage('<p>{list}</p>'));
+	expect(diagnostics).toEqual([]);
+	const reader = compiled.publicRenderModule.componentDefinitions.find(
+		(definition) => definition.name === 'Jobs',
+	)?.residueReaderSource;
+	expect(typeof reader).toBe('string');
+	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
+	expect(read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toBeUndefined();
+});
+
+test('a value derived from a server-only prop that a redrawn arm shows is still derived by its browser reader', async () => {
+	const { compiled } = await serverOnlyDiagnostics(derivedPage('<Tag mode={isSliding} />'));
+	const reader = compiled.publicRenderModule.componentDefinitions.find(
+		(definition) => definition.name === 'Jobs',
+	)?.residueReaderSource;
+	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
+	expect(() => read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toThrow('read');
+});

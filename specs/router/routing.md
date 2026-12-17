@@ -101,7 +101,11 @@ render of a `#/` route.
   tag and `id`), and takes the next page's attributes, text and children.
   What both pages render alike (a header, a sidebar) is therefore the same
   nodes afterwards, so the hover under a resting pointer, focus, scroll offsets,
-  running CSS transitions and a loaded `<iframe>` survive the swap. The page's
+  running CSS transitions and a loaded `<iframe>` survive the swap. A kept node
+  takes another page's look in one step: a CSS transition the swap starts is
+  cancelled. A navigation that keeps the path, changing only the query or
+  `#fragment`, is the page changing its own state, so the transitions it starts
+  run, as a drawer opened by `?open=` slides in. The page's
   scripts are always fresh nodes and run again, `<template>` elements are always
   replaced, a custom element is replaced unless it is unchanged, and a form
   control shows the value the server rendered for the next page.

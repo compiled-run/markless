@@ -1370,7 +1370,10 @@ export async function navigate(
 		}
 		// The leaving page keeps its stream until now: closed early, its unanswered @try runs the recipe in the browser.
 		session.streaming?.abort();
-		const settle = withoutTransitions(d, read.running);
+		const settle =
+			new URL(leaving.key, landed).pathname === landed.pathname
+				? () => {}
+				: withoutTransitions(d, read.running);
 		const offsets: ScrolledBox[] = [];
 		for (const [element, top, left] of read.boxes)
 			if (element.isConnected && scope.contains(element))
