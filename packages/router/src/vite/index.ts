@@ -82,6 +82,7 @@ import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
+import { requestContextModule } from './nitro-request-context.ts';
 import {
 	brotliCopiesPlugin,
 	compressedAssetsModule,
@@ -863,6 +864,7 @@ function createNitroConfig(
 		modules: [
 			...(nitroConfig?.modules ?? []),
 			fragmentRequestModule(),
+			requestContextModule(),
 			endpointMethodsModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,

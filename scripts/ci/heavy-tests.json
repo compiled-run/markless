@@ -205,6 +205,7 @@
 		"packages/router/test/vite/production-error-page.test.ts",
 		"packages/router/test/vite/preset-client-output.test.ts",
 		"packages/router/test/vite/repeat-key-from-fields.test.ts",
+		"packages/router/test/vite/request-context.test.ts",
 		"packages/router/test/vite/resume-first-gestures.test.ts",
 		"packages/router/test/vite/route-bound-kept-part.test.ts",
 		"packages/router/test/vite/route-css.test.ts",
