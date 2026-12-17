@@ -416,20 +416,20 @@ function mark(element: Element, attribute: BackgroundAttribute): () => void {
 
 /* Scroll */
 
-function lockScroll(owner: Document): () => void {
+export function lockScroll(owner: Document): () => void {
 	scrollLocks += 1;
 	if (scrollLocks === 1) {
 		const body = owner.body;
 		const overflow = body.style.overflow;
 		const paddingRight = body.style.paddingRight;
 		const view = owner.defaultView;
-		const scrollbar = view ? view.innerWidth - owner.documentElement.clientWidth : 0;
+		const width = owner.documentElement.clientWidth;
 		const padding = view ? Number.parseFloat(view.getComputedStyle(body).paddingRight) || 0 : 0;
 
 		body.style.overflow = 'hidden';
-		// Hiding the scrollbar makes the page wider; paying the difference back as
-		// padding is what stops the content jumping sideways.
-		if (scrollbar > 0) body.style.paddingRight = `${padding + scrollbar}px`;
+		// Only what hiding the scrollbar actually gave back is repaid: `scrollbar-gutter: stable` keeps the gutter, so nothing.
+		const widened = owner.documentElement.clientWidth - width;
+		if (widened > 0) body.style.paddingRight = `${padding + widened}px`;
 
 		releaseScroll = () => {
 			body.style.overflow = overflow;
