@@ -109,8 +109,10 @@ import {
 	pageServerHandlerImportsPlugin,
 	pageServerHandlersModule,
 	pageServerHandlersState,
+	scannedRequestFiles,
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
+import { checkedDueRoute, dueCoordinator, dueRouteNitroModule, dueRoutePlugin } from './due-route.ts';
 import { routerNitroImportsPlugin } from './nitro-imports.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import {
@@ -234,6 +236,12 @@ export interface MarklessRouterOptions {
 	 * and nothing is prefetched under Save-Data or in a hidden tab. `<Link prefetch={false}>` turns one link off.
 	 */
 	prefetch?: RouterPrefetch;
+	/**
+	 * The path of a POST api/ route that runs the app's due work and answers JSON `{ nextDue }`: the time work is next
+	 * due (a `Date` or milliseconds), or `null`. The deploy target calls it when the server starts, at that time, and
+	 * after every write an api/ route runs; any other request to it is answered 404.
+	 */
+	dueRoute?: string;
 }
 
 export function router(options: MarklessRouterOptions = {}): PluginOption[] {
@@ -260,10 +268,15 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const serverBuild = serverBuildState();
 	const devNitro = devNitroState();
 	const compressedAssets = compressedAssetsState();
-	const pageServerHandlers = pageServerHandlersState();
+	const dueRoute = checkedDueRoute(options.dueRoute);
+	const pageServerHandlers = pageServerHandlersState(dueRoute);
 	const coordinators = coordinatorsState();
+	if (dueRoute !== undefined) coordinators.contributions.push(dueCoordinator());
 
 	return [
+		...(dueRoute !== undefined
+			? [dueRoutePlugin(dueRoute, () => scannedRequestFiles(pageServerHandlers))]
+			: []),
 		routerConfigPlugin(
 			nitroPlugins,
 			resumeEntry,
@@ -888,6 +901,7 @@ function createNitroConfig(
 				coordinators: coordinators.contributions,
 			}),
 			coordinatorsNitroModule(coordinators),
+			dueRouteNitroModule(pageServerHandlers.dueRoute),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]

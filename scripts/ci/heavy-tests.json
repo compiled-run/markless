@@ -147,6 +147,8 @@
 		"packages/router/test/vite/document-html-attributes.test.ts",
 		"packages/router/test/vite/document-html-element-build.test.ts",
 		"packages/router/test/vite/document-navigation.test.ts",
+		"packages/router/test/vite/due-route-cloudflare.test.ts",
+		"packages/router/test/vite/due-route.test.ts",
 		"packages/router/test/vite/dynamic-import-preload.test.ts",
 		"packages/router/test/vite/empty-arm-live-text.test.ts",
 		"packages/router/test/vite/features-after-navigation.test.ts",

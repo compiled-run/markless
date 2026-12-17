@@ -44,10 +44,18 @@ export interface PageServerHandlersState {
 	readonly built: Map<string, string>;
 	/** Every module the production page server build holds. */
 	readonly pageServerModules: Set<string>;
+	/** The api/ path the deploy target calls to run due work, when the app names one. */
+	readonly dueRoute?: string;
 }
 
-export function pageServerHandlersState(): PageServerHandlersState {
-	return { nitro: undefined, built: new Map(), pageServerModules: new Set() };
+export function pageServerHandlersState(dueRoute?: string): PageServerHandlersState {
+	return { nitro: undefined, built: new Map(), pageServerModules: new Set(), ...(dueRoute !== undefined && { dueRoute }) };
+}
+
+/** The api/ and middleware/ files Nitro scanned, with the app root they are named from. */
+export function scannedRequestFiles(state: PageServerHandlersState) {
+	const root = state.nitro?.options?.rootDir;
+	return state.nitro && root ? { root, files: state.nitro.scannedHandlers.map((handler) => handler.handler) } : undefined;
 }
 
 export function pageServerHandlersModule(state: PageServerHandlersState) {
@@ -148,6 +156,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return requestHandlerModuleSource(
 					parseRequestFile(fileId, await readFile(file, 'utf8')),
 					file,
+					state.dueRoute,
 				);
 			}
 			if (id.startsWith(`\0${TASK_HANDLER_PREFIX}`)) {

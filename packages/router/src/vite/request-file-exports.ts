@@ -9,6 +9,7 @@ import {
 	type RequestFileDiagnostic,
 	type RequestFileParseResult,
 } from '../request-files.ts';
+import { isDueRouteFile } from './due-route.ts';
 
 type Node = { readonly type: string; readonly [key: string]: unknown };
 type Export = AnalyzedModule['exports'][number];
@@ -62,11 +63,20 @@ export function parseRequestFile(fileId: string, sourceText: string): RequestFil
  * The module the server imports for a request file: the router's handler around the file's default export, with its
  * cache metadata when the file exports some. A file the router cannot wrap is served as it is.
  */
-export function requestHandlerModuleSource(request: RequestFileParseResult, file: string): string {
+export function requestHandlerModuleSource(
+	request: RequestFileParseResult,
+	file: string,
+	dueRoute?: string,
+): string {
 	const from = JSON.stringify(file);
 	if (request.kind === 'none' || request.diagnostics.length > 0 || !request.defaultExport)
 		return `export { default } from ${from};\n`;
 	const runtime = (name: string) => JSON.stringify(`@markless/router/vite/runtime/${name}`);
+	if (isDueRouteFile(request, dueRoute))
+		return `import handler from ${from};
+import { dueRouteHandler } from ${runtime('due-route')};
+export default dueRouteHandler(handler);
+`;
 	if (request.kind === 'middleware')
 		return `import handler from ${from};
 import { middlewareHandler } from ${runtime('request-handler')};

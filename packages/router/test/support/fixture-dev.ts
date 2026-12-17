@@ -32,6 +32,8 @@ export async function startFixtureDev(
 		readonly env?: NodeJS.ProcessEnv;
 		/** The app's Nitro config, as an app's Vite config would set it. */
 		readonly nitro?: Record<string, unknown>;
+		/** The router plugin's options. */
+		readonly router?: Record<string, unknown>;
 	} = {},
 ): Promise<FixtureDevServer> {
 	const port = await freePort();
@@ -43,6 +45,7 @@ export async function startFixtureDev(
 			String(port),
 			options.watch ? 'watch' : '',
 			JSON.stringify(options.nitro ?? null),
+			JSON.stringify(options.router ?? {}),
 		],
 		{ stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...options.env } },
 	);

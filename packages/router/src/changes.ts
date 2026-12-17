@@ -18,8 +18,8 @@ const KEEP_ALIVE_MS = 15_000;
 export const CLIENT_CONNECTIONS_MAX = 64;
 export const CONNECTIONS_MAX = 10_000;
 
-/** A write the framework ran to completion; `viewer` names the page whose own save it was. */
-export type ChangeReport = { readonly viewer?: string };
+/** A write the framework ran to completion; `viewer` names the page whose own save it was, `dueRoute` marks the target's own call to the due route. */
+export type ChangeReport = { readonly viewer?: string; readonly dueRoute?: true };
 
 type Socket = { readonly viewer: string; readonly client: string | undefined; readonly send: (event: string) => void };
 

@@ -201,6 +201,7 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/task-handler': './src/vite/runtime/task-handler.ts',
 			'vite/runtime/process-coordinators': './src/vite/runtime/process-coordinators.ts',
 			'vite/runtime/cloudflare-coordinators': './src/vite/runtime/cloudflare-coordinators.ts',
+			'vite/runtime/due-route': './src/vite/runtime/due-route.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
 			'typescript-plugin': './src/typescript-plugin/index.ts',
