@@ -6,7 +6,10 @@ type NoExternal = true | string | RegExp | ReadonlyArray<string | RegExp> | unde
 
 type ServerEnvironmentContext = LinkResolveContext & {
 	readonly environment?: {
-		readonly config?: { readonly consumer?: string; readonly resolve?: { noExternal?: NoExternal } };
+		readonly config?: {
+			readonly consumer?: string;
+			readonly resolve?: { noExternal?: NoExternal };
+		};
 	};
 };
 
@@ -24,7 +27,11 @@ export function withDevServerExternals<Context extends ServerEnvironmentContext>
 		if (!isBareSpecifier(source) || matchesNoExternal(noExternal, source)) return resolved;
 		const id = typeof resolved === 'string' ? resolved : resolved?.id;
 		if (!id || !isBuiltDependency(pathname(String(id)))) return resolved;
-		return { ...(typeof resolved === 'object' ? resolved : {}), id: String(id), external: true };
+		return {
+			...(typeof resolved === 'object' ? resolved : {}),
+			id: String(id),
+			external: true,
+		};
 	};
 	return new Proxy(context, {
 		get(target, property) {
@@ -48,9 +55,9 @@ function isBuiltDependency(id: string): boolean {
 	return id.includes('/node_modules/') && /\.[cm]?js$/.test(id);
 }
 
+// `true` names no package: it is a dev runner that cannot load from disk (a Workers runtime), whose build keeps the dependency external.
 function matchesNoExternal(noExternal: NoExternal, source: string): boolean {
-	if (noExternal === true) return true;
-	if (noExternal === undefined) return false;
+	if (noExternal === true || noExternal === undefined) return false;
 	const patterns: ReadonlyArray<string | RegExp> =
 		typeof noExternal === 'string' || noExternal instanceof RegExp ? [noExternal] : noExternal;
 	return patterns.some((pattern) =>
