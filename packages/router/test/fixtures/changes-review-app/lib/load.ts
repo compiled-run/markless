@@ -17,3 +17,8 @@ export async function loadProfile(): Promise<{ name: string; passwordHash: strin
 	if (import.meta.env.SSR) return (await import('../server/ledger.ts')).profile();
 	return (await (await fetch('/api/profile')).json()) as { name: string; passwordHash: string };
 }
+
+export async function loadCard(origin: string): Promise<{ link: string; total: number }> {
+	if (import.meta.env.SSR) return { link: `${origin}/board`, total: (await import('../server/ledger.ts')).payroll().total };
+	return (await (await fetch('/api/card')).json()) as { link: string; total: number };
+}

@@ -3,7 +3,14 @@ import { createRuntimeGraph as createGraph } from '@markless/runtime';
 import { createAsyncComputedPlane } from '../../runtime/src/graph-async.ts';
 import { serializeGraphValue } from '../../serializer/src/value.ts';
 import { followChanges } from '../src/fns/changes-connection.ts';
-import { ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, HELD_HEADER, type ChangesHandoff } from '../src/fns/changes-protocol.ts';
+import {
+	ANSWERS_NONE,
+	ANSWERS_PATH_PREFIX,
+	CHANGES_LATE_PROPERTY,
+	CHANGES_META_NAME,
+	CHANGES_PATH,
+	type ChangesHandoff,
+} from '../src/fns/changes-protocol.ts';
 import { runInlineChangesWake } from '../src/inline/changes-wake.ts';
 
 // Review of signal-then-fetch, on the page's side: what the page shows after its own asks, its own saves and failures.
@@ -31,7 +38,9 @@ type Asked = { readonly at: number; readonly answer: (response: Response) => voi
 let asks: Asked[] = [];
 const saved = { ...globalThis } as Record<string, unknown>;
 
+/** One page in its own browser: each has its own changes connection. */
 function install(held: Record<string, string>) {
+	delete (globalThis as { __mChangesLine?: unknown }).__mChangesLine;
 	const root = { closest: () => root } as unknown as HTMLElement & { __mChanges?: ChangesHandoff };
 	const meta = { getAttribute: () => JSON.stringify({ v: 'v1', held }) };
 	Object.assign(globalThis, {
@@ -41,7 +50,7 @@ function install(held: Record<string, string>) {
 		requestIdleCallback: (run: () => void) => setTimeout(run, 0),
 		fetch: (url: string) => new Promise<Response>((answer) => asks.push({ at: performance.now(), answer, url } as Asked)),
 	});
-	runInlineChangesWake(CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, HELD_HEADER, '/resume.js', async () => ({
+	runInlineChangesWake(CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, '/resume.js', async () => ({
 		resumeContainerEvent: () => undefined,
 	}));
 	return root;

@@ -61,9 +61,10 @@ export * from ${JSON.stringify(entry)};
 const shared = (request) => request.method === 'GET' && !request.headers.has('cookie') && !request.headers.has('authorization');
 const kept = (response) => {
 	const control = response.headers.get('cache-control') ?? '';
-	// Cloudflare's cache keys on the URL alone: an answer that varies on anything but its encoding is never shared.
+	// Cloudflare's cache keys on the URL alone: an answer that varies on anything but its encoding is never shared. Only
+	// requests with no cookie and no authorization reach the cache, so an answer varying on those two is their answer.
 	const vary = (response.headers.get('vary') ?? '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
-	return response.status === 200 && !response.headers.has('set-cookie') && /(?:^|,)\\s*s-maxage=[1-9]/i.test(control) && !/\\b(?:private|no-store)\\b/i.test(control) && vary.every((name) => name === 'accept-encoding');
+	return response.status === 200 && !response.headers.has('set-cookie') && /(?:^|,)\\s*s-maxage=[1-9]/i.test(control) && !/\\b(?:private|no-store)\\b/i.test(control) && vary.every((name) => name === 'accept-encoding' || name === 'cookie' || name === 'authorization');
 };
 export default {
 	...worker,

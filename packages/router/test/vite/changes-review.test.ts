@@ -3,7 +3,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { ANSWERS_PATH_PREFIX, CHANGES_PATH, HELD_HEADER } from '@markless/web/fns/changes-protocol';
+import { ANSWERS_NONE, ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH } from '@markless/web/fns/changes-protocol';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 
@@ -26,7 +26,11 @@ beforeAll(async () => {
 		root,
 		nitro: {
 			experimental: { asyncContext: true },
-			routeRules: { '/ruled/**': { redirect: { to: '/', status: 307 } }, '/cached/**': { cache: { maxAge: 60 } } },
+			routeRules: {
+				'/ruled/**': { redirect: { to: '/', status: 307 } },
+				'/cached/**': { cache: { maxAge: 60 } },
+				'/headed': { headers: { 'cache-control': 'public, s-maxage=60' } },
+			},
 		},
 	});
 	built = await startBuiltServer(join(root, '.output/server/index.mjs'), {
@@ -54,12 +58,29 @@ function openChanges(viewer: string, headers: Record<string, string> = {}): Prom
 	});
 }
 
-async function ask(page: string, headers: Record<string, string> = {}, held: Record<string, string> = {}) {
-	const response = await fetch(`${built!.origin}${ANSWERS_PATH_PREFIX}${page}`, {
-		headers: { 'sec-fetch-site': 'same-origin', [HELD_HEADER]: JSON.stringify(held), ...headers },
-		redirect: 'manual',
+/** The page's own ask, at the address the opener builds: the version it heard, the values it holds, then the page. */
+function ask(page: string, headers: Record<string, string> = {}, version = ANSWERS_NONE) {
+	return new Promise<{ status: number; headers: Headers; body: string }>((done, fail) => {
+		const url = `${built!.origin}${ANSWERS_PATH_PREFIX}/${version}/${ANSWERS_NONE}${page}`;
+		const req = request(url, { headers: { 'sec-fetch-site': 'same-origin', ...headers } }, (response) => {
+			let body = '';
+			response.on('data', (chunk: Buffer) => (body += chunk.toString()));
+			response.on('end', () => {
+				const sent = new Headers();
+				for (const [name, value] of Object.entries(response.headers))
+					for (const one of [value ?? []].flat()) sent.append(name, String(one));
+				done({ status: response.statusCode ?? 0, headers: sent, body });
+			});
+		});
+		req.on('error', fail);
+		req.end();
 	});
-	return { status: response.status, headers: response.headers, body: await response.text() };
+}
+
+async function versionOf(page: string): Promise<string> {
+	const html = await (await fetch(`${built!.origin}${page}`)).text();
+	const content = new RegExp(`<meta name="${CHANGES_META_NAME}" content="([^"]*)"`).exec(html)![1]!;
+	return (JSON.parse(content.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as { v: string }).v;
 }
 
 const visit = (page: string, headers: Record<string, string> = {}) =>
@@ -67,13 +88,26 @@ const visit = (page: string, headers: Record<string, string> = {}) =>
 const settle = () => new Promise((resolveWait) => setTimeout(resolveWait, 600));
 const signalCount = (text: string) => text.split('data: ').length - 1;
 
-test.fails('an ask is never cacheable by a shared cache, even when the page’s own response is', async () => {
-	// The board's middleware lets a shared cache keep the page itself; the ask's body depends on the asker's held digests.
+test('a signed-in viewer’s ask is private, even on a page whose middleware says a shared cache may keep it', async () => {
 	expect((await visit('/board')).headers.get('cache-control')).toContain('public');
-	const asked = await ask('/board');
+	const asked = await ask('/board', { cookie: 'user=alice' });
 	expect(asked.status).toBe(200);
-	expect(asked.headers.get('cache-control')).not.toMatch(/public|s-maxage|max-age=[1-9]/);
-	expect(asked.headers.get('cache-control')).toContain('no-store');
+	expect(asked.headers.get('cache-control')).toBe('private, no-store');
+});
+
+test.fails('a signed-in viewer’s ask is private, even under a route rule that marks the page public', async () => {
+	const asked = await ask('/headed', { cookie: 'user=alice' });
+	expect(asked.body).toContain('alice');
+	expect(asked.headers.get('cache-control') ?? '').not.toMatch(/public|s-maxage/);
+});
+
+test.fails('one ask with a forged Host header does not decide what every anonymous viewer of a public page is answered', async () => {
+	const version = await versionOf('/share');
+	const forged = await ask('/share', { host: 'evil.example' }, version);
+	expect(forged.body).toContain('evil.example');
+	// Any other anonymous viewer at the same version, within the page's s-maxage, on the same server.
+	const honest = await ask('/share', {}, version);
+	expect(honest.body).not.toContain('evil.example');
 });
 
 test('an ask under a route rule that caches the page does not poison the page', async () => {
