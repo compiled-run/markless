@@ -51,18 +51,27 @@ export function withoutMachinePaths(text: string, root: string | undefined): str
 	return stripped;
 }
 
-/** Emitted files whose contents spell a machine path, raw, URI-encoded, or inside a bundler-minted identifier. */
+interface Spelling {
+	readonly text: string;
+	// Characters that, beside the spelling, show it is the tail or head of a longer root-relative id.
+	readonly inside: RegExp;
+}
+
+const PATH_CHARACTER = /[\w$.@~+%-]/;
+const IDENTIFIER_CHARACTER = /[A-Za-z0-9$]/;
+
+/**
+ * Emitted files that spell one of the build's own module ids by its absolute path on this machine: raw,
+ * URI-encoded, or inside a bundler-minted identifier. Only a whole module path counts, so a short root such as
+ * `/src` never matches the `src` segments of root-relative ids.
+ */
 export function machinePathLeaks(
 	bundle: Readonly<Record<string, unknown>>,
 	roots: readonly string[],
+	moduleIds: Iterable<string>,
 ): string[] {
-	const asIdentifier = (value: string) => value.replace(/[^\w$]/g, '_');
-	const needles = roots.flatMap((path) => {
-		const encoded = encodeURIComponent(`${path}/`);
-		// A bare root ends a query value, as `?markless-router-root=<root>&` does in a source map's sources.
-		const bareQueryValue = `${encodeURIComponent(path)}&`;
-		return [`${path}/`, encoded, bareQueryValue, asIdentifier(encoded), asIdentifier(`${path}/`)];
-	});
+	const spellings = machinePathSpellings(moduleIds, roots);
+	const spells = (text: string) => spellings.some((spelling) => spellsAt(text, spelling));
 	const leaks: string[] = [];
 	for (const [fileName, output] of Object.entries(bundle)) {
 		const item = output as {
@@ -72,7 +81,7 @@ export function machinePathLeaks(
 			map?: { toString(): string } | null;
 		};
 		const map = item.type === 'chunk' ? item.map?.toString() : undefined;
-		if (map && needles.some((needle) => map.includes(needle))) leaks.push(`${fileName}.map`);
+		if (map && spells(map)) leaks.push(`${fileName}.map`);
 		const contents =
 			item.type === 'chunk'
 				? item.code
@@ -81,9 +90,85 @@ export function machinePathLeaks(
 					: item.source instanceof Uint8Array
 						? new TextDecoder().decode(item.source)
 						: undefined;
-		if (contents && needles.some((needle) => contents.includes(needle))) leaks.push(fileName);
+		if (contents && spells(contents)) leaks.push(fileName);
 	}
 	return leaks.sort();
+}
+
+function machinePathSpellings(moduleIds: Iterable<string>, roots: readonly string[]): Spelling[] {
+	const asIdentifier = (value: string) => value.replace(/[^\w$]/g, '_');
+	const paths = new Set<string>();
+	const encodedValues = new Set<string>();
+	for (const id of moduleIds) {
+		const queryAt = id.indexOf('?');
+		const file = queryAt === -1 ? id : id.slice(0, queryAt);
+		for (const candidate of new Set([file, decodedOrSelf(file)])) {
+			const path = machinePathIn(candidate, roots);
+			if (path) paths.add(withoutExtension(path));
+		}
+		// A root rides in a query value, as `?markless-router-root=<root>&` does, and a source map names it so.
+		if (queryAt !== -1)
+			for (const value of id.slice(queryAt + 1).split('&')) {
+				const raw = value.slice(value.indexOf('=') + 1);
+				if (raw !== value && machinePathIn(decodedOrSelf(raw), roots) !== null)
+					encodedValues.add(encodeURIComponent(decodedOrSelf(raw)));
+			}
+	}
+	const spellings: Spelling[] = [];
+	for (const path of paths) {
+		const encoded = encodeURIComponent(path);
+		spellings.push(
+			{ text: path, inside: PATH_CHARACTER },
+			{ text: encoded, inside: PATH_CHARACTER },
+			{ text: asIdentifier(path), inside: IDENTIFIER_CHARACTER },
+			{ text: asIdentifier(encoded), inside: IDENTIFIER_CHARACTER },
+		);
+	}
+	for (const encoded of encodedValues)
+		spellings.push(
+			{ text: encoded, inside: PATH_CHARACTER },
+			{ text: asIdentifier(encoded), inside: IDENTIFIER_CHARACTER },
+		);
+	return spellings;
+}
+
+function spellsAt(text: string, { text: spelling, inside }: Spelling): boolean {
+	for (let at = text.indexOf(spelling); at !== -1; at = text.indexOf(spelling, at + 1)) {
+		const before = text[at - 1];
+		const after = text[at + spelling.length];
+		if (before !== undefined && inside.test(before)) continue;
+		if (after !== undefined && after !== '.' && after !== '%' && inside.test(after)) continue;
+		return true;
+	}
+	return false;
+}
+
+// The absolute path a module id names under a checkout root, starting on a path boundary.
+function machinePathIn(id: string, roots: readonly string[]): string | null {
+	for (const root of roots) {
+		const prefix = root === id ? root : `${root}/`;
+		for (let at = id.indexOf(prefix); at !== -1; at = id.indexOf(prefix, at + 1)) {
+			const before = id[at - 1];
+			if (before !== undefined && PATH_CHARACTER.test(before)) continue;
+			const end = id.indexOf(':', at);
+			return end === -1 ? id.slice(at) : id.slice(at, end);
+		}
+	}
+	return null;
+}
+
+function withoutExtension(path: string): string {
+	const slash = path.lastIndexOf('/');
+	const dot = path.lastIndexOf('.');
+	return dot > slash + 1 ? path.slice(0, dot) : path;
+}
+
+function decodedOrSelf(value: string): string {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return value;
+	}
 }
 
 function realpathOrSelf(path: string): string {

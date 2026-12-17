@@ -450,7 +450,9 @@ export function createMarklessRolldownPlugin(input: {
 		async writeBundle(output, bundle) {
 			if (getEnvironment(this) !== 'client') return;
 			const root = getRoot();
-			const leaks = root ? machinePathLeaks(bundle, machinePathRoots(root)) : [];
+			const leaks = root
+				? machinePathLeaks(bundle, machinePathRoots(root), this.getModuleIds())
+				: [];
 			if (leaks.length > 0)
 				this.error(
 					`Markless client output spells this machine's checkout path, so it would differ between machines: ${leaks.join(', ')}. Every id written into client output must be root-relative (moduleIdFor / rootRelativeId).`,
