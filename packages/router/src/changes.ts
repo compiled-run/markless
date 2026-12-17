@@ -18,13 +18,18 @@ export type CheckedAnswer = {
 	readonly snapshot: { readonly status: string };
 };
 
-/** A write the framework ran to completion; `viewer` names the page whose own save it was. */
-export type ChangeReport = { readonly viewer?: string };
+/** A write the framework ran to completion; `viewer` names the page whose own save it was, sent by `who`. */
+export type ChangeReport = { readonly viewer?: string; readonly who?: string };
+
+type Check = (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
 
 type Held = Map<string, string>;
 
 type Viewer = {
 	readonly id: string;
+	readonly who: string;
+	/** Runs this viewer's load in the request context of its own connection. */
+	readonly check: Check;
 	readonly send: (event: string) => void;
 	/** What the page shows, by value, as the text of its payload answer; undefined when unknown. */
 	held: Held | undefined;
@@ -33,13 +38,12 @@ type Viewer = {
 
 type Load = {
 	readonly key: string;
-	readonly check: (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
 	readonly viewers: Set<Viewer>;
 	running: boolean;
 	again: boolean;
 	startedAt: number;
 	timer?: ReturnType<typeof setTimeout>;
-	/** The viewers whose writes are among the changes since the last check began. */
+	/** The viewers, with who sent each, whose own writes are among the changes since the last check began. */
 	readonly own: Set<string>;
 	/** Whether a change since the last check began came from no viewer's own write. */
 	others: boolean;
@@ -99,12 +103,14 @@ export function heard(change: ChangeReport): void {
 	state.count++;
 	for (const listener of state.hear) listener(change);
 	for (const load of state.loads.values()) {
-		if (change.viewer) load.own.add(change.viewer);
+		if (change.viewer) load.own.add(ownWrite(change.viewer, change.who ?? ''));
 		else load.others = true;
 		load.dirty = true;
 		schedule(load);
 	}
 }
+
+const ownWrite = (viewer: string, who: string) => JSON.stringify([viewer, who]);
 
 function schedule(load: Load): void {
 	if (load.running) {
@@ -132,12 +138,19 @@ async function run(load: Load): Promise<void> {
 	for (const viewer of load.viewers)
 		if (!viewer.held) needed = undefined;
 		else if (needed) for (const graphNodeId of viewer.held.keys()) needed.add(graphNodeId);
+	// Viewers of one load send identical requests, so any one of them is asked as; a load with none left is not checked.
+	const asker = load.viewers.values().next().value;
 	try {
-		answers = await load.check(needed);
+		answers = asker ? await asker.check(needed) : undefined;
 	} catch {
 		answers = undefined;
 	}
 	load.running = false;
+	if (load.viewers.size === 0) {
+		clearTimeout(load.timer);
+		if (state.loads.get(load.key) === load) state.loads.delete(load.key);
+		return;
+	}
 	const stamp = `${state.process}.${at}`;
 	if (!answers) {
 		for (const viewer of load.viewers) {
@@ -154,7 +167,7 @@ async function run(load: Load): Promise<void> {
 				if (state.count === at) viewer.held = now;
 				continue;
 			}
-			const own = ownOnly?.has(viewer.id) === true && ownOnly.size === 1;
+			const own = ownOnly?.has(ownWrite(viewer.id, viewer.who)) === true && ownOnly.size === 1;
 			const differing = answers.filter(
 				(answer) =>
 					answer.snapshot.status === 'fulfilled' && viewer.held?.get(answer.graphNodeId) !== now.get(answer.graphNodeId),
@@ -187,8 +200,10 @@ function message(at: string, body: object): string {
 /** What a changes connection asks for: its distinct load, how to check it, and who is asking. */
 export type ChangesConnection = {
 	readonly load: string;
-	readonly check: (needed?: ReadonlySet<string>) => Promise<ReadonlyArray<CheckedAnswer>>;
+	readonly check: Check;
 	readonly viewer: string;
+	/** Who opened the connection, compared with who sent a write naming it. */
+	readonly who?: string;
 	readonly at: string | null;
 	readonly signal: AbortSignal;
 	/** Whether the connection request accepts a gzip body. */
@@ -204,6 +219,17 @@ type Zlib = {
 	};
 	readonly constants: { readonly Z_SYNC_FLUSH: number };
 };
+
+type AsyncHooks = { readonly AsyncLocalStorage: { snapshot(): <R>(run: () => R) => R } };
+
+// A check runs in the async context of the connection it serves, never in that of the write that caused it, so a load
+// that learns who is asking from a request context sees its own viewer.
+function inConnectionContext(check: Check): Check {
+	const host = (globalThis as { process?: { getBuiltinModule?: (name: string) => unknown } }).process;
+	const hooks = host?.getBuiltinModule?.('node:async_hooks') as AsyncHooks | undefined;
+	const restore = hooks?.AsyncLocalStorage.snapshot();
+	return restore ? (needed) => restore(() => check(needed)) : check;
+}
 
 // The answers repeat their record shapes, so gzip folds them as it folds a page's payload; a host without zlib sends them plain.
 function hostZlib(): Zlib | undefined {
@@ -253,7 +279,6 @@ export function openChanges(connection: ChangesConnection): Response {
 			if (!load) {
 				load = {
 					key: connection.load,
-					check: connection.check,
 					viewers: new Set(),
 					running: false,
 					again: false,
@@ -269,6 +294,8 @@ export function openChanges(connection: ChangesConnection): Response {
 			const known = parked ?? (pageAt === undefined ? undefined : { held: undefined, at: pageAt });
 			viewer = {
 				id: connection.viewer,
+				who: connection.who ?? '',
+				check: inConnectionContext(connection.check),
 				send,
 				held: known?.held ?? (pageAt === undefined ? undefined : state.served.get(`${connection.at} ${connection.load}`)),
 				at: known?.at ?? -1,

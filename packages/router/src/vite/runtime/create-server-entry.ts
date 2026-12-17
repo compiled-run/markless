@@ -59,6 +59,7 @@ import {
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderLoadedAnswers } from '../../../../web/src/render-loaded-answers.ts';
 import { CHANGES_META_NAME, CHANGES_PATH, changesAt, openChanges, recordServed } from '../../changes.ts';
+import { changesLoadKey, changesWho, pageRequestHeaders } from '../../changes-viewer.ts';
 import { rememberRequestLocals, requestLocals } from '../../request-locals.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -387,7 +388,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		if (locals) rememberRequestLocals(checkRequest, locals);
 		const cookie = headers.get('cookie');
 		return openChanges({
-			load: loadKey(url, headers, locals, pageReadsVisitor(pageModule.default?.serverOnlyPropReads)),
+			load: changesLoadKey(url, headers, locals),
 			check: (needed) =>
 				renderLoadedAnswers({ renderSsr: renderSsr as never }, {
 					cookie,
@@ -400,6 +401,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					} satisfies PageComponentProps,
 				}),
 			viewer,
+			who: changesWho(request.headers),
 			at: requestUrl.searchParams.get('at') ?? request.headers.get('last-event-id'),
 			signal: request.signal,
 			gzip: /\bgzip\b/.test(request.headers.get('accept-encoding') ?? ''),
@@ -577,7 +579,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			onAnswers: (answers: Parameters<typeof recordServed>[2]) => {
 				if (showsLoaded && allFulfilled)
 					recordServed(
-						loadKey(url, pageRequestHeaders(request.headers), requestLocals(request), readsVisitor),
+						changesLoadKey(url, pageRequestHeaders(request.headers), requestLocals(request)),
 						producedAt,
 						answers,
 					);
@@ -680,38 +682,6 @@ export function createServerEntry(options: ServerEntryOptions) {
 	}
 
 	return { fetch, linkBridgeModules };
-}
-
-// Headers that describe only the changes connection's own request; a check sends a page load's instead.
-const CONNECTION_ONLY_HEADERS = ['accept', 'accept-encoding', 'cache-control', 'pragma', 'last-event-id', 'upgrade', 'connection', 'keep-alive', 'priority'];
-
-function pageRequestHeaders(connection: Headers): Headers {
-	const headers = new Headers(connection);
-	for (const name of Array.from(headers.keys()))
-		if (CONNECTION_ONLY_HEADERS.includes(name) || name.startsWith('sec-fetch-') || name.startsWith('sec-websocket-'))
-			headers.delete(name);
-	headers.set('accept', 'text/html');
-	headers.set('sec-fetch-dest', 'document');
-	headers.set('sec-fetch-mode', 'navigate');
-	return headers;
-}
-
-// Two viewers share one check only when the page, the cookies, the authorization and the middleware locals match; every
-// other header too when the page reads the request.
-function loadKey(url: URL, headers: Headers, locals: object | undefined, readsVisitor: boolean): string {
-	let localsText: string;
-	try {
-		localsText = JSON.stringify(locals ?? null) ?? '';
-	} catch {
-		localsText = `unshared:${Math.random()}`;
-	}
-	return JSON.stringify([
-		url.pathname + url.search,
-		headers.get('cookie'),
-		headers.get('authorization'),
-		localsText,
-		readsVisitor ? [...headers.entries()].sort(([left], [right]) => (left < right ? -1 : 1)) : null,
-	]);
 }
 
 // No count: the page is checked when it connects and sent every answer.
