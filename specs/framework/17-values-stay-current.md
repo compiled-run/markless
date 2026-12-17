@@ -1,8 +1,8 @@
 # Loaded Values Stay Current
 
 Status: Draft for owner review (2026-12-16). The restart rule under "A value still loading" landed in PR #1613. The
-core (connection, server check, change counter, api writes, Nitro tasks) is built on a draft branch; more than one
-server process, the host-preset rule and the phone note are not built. The feature adds no name an author writes.
+core (connection, server check, change counter, api writes, Nitro tasks) is built on a draft branch; the
+host-preset rule and the phone note are not built, and more than one server process is a stated limit. The feature adds no name an author writes.
 Evidence: the live-data funnel ledger (rounds one and two, variants 1e and 1g) and the reload research note,
 both kept with the task handoff, not in this repository.
 
@@ -44,7 +44,8 @@ A change is server work the framework ran that finished. There is no call for an
    through, the same way.
 
 A failed or refused write (status 400 and above, a thrown handler, a cross-site write refused with 403)
-and a task that throws count as nothing. A separate program writing to the database is not supported for
+and a task that throws count as nothing. A task run that changed nothing still counts, so each load on
+screen is checked once per run. A separate program writing to the database is not supported for
 now: open pages do not hear its writes.
 
 ## The change counter
@@ -138,9 +139,8 @@ due), and a cost for one that only displays it; such a field belongs outside the
 
 ## More than one server process
 
-Each process hears the writes and tasks it ran itself. A page connected to one process does not hear a
-write another process ran. Not built: carrying writes between processes without an author-written
-channel.
+A stated limit for now: each server process hears only the writes and tasks it ran itself, so a page
+connected to one process does not hear a write another process ran.
 
 ## Hosts that cannot hold a connection open
 
