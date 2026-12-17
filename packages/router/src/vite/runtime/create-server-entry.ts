@@ -57,9 +57,17 @@ import {
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
-import { renderLoadedAnswers } from '../../../../web/src/render-loaded-answers.ts';
-import { CHANGES_META_NAME, CHANGES_PATH, changesAt, openChanges, recordServed } from '../../changes.ts';
-import { rememberRequestLocals, requestLocals } from '../../request-locals.ts';
+import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
+import {
+	answerDigest,
+	ANSWERS_PATH_PREFIX,
+	CHANGES_META_NAME,
+	CHANGES_PATH,
+	changesVersion,
+	HELD_HEADER,
+	openChanges,
+} from '../../changes.ts';
+import { __marklessSentFromAnotherSite } from '../../index.ts';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -319,9 +327,15 @@ export function createServerEntry(options: ServerEntryOptions) {
 	async function fetch(request: Request): Promise<Response> {
 		const requestUrl = new URL(request.url);
 		if (requestUrl.pathname === CHANGES_PATH) return followChanges(request, requestUrl);
-		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
+		const answersUrl = answersPageUrl(requestUrl);
+		if (answersUrl) {
+			if (request.method !== 'GET') return plainResponse('Bad request', 400);
+			if (__marklessSentFromAnotherSite(request, requestUrl)) return plainResponse('Forbidden', 403);
+			answerRequests.add(request);
+		}
+		const fragmentUrl = !answersUrl && fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
 		const fragment = fragmentUrl !== undefined;
-		const url = fragmentUrl ?? requestUrl;
+		const url = answersUrl ?? fragmentUrl ?? requestUrl;
 		const match = matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
@@ -368,39 +382,19 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 	}
 
-	// A page's changes connection: each change checks its loaded values as this viewer and sends the answers that differ.
-	async function followChanges(request: Request, requestUrl: URL): Promise<Response> {
-		const page = requestUrl.searchParams.get('page') ?? '';
+	// A page's own ask for its loaded values, answered by the page itself with its own status, gates and context.
+	const answerRequests = new WeakSet<Request>();
+
+	// A page's changes connection carries only "something changed"; the page then asks for its values as itself.
+	function followChanges(request: Request, requestUrl: URL): Response {
+		if (request.method !== 'GET') return plainResponse('Bad request', 400);
+		if (__marklessSentFromAnotherSite(request, requestUrl)) return plainResponse('Forbidden', 403);
 		const viewer = requestUrl.searchParams.get('viewer') ?? '';
-		if (request.method !== 'GET' || !page.startsWith('/') || page.startsWith('//') || !/^[\w-]{1,64}$/.test(viewer))
-			return new Response('Bad request', { status: 400 });
-		const url = new URL(page, requestUrl.origin);
-		const match = matchRouteManifest(url.pathname, manifest);
-		const loadPageModule = match && options.pageModuleLoaders[match.route.file];
-		if (!match || !loadPageModule) return new Response('Not found', { status: 404 });
-		const pageModule = (await loadPageModule()) as PageModule;
-		const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
-		if (!renderSsr) return new Response('Not found', { status: 404 });
-		const headers = pageRequestHeaders(request.headers);
-		const checkRequest = new Request(url, { headers });
-		const locals = requestLocals(request);
-		if (locals) rememberRequestLocals(checkRequest, locals);
-		const cookie = headers.get('cookie');
+		if (!/^[\w-]{1,64}$/.test(viewer)) return plainResponse('Bad request', 400);
+		const client = (request as { readonly ip?: unknown }).ip;
 		return openChanges({
-			load: loadKey(url, headers, locals, pageReadsVisitor(pageModule.default?.serverOnlyPropReads)),
-			check: (needed) =>
-				renderLoadedAnswers({ renderSsr: renderSsr as never }, {
-					cookie,
-					needed,
-					props: {
-						http: createPageHttp(checkRequest, url).context,
-						params: match.params,
-						url: new URL(url),
-						status: 200,
-					} satisfies PageComponentProps,
-				}),
 			viewer,
-			at: requestUrl.searchParams.get('at') ?? request.headers.get('last-event-id'),
+			...(typeof client === 'string' && { client }),
 			signal: request.signal,
 			gzip: /\bgzip\b/.test(request.headers.get('accept-encoding') ?? ''),
 		});
@@ -541,10 +535,10 @@ export function createServerEntry(options: ServerEntryOptions) {
 			fragment ? undefined : options.routeFilePreloads?.[file],
 		);
 		let rendersStorage = false;
-		// A page that shows loaded values carries the change count its answers include, read before they load.
-		const producedAt = changesAt();
+		// The change version the page's answers include, read before they load.
+		const producedVersion = changesVersion();
 		let showsLoaded = false;
-		// A value that failed is not what a check at this count finds; one still loading streams the answer this count gives.
+		// A page whose head went out with a failed value asks again as soon as it connects.
 		let allFulfilled = true;
 		const routedArtifact = {
 			...pageArtifact,
@@ -571,16 +565,31 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
+		if (answerRequests.has(request)) {
+			const answers = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps });
+			const sent = http.commit(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
+			if (sent.status !== 200) {
+				sent.headers.delete('content-type');
+				return new Response(null, sent);
+			}
+			const differing = await differingAnswers(answers, request.headers.get(HELD_HEADER));
+			return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
+		}
+		let shownAnswers: readonly LoadedAnswer[] = [];
+		// A page that shows loaded values carries the version it was produced at and a digest of each value settled in its head.
+		const changesMeta = async () => {
+			const answered = http.context.response.status ?? status;
+			if (!showsLoaded || answered < 200 || answered > 299) return undefined;
+			const held: Record<string, string> = {};
+			for (const answer of shownAnswers)
+				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = await answerDigest(answer.snapshot);
+			return JSON.stringify({ v: allFulfilled ? producedVersion : '', held });
+		};
 		const renderOptions = {
 			cookie,
-			// What this render served is what a page connecting at its count holds, so it is compared with that, not checked first.
-			onAnswers: (answers: Parameters<typeof recordServed>[2]) => {
-				if (showsLoaded && allFulfilled)
-					recordServed(
-						loadKey(url, pageRequestHeaders(request.headers), requestLocals(request), readsVisitor),
-						producedAt,
-						answers,
-					);
+			onAnswers: (answers: LoadedAnswer[]) => {
+				shownAnswers = answers;
 			},
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
@@ -603,7 +612,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		if (options.render === 'blocking') {
 			const pageHtml = withChangesMeta(
 				splitPageHtml(await renderToString(routedArtifact as never, renderOptions)),
-				showsLoaded && (allFulfilled ? producedAt : UNSETTLED_AT),
+				await changesMeta(),
 			);
 			const shell = await renderDocumentShell(
 				documentModule,
@@ -623,7 +632,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
-		const pageHtml = withChangesMeta(splitPageHtml(stream.shell), showsLoaded && (allFulfilled ? producedAt : UNSETTLED_AT));
+		const pageHtml = withChangesMeta(splitPageHtml(stream.shell), await changesMeta());
 		const shell = await renderDocumentShell(
 			documentModule,
 			pageProps,
@@ -682,43 +691,44 @@ export function createServerEntry(options: ServerEntryOptions) {
 	return { fetch, linkBridgeModules };
 }
 
-// Headers that describe only the changes connection's own request; a check sends a page load's instead.
-const CONNECTION_ONLY_HEADERS = ['accept', 'accept-encoding', 'cache-control', 'pragma', 'last-event-id', 'upgrade', 'connection', 'keep-alive', 'priority'];
-
-function pageRequestHeaders(connection: Headers): Headers {
-	const headers = new Headers(connection);
-	for (const name of Array.from(headers.keys()))
-		if (CONNECTION_ONLY_HEADERS.includes(name) || name.startsWith('sec-fetch-') || name.startsWith('sec-websocket-'))
-			headers.delete(name);
-	headers.set('accept', 'text/html');
-	headers.set('sec-fetch-dest', 'document');
-	headers.set('sec-fetch-mode', 'navigate');
-	return headers;
+/** The page an answers request asks about: its own path and query under the answers prefix. */
+function answersPageUrl(requestUrl: URL): URL | undefined {
+	if (!requestUrl.pathname.startsWith(`${ANSWERS_PATH_PREFIX}/`)) return undefined;
+	const page = new URL(requestUrl.href);
+	page.pathname = requestUrl.pathname.slice(ANSWERS_PATH_PREFIX.length);
+	return page;
 }
 
-// Two viewers share one check only when the page, the cookies, the authorization and the middleware locals match; every
-// other header too when the page reads the request.
-function loadKey(url: URL, headers: Headers, locals: object | undefined, readsVisitor: boolean): string {
-	let localsText: string;
+// The page's answers whose digest differs from what the asking page holds, with their new digests; undefined when none.
+async function differingAnswers(answers: readonly LoadedAnswer[], heldHeader: string | null): Promise<string | undefined> {
+	let held: Record<string, unknown> = {};
 	try {
-		localsText = JSON.stringify(locals ?? null) ?? '';
-	} catch {
-		localsText = `unshared:${Math.random()}`;
+		const parsed = JSON.parse(heldHeader ?? '{}') as unknown;
+		if (parsed && typeof parsed === 'object') held = parsed as Record<string, unknown>;
+	} catch {}
+	const digests: Record<string, string> = {};
+	const values: Array<{ readonly graphNodeId: string; readonly value: unknown }> = [];
+	const load: string[] = [];
+	for (const answer of answers) {
+		const digest = await answerDigest(answer.snapshot);
+		if (held[answer.graphNodeId] === digest) continue;
+		digests[answer.graphNodeId] = digest;
+		// A value whose answer failed is loaded again by the page itself, which reaches @catch as an ordinary error.
+		if (answer.snapshot.status === 'fulfilled')
+			values.push({ graphNodeId: answer.graphNodeId, value: (answer.snapshot as { readonly value?: unknown }).value });
+		else load.push(answer.graphNodeId);
 	}
-	return JSON.stringify([
-		url.pathname + url.search,
-		headers.get('cookie'),
-		headers.get('authorization'),
-		localsText,
-		readsVisitor ? [...headers.entries()].sort(([left], [right]) => (left < right ? -1 : 1)) : null,
-	]);
+	if (values.length === 0 && load.length === 0) return undefined;
+	return JSON.stringify({ held: digests, ...(values.length > 0 && { values }), ...(load.length > 0 && { load }) });
 }
 
-// No count: the page is checked when it connects and sent every answer.
-const UNSETTLED_AT = 'unsettled';
+function plainResponse(text: string, status: number): Response {
+	return new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+}
 
-function withChangesMeta(page: PageHtml, at: string | false): PageHtml {
-	return at ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${at}">` } : page;
+function withChangesMeta(page: PageHtml, stamp: string | undefined): PageHtml {
+	const content = stamp?.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+	return content ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${content}">` } : page;
 }
 
 function flattenError(error: unknown): string {

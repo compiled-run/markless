@@ -33,7 +33,7 @@ export function endpointHandler(
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-// A write an api/ route answered below 400 changed the app's data, so open pages check what they show.
+// A write an api/ route answered below 400 changed the app's data, so open pages ask again for what they show.
 function reportWrite(event: RequestFileEvent, answered: unknown): void {
 	const request = (event as { readonly req?: Request }).req;
 	if (!request || READS.has(request.method)) return;

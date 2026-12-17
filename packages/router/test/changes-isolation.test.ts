@@ -1,8 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, expect, test } from 'vitest';
-import { changesAt, heard, openChanges, type CheckedAnswer } from '../src/changes.ts';
+import { heard, openChanges } from '../src/changes.ts';
 
-// What the changes hub must never do across viewers, or let one client make it do; a test.fails is an open defect whose fix makes it a plain test.
+// What the changes hub must never do across viewers, or let one client make it do. The hub runs no load at all: it
+// only tells open pages that something changed, and each page asks again through an ordinary request of its own.
 
 const opened: AbortController[] = [];
 afterEach(() => {
@@ -11,86 +12,73 @@ afterEach(() => {
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const answer = (value: unknown): CheckedAnswer[] => [
-	{ graphNodeId: 'computed:job', snapshot: { status: 'fulfilled', key: null, value } as never },
-];
-
-function connect(load: string, viewer: string, check: () => Promise<CheckedAnswer[]>, at: string | null = null) {
+function connect(viewer: string, client?: string) {
 	const controller = new AbortController();
 	opened.push(controller);
-	const response = openChanges({ load, viewer, at, signal: controller.signal, check });
+	const response = openChanges({ viewer, signal: controller.signal, ...(client && { client }) });
 	const texts: string[] = [];
 	void (async () => {
-		for await (const chunk of response.body!) texts.push(new TextDecoder().decode(chunk));
+		for await (const chunk of response.body ?? []) texts.push(new TextDecoder().decode(chunk));
 	})().catch(() => {});
-	return { controller, texts };
+	return { controller, texts, response };
 }
 
-let loads = 0;
-const distinctLoad = () => `isolation-load-${loads++}`;
-
-test.fails('a load whose last viewer left while its check ran is not checked again at later changes', async () => {
-	let checks = 0;
-	let release: () => void = () => {};
-	const page = connect(distinctLoad(), 'leaver', async () => {
-		checks++;
-		await new Promise<void>((done) => (release = done));
-		return answer(checks);
-	});
+test('a page that left stays forgotten: later changes send it nothing and keep nothing for it', async () => {
+	const page = connect('leaver');
 	await tick(20);
-	expect(checks).toBe(1);
 	page.controller.abort();
-	release();
-	await tick(20);
+	const before = page.texts.join('');
 	for (let change = 0; change < 3; change++) {
 		heard({});
 		await tick(300);
-		release();
 	}
-	await tick(20);
-	expect(checks).toBe(1);
+	expect(page.texts.join('')).toBe(before);
 });
 
-test.fails('a check a write starts does not run inside the writer’s request context', async () => {
+test('a write starts no code that could run in the writer’s request context: it only sends a fixed signal', async () => {
 	const request = new AsyncLocalStorage<string>();
-	const ranAs: Array<string | undefined> = [];
-	await request.run('viewer-a', async () => {
-		connect(distinctLoad(), 'a', async () => {
-			ranAs.push(request.getStore());
-			return answer(ranAs.length);
-		});
+	const page = await request.run('viewer-a', async () => {
+		const connection = connect('a');
 		await tick(300);
+		return connection;
 	});
-	ranAs.length = 0;
+	const before = page.texts.length;
 	request.run('writer-x', () => heard({}));
 	await tick(300);
-	expect(ranAs).toHaveLength(1);
-	expect(ranAs[0]).not.toBe('writer-x');
+	const signals = page.texts.slice(before).join('');
+	expect(signals).toMatch(/^data: \{"v":"[\w-]+"\}\n\n$/);
+	expect(signals).not.toContain('writer-x');
 });
 
-test.fails('a viewer that never wrote learns nothing about how many writes other viewers made', async () => {
-	const before = connect(distinctLoad(), 'counter', async () => answer('same'));
-	await tick(20);
+test('a viewer that never wrote learns nothing about how many writes other viewers made', async () => {
+	const once = connect('counter-1');
+	const thrice = connect('counter-3');
+	await tick(300);
+	const [onceBefore, thriceBefore] = [once.texts.length, thrice.texts.length];
+	heard({});
+	await tick(300);
+	const afterOne = once.texts.slice(onceBefore).join('');
+	const thriceStart = thrice.texts.length;
 	heard({});
 	heard({});
 	heard({});
-	const after = connect(distinctLoad(), 'counter-2', async () => answer('same'));
-	await tick(20);
-	const stamp = (texts: string[]) => /"at":"([^"]+)"/.exec(texts.join(''))?.[1];
-	expect(stamp(after.texts)).toBe(stamp(before.texts));
-	expect(changesAt()).toBeDefined();
+	await tick(300);
+	const afterThree = thrice.texts.slice(thriceStart).join('');
+	const shape = (text: string) => text.replace(/"v":"[\w-]+"/g, '"v":"…"');
+	expect(shape(afterThree)).toBe(shape(afterOne));
+	expect(thriceBefore).toBeGreaterThan(0);
 });
 
-test.fails('one client cannot make every change run unbounded distinct loads', async () => {
-	let checks = 0;
-	for (let index = 0; index < 200; index++)
-		connect(`flood-${index}`, `flood-viewer-${index}`, async () => {
-			checks++;
-			return answer('public');
-		});
-	await tick(300);
-	checks = 0;
+test('one client cannot make a change run any load on the server, however many connections it opens', async () => {
+	const connections = Array.from({ length: 200 }, (_, index) => connect(`flood-viewer-${index}`, '192.0.2.7'));
+	await tick(20);
+	expect(connections.filter((connection) => connection.response.status === 503).length).toBeGreaterThan(0);
+	const open = connections.filter((connection) => connection.response.status === 200);
+	expect(open.length).toBeLessThan(200);
+	const before = open.map((connection) => connection.texts.length);
 	heard({});
 	await tick(300);
-	expect(checks).toBeLessThan(200);
+	// Each open page gets one small fixed signal; no load runs here, so a write costs no server work per connection.
+	for (const [index, connection] of open.entries())
+		expect(connection.texts.slice(before[index]).join('')).toMatch(/^data: \{"v":"[\w-]+"\}\n\n$/);
 });

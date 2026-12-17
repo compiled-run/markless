@@ -10,24 +10,19 @@ export type Run = { readonly promise?: Promise<unknown>; readonly async?: boolea
 
 type ShownRecord = { readonly graphNodeId: string; readonly async?: boolean; readonly boundaryGate?: true };
 
-/**
- * Hands `onAnswers` the answers a page render served, once every run it started has settled: the same answers a check
- * of the page at that moment finds, so a page that connects is compared with what it holds and needs no check first.
- */
+/** Hands `onAnswers` the answers of the loaded values a render shows that have settled by now, in payload form. */
 export function reportServedAnswers(
 	runs: ReadonlyMap<string, Run>,
 	records: ReadonlyArray<ShownRecord> | undefined,
 	onAnswers: ((answers: LoadedAnswer[]) => void) | undefined,
 ): void {
 	if (!onAnswers || runs.size === 0) return;
-	const shown = (records ?? []).filter((record) => record.async === true && !record.boundaryGate).map((record) => record.graphNodeId);
-	void Promise.all([...runs.values()].map((run) => run.promise)).then(() => {
-		const settled = shown.filter((graphNodeId) => runs.get(graphNodeId)?.settled);
-		if (settled.length !== shown.length) return;
-		onAnswers(
-			serializeRuntimeAsyncSnapshots(
-				settled.map((graphNodeId) => ({ graphNodeId, async: true, snapshot: runs.get(graphNodeId)!.settled }) as never),
-			).map((record) => ({ graphNodeId: record.graphNodeId, snapshot: record.snapshot! })),
-		);
-	});
+	const settled = (records ?? [])
+		.filter((record) => record.async === true && !record.boundaryGate && runs.get(record.graphNodeId)?.settled)
+		.map((record) => record.graphNodeId);
+	onAnswers(
+		serializeRuntimeAsyncSnapshots(
+			settled.map((graphNodeId) => ({ graphNodeId, async: true, snapshot: runs.get(graphNodeId)!.settled }) as never),
+		).map((record) => ({ graphNodeId: record.graphNodeId, snapshot: record.snapshot! })),
+	);
 }

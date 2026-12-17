@@ -1,7 +1,7 @@
 import type { AsyncComputedPlane, RuntimeGraph, RuntimeGraphRead } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { nameSavesFor } from '../resume-return-reask.ts';
-import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_PATH, type ChangesHandoff } from './changes-protocol.ts';
+import { CHANGES_HANDOFF_PROPERTY, type ChangesHandoff } from './changes-protocol.ts';
 
 type Graph = {
 	readonly asyncPlane?: () => AsyncComputedPlane | undefined;
@@ -9,23 +9,18 @@ type Graph = {
 	readonly subscribe?: RuntimeGraph['subscribe'];
 };
 type Answer = { readonly graphNodeId: string; readonly value: unknown };
-type Message = { readonly at: string; readonly values?: readonly Answer[]; readonly load?: readonly string[] | 'all' };
+type Message = { readonly values?: readonly Answer[]; readonly load?: readonly string[] | 'all' };
 
-const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
-
-/** Takes over the page's inline connection, or opens one, once the page is idle; the call it returns closes it. */
+/** Once the page is idle, settles each loaded value the page's own ask brought a new answer for; the call it returns stops. */
 export function followWhenIdle(root: object, graph: Graph, shown: () => Iterable<string>): () => void {
 	const handoff = (root as { [CHANGES_HANDOFF_PROPERTY]?: ChangesHandoff })[CHANGES_HANDOFF_PROPERTY];
-	const at = handoff?.at ?? document.querySelector(`meta[name="${CHANGES_META_NAME}"]`)?.getAttribute('content');
-	if (!at || typeof EventSource !== 'function') return () => {};
+	if (!handoff || handoff.ended) return () => {};
 	let stop: (() => void) | undefined;
 	let stopped = false;
 	// At idle, so answers that arrived before the runtime woke land after its blocks are wired to show them; the opener
-	// keeps queueing until the connection is taken over here, so nothing is dropped in between.
+	// keeps queueing until then, so nothing is dropped in between.
 	const start = () => {
-		if (stopped) return;
-		if (handoff) handoff.taken = true;
-		stop = followChanges(graph, shown, handoff ?? { viewer: undefined, at, queue: [] });
+		if (!stopped) stop = followChanges(graph, shown, handoff);
 	};
 	if (typeof requestIdleCallback === 'function') requestIdleCallback(start);
 	else setTimeout(start, 1);
@@ -35,19 +30,10 @@ export function followWhenIdle(root: object, graph: Graph, shown: () => Iterable
 	};
 }
 
-/** Holds one connection while the page is shown and settles each value it is sent a new answer for; the call it returns closes it. */
-export function followChanges(
-	graph: Graph,
-	shown: () => Iterable<string>,
-	start: { source?: EventSource; readonly viewer: string | undefined; readonly at: string; readonly queue: readonly string[] },
-): () => void {
-	const viewer = start.viewer ?? Math.random().toString(36).slice(2, 12);
-	let at = start.at;
-	let source: EventSource | undefined;
-	let retry: ReturnType<typeof setTimeout> | undefined;
-	let failures = 0;
+/** Applies each answer the opener's asks bring, in order; the call it returns stops. */
+export function followChanges(graph: Graph, shown: () => Iterable<string>, handoff: ChangesHandoff): () => void {
 	let applying = Promise.resolve();
-	// The server checks each value as this address serves it, so an answer fits only a value whose inputs are still those.
+	// The ask runs each value as this address serves it, so an answer fits only a value whose inputs are still those.
 	const served = new Map<string, unknown>();
 	const plane = graph.asyncPlane?.();
 	if (graph.read)
@@ -55,49 +41,15 @@ export function followChanges(
 			const node = plane?.nodes.get(graphNodeId);
 			if (node) served.set(graphNodeId, node.key(graph.read));
 		}
-	nameSavesFor(viewer);
-
+	nameSavesFor(handoff.viewer);
 	const hear = (data: string) => {
 		const message = JSON.parse(data) as Message;
-		at = message.at;
 		applying = applying.then(() => apply(graph, shown, served, message));
 	};
-	const listen = (opened: EventSource) => {
-		source = opened;
-		opened.onmessage = (event) => {
-			failures = 0;
-			hear(event.data);
-		};
-		opened.onerror = () => {
-			if (opened.readyState !== EventSource.CLOSED) return;
-			close();
-			retry = setTimeout(open, RETRY_MS[Math.min(failures++, RETRY_MS.length - 1)]);
-		};
-		if (opened.readyState === EventSource.CLOSED) opened.onerror(new Event('error'));
-	};
-	const open = () => {
-		clearTimeout(retry);
-		if (source || document.hidden) return;
-		listen(
-			new EventSource(
-				`${CHANGES_PATH}?page=${encodeURIComponent(location.pathname + location.search)}&viewer=${viewer}&at=${encodeURIComponent(at)}`,
-			),
-		);
-	};
-	const close = () => {
-		source?.close();
-		source = undefined;
-	};
-	// A hidden page hears nothing; shown again, it reconnects with the count it last heard and is sent what differs.
-	const visibility = () => (document.hidden ? close() : open());
-	document.addEventListener('visibilitychange', visibility);
-	for (const data of start.queue) hear(data);
-	if (start.source) listen(start.source);
-	else open();
+	for (const data of handoff.queue.splice(0)) hear(data);
+	handoff.deliver = hear;
 	return () => {
-		document.removeEventListener('visibilitychange', visibility);
-		clearTimeout(retry);
-		close();
+		if (handoff.deliver === hear) handoff.deliver = undefined;
 		nameSavesFor(undefined);
 	};
 }
