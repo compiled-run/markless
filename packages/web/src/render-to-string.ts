@@ -957,6 +957,14 @@ const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
 const branchEventNames = (branch: Parameters<typeof branchEvents>[0]) =>
 	eventNamesOf(branchEvents(branch));
 
+// A streamed arm can bring the page's first document or window owner, after the shell chose its relays.
+export function armGlobalRelaySource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
+}
+
 // A child's @if in a @try arm is filed under that arm; its painted arm is on the page as much as the arm's own events are.
 function boundaryArmBranches(
 	boundaries: ProtocolViewPayload['asyncBoundaries'],
