@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "an @empty arm holding components or control flow: the in-browser compiler lowers it to an @if, and the lists docs page's longer highlighted @empty example ships in the chunk /concepts/state loads",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 982,
+			"reason": "an @empty arm holding components or control flow: the in-browser compiler lowers it to an @if, and the lists docs page's longer highlighted @empty example ships in the chunk /concepts/state loads",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "an @empty arm holding components or control flow: the in-browser compiler lowers it to an @if, and the lists docs page's longer highlighted @empty example ships in the chunk /concepts/state loads",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 703,
+			"reason": "an @empty arm holding components or control flow: the in-browser compiler lowers it to an @if, and the lists docs page's longer highlighted @empty example ships in the chunk /concepts/state loads",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 703,
+			"reason": "an @empty arm holding components or control flow: the in-browser compiler lowers it to an @if, and the lists docs page's longer highlighted @empty example ships in the chunk /concepts/state loads",
+			"date": "2026-12-17"
+		}
+	]
+}
