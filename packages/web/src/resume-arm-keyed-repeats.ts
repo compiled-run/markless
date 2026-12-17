@@ -24,13 +24,15 @@ export async function wireArmKeyedRepeats(
 	painted?: PaintSnapshot,
 	// The arm's own records: a computed a component in the arm declares is not in the page's.
 	armComputed?: NonNullable<ResumeRuntimeInput['state']>['computed'],
+	// The records of the arm a branch shows: they derive a collection only where its node holds no value.
+	shownArmComputed?: NonNullable<ResumeRuntimeInput['state']>['computed'],
 ): Promise<void> {
 	const { primeKeyedRepeatCollections, wireKeyedRepeats } =
 		await import('./resume-keyed-repeats-lazy.ts');
 	await primeKeyedRepeatCollections({
 		graph: runtime.graph,
 		repeats: records,
-		computed: [...(runtime.state?.computed ?? []), ...(armComputed ?? [])],
+		computed: [...(runtime.state?.computed ?? []), ...(armComputed ?? []), ...(shownArmComputed ?? [])],
 		root: runtime.root,
 		loadSymbol: runtime.loadSymbol,
 		elementHandles: host.elementHandles,

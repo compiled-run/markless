@@ -5,7 +5,10 @@ import type { ResumeBranchRecord, ResumeDomNode, ResumeKeyedRepeatRecord } from 
 // The lists whose parent element a showing arm renders, each filed and wired under an arm-scoped id page wiring never looks up.
 export async function wireArmLists(
 	input: any,
-	branch: ResumeBranchRecord & { readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord> },
+	branch: ResumeBranchRecord & {
+		readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>;
+		readonly armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>;
+	},
 	armIndex: number,
 	lists: NonNullable<NonNullable<ResumeBranchRecord['armRecords']>[number]['repeatParents']>,
 	armNodes: ReadonlyArray<ResumeDomNode>,
@@ -30,5 +33,5 @@ export async function wireArmLists(
 	// The lists nested in their rows go with them; the page's own are found by the nested wiring.
 	if (records.length) records.push(...(branch.armLists ?? []).filter((each) => each.enclosingRow));
 	if (records.length)
-		await (await input.armRegistrationDeps({ events: [], behaviors: [] })).registerKeyedRepeats(records);
+		await (await input.armRegistrationDeps({ events: [], behaviors: [] })).registerKeyedRepeats(records, undefined, undefined, branch.armComputed);
 }

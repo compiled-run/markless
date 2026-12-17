@@ -114,6 +114,7 @@ export function createArmCommitter(
 			boundaryId: string,
 			records: ReadonlyArray<ResumeArmBranchRecord>,
 			armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
+			armComputed?: ArmCommitUpdate['computed'],
 		) => Promise<void>;
 		readonly graph?: import('@markless/runtime').RuntimeGraph;
 		// The live registration census: a born-late registration grows it, because a
@@ -129,6 +130,7 @@ export function createArmCommitter(
 			records: ReadonlyArray<ResumeKeyedRepeatRecord>,
 			painted?: PaintSnapshot,
 			computed?: ArmCommitUpdate['computed'],
+			shownArmComputed?: ArmCommitUpdate['computed'],
 		) => Promise<void>;
 		readonly asyncBoundaryWiring?: () => Promise<AsyncBoundaryWiring> | undefined;
 		readonly documentHost?: CommitDocument;
@@ -271,7 +273,8 @@ function registerArmNow(
 		if (!element) throw armRecordHostMissingError(record.hostNodeId, 'event');
 		deps.addEventRecord(element, record);
 	}
-	deferred.repeats.push(...materialized.keyedRepeats);
+	const armLists = branchWiredListIds(update.armRecords);
+	deferred.repeats.push(...materialized.keyedRepeats.filter((repeat) => !armLists.has(repeat.id)));
 	for (const branch of materialized.branches)
 		if (branch.servedArmRecords && branch.startAnchor && 'nodeType' in branch.startAnchor)
 			registerArmNow(deps, installEventType, branch as ResumeArmRange, { armRecords: branch.servedArmRecords }, deferred, true);
@@ -291,7 +294,7 @@ function registerArmNow(
 			for (const [hostNodeId, records] of byHost) await deps.addBehaviors(hostNodeId, records);
 		}
 		if (materialized.branches.length)
-			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats);
+			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
 		if (update.armRecords.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,
@@ -336,10 +339,26 @@ function assertNativeArmRecordHosts(update: ArmCommitUpdate): void {
 		for (const record of records)
 			if (!elements.has(record.hostNodeId))
 				throw armRecordHostMissingError(record.hostNodeId, 'native');
+	const armLists = branchWiredListIds(update.armRecords);
 	const repeat = (update.armRecords.keyedRepeats ?? []).find(
-		(record) => !elements.has(record.parentHostNodeId),
+		(record) => !elements.has(record.parentHostNodeId) && !armLists.has(record.id),
 	);
 	if (repeat) throw armRecordHostMissingError(repeat.parentHostNodeId, 'keyed repeat');
+}
+
+// A list whose parent an @if arm renders is wired by its branch, against the arm that shows, and nowhere else.
+function branchWiredListIds(records: ResumeArmRecordSet): ReadonlySet<string> {
+	const lists = new Set(
+		(records.branches ?? []).flatMap((branch) =>
+			(branch.armRecords ?? []).flatMap((arm) => (arm.repeatParents ?? []).map((list) => list.repeatId)),
+		),
+	);
+	for (let grew = lists.size > 0; grew; ) {
+		grew = false;
+		for (const { id, enclosingRow: at } of records.keyedRepeats ?? [])
+			if (at && !lists.has(id) && lists.has((at.prefix ?? '') + at.repeatId)) grew = !!lists.add(id);
+	}
+	return lists;
 }
 
 function registerArmDomUpdates(

@@ -17,6 +17,7 @@ type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
 	readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>;
+	readonly armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>;
 };
 
 export function wireBranches(input: any) {
@@ -282,6 +283,8 @@ function createBranchRegistration(
 		records: ReadonlyArray<RegisteredResumeBranch>,
 		// The lists the arm's record set carries: a streamed arm brings them with it.
 		armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
+		// The arm's computed records, which those lists' collections may derive from.
+		armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>,
 	): Promise<string[]> {
 		for (const release of armFlipReleasesByBoundary.get(boundaryId) ?? []) release();
 		armFlipReleasesByBoundary.delete(boundaryId);
@@ -298,7 +301,12 @@ function createBranchRegistration(
 				continue;
 			}
 			if (!live) continue;
-			const branch = { ...record, armBoundaryId: boundaryId, ...(armLists?.length && { armLists }) };
+			const branch = {
+				...record,
+				armBoundaryId: boundaryId,
+				...(armLists?.length && { armLists }),
+				...(armLists?.length && armComputed?.length && { armComputed }),
+			};
 			wireBranchRecord(branch);
 			const arm = currentArmByBranchId.get(branch.id);
 			if (arm === undefined || !branch.armRecords?.[arm]) continue;
