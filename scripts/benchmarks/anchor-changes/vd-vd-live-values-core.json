@@ -111,6 +111,46 @@
 			"delta": -12,
 			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
 			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/changes-connection"
+			],
+			"set": 5119,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/changes-protocol"
+			],
+			"set": 354,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 134,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-return-reask"
+			],
+			"delta": 885,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-17"
 		}
 	]
 }

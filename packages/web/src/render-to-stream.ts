@@ -1,3 +1,4 @@
+import { reportServedAnswers } from './served-answers.ts';
 import {
 	ASYNC_BOUNDARY_ARM,
 	serializeRuntimeAsyncSnapshots,
@@ -150,7 +151,7 @@ export async function renderToStream(
 	}
 	const shell = await assembleSsrContainer(component, output, options);
 	if (options.onAnswers)
-		(await import('./render-loaded-answers.ts')).reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
+		reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
 	const pendingArms = pendingStreamArms(output, renderContext);
 	const resumeModuleUrl = options.resumeModuleUrl ?? artifactResumeModuleUrl(component);
 	return {

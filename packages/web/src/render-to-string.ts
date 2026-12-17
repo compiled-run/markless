@@ -1,3 +1,4 @@
+import { reportServedAnswers, type LoadedAnswer } from './served-answers.ts';
 import {
 	createStorageCookieReader,
 	escapeScriptJson,
@@ -166,7 +167,7 @@ export type RenderToStringOptions = {
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
 	/** Hears the page's async answers, in payload form, once every one has settled. */
-	readonly onAnswers?: (answers: import('./render-loaded-answers.ts').LoadedAnswer[]) => void;
+	readonly onAnswers?: (answers: LoadedAnswer[]) => void;
 };
 
 export type ModulePreloadInput =
@@ -203,7 +204,7 @@ export async function renderToString(
 		streaming: { runs, deadline: new Promise<never>(() => {}) },
 	});
 	if (options.onAnswers)
-		(await import('./render-loaded-answers.ts')).reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
+		reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
 	return assembleSsrContainer(component, output, options);
 }
 
