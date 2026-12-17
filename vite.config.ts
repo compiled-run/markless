@@ -199,6 +199,8 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/request-handler': './src/vite/runtime/request-handler.ts',
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/runtime/task-handler': './src/vite/runtime/task-handler.ts',
+			'vite/runtime/process-wakes': './src/vite/runtime/process-wakes.ts',
+			'vite/runtime/cloudflare-wakes': './src/vite/runtime/cloudflare-wakes.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
 			'typescript-plugin': './src/typescript-plugin/index.ts',

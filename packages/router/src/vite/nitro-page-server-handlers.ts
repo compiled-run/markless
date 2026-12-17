@@ -44,6 +44,8 @@ export interface PageServerHandlersState {
 	readonly built: Map<string, string>;
 	/** Every module the production page server build holds. */
 	readonly pageServerModules: Set<string>;
+	/** The task files that export `nextRun`, and the deploy target's module a write reports to; unset when none does. */
+	wakes?: { readonly files: ReadonlySet<string>; readonly afterWrite: string };
 }
 
 export function pageServerHandlersState(): PageServerHandlersState {
@@ -148,6 +150,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return requestHandlerModuleSource(
 					parseRequestFile(fileId, await readFile(file, 'utf8')),
 					file,
+					state.wakes?.afterWrite,
 				);
 			}
 			if (id.startsWith(`\0${TASK_HANDLER_PREFIX}`)) {
@@ -155,11 +158,12 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return `import task from ${JSON.stringify(file)};
 import { taskHandler } from "@markless/router/vite/runtime/task-handler";
 export default taskHandler(task);
-`;
+${state.wakes?.files.has(file) ? `export { nextRun } from ${JSON.stringify(file)};\n` : ''}`;
 			}
 			if (id.startsWith(HANDLER_ENTRY_PREFIX)) {
 				const file = id.slice(HANDLER_ENTRY_PREFIX.length);
-				return `export { default } from ${JSON.stringify(handlerModule(state, file))};`;
+				const names = state.wakes?.files.has(file) ? 'default, nextRun' : 'default';
+				return `export { ${names} } from ${JSON.stringify(handlerModule(state, file))};`;
 			}
 			if (id !== RESOLVED_PAGE_SERVER_HANDLERS_ID) return null;
 			const files = build
@@ -220,8 +224,10 @@ export function pageServerHandlerImportsPlugin(
 		load(id) {
 			if (id.startsWith(DEV_PLUGIN_PREFIX))
 				return devPluginSource(id.slice(DEV_PLUGIN_PREFIX.length));
-			if (id.startsWith(DEV_TASK_PREFIX))
-				return devTaskSource(handlerModule(state, id.slice(DEV_TASK_PREFIX.length)));
+			if (id.startsWith(DEV_TASK_PREFIX)) {
+				const file = id.slice(DEV_TASK_PREFIX.length);
+				return devTaskSource(handlerModule(state, file), state.wakes?.files.has(file) ?? false);
+			}
 			if (!id.startsWith(DEV_HANDLER_PREFIX)) return null;
 			return devHandlerSource(handlerModule(state, id.slice(DEV_HANDLER_PREFIX.length)));
 		},
@@ -285,13 +291,14 @@ function devHandlerSource(module: string): string {
 `;
 }
 
-function devTaskSource(module: string): string {
+function devTaskSource(module: string, wakes: boolean): string {
+	const load = `globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(module)})`;
 	return `export default {
 	async run(event) {
-		return (await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(module)})).default.run(event);
+		return (await ${load}).default.run(event);
 	},
 };
-`;
+${wakes ? `export const nextRun = async () => (await ${load}).nextRun();\n` : ''}`;
 }
 
 // Nitro does not await a plugin, so the dev close waits on each start before it runs the close hooks.

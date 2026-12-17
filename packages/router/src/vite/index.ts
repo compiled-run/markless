@@ -111,6 +111,7 @@ import {
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
 import { routerNitroImportsPlugin } from './nitro-imports.ts';
+import { taskWakesModule } from './nitro-task-wakes.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import {
 	cloudflareModule,
@@ -870,6 +871,7 @@ function createNitroConfig(
 				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
 			}),
 			pageServerHandlersModule(pageServerHandlers),
+			taskWakesModule(pageServerHandlers),
 			...(isBuild
 				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]
 				: [devNitroModule(devNitro)]),

@@ -30,6 +30,8 @@
 		"./vite/runtime/request-handler": "./src/vite/runtime/request-handler.ts",
 		"./vite/runtime/cached-request-handler": "./src/vite/runtime/cached-request-handler.ts",
 		"./vite/runtime/task-handler": "./src/vite/runtime/task-handler.ts",
+		"./vite/runtime/process-wakes": "./src/vite/runtime/process-wakes.ts",
+		"./vite/runtime/cloudflare-wakes": "./src/vite/runtime/cloudflare-wakes.ts",
 		"./vite/route-href": "./src/vite/entries/route-href.ts",
 		"./vite/route-types": "./src/vite/route-typegen.ts",
 		"./typescript-plugin": "./dist/typescript-plugin.cjs"
@@ -68,6 +70,14 @@
 			"./vite/runtime/task-handler": {
 				"types": "./dist/vite/runtime/task-handler.d.ts",
 				"default": "./dist/vite/runtime/task-handler.js"
+			},
+			"./vite/runtime/process-wakes": {
+				"types": "./dist/vite/runtime/process-wakes.d.ts",
+				"default": "./dist/vite/runtime/process-wakes.js"
+			},
+			"./vite/runtime/cloudflare-wakes": {
+				"types": "./dist/vite/runtime/cloudflare-wakes.d.ts",
+				"default": "./dist/vite/runtime/cloudflare-wakes.js"
 			},
 			"./vite/route-href": {
 				"types": "./dist/vite/route-href.d.ts",
