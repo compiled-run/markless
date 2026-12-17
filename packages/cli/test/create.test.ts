@@ -424,6 +424,8 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		build: 'vp build',
 		check: 'vp check && vp run typecheck',
 		dev: 'vp dev',
+		lint: 'vp lint',
+		postinstall: "node -e \"import('@tsrx/oxc/compat').then((oxc) => oxc.setupCompatibility())\"",
 		preview: 'vp preview',
 		test: 'vp test',
 		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
@@ -438,6 +440,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		'@markless/compiler',
 		'@markless/typescript-plugin',
 		'@tsrx/content-mapper',
+		'@tsrx/oxc',
 		'typescript',
 		'vite',
 	]);
@@ -499,7 +502,9 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		'vite.config.ts',
 	]);
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
-	expect(viteConfig).not.toContain('lint');
+	expect(viteConfig).not.toContain('markless-router-env');
+	expect(viteConfig).toContain("lint: {\n\t\tcategories: { correctness: 'error' },\n\t},");
+	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsrx'],");
 	// `test` passes on a new app before it has a test file.
 	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });

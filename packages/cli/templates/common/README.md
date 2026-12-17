@@ -24,6 +24,12 @@ Type-check every `.ts` and `.tsrx` file:
 {{run}} typecheck
 ```
 
+Lint every `.ts` and `.tsrx` file:
+
+```sh
+{{run}} lint
+```
+
 Build the app into `.output/`, then start the built server:
 
 ```sh
