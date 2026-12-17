@@ -1279,6 +1279,8 @@ export type NativeViewOptions = {
 	 * JavaScript fetches resolves against it, as the web resolves one against the page's origin.
 	 */
 	readonly origin?: string;
+	/** The path of the app's changes connection: the server sends a screen's async values their new answers after a write, and each such screen holds it. */
+	readonly changes?: string;
 };
 
 /** One module's facts, indexed for lowering its templates. */
@@ -2932,6 +2934,7 @@ export function createNativeViewPayload(
 	/** The web standards a script uses, whose code the build adds for engines that lack them. */
 	const scriptStandards = new Set<NativeScriptStandard>();
 	let scriptBindsPageUrl = false;
+	let scriptChanges: string | undefined;
 	/** The next name read may be the page's `url` as a whole: a member read's object, or a script's binding. */
 	let pageUrlReadable = false;
 	/** A script adds listeners to the document, so the hosts report every touch for them. */
@@ -3580,6 +3583,10 @@ export function createNativeViewPayload(
 				async: { ...script, boundaries: [] },
 				...(scope.row ? { row: scope.row } : {}),
 			});
+			if (options.changes) {
+				scriptServices.add('socket');
+				scriptChanges = options.changes;
+			}
 			return id;
 		} finally {
 			taskCellsBuilding.delete(id);
@@ -3848,6 +3855,7 @@ export function createNativeViewPayload(
 			options.scriptEngine,
 			scriptStandards,
 			scriptBindsPageUrl,
+			scriptChanges,
 		);
 	}
 

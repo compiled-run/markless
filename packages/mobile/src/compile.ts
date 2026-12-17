@@ -25,6 +25,7 @@ import { iconSourceTransform, type IconsOptions } from '@markless/icons/vite';
 import type { NativeAppPayload, NativeViewPayload } from '@markless/serializer';
 import { uiIconsOptions } from '@markless/ui-tools';
 import { NATIVE_APP_VERSION, NATIVE_NOT_FOUND_ROUTE } from '@markless/serializer/native-view';
+import { CHANGES_PATH } from '@markless/web/fns/changes-protocol';
 import {
 	booleanCellsOf,
 	itemValuesOf,
@@ -193,6 +194,8 @@ export async function compileNativeComponent(input: {
 	readonly unbuilt?: ReadonlySet<string>;
 	/** The app config's `origin`: where the app's site is served, which a URL from the root fetched on a phone reaches. */
 	readonly origin?: string;
+	/** The app's server sends loaded values their new answers after a write (`/_markless/changes`): a screen with async values holds that connection. */
+	readonly changes?: boolean;
 	/** The engine text a payload's script carries (`NativeViewOptions['scriptEngine']`). */
 	readonly scriptEngine?: NativeScriptEngine;
 }): Promise<NativeBuild> {
@@ -387,6 +390,7 @@ export async function compileNativeComponent(input: {
 			...(input.scriptHandlers ? { scriptHandlers: input.scriptHandlers } : {}),
 			...(input.target ? { target: input.target } : {}),
 			...(input.origin !== undefined ? { origin: input.origin } : {}),
+			...(input.changes ? { changes: CHANGES_PATH } : {}),
 			...(input.scriptEngine ? { scriptEngine: input.scriptEngine } : {}),
 			...(input.manifest
 				? {
@@ -593,6 +597,8 @@ export async function compileNativeApp(input: {
 	readonly icons?: false | IconsOptions;
 	/** The app config's `origin`, for every page (see `compileNativeComponent`). */
 	readonly origin?: string;
+	/** For every page (see `compileNativeComponent`). */
+	readonly changes?: boolean;
 	/** The app config's `navigationBar`: `false` when the app draws its own header. */
 	readonly navigationBar?: boolean;
 	/** The app config's `mac.titlebar`, for a Mac build. */
@@ -659,6 +665,7 @@ export async function compileNativeApp(input: {
 			...(unbuilt ? { unbuilt } : {}),
 			icons,
 			...(input.origin !== undefined ? { origin: input.origin } : {}),
+			...(input.changes ? { changes: true } : {}),
 		});
 		for (const image of build.images)
 			if (!images.some((other) => other.src === image.src)) images.push(image);
