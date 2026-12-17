@@ -481,6 +481,10 @@ export type SemanticComponentEdge = SemanticAsyncArmPlacement & {
 			readonly graphBindingKind: SemanticGraphBinding['kind'];
 			readonly path: ReadonlyArray<string>;
 		};
+		/** Mixed children that open (`start`) or close (`end`) with text beside a component: the graph value of that one text node. */
+		readonly endText?: NonNullable<SemanticComponentEdge['children']['text']> & {
+			readonly at: 'start' | 'end';
+		};
 	};
 	readonly branchScopeIds: ReadonlyArray<string>;
 	/** The `branch-site:` ids of the @if/@switch blocks the edge sits in, outermost first. */

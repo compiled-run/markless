@@ -1037,7 +1037,15 @@ export function marklessCsrRemapChildDomUpdate(
 				}
 			: update;
 	const binding = marklessCompositionGraphProp(graphProps, propName);
-	if (binding === null) return null;
+	if (binding === null) {
+		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
+		const text = graphProps!.find((prop) => prop.name === propName)!.text as ComposeGraphRead | undefined;
+		return text &&
+			JSON.stringify(update.target) === '{"kind":"text"}' &&
+			update.path.length === +(update.graphNodeId === 'prop:props')
+			? text
+			: null;
+	}
 	// The route table lists every prop written at the invocation site, so a name
 	// missing from it was never passed (or came through a static spread): the
 	// child already rendered its final value and there is nothing live to wire.

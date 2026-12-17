@@ -1718,9 +1718,8 @@ export function marklessSsrAppendChildView(context: {
 		if (!mapped) continue;
 		context.domUpdates.push({
 			...update,
+			...mapped,
 			hostNodeId: context.child.hostPrefix + update.hostNodeId,
-			graphNodeId: mapped.graphNodeId,
-			path: mapped.path,
 			...(update.symbolId
 				? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
 				: {}),
@@ -1987,9 +1986,8 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				? [
 						{
 							...update,
+							...mapped,
 							hostNodeId: child.hostPrefix + update.hostNodeId,
-							graphNodeId: mapped.graphNodeId,
-							path: mapped.path,
 							...(update.symbolId
 								? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
 								: {}),
@@ -2194,8 +2192,7 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 				? [
 						{
 							...update,
-							graphNodeId: mapped.graphNodeId,
-							path: mapped.path,
+							...mapped,
 							...(update.symbolId
 								? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
 								: {}),
