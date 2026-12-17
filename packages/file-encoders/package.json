@@ -1,0 +1,22 @@
+{
+	"name": "@markless/file-encoders",
+	"version": "0.17.0",
+	"private": true,
+	"description": "Build-time encoders, keyed by file type, that send an app's files in fewer bytes while the page gets exactly the same bytes, pixels or samples.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/compiled-run/markless.git",
+		"directory": "packages/file-encoders"
+	},
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"publishConfig": {
+		"access": "public",
+		"marklessShipsSource": true,
+		"provenance": true
+	}
+}

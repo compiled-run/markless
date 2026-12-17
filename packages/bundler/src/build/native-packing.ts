@@ -41,7 +41,13 @@ import {
 } from '../virtual-ids.ts';
 import { isServedRenderDataRequest } from '../served-render-data.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
-import { MARKLESS_ASSETS, trackedFilesRecord, type FileModule } from './tracked-files.ts';
+import type { EncodedTwin } from './encode-files.ts';
+import {
+	MARKLESS_ASSETS,
+	trackedFilesRecord,
+	type FileModule,
+	type TrackedFilesRecord,
+} from './tracked-files.ts';
 
 // Leading V8 compile hint: the browser compiles the whole pack while streaming it, not at first use.
 export const EAGER_COMPILE_HINT = '//# allFunctionsCalledOnLoad';
@@ -79,6 +85,11 @@ export function nativePackingPlugins(
 	fileModuleOf?: (meta: Readonly<Record<string, unknown>> | undefined) => FileModule | undefined,
 	// Whether Vite loaded the module as one of its asset types; its emitted file is found by source path at generate time.
 	isViteAssetModule?: (meta: Readonly<Record<string, unknown>> | undefined) => boolean,
+	// The encoder hook: the record with each file's encodings, and the twins to emit beside the files.
+	encodeFiles?: (
+		record: TrackedFilesRecord,
+		bundle: Readonly<Record<string, unknown>>,
+	) => Promise<{ readonly record: TrackedFilesRecord; readonly twins: readonly EncodedTwin[] }>,
 ): NativePackingPlugin[] {
 	let groups = new Map<string, string>();
 	let moduleRoutes = new Map<string, ReadonlySet<string>>();
@@ -356,13 +367,19 @@ export function nativePackingPlugins(
 				for (const chunk of Object.values(bundle))
 					if (chunk.type === 'chunk' && !chunk.moduleIds.length && chunk.facadeModuleId)
 						add(chunk.facadeModuleId, chunk.fileName);
-				const files = trackedFilesRecord({
+				let files = trackedFilesRecord({
 					fileModules: new Map([
 						...fileModules,
 						...viteFileModules(root(), viteAssetModules, bundle),
 					]),
 					closures,
 				});
+				if (files && encodeFiles) {
+					const encoded = await encodeFiles(files, bundle);
+					files = encoded.record;
+					for (const twin of encoded.twins)
+						this.emitFile({ type: 'asset', fileName: twin.fileName, source: twin.source });
+				}
 				if (files)
 					this.emitFile({
 						type: 'asset',
