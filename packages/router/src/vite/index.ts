@@ -117,6 +117,7 @@ import {
 	cloudflareNodeBuildsPlugin,
 	cloudflareWorkerTrimPlugin,
 } from './nitro-cloudflare.ts';
+import { targetRuntimeModulesPlugin } from './nitro-runtime-modules.ts';
 import {
 	buildRouteManifestFromFileIds,
 	isPageModuleFile,
@@ -289,6 +290,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
+		targetRuntimeModulesPlugin(),
 		nitroPlugins,
 	];
 }
