@@ -126,6 +126,9 @@ render of a `#/` route.
   page as a document, adding its entry as a link would (`replace` replaces it),
   unless the document is being left: a browser aborts those requests when the
   user goes elsewhere, and loading the page then would cancel that navigation.
+- Open: only the window's offset is reset and restored. An element that scrolls in its place (a
+  main area with `overflow: auto`) is a box like a sidebar: a swap that keeps it keeps its offset,
+  so a new path does not start it at the top and Back does not bring back the offset it had.
 - A page swapped in while its response still streams resumes its `@pending`
   boundaries from the arms the server streams, as a landing does: the browser
   never runs their async work again.
@@ -406,6 +409,10 @@ and the props the next page passes flow into it.
 - Marks are attributes, so they move no element or comment index the resume payload counts.
 - Not yet: parts whose state drives branches, async content, behaviours or lists, and leaving kept
   markup out of the navigation fetch.
+- Open: a write a handler makes after `await navigate(...)` goes to the leaving page's instance,
+  which has retired, so it never shows, even when the swap kept the part and carried its state.
+  A component that is not kept starts from the next page's server render on every navigation,
+  the address's own included; nothing in its source says which of the two it gets.
 
 `navigate(href, { replace, scroll })` from `@markless/router` navigates from
 code exactly as a click on `<Link href={href} replace scroll>` does: a page of
