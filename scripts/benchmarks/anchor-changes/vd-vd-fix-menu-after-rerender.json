@@ -1,0 +1,60 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/evaluator"
+			],
+			"delta": 157,
+			"reason": "A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/evaluator"
+			],
+			"delta": 157,
+			"reason": "A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/prerender/evaluator"
+			],
+			"delta": 157,
+			"reason": "A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws",
+			"date": "2026-12-17"
+		}
+	]
+}
