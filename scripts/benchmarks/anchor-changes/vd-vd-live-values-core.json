@@ -151,6 +151,78 @@
 			"delta": 885,
 			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
 			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 140,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 1332,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 140,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
 		}
 	]
 }
