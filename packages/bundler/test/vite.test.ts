@@ -469,6 +469,16 @@ export default function Document({ children }) @{ <Html><body>{children}</body><
 			callTransform(servePlugin(), parentSource, parentFilename, serverContext()),
 		).resolves.toMatchObject({ manifest: expect.any(Object) });
 
+		// A runner that bundles every dependency (a Workers runtime cannot load one from disk) names no package.
+		await expect(
+			callTransform(
+				servePlugin(),
+				parentSource,
+				parentFilename,
+				serverContext({ noExternal: true }),
+			),
+		).resolves.toMatchObject({ manifest: expect.any(Object) });
+
 		await expect(
 			callTransform(
 				servePlugin(),
