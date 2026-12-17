@@ -279,7 +279,7 @@ test('an idle full-stack starter page in dev prints its load line and nothing el
 	const shown = messages.filter((line) => !line.startsWith('debug: [vite] '));
 	expect(shown).toHaveLength(1);
 	expect(shown[0]).toMatch(
-		/^log: markless: page loaded · \d+\.\d KB executed at load \(inline only, resumed from the server HTML\)$/,
+		/^log: markless: page loaded · \d+\.\d KB executed at load \(inline only\)$/,
 	);
 }, 90_000);
 
