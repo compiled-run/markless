@@ -28,7 +28,7 @@ export function runInlineChangesWake(
 	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
 ): void {
 	const root = (document.currentScript as HTMLScriptElement | null)?.closest<Root>('[data-async-container]');
-	const meta = [...document.querySelectorAll(`meta[name="${metaName}"]`)].at(-1)?.getAttribute('content');
+	const meta = document.querySelector(`meta[name="${metaName}"]`)?.getAttribute('content');
 	if (!root || !meta || !resumeModuleUrl || typeof EventSource !== 'function' || root.__mChanges) return;
 	const handoff: ChangesHandoff = (root.__mChanges = { queue: [] });
 	// The answers it holds are this page's; a page the router swaps in asks for its own over the same connection.
