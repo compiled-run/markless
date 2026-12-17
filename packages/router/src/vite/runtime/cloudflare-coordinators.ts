@@ -1,4 +1,4 @@
-import { DurableObject, env } from 'cloudflare:workers';
+import { DurableObject, env, waitUntil } from 'cloudflare:workers';
 import {
 	callCoordinator,
 	type Coordinator,
@@ -23,8 +23,14 @@ export function objectCoordinator(binding: string, key: string): CoordinatorStub
 	const object = namespace.getByName(key);
 	return {
 		fetch: (request) => object.fetch(request),
-		call: async <T>(method: string, ...args: unknown[]) =>
-			(await object.call(method, args)) as T,
+		call: <T>(method: string, ...args: unknown[]) => {
+			const answer = object.call(method, args);
+			// A call the caller does not await still finishes after the response; inside an object there is no request to extend.
+			try {
+				waitUntil(answer.catch(() => {}));
+			} catch {}
+			return answer as Promise<T>;
+		},
 	};
 }
 

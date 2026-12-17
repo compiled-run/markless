@@ -13,6 +13,7 @@ interface DurableObjectState {
 
 declare module 'cloudflare:workers' {
 	export const env: unknown;
+	export function waitUntil(promise: Promise<unknown>): void;
 	export abstract class DurableObject {
 		readonly ctx: DurableObjectState;
 		readonly env: unknown;

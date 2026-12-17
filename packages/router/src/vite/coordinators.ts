@@ -65,11 +65,59 @@ const processTarget = {
 		),
 } satisfies CoordinatorTarget;
 
+/** A Nitro plugin that makes each coordinator when a one-process server starts, so its alarm is armed with no request. */
+export const COORDINATORS_START_ID = 'virtual:markless-router/coordinators-start';
+const RESOLVED_COORDINATORS_START_ID = `\0${COORDINATORS_START_ID}`;
+
+// Presets whose server is one long-lived process; a cluster or a per-request host would hold one coordinator per process.
+const ONE_PROCESS_PRESETS = new Set([
+	'node',
+	'node-server',
+	'node-middleware',
+	'bun',
+	'deno-server',
+	'nitro-dev',
+]);
+
+interface CoordinatorsNitro {
+	readonly options: { readonly preset?: string; readonly dev?: boolean; plugins: string[] };
+}
+
+/** What the Vite plugin and the Nitro module share: the contributions, and the Nitro instance once it is set up. */
+export interface CoordinatorsState {
+	readonly contributions: CoordinatorContribution[];
+	nitro?: CoordinatorsNitro;
+}
+
+export const coordinatorsState = (): CoordinatorsState => ({ contributions: [] });
+
+export function coordinatorsNitroModule(state: CoordinatorsState) {
+	return {
+		name: 'markless-router:coordinators',
+		setup(nitro: CoordinatorsNitro) {
+			state.nitro = nitro;
+		},
+	};
+}
+
 export function coordinatorsPlugin(
-	contributions: CoordinatorContribution[],
+	state: CoordinatorsState,
 	targets: readonly CoordinatorTarget[],
 ): Plugin<CoordinatorsApi> {
+	const contributions = state.contributions;
 	let target: CoordinatorTarget = processTarget;
+	// Nitro reads its plugin list when it bundles the server, after every server environment it builds first.
+	const startWithServer = (fail: (message: string) => never) => {
+		const nitro = state.nitro;
+		if (target !== processTarget || contributions.length === 0 || !nitro) return;
+		const preset = nitro.options.dev ? 'nitro-dev' : (nitro.options.preset ?? 'node-server');
+		if (!ONE_PROCESS_PRESETS.has(preset))
+			fail(
+				`Markless Router: this app needs one ${contributions.map((entry) => `"${entry.name}"`).join(', ')} coordinator for all its requests, and the ${preset} target has no single place to keep it. Build for a long-lived server (node-server, bun, deno-server) or cloudflare-module.`,
+			);
+		if (!nitro.options.plugins.includes(COORDINATORS_START_ID))
+			nitro.options.plugins.push(COORDINATORS_START_ID);
+	};
 	return {
 		name: 'markless-router:coordinators',
 		api: {
@@ -89,11 +137,31 @@ export function coordinatorsPlugin(
 		configResolved(config) {
 			target = targets.find((candidate) => candidate.runsHere(config)) ?? processTarget;
 		},
+		configureServer() {
+			startWithServer((message) => {
+				throw new Error(message);
+			});
+		},
+		buildStart() {
+			if (this.environment.name === 'nitro')
+				startWithServer((message) => this.error(message));
+		},
 		resolveId(source) {
 			if (source === COORDINATORS_ID) return RESOLVED_COORDINATORS_ID;
 			if (source === COORDINATOR_OBJECTS_ID) return RESOLVED_COORDINATOR_OBJECTS_ID;
+			if (source === COORDINATORS_START_ID) return RESOLVED_COORDINATORS_START_ID;
 		},
 		load(id) {
+			if (id === RESOLVED_COORDINATORS_START_ID)
+				return [
+					`import { coordinator } from ${JSON.stringify(COORDINATORS_ID)};`,
+					`export default function startCoordinators() {`,
+					...contributions.map(
+						(entry) => `\tcoordinator(${JSON.stringify(entry.name)});`,
+					),
+					`}`,
+					'',
+				].join('\n');
 			if (id === RESOLVED_COORDINATOR_OBJECTS_ID)
 				return target.entrySource?.(contributions) || 'export {};\n';
 			if (id !== RESOLVED_COORDINATORS_ID) return;

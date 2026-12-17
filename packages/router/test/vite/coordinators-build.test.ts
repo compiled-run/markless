@@ -42,8 +42,23 @@ const COUNTER = `export default class Counter {
 }
 `;
 
-const route = (call: string) =>
-	`import { coordinator } from 'virtual:markless-router/coordinators';\n\nexport default async function handler() {\n\treturn new Response(String(await coordinator('counter').call(${call})));\n}\n`;
+// Arms its alarm when it is made: it is woken with no request only if the server made it at start.
+const BOOT = `export default class Boot {
+	constructor(place) {
+		this.place = place;
+		void place.setAlarm(Date.now() + 100);
+	}
+	async alarm() {
+		await this.place.storage.put('booted', true);
+	}
+	async booted() {
+		return (await this.place.storage.get('booted')) ?? false;
+	}
+}
+`;
+
+const route = (call: string, name = 'counter') =>
+	`import { coordinator } from 'virtual:markless-router/coordinators';\n\nexport default async function handler() {\n\treturn new Response(String(await coordinator('${name}').call(${call})));\n}\n`;
 
 async function app(contribute: boolean): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), 'markless-coordinators-'));
@@ -69,6 +84,8 @@ async function app(contribute: boolean): Promise<string> {
 	await writeFile(join(root, 'api/bump.ts'), route("'bump'"));
 	await writeFile(join(root, 'api/wake.ts'), route("'wakeIn', 200"));
 	await writeFile(join(root, 'api/woken.ts'), route("'woken'"));
+	await writeFile(join(root, 'coordinator/boot.js'), BOOT);
+	await writeFile(join(root, 'api/booted.ts'), route("'booted'", 'boot'));
 	await writeFile(
 		join(root, 'vite.config.ts'),
 		[
@@ -84,6 +101,7 @@ async function app(contribute: boolean): Promise<string> {
 			'\t\t\tconfigResolved(config) {',
 			"\t\t\t\tconst coordinators = config.plugins.find((plugin) => plugin.name === 'markless-router:coordinators');",
 			`\t\t\t\tcoordinators.api.add({ name: 'counter', module: ${JSON.stringify(join(root, 'coordinator/counter.js'))} });`,
+			`\t\t\t\tcoordinators.api.add({ name: 'boot', module: ${JSON.stringify(join(root, 'coordinator/boot.js'))} });`,
 			'\t\t\t},',
 			'\t\t},',
 			'\t],',
@@ -154,10 +172,12 @@ test('a Worker build exports a Durable Object per coordinator and declares its b
 	expect(config.durable_objects).toEqual({
 		bindings: [
 			{ name: 'MARKLESS_COORDINATOR_COUNTER', class_name: 'MarklessCoordinatorCounter' },
+			{ name: 'MARKLESS_COORDINATOR_BOOT', class_name: 'MarklessCoordinatorBoot' },
 		],
 	});
 	expect(config.migrations).toEqual([
 		{ tag: 'markless-counter-v1', new_sqlite_classes: ['MarklessCoordinatorCounter'] },
+		{ tag: 'markless-boot-v1', new_sqlite_classes: ['MarklessCoordinatorBoot'] },
 	]);
 	expect(await readFile(join(root, '.output/server/index.mjs'), 'utf8')).toMatch(
 		/export \{[^}]*\bMarklessCoordinatorCounter\b/,
@@ -165,12 +185,28 @@ test('a Worker build exports a Durable Object per coordinator and declares its b
 	await provesOneCoordinator(await startWrangler(root));
 }, 240_000);
 
-test('a Node build keeps the coordinator in the server process', async () => {
+test('a Node build keeps the coordinator in the server process and makes it when the server starts', async () => {
 	const root = await app(true);
 	await buildFixture({ root, configFile: join(root, 'vite.config.ts') });
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root });
 	stops.push(() => server.close());
+	// Its alarm fired before any request reached it.
+	await new Promise((done) => setTimeout(done, 600));
+	expect(await text(server.origin, '/api/booted')).toBe('true');
 	await provesOneCoordinator(server.origin);
+}, 240_000);
+
+test('a build for a host with no single place to keep a coordinator fails and names the targets that have one', async () => {
+	const root = await app(true);
+	await expect(
+		buildFixture({
+			root,
+			configFile: join(root, 'vite.config.ts'),
+			nitro: { preset: 'vercel' },
+		}),
+	).rejects.toThrow(
+		/needs one "counter", "boot" coordinator for all its requests, and the vercel target has no single place to keep it/,
+	);
 }, 240_000);
 
 test('a Worker build of an app with no coordinator declares no object and exports none', async () => {
