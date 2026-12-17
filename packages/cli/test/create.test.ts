@@ -312,14 +312,8 @@ test('an --editor that npm create kept as its own setting still picks the editor
 	const cases = [
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'zed' }, editor: 'zed' },
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'none' }, editor: 'none' },
-		{
-			env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' },
-			editor: 'vscode',
-		},
-		{
-			env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' },
-			editor: 'vscode',
-		},
+		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' }, editor: 'vscode' },
+		{ env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' }, editor: 'vscode' },
 	] as const;
 	for (const { env, editor } of cases) {
 		const root = await makeWorkspace();
@@ -652,7 +646,10 @@ test('generates docs with MDX routes and the components they show', async () => 
 	await expect(readdir(join(appRoot, 'components'))).resolves.toEqual(['docs']);
 	await expect(
 		readdir(join(appRoot, 'components/docs')).then((names) => names.toSorted()),
-	).resolves.toEqual(['Article.tsrx', 'Nav.tsrx']);
+	).resolves.toEqual([
+		'Article.tsrx',
+		'Nav.tsrx',
+	]);
 	expect(indexMdx).toContain('# Markless Router Docs');
 	expect(catchAllMdx).toContain('<Nav />');
 	expect(catchAllMdx).toContain('<Article title="Guide">');
@@ -700,12 +697,11 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 				expect(range, `${format} dep ${name}`).not.toContain('catalog:');
 				expect(range, `${format} dep ${name}`).not.toContain('link:');
 				expect(range, `${format} dep ${name}`).not.toContain('file:');
-				expect(range, `${format} dep ${name}`).toMatch(
-					/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/,
-				);
+				expect(range, `${format} dep ${name}`).toMatch(/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/);
 			}
 		}),
 	);
+
 });
 
 test('a node-format manifest lets npm and pnpm install the vite-plus vite alias', async () => {
@@ -1103,9 +1099,7 @@ test('refuses, explains, and still succeeds when a declared member cannot instal
 			`To install: run \`${manager} install\` at ${root}, or move packages/newapp outside that workspace.`,
 		);
 		// A skipped install is not a failed one: the app is still scaffolded.
-		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(
-			true,
-		);
+		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(true);
 	}
 });
 
