@@ -4,6 +4,12 @@ import { parseTOML } from 'confbox/toml';
 import { dirname, join, resolve } from 'pathe';
 import type { Plugin } from 'vite';
 import { buildRouteManifestFromFileIds, normalizeRouteFileId } from '../route-manifest.ts';
+import {
+	COORDINATOR_OBJECTS_ID,
+	coordinatorsSource,
+	type CoordinatorContribution,
+	type CoordinatorTarget,
+} from './coordinators.ts';
 import { FRAGMENT_PATH_PREFIX } from './fragment-navigation.ts';
 import { isCloudflarePreset } from './nitro-compressed-assets.ts';
 
@@ -82,9 +88,83 @@ export default {
 };
 `;
 
+const pascal = (name: string) =>
+	name
+		.split('-')
+		.map((part) => part[0]!.toUpperCase() + part.slice(1))
+		.join('');
+
+/** The Durable Object class the Worker exports for a coordinator, and the binding request code reaches it through. */
+export function coordinatorObjectNames(name: string): { className: string; binding: string } {
+	return {
+		className: `MarklessCoordinator${pascal(name)}`,
+		binding: `MARKLESS_COORDINATOR_${name.replaceAll('-', '_').toUpperCase()}`,
+	};
+}
+
+function coordinatorObjectsSource(contributions: readonly CoordinatorContribution[]): string {
+	if (contributions.length === 0) return '';
+	return [
+		`import { coordinatorObject } from '@markless/router/vite/runtime/cloudflare-coordinators';`,
+		...contributions.map(
+			(contribution, index) =>
+				`import Coordinator${index} from ${JSON.stringify(contribution.module)};\nexport const ${coordinatorObjectNames(contribution.name).className} = coordinatorObject(Coordinator${index});`,
+		),
+		'',
+	].join('\n');
+}
+
+type CoordinatorWrangler = {
+	durable_objects?: { bindings?: { name: string; class_name: string }[] };
+	migrations?: { tag: string; new_sqlite_classes?: string[]; new_classes?: string[] }[];
+};
+
+// Each coordinator gets its binding and, once, a migration creating its class; an app's own objects and migrations stay first.
+export function withCoordinatorObjects(
+	config: CoordinatorWrangler,
+	contributions: readonly CoordinatorContribution[],
+): void {
+	if (contributions.length === 0) return;
+	const bindings = (config.durable_objects ??= {}).bindings ?? [];
+	config.durable_objects.bindings = bindings;
+	const migrations = (config.migrations ??= []);
+	const created = new Set(
+		migrations.flatMap((step) => [
+			...(step.new_sqlite_classes ?? []),
+			...(step.new_classes ?? []),
+		]),
+	);
+	for (const { name } of contributions) {
+		const { className, binding } = coordinatorObjectNames(name);
+		if (!bindings.some((entry) => entry.name === binding))
+			bindings.push({ name: binding, class_name: className });
+		if (!created.has(className))
+			migrations.push({ tag: `markless-${name}-v1`, new_sqlite_classes: [className] });
+	}
+}
+
+/** A Worker build reaches each coordinator as a Durable Object; dev keeps them in its one process. */
+export const cloudflareCoordinatorTarget: CoordinatorTarget = {
+	name: 'cloudflare',
+	runsHere: (config) =>
+		config.command === 'build' &&
+		(config.environments.nitro?.resolve.conditions.includes('workerd') ?? false),
+	requestSource: (contributions) =>
+		coordinatorsSource(
+			contributions,
+			`import { objectCoordinator } from '@markless/router/vite/runtime/cloudflare-coordinators';`,
+			(contribution) =>
+				`objectCoordinator(${JSON.stringify(coordinatorObjectNames(contribution.name).binding)}, key)`,
+		),
+	entrySource: coordinatorObjectsSource,
+};
+
 // Cloudflare serves an asset only at the URL its file name implies and redirects the other spelling,
 // so a prerendered page is written as `guide.html` for `/guide` and `guide/index.html` for `/guide/`.
-export function cloudflareModule(configured: { readonly autoSubfolderIndex: boolean }) {
+export function cloudflareModule(configured: {
+	readonly autoSubfolderIndex: boolean;
+	readonly coordinators: readonly CoordinatorContribution[];
+}) {
 	return {
 		name: 'markless-router:cloudflare',
 		async setup(nitro: CloudflareNitro) {
@@ -104,7 +184,9 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 				await mkdir(dir, { recursive: true });
 				await writeFile(
 					entry,
-					edgeCacheEntrySource(nitro.options.entry, await versionBinding(nitro)),
+					edgeCacheEntrySource(nitro.options.entry, await versionBinding(nitro)) +
+						// Loaded when Nitro bundles the Worker, so a coordinator a feature adds during the build is in it; none adds no code.
+						`export * from ${JSON.stringify(COORDINATOR_OBJECTS_ID)};\n`,
 				);
 				nitro.options.entry = entry;
 			}
@@ -121,10 +203,12 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 					await readFile(join(serverDir, 'wrangler.json'), 'utf8').catch(() => '{}'),
 				) as WranglerConfig;
 				if (config.main && !config.pages_build_output_dir) {
-					const own = config as WranglerConfig & {
-						version_metadata?: { binding?: string };
-					};
+					const own = config as WranglerConfig &
+						CoordinatorWrangler & {
+							version_metadata?: { binding?: string };
+						};
 					own.version_metadata ??= { binding: CLOUDFLARE_VERSION_BINDING };
+					withCoordinatorObjects(own, configured.coordinators);
 					await writeFile(
 						join(serverDir, 'wrangler.json'),
 						`${JSON.stringify(own, null, 2)}\n`,
