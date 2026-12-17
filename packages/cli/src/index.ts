@@ -21,9 +21,11 @@ import {
 	detectEnclosingWorkspace,
 	joinsWorkspace,
 	planInstall,
+	standsAlone,
 	workspaceJoinNote,
 	type EnclosingWorkspace,
 } from './workspace.ts';
+import { pnpmWorkspaceYaml } from './pnpm-settings.ts';
 import { STARTER_DEV_PORTS } from './starter-ports.ts';
 
 export { STARTER_DEV_PORTS } from './starter-ports.ts';
@@ -432,7 +434,7 @@ export class CreateProgram {
 		await writeStarter(
 			{ ...options, editor: options.editor ?? detectEditor(runtime.env) },
 			targetDir,
-			runtime.fs,
+			runtime,
 		);
 
 		if (options.git) {
@@ -805,9 +807,16 @@ async function ensureWritableTarget(
 async function writeStarter(
 	options: CreateOptions & { readonly editor: Editor },
 	targetDir: string,
-	fs: ProgramFileSystem,
+	runtime: ProgramRuntime,
 ): Promise<void> {
+	const fs = runtime.fs;
 	const files = await starterFiles(options, fs);
+	if (
+		options.packageManager === 'pnpm' &&
+		standsAlone({ enclosing: options.enclosingWorkspace, workspace: options.workspace })
+	) {
+		files.push({ path: 'pnpm-workspace.yaml', contents: pnpmWorkspaceYaml(runtime.env) });
+	}
 
 	await Promise.all(
 		files.map(async (file) => {

@@ -241,7 +241,9 @@ describe('the create figure plays the real CLI', () => {
 		);
 		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<Nav />');
 		expect(template('starters/docs/pages/docs/[...slug].mdx')).toContain('<Article');
-		expect(template('starters/docs/components/docs/Article.tsrx')).toContain('<h1>{title}</h1>');
+		expect(template('starters/docs/components/docs/Article.tsrx')).toContain(
+			'<h1>{title}</h1>',
+		);
 		expect(template('starters/docs/components/docs/Nav.tsrx')).toContain(
 			'<nav aria-label="Docs">',
 		);
@@ -253,9 +255,7 @@ describe('the create figure plays the real CLI', () => {
 		expect(template('common/tsconfig.json')).toContain('@tsrx/content-mapper');
 		expect(template('common/gitignore')).toContain('node_modules/');
 		expect(template('common/scripts/route-types.mjs')).toContain('writeRouteTypes');
-		expect(template('common/.vscode/extensions.json')).toContain(
-			'TSRX.tsrx-vscode-plugin',
-		);
+		expect(template('common/.vscode/extensions.json')).toContain('TSRX.tsrx-vscode-plugin');
 		expect(template('common/.vscode/settings.json')).toContain('js/ts.experimental.useTsgo');
 		expect(template('common/.zed/settings.json')).toContain('"tsrx": true');
 	});
@@ -463,7 +463,11 @@ describe('the create figure plays the real CLI', () => {
 					rows.findIndex((r) => r.text === 'Markless app ready.'),
 				);
 				expect(steps.map((r) => r.text)).toEqual(created.body.split('\n').filter(Boolean));
-				expect([...landed(run)].sort()).toEqual(cli.paths);
+				// The folder draws the starter's template files; pnpm's own settings file is not drawn.
+				expect([...landed(run)].sort()).toEqual(
+					cli.paths.filter((p) => manager !== 'pnpm' || p !== 'pnpm-workspace.yaml'),
+				);
+				expect(cli.paths.includes('pnpm-workspace.yaml')).toBe(manager === 'pnpm');
 			}
 	});
 

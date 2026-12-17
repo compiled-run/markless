@@ -312,8 +312,14 @@ test('an --editor that npm create kept as its own setting still picks the editor
 	const cases = [
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'zed' }, editor: 'zed' },
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'none' }, editor: 'none' },
-		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' }, editor: 'vscode' },
-		{ env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' }, editor: 'vscode' },
+		{
+			env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' },
+			editor: 'vscode',
+		},
+		{
+			env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' },
+			editor: 'vscode',
+		},
 	] as const;
 	for (const { env, editor } of cases) {
 		const root = await makeWorkspace();
@@ -424,10 +430,12 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		build: 'vp build',
 		check: 'vp check && vp run typecheck',
 		dev: 'vp dev',
+		fmt: 'vp fmt',
 		lint: 'vp lint',
 		postinstall: "node -e \"import('@tsrx/oxc/compat').then((oxc) => oxc.setupCompatibility())\"",
 		preview: 'vp preview',
-		test: 'vp test',
+		test: 'vp test run',
+		'test:watch': 'vp test',
 		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
 	});
 	expect(packageJson.dependencies).toMatchObject({
@@ -504,7 +512,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
 	expect(viteConfig).not.toContain('markless-router-env');
 	expect(viteConfig).toContain("lint: {\n\t\tcategories: { correctness: 'error' },\n\t},");
-	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsrx'],");
+	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsrx', 'pnpm-workspace.yaml'],");
 	// `test` passes on a new app before it has a test file.
 	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });
@@ -643,10 +651,7 @@ test('generates docs with MDX routes and the components they show', async () => 
 	await expect(readdir(join(appRoot, 'components'))).resolves.toEqual(['docs']);
 	await expect(
 		readdir(join(appRoot, 'components/docs')).then((names) => names.toSorted()),
-	).resolves.toEqual([
-		'Article.tsrx',
-		'Nav.tsrx',
-	]);
+	).resolves.toEqual(['Article.tsrx', 'Nav.tsrx']);
 	expect(indexMdx).toContain('# Markless Router Docs');
 	expect(catchAllMdx).toContain('<Nav />');
 	expect(catchAllMdx).toContain('<Article title="Guide">');
@@ -694,11 +699,12 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 				expect(range, `${format} dep ${name}`).not.toContain('catalog:');
 				expect(range, `${format} dep ${name}`).not.toContain('link:');
 				expect(range, `${format} dep ${name}`).not.toContain('file:');
-				expect(range, `${format} dep ${name}`).toMatch(/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/);
+				expect(range, `${format} dep ${name}`).toMatch(
+					/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/,
+				);
 			}
 		}),
 	);
-
 });
 
 test('a node-format manifest lets npm and pnpm install the vite-plus vite alias', async () => {
@@ -708,14 +714,41 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 	const manifest = JSON.parse(await readFile(join(root, 'alias-app/package.json'), 'utf-8')) as {
 		devDependencies: Record<string, string>;
 		overrides?: Record<string, string>;
-		pnpm?: { peerDependencyRules?: { allowAny?: string[] } };
+		pnpm?: unknown;
 	};
 
 	// The alias installs under vite-plus-core's own version, outside the exact vite peer the router and bundler declare:
-	// npm refuses the install unless the override names it, and pnpm warns unless told to allow it.
+	// npm refuses the install unless the override names it; pnpm's rule lives in pnpm-workspace.yaml.
 	expect(manifest.devDependencies.vite).toMatch(/^npm:@voidzero-dev\/vite-plus-core@/);
 	expect(manifest.overrides).toEqual({ vite: '$vite' });
-	expect(manifest.pnpm?.peerDependencyRules?.allowAny).toEqual(['vite']);
+	// pnpm 12 ignores the `pnpm` field and warns about it on every command.
+	expect(manifest.pnpm).toBeUndefined();
+});
+
+test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing pnpm reads', async () => {
+	const cases = [
+		['pnpm/12.29.0 npm/? node/v24.15.0', "overrides:\n  'vite:peer': '*'\n"],
+		['pnpm/12.16.0 npm/? node/v24.15.0', 'peerDependencyRules:\n  allowAny:\n    - vite\n'],
+		['pnpm/10.33.2 npm/? node/v24.15.0', 'peerDependencyRules:\n  allowAny:\n    - vite\n'],
+	] as const;
+	for (const [userAgent, settings] of cases) {
+		const root = await makeWorkspace();
+		await new CreateProgram().run(
+			['pnpm-app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+			runtime(root, { env: { npm_config_user_agent: userAgent } }),
+		);
+		await expect(
+			readFile(join(root, 'pnpm-app/pnpm-workspace.yaml'), 'utf-8'),
+			userAgent,
+		).resolves.toBe(settings);
+	}
+
+	const root = await makeWorkspace();
+	await new CreateProgram().run(
+		['npm-app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+		runtime(root, { env: { npm_config_user_agent: 'npm/11.6.2 node/v24.15.0' } }),
+	);
+	await expect(exists(join(root, 'npm-app/pnpm-workspace.yaml'))).resolves.toBe(false);
 });
 
 test('tells every package manager a dev command it accepts, in the output and the README', async () => {
@@ -834,7 +867,7 @@ const MANAGER_LANES = [
 		flavor: 'pnpm',
 		format: 'node',
 		manager: 'pnpm',
-		standaloneArgs: ['install', '--ignore-workspace'],
+		standaloneArgs: ['install'],
 		userAgent: 'pnpm/10.33.2 npm/? node/v24.15.0',
 	},
 	{
@@ -1096,14 +1129,16 @@ test('refuses, explains, and still succeeds when a declared member cannot instal
 			`To install: run \`${manager} install\` at ${root}, or move packages/newapp outside that workspace.`,
 		);
 		// A skipped install is not a failed one: the app is still scaffolded.
-		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(true);
+		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(
+			true,
+		);
 	}
 });
 
 test('installs a declared member on its own when the manager offers a way to', async () => {
 	const expected: Record<string, readonly string[]> = {
 		npm: ['install', '--workspaces=false'],
-		pnpm: ['install', '--ignore-workspace'],
+		pnpm: ['install'],
 		'yarn-berry': ['install'],
 	};
 
@@ -1202,6 +1237,8 @@ test('asks how to install an app that would land inside a workspace it does not 
 		"packages:\n  - 'packages/*'\n  - 'newapp'\n",
 	);
 	expect(spawnCalls).toEqual([{ args: ['install'], command: 'pnpm', cwd: root }]);
+	// A member's own pnpm-workspace.yaml would make pnpm treat it as a separate project.
+	await expect(exists(join(root, 'newapp/pnpm-workspace.yaml'))).resolves.toBe(false);
 });
 
 test('keeps the app separate when the prompt is answered that way', async () => {
@@ -1213,9 +1250,7 @@ test('keeps the app separate when the prompt is answered that way', async () => 
 
 	expect(events.join('\n')).toContain(`Workspace: Separate from ${root}`);
 	await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf-8')).resolves.toBe(before);
-	expect(spawnCalls).toEqual([
-		{ args: ['install', '--ignore-workspace'], command: 'pnpm', cwd: join(root, 'newapp') },
-	]);
+	expect(spawnCalls).toEqual([{ args: ['install'], command: 'pnpm', cwd: join(root, 'newapp') }]);
 });
 
 test('never asks, and never reports a workspace, for an app that is already a member', async () => {
@@ -1357,11 +1392,13 @@ test('scaffolding the frameless shape installs only the new app', async () => {
 
 	expect(spawnCalls).toEqual([
 		{
-			args: ['install', '--ignore-workspace'],
+			args: ['install'],
 			command: 'pnpm',
 			cwd: join(root, 'nested/newapp'),
 		},
 	]);
+	// pnpm stops its walk up at the app's own pnpm-workspace.yaml.
+	await expect(exists(join(root, 'nested/newapp/pnpm-workspace.yaml'))).resolves.toBe(true);
 	await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf-8')).resolves.toBe(workspaceYaml);
 	await expect(exists(join(root, 'node_modules'))).resolves.toBe(false);
 	await expect(exists(join(root, 'pnpm-lock.yaml'))).resolves.toBe(false);

@@ -271,6 +271,10 @@
 			"why": "starts the bundler's build-worker pool, whose worker file src/build-workers.ts picks at run time (.ts or .js)"
 		},
 		{
+			"test": "packages/cli/test/starter-packed-install.test.ts",
+			"why": "runs `pnpm build`, packs every release package, installs each starter with pnpm 12 and runs its `vp build` through spawnSync"
+		},
+		{
 			"test": "packages/router/test/navigation-chunk.test.ts",
 			"why": "runs `pnpm --filter @markless/fixture-router build` through execFile"
 		},
