@@ -150,7 +150,6 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 	// thing to the inline primer: nothing further is coming for this root.
 	(root as OverlayInstalledRoot).__marklessOverlayInstalled = true;
 	if (!root.querySelector?.(OVERLAY_SELECTOR)) return undefined;
-	const owner = ownerDocumentOf(root);
 	const observerFactory = (
 		globalThis as unknown as { readonly MutationObserver?: typeof MutationObserver }
 	).MutationObserver;
@@ -167,7 +166,7 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 			const wasShown = record.oldValue === null;
 			const isShown = !element.hidden;
 			if (wasShown === isShown) continue;
-			if (isShown) enlist(element, owner, true);
+			if (isShown) enlist(element, true);
 			else release(element);
 		}
 	});
@@ -183,7 +182,7 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 	// that set, and currently shown is open BECAUSE its binding says so, which is
 	// enlistment. An element outside the set looks identical in the DOM and is
 	// left alone - that is the inline shape, and it stays free.
-	for (const element of hiddenBoundSurfaces(root)) enlist(element, owner, false);
+	for (const element of hiddenBoundSurfaces(root)) enlist(element, false);
 
 	// The Escape that woke this page arrived before there was anything to report
 	// it to. Reporting it now, to whatever the enlistment above left topmost, is
@@ -198,10 +197,6 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 		for (const entry of [...stack].reverse())
 			if (root === entry.element || root.contains?.(entry.element)) release(entry.element);
 	};
-}
-
-function ownerDocumentOf(root: Element | Document): Document {
-	return (root as Element).ownerDocument ?? (root as Document);
 }
 
 function hiddenBoundSurfaces(root: Element | Document): ReadonlyArray<HTMLElement> {
@@ -274,8 +269,10 @@ function reportDetachedEntry(element: HTMLElement): void {
 	);
 }
 
-function enlist(element: HTMLElement, owner: Document, becameShown: boolean): void {
+function enlist(element: HTMLElement, becameShown: boolean): void {
 	if (findEntry(element)) return;
+	// Read at enlistment: a root rendered in the browser is observed while still in its template's document.
+	const owner = element.ownerDocument;
 	const hint = element.matches?.(HINT_SELECTOR) === true;
 	// Reported before the newcomer joins, so a hint's own handler hiding it
 	// releases a stack the newcomer is not yet on. A hint the newcomer sits

@@ -42,6 +42,20 @@ test('SSR resume: an attach in a child reads the handle its ancestor binds', asy
 	await eachReaderSeesTheSurface(screen.container as HTMLElement, ['one']);
 });
 
+test('CSR: a modal rendered in the browser opens, locks page scroll and reads modal.state().contentEl in attach', async () => {
+	const errors: unknown[] = [];
+	const onError = (event: ErrorEvent) => errors.push(event.error);
+	window.addEventListener('error', onError);
+	try {
+		const screen = await render(DirectPage);
+		await eachReaderSeesTheSurface(screen.container as HTMLElement, ['one']);
+		expect(document.body.style.overflow).toBe('hidden');
+		expect(errors).toEqual([]);
+	} finally {
+		window.removeEventListener('error', onError);
+	}
+});
+
 test('SSR resume: a component directly in a modal content reads modal.state().contentEl in attach', async () => {
 	const screen = await renderSSR(DirectPage);
 	await eachReaderSeesTheSurface(screen.container as HTMLElement, ['one']);
