@@ -273,8 +273,7 @@ function registerArmNow(
 		if (!element) throw armRecordHostMissingError(record.hostNodeId, 'event');
 		deps.addEventRecord(element, record);
 	}
-	const armLists = branchWiredListIds(update.armRecords);
-	deferred.repeats.push(...materialized.keyedRepeats.filter((repeat) => !armLists.has(repeat.id)));
+	deferred.repeats.push(...materialized.keyedRepeats);
 	for (const branch of materialized.branches)
 		if (branch.servedArmRecords && branch.startAnchor && 'nodeType' in branch.startAnchor)
 			registerArmNow(deps, installEventType, branch as ResumeArmRange, { armRecords: branch.servedArmRecords }, deferred, true);
@@ -339,26 +338,12 @@ function assertNativeArmRecordHosts(update: ArmCommitUpdate): void {
 		for (const record of records)
 			if (!elements.has(record.hostNodeId))
 				throw armRecordHostMissingError(record.hostNodeId, 'native');
-	const armLists = branchWiredListIds(update.armRecords);
+	// A list whose parent an @if arm renders is its branch's to wire.
+	const armLists = (update.armRecords.branches ?? []).flatMap((branch) => (branch.armRecords ?? []).flatMap((arm) => arm.repeatParents ?? []));
 	const repeat = (update.armRecords.keyedRepeats ?? []).find(
-		(record) => !elements.has(record.parentHostNodeId) && !armLists.has(record.id),
+		(record) => !elements.has(record.parentHostNodeId) && !armLists.some((list) => list.repeatId === record.id),
 	);
 	if (repeat) throw armRecordHostMissingError(repeat.parentHostNodeId, 'keyed repeat');
-}
-
-// A list whose parent an @if arm renders is wired by its branch, against the arm that shows, and nowhere else.
-function branchWiredListIds(records: ResumeArmRecordSet): ReadonlySet<string> {
-	const lists = new Set(
-		(records.branches ?? []).flatMap((branch) =>
-			(branch.armRecords ?? []).flatMap((arm) => (arm.repeatParents ?? []).map((list) => list.repeatId)),
-		),
-	);
-	for (let grew = lists.size > 0; grew; ) {
-		grew = false;
-		for (const { id, enclosingRow: at } of records.keyedRepeats ?? [])
-			if (at && !lists.has(id) && lists.has((at.prefix ?? '') + at.repeatId)) grew = !!lists.add(id);
-	}
-	return lists;
 }
 
 function registerArmDomUpdates(
