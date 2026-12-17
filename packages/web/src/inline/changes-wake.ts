@@ -1,8 +1,9 @@
 import {
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
+	ANSWERS_NONE,
+	CHANGES_LATE_PROPERTY,
 	CHANGES_PATH,
-	HELD_HEADER,
 	type ChangesHandoff,
 	type ChangesStamp,
 } from '../fns/changes-protocol.ts';
@@ -33,7 +34,8 @@ export function runInlineChangesWake(
 	metaName: string,
 	path: string,
 	answersPrefix: string,
-	heldHeader: string,
+	none: string,
+	lateProperty: string,
 	resumeModuleUrl: string | undefined,
 	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
 ): void {
@@ -49,6 +51,10 @@ export function runInlineChangesWake(
 		failures: 0,
 	});
 	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
+	// Values that settled after the head are stamped at the document's end, for this address and version only.
+	(globalThis as Record<string, unknown>)[lateProperty] = (late: ChangesStamp) => {
+		if (late.page === address && late.v === stamp.v) for (const name in late.held) held[name] ??= late.held[name]!;
+	};
 	let version = stamp.v;
 	let pulling = false;
 	let again = false;
@@ -79,20 +85,30 @@ export function runInlineChangesWake(
 		pulling = true;
 		again = false;
 		try {
-			const response = await fetch(answersPrefix + address, {
-				headers: { [heldHeader]: JSON.stringify(held) },
+			// Sorted, so every viewer holding the same answers asks for the same address.
+			const names = Object.keys(held).sort();
+			const digests = names.length
+				? btoa(JSON.stringify(names.map((name) => [name, held[name]])))
+						.replace(/\+/g, '-')
+						.replace(/\//g, '_')
+						.replace(/=+$/, '')
+				: none;
+			const response = await fetch(`${answersPrefix}/${version || none}/${digests}${address}`, {
 				credentials: 'same-origin',
 				cache: 'no-store',
 				redirect: 'manual',
 			});
 			if (response.status === 200 && response.headers.get('content-type')?.startsWith('application/json')) {
 				const text = await response.text();
-				Object.assign(held, (JSON.parse(text) as ChangesStamp).held);
-				if (handoff.deliver) handoff.deliver(text);
-				else {
-					handoff.queue.push(text);
-					void wake();
-				}
+				const answered = JSON.parse(text) as ChangesStamp & { readonly values?: unknown; readonly load?: unknown };
+				Object.assign(held, answered.held);
+				// A shared cache's "nothing differs" is an empty answer, which leaves the page asleep like a 204.
+				if (answered.values || answered.load)
+					if (handoff.deliver) handoff.deliver(text);
+					else {
+						handoff.queue.push(text);
+						void wake();
+					}
 				// A redirect, a refusal or an error is what a request for the page now answers: these values are no longer this viewer's.
 			} else if (response.status !== 204) handoff.ended = true;
 		} catch {}
@@ -130,7 +146,7 @@ export function runInlineChangesWake(
 }
 
 export function createInlineChangesWakeSource(resumeModuleUrl: string | undefined, wakes: InlineWakeSources): string {
-	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, HELD_HEADER, resumeModuleUrl]
+	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, resumeModuleUrl]
 		.map((value) => JSON.stringify(value ?? null))
 		.join(',')},${wakes.moduleLoader});`;
 }

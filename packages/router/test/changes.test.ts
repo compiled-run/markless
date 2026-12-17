@@ -112,8 +112,9 @@ test('a closed connection frees its place under the bound', async () => {
 	expect(connect('slot-again', '198.51.100.4').response.status).toBe(200);
 });
 
-test('a digest names an answer by its content alone', async () => {
+test('a digest names an answer by its content alone', () => {
 	const open = { status: 'fulfilled', key: null, value: { job: 'open' } };
-	expect(await answerDigest(open)).toBe(await answerDigest({ ...open }));
-	expect(await answerDigest(open)).not.toBe(await answerDigest({ ...open, value: { job: 'closed' } }));
+	expect(answerDigest(open)).toBe(answerDigest({ ...open }));
+	expect(answerDigest(open)).not.toBe(answerDigest({ ...open, value: { job: 'closed' } }));
+	expect(answerDigest(open)).toMatch(/^[\da-z]{1,11}$/);
 });
