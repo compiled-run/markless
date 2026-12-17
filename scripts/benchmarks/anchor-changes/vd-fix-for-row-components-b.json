@@ -1,152 +1,6 @@
 {
 	"changes": [
 		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-arm-keyed-repeats"
-			],
-			"delta": 415,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-arm-lists"
-			],
-			"delta": 673,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-branches"
-			],
-			"delta": 108,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-commit-arm"
-			],
-			"delta": 219,
-			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-runtime"
-			],
-			"delta": 62,
-			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-csr",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": 207,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-arm-keyed-repeats"
-			],
-			"delta": 415,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-arm-lists"
-			],
-			"delta": 673,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-branches"
-			],
-			"delta": 108,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-commit-arm"
-			],
-			"delta": 219,
-			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-runtime"
-			],
-			"delta": 62,
-			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-plus",
-				"maxRuntimeChunkGzipBytes",
-				"measured"
-			],
-			"delta": -1,
-			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-plus",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": 68,
-			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
-			"date": "2026-12-17"
-		},
-		{
 			"surface": "perf-guards",
 			"path": [
 				"loadWeight",
@@ -260,6 +114,152 @@
 			],
 			"delta": 415,
 			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 415,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-lists"
+			],
+			"delta": 673,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 108,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 219,
+			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": 62,
+			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 216,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch and adopt the rows the commit drew, measured again on main with the empty-arm and dev-log changes",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 415,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-lists"
+			],
+			"delta": 673,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 108,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 219,
+			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": 62,
+			"reason": "a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 4,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch and adopt the rows the commit drew, measured again on main with the empty-arm and dev-log changes",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 77,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch and adopt the rows the commit drew, measured again on main with the empty-arm and dev-log changes",
 			"date": "2026-12-17"
 		}
 	]
