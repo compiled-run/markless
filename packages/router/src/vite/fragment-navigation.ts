@@ -143,12 +143,18 @@ export function startFragmentNavigation(
 	let starting: Promise<FragmentNavigationApi> | undefined;
 	// Held while phase has the PRESSED bit.
 	let pressed: FragmentEarly | undefined;
-	const preload = (item: FragmentPreload) => {
+	const preload = (item: FragmentPreload, pressing: boolean) => {
 		const href = new URL(typeof item === 'string' ? item : item.href, d.baseURI).href;
 		if (arriving.has(href)) return;
 		const link = d.createElement('link');
-		// A destination stylesheet loads beside its page, not once the page has arrived.
 		if (typeof item !== 'string' && 'as' in item) {
+			// A preload the page does not use within seconds is a browser warning: a link not yet pressed only prefetches its stylesheet, and nothing waits on it.
+			if (!pressing) {
+				link.rel = 'prefetch';
+				link.href = href;
+				d.head.appendChild(link);
+				return;
+			}
 			link.rel = 'preload';
 			link.as = item.as;
 		} else {
@@ -204,7 +210,7 @@ export function startFragmentNavigation(
 		});
 		response.catch(() => {});
 		// After the page fetch, so an origin's per-host connection limit never queues the page behind its code.
-		for (const item of [...intent.code, ...code]) preload(item);
+		for (const item of [...intent.code, ...code]) preload(item, clicking);
 		pressed = { url: url.href, at: w.performance.now(), controller, response };
 		move(phase | PRESSED);
 	};
@@ -473,11 +479,15 @@ export function runFragmentNavigation(
 		return element?.closest('a[href]');
 	};
 	// The destination's landing plan and the swap module; intent adds the swap's lazy modules leaving this page needs, a guess never.
-	const preloadCode = (url: URL, low: boolean) => {
+	// Its stylesheets are preloaded only once the visitor follows the link: before that they are prefetched, which no swap waits on.
+	const preloadCode = (url: URL, low: boolean, following = false) => {
 		const present = new Set(
 			[...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
 				(link) => link.href,
 			),
+		);
+		const prefetched = new Set(
+			[...d.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"]')].map((link) => link.href),
 		);
 		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
 		for (const item of [
@@ -489,8 +499,16 @@ export function runFragmentNavigation(
 			const entry = typeof item === 'string' ? { href: item } : item;
 			const href = new URL(entry.href, d.baseURI).href;
 			if (present.has(href) || arriving.has(href)) continue;
-			present.add(href);
 			const link = d.createElement('link');
+			if ('as' in entry && !following) {
+				if (prefetched.has(href)) continue;
+				prefetched.add(href);
+				link.rel = 'prefetch';
+				link.href = href;
+				d.head.appendChild(link);
+				continue;
+			}
+			present.add(href);
 			if ('as' in entry) {
 				link.rel = 'preload';
 				link.as = entry.as;
@@ -528,8 +546,8 @@ export function runFragmentNavigation(
 		for (let index = 0; index < tags.length; index++) tags[index]!.textContent = raw[index]!;
 		return doc;
 	};
-	// A stylesheet the next page adds is preloaded once its HTML arrives: the swap waits for it, a click should not.
-	const preloadStyles = (doc: Document) => {
+	// A stylesheet the next page adds starts once its HTML arrives: the swap waits for it, a click should not. Until the link is followed it is only prefetched.
+	const preloadStyles = (doc: Document, following: boolean) => {
 		for (const link of doc.head.querySelectorAll<HTMLLinkElement>(
 			'link[rel="stylesheet"][href]',
 		)) {
@@ -537,7 +555,7 @@ export function runFragmentNavigation(
 			const key = link.getAttribute(config.stylesheetKeyAttribute);
 			if (
 				[...d.querySelectorAll<HTMLLinkElement>('link[href]')].some(
-					(own) => own.href === href,
+					(own) => own.href === href && !(following && own.rel === 'prefetch'),
 				) ||
 				(key !== null &&
 					[...d.head.children].some(
@@ -546,8 +564,8 @@ export function runFragmentNavigation(
 			)
 				continue;
 			const preload = d.createElement('link');
-			preload.rel = 'preload';
-			preload.as = 'style';
+			preload.rel = following ? 'preload' : 'prefetch';
+			if (following) preload.as = 'style';
 			preload.href = href;
 			for (const name of ['media', 'crossorigin', 'integrity'])
 				if (link.hasAttribute(name)) preload.setAttribute(name, link.getAttribute(name)!);
@@ -615,6 +633,7 @@ export function runFragmentNavigation(
 		url: string,
 		text: string,
 		rest?: ReadableStreamDefaultReader<Uint8Array>,
+		following = false,
 	): FragmentFetched => {
 		const at = text.indexOf(config.regionEndMarker);
 		const prefix = at === -1 ? text : text.slice(0, at);
@@ -627,7 +646,7 @@ export function runFragmentNavigation(
 			get doc() {
 				if (!doc) {
 					doc = parseAsLoaded(prefix);
-					preloadStyles(doc);
+					preloadStyles(doc, following);
 				}
 				return doc;
 			},
@@ -724,6 +743,7 @@ export function runFragmentNavigation(
 						finalUrl.href,
 						text,
 						speculative ? drain(reader, closed, (more) => (bytes += more)) : reader,
+						!speculative,
 					);
 					if (entry.phase === WANTED) void arrived.doc;
 					return hold(entry, arrived, text.length);
@@ -731,7 +751,7 @@ export function runFragmentNavigation(
 				const chunk = await reader.read();
 				if (chunk.done) {
 					closed();
-					const arrived = fragmentOf(finalUrl.href, text + decoder.decode());
+					const arrived = fragmentOf(finalUrl.href, text + decoder.decode(), undefined, !speculative);
 					if (!speculative) void arrived.doc;
 					return hold(entry, arrived, text.length);
 				}

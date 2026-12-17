@@ -38,7 +38,7 @@ export const EXECUTION_LOG_GESTURE_EVENTS = [
 	'keydown',
 ] as const;
 
-// Fired many times a second, so a line prints only for new cost or a record's first run; discrete events always print.
+// Fired many times a second, so these keep no ledger turn unless a record's first run or new cost.
 const EXECUTION_LOG_CONTINUOUS_EVENT_PATTERN =
 	'/^(?:(?:pointer|mouse)(?:move|over|out|enter|leave)|pointerrawupdate|touchmove|wheel|scroll|drag(?:over)?)$/';
 
@@ -125,6 +125,8 @@ let marklessAttribution;
 let marklessInstallPromise;
 let marklessRenderSummaryTurn;
 const marklessContinuousSeen = new Set();
+// The console prints the load line and turns that ran new code or went wrong; ?markless-log=all or localStorage marklessLog=all prints every turn.
+const marklessEveryTurn = (() => { try { return new URLSearchParams(location.search).get('markless-log') === 'all' || localStorage.getItem('marklessLog') === 'all'; } catch { return false; } })();
 function modules(log) { return log ? [...log] : []; }
 function sizeRecord(input) { return !input ? undefined : typeof input === 'number' ? { raw: input, estimated: true } : input; }
 function normalizeSizes(input) { if (!input) return undefined; const map = new Map(); for (const id of Object.keys(input)) if (id !== 'attribution' && id !== 'unshipped') map.set(id, sizeRecord(input[id])); return map; }
@@ -232,6 +234,44 @@ function ledgerLine(l, turn) {
 	if (l.incomplete) line += ' · ' + l.incomplete.ids.length + ' unmapped (excluded)';
 	return line;
 }
+function loadLine(l) {
+	let line = 'markless: page loaded · ' + ledgerKb(ledgerVisible(l.load)) + ' executed at load';
+	if (l.loadGzip) line += ' (gzip ' + ledgerKb(l.loadGzip) + ')';
+	if (l.incomplete) line += ' · ' + l.incomplete.ids.length + ' modules missing from the size map (excluded)';
+	return line;
+}
+// One load line per figure: the inline resumer prints the first, this one once load has grown before any gesture, or late when sizes only arrived with one.
+function printLoadLine(l) {
+	if (l.printedLoad === ledgerVisible(l.load)) return;
+	if (l.loadClosed && l.printedLoad !== undefined) return;
+	l.printedLoad = ledgerVisible(l.load);
+	console.log(loadLine(l));
+}
+function targetName(event) {
+	const element = event.element;
+	const tag = element && typeof element.tagName === 'string' ? element.tagName.toLowerCase() : '';
+	const role = element && element.getAttribute ? element.getAttribute('role') : null;
+	if (element && (/^(?:button|a|summary|label|option|select)$/.test(tag) || /^(?:button|link|menuitem|tab|option|checkbox|switch|radio)$/.test(role || ''))) {
+		const text = ((element.getAttribute && element.getAttribute('aria-label')) || element.textContent || '').replace(/\\s+/g, ' ').trim();
+		if (text) return '"' + (text.length > 40 ? text.slice(0, 39) + '…' : text) + '"';
+	}
+	return event.selector || tag || 'event target';
+}
+function interactionLine(event, turn, modules, unmapped) {
+	const bytes = turn.delta.app + turn.delta.framework;
+	let line = 'markless: ' + event.eventName + ' on ' + targetName(event);
+	if (bytes || modules) line += ' ran ' + modules + (modules === 1 ? ' module' : ' modules') + ', +' + ledgerKb(bytes);
+	if (unmapped) line += ' · ' + unmapped + (unmapped === 1 ? ' module' : ' modules') + ' missing from the size map';
+	if (event.threw) line += ' · the handler threw';
+	return line;
+}
+function totalsRow(l) {
+	let row = 'total ' + ledgerKb(ledgerVisible(l.total)) + ' executed';
+	if (l.totalGzip) row += ' (gzip ' + ledgerKb(l.totalGzip) + ')';
+	row += ', ' + ledgerKb(ledgerVisible(l.load)) + ' of it at load';
+	if (l.incomplete) row += ' · ' + l.incomplete.ids.length + ' unmapped (excluded)';
+	return row;
+}
 function ledgerMirror(l, turn, text, attribute) {
 	const root = document.documentElement; if (!root) return;
 	const set = (name, value) => root.setAttribute('data-markless-log-' + name, String(value));
@@ -274,11 +314,13 @@ export async function installMarklessExecutionLog(input = {}) {
 		if (event.eventRecord) event = { ...event, eventRecord: { ...event.eventRecord, symbolIds } };
 		const after = capturedAfter; const before = event.before || new Set(); if (log.has(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}) && !after.includes(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)})) after.push(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}); const woken = after.filter((id) => !before.has(id)); const warm = warmIds(event);
 		const l = marklessLedger(); const label = '[' + (event.selector || 'event target') + ']';
+		if (!marklessEveryTurn && ledgerVisible(l.load)) printLoadLine(l);
 		const continuous = ${EXECUTION_LOG_CONTINUOUS_EVENT_PATTERN}.test(event.eventName);
 		if (event.noMatch) {
 			if (continuous) return;
 			const turn = ledgerApply(l, event.eventName, label, ledgerCharge(l, [], moduleSizes)); const line = ledgerLine(l, turn) + ' · no event record matched ' + label;
-			console.info(line); mirrorInteraction(l, turn, line); return;
+			if (marklessEveryTurn) console.info(line);
+			mirrorInteraction(l, turn, line); return;
 		}
 		const delta = ledgerCharge(l, [...woken, ...warm], moduleSizes);
 		if (continuous) {
@@ -287,10 +329,14 @@ export async function installMarklessExecutionLog(input = {}) {
 			if (ranBefore && !l.carry && !delta.modules.length && !delta.unmapped.length && !delta.instrument) return;
 		}
 		const turn = ledgerApply(l, event.eventName, label, delta); const header = ledgerLine(l, turn);
-		console.groupCollapsed(header);
+		mirrorInteraction(l, turn, header);
+		const charged = turn.modules.filter((id) => !(moduleSizes && moduleSizes.get(id)?.instrument)).length;
+		if (!marklessEveryTurn && !(turn.delta.app + turn.delta.framework) && !charged && !delta.unmapped.length && !event.threw) return;
+		console.groupCollapsed(marklessEveryTurn ? header : interactionLine(event, turn, charged, delta.unmapped.length));
 		console.log(event.eventName + ' ' + label + ' · woke ' + woken.length + ' modules · ran warm ' + warm.length + ' modules');
 		for (const row of causeRows({ ...event, after: new Set(after), moduleSizes })) console.log(row);
-		console.groupEnd(); mirrorInteraction(l, turn, header);
+		console.log(totalsRow(l));
+		console.groupEnd();
 	};
 	log.__marklessInstalled = true;
 	})();
@@ -304,7 +350,7 @@ export async function logMarklessSpecializedInteraction(input, before) {
 	if (!input.event) return logMarklessSpecializedWake();
 	const target = input.element ?? input.event.target;
 	const tag = typeof target?.tagName === 'string' ? target.tagName.toLowerCase() : 'element';
-	await logMarklessInteraction({ eventName: input.event.type ?? 'event', eventRecord: input.eventRecord, before, selector: tag + (target?.id ? '#' + target.id : ''), after: new Set(globalThis.__mxLog) });
+	await logMarklessInteraction({ eventName: input.event.type ?? 'event', eventRecord: input.eventRecord, before, selector: tag + (target?.id ? '#' + target.id : ''), element: target, after: new Set(globalThis.__mxLog) });
 }
 async function logMarklessSpecializedWake() {
 	await installMarklessExecutionLog({ printResumeSummary: false });
@@ -312,6 +358,7 @@ async function logMarklessSpecializedWake() {
 	const moduleSizes = await loadModuleSizes({}); const l = marklessLedger();
 	const turn = ledgerApply(l, 'resume', undefined, ledgerCharge(l, modules(log), moduleSizes));
 	ledgerMirror(l, turn, ledgerLine(l, turn), turn.kind === 'resume' ? 'summary' : 'last');
+	if (turn.kind === 'resume') printLoadLine(l);
 }
 function marklessRenderSummaryTurnEnd() {
 	// Each injected entry module calls in from its own dynamic-import
@@ -323,10 +370,10 @@ function marklessRenderSummaryTurnEnd() {
 }
 // Only the console line coalesces: the attribute mirror keeps its per-call
 // last-wins timing, which the interaction mirror interleaves with.
-function coalesceMarklessRenderSummaryLine(summary) {
-	if (marklessRenderSummaryTurn) { marklessRenderSummaryTurn.summary = summary; return marklessRenderSummaryTurn.printed; }
-	const turn = { summary };
-	turn.printed = marklessRenderSummaryTurnEnd().then(() => { marklessRenderSummaryTurn = undefined; console.log(turn.summary); });
+function coalesceMarklessRenderSummaryLine(l) {
+	if (marklessRenderSummaryTurn) return marklessRenderSummaryTurn.printed;
+	const turn = {};
+	turn.printed = marklessRenderSummaryTurnEnd().then(() => { marklessRenderSummaryTurn = undefined; if (marklessEveryTurn) console.log(ledgerLine(l)); else printLoadLine(l); });
 	marklessRenderSummaryTurn = turn;
 	return turn.printed;
 }
@@ -337,7 +384,7 @@ export async function logMarklessRenderSummary(input = {}) {
 	const summary = ledgerLine(l, turn);
 	if (turn.kind !== 'render') { ledgerMirror(l, turn, summary, 'last'); return; }
 	ledgerMirror(l, turn, summary, 'summary');
-	return coalesceMarklessRenderSummaryLine(summary);
+	return coalesceMarklessRenderSummaryLine(l);
 }
 `;
 }
@@ -349,7 +396,7 @@ export function executionLogActivationInjection(
 	const predicate =
 		mode === 'always'
 			? 'true'
-			: "/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::|$)/.test(l.origin) || new URLSearchParams(l.search).has('markless-log') || (() => { try { return localStorage.getItem('marklessLog') === '1'; } catch { return false; } })()";
+			: "/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::|$)/.test(l.origin) || new URLSearchParams(l.search).has('markless-log') || (() => { try { return ['1', 'all'].includes(localStorage.getItem('marklessLog')); } catch { return false; } })()";
 	return {
 		tag: 'script',
 		location: 'head' as const,

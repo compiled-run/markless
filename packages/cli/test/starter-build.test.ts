@@ -4,10 +4,12 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { join, resolve } from 'pathe';
+import { chromium, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { afterEach, expect, test } from 'vitest';
 import { buildWarnings } from '../../../scripts/ci/build-warnings.mjs';
 import { clientOutputDir, scanBrowserOutput } from '../../../scripts/ci/browser-output-scan.mjs';
+import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { CreateProgram, STARTER_CHOICES, STARTER_DEV_PORTS, type Starter } from '../src/index.ts';
 import { createNodeRuntime } from '../src/node-runtime.ts';
@@ -234,3 +236,141 @@ export default function Home() @{
 	await writeFile(join(appRoot, 'pages/index.tsrx'), page('{3}', 'visits'));
 	await check(appRoot);
 }, 60_000);
+
+// A dev server on a port the OS picks; the scaffold's dependencies are links into this checkout, so it may serve from there.
+async function listenDev(appRoot: string): Promise<string> {
+	const server = await createServer({
+		root: appRoot,
+		configFile: join(appRoot, 'vite.config.ts'),
+		logLevel: 'silent',
+		server: { port: 0, fs: { allow: [appRoot, repoRoot] } },
+	});
+	cleanups.push(() => server.close());
+	await server.listen();
+	return server.resolvedUrls!.local[0]!.replace(/\/$/, '');
+}
+
+// Every console message and browser warning the page produces, as "type: text".
+function consoleOf(page: Page): string[] {
+	const messages: string[] = [];
+	page.on('console', (message) => messages.push(`${message.type()}: ${message.text()}`));
+	page.on('pageerror', (error) => messages.push(`pageerror: ${String(error)}`));
+	return messages;
+}
+
+async function sweepPointer(page: Page): Promise<void> {
+	for (let y = 5; y < 600; y += 60)
+		for (let x = 5; x < 800; x += 40) await page.mouse.move(x, y);
+	await page.mouse.move(0, 0);
+}
+
+test('an idle full-stack starter page in dev prints its load line and nothing else, through a pointer sweep', async () => {
+	const appRoot = await scaffold('full-stack');
+	const origin = await listenDev(appRoot);
+	const browser = await launchBrowser(chromium);
+	cleanups.push(() => browser.close());
+	const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+	const messages = consoleOf(page);
+	await page.goto(origin + '/');
+	await page.waitForTimeout(10_000);
+	await sweepPointer(page);
+	await page.waitForTimeout(1_000);
+	// Vite's own client announces its socket at debug level; that is Vite's line, not Markless's.
+	const shown = messages.filter((line) => !line.startsWith('debug: [vite] '));
+	expect(shown).toHaveLength(1);
+	expect(shown[0]).toMatch(
+		/^log: markless: page loaded · \d+\.\d KB executed at load \(inline only, resumed from the server HTML\)$/,
+	);
+}, 90_000);
+
+const linkedPage = (name: string, color: string) => `import { Link } from '@markless/router';
+
+export default function Page() @{
+	<main class="${name}">
+		<h1 data-title>${name}</h1>
+		<Link href="/">Home</Link>
+		<style>
+			.${name} h1 { color: ${color}; }
+		</style>
+	</main>
+}
+`;
+
+// Hovers each link long enough to count as intent, moves off, and waits past the browser's few seconds for an unused preload.
+async function hoverLinksAndWait(page: Page): Promise<string[]> {
+	for (const href of ['/queue', '/about']) {
+		await page.hover(`a[href="${href}"]`);
+		await page.waitForTimeout(400);
+		await page.mouse.move(0, 0);
+	}
+	await page.waitForTimeout(4_000);
+	return page.evaluate(() =>
+		[...document.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="style"]')].map(
+			(link) => link.href,
+		),
+	);
+}
+
+test("a page's hovered links leave no other page's stylesheet preloaded, in dev and in a build", async () => {
+	const appRoot = await scaffold('minimal');
+	await writeFile(
+		join(appRoot, 'pages/index.tsrx'),
+		`import { Link } from '@markless/router';
+
+export default function Home() @{
+	<main>
+		<h1>Home</h1>
+		<nav>
+			<Link href="/queue">Queue</Link>
+			<Link href="/about">About</Link>
+		</nav>
+	</main>
+}
+`,
+	);
+	await writeFile(join(appRoot, 'pages/queue.tsrx'), linkedPage('queue', 'rgb(102, 51, 153)'));
+	await writeFile(join(appRoot, 'pages/about.tsrx'), linkedPage('about', 'rgb(0, 128, 128)'));
+	const browser = await launchBrowser(chromium);
+	cleanups.push(() => browser.close());
+	const unusedPreload = (line: string) => line.includes('was preloaded using link preload');
+
+	const dev = await browser.newPage({ viewport: { width: 800, height: 600 } });
+	const devConsole = consoleOf(dev);
+	await dev.goto((await listenDev(appRoot)) + '/');
+	expect(await hoverLinksAndWait(dev)).toEqual([]);
+	// The hint is still given, as a prefetch the browser does not expect the page to use.
+	expect(
+		await dev.evaluate(() =>
+			[...document.head.querySelectorAll<HTMLLinkElement>('link[rel="prefetch"]')].map(
+				(link) => new URL(link.href).pathname,
+			),
+		),
+	).toEqual(
+		expect.arrayContaining([
+			expect.stringContaining('queue.tsrx.css'),
+			expect.stringContaining('about.tsrx.css'),
+		]),
+	);
+	await dev.click('a[href="/queue"]');
+	await dev.waitForURL('**/queue');
+	await expect
+		.poll(() => dev.locator('[data-title]').evaluate((h1) => getComputedStyle(h1).color))
+		.toBe('rgb(102, 51, 153)');
+	expect(devConsole.filter(unusedPreload)).toEqual([]);
+
+	expect(await build(appRoot)).toEqual([]);
+	const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), {
+		cwd: appRoot,
+	});
+	cleanups.push(() => server.close());
+	const built = await browser.newPage({ viewport: { width: 800, height: 600 } });
+	const builtConsole = consoleOf(built);
+	await built.goto(server.origin + '/');
+	expect(await hoverLinksAndWait(built)).toEqual([]);
+	await built.click('a[href="/about"]');
+	await built.waitForURL('**/about');
+	await expect
+		.poll(() => built.locator('[data-title]').evaluate((h1) => getComputedStyle(h1).color))
+		.toBe('rgb(0, 128, 128)');
+	expect(builtConsole.filter(unusedPreload)).toEqual([]);
+}, 180_000);

@@ -710,6 +710,8 @@ type MarklessInlineLedger = {
 	}>;
 	incomplete: null | { reason: string; ids: string[] };
 	loadClosed?: boolean;
+	// The load figure the console last showed; the instrument prints a new load line only when it differs.
+	printedLoad?: number;
 };
 
 // These bodies are serialized with Function.prototype.toString and inlined into
@@ -725,7 +727,8 @@ function runPrerenderInlineResumerLogSummary(mode: 'always' | 'auto'): void {
 		)
 			return true;
 		try {
-			return localStorage.getItem('marklessLog') === '1';
+			const switched = localStorage.getItem('marklessLog');
+			return switched === '1' || switched === 'all';
 		} catch {
 			return false;
 		}
@@ -774,7 +777,13 @@ function runPrerenderInlineResumerLogSummary(mode: 'always' | 'auto'): void {
 		executed.length === 0
 			? `markless: resumed — 0.0 KB app executed, ${preloaded} modules preloaded (0 app executed) · 0.0 KB instrument`
 			: `markless: ${(loadBytes / 1024).toFixed(1)} KB executed at load · total ${(totalBytes / 1024).toFixed(1)} KB · ${executed.length} modules pending sizes`;
-	console.log(summary);
+	// Executed modules have no sizes yet: the instrument prints the load line once it has them.
+	if (executed.length === 0) {
+		ledger.printedLoad = loadBytes;
+		console.log(
+			`markless: page loaded · ${(loadBytes / 1024).toFixed(1)} KB executed at load (inline only, resumed from the server HTML)`,
+		);
+	}
 	const documentElement = document.documentElement;
 	if (documentElement) {
 		documentElement.setAttribute('data-markless-log-summary', summary);
@@ -802,7 +811,8 @@ function runGeneralInlineLogSummary(mode: 'always' | 'auto'): void {
 		)
 			return true;
 		try {
-			return localStorage.getItem('marklessLog') === '1';
+			const switched = localStorage.getItem('marklessLog');
+			return switched === '1' || switched === 'all';
 		} catch {
 			return false;
 		}
@@ -850,7 +860,13 @@ function runGeneralInlineLogSummary(mode: 'always' | 'auto'): void {
 		executed.length === 0
 			? `markless: resumed — 0.0 KB app executed, ${preloaded} modules preloaded (0 app executed) · 0.0 KB instrument`
 			: `markless: ${(loadBytes / 1024).toFixed(1)} KB executed at load · total ${(totalBytes / 1024).toFixed(1)} KB · ${executed.length} modules pending sizes`;
-	console.log(summary);
+	// Executed modules have no sizes yet: the instrument prints the load line once it has them.
+	if (executed.length === 0) {
+		ledger.printedLoad = loadBytes;
+		console.log(
+			`markless: page loaded · ${(loadBytes / 1024).toFixed(1)} KB executed at load (inline only, resumed from the server HTML)`,
+		);
+	}
 	const documentElement = currentDocument.documentElement;
 	if (documentElement) {
 		documentElement.setAttribute('data-markless-log-summary', summary);

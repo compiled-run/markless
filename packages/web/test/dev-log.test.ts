@@ -43,18 +43,19 @@ test('the inline resumer publishes into the cumulative ledger instead of owning 
 	expect(source).toContain('data-markless-log-load-bytes');
 });
 
-test('the inline resumer prints the owner-worded ledger line once modules executed', () => {
+test('the inline resumer mirrors the pending-sizes record but leaves the printed load line to the instrument', () => {
 	const source = resumerSource();
 	expect(source).toContain('executed at load');
-	expect(source).toContain('total ');
 	expect(source).toContain('pending sizes');
+	expect(source).not.toContain('console.log(summary)');
 });
 
 test('the zero-executed arm keeps its exact sentence and its exact zero mirrors', () => {
 	const source = resumerSource();
 	expect(source).toContain('markless: resumed — 0.0 KB app executed, ');
 	expect(source).toContain('modules preloaded (0 app executed) · 0.0 KB instrument');
-	expect(source).toContain('console.log(summary)');
+	expect(source).toContain('page loaded · ');
+	expect(source).toContain('(inline only, resumed from the server HTML)');
 	expect(source).toContain('setAttribute("data-markless-log-summary", summary)');
 	expect(source).toContain('setAttribute("data-markless-log-app-bytes", "0")');
 	expect(source).toContain('setAttribute("data-markless-log-instrument-bytes", "0")');
