@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"darwin-arm64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 5010,
+			"reason": "the create figure draws two more file sheets so a --format cloudflare full-stack app's 17 files fit (CI run 50111418196 measured +5216 B gzip)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"darwin-arm64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "the create figure draws two more file sheets so a --format cloudflare full-stack app's 17 files fit (CI run 50111418196 measured +5216 B gzip)",
+			"date": "2026-12-17"
+		}
+	]
+}
