@@ -1,78 +1,6 @@
 {
 	"changes": [
 		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"bench /",
-				"jsGzipBytes"
-			],
-			"delta": 50,
-			"reason": "the browser now wires an @if arm's lists in a keyed row it builds, and hands them the arm's computed records, so a row's component with a list in an arm no longer throws on a live update",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"bench /records",
-				"jsGzipBytes"
-			],
-			"delta": 50,
-			"reason": "the browser now wires an @if arm's lists in a keyed row it builds, and hands them the arm's computed records, so a row's component with a list in an arm no longer throws on a live update",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"bench /settings",
-				"jsGzipBytes"
-			],
-			"delta": 50,
-			"reason": "the browser now wires an @if arm's lists in a keyed row it builds, and hands them the arm's computed records, so a row's component with a list in an arm no longer throws on a live update",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"docs /",
-				"jsGzipBytes"
-			],
-			"delta": 117,
-			"reason": "the browser now wires an @if arm's lists in a keyed row it builds, and hands them the arm's computed records, so a row's component with a list in an arm no longer throws on a live update",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"docs / playground",
-				"jsGzipBytes"
-			],
-			"delta": 13,
-			"reason": "the browser now wires an @if arm's lists in a keyed row it builds, and hands them the arm's computed records, so a row's component with a list in an arm no longer throws on a live update",
-			"date": "2026-12-17"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"loadWeight",
-				"linux-x64",
-				"docs /ui/accordion",
-				"jsGzipBytes"
-			],
-			"delta": 117,
-			"reason": "the browser now wires an @if arm's lists in a keyed row it builds, and hands them the arm's computed records, so a row's component with a list in an arm no longer throws on a live update",
-			"date": "2026-12-17"
-		},
-		{
 			"surface": "fixture-runtime",
 			"path": [
 				"modules",
@@ -215,6 +143,122 @@
 				"measured"
 			],
 			"delta": 68,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 135,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 135,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 135,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 189,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 189,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 189,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 645,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 645,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-lists"
+			],
+			"delta": 673,
+			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 415,
 			"reason": "a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them",
 			"date": "2026-12-17"
 		}
