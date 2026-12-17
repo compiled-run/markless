@@ -64,6 +64,7 @@ const JOB_POLICY = {
 		'perf-guards': { mode: 'full', needsBrowser: true },
 		'demo-boxes': { mode: 'full', needsBrowser: true },
 		'package-manager-matrix': { mode: 'full', tools: ['bun', 'corepack'] },
+		'cloudflare-starter': { mode: 'full' },
 		'build-scale': { mode: 'full' },
 		'build-warnings': { mode: 'full' },
 		benchmark: {

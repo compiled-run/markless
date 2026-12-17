@@ -21,6 +21,7 @@ const combinations: ReadonlyArray<readonly [ProjectFormat, string, Starter]> = (
 		['node', 'pnpm/10.33.2'],
 		['node', 'yarn/4.9.0'],
 		['bun', 'bun/1.3.0'],
+		['cloudflare', 'pnpm/10.33.2'],
 	] as const
 ).flatMap(([format, agent]) =>
 	STARTER_CHOICES.map((choice) => [format, agent, choice.value] as const),

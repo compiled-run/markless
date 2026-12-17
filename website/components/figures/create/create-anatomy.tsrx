@@ -50,6 +50,8 @@ export default function CreateAnatomy() @{
 	const s13 = computed(() => slipAt(run, 13, peek));
 	const s14 = computed(() => slipAt(run, 14, peek));
 	const s15 = computed(() => slipAt(run, 15, peek));
+	const s16 = computed(() => slipAt(run, 16, peek));
+	const s17 = computed(() => slipAt(run, 17, peek));
 
 	<figure class="anatomy">
 		<label
@@ -405,6 +407,24 @@ export default function CreateAnatomy() @{
 					<path class="sheet-ink type" d={art.slips[15]!.rules} />
 					<path class="sheet-ink" d={art.slips[15]!.ink} />
 					<text class="file" transform={art.slips[15]!.nameMatrix}><tspan class="dir">{s15.dir}</tspan>{s15.name}</text>
+				</g>
+				<g class="slip" style={art.slips[16]!.origin + s16.order} data-on={s16.on} data-peek={s16.peek} data-slot="16" tabindex={s16.tab} role="img" aria-label={s16.path} aria-description={s16.note}>
+					<path class="shadow-wash" d={art.slips[16]!.cast} />
+					<path class="sheet-paper" d={art.slips[16]!.paper} />
+					<path class="wash pink peek-wash" d={art.slips[16]!.wash} />
+					<path class="sheet-hatch light" d={art.slips[16]!.fold} />
+					<path class="sheet-ink type" d={art.slips[16]!.rules} />
+					<path class="sheet-ink" d={art.slips[16]!.ink} />
+					<text class="file" transform={art.slips[16]!.nameMatrix}><tspan class="dir">{s16.dir}</tspan>{s16.name}</text>
+				</g>
+				<g class="slip" style={art.slips[17]!.origin + s17.order} data-on={s17.on} data-peek={s17.peek} data-slot="17" tabindex={s17.tab} role="img" aria-label={s17.path} aria-description={s17.note}>
+					<path class="shadow-wash" d={art.slips[17]!.cast} />
+					<path class="sheet-paper" d={art.slips[17]!.paper} />
+					<path class="wash pink peek-wash" d={art.slips[17]!.wash} />
+					<path class="sheet-hatch light" d={art.slips[17]!.fold} />
+					<path class="sheet-ink type" d={art.slips[17]!.rules} />
+					<path class="sheet-ink" d={art.slips[17]!.ink} />
+					<text class="file" transform={art.slips[17]!.nameMatrix}><tspan class="dir">{s17.dir}</tspan>{s17.name}</text>
 				</g>
 
 				<g class="note" data-off={front.on} aria-hidden="true">
