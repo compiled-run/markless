@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
 	ANSWERS_NONE,
 	ANSWERS_PATH_PREFIX,
+	CHANGES_LATE_PROPERTY,
 	CHANGES_META_NAME,
 	CHANGES_PATH,
 	CHANGES_VIEWER_HEADER,
@@ -308,16 +309,14 @@ test('a write starts one new run for the next version, never the answers kept fo
 
 test('a value that settles after the head is stamped at the document’s end, so a copy of the page asks for nothing it shows', async () => {
 	const html = await (await fetch(`${built!.origin}/slow`)).text();
-	const stamps = [...html.matchAll(new RegExp(`<meta name="${CHANGES_META_NAME}" content="([^"]*)"`, 'g'))].map(
-		(match) => JSON.parse(match[1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as ChangesStamp,
-	);
-	expect(stamps).toHaveLength(2);
-	const [head, late] = stamps as [ChangesStamp, ChangesStamp];
+	const head = (await stampOf('/slow'))!;
+	const closing = new RegExp(`<script>self\\.${CHANGES_LATE_PROPERTY}\\?\\.\\((.*?)\\);document\\.currentScript\\.remove\\(\\)</script>`).exec(html);
+	const late = JSON.parse(closing![1]!) as ChangesStamp;
 	expect(Object.keys(head.held)).toHaveLength(0);
 	expect(late.page).toBe('/slow');
 	expect(late.v).toBe(head.v);
 	expect(Object.keys(late.held)).toHaveLength(1);
-	expect(html.indexOf(`content="${JSON.stringify(late).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)).toBeGreaterThan(html.indexOf('data-board'));
+	expect(closing!.index).toBeGreaterThan(html.indexOf('data-board'));
 	// A write that changes nothing the page shows moves the version; the page asks, and nothing comes back.
 	await post('/api/touch');
 	await settle();

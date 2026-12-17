@@ -2,6 +2,7 @@ import {
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
 	ANSWERS_NONE,
+	CHANGES_LATE_PROPERTY,
 	CHANGES_PATH,
 	type ChangesHandoff,
 	type ChangesStamp,
@@ -34,6 +35,7 @@ export function runInlineChangesWake(
 	path: string,
 	answersPrefix: string,
 	none: string,
+	lateProperty: string,
 	resumeModuleUrl: string | undefined,
 	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
 ): void {
@@ -49,6 +51,10 @@ export function runInlineChangesWake(
 		failures: 0,
 	});
 	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
+	// Values that settled after the head are stamped at the document's end, for this address and version only.
+	(globalThis as Record<string, unknown>)[lateProperty] = (late: ChangesStamp) => {
+		if (late.page === address && late.v === stamp.v) for (const name in late.held) held[name] ??= late.held[name]!;
+	};
 	let version = stamp.v;
 	let pulling = false;
 	let again = false;
@@ -79,11 +85,6 @@ export function runInlineChangesWake(
 		pulling = true;
 		again = false;
 		try {
-			// Values that settled after the head are stamped at the document's end, for this address and version only.
-			for (const tag of document.querySelectorAll(`meta[name="${metaName}"]`)) {
-				const late = JSON.parse(tag.getAttribute('content') ?? '{}') as ChangesStamp;
-				if (late.page === address && late.v === stamp.v) for (const name in late.held) held[name] ??= late.held[name]!;
-			}
 			// Sorted, so every viewer holding the same answers asks for the same address.
 			const names = Object.keys(held).sort();
 			const digests = names.length
@@ -145,7 +146,7 @@ export function runInlineChangesWake(
 }
 
 export function createInlineChangesWakeSource(resumeModuleUrl: string | undefined, wakes: InlineWakeSources): string {
-	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, resumeModuleUrl]
+	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, resumeModuleUrl]
 		.map((value) => JSON.stringify(value ?? null))
 		.join(',')},${wakes.moduleLoader});`;
 }

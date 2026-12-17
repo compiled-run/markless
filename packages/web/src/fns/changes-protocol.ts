@@ -14,10 +14,13 @@ export const CHANGES_VIEWER_HEADER = 'x-markless-viewer';
 export const CHANGES_META_NAME = 'markless-changes';
 
 /**
- * What the changes meta tag and each answers response carry. A document's last tag, for values that settled after its
- * head, also names the page address it belongs to.
+ * What the changes meta tag and each answers response carry. The stamp a document ends with, for values that settled
+ * after its head, also names the page address it belongs to.
  */
 export type ChangesStamp = { readonly v?: string; readonly page?: string; readonly held: Readonly<Record<string, string>> };
+
+/** The window property the opener puts its taker of a document's closing stamp on. */
+export const CHANGES_LATE_PROPERTY = '__mChangesLate';
 
 /** What the page's inline opener shares with the runtime once it wakes: its viewer, and the answers that arrived. */
 export type ChangesHandoff = {

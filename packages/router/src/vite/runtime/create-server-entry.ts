@@ -58,7 +58,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
-import type { ChangesStamp } from '@markless/web/fns/changes-protocol';
+import { CHANGES_LATE_PROPERTY, type ChangesStamp } from '@markless/web/fns/changes-protocol';
 import { answerDigest, CHANGES_META_NAME, CHANGES_PATH, changesVersion, openChanges } from '../../changes.ts';
 import {
 	answersAsk,
@@ -613,7 +613,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return JSON.stringify(stamped);
 		};
 		// A document's values that settle after its head went out are stamped at its end, so a cached or prerendered copy
-		// asks for nothing it already shows; the opener takes only a stamp naming its own address and version.
+		// asks for nothing it already shows. The script hands the stamp to the opener, which takes only one naming its own
+		// address and version, and removes itself so the document's elements stay as the page renders them.
 		const lateStamp = (settled: readonly LoadedAnswer[]): string => {
 			if (fragment || !stamped) return '';
 			const held: Record<string, string> = {};
@@ -621,7 +622,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 				if (answer.snapshot.status === 'fulfilled' && !(answer.graphNodeId in stamped.held))
 					held[answer.graphNodeId] = answerDigest(answer.snapshot);
 			if (Object.keys(held).length === 0) return '';
-			return changesMetaTag(JSON.stringify({ v: stamped.v, page: url.pathname + url.search, held } satisfies ChangesStamp));
+			const late = JSON.stringify({ v: stamped.v, page: url.pathname + url.search, held } satisfies ChangesStamp);
+			return `<script>self.${CHANGES_LATE_PROPERTY}?.(${late.replace(/</g, '\\u003c')});document.currentScript.remove()</script>`;
 		};
 		const renderOptions = {
 			cookie,
@@ -759,11 +761,8 @@ function plainResponse(text: string, status: number): Response {
 }
 
 function withChangesMeta(page: PageHtml, stamp: string | undefined): PageHtml {
-	return stamp ? { ...page, headHtml: `${page.headHtml}${changesMetaTag(stamp)}` } : page;
-}
-
-function changesMetaTag(stamp: string): string {
-	return `<meta name="${CHANGES_META_NAME}" content="${stamp.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">`;
+	const content = stamp?.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+	return content ? { ...page, headHtml: `${page.headHtml}<meta name="${CHANGES_META_NAME}" content="${content}">` } : page;
 }
 
 function flattenError(error: unknown): string {
