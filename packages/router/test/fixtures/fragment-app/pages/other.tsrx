@@ -17,7 +17,7 @@ export default function Other() @{
 		</style>
 		<Nav />
 		<p class="mark" data-mark>other</p>
-		<noscript data-noscript><a href="https://example.com/watch">Watch</a> <img src="/watch.png" alt="" /></noscript>
+		<noscript data-noscript><style>.watch-only { display: block; }</style><a href="https://example.com/watch">Watch</a> <img src="/watch.png" alt="" /></noscript>
 		<output data-taps>{taps}</output>
 		<button type="button" data-tap onClick={() => taps++}>Tap</button>
 		<output data-theme>{theme}</output>

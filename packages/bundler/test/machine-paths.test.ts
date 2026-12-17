@@ -56,6 +56,7 @@ test('machinePathLeaks names every emitted file that spells a checkout path, raw
 			},
 		},
 		[root],
+		['/checkout/app/src/a.tsrx', '/checkout/app/x'],
 	);
 	expect(leaks).toEqual([
 		'build/bytes.bin',
@@ -80,6 +81,7 @@ test('machinePathLeaks catches a checkout path minted into an identifier', () =>
 			},
 		},
 		[root],
+		[`virtual:markless:symbol:${encodeURIComponent('/checkout/app/src/a.tsrx')}:symbol%3A0`],
 	);
 	expect(leaks).toEqual(['build/minted.js', 'build/raw-minted.js']);
 });
@@ -92,8 +94,72 @@ test('machinePathLeaks catches a bare root spelled as a query value, as a source
 			'build/scoped.js.map': { type: 'asset', source: JSON.stringify({ sources: [source] }) },
 		},
 		[root],
+		[
+			`/checkout/node_modules/@markless/router/src/vite/entries/client-entry.ts?markless-router-root=${encodeURIComponent(root)}&lang.ts`,
+		],
 	);
 	expect(leaks).toEqual(['build/scoped.js.map']);
+});
+
+test('an app built at a short root such as /src ships clean output whose ids carry src segments', () => {
+	const shortRoot = '/src';
+	const leaks = machinePathLeaks(
+		{
+			'build/client.js': {
+				type: 'chunk',
+				code: [
+					'import("node_modules/@markless/router/src/vite/client.ts?markless-symbols");',
+					`x("${encodeURIComponent('node_modules/@markless/router/src/vite/client.ts')}");`,
+					'var _virtual_markless_symbol_src_2Froutes_2Findex_exports = {};',
+					'function init_node_modules__markless_router_src_vite_client() {}',
+					'location.href = "/src/aboutness";',
+				].join('\n'),
+			},
+			'build/client.js.map': {
+				type: 'asset',
+				source: '{"sources":["../node_modules/@markless/router/src/vite/client.ts"]}',
+			},
+		},
+		[shortRoot],
+		[
+			'/src/src/routes/index.tsrx',
+			'/src/routes/about.tsrx',
+			'/src/node_modules/@markless/router/src/vite/client.ts',
+		],
+	);
+	expect(leaks).toEqual([]);
+});
+
+test('an app built at a short root such as /src still reports a module id spelled by its absolute path', () => {
+	const shortRoot = '/src';
+	const leaks = machinePathLeaks(
+		{
+			'build/raw.js': { type: 'chunk', code: 'import("/src/routes/index.tsrx?markless-symbols")' },
+			'build/url.js': { type: 'chunk', code: 'x("file:///src/routes/about.tsrx")' },
+			'build/encoded.js': {
+				type: 'chunk',
+				code: `x("virtual:markless:symbol:${encodeURIComponent('/src/routes/index.tsrx')}:symbol%3A0")`,
+			},
+			'build/minted.js': { type: 'chunk', code: 'function init__src_routes_about() {}' },
+			'build/scoped.js.map': {
+				type: 'asset',
+				source: `{"sources":["../entries/client-entry.ts?markless-router-root=${encodeURIComponent(shortRoot)}&lang.ts"]}`,
+			},
+		},
+		[shortRoot],
+		[
+			'/src/routes/index.tsrx',
+			'/src/routes/about.tsrx',
+			`/src/node_modules/@markless/router/src/vite/entries/client-entry.ts?markless-router-root=${encodeURIComponent(shortRoot)}&lang.ts`,
+		],
+	);
+	expect(leaks).toEqual([
+		'build/encoded.js',
+		'build/minted.js',
+		'build/raw.js',
+		'build/scoped.js.map',
+		'build/url.js',
+	]);
 });
 
 test('a file linked in from outside the checkout is spelled by its package, not a climb out of the root', async () => {
