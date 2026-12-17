@@ -12,10 +12,17 @@ Start the dev server, then open {{devUrl}}:
 {{run}} dev
 ```
 
-Run the tests:
+Run the tests once, or keep them running as you edit:
 
 ```sh
 {{run}} test
+{{run}} test:watch
+```
+
+Format, lint and type-check everything, as CI would:
+
+```sh
+{{run}} check
 ```
 
 Type-check every `.ts` and `.tsrx` file:

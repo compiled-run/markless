@@ -6,6 +6,7 @@ packages:
   - demos/*
   - website
   - scripts/typescript-7
+  - scripts/pnpm-12
   - demos/interaction-benchmark/apps/markless
   - demos/interaction-benchmark/apps/markless-viewport
 

@@ -1935,6 +1935,12 @@ jobs:
             - name: Run the package-manager workspace matrix
               run: pnpm exec vp test run packages/cli/test/workspace-matrix.test.ts --project node
 
+            # Packs every release package and installs each starter from the tarballs with pnpm 12.
+            - name: Install each starter from the packed packages and run its own scripts
+              env:
+                  MARKLESS_STARTER_INSTALL: '1'
+              run: pnpm exec vp test run packages/cli/test/starter-packed-install.test.ts --project node
+
     # A generated app built at 100 and 300 pages: build memory, the largest chunk and the largest
     # build artifact against scripts/benchmarks/build-scale/budgets.json, and the built server answers.
     build-scale:

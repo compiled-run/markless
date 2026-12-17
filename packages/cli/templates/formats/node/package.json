@@ -10,7 +10,8 @@
 		"fmt": "vp fmt",
 		"lint": "vp lint",
 		"postinstall": "node -e \"import('@tsrx/oxc/compat').then((oxc) => oxc.setupCompatibility())\"",
-		"test": "vp test",
+		"test": "vp test run",
+		"test:watch": "vp test",
 		"typecheck": "node scripts/route-types.mjs && tsc --runExternalCode"
 	},
 	"dependencies": {
@@ -28,12 +29,5 @@
 	},
 	"overrides": {
 		"vite": "$vite"
-	},
-	"pnpm": {
-		"peerDependencyRules": {
-			"allowAny": [
-				"vite"
-			]
-		}
 	}
 }

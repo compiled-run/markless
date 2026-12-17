@@ -83,7 +83,7 @@ const LANES: readonly MatrixLane[] = [
 		hostStandaloneForbidden: ['node_modules', 'pnpm-lock.yaml'],
 		manager: 'pnpm',
 		name: 'pnpm',
-		standaloneArgs: ['install', '--ignore-workspace'],
+		standaloneArgs: ['install'],
 		userAgent: 'pnpm/10.33.2 npm/? node/v24.15.0',
 	},
 	{
