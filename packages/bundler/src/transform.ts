@@ -27,6 +27,7 @@ import {
 	type RenderDataArtifact,
 	type RuntimeDemandMapArtifact,
 	type RuntimeDemandMapRecordKind,
+	type SemanticModuleImport,
 	type ServedRenderDataArtifact,
 } from '@markless/compiler';
 import {
@@ -1437,9 +1438,38 @@ async function prerenderDataModuleSource(
 
 export async function preflightTsrxModuleDiagnostics(
 	input: CompiledTransformInput,
+	// The imports the linked facts in `input` were resolved for.
+	linkedImports?: ReadonlyArray<SemanticModuleImport>,
 ): Promise<void> {
-	const { blockingDiagnostics } = await compileWithBlockingDiagnostics(input);
+	const { compiled, blockingDiagnostics } = await compileWithBlockingDiagnostics(input);
+	// Children linked for other imports cannot judge text that parsed; the compile that resolves its own imports will.
+	if (
+		linkedImports &&
+		!blockingDiagnostics.some((diagnostic) => diagnostic.phase === 'parse') &&
+		!sameModuleImports(linkedImports, compiled.semanticGraph.moduleImports)
+	)
+		return;
 	throwIfBlocked(input, blockingDiagnostics);
+}
+
+export function sameModuleImports(
+	left: ReadonlyArray<SemanticModuleImport>,
+	right: ReadonlyArray<SemanticModuleImport>,
+): boolean {
+	const key = (imports: ReadonlyArray<SemanticModuleImport>) =>
+		imports
+			.map((entry) =>
+				[
+					entry.source,
+					entry.kind,
+					entry.importedName ?? '',
+					entry.localName,
+					entry.typeOnly === true,
+				].join('\0'),
+			)
+			.sort()
+			.join('\n');
+	return key(left) === key(right);
 }
 
 // The naming closures that decide what this bundler links.

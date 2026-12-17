@@ -2953,7 +2953,7 @@ export const errorIndex: ErrorIndex = {
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'two builds of one file disagree markless_resolver_claims_diverged resolver claim sets disagree: a markless build error.',
+					words: 'two builds of one file disagree markless_resolver_claims_diverged two compiles of one component disagree: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED',

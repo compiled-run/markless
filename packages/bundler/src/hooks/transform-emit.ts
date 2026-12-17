@@ -120,6 +120,7 @@ export function registerFinalTransformArtifacts(
 			finalPublication: true,
 			tracksSourceClaimPublication: tracksSourcePublication(request),
 			replaceOwnedArtifacts: true,
+			devServer: internalOptions.dev === true,
 			updateDevPrerenderHashes: internalOptions.updateDevPrerenderHashes,
 		});
 	else {
