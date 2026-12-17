@@ -15,9 +15,20 @@ type Root = HTMLElement & {
 	__mReask?: unknown;
 };
 
-// Appended only to a page that shows loaded values. It holds a connection that says only that something changed; the
-// page then asks for its loaded values again through an ordinary request of its own, with its own cookies, and wakes the
-// runtime only when an answer differs from what it shows.
+// One connection per document, whatever pages it shows in turn: the signal says nothing about any page.
+type Line = {
+	readonly viewer: string;
+	readonly pages: Set<{ readonly here: () => boolean; readonly hear: (version: string | undefined) => void }>;
+	source?: EventSource;
+	version?: string;
+	retry?: ReturnType<typeof setTimeout>;
+	failures: number;
+	watching?: true;
+};
+
+// Appended only to a page that shows loaded values. The document's connection says only that something changed; the
+// page then asks for its loaded values again through an ordinary request of its own, with its own cookies, and wakes
+// the runtime only when an answer differs from what it shows.
 export function runInlineChangesWake(
 	metaName: string,
 	path: string,
@@ -31,12 +42,14 @@ export function runInlineChangesWake(
 	if (!root || !content || !resumeModuleUrl || typeof EventSource !== 'function' || root.__mChanges) return;
 	const stamp = JSON.parse(content) as ChangesStamp;
 	const held: Record<string, string> = { ...stamp.held };
-	const page = location.pathname + location.search;
-	const handoff: ChangesHandoff = (root.__mChanges = { viewer: Math.random().toString(36).slice(2, 12), queue: [] });
+	const address = location.pathname + location.search;
+	const line: Line = ((globalThis as { __mChangesLine?: Line }).__mChangesLine ??= {
+		viewer: Math.random().toString(36).slice(2, 12),
+		pages: new Set(),
+		failures: 0,
+	});
+	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
 	let version = stamp.v;
-	let source: EventSource | undefined;
-	let retry: ReturnType<typeof setTimeout> | undefined;
-	let failures = 0;
 	let pulling = false;
 	let again = false;
 	const wake = async () => {
@@ -47,21 +60,26 @@ export function runInlineChangesWake(
 		}));
 		await module.resumeContainerEvent({ root, event: 0 });
 	};
-	const end = () => {
-		handoff.ended = true;
-		clearTimeout(retry);
-		source?.close();
-		source = undefined;
-		document.removeEventListener('visibilitychange', shown);
+	const close = () => {
+		line.source?.close();
+		line.source = undefined;
+	};
+	const page = {
+		here: () => !handoff.ended && root.isConnected && location.pathname + location.search === address,
+		hear: (next: string | undefined) => {
+			if (next === version) return;
+			version = next;
+			void pull();
+		},
 	};
 	// One ask in flight; signals that arrive meanwhile make one more ask once it lands.
 	const pull = async (): Promise<void> => {
 		if (pulling) return void (again = true);
-		if (location.pathname + location.search !== page) return end();
+		if (!page.here()) return;
 		pulling = true;
 		again = false;
 		try {
-			const response = await fetch(answersPrefix + page, {
+			const response = await fetch(answersPrefix + address, {
 				headers: { [heldHeader]: JSON.stringify(held) },
 				credentials: 'same-origin',
 				cache: 'no-store',
@@ -76,34 +94,38 @@ export function runInlineChangesWake(
 					void wake();
 				}
 				// A redirect, a refusal or an error is what a request for the page now answers: these values are no longer this viewer's.
-			} else if (response.status !== 204) end();
+			} else if (response.status !== 204) handoff.ended = true;
 		} catch {}
 		pulling = false;
-		if (again && !handoff.ended) setTimeout(pull, 250);
+		if (again && page.here()) setTimeout(pull, 250);
 	};
 	const open = () => {
-		clearTimeout(retry);
-		if (handoff.ended || source || document.hidden) return;
-		const opened = (source = new EventSource(`${path}?viewer=${handoff.viewer}`));
+		clearTimeout(line.retry);
+		for (const shown of line.pages) if (!shown.here()) line.pages.delete(shown);
+		if (line.pages.size === 0) return close();
+		if (line.source || document.hidden) return;
+		const opened = (line.source = new EventSource(`${path}?viewer=${line.viewer}`));
 		opened.onmessage = (event) => {
-			failures = 0;
-			const message = JSON.parse(event.data) as { readonly v?: string };
-			if (message.v === version) return;
-			version = message.v;
-			void pull();
+			line.failures = 0;
+			line.version = (JSON.parse(event.data) as { readonly v?: string }).v;
+			for (const shown of line.pages)
+				if (shown.here()) shown.hear(line.version);
+				else line.pages.delete(shown);
+			if (line.pages.size === 0) close();
 		};
 		opened.onerror = () => {
 			if (opened.readyState !== EventSource.CLOSED) return;
-			if (source === opened) source = undefined;
-			retry = setTimeout(open, [1, 2, 4, 8, 16, 30][Math.min(failures++, 5)]! * 1000);
+			if (line.source === opened) line.source = undefined;
+			line.retry = setTimeout(open, [1, 2, 4, 8, 16, 30][Math.min(line.failures++, 5)]! * 1000);
 		};
 	};
-	const shown = () => {
-		if (!document.hidden) return open();
-		source?.close();
-		source = undefined;
-	};
-	document.addEventListener('visibilitychange', shown);
+	if (!line.watching) {
+		line.watching = true;
+		document.addEventListener('visibilitychange', () => (document.hidden ? close() : open()));
+	}
+	line.pages.add(page);
+	// A page that lands in place after the connection heard a version asks at once if its own is another.
+	if (line.version !== undefined) page.hear(line.version);
 	(globalThis.requestIdleCallback ?? setTimeout)(open);
 }
 

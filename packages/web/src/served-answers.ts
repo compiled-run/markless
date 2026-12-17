@@ -10,7 +10,7 @@ export type Run = { readonly promise?: Promise<unknown>; readonly async?: boolea
 
 type ShownRecord = { readonly graphNodeId: string; readonly async?: boolean; readonly boundaryGate?: true };
 
-/** Hands `onAnswers` the answers of the loaded values a render shows that have settled by now, in payload form. */
+/** Hands `onAnswers` the answers of the loaded values a render shows that have been fulfilled by now, in payload form. */
 export function reportServedAnswers(
 	runs: ReadonlyMap<string, Run>,
 	records: ReadonlyArray<ShownRecord> | undefined,
@@ -18,7 +18,10 @@ export function reportServedAnswers(
 ): void {
 	if (!onAnswers || runs.size === 0) return;
 	const settled = (records ?? [])
-		.filter((record) => record.async === true && !record.boundaryGate && runs.get(record.graphNodeId)?.settled)
+		.filter(
+			(record) =>
+				record.async === true && !record.boundaryGate && runs.get(record.graphNodeId)?.settled?.status === 'fulfilled',
+		)
 		.map((record) => record.graphNodeId);
 	onAnswers(
 		serializeRuntimeAsyncSnapshots(
