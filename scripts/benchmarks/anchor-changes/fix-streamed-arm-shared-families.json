@@ -1,0 +1,14 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-stream-patches"
+			],
+			"delta": 590,
+			"reason": "A streamed arm's patch brings the shared families its render first used, so a select rendered only in a late @try wires on wake",
+			"date": "2026-12-17"
+		}
+	]
+}

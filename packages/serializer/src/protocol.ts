@@ -417,6 +417,12 @@ export type ProtocolStreamedArmPatch = readonly [
 	records: ProtocolArmRecordSet,
 ];
 
+// The state a streamed arm adds to the shell's: its values, and the shared families its render first used.
+export type ProtocolStreamedStatePatch = Pick<
+	ProtocolStatePayload,
+	'cells' | 'computed' | 'sharedDefinitions' | 'sharedSeeds'
+>;
+
 /**
  * Where one row-template slot's value comes from: the repeated item, a graph
  * node the page already holds, or an authored expression.
