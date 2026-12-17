@@ -1,3 +1,4 @@
+import { CHANGES_PATH } from '@markless/web/fns/changes-protocol';
 import type { NativeScript, NativeScriptPart, NativeScriptService, NativeScriptStandard } from '@markless/serializer';
 import { analyzeModule, type AnalyzedModule } from '../js-ast.ts';
 import { DEVICE_CALLS } from '@markless/serializer/native-device';
@@ -1247,6 +1248,8 @@ export function nativeScriptOf(
 	standards: ReadonlySet<NativeScriptStandard> = new Set(),
 	/** A script function reads the page's `url` prop, which it gets as a `URL`. */
 	pageUrl = false,
+	/** The screen's async values hold the app's changes connection (see `CHANGES_SOURCE`). */
+	changes = false,
 ): NativeScript {
 	const owners: Record<string, number> = {};
 	const definitions = modules.map((module, index) => {
@@ -1283,9 +1286,9 @@ export function nativeScriptOf(
 		classes: classes ? JSON.stringify(classes) : undefined,
 		navigation: JSON.stringify(navigation ?? null),
 	};
-	const names = factoryNames(pageUrl, svg);
-	if (readsKeptName(definitions, names)) return wholeScript(engine, standardSources, pageUrl, svg, pageVars, definitions, services);
-	const factory = factoryPart(engine, pageUrl, svg, names.passed);
+	const names = factoryNames(pageUrl, svg, changes);
+	if (readsKeptName(definitions, names)) return wholeScript(engine, standardSources, pageUrl, svg, changes, pageVars, definitions, services);
+	const factory = factoryPart(engine, pageUrl, svg, changes, names.passed);
 	const body = [
 		`g.__marklessPages[${JSON.stringify(factory.id)}](g, id, ${pageVars.origin}, ${pageVars.owners}, ${pageVars.classes ?? 'undefined'}, ${pageVars.navigation}, function (${names.passed.join(', ')}) {`,
 		...definitions,
@@ -1309,7 +1312,7 @@ export function nativeScriptText(script: NativeScript): string {
 }
 
 /** The page closure's own text after the services: its variables, the svg grammars and page url when it uses them, then the entries. */
-function closureText(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean): string {
+function closureText(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean, changes: boolean): string {
 	return [
 		'var host = g.__marklessHost;',
 		'g.__markless = g.__markless || {};',
@@ -1317,15 +1320,43 @@ function closureText(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean)
 		...(pageUrl ? [PAGE_URL_SOURCE] : []),
 		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
 		engine.entries,
+		...(changes ? [CHANGES_SOURCE] : []),
 	].join('\n');
 }
+
+// Opens the screen's changes connection in the entry that starts its first async run, and settles pushed answers with no request.
+const CHANGES_SOURCE = String.raw`var changeSockets = {}, startTask = startRun;
+startRun = function (at, task, key) {
+	startTask(at, task, key);
+	var screen = host.screen;
+	var prefix = at.slice(0, at.length - task.slot.length);
+	var follow = changeSockets[screen];
+	if (!follow) {
+		follow = changeSockets[screen] = { keys: {} };
+		var page = host.place ? host.place.path : '/';
+		var viewer = 'n' + Math.random().toString(36).slice(2, 10);
+		follow.socket = new g.WebSocket(${JSON.stringify(CHANGES_PATH)} + '?page=' + encodeURIComponent(page) + '&viewer=' + viewer);
+		follow.socket.onmessage = function (event) {
+			var message = JSON.parse(event.data);
+			(message.values || []).forEach(function (answer) {
+				var slot = 'task:' + answer.graphNodeId, at = prefix + slot, run = runs[at];
+				// An answer fits only the inputs the value had at connect; one re-keyed since keeps its own load.
+				if (!run || run.key !== follow.keys[slot]) return;
+				if (!run.done) host.abort(run.signal);
+				runs[at] = { key: run.key, signal: run.signal, done: true };
+				cells[slot] = { state: 'value', value: answer.value, error: null };
+			});
+		};
+	}
+	if (!(task.slot in follow.keys)) follow.keys[task.slot] = key;
+};`;
 
 /**
  * The entries as one function each page calls with its own part: it makes the page's closure, then hands `define` the
  * closure's names the page's modules use, and the page defines its modules with them.
  */
-function factoryPart(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean, passed: ReadonlyArray<string>): NativeScriptPart {
-	const factory = `function (g, id, origin, owners, classes, navigation, define) {\n${closureText(engine, pageUrl, svg)}\ndefine(${passed.join(', ')});\n}`;
+function factoryPart(engine: NativeScriptEngine, pageUrl: boolean, svg: boolean, changes: boolean, passed: ReadonlyArray<string>): NativeScriptPart {
+	const factory = `function (g, id, origin, owners, classes, navigation, define) {\n${closureText(engine, pageUrl, svg, changes)}\ndefine(${passed.join(', ')});\n}`;
 	const id = contentId(factory);
 	return { id, source: `(globalThis.__marklessPages || (globalThis.__marklessPages = {}))[${JSON.stringify(id)}] = ${factory};\n` };
 }
@@ -1340,12 +1371,12 @@ type FactoryNames = {
 const factoryNamesCache = new Map<string, FactoryNames>();
 
 /** The page closure's names from the analysis of the closure as the engine text builds it (always the real engine, so marked builds match). */
-function factoryNames(pageUrl: boolean, svg: boolean): FactoryNames {
-	const key = `${pageUrl}/${svg}`;
+function factoryNames(pageUrl: boolean, svg: boolean, changes: boolean): FactoryNames {
+	const key = `${pageUrl}/${svg}/${changes}`;
 	const cached = factoryNamesCache.get(key);
 	if (cached) return cached;
 	const closure = analyzeModule(
-		`(function (g, id, origin, owners, classes, navigation) {\n${closureText(NATIVE_SCRIPT_ENGINE, pageUrl, svg)}\n});`,
+		`(function (g, id, origin, owners, classes, navigation) {\n${closureText(NATIVE_SCRIPT_ENGINE, pageUrl, svg, changes)}\n});`,
 		{ path: 'native-script-closure.js', sourceType: 'script' },
 	);
 	const services = analyzeModule(`(function (g) {\n${NATIVE_SCRIPT_ENGINE.services}\n});`, {
@@ -1384,6 +1415,7 @@ function wholeScript(
 	standardSources: ReadonlyArray<string>,
 	pageUrl: boolean,
 	svg: boolean,
+	changes: boolean,
 	pageVars: { readonly origin: string; readonly owners: string; readonly classes: string | undefined; readonly navigation: string },
 	definitions: ReadonlyArray<string>,
 	services: ReadonlyArray<NativeScriptService>,
@@ -1397,6 +1429,7 @@ function wholeScript(
 		...definitions,
 		...(svg ? [SVG_GEOMETRY_SOURCE] : []),
 		engine.entries,
+		...(changes ? [CHANGES_SOURCE] : []),
 	].join('\n');
 	const id = contentId(body);
 	const standardsText = [...standardSources, ...(pageUrl ? [PAGE_URL_SOURCE] : [])].map((code) => `${code}\n`).join('');
