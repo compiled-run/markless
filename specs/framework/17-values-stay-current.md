@@ -30,6 +30,8 @@ have been given at that moment.** The design makes any other outcome impossible 
   asks for its loaded values again through an ordinary request of its own: same origin, the browser's current
   cookies, the page's own path. So nothing runs in another viewer's request context, and nothing is shared
   between viewers.
+- That request is a request for the page itself (its own path and query, plus one reserved parameter), so the
+  browser sends every cookie the page's own request carried, including one scoped to the page's path.
 - That request passes every route rule and middleware with the page's own path, and the page's own code
   decides its status, as a document request would. An answer that is not 200 (a redirect, a refusal, an
   error) carries no values, and the page stops following its values.
@@ -53,14 +55,22 @@ which is the rule the router's edge cache already uses for whole pages:
 - the ask carries no `cookie` and no `authorization`;
 - the build shows the page never reads the visitor (no read of `http.request` or `http.locals`), and the run did
   not read either or render a `storage()` value;
+- the build shows the page's server code, followed through every import, never reaches the host's request context
+  (Nitro's `useRequest()`), through which a load could read any header; a build that has not recorded this shares
+  nothing;
 - the page's own `cache-control`, as the run committed it, says `public` and neither `private` nor `no-store`,
   and the page sets no cookie;
 - the run answered 200.
 
-Such a run is any anonymous request's answer, so sharing it cannot leak an identity. Its stated hole is the edge
-cache's: a load that tells anonymous visitors apart through a request context (`useRequest()`: language, address,
-a proxy's user header) must not say `public`.
+Such a run reads nothing of the request beyond what its key holds, so sharing it cannot leak an identity or let one
+asker decide another's answer.
 
+- **Keyed by origin, address and version.** The key is the version the page heard, then the page's origin as the
+  request names it (host and protocol, after any forwarded headers the host applies), path and query, so a forged
+  `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` gets a run of its own that no honest viewer is given.
+- **The page's own `vary` is kept.** A shared answer is given only to an ask carrying the same value as the run's
+  own request for every header the page's `vary` names beyond `accept-encoding`, `cookie` and `authorization`, and
+  `vary: *` shares nothing.
 - **Keyed by address and version.** The ask's address carries the version the page heard and the digests it holds
   (below), so after one write every viewer who cannot differ asks for the same address.
 - **No stampede.** Asks that arrive while the run is going wait for it. Later asks at the same version take its
@@ -69,8 +79,9 @@ a proxy's user header) must not say `public`.
 - **A cache in front answers too.** The response keeps the page's own `cache-control` and adds `vary: cookie,
   authorization`, so a shared cache keeps it for asks that carry neither and never hands it to one that does. The
   router's Cloudflare edge cache, which only ever serves requests with neither, keeps such answers.
-- **Everyone else asks as themselves,** exactly as above, and is answered `private, no-store` whatever the page
-  says. A viewer whose page turns personal mid-session (a cookie appears, someone signs in) is answered as itself
+- **Everyone else asks as themselves,** exactly as above, and is answered `private, no-store` whatever the page,
+  its middleware or a route rule's `headers` says: the host's last look at the response makes every answer that is
+  not a shared one private. A viewer whose page turns personal mid-session (a cookie appears, someone signs in) is answered as itself
   from its next ask, at the same address.
 - **The object holding the connections on Workers** keeps only the sockets and the version, and relays the signal.
   It never runs app code, never makes the shared run and holds no credential: the run is an ordinary request to a
@@ -87,8 +98,9 @@ a proxy's user header) must not say `public`.
 - **Per api route:** its method, from its file name (`*.post.ts`).
 - **Per Nitro task:** the task files Nitro registers (`tasks/`, or the app's Nitro `tasks` config). The router
   serves each through its own wrapper, as it serves api routes.
-- **Deferred:** skipping asks a write cannot affect would need build facts for what each load reads and
-  what each write changes. Neither is recorded, so every open page asks after every change.
+- **Narrowing** (draft PR #1671, merged into the fixes branch): what each page read and each write touched, as
+  tokens, when every data source a file reaches reports what it reads and writes. A write the build and its data
+  sources show touched nothing signals no one; a write that could not say makes every open page ask.
 
 ## What counts as a change
 
@@ -101,25 +113,32 @@ A change is server work the framework ran that finished. There is no call for an
    through, the same way.
 
 A failed or refused write (status 400 and above, a thrown handler, a cross-site write refused with 403)
-and a task that throws count as nothing. A task run that changed nothing still counts, so each open page
+and a task that throws count as nothing. A write whose file the build lists, and whose data sources reported no
+write, touched nothing and counts as nothing. A task run that changed nothing still counts, so each open page
 asks once per run. A separate program writing to the database is not supported for now: open pages do not
 hear its writes.
 
 ## The change version
 
-Each server process keeps a version: a short random value, replaced at each signal. A page that shows
-loaded values carries, in its head, the version at the moment its render started, and a digest of each
-loaded value whose answer had settled when the head went out. The version is opaque: a page learns that
-something changed, never how many writes happened.
+A version is a time in milliseconds, written in base 36, so versions from any server instance compare. A signal's
+version is no earlier than the newest write it covers, rounded up to a quarter of a second, and always later than the
+signal before it. A page carries, in its head, the time its render began (less one second where instances share
+writes, for clocks that differ), and a digest of each loaded value whose answer had settled when the head went out.
+A page asks only when it hears a version later than the one its values were produced at; after an answer, its values
+are as new as the version it asked at.
 
+- **More than one instance.** A page produced on one instance and connected to another that heard the same writes
+  hears no later version, so it does not ask; no instance needs another's state to stamp a page.
 - **The page's own save.** The page already loads its shown values again after its own save (D8, "Refresh
   after a save"). The write's request names the page's connection (a header the save path adds), and a
   signal whose only write was that page's own save is not sent to it. A forged name can only spare the named
   connection one signal.
+- **An answer and the page's own load.** An answer to an ask that went out before the page started loading a value
+  again itself never replaces that load, and the page forgets that value's digest, so its next ask sends it again.
 - **A write that lands while a value is still loading.** See "A value still loading" below.
-- **A reconnect.** The connection's first message is the current version. A page that holds another one
-  asks at once; otherwise nothing happens.
-- **A server restart, or a different process.** The version differs, so the page asks at once.
+- **A reconnect.** The connection's first message is the current version; a page produced before it asks.
+- **A server restart, or a new instance.** An instance that has heard no write since it started gives its start
+  time as its version, since it cannot know of writes before that, so a page produced earlier asks once.
 
 ## What runs where
 
@@ -129,8 +148,11 @@ other wake scripts hold it and make the asks without waking the page: a page who
 none of its own code.
 
 **After a change:** the server sends every open connection the new version, at most four times a second
-(below). Each page that hears a version other than its own asks: `GET /_markless/answers/<version>/<held><page
-path and query>`, naming the version it heard and the digests of the values it shows. The router serves that request exactly as it serves the page
+(below), with the time `w` over which the asks it causes are spread. Each page that hears a later version than its
+own waits a random moment within `w`, then for the page to be idle, and asks: `GET <page path and
+query>?_markless_answers=<version>.<held>` (`&` when the page has a query), naming the version it heard and the
+digests of the values it shows. Nitro's route-rule cache keeps a page whole by its path, so the ask is marked as a
+ranged request, which that cache neither serves nor stores. The router serves that request exactly as it serves the page
 (route rules and middleware see the page path, the page's code runs with the same props and `http` object, the
 page's status is committed the same way), and then:
 
@@ -143,33 +165,53 @@ page's status is committed the same way), and then:
 over; a value received for inputs the page still holds replaces the shown answer quietly, as a repeating
 timer's refresh does (D8, "Quiet re-settle"). A value the page holds under different inputs (a key the person
 changed by hand, a value not shown at render) loads again itself. A value whose answer failed is loaded
-again by the page itself. An answer that is not 200 or 204 ends following: the page keeps what it shows and
-closes the connection. A page navigated in place to another address stops following too.
+again by the page itself. A redirect, a refusal or a missing page (any answer that is
+not 200 or 204, other than below) ends following: the page keeps what it shows and closes the connection. A server
+error, a timeout or `429`, and an ask that never reached the server, pass: the page asks again after 1 s, 2 s, 4 s up
+to 30 s, each with jitter, or at the next signal, whichever comes first. A page navigated in place to another address stops following too.
 
 **A value that includes the time it loaded** (a `loadedAt: new Date()` the load adds) differs on every
 ask, so it is sent after every change. Such a field belongs outside the loaded value.
 
 ## Hygiene
 
-- **Bursts.** Writes heard in one turn, or within 250 ms of the last signal, make one more signal after it,
-  so a burst sends at most four signals a second, and 250 ms is about the shortest gap at which people read
-  two updates as separate events. On the page, one ask is in flight at a time; signals heard meanwhile make
-  one more ask after it lands.
+- **Bursts.** Writes merge into one signal per window, and signals go out on quarter-second boundaries. A window is
+  250 ms, or the time a process's open pages need to ask at 250 asks a second (`pages / 250` seconds, at most 30 s),
+  whichever is longer; each signal tells the pages to spread their asks over that time. So writes at any rate cost a
+  process at most 250 asks a second (333 at the 10,000-connection bound), and each page asks at most once a window.
+- **One ask at a time.** On the page, one ask waits or is in flight at a time; signals heard meanwhile make one more
+  ask after it, at the newest version.
 - **Hidden pages.** A page whose document is hidden closes its connection. When shown again it reconnects
   and asks only if the version moved.
 - **A value still loading.** A value loading when its new answer arrives does not keep that load's answer:
-  the received answer replaces it (same key). A value loading when the page is told to load it again starts
-  that load over (`rerun(id, true)` restarts a run in flight, PR #1613); it is never skipped. A value still
-  streaming when the head went out has no digest, so the first ask after a change sends it once.
+  the received answer replaces it (same key), unless the page started that load after the ask went out. A value
+  loading when the page is told to load it again starts that load over (`rerun(id, true)` restarts a run in flight,
+  PR #1613); it is never skipped. A value still streaming when the head went out has no digest, so the first ask
+  after a change sends it once.
 - **A page whose own render failed.** A page that went out with a failed value carries an empty version, so it
   asks as soon as it connects.
-- **A lost connection.** The page reconnects after 1 s, then 2 s, 4 s, up to 30 s. A failed ask (no
-  network) changes nothing; the next signal asks again.
-- **Bounds.** A client address may hold 64 connections, and a process 10,000; past either, a new connection
-  is answered 503 with `retry-after: 30`, and the page retries on its backoff. An ask is an ordinary page
-  request, bounded by whatever limits the app sets on its pages.
+- **A lost connection.** The browser reconnects after the `retry` the server sent that connection, a random 1 to 5 s,
+  so a restart is not met by every page at once; a page whose connection dropped spreads its next ask over at least
+  2 s. A connection the browser gave up is reopened after 1 s, 2 s, 4 s, up to 30 s, each with jitter.
+- **Bounds, the same on every target.** One person (the cookies and authorization a connection carries) may hold 32
+  connections, one client address 1,000 (generous, since a proxy or a carrier's NAT puts many people behind one),
+  and a process 10,000; past any, a new connection is answered 503 with `retry-after: 30`. On Workers, the address is
+  the one Nitro's Cloudflare entry reads from `cf-connecting-ip`. An ask is an ordinary page request, bounded by
+  whatever limits the app sets on its pages.
+
+## What the signal tells
+
+Anyone may open a connection, so anyone learns that some write the app could not describe finished within a given
+quarter of a second: never which, how many, by whom, or to what. A write narrowing describes reaches every page as
+tokens salted per signal, which only a page holding one recognises, so others learn of it no more than of an
+undescribed write. Coarser timing would delay every page's update by the same amount, so this is where it stops.
 
 ## Cost
+
+**Worst case for one outside request.** One POST from anywhere, to an api route the build cannot describe, costs one
+ask per open page connected to that process, spread over `pages / 250` seconds; before these rules it cost the same
+asks within a few milliseconds, and four such POSTs a second cost four asks per page a second. Any number of them now
+cost at most 250 asks a second per process. To a route the build describes as touching nothing, it costs nothing.
 
 For signed-in viewers, each write costs one ask per open page: one request and one run of that page's loads
 for that viewer. The first build ran one check per distinct cookie too, so the loads run the same number of
@@ -205,17 +247,19 @@ not yet stay current on phones, and the work is recorded in `docs/goals/native-t
 
 ## Wire format
 
-The head tag `<meta name="markless-changes" content="…">` holds `{ "v": "<version>", "held": { "<graphNodeId>": "<digest>" } }`.
+The head tag `<meta name="markless-changes" content="…">` holds `{ "v": "<version>", "held": { "<graphNodeId>": "<digest>" } }`,
+plus the key `k` and tokens `t` when narrowing knows what the page read.
 A digest is 53 bits of a fast string hash of the value's payload form, in base 36. A streamed document whose
 values settle after its head ends with a script that hands the opener `{ "v", "page": "<path and query>", "held" }`
 for those values and removes itself; the opener takes it only for its own address and version.
 
 Page to server: `GET /_markless/changes?viewer=<id>`; no page, no identity, no data.
 
-Server to page, one JSON object per event: `{ "v": "<version>" }`. Comment lines every 15 s keep the
+Server to page, one JSON object per event: `{ "v": "<version>", "w": <ms> }`, plus, for a narrowed signal, the
+previous version `p`, the token key `k`, the salt `s` and the salted tokens `t`. Comment lines every 15 s keep the
 connection open through proxies.
 
-The ask: `GET /_markless/answers/<version>/<held><path and query>`. `<held>` is the base64url form of
+The ask: `GET <path and query>?_markless_answers=<version>.<held>` (`&` when the page has a query). `<held>` is the base64url form of
 `[["<graphNodeId>", "<digest>"], …]` sorted by name, so equal holdings give equal addresses; `-` stands for no
 version or no digests. Its 200 body:
 
@@ -250,8 +294,9 @@ authorization`; every other answer is `cache-control: private, no-store`.
 - One run for every anonymous viewer of a page whose own `cache-control` says `public`, under the edge cache's
   rule, with its stated hole: a load that tells anonymous visitors apart through a request context must not say
   `public`. Built on a draft; the alternative is one run per viewer per write.
-- Whether a page may learn when writes happen at all: the signal is app-wide, so it tells every open page
-  that some write happened (never how many, never which). Per-page topics would narrow it.
+- Whether a page may learn when writes happen at all: the signal is app-wide, so it tells anyone with a connection
+  that some write happened within a quarter of a second (never how many, never which). Narrowing tells pages that
+  hold no token nothing more.
 
 ## Validation
 
