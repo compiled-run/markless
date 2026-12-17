@@ -113,10 +113,17 @@ import {
 import { routerNitroImportsPlugin } from './nitro-imports.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import {
+	cloudflareCoordinatorTarget,
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
 	cloudflareWorkerTrimPlugin,
 } from './nitro-cloudflare.ts';
+import {
+	coordinatorsNitroModule,
+	coordinatorsPlugin,
+	coordinatorsState,
+	type CoordinatorsState,
+} from './coordinators.ts';
 import { targetRuntimeModulesPlugin } from './nitro-runtime-modules.ts';
 import {
 	buildRouteManifestFromFileIds,
@@ -253,6 +260,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const devNitro = devNitroState();
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
+	const coordinators = coordinatorsState();
 
 	return [
 		routerConfigPlugin(
@@ -266,7 +274,9 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			devNitro,
 			compressedAssets,
 			pageServerHandlers,
+			coordinators,
 		),
+		coordinatorsPlugin(coordinators, [cloudflareCoordinatorTarget]),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
 		outsideVitest(devProxyPrecedencePlugin()),
@@ -441,6 +451,7 @@ function routerConfigPlugin(
 	devNitro: DevNitroState = devNitroState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	coordinators: CoordinatorsState = coordinatorsState(),
 ): Plugin {
 	let clientOutDir = '';
 	let clientEnvironmentName = '';
@@ -503,6 +514,7 @@ function routerConfigPlugin(
 				devNitro,
 				compressedAssets,
 				pageServerHandlers,
+				coordinators,
 			);
 			config.server = { ...config.server, watch: serverWatch };
 		},
@@ -837,6 +849,7 @@ function createNitroConfig(
 	devNitro: DevNitroState = devNitroState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	coordinators: CoordinatorsState = coordinatorsState(),
 ): NonNullable<UserConfig['nitro']> {
 	const scanDirs = Array.isArray(nitroConfig?.scanDirs)
 		? nitroConfig.scanDirs.filter((dir): dir is string => typeof dir === 'string')
@@ -870,7 +883,9 @@ function createNitroConfig(
 			),
 			cloudflareModule({
 				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
+				coordinators: coordinators.contributions,
 			}),
+			coordinatorsNitroModule(coordinators),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]
@@ -1406,11 +1421,7 @@ function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): s
 	return [...files];
 }
 
-function serverEntrySource(
-	root: string,
-	options: MarklessRouterOptions,
-	serving: boolean,
-): string {
+function serverEntrySource(root: string, options: MarklessRouterOptions, serving: boolean): string {
 	const query = rootScopeQuery(root);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
