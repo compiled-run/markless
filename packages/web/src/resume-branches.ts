@@ -311,7 +311,7 @@ function createBranchRegistration(
 			const arm = currentArmByBranchId.get(branch.id);
 			if (arm === undefined || !branch.armRecords?.[arm]) continue;
 			behaviorHostIds.push(...materializeBranchArmRecords(input, branch, arm));
-			lists.push(wireArmLists(input, branch, arm));
+			lists.push(wireArmLists(input, branch, arm, undefined, true));
 		}
 		await Promise.all(lists);
 		return behaviorHostIds;
@@ -488,11 +488,13 @@ function wireArmLists(
 	armIndex: number,
 	// The lists an arm's own commit wired.
 	committed?: ReadonlyArray<{ readonly id: string }>,
+	// The arm's commit drew these rows, from the values its records carry.
+	drawn?: true,
 ): Promise<void> | undefined {
 	const lists = branch.armRecords?.[armIndex]?.repeatParents;
 	if (lists)
 		return import('./resume-arm-lists.ts').then((module) =>
-			module.wireArmLists(input, branch, armIndex, lists, nodesBetweenAnchors(branch.startAnchor, branch.endAnchor), committed),
+			module.wireArmLists(input, branch, armIndex, lists, nodesBetweenAnchors(branch.startAnchor, branch.endAnchor), committed, drawn),
 		);
 }
 
