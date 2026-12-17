@@ -276,3 +276,12 @@ describe.each(['built Node server', 'dev server'] as const)('a Nitro task on the
 		await page.close();
 	});
 });
+
+test('the built server with a scheduled task exits on SIGTERM without being killed', async () => {
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	expect((await fetch(`${server.origin}/deadline`)).status).toBe(200);
+	await server.close('SIGTERM');
+	expect(server.exitSignal()).not.toBe('SIGKILL');
+});

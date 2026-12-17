@@ -10,6 +10,20 @@ index 0ac43930fcf7dd37a9a8a1e91fc157b24ffb6d3a..30e2f208f40b5444b62efa70152e3f8d
  				test: NODE_MODULES_RE,
  				name: (id) => libChunkName(id)
  			}] },
+diff --git a/dist/runtime/internal/task.mjs b/dist/runtime/internal/task.mjs
+index 758bd149d1f22fa0e277629eeca28cb099476a2d..6375877732e3327de9fd8bfde9f9d50fc21e264d 100644
+--- a/dist/runtime/internal/task.mjs
++++ b/dist/runtime/internal/task.mjs
+@@ -49,7 +49,8 @@ export function startScheduleRunner({ waitUntil } = {}) {
+ 	}
+ 	const payload = { scheduledTime: Date.now() };
+ 	for (const schedule of scheduledTasks) {
+-		new Cron(schedule.cron, async () => {
++		// A schedule alone does not keep a stopping server alive.
++		new Cron(schedule.cron, { unref: true }, async () => {
+ 			await Promise.all(schedule.tasks.map((name) => runTask(name, {
+ 				payload,
+ 				context: { waitUntil }
 diff --git a/dist/runtime/internal/vite/dev-worker.mjs b/dist/runtime/internal/vite/dev-worker.mjs
 index 3ced9371804165a184fbed4a1d5256537ab734f1..d7096304701a5f2b7e0fc1edd388567bf8fc185d 100644
 --- a/dist/runtime/internal/vite/dev-worker.mjs
