@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { createRuntimeGraph as createGraph } from '@markless/runtime';
+import { createAsyncComputedPlane } from '../../runtime/src/graph-async.ts';
+import { serializeGraphValue } from '../../serializer/src/value.ts';
+import { followChanges } from '../src/fns/changes-connection.ts';
+import { ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, HELD_HEADER, type ChangesHandoff } from '../src/fns/changes-protocol.ts';
+import { runInlineChangesWake } from '../src/inline/changes-wake.ts';
+
+// Review of signal-then-fetch, on the page's side: what the page shows after its own asks, its own saves and failures.
+
+const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class FakeEventSource {
+	static readonly CLOSED = 2;
+	static opened: FakeEventSource[] = [];
+	readyState = 1;
+	onmessage: ((event: { data: string }) => void) | undefined;
+	onerror: (() => void) | undefined;
+	constructor(readonly url: string) {
+		FakeEventSource.opened.push(this);
+	}
+	close() {
+		this.readyState = FakeEventSource.CLOSED;
+	}
+	signal(version: string) {
+		if (this.readyState !== FakeEventSource.CLOSED) this.onmessage?.({ data: JSON.stringify({ v: version }) });
+	}
+}
+
+type Asked = { readonly at: number; readonly answer: (response: Response) => void };
+let asks: Asked[] = [];
+const saved = { ...globalThis } as Record<string, unknown>;
+
+function install(held: Record<string, string>) {
+	const root = { closest: () => root } as unknown as HTMLElement & { __mChanges?: ChangesHandoff };
+	const meta = { getAttribute: () => JSON.stringify({ v: 'v1', held }) };
+	Object.assign(globalThis, {
+		document: { currentScript: { closest: () => root }, querySelector: () => meta, hidden: false, addEventListener() {}, removeEventListener() {} },
+		location: { pathname: '/me', search: '', href: 'http://app.test/me', origin: 'http://app.test' },
+		EventSource: FakeEventSource,
+		requestIdleCallback: (run: () => void) => setTimeout(run, 0),
+		fetch: (url: string) => new Promise<Response>((answer) => asks.push({ at: performance.now(), answer, url } as Asked)),
+	});
+	runInlineChangesWake(CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, HELD_HEADER, '/resume.js', async () => ({
+		resumeContainerEvent: () => undefined,
+	}));
+	return root;
+}
+
+beforeEach(() => {
+	asks = [];
+	FakeEventSource.opened = [];
+});
+
+afterEach(() => {
+	for (const name of ['document', 'location', 'EventSource', 'requestIdleCallback', 'fetch'])
+		if (name in saved) (globalThis as Record<string, unknown>)[name] = saved[name];
+		else delete (globalThis as Record<string, unknown>)[name];
+});
+
+function balanceGraph() {
+	const settles: Array<(value: unknown) => void> = [];
+	const graph = createGraph({
+		async: createAsyncComputedPlane,
+		cells: [{ graphNodeId: 'state:account', value: 7 }],
+		asyncComputed: [
+			{
+				graphNodeId: 'computed:balance',
+				dependencies: [{ graphNodeId: 'state:account', path: [] }],
+				key: (read: (id: string) => unknown) => read('state:account'),
+				run: () => new Promise((resolve) => settles.push(resolve)),
+			},
+		],
+	} as never);
+	return { graph, settles };
+}
+
+const answers = (value: unknown) =>
+	new Response(
+		JSON.stringify({
+			held: { 'computed:balance': `digest-${String(value)}` },
+			values: [{ graphNodeId: 'computed:balance', value: (serializeGraphValue(value) as { payload: unknown }).payload }],
+		}),
+		{ status: 200, headers: { 'content-type': 'application/json' } },
+	);
+
+test.fails('an answer to an ask sent before the page’s own save does not replace what the save reloaded', async () => {
+	const { graph, settles } = balanceGraph();
+	graph.read('computed:balance', ['status']);
+	settles[0]!(10);
+	await tick();
+	const root = install({ 'computed:balance': 'digest-10' });
+	await tick(5);
+	const stop = followChanges(graph as never, () => ['computed:balance'], root.__mChanges!);
+	// Another viewer's write: the page asks, and the server renders the balance at 11.
+	FakeEventSource.opened[0]!.signal('v2');
+	expect(asks).toHaveLength(1);
+	// Before that answer lands, this viewer saves; its own reload starts and the server now holds 12.
+	graph.asyncPlane!()!.rerun('computed:balance', true);
+	asks[0]!.answer(answers(11));
+	await tick(5);
+	settles.at(-1)!(12);
+	await tick(5);
+	stop();
+	// The save signals every page but this one, so nothing corrects an older answer that won.
+	expect(graph.read('computed:balance', []) as object).toMatchObject({ status: 'fulfilled', value: 12 });
+});
+
+test.fails('a page whose ask meets a passing server error (a proxy’s 502 during a deploy) still asks at the next signal', async () => {
+	install({});
+	await tick(5);
+	const source = FakeEventSource.opened[0]!;
+	source.signal('v2');
+	asks[0]!.answer(new Response('Bad gateway', { status: 502 }));
+	await tick(5);
+	// The opener's own reconnect is the only way it would hear another signal.
+	for (const opened of FakeEventSource.opened) opened.signal('v3');
+	await tick(40);
+	expect(asks).toHaveLength(2);
+});
+
+test.fails('pages that reconnect to a restarted server do not all ask in the same instant', async () => {
+	for (let page = 0; page < 20; page++) install({});
+	await tick(5);
+	// A restarted server has a new version, so each page's first message differs from what it holds.
+	for (const source of FakeEventSource.opened) source.signal('after-restart');
+	await tick(5);
+	expect(asks).toHaveLength(20);
+	const spread = Math.max(...asks.map((ask) => ask.at)) - Math.min(...asks.map((ask) => ask.at));
+	expect(spread).toBeGreaterThan(100);
+});
