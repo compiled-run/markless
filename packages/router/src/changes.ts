@@ -21,6 +21,20 @@ export const CONNECTIONS_MAX = 10_000;
 /** A write the framework ran to completion; `viewer` names the page whose own save it was. */
 export type ChangeReport = { readonly viewer?: string };
 
+/** A change as it travels between server instances, or from a request to the object holding the connections. */
+export type RelayedChange = { readonly from: string; readonly seq: number; readonly viewer?: string };
+
+/**
+ * What a deploy target supplies when one process does not see every write and hold every connection. The target's
+ * generated entry installs it; with none installed, writes signal this process's pages only.
+ */
+export type ChangesTarget = {
+	/** Hands a write this instance ran to every other instance, or to the object that holds the connections. */
+	readonly relay?: (change: RelayedChange) => void;
+	/** False where the connections live elsewhere: a write here is only relayed, and signals where it is received. */
+	readonly holdsConnections?: boolean;
+};
+
 type Socket = { readonly viewer: string; readonly client: string | undefined; readonly send: (event: string) => void };
 
 type Hub = {
@@ -29,6 +43,10 @@ type Hub = {
 	readonly sockets: Set<Socket>;
 	readonly clients: Map<string, number>;
 	readonly hear: Set<(change: ChangeReport) => void>;
+	/** Names this instance in what it relays, so a channel's echo of its own write is not counted twice. */
+	readonly instance: string;
+	relayed: number;
+	target: ChangesTarget | undefined;
 	/** The viewers whose own saves are among the writes since the last signal, and whether any other write is. */
 	readonly own: Set<string>;
 	others: boolean;
@@ -43,6 +61,9 @@ function hub(): Hub {
 		sockets: new Set(),
 		clients: new Map(),
 		hear: new Set(),
+		instance: newVersion(),
+		relayed: 0,
+		target: undefined,
 		own: new Set(),
 		others: false,
 		sentAt: 0,
@@ -58,10 +79,37 @@ export function changesVersion(): string {
 	return hub().version;
 }
 
-/** Hears a finished write: every open page is told that something changed, and nothing else. */
+/** Installs the deploy target's change relay; undefined returns to one process. */
+export function useChangesTarget(target: ChangesTarget | undefined): void {
+	hub().target = target;
+}
+
+/** Hears a finished write: it is relayed where the target says, and every open page here is told that something changed. */
 export function heard(change: ChangeReport): void {
 	const state = hub();
 	for (const listener of state.hear) listener(change);
+	const { target } = state;
+	target?.relay?.({ from: state.instance, seq: ++state.relayed, ...(change.viewer && { viewer: change.viewer }) });
+	if (target?.holdsConnections !== false) queue(change);
+}
+
+/**
+ * A change heard from elsewhere: relayed by another instance, or read from a store's own log. It signals this instance's
+ * pages and is never relayed again; this instance's own write, echoed back by the channel, was signalled already.
+ */
+export function receiveChange(change: RelayedChange | ChangeReport): void {
+	const state = hub();
+	if ('from' in change && change.from === state.instance && state.target?.holdsConnections !== false) return;
+	queue(change.viewer ? { viewer: change.viewer } : {});
+}
+
+/** The relay may have dropped changes, as on a reconnect: every open page here asks again. */
+export function resyncChanges(): void {
+	queue({});
+}
+
+function queue(change: ChangeReport): void {
+	const state = hub();
 	if (change.viewer) state.own.add(change.viewer);
 	else state.others = true;
 	if (!state.timer) state.timer = setTimeout(signal, Math.max(state.sentAt + MERGE_MS - Date.now(), 0));
