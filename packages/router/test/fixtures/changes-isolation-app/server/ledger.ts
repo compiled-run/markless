@@ -60,19 +60,6 @@ export function balance() {
 	return { user: account(), total: 100 + ledger.writes };
 }
 
-const boardRuns = ((globalThis as { isolationBoardRuns?: Record<string, number> }).isolationBoardRuns ??= {});
-
-/** How many times each board page's load ran on this server. */
-export function runsOf(page: string): number {
-	return boardRuns[page] ?? 0;
-}
-
-// The same for every visitor except one signed in, whom it names: what a public page that greets its account would show.
-export function board(page: string) {
-	boardRuns[page] = (boardRuns[page] ?? 0) + 1;
-	return { page, viewer: account(), writes: ledger.writes };
-}
-
 export function job(id: string) {
 	return { id, owner: ledger.owners[id] ?? 'nobody', notes: `${ledger.owners[id]}-private-notes-${ledger.writes}` };
 }

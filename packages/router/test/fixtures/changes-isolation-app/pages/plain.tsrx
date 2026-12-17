@@ -1,5 +1,5 @@
 import { computed } from '@markless/core';
-import { loadBoard } from '../lib/load.ts';
+import { loadBoard } from '../lib/board.ts';
 
 // The board's load on a page that does not say a shared cache may keep it.
 export default function Plain() @{

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'pathe';
 import { DEV_APP_CLOSE_ID } from './nitro-dev-close.ts';
 import {
+	DATA_FACTS_ID,
 	parseRequestFile,
 	requestFileId,
 	requestHandlerModuleSource,
@@ -148,13 +149,20 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return requestHandlerModuleSource(
 					parseRequestFile(fileId, await readFile(file, 'utf8')),
 					file,
+					build ? relative(state.nitro?.options?.rootDir ?? '', file) : undefined,
 				);
 			}
 			if (id.startsWith(`\0${TASK_HANDLER_PREFIX}`)) {
 				const file = id.slice(TASK_HANDLER_PREFIX.length + 1);
-				return `import task from ${JSON.stringify(file)};
+				if (!build)
+					return `import task from ${JSON.stringify(file)};
 import { taskHandler } from "@markless/router/vite/runtime/task-handler";
 export default taskHandler(task);
+`;
+				return `import task from ${JSON.stringify(file)};
+import { taskHandler } from "@markless/router/vite/runtime/task-handler";
+import { dataFacts } from ${JSON.stringify(DATA_FACTS_ID)};
+export default taskHandler(task, { facts: dataFacts, file: ${JSON.stringify(relative(state.nitro?.options?.rootDir ?? '', file))} });
 `;
 			}
 			if (id.startsWith(HANDLER_ENTRY_PREFIX)) {

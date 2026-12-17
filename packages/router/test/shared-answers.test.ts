@@ -1,30 +1,45 @@
 import { expect, test } from 'vitest';
-import { ANSWERS_PATH_PREFIX, heard } from '../src/changes.ts';
+import { ANSWERS_PARAM, heard } from '../src/changes.ts';
 import {
 	answersAsk,
 	createSharedRuns,
 	differingAnswers,
 	digestAnswers,
+	matchesVaried,
 	sharedKeepMs,
+	variedHeaders,
 	type SharedRun,
 } from '../src/vite/runtime/shared-answers.ts';
 
 const held = (pairs: Array<[string, string]>) => btoa(JSON.stringify(pairs)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const shared = (keepMs: number): SharedRun => ({ kind: 'shared', answers: [], pageHeaders: new Headers(), keepMs });
+const shared = (keepMs: number): SharedRun => ({ kind: 'shared', answers: [], pageHeaders: new Headers(), keepMs, varied: [] });
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('an answers address names the version, the digests the page holds, and the page with its own query', () => {
-	const asked = answersAsk(new URL(`http://app.test${ANSWERS_PATH_PREFIX}/3fa1c2d0/${held([['c1:found', 'abc']])}/jobs/5?tab=notes`));
+test('an ask is a request for the page itself, naming the version and the digests the page holds in one parameter', () => {
+	const asked = answersAsk(new URL(`http://app.test/jobs/5?tab=notes&${ANSWERS_PARAM}=3fa1c2d0.${held([['c1:found', 'abc']])}`));
 	expect(asked?.version).toBe('3fa1c2d0');
 	expect(asked?.held).toEqual({ 'c1:found': 'abc' });
 	expect(asked?.page.pathname).toBe('/jobs/5');
 	expect(asked?.page.search).toBe('?tab=notes');
-	const bare = answersAsk(new URL(`http://app.test${ANSWERS_PATH_PREFIX}/-/-/`));
+	// The page's own query is kept exactly as it was sent.
+	expect(answersAsk(new URL(`http://app.test/find?q=a+b%20c&x&${ANSWERS_PARAM}=-.-`))?.page.search).toBe('?q=a+b%20c&x');
+	const bare = answersAsk(new URL(`http://app.test/?${ANSWERS_PARAM}=-.-`));
 	expect(bare).toMatchObject({ version: '', held: {} });
 	expect(bare?.page.pathname).toBe('/');
-	expect(answersAsk(new URL(`http://app.test${ANSWERS_PATH_PREFIX}/3fa1c2d0`))).toBeUndefined();
+	expect(bare?.page.search).toBe('');
 	expect(answersAsk(new URL('http://app.test/jobs/5'))).toBeUndefined();
-	expect(answersAsk(new URL(`http://app.test${ANSWERS_PATH_PREFIX}/v/not-base64!/x`))?.held).toEqual({});
+	expect(answersAsk(new URL(`http://app.test/x?${ANSWERS_PARAM}=v.not-base64!`))?.held).toEqual({});
+});
+
+test('a shared answer is given only to a request carrying what the run’s request carried, for every header the page varies on', () => {
+	const run = new Headers({ 'accept-language': 'fr', 'x-region': 'eu' });
+	const varied = variedHeaders(new Headers({ vary: 'Accept-Encoding, Accept-Language, Cookie' }), run)!;
+	expect(varied).toEqual([['accept-language', 'fr']]);
+	expect(matchesVaried(varied, new Headers({ 'accept-language': 'fr' }))).toBe(true);
+	expect(matchesVaried(varied, new Headers({ 'accept-language': 'de' }))).toBe(false);
+	expect(matchesVaried(varied, new Headers())).toBe(false);
+	expect(variedHeaders(new Headers({ vary: '*' }), run)).toBeUndefined();
+	expect(variedHeaders(new Headers(), run)).toEqual([]);
 });
 
 test('only the values whose digest differs from what the page holds are sent, and none means nothing to send', () => {

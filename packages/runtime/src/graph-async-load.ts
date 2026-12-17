@@ -93,6 +93,8 @@ export type RuntimeAsyncComputedNode = RuntimeGraphAsyncComputed & {
 	servedKey?: { readonly key: unknown };
 	/** An answer received from elsewhere that the next run on its key lands instead of running the recipe. */
 	given?: { readonly key: unknown; readonly value: unknown };
+	/** The run number an answer from elsewhere last started, to tell it from a run the page started itself. */
+	answered?: number;
 	/** The key of the run on held inputs, in flight or landed, while its async inputs still refresh. */
 	waitingFor?: { readonly key: unknown };
 	/**
@@ -396,13 +398,19 @@ export function createAsyncPlane(
 			if (node.phase === NODE_RUNNING) {
 				node.given = { key, value };
 				const quiet = node.quiet === true;
-				withRefresh((loaded) => loaded.start(node, key, undefined, undefined, quiet ? 'revalidate' : undefined), node);
+				withRefresh((loaded) => {
+					loaded.start(node, key, undefined, undefined, quiet ? 'revalidate' : undefined);
+					node.answered = node.version;
+				}, node);
 				return true;
 			}
 			if (node.snapshot.status !== 'fulfilled' && node.snapshot.status !== 'rejected') return false;
 			node.given = { key, value };
 			moveNode(node, NODE_PLANNED);
-			withRefresh((loaded) => loaded.advance(node, 'revalidate'), node);
+			withRefresh((loaded) => {
+				loaded.advance(node, 'revalidate');
+				node.answered = node.version;
+			}, node);
 			return true;
 		},
 		readAnswer(graphNodeId, value, path) {

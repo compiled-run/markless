@@ -1,6 +1,6 @@
 import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
-import { loadBoard } from '../lib/load.ts';
+import { loadBoard } from '../lib/board.ts';
 
 // Says public, but reads the request it answers, so the build knows its answer can differ by visitor.
 export default function Greeting({ http }: PageProps) @{

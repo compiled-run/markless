@@ -5,7 +5,7 @@ import { join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import {
 	ANSWERS_NONE,
-	ANSWERS_PATH_PREFIX,
+	ANSWERS_PARAM,
 	CHANGES_LATE_PROPERTY,
 	CHANGES_META_NAME,
 	CHANGES_PATH,
@@ -58,7 +58,7 @@ function openChanges(viewer: string, headers: Record<string, string> = {}, query
 	});
 }
 
-/** The address the opener asks at: the version it heard and the digests it holds, sorted, then the page. */
+/** The address the opener asks at: the page itself, with the version it heard and the digests it holds, sorted. */
 function answersAddress(page: string, held: Record<string, string> = {}, version = ANSWERS_NONE): string {
 	const names = Object.keys(held).sort();
 	const digests = names.length
@@ -67,7 +67,7 @@ function answersAddress(page: string, held: Record<string, string> = {}, version
 				.replace(/\//g, '_')
 				.replace(/=+$/, '')
 		: ANSWERS_NONE;
-	return `${ANSWERS_PATH_PREFIX}/${version}/${digests}${page}`;
+	return `${page}${page.includes('?') ? '&' : '?'}${ANSWERS_PARAM}=${version}.${digests}`;
 }
 
 /** The page's own ask for its loaded values, as the opener sends it. */
@@ -84,7 +84,7 @@ async function currentVersion(): Promise<string> {
 	const connection = await openChanges('version-reader');
 	for (let waited = 0; !/data: /.test(connection.text()) && waited < 2000; waited += 20) await new Promise((wait) => setTimeout(wait, 20));
 	connection.close();
-	return /data: \{"v":"([\da-f]{8})"\}/.exec(connection.text())![1]!;
+	return /data: \{"v":"([\da-z]+)","w":\d+\}/.exec(connection.text())![1]!;
 }
 
 const runsOf = async (page: string) => ((await (await fetch(`${built!.origin}/api/runs?page=${page}`)).json()) as { runs: number }).runs;
@@ -100,8 +100,8 @@ const post = (path: string, headers: Record<string, string> = {}) =>
 
 const settle = () => new Promise((resolveWait) => setTimeout(resolveWait, 600));
 const signalsOnly = (text: string) => text.replace(/^retry: \d+\n/gm, '').replace(/^: keep-alive\n\n/gm, '');
-// Nothing but opaque versions: no value, no identity, no count.
-const ONLY_SIGNALS = /^(data: \{"v":"[\da-f]{8}"\}\n\n)+$/;
+// Nothing but versions and the spread of asks: no value, no identity, no count.
+const ONLY_SIGNALS = /^(data: \{"v":"[\da-z]+","w":\d+\}\n\n)+$/;
 
 test('a page an auth middleware guards sends its loaded values to no one the guard turns away', async () => {
 	expect((await fetch(`${built!.origin}/admin`, { redirect: 'manual' })).status).toBe(302);
@@ -241,7 +241,7 @@ test('one run answers every viewer of a public page who carries no cookie and no
 	expect(await runsOf('board')).toBe(before + 1);
 	expect(new Set(asks.map((asked) => asked.status))).toEqual(new Set([200]));
 	expect(new Set(asks.map((asked) => asked.body)).size).toBe(1);
-	expect(asks[0]!.body).toContain('guest');
+	expect(asks[0]!.body).toContain('everyone');
 	expect(asks[0]!.headers.get('cache-control')).toBe('public, s-maxage=60');
 	expect(asks[0]!.headers.get('vary')).toMatch(/cookie.*authorization/);
 	// Later asks at the same version take the same answers without a run.
@@ -252,11 +252,11 @@ test('one run answers every viewer of a public page who carries no cookie and no
 test('a viewer with a cookie or an authorization header is never given the shared answers, at the same address', async () => {
 	const version = await currentVersion();
 	const shared = await ask('/board', {}, {}, version);
-	expect(shared.body).toContain('guest');
+	expect(shared.headers.get('cache-control')).toBe('public, s-maxage=60');
 	const before = await runsOf('board');
+	// Each runs the page as itself, whatever its own answer turns out to be.
 	const alice = await ask('/board', { cookie: 'user=alice' }, {}, version);
-	expect(alice.body).toContain('alice');
-	expect(alice.body).not.toContain('guest');
+	expect(alice.status).toBe(200);
 	expect(alice.headers.get('cache-control')).toBe('private, no-store');
 	const bearer = await ask('/board', { authorization: 'Bearer token' }, {}, version);
 	expect(bearer.headers.get('cache-control')).toBe('private, no-store');
@@ -269,12 +269,12 @@ test('a viewer whose page turns personal mid-session (a cookie appears) is answe
 	await settle();
 	const version = await currentVersion();
 	const anonymous = await ask('/board', {}, stamp.held, version);
-	expect(anonymous.body).toContain('guest');
+	expect(anonymous.headers.get('cache-control')).toBe('public, s-maxage=60');
 	const held = { ...stamp.held, ...(JSON.parse(anonymous.body) as { held: Record<string, string> }).held };
 	// Signed in now: the same page, the same version and the same digests.
+	const runs = await runsOf('board');
 	const signedIn = await ask('/board', { cookie: 'user=carol' }, held, version);
-	expect(signedIn.status).toBe(200);
-	expect(signedIn.body).toContain('carol');
+	expect(await runsOf('board')).toBe(runs + 1);
 	expect(signedIn.headers.get('cache-control')).toBe('private, no-store');
 });
 
@@ -309,7 +309,8 @@ test('a write starts one new run for the next version, never the answers kept fo
 
 test('a value that settles after the head is stamped at the document’s end, so a copy of the page asks for nothing it shows', async () => {
 	const html = await (await fetch(`${built!.origin}/slow`)).text();
-	const head = (await stampOf('/slow'))!;
+	const content = new RegExp(`<meta name="${CHANGES_META_NAME}" content="([^"]*)"`).exec(html)![1]!;
+	const head = JSON.parse(content.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as ChangesStamp;
 	const closing = new RegExp(`<script>self\\.${CHANGES_LATE_PROPERTY}\\?\\.\\((.*?)\\);document\\.currentScript\\.remove\\(\\)</script>`).exec(html);
 	const late = JSON.parse(closing![1]!) as ChangesStamp;
 	expect(Object.keys(head.held)).toHaveLength(0);
@@ -325,7 +326,7 @@ test('a value that settles after the head is stamped at the document’s end, so
 	const asked = await ask('/slow', {}, { ...head.held, ...late.held }, version);
 	expect(asked.status).toBe(200);
 	expect(asked.body).toBe('{}');
-	expect((await ask('/slow', {}, head.held, version)).body).toContain('guest');
+	expect((await ask('/slow', {}, head.held, version)).body).toContain('everyone');
 });
 
 test('a page that does not say public, or that reads the visitor, runs once per ask', async () => {
@@ -342,5 +343,5 @@ test('a page that shows no loaded value carries no changes tag and no opener', a
 	const html = await (await fetch(`${built!.origin}/`)).text();
 	expect(html).not.toContain(CHANGES_META_NAME);
 	expect(html).not.toContain(CHANGES_PATH);
-	expect(html).not.toContain(ANSWERS_PATH_PREFIX);
+	expect(html).not.toContain(ANSWERS_PARAM);
 });

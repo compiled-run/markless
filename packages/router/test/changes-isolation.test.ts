@@ -12,10 +12,10 @@ afterEach(() => {
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function connect(viewer: string, client?: string) {
+function connect(viewer: string, client?: string, person?: string) {
 	const controller = new AbortController();
 	opened.push(controller);
-	const response = openChanges({ viewer, signal: controller.signal, ...(client && { client }) });
+	const response = openChanges({ viewer, signal: controller.signal, ...(client && { client }), ...(person && { person }) });
 	const texts: string[] = [];
 	void (async () => {
 		for await (const chunk of response.body ?? []) texts.push(new TextDecoder().decode(chunk));
@@ -46,7 +46,7 @@ test('a write starts no code that could run in the writer’s request context: i
 	request.run('writer-x', () => heard({}));
 	await tick(300);
 	const signals = page.texts.slice(before).join('');
-	expect(signals).toMatch(/^data: \{"v":"[\w-]+"\}\n\n$/);
+	expect(signals).toMatch(/^data: \{"v":"[\w-]+","w":\d+\}\n\n$/);
 	expect(signals).not.toContain('writer-x');
 });
 
@@ -70,7 +70,7 @@ test('a viewer that never wrote learns nothing about how many writes other viewe
 });
 
 test('one client cannot make a change run any load on the server, however many connections it opens', async () => {
-	const connections = Array.from({ length: 200 }, (_, index) => connect(`flood-viewer-${index}`, '192.0.2.7'));
+	const connections = Array.from({ length: 200 }, (_, index) => connect(`flood-viewer-${index}`, '192.0.2.7', 'one-session'));
 	await tick(20);
 	expect(connections.filter((connection) => connection.response.status === 503).length).toBeGreaterThan(0);
 	const open = connections.filter((connection) => connection.response.status === 200);
@@ -80,5 +80,5 @@ test('one client cannot make a change run any load on the server, however many c
 	await tick(300);
 	// Each open page gets one small fixed signal; no load runs here, so a write costs no server work per connection.
 	for (const [index, connection] of open.entries())
-		expect(connection.texts.slice(before[index]).join('')).toMatch(/^data: \{"v":"[\w-]+"\}\n\n$/);
+		expect(connection.texts.slice(before[index]).join('')).toMatch(/^data: \{"v":"[\w-]+","w":\d+\}\n\n$/);
 });

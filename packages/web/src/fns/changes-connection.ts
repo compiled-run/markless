@@ -30,6 +30,15 @@ export function followWhenIdle(root: object, graph: Graph, shown: () => Iterable
 	};
 }
 
+/** The run number of each loaded value as an ask went out. */
+type Runs = ReadonlyMap<string, number>;
+
+function runsOf(plane: AsyncComputedPlane | undefined): Runs {
+	const runs = new Map<string, number>();
+	for (const [graphNodeId, node] of plane?.nodes ?? []) runs.set(graphNodeId, node.version);
+	return runs;
+}
+
 /** Applies each answer the opener's asks bring, in order; the call it returns stops. */
 export function followChanges(graph: Graph, shown: () => Iterable<string>, handoff: ChangesHandoff): () => void {
 	let applying = Promise.resolve();
@@ -41,15 +50,20 @@ export function followChanges(graph: Graph, shown: () => Iterable<string>, hando
 			const node = plane?.nodes.get(graphNodeId);
 			if (node) served.set(graphNodeId, node.key(graph.read));
 		}
+	// Asks sent before the runtime woke predate every load it starts.
+	const woke = runsOf(plane);
 	nameSavesFor(handoff.viewer);
-	const hear = (data: string) => {
+	const hear = (data: string, mark?: unknown) => {
 		const message = JSON.parse(data) as Message;
-		applying = applying.then(() => apply(graph, shown, served, message));
+		const asked = mark instanceof Map ? (mark as Runs) : woke;
+		applying = applying.then(() => apply(graph, shown, served, message, asked, handoff));
 	};
-	for (const data of handoff.queue.splice(0)) hear(data);
+	for (const { data, mark } of handoff.queue.splice(0)) hear(data, mark);
 	handoff.deliver = hear;
+	handoff.asking = () => runsOf(graph.asyncPlane?.());
 	return () => {
 		if (handoff.deliver === hear) handoff.deliver = undefined;
+		handoff.asking = undefined;
 		nameSavesFor(undefined);
 	};
 }
@@ -59,6 +73,8 @@ async function apply(
 	shown: () => Iterable<string>,
 	served: ReadonlyMap<string, unknown>,
 	message: Message,
+	asked: Runs,
+	handoff: ChangesHandoff,
 ): Promise<void> {
 	const plane = graph.asyncPlane?.();
 	if (!plane) return;
@@ -66,6 +82,13 @@ async function apply(
 	if (message.values?.length) {
 		const { deserializeGraphValueForClient: decode } = await import('../../../serializer/src/value-decode-client-lazy.ts');
 		for (const answer of message.values) {
+			const node = plane.nodes.get(answer.graphNodeId);
+			// The page loaded this value again itself after the ask went out, so what it loads is no older than the answer.
+			const before = asked.get(answer.graphNodeId);
+			if (node && before !== undefined && node.version !== before && node.version !== node.answered) {
+				handoff.forget?.(answer.graphNodeId);
+				continue;
+			}
 			const value = await decode(answer.value as SerializedGraphPayload);
 			const key = served.get(answer.graphNodeId);
 			let inputsKept = false;
