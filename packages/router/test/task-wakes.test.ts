@@ -70,6 +70,18 @@ test('work still due at the same time after a run is held by someone else, so th
 	expect(armed.at(-1)).toBe(1_001_000);
 });
 
+test('the change a held run reports does not cut its wait short, and new work does', async () => {
+	let deadlines: NextRunTime = 1_000_000;
+	const { wakes, armed } = harness({ deadlines: () => deadlines });
+	await wakes.recompute();
+	await wakes.fire();
+	await wakes.recompute();
+	expect(armed.at(-1)).toBe(1_001_000);
+	deadlines = 999_000;
+	await wakes.recompute();
+	expect(armed.at(-1)).toBe(999_000);
+});
+
 test('a next run that cannot be read is tried again later, waiting longer each time', async () => {
 	const { wakes, armed, errors } = harness({
 		deadlines: () => {

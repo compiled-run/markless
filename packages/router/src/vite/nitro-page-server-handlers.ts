@@ -44,8 +44,8 @@ export interface PageServerHandlersState {
 	readonly built: Map<string, string>;
 	/** Every module the production page server build holds. */
 	readonly pageServerModules: Set<string>;
-	/** The task files that export `nextRun`, and the deploy target's module a write reports to; unset when none does. */
-	wakes?: { readonly files: ReadonlySet<string>; readonly afterWrite: string };
+	/** The task files that export `nextRun`; unset when none does. */
+	wakes?: { readonly files: ReadonlySet<string> };
 }
 
 export function pageServerHandlersState(): PageServerHandlersState {
@@ -150,7 +150,6 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return requestHandlerModuleSource(
 					parseRequestFile(fileId, await readFile(file, 'utf8')),
 					file,
-					state.wakes?.afterWrite,
 				);
 			}
 			if (id.startsWith(`\0${TASK_HANDLER_PREFIX}`)) {

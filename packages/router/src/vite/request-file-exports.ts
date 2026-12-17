@@ -62,11 +62,7 @@ export function parseRequestFile(fileId: string, sourceText: string): RequestFil
  * The module the server imports for a request file: the router's handler around the file's default export, with its
  * cache metadata when the file exports some. A file the router cannot wrap is served as it is.
  */
-export function requestHandlerModuleSource(
-	request: RequestFileParseResult,
-	file: string,
-	afterWrite?: string,
-): string {
+export function requestHandlerModuleSource(request: RequestFileParseResult, file: string): string {
 	const from = JSON.stringify(file);
 	if (request.kind === 'none' || request.diagnostics.length > 0 || !request.defaultExport)
 		return `export { default } from ${from};\n`;
@@ -80,12 +76,6 @@ export default middlewareHandler(handler);
 		return `import handler, { cache } from ${from};
 import { cachedEndpointHandler } from ${runtime('cached-request-handler')};
 export default cachedEndpointHandler(handler, cache);
-`;
-	if (afterWrite)
-		return `import handler from ${from};
-import { endpointHandler } from ${runtime('request-handler')};
-import { wakeAfterWrite } from ${JSON.stringify(afterWrite)};
-export default endpointHandler(handler, undefined, wakeAfterWrite);
 `;
 	return `import handler from ${from};
 import { endpointHandler } from ${runtime('request-handler')};

@@ -1,3 +1,4 @@
+import { hearChanges } from '../../changes.ts';
 import { taskWakes, type TaskWakes, type WakingTasks } from './task-wakes.ts';
 
 // Nitro's cloudflare-durable entry exports its object under this name and reaches it through a binding of the same name.
@@ -71,17 +72,23 @@ export function wakingObject<Base extends ObjectClass>(
 	};
 }
 
-type WriteEvent = {
-	readonly req?: { readonly runtime?: { readonly cloudflare?: { readonly env?: Env } } };
-	waitUntil?(promise: Promise<unknown>): void;
+/** What `cloudflare:workers` gives the Worker: its bindings, and a way to finish work after the answer is sent. */
+export type WorkerPlatform = {
+	readonly env: Env;
+	waitUntil(promise: Promise<unknown>): void;
 };
 
-/** After a write an api/ route ran: the wakes object reads each task's next run again. */
-export function wakeAfterWrite(event: WriteEvent): void {
-	const object = wakesObject(event.req?.runtime?.cloudflare?.env);
-	if (!object) return;
-	const woken = object.wake().catch((error: unknown) => console.error(error));
-	event.waitUntil?.(woken);
+/**
+ * After every change this isolate hears (a write an api/ route ran, a task that finished), the wakes object reads each
+ * task's next run again. The call goes through the object even from its own isolate, so its storage is only ever
+ * touched inside its own requests.
+ */
+export function wakeOnChanges(platform: WorkerPlatform): void {
+	hearChanges(() => {
+		const object = wakesObject(platform.env);
+		if (object)
+			platform.waitUntil(object.wake().catch((error: unknown) => console.error(error)));
+	});
 }
 
 let isolateWoke = false;

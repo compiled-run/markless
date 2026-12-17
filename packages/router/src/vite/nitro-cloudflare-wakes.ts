@@ -6,7 +6,6 @@ const RUNTIME = '@markless/router/vite/runtime/cloudflare-wakes';
 
 // Nitro's cloudflare-durable entry exports one Durable Object class; its alarm is the wake.
 const cloudflareDurable: WakesTarget = {
-	afterWrite: RUNTIME,
 	async install(nitro, dir, tasks) {
 		const inner = nitro.options.entry;
 		if (!inner)
@@ -17,10 +16,12 @@ const cloudflareDurable: WakesTarget = {
 		await writeFile(
 			entry,
 			`import worker, { $DurableObject as NitroObject } from ${JSON.stringify(inner)};
+import { env, waitUntil } from "cloudflare:workers";
 import { runTask } from "nitro/task";
-import { wakingObject, wakeOnIsolateStart } from ${JSON.stringify(RUNTIME)};
+import { wakeOnChanges, wakingObject, wakeOnIsolateStart } from ${JSON.stringify(RUNTIME)};
 export * from ${JSON.stringify(inner)};
 export const $DurableObject = wakingObject(NitroObject, ${wakingTasksSource(tasks)}, (name) => runTask(name));
+wakeOnChanges({ env, waitUntil });
 export default {
 	...worker,
 	fetch(request, env, context) {

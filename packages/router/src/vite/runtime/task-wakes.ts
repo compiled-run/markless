@@ -35,6 +35,7 @@ export function taskWakes(
 	const due = new Map<string, number>();
 	const stored = new Map<string, number | null>();
 	const failedFor = new Map<string, number>();
+	const held = new Set<string>();
 	let chain: Promise<void> = Promise.resolve();
 	let waiting: Promise<void> | undefined;
 
@@ -69,8 +70,16 @@ export function taskWakes(
 		}
 		failedFor.delete(name);
 		stored.set(name, time);
+		const stuck = time !== null && time === before && time <= Date.now();
+		if (stuck && ran) {
+			held.add(name);
+			due.set(name, Date.now() + HELD_MS);
+			return;
+		}
+		// A read the run's own change caused sees the same held work; only a new answer ends the wait.
+		if (stuck && held.has(name)) return;
+		held.delete(name);
 		if (time === null) due.delete(name);
-		else if (ran && time === before && time <= Date.now()) due.set(name, Date.now() + HELD_MS);
 		else due.set(name, time);
 	}
 

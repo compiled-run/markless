@@ -1,16 +1,15 @@
+import { hearChanges } from '../../changes.ts';
 import { taskWakes, type TaskWakes, type WakingTasks } from './task-wakes.ts';
-
-// The Nitro plugin that starts the wakes and the api/ routes that report writes are separate bundles in one process.
-const PROCESS_WAKES = Symbol.for('@markless/router/process-wakes');
-
-type Scope = { [PROCESS_WAKES]?: TaskWakes };
 
 // setTimeout fires at once for a delay past 2^31 - 1 ms; a later time wakes at that bound and arms again.
 const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
 
 type ClosingApp = { readonly hooks?: { hook(name: 'close', handler: () => void): unknown } };
 
-/** A long-lived server's wakes: one in-process timer, armed when the server starts and after every write it runs. */
+/**
+ * A long-lived server's wakes: one in-process timer, armed when the server starts and again after every change it
+ * hears (a write an api/ route ran, a task that finished), since a change can add or move due work.
+ */
 export function startProcessWakes(
 	tasks: WakingTasks,
 	run: (name: string) => Promise<unknown>,
@@ -35,16 +34,12 @@ export function startProcessWakes(
 		},
 		run,
 	);
-	(globalThis as Scope)[PROCESS_WAKES] = wakes;
+	const stopHearing = hearChanges(() => void wakes.recompute());
 	app?.hooks?.hook('close', () => {
 		closed = true;
+		stopHearing();
 		clearTimeout(timer);
 	});
 	void wakes.recompute();
 	return wakes;
-}
-
-/** After a write an api/ route ran: the write may have added or moved work, so each task reads its next run again. */
-export function wakeAfterWrite(): void {
-	void (globalThis as Scope)[PROCESS_WAKES]?.recompute();
 }

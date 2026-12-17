@@ -22,9 +22,8 @@ export type WakesNitro = {
 /** The waking tasks, by Nitro task name, with the file each one's run and `nextRun` come from. */
 export type WakingTaskFiles = ReadonlyMap<string, string>;
 
-/** How a deploy target wakes the app at a time: what it writes into the build, and the module a write reports to. */
+/** How a deploy target wakes the app at a time: what it writes into the build. */
 export type WakesTarget = {
-	readonly afterWrite: string;
 	readonly install: (nitro: WakesNitro, dir: string, tasks: WakingTaskFiles) => Promise<void>;
 };
 
@@ -52,7 +51,6 @@ export function wakingTasksSource(tasks: WakingTaskFiles): string {
 const LONG_LIVED_PRESETS = /^(?:node(?:-server|-cluster|-middleware)?|bun|deno-server)$/;
 
 const processWakes: WakesTarget = {
-	afterWrite: '@markless/router/vite/runtime/process-wakes',
 	async install(nitro, dir, tasks) {
 		const plugin = join(dir, 'task-wakes-plugin.mjs');
 		await writeFile(
@@ -91,7 +89,7 @@ export function taskWakesModule(state: PageServerHandlersState) {
 			const dir = join(nitro.options.buildDir ?? '.nitro', 'markless-router');
 			await mkdir(dir, { recursive: true });
 			await target.install(nitro, dir, tasks);
-			state.wakes = { files: new Set(tasks.values()), afterWrite: target.afterWrite };
+			state.wakes = { files: new Set(tasks.values()) };
 		},
 	};
 }
