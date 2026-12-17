@@ -8,7 +8,7 @@ export function taskHandler<Task extends NitroTask>(task: Task): Task {
 		...task,
 		async run(event: never) {
 			const result = await task.run(event);
-			heard({});
+			heard();
 			return result;
 		},
 	};

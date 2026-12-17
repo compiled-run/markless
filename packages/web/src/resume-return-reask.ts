@@ -3,7 +3,7 @@ import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
-import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME, CHANGES_VIEWER_HEADER } from './fns/changes-protocol.ts';
+import { CHANGES_HANDOFF_PROPERTY, CHANGES_META_NAME } from './fns/changes-protocol.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -274,6 +274,18 @@ function move(next: WriteState): void {
 		if ('inFlight' in next && next.inFlight < 1) throw new Error('Markless write refresh: writing with no write in flight');
 	}
 	state = next;
+	if (next.phase === WRITE_IDLE) queueMicrotask(runAfterSaves);
+}
+
+const afterSavesQueue: Array<() => void> = [];
+/** Runs `then` once no save is in flight and no reload a save started is still loading. */
+export function afterSaves(then: () => void): void {
+	afterSavesQueue.push(then);
+	runAfterSaves();
+}
+
+function runAfterSaves(): void {
+	if (state.phase === WRITE_IDLE && reloads.size === 0) for (const run of afterSavesQueue.splice(0)) run();
 }
 
 // Shown values and every async value they read, inputs first, so a value never re-runs on an input's old answer.
@@ -356,6 +368,7 @@ function settleReload(reload: Reload, landed?: Promise<void>): void {
 	reloads.delete(reload);
 	for (const stop of reload.stops.splice(0)) stop?.();
 	roundDone(reload.senders, false, landed);
+	queueMicrotask(runAfterSaves);
 }
 
 // `wentOn` is a sender that went on past its save, so the reload need not wait for it to return.
@@ -501,40 +514,27 @@ function leavesPage(answer: Response, inPlace: boolean): boolean {
 	return landed.origin !== location.origin || landed.pathname + landed.search !== location.pathname + location.search;
 }
 
-let viewer: string | undefined;
-/** Names this page's changes connection on its saves; undefined stops naming it. */
-export function nameSavesFor(id: string | undefined): void {
-	viewer = id;
-}
-
 let patched = false;
 function patchFetch(): void {
 	if (patched || typeof globalThis.fetch !== 'function' || typeof location === 'undefined') return;
 	patched = true;
 	const send = globalThis.fetch;
 	globalThis.fetch = function fetch(input: RequestInfo | URL, init?: RequestInit) {
+		const response = send.call(globalThis, input, init);
 		const request = input instanceof Request ? input : undefined;
 		const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
 		const url = request?.url ?? String(input);
-		if (READS.has(method) || !sameOrigin(url)) return send.call(globalThis, input, init);
+		if (READS.has(method) || !sameOrigin(url)) return response;
 		if (recipe) writerRuns.add(recipe);
 		const open = dispatchSpans();
 		const current = currentDispatch();
 		// A write no dispatch can be named for, sent while a reload that no named dispatch started is loading, may be what a
 		// recipe that reload re-ran sends after an await; counting it could loop, so the reload chain stops there.
 		if (open.size === 0 || (!(current && open.has(current)) && reloadingUnattributed())) {
-			const response = send.call(globalThis, input, init);
 			if (!recipe && (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__))
 				warnIfResent(method, url);
 			return response;
 		}
-		// A save reloads what this page shows itself, so its changes connection is named and sent no copy of those answers.
-		if (viewer) {
-			const headers = new Headers(init?.headers ?? request?.headers);
-			headers.set(CHANGES_VIEWER_HEADER, viewer);
-			init = { ...init, headers };
-		}
-		const response = send.call(globalThis, input, init);
 		const sender = begin(open);
 		const inPlace = new Headers(init?.headers ?? request?.headers).has(IN_PLACE_REQUEST_HEADER);
 		response.then(

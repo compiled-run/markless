@@ -6,6 +6,9 @@ const store = globalThis as typeof globalThis & { __formRequests?: string[] };
 // before any api/ route, so its answer is not shaped by the api/ wrapper.
 export default function requests(http: MiddlewareHttpContext) {
 	const { pathname, search } = http.url;
+	// A page's request for its own loaded values names the page's path; it is logged as what it is.
+	const asked = new URL(http.request.url).pathname;
+	if (asked.startsWith('/_markless/loads/')) return void (store.__formRequests ??= []).push(`GET ${asked}`);
 	if (
 		!pathname.startsWith('/build/') &&
 		!pathname.startsWith('/_markless/') &&

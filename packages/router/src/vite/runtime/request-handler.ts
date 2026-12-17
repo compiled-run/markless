@@ -4,7 +4,7 @@ import {
 	__marklessCreateHttpContext,
 	__marklessRefuseCrossSiteWrite,
 } from '../../index.ts';
-import { CHANGES_VIEWER_HEADER, heard } from '../../changes.ts';
+import { heard } from '../../changes.ts';
 
 export type RequestFileHandler = (http: ReturnType<typeof __marklessCreateHttpContext>) => unknown;
 export type RequestFileEvent = Parameters<typeof __marklessCreateHttpContext>[0];
@@ -40,6 +40,5 @@ function reportWrite(event: RequestFileEvent, answered: unknown): void {
 	const status = (answered as { readonly status?: unknown } | null)?.status;
 	const code = typeof status === 'number' ? status : ((event as { readonly res?: { readonly status?: number } }).res?.status ?? 200);
 	if (code >= 400) return;
-	const viewer = request.headers.get(CHANGES_VIEWER_HEADER);
-	heard(viewer ? { viewer } : {});
+	heard();
 }

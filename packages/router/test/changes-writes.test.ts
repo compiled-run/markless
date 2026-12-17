@@ -1,18 +1,17 @@
 import { expect, test } from 'vitest';
-import { CHANGES_VIEWER_HEADER, changesAt, hearChanges } from '../src/changes.ts';
+import { hearChanges } from '../src/changes.ts';
 import { endpointHandler } from '../src/vite/runtime/request-handler.ts';
 import { taskHandler } from '../src/vite/runtime/task-handler.ts';
 
 const own = 'https://shop.example';
 
 async function answer(method: string, reply: () => unknown, headers: Record<string, string> = {}) {
-	const heard: unknown[] = [];
-	const stop = hearChanges((change) => heard.push(change));
-	const before = changesAt();
+	let counted = false;
+	const stop = hearChanges(() => (counted = true));
 	const handler = endpointHandler(async () => reply()) as unknown as (event: object) => Promise<unknown>;
 	await handler({ req: new Request(`${own}/api/cart`, { method, headers }), url: new URL(`${own}/api/cart`), context: {} });
 	stop();
-	return { heard, counted: changesAt() !== before };
+	return { counted };
 }
 
 test.each(['POST', 'PUT', 'PATCH', 'DELETE'])('a %s an api route answers below 400 is a change', async (method) => {
@@ -26,30 +25,23 @@ test('a write answered with 400 or above, and a read, are not changes', async ()
 	expect((await answer('HEAD', () => new Response(null))).counted).toBe(false);
 });
 
-test('a write a page sent names that page, so it is sent no copy of what its own save reload fetches', async () => {
-	const { heard } = await answer('POST', () => new Response(null, { status: 201 }), { [CHANGES_VIEWER_HEADER]: 'page-1' });
-	expect(heard).toEqual([{ viewer: 'page-1' }]);
-});
-
 test('a write refused as cross-site is not a change', async () => {
-	const { counted } = await answer('POST', () => new Response(null, { status: 201 }), {
-		'sec-fetch-site': 'cross-site',
-	});
+	const { counted } = await answer('POST', () => new Response(null, { status: 201 }), { 'sec-fetch-site': 'cross-site' });
 	expect(counted).toBe(false);
 });
 
 test('a Nitro task that finishes is a change, and one that throws is not', async () => {
-	const before = changesAt();
+	let changes = 0;
+	const stop = hearChanges(() => changes++);
 	const done = taskHandler({ run: () => ({ result: 'sent' }) });
 	expect(await done.run({} as never)).toEqual({ result: 'sent' });
-	expect(changesAt()).not.toBe(before);
-
-	const after = changesAt();
+	expect(changes).toBe(1);
 	const failed = taskHandler({
 		run: () => {
 			throw new Error('down');
 		},
 	});
 	await expect(failed.run({} as never)).rejects.toThrow('down');
-	expect(changesAt()).toBe(after);
+	expect(changes).toBe(1);
+	stop();
 });

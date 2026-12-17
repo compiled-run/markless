@@ -258,7 +258,7 @@ test('an async value re-run by an EventSource message refreshes as quietly as a 
 });
 
 describe.each(['built Node server', 'dev server'] as const)('a Nitro task on the %s', (name) => {
-	test('a page shows what the task changed once it finishes, and asks nothing itself', async () => {
+	test('a page shows what the task changed once it finishes, asking only for its own loads', async () => {
 		const origin = servers().find(([label]) => label === name)![1];
 		const page = await watchedPage();
 		const asked: string[] = [];
@@ -274,6 +274,28 @@ describe.each(['built Node server', 'dev server'] as const)('a Nitro task on the
 		expect(asked).toEqual([]);
 		expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
 		await page.close();
+	});
+
+	test('a save in one tab shows in another tab of the same page, through that tab’s own request', async () => {
+		const origin = servers().find(([label]) => label === name)![1];
+		const [writer, reader] = [await watchedPage(), await watchedPage()];
+		const loadsAsked: string[] = [];
+		reader.on('request', (sent) => new URL(sent.url()).pathname.startsWith('/_markless/loads/') && loadsAsked.push(sent.url()));
+		await writer.goto(`${origin}/board`);
+		const listening = reader.waitForRequest((sent) => new URL(sent.url()).pathname === '/_markless/changes');
+		await reader.goto(`${origin}/board`);
+		const shown = Number(await reader.textContent('[data-count]'));
+		await listening;
+		await writer.evaluate(() => fetch('/api/bump/board', { method: 'POST' }));
+		await reader.waitForFunction(
+			(before) => Number(document.querySelector('[data-count]')?.textContent) > before,
+			shown,
+			{ timeout: 5_000 },
+		);
+		expect(loadsAsked.length).toBeGreaterThanOrEqual(1);
+		expect(await seen(reader)).toEqual({ pending: 0, busy: 0, announced: [] });
+		await writer.close();
+		await reader.close();
 	});
 });
 

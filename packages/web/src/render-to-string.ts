@@ -166,8 +166,8 @@ export type RenderToStringOptions = {
 	readonly armEmission?: string;
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
-	/** Hears the page's async answers, in payload form, once every one has settled. */
-	readonly onAnswers?: (answers: LoadedAnswer[]) => void;
+	/** Hears the page's async answers, in payload form, when every one settled before the shell; undefined otherwise. */
+	readonly onAnswers?: (answers: LoadedAnswer[] | undefined) => void;
 };
 
 export type ModulePreloadInput =

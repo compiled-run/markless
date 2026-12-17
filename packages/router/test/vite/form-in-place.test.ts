@@ -160,6 +160,8 @@ describe('with JavaScript on, the same form is sent in place', () => {
 		const seen = await requests();
 		expect(seen.filter((line) => line.startsWith('POST'))).toEqual(['POST /api/todos']);
 		expect(pageRenders(seen, '/')).toEqual([]);
+		// The save's own signal makes the page ask for its loads at most once.
+		expect(seen.filter((line) => line.startsWith('GET /_markless/loads/')).length).toBeLessThanOrEqual(1);
 		const kept = await page.evaluate(
 			(held) => ({
 				list: document.querySelector('[data-list]') === held.list,

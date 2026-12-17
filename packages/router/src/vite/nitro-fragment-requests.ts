@@ -1,12 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
+import { LOADS_HELD_PARAM, LOADS_PATH_PREFIX, LOADS_SIGNAL_PARAM } from '../changes.ts';
 import { FRAGMENT_PATH_PREFIX, FRAGMENT_RESPONSE_HEADER } from './fragment-navigation.ts';
 
 interface FragmentRequestNitro {
 	readonly options: { readonly buildDir: string; plugins: string[] };
 }
 
-// Route rules, middleware and request files see the page path a fragment request names, so a guard on a page also guards its fragment.
+// Route rules, middleware and request files see the page path a fragment or loads request names, so a guard on a page also guards both.
 export function fragmentRequestModule() {
 	return {
 		name: 'markless-router:fragment-requests',
@@ -20,9 +21,18 @@ export function fragmentRequestModule() {
 					`const prefix = ${JSON.stringify(`${FRAGMENT_PATH_PREFIX}/`)};`,
 					`const marker = ${JSON.stringify(FRAGMENT_RESPONSE_HEADER)};`,
 					'const fragments = new WeakSet();',
+					`const loads = ${JSON.stringify(`${LOADS_PATH_PREFIX}/`)};`,
+					`const loadsParams = ${JSON.stringify([LOADS_HELD_PARAM, LOADS_SIGNAL_PARAM])};`,
 					'export default function fragmentRequests(nitroApp) {',
 					"\tnitroApp.hooks?.hook('request', (event) => {",
 					'\t\tconst { pathname } = event.url;',
+					'\t\tif (pathname.startsWith(loads)) {',
+					'\t\t\tconst page = new URL(event.url.href);',
+					'\t\t\tpage.pathname = pathname.slice(loads.length - 1);',
+					'\t\t\tfor (const name of loadsParams) page.searchParams.delete(name);',
+					'\t\t\tevent.url = page;',
+					'\t\t\treturn;',
+					'\t\t}',
 					'\t\tif (!pathname.startsWith(prefix)) return;',
 					'\t\tconst page = new URL(event.url.href);',
 					'\t\tpage.pathname = pathname.slice(prefix.length - 1);',

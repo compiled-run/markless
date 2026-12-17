@@ -5,6 +5,7 @@ import { brotliCompress, constants } from 'node:zlib';
 import { join } from 'pathe';
 import type { Plugin } from 'vite';
 import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
+import { LOADS_PATH_PREFIX } from '../changes.ts';
 
 type EdgeRoute = {
 	readonly src: string;
@@ -68,7 +69,9 @@ export default async function compressRendered(event, next) {
 	const response = await next();
 	if (!(response instanceof Response) || !response.body) return response;
 	const headers = response.headers;
-	if (headers.has('content-encoding') || !/^text\\/html\\b/i.test(headers.get('content-type') ?? '')) return response;
+	// A page's loads answer is the page's own data, so it is compressed as the page is.
+	const page = /^text\\/html\\b/i.test(headers.get('content-type') ?? '') || new URL(event.req.url).pathname.startsWith(${JSON.stringify(`${LOADS_PATH_PREFIX}/`)});
+	if (headers.has('content-encoding') || !page) return response;
 	if (/\\bno-transform\\b/i.test(headers.get('cache-control') ?? '')) return response;
 	const accepted = event.req.headers.get('accept-encoding') ?? '';
 	const encoding = accepts(accepted, 'br') ? 'br' : accepts(accepted, 'gzip') ? 'gzip' : undefined;
