@@ -322,8 +322,8 @@ export function childrenProjectionChain(
 				return true;
 			}
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
-			const instancePath =
-				(chain[chain.length - 1]?.instancePath ?? '') + instanceSegment(slot.componentEdgeId);
+			// A projected edge's segment already spells the edges it is projected through.
+			const instancePath = instanceSegment(slot.componentEdgeId);
 			if (walk(slot.projectionChunkId, [...chain, { componentEdgeId: slot.componentEdgeId, instancePath }]))
 				return true;
 		}
