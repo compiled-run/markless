@@ -1,0 +1,7 @@
+{
+	"name": "own-timer-app",
+	"durable_objects": {
+		"bindings": [{ "name": "TASK_CLOCK", "class_name": "TaskClock" }]
+	},
+	"migrations": [{ "tag": "task-clock-v1", "new_sqlite_classes": ["TaskClock"] }]
+}

@@ -1,0 +1,11 @@
+{
+	"name": "own-timer-app",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#task-clock": {
+			"workerd": "./server/task-clock/workers.ts",
+			"default": "./server/task-clock/node.ts"
+		}
+	}
+}
