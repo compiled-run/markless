@@ -25,6 +25,7 @@ import { iconSourceTransform, type IconsOptions } from '@markless/icons/vite';
 import type { NativeAppPayload, NativeViewPayload } from '@markless/serializer';
 import { uiIconsOptions } from '@markless/ui-tools';
 import { NATIVE_APP_VERSION, NATIVE_NOT_FOUND_ROUTE } from '@markless/serializer/native-view';
+import { CHANGES_PATH } from '@markless/web/fns/changes-protocol';
 import {
 	booleanCellsOf,
 	itemValuesOf,
@@ -389,7 +390,7 @@ export async function compileNativeComponent(input: {
 			...(input.scriptHandlers ? { scriptHandlers: input.scriptHandlers } : {}),
 			...(input.target ? { target: input.target } : {}),
 			...(input.origin !== undefined ? { origin: input.origin } : {}),
-			...(input.changes ? { changes: true } : {}),
+			...(input.changes ? { changes: CHANGES_PATH } : {}),
 			...(input.scriptEngine ? { scriptEngine: input.scriptEngine } : {}),
 			...(input.manifest
 				? {
