@@ -2,10 +2,12 @@ import { cp, mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
+import { chromium } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { ANSWERS_NONE, ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH } from '@markless/web/fns/changes-protocol';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 
 // Review of signal-then-fetch: each test states what a viewer or an outsider must not receive, learn or cause.
 
@@ -155,4 +157,28 @@ test.fails('one visitor is not refused a changes connection because other visito
 	for (const page of [...others, visitor]) page.close();
 	expect(others.every((page) => page.status === 200)).toBe(true);
 	expect(visitor.status).toBe(200);
+});
+
+test.fails('a viewer signed in by a cookie scoped to the page’s path keeps their own values after a write', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const context = await browser.newContext();
+		const { hostname } = new URL(built!.origin);
+		// A session cookie the app scopes to the part of the site that uses it.
+		await context.addCookies([{ name: 'user', value: 'alice', domain: hostname, path: '/me' }]);
+		const page = await context.newPage();
+		await page.goto(`${built!.origin}/me`);
+		await expect.poll(() => page.locator('[data-balance]').innerText()).toContain('alice');
+		const asked = page.waitForRequest((sent) => sent.url().includes(ANSWERS_PATH_PREFIX), { timeout: 10_000 });
+		await page.waitForTimeout(1_000);
+		await fetch(`${built!.origin}/api/write`, { method: 'POST' });
+		const cookie = (await (await asked).allHeaders()).cookie ?? '';
+		await page.waitForTimeout(1_000);
+		const shown = await page.locator('[data-balance]').innerText();
+		await context.close();
+		expect(cookie).toContain('user=alice');
+		expect(shown).toContain('alice');
+	} finally {
+		await browser.close();
+	}
 });
