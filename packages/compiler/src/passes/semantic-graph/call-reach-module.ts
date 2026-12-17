@@ -992,6 +992,12 @@ class ModuleReader {
 			this.#members.push({ name: key, unit: target.unit, owner: { unit } });
 			return;
 		}
+		let operand: Ast | null = parent;
+		while (operand && operand !== node && unwrap(operand) === node) operand = parentOf(this.#module, operand);
+		if (operand?.type === 'BinaryExpression' && operand.operator === 'instanceof' && unwrap(operand.right as Ast) === node) {
+			uses.push({ target, how: 'escape', instanceOf: true });
+			return;
+		}
 		uses.push({ target, how: howUsed(node, parent) });
 	}
 }

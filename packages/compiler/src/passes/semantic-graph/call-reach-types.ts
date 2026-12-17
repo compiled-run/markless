@@ -75,6 +75,8 @@ export type CallReachUse = {
 	readonly returned?: true;
 	/** For a function handed on: a built-in runs it once per element, as a loop of the unit records. */
 	readonly perElement?: true;
+	/** Handed only to `instanceof` as its right side: the engine reads its prototype and its `Symbol.hasInstance`. */
+	readonly instanceOf?: true;
 };
 
 export type CallReachUnit = {
