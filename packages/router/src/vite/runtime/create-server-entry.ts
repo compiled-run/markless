@@ -53,6 +53,8 @@ import {
 	PROTOCOL_VARY_TEXT,
 } from '@markless/web/fns/keep-parts';
 import {
+	MARKLESS_DEV_EDITED_ATTRIBUTE,
+	MARKLESS_DEV_RELOADS_ATTRIBUTE,
 	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
@@ -1438,7 +1440,14 @@ function boundFragmentRun(
 		: viewportPath
 			? `,()=>import(${JSON.stringify(viewportPath)}).then((m)=>m.default)`
 			: `,()=>Promise.resolve(${fragment.viewportSource})`;
-	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson({ ...fragmentConfig(fragment, documentLoads), strictMoves: !built })},...a${viewport})`;
+	const config = {
+		...fragmentConfig(fragment, documentLoads),
+		strictMoves: !built,
+		...(built
+			? {}
+			: { devEdits: [MARKLESS_DEV_RELOADS_ATTRIBUTE, MARKLESS_DEV_EDITED_ATTRIBUTE] as const }),
+	};
+	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson(config)},...a${viewport})`;
 }
 
 function fragmentConfig(

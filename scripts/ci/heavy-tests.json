@@ -63,6 +63,7 @@
 		"packages/bundler/test/dense-async-symbol-table.test.ts",
 		"packages/bundler/test/dev-edit-during-compile.test.ts",
 		"packages/bundler/test/dev-edit-shared-helper.test.ts",
+		"packages/bundler/test/dev-error-client-browser.test.ts",
 		"packages/bundler/test/direct-late-writes.test.ts",
 		"packages/bundler/test/direct-render-startup.test.ts",
 		"packages/bundler/test/export-collision-fixture.test.ts",

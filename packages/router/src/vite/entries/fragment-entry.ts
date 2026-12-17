@@ -64,6 +64,8 @@ export interface FragmentNavigationConfig {
 	readonly guessBudget: number;
 	// Development and tests: a move a lifecycle does not allow throws; in production it is reported and recovers.
 	readonly strictMoves: boolean;
+	// Development only: the dev client's script attribute holding the edit count the page was served at, and its edited mark.
+	readonly devEdits?: readonly [servedAttribute: string, editedAttribute: string];
 	// Performance mark names: [budget spent, guessing skipped].
 	readonly prefetchMarks: readonly [budgetSpent: string, skipped: string];
 	// [intent, viewport, idle]: 0 never, 1 on a fast link, 2 on any (never under Save-Data or in a hidden tab).
@@ -1186,6 +1188,17 @@ async function streamAppends(
 	return signal.aborted ? undefined : all;
 }
 
+// Development: code this document loaded before a page edit cannot resume a page rendered after it.
+function devCodeStale(config: FragmentNavigationConfig, d: Document, next?: Document): boolean {
+	if (!config.devEdits) return false;
+	const [served, edited] = config.devEdits;
+	const here = d.querySelector(`script[${served}]`);
+	if (!here) return false;
+	if (here.hasAttribute(edited)) return true;
+	const arriving = next?.querySelector(`script[${served}]`);
+	return !!arriving && arriving.getAttribute(served) !== here.getAttribute(served);
+}
+
 export async function navigate(
 	d: Document,
 	url: URL,
@@ -1210,6 +1223,7 @@ export async function navigate(
 		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
+	if (devCodeStale(state.config, d)) return fallback(url.href);
 	const started = w.performance.now();
 	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
 	let taken = take(state, url, mode === 'traverse', askedAt ?? started);
@@ -1265,6 +1279,10 @@ export async function navigate(
 	const landed = new URL(fetched.url);
 	landed.hash = url.hash;
 	const next = fetched.doc;
+	if (devCodeStale(state.config, d, next)) {
+		void fetched.rest?.cancel().catch(() => {});
+		return fallback(landed.href);
+	}
 	const documentLoads = state.config.documentLoads;
 	const incoming = documentLoads ? next.body : regionOf(state, next);
 	const outgoing = documentLoads ? d.body : regionOf(state, d);
