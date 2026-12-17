@@ -8,7 +8,9 @@ import {
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
 	CHANGES_PATH,
+	CHECK_HEADER,
 	HELD_HEADER,
+	ONLY_HEADER,
 	type ChangesSignal,
 	type ChangesStamp,
 } from '@markless/web/fns/changes-protocol';
@@ -113,6 +115,41 @@ async function mustAsk(page: Page, signal: ChangesSignal): Promise<boolean> {
 	for (const token of page.stamp.t)
 		if (signal.t.includes(await blindToken(signal.s!, token))) return true;
 	return false;
+}
+
+/** What the opener asks for on a signal: every value (true), or only the values whose own names the write touched. */
+async function valuesToAsk(stamp: ChangesStamp, signal: ChangesSignal): Promise<true | string[]> {
+	const { t, k } = stamp;
+	if (!signal.t || !t || signal.k !== k) return true;
+	const hit = new Set<number>();
+	for (const [at, token] of t.entries()) if (signal.t.includes(await blindToken(signal.s!, token))) hit.add(at);
+	if (stamp.g?.some((at) => hit.has(at))) return true;
+	return Object.keys(stamp.held).filter((id) => stamp.n?.[id]?.some((at) => hit.has(at)) ?? true);
+}
+
+/** An ask for only some of a page's values, as the opener sends one. */
+async function askFor(page: Page, ids: readonly string[], headers: Record<string, string> = {}) {
+	const response = await fetch(`${built!.origin}${ANSWERS_PATH_PREFIX}${page.path}`, {
+		headers: {
+			'sec-fetch-site': 'same-origin',
+			[HELD_HEADER]: JSON.stringify(Object.fromEntries(ids.map((id) => [id, page.stamp.held[id] ?? '']))),
+			[ONLY_HEADER]: '1',
+			...(page.cookie && { cookie: page.cookie }),
+			...headers,
+		},
+	});
+	return (await response.json()) as ChangesStamp & { values?: Array<{ graphNodeId: string }> };
+}
+
+/** One write, heard on a connection of its own: the signal it sent. */
+async function signalOf(path: string): Promise<ChangesSignal> {
+	const connection = await listen();
+	await settle();
+	expect((await post(path)).status).toBeLessThan(400);
+	await settle();
+	connection.close();
+	expect(connection.signals).toHaveLength(1);
+	return connection.signals[0]!;
 }
 
 /** The page's own ask, as the opener sends it; the page then holds what the answer says. */
@@ -220,15 +257,62 @@ test('a page knows its data only as opaque tokens, and a signal shows each token
 	expect(JSON.stringify(first.signals)).not.toMatch(/ledger|job|state:/);
 });
 
-test('in a browser, a page skips a write to another job without a request, and shows a write to its own', async () => {
+test('a write asks only for the values that read what it touched, and the answer carries only those', async () => {
+	const desk = await open('/desk/5', 'session=s30');
+	const ids = Object.keys(desk.stamp.held);
+	const tally = ids.find((id) => id.endsWith('entries'))!;
+	const job = ids.find((id) => id.endsWith(':job'))!;
+	const headline = ids.find((id) => id.endsWith(':headline'))!;
+	expect([tally, job, headline].every(Boolean), ids.join(' ')).toBe(true);
+	// A payment on another job changes only the count every desk shows: the page asks for that one value.
+	expect(await valuesToAsk(desk.stamp, await signalOf('/api/jobs/4/pay'))).toEqual([tally]);
+	const counted = await askFor(desk, [tally]);
+	expect(counted.values?.map((value) => value.graphNodeId)).toEqual([tally]);
+	expect(Object.keys(counted.n ?? {})).toEqual([tally]);
+	desk.stamp = { ...desk.stamp, held: { ...desk.stamp.held, ...counted.held } };
+	expect((await ask(desk)).values, 'the values the page did not ask for are unchanged').toEqual([]);
+	// A value that reads another is asked for with it; one whose own load read the touched data is asked for alone.
+	expect(new Set(await valuesToAsk(desk.stamp, await signalOf('/api/jobs/5/rename')))).toEqual(new Set([job, headline]));
+	expect(await valuesToAsk(desk.stamp, await signalOf('/api/jobs/5/owner'))).toEqual([headline]);
+	const retitled = await askFor(desk, [headline]);
+	expect(retitled.values?.map((value) => value.graphNodeId)).toEqual([headline]);
+});
+
+test('a write a data tool did not fully describe is caught by the check after a page sleeps through it', async () => {
+	const job = await open('/jobs/5', 'session=s31');
+	// The tool reports the tip only; the database retitles the job too (a trigger the tool cannot see).
+	const tip = await signalOf('/api/jobs/5/tip');
+	expect(await valuesToAsk(job.stamp, tip)).toEqual([]);
+	job.version = tip.v;
+	const checked = await fetch(`${built!.origin}${ANSWERS_PATH_PREFIX}${job.path}`, {
+		headers: {
+			'sec-fetch-site': 'same-origin',
+			cookie: job.cookie!,
+			[HELD_HEADER]: JSON.stringify(job.stamp.held),
+			[CHECK_HEADER]: `${tip.v} ${tip.v}`,
+		},
+	});
+	const answer = (await checked.json()) as { missed?: string; values?: unknown[] };
+	expect(answer.values).toHaveLength(1);
+	expect(answer.missed).toMatch(/narrowing missed a change on \/jobs\/5: the value \S*job changed/);
+	expect(answer.missed).toContain('api/jobs/[id]/tip.post.ts');
+	expect(answer.missed).toContain('jobs|id=5');
+});
+
+test('in a browser, a page skips a write to another job, shows a write to its own, and keeps narrowing once awake', async () => {
 	const browser = await launchBrowser(chromium);
 	try {
 		const context = await browser.newContext();
 		await context.addCookies([{ name: 'session', value: 's20', url: built!.origin }]);
 		const page = await context.newPage();
 		const asks: string[] = [];
+		// Outside production a page checks every signal it sleeps through with one ask for every value.
+		const checks: string[] = [];
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
 		page.on('request', (sent) => {
-			if (new URL(sent.url()).pathname.startsWith(ANSWERS_PATH_PREFIX)) asks.push(sent.url());
+			if (!new URL(sent.url()).pathname.startsWith(ANSWERS_PATH_PREFIX)) return;
+			(sent.headers()[CHECK_HEADER] ? checks : asks).push(sent.url());
 		});
 		const connected = page.waitForRequest(
 			(sent) => new URL(sent.url()).pathname === CHANGES_PATH,
@@ -239,15 +323,23 @@ test('in a browser, a page skips a write to another job without a request, and s
 		const before = await shown();
 		await settle();
 		await post('/api/jobs/4/pay');
-		await new Promise((done) => setTimeout(done, 1_000));
+		await expect.poll(() => checks.length, { timeout: 5_000 }).toBe(1);
 		expect(asks).toEqual([]);
 		expect(await shown()).toBe(before);
 		await post('/api/jobs/5/pay');
 		await expect.poll(shown, { timeout: 5_000 }).not.toBe(before);
 		expect(asks).toHaveLength(1);
-		// Awake, the page may run a value on inputs the server never answered for, so it asks at every signal.
-		await post('/api/jobs/4/pay');
-		await expect.poll(() => asks.length, { timeout: 5_000 }).toBe(2);
+		// Awake, it still asks only when a write touches what it shows.
+		for (let round = 0; round < 3; round++) {
+			await post('/api/jobs/4/pay');
+			await expect.poll(() => checks.length, { timeout: 5_000 }).toBe(2 + round);
+		}
+		expect(asks).toHaveLength(1);
+		const awake = await shown();
+		await post('/api/jobs/5/pay');
+		await expect.poll(shown, { timeout: 5_000 }).not.toBe(awake);
+		expect(asks).toHaveLength(2);
+		expect(errors).toEqual([]);
 	} finally {
 		await browser.close();
 	}

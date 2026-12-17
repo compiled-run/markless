@@ -243,6 +243,18 @@ type SsrAsyncRunEntry = {
 	settled?: SsrAsyncSnapshot;
 };
 type SsrAsyncRuns = Pick<Map<string, SsrAsyncRunEntry>, 'get' | 'set'>;
+/**
+ * What a request's host sees of each value a render runs, by the key the page's answers carry. `run` wraps one run of a
+ * value's load, so a host can record what each load reads. `wanted`, in an ask for some values only, says which are
+ * asked for: any other value starts only once a wanted one reads it. `responds` hears each value a page-body statement
+ * that sets the response reads.
+ */
+export type SsrValueRuns = {
+	readonly run?: (value: { readonly key: string }, work: () => Promise<SsrAsyncSnapshot>) => Promise<SsrAsyncSnapshot>;
+	readonly wanted?: (key: string) => boolean;
+	readonly responds?: (key: string) => void;
+};
+type SsrValueScope = { readonly prefix: string; readonly values: SsrValueRuns };
 type SsrRenderContext = SsrRecord & {
 	readonly idPrefix?: string;
 	// The composed graph's name for this instance, which can differ from its host prefix.
@@ -258,6 +270,7 @@ type SsrRenderContext = SsrRecord & {
 		readonly signal?: AbortSignal;
 		readonly prestart?: boolean;
 		readonly deadline?: Promise<unknown>;
+		readonly values?: SsrValueRuns;
 	};
 };
 // The SSR locator array doubles as the counter for elements that render
@@ -608,6 +621,7 @@ export async function marklessSsrRunAsyncComputed(
 		snapshots,
 		new Set(),
 		streaming?.signal,
+		streaming?.values && { prefix: renderContext?.instancePath ?? '', values: streaming.values },
 	);
 	if (!entry) {
 		const snapshot: SsrAsyncSnapshot = {
@@ -663,9 +677,11 @@ export async function marklessSsrSettledValues(
 	requestRuns: SsrAsyncRuns,
 ): Promise<unknown[] | undefined> {
 	const values: unknown[] = [];
+	const responds = renderContext?.streaming?.values?.responds;
 	for (const graphNodeId of graphNodeIds) {
 		const definition = runnerDefinitions.get(graphNodeId);
 		if (!definition) throw new Error('MARKLESS_SSR_RESPONSE_VALUE_MISSING: ' + graphNodeId);
+		responds?.((renderContext?.instancePath ?? '') + graphNodeId);
 		const snapshot = await marklessSsrRunAsyncComputed(
 			snapshots,
 			graphNodeId,
@@ -708,6 +724,7 @@ function marklessSsrEnsureAsyncComputedRun(
 	snapshots: ReadonlyArray<SsrAsyncSnapshotEntry>,
 	visiting: ReadonlySet<string> = new Set(),
 	signal?: AbortSignal,
+	scope?: SsrValueScope,
 ): SsrAsyncRunEntry | undefined {
 	if (visiting.has(graphNodeId)) {
 		const snapshot: SsrAsyncSnapshot = {
@@ -732,46 +749,58 @@ function marklessSsrEnsureAsyncComputedRun(
 	runs.set(graphNodeId, entry);
 	const dependencyPath = new Set(visiting);
 	dependencyPath.add(graphNodeId);
-	entry.promise = Promise.resolve()
-		.then(async (): Promise<SsrAsyncSnapshot> => {
-			const dependencyEntries = [...new Set(definition.dependencies ?? [])].flatMap(
-				(dependencyGraphNodeId) => {
-					const dependency = marklessSsrEnsureAsyncComputedRun(
-						dependencyGraphNodeId,
-						definitions,
-						runs,
-						snapshots,
-						dependencyPath,
-						signal,
-					);
-					return dependency ? [dependency] : [];
-				},
-			);
-			const dependencySnapshots = await Promise.all(
-				dependencyEntries.map((dependency) => dependency.promise),
-			);
-			const rejected = dependencySnapshots.find(
-				(snapshot) => snapshot?.status === 'rejected',
-			);
-			if (rejected) {
-				return {
-					status: 'rejected',
-					version: 1,
-					key: null,
-					error: rejected.error,
-				};
-			}
-			return marklessSsrSettleAsyncComputed(
-				definition.run,
-				(readGraphNodeId, path) =>
-					marklessSsrReadAsyncComputedSnapshot(readGraphNodeId, path, runs, snapshots),
+	const dependencies = [...new Set(definition.dependencies ?? [])];
+	const settle = () =>
+		marklessSsrSettleAsyncComputed(
+			definition.run,
+			(readGraphNodeId, path) =>
+				marklessSsrReadAsyncComputedSnapshot(readGraphNodeId, path, runs, snapshots),
+			signal,
+		);
+	const run = async (): Promise<SsrAsyncSnapshot> => {
+		const dependencyEntries = dependencies.flatMap((dependencyGraphNodeId) => {
+			const dependency = marklessSsrEnsureAsyncComputedRun(
+				dependencyGraphNodeId,
+				definitions,
+				runs,
+				snapshots,
+				dependencyPath,
 				signal,
+				scope,
 			);
-		})
-		.then((settledSnapshot) => {
-			entry.settled = settledSnapshot;
-			return settledSnapshot;
+			return dependency ? [dependency] : [];
 		});
+		const dependencySnapshots = await Promise.all(
+			dependencyEntries.map((dependency) => dependency.promise),
+		);
+		const rejected = dependencySnapshots.find((snapshot) => snapshot?.status === 'rejected');
+		if (rejected) {
+			return {
+				status: 'rejected',
+				version: 1,
+				key: null,
+				error: rejected.error,
+			};
+		}
+		const record = scope?.values.run;
+		return record ? record({ key: scope.prefix + graphNodeId }, settle) : settle();
+	};
+	const start = () =>
+		Promise.resolve()
+			.then(run)
+			.then((settledSnapshot) => {
+				entry.settled = settledSnapshot;
+				return settledSnapshot;
+			});
+	const wanted = scope?.values.wanted;
+	if (!wanted || wanted(scope.prefix + graphNodeId)) entry.promise = start();
+	else {
+		let started: Promise<SsrAsyncSnapshot> | undefined;
+		Object.defineProperty(entry, 'promise', { get: () => (started ??= start()) });
+		// A wanted value a @try's gate reads starts without the gate, whose other values stay asleep.
+		for (const dependency of dependencies)
+			marklessSsrEnsureAsyncComputedRun(dependency, definitions, runs, snapshots, dependencyPath, signal, scope);
+	}
 	return entry;
 }
 

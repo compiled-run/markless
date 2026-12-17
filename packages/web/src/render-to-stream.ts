@@ -1,4 +1,5 @@
 import { reportServedAnswers } from './served-answers.ts';
+import type { SsrValueRuns } from './fns/ssr.ts';
 import {
 	ASYNC_BOUNDARY_ARM,
 	serializeRuntimeAsyncSnapshots,
@@ -96,6 +97,7 @@ type StreamRenderContext = ReturnType<typeof storageRenderContext> & {
 		readonly prestart?: boolean;
 		// The cell each @catch this render showed writes its error to, by page boundary id.
 		readonly caughtErrors?: Map<string, string>;
+		readonly values?: SsrValueRuns;
 	};
 };
 
@@ -133,11 +135,17 @@ export async function renderToStream(
 	const storage = storageRenderContext(options.cookie);
 	const discoveryOutput = await renderSsrOutput(component, options.props, {
 		...storage,
-		streaming: { runs, signal: settleController.signal, prestart: true },
+		streaming: { runs, signal: settleController.signal, prestart: true, values: options.valueRuns },
 	} satisfies StreamRenderContext);
 	const renderContext: StreamRenderContext = {
 		...storage,
-		streaming: { runs, signal: settleController.signal, deadline, caughtErrors: new Map() },
+		streaming: {
+			runs,
+			signal: settleController.signal,
+			deadline,
+			caughtErrors: new Map(),
+			values: options.valueRuns,
+		},
 	};
 	let output = discoveryOutput;
 	if (runs.size > 0) {

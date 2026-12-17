@@ -2,7 +2,9 @@ import {
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
 	CHANGES_PATH,
+	CHECK_HEADER,
 	HELD_HEADER,
+	ONLY_HEADER,
 	type ChangesHandoff,
 	type ChangesSignal,
 	type ChangesStamp,
@@ -27,6 +29,17 @@ type Line = {
 	watching?: true;
 };
 
+// What the page read, as its latest answers say: the tokens the whole page depends on and each value's.
+type Known = {
+	readonly k: string;
+	readonly page: readonly string[];
+	readonly values: ReadonlyMap<string, readonly string[]>;
+	readonly check: number;
+};
+
+// An ask: every value (true), or only these.
+type Asked = true | ReadonlySet<string>;
+
 // Appended only to a page that shows loaded values. The document's connection says only that something changed; the
 // page then asks for its loaded values again through an ordinary request of its own, with its own cookies, and wakes
 // the runtime only when an answer differs from what it shows.
@@ -35,6 +48,8 @@ export function runInlineChangesWake(
 	path: string,
 	answersPrefix: string,
 	heldHeader: string,
+	onlyHeader: string,
+	checkHeader: string,
 	resumeModuleUrl: string | undefined,
 	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
 ): void {
@@ -50,26 +65,41 @@ export function runInlineChangesWake(
 		failures: 0,
 	});
 	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
+	// A stamp's tokens replace those of the values it answers; the values an ask left out keep theirs.
+	const learn = (answer: ChangesStamp, asked: Asked): Known | undefined => {
+		const { k, t } = answer;
+		if (!k || !t) return undefined;
+		const values = new Map(asked !== true && known?.k === k ? known.values : []);
+		if (asked !== true) for (const id of asked) values.delete(id);
+		for (const [id, at] of Object.entries(answer.n ?? {})) values.set(id, at.map((index) => t[index]!));
+		return { k, page: (answer.g ?? t.map((_, index) => index)).map((index) => t[index]!), values, check: answer.c ?? 0 };
+	};
 	let version = stamp.v;
-	let tokens = stamp.t;
-	let key = stamp.k;
-	let pulling = false;
-	let again = false;
+	let known = learn(stamp, true);
+	let asking: Asked | undefined;
+	let next: Asked | undefined;
+	// The signals some value slept through since the page last asked for every value, which a check names.
+	let slept: string[] = [];
+	let checkedAt = Date.now();
 	let heard = Promise.resolve();
-	// The tokens stand for what the server read for the values it served; once the runtime wakes it may run a value on
-	// other inputs, so from then on the page asks at every signal.
-	const trusted = () => typeof root.__mReask !== 'function';
-	const touches = async (signal: ChangesSignal) => {
-		const subtle = globalThis.crypto?.subtle;
-		if (!subtle || !tokens) return true;
+	const blind = async (salt: string, token: string) => {
+		const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}.${token}`)));
+		let text = '';
+		for (const byte of bytes.subarray(0, 9)) text += String.fromCharCode(byte);
+		return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	};
+	// The values a signal's write may have changed: every one when the page itself read what it touched.
+	const touched = async (signal: ChangesSignal, from: Known): Promise<Asked> => {
+		if (!globalThis.crypto?.subtle) return true;
 		const sent = new Set(signal.t);
-		for (const token of tokens) {
-			const bytes = new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(`${signal.s}.${token}`)));
-			let text = '';
-			for (const byte of bytes.subarray(0, 9)) text += String.fromCharCode(byte);
-			if (sent.has(btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))) return true;
-		}
-		return false;
+		const hit = new Set<string>();
+		for (const token of new Set([...from.page, ...[...from.values.values()].flat()]))
+			if (sent.has(await blind(signal.s!, token))) hit.add(token);
+		if (from.page.some((token) => hit.has(token))) return true;
+		// A value the stamp gave no tokens reads what the browser can change, or what its load could not say.
+		const asked = new Set<string>();
+		for (const id in held) if (from.values.get(id)?.some((token) => hit.has(token)) ?? true) asked.add(id);
+		return asked;
 	};
 	const wake = async () => {
 		if (typeof root.__mReask === 'function') return;
@@ -83,6 +113,10 @@ export function runInlineChangesWake(
 		line.source?.close();
 		line.source = undefined;
 	};
+	const ask = (what: Asked) => {
+		next = next === true || what === true ? true : new Set([...(next ?? []), ...what]);
+		if (!asking) void pull();
+	};
 	const page = {
 		here: () => !handoff.ended && root.isConnected && location.pathname + location.search === address,
 		hear: (signal: ChangesSignal) => {
@@ -90,39 +124,53 @@ export function runInlineChangesWake(
 				if (signal.v === version) return;
 				const previous = version;
 				version = signal.v;
-				// A page that heard every signal since it was answered, and holds none of the data this one names, keeps what it shows.
-				if (
-					!pulling &&
-					signal.t &&
-					signal.p === previous &&
-					signal.k === key &&
-					trusted() &&
-					!(await touches(signal))
-				)
-					return;
-				void pull();
+				// A page that heard every signal since it was answered asks only for the values that read what this one names.
+				let what: Asked =
+					signal.t && signal.p === previous && known && signal.k === known.k ? await touched(signal, known) : true;
+				// What an ask in flight read may be older than this write.
+				if (what !== true && asking) what = asking === true ? true : new Set([...what, ...asking]);
+				if (what === true) return ask(true);
+				if (what.size > 0) ask(what);
+				if (Object.keys(held).every((id) => what.has(id))) return;
+				slept.push(signal.v);
+				// A sampled check, and a long-interval backstop, ask for every value and name the writes slept through.
+				if (Math.random() < known!.check || Date.now() - checkedAt > 900_000) ask(true);
 			});
 		},
 	};
 	// One ask in flight; signals that arrive meanwhile make one more ask once it lands.
 	const pull = async (): Promise<void> => {
-		if (pulling) return void (again = true);
-		if (!page.here()) return;
-		pulling = true;
-		again = false;
+		if (!next || !page.here()) return;
+		const what = (asking = next);
+		next = undefined;
+		// Only when the latest signal is one it slept through: else a value may differ from that signal's own write.
+		const check = what === true && slept.at(-1) === version ? slept.join(',') : undefined;
+		if (what === true) {
+			slept = [];
+			checkedAt = Date.now();
+		}
+		const holding: Record<string, string> = {};
+		if (what !== true) for (const id of what) holding[id] = held[id] ?? '';
 		try {
 			const response = await fetch(answersPrefix + address, {
-				headers: { [heldHeader]: JSON.stringify(held) },
+				headers: {
+					[heldHeader]: JSON.stringify(what === true ? held : holding),
+					...(what !== true && { [onlyHeader]: '1' }),
+					...(check && { [checkHeader]: `${version} ${check}` }),
+				},
 				credentials: 'same-origin',
 				cache: 'no-store',
 				redirect: 'manual',
 			});
 			if (response.status === 200 && response.headers.get('content-type')?.startsWith('application/json')) {
 				const text = await response.text();
-				const answer = JSON.parse(text) as ChangesStamp & { readonly values?: unknown; readonly load?: unknown };
+				const answer = JSON.parse(text) as ChangesStamp & {
+					readonly values?: unknown;
+					readonly load?: unknown;
+					readonly missed?: string;
+				};
 				Object.assign(held, answer.held);
-				tokens = answer.t;
-				key = answer.k;
+				known = learn(answer, what);
 				if (answer.values || answer.load) {
 					if (handoff.deliver) handoff.deliver(text);
 					else {
@@ -130,14 +178,17 @@ export function runInlineChangesWake(
 						void wake();
 					}
 				}
+				if (answer.missed) setTimeout(() => {
+					throw new Error(answer.missed);
+				});
 				// A redirect, a refusal or an error is what a request for the page now answers: these values are no longer this viewer's.
-			} else if (response.status === 204) tokens = undefined;
+			} else if (response.status === 204) known = undefined;
 			else handoff.ended = true;
 		} catch {
-			tokens = undefined;
+			known = undefined;
 		}
-		pulling = false;
-		if (again && page.here()) setTimeout(pull, 250);
+		asking = undefined;
+		if (next && page.here()) setTimeout(pull, 250);
 	};
 	const open = () => {
 		clearTimeout(line.retry);
@@ -170,7 +221,15 @@ export function runInlineChangesWake(
 }
 
 export function createInlineChangesWakeSource(resumeModuleUrl: string | undefined, wakes: InlineWakeSources): string {
-	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, HELD_HEADER, resumeModuleUrl]
+	return `;(${wakes.changesWake})(${[
+		CHANGES_META_NAME,
+		CHANGES_PATH,
+		ANSWERS_PATH_PREFIX,
+		HELD_HEADER,
+		ONLY_HEADER,
+		CHECK_HEADER,
+		resumeModuleUrl,
+	]
 		.map((value) => JSON.stringify(value ?? null))
 		.join(',')},${wakes.moduleLoader});`;
 }
