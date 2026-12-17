@@ -10,7 +10,7 @@ export type { LoadedAnswer };
 export type ShownGraph = ReadonlyArray<{
 	readonly graphNodeId: string;
 	readonly async?: boolean;
-	readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string }>;
+	readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>;
 }>;
 
 /**

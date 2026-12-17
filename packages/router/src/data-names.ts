@@ -196,7 +196,7 @@ export function recordEachValue(into: Map<string, DataRecording>) {
 export type GraphComputed = {
 	readonly graphNodeId: string;
 	readonly async?: boolean;
-	readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string }>;
+	readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>;
 };
 
 /**
@@ -205,7 +205,8 @@ export type GraphComputed = {
  * every loaded value it reads through the page's graph, across components. A value that reads anything else but the
  * page's own props (state or storage the browser can change, or a prop the graph cannot trace) is left out of `named`,
  * as is one whose load could not say what it read: the page asks for it at every signal. With no names at all, neither
- * could the page say.
+ * could the page say. `same` holds the named values that read nothing of the visitor through the page's props, so every
+ * viewer of the address is answered the same.
  */
 export function pageNames(
 	facts: Iterable<string>,
@@ -213,11 +214,15 @@ export function pageNames(
 	loads: ReadonlyMap<string, DataRecording>,
 	graph: readonly GraphComputed[],
 	shown: Iterable<string>,
-): { readonly whole: string[]; readonly named: Map<string, Set<string>> } | undefined {
+	readsVisitor: (path: ReadonlyArray<string> | undefined) => boolean,
+):
+	| { readonly whole: string[]; readonly named: Map<string, Set<string>>; readonly same: Set<string> }
+	| undefined {
 	if (page.readsUnknown) return undefined;
 	const computed = new Map(graph.map((node) => [node.graphNodeId, node]));
-	const closed = new Map<string, Set<string>>();
-	const names = (id: string, seen: Set<string>): Set<string> | null => {
+	type Read = { readonly names: Set<string>; readonly visitor: boolean };
+	const closed = new Map<string, Read>();
+	const reads = (id: string, seen: Set<string>): Read | null => {
 		const done = closed.get(id);
 		if (done) return done;
 		const node = computed.get(id);
@@ -225,44 +230,54 @@ export function pageNames(
 		seen.add(id);
 		const load = loads.get(id);
 		if (node.async && (!load || load.readsUnknown)) return null;
-		const found = new Set(node.async ? load!.reads : []);
+		const names = new Set(node.async ? load!.reads : []);
+		let visitor = false;
 		for (const dependency of node.dependencies ?? []) {
-			if (dependency.graphNodeId === PROTOCOL_PROPS_NODE_ID) continue;
-			const more = names(dependency.graphNodeId, seen);
+			if (dependency.graphNodeId === PROTOCOL_PROPS_NODE_ID) {
+				visitor ||= readsVisitor(dependency.path);
+				continue;
+			}
+			const more = reads(dependency.graphNodeId, seen);
 			if (!more) return null;
-			for (const name of more) found.add(name);
+			for (const name of more.names) names.add(name);
+			visitor ||= more.visitor;
 		}
-		closed.set(id, found);
-		return found;
+		const read = { names, visitor };
+		closed.set(id, read);
+		return read;
 	};
 	const named = new Map<string, Set<string>>();
+	const same = new Set<string>();
 	for (const id of shown) {
-		const found = names(id, new Set());
-		if (found) named.set(id, found);
+		const read = reads(id, new Set());
+		if (!read) continue;
+		named.set(id, read.names);
+		if (!read.visitor) same.add(id);
 	}
-	return { whole: [...new Set([...facts, ...page.reads])], named };
+	return { whole: [...new Set([...facts, ...page.reads])], named, same };
 }
 
 /**
  * The tokens of what a page read (see `pageNames`): `t` lists every token, `g` the positions the whole page depends on,
  * `n` each value's and `c` the share of narrowed signals after which the page checks every value anyway. A value missing
- * from `n` is asked for at every signal; with no stamp at all, the page is.
+ * from `n` is asked for at every signal; with no stamp at all, the page is. An answer for some values only carries no
+ * `g`: the page asked because nothing the whole page read was touched, so it keeps its own.
  */
 export async function pageTokens(
-	read: ReturnType<typeof pageNames>,
+	read: { readonly whole?: readonly string[]; readonly named: ReadonlyMap<string, ReadonlySet<string>> } | undefined,
 ): Promise<
-	| { readonly k: string; readonly t: string[]; readonly g: number[]; readonly n: Record<string, number[]>; readonly c: number }
+	| { readonly k: string; readonly t: string[]; readonly g?: number[]; readonly n: Record<string, number[]>; readonly c: number }
 	| undefined
 > {
 	if (!read) return undefined;
 	const { whole, named } = read;
-	const { k, t } = await dataTokens([...whole, ...[...named.values()].flatMap((names) => [...names])]);
+	const { k, t } = await dataTokens([...(whole ?? []), ...[...named.values()].flatMap((names) => [...names])]);
 	const index = new Map(t.map((token, at) => [token, at]));
 	const at = async (names: Iterable<string>) =>
 		[...new Set((await dataTokens(names)).t.map((token) => index.get(token)!))].sort((a, b) => a - b);
 	const n: Record<string, number[]> = {};
 	for (const [key, names] of named) n[key] = await at(names);
-	return { k, t, g: await at(whole), n, c: checksEverySleep() ? 1 : CHECK_SHARE };
+	return { k, t, ...(whole && { g: await at(whole) }), n, c: checksEverySleep() ? 1 : CHECK_SHARE };
 }
 
 // In production one narrowed signal in 64 is checked: about 1.6% of the asks narrowing saves.

@@ -95,7 +95,8 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
-import { createPageHttp, pageReadsVisitor } from './page-http.ts';
+import { createPageHttp, pageReadsVisitor, propsPathReadsVisitor } from './page-http.ts';
+import { learnSameValues, sameAnswers } from './shared-values.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -604,21 +605,63 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// The tokens of what the page read: the state the build saw it reach and the names its data sources reported.
 		const readNames = (shown: Iterable<string>, graph: ShownGraph) => {
 			const names = options.dataFacts?.pages[file];
-			return names && recording ? pageNames(names, recording, loads, graph, shown) : undefined;
+			return names && recording ? pageNames(names, recording, loads, graph, shown, propsPathReadsVisitor) : undefined;
 		};
 		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
 		if (answerRequests.has(request)) {
 			const held = heldDigests(request.headers.get(HELD_HEADER));
 			const only = valueRuns && request.headers.has(ONLY_HEADER) ? new Set(Object.keys(held)) : undefined;
 			const rest = request.headers.has(CHECK_HEADER) ? changesAtRest() : undefined;
-			const { answers, some, graph } = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps, valueRuns, only });
-			const sent = http.commit(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
+			const commit = () => http.commit(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
+			// Values that read nothing of the visitor are run once per address and version, whoever asks.
+			const version = changesVersion();
+			const address = url.pathname + url.search;
+			const sharing = only && options.dataFacts?.pages[file] ? sameAnswers(file, address, version, only) : undefined;
+			const reused = await sharing?.found;
+			if (reused) {
+				const sent = commit();
+				if (sent.status !== 200) {
+					sent.headers.delete('content-type');
+					return new Response(null, sent);
+				}
+				const answers = [...reused].map(([graphNodeId, answer]) => ({ graphNodeId, snapshot: answer.snapshot }));
+				const tokens = await pageTokens({ named: new Map([...reused].map(([key, answer]) => [key, answer.names])) });
+				const differing = await differingAnswers(answers, held, tokens);
+				return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
+			}
+			let rendered: Awaited<ReturnType<typeof renderLoadedAnswers>>;
+			let read: ReturnType<typeof readNames>;
+			try {
+				rendered = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps, valueRuns, only });
+				const fulfilled = rendered.answers.filter((answer) => answer.snapshot.status === 'fulfilled');
+				read = readNames(
+					fulfilled.map((answer) => answer.graphNodeId),
+					rendered.graph,
+				);
+				if (read) {
+					learnSameValues(file, read.same, read.named.keys());
+					const same = read.same;
+					const named = read.named;
+					if (rendered.some && changesVersion() === version)
+						sharing?.settle?.(
+							new Map(
+								fulfilled.flatMap((answer) =>
+									same.has(answer.graphNodeId)
+										? [[answer.graphNodeId, { snapshot: answer.snapshot, names: named.get(answer.graphNodeId)! }] as const]
+										: [],
+								),
+							),
+						);
+				}
+			} finally {
+				sharing?.settle?.(undefined);
+			}
+			const { answers, some } = rendered;
+			const sent = commit();
 			if (sent.status !== 200) {
 				sent.headers.delete('content-type');
 				return new Response(null, sent);
 			}
-			const shown = answers.flatMap((answer) => (answer.snapshot.status === 'fulfilled' ? [answer.graphNodeId] : []));
-			const read = readNames(shown, graph);
 			const check = some ? null : request.headers.get(CHECK_HEADER);
 			const missed =
 				check && read
@@ -632,7 +675,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 						again: async () => (await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps })).answers,
 					})
 				: undefined;
-			const tokens = await pageTokens(read);
+			const tokens = await pageTokens(read && (some ? { named: read.named } : read));
 			const differing = await differingAnswers(answers, held, tokens || missed ? { ...tokens, ...(missed && { missed }) } : undefined);
 			return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
 		}

@@ -9,6 +9,12 @@ export const PAGE_HTTP_PROP = 'http';
 // The members that differ per visitor: the request with its cookies and headers, and what middleware set for it.
 const VISITOR_MEMBERS: ReadonlyArray<keyof HttpContext> = ['locals', 'request'];
 
+/** Whether a read along `path` of a page's props can reach a member of `http` that differs per visitor. */
+export function propsPathReadsVisitor(path: ReadonlyArray<string> | undefined): boolean {
+	const [prop, member] = path ?? [];
+	return prop === undefined || (prop === PAGE_HTTP_PROP && (member === undefined || VISITOR_MEMBERS.includes(member as keyof HttpContext)));
+}
+
 /** Whether the build found the page's code reading a member of `http` that differs per visitor. */
 export function pageReadsVisitor(
 	reads:

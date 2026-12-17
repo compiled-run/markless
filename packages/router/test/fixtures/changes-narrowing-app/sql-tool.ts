@@ -66,6 +66,8 @@ export default function run(params = {}) {
 	const tables = [...new Set(writes.map((side) => side.table))];
 	const wrote = [...tables, ...keys, ...tables.flatMap((table) => others[table].filter((column) => !writes.some((side) => side.table === table && side.column === column && keyed(side, params))).map((column) => \`\${table}|~\${column}\`))];
 	globalThis[Symbol.for('markless.data')]?.({ reads: read, writes: wrote });
+	const runs = (globalThis[Symbol.for('fixture:sql-runs')] ??= {});
+	runs[${JSON.stringify(id.split('/').pop())}] = (runs[${JSON.stringify(id.split('/').pop())}] ?? 0) + 1;
 	const prepared = database().prepare(${JSON.stringify(code)});
 	return ${statement.returns ? 'prepared.all(params)' : 'prepared.run(params)'};
 }

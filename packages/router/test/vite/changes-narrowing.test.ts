@@ -278,6 +278,21 @@ test('a write asks only for the values that read what it touched, and the answer
 	expect(retitled.values?.map((value) => value.graphNodeId)).toEqual([headline]);
 });
 
+test('a value that reads nothing of the visitor runs once per address and signal, whoever asks', async () => {
+	const desks = [await open('/desk/5', 'session=s40'), await open('/desk/5', 'session=s41'), await open('/desk/4', 'session=s42')];
+	const tally = Object.keys(desks[0]!.stamp.held).find((id) => id.endsWith('entries'))!;
+	// One ask after any earlier signal teaches the process which of the desk's values are the same for everyone.
+	await askFor(desks[0]!, [tally]);
+	await signalOf('/api/jobs/4/pay');
+	const runs = async () => ((await (await fetch(`${built!.origin}/api/sql-runs`)).json()) as Record<string, number>)['tally.sql'] ?? 0;
+	const before = await runs();
+	const answers = [];
+	for (const desk of desks) answers.push(await askFor(desk, [tally]));
+	expect((await runs()) - before, 'one run per address').toBe(2);
+	expect(answers[1]!.values).toEqual(answers[0]!.values);
+	expect(answers.every((answer) => answer.n?.[tally]?.length)).toBe(true);
+});
+
 test('a write a data tool did not fully describe is caught by the check after a page sleeps through it', async () => {
 	const job = await open('/jobs/5', 'session=s31');
 	// The tool reports the tip only; the database retitles the job too (a trigger the tool cannot see).

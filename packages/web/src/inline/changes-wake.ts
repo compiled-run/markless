@@ -65,14 +65,16 @@ export function runInlineChangesWake(
 		failures: 0,
 	});
 	const handoff: ChangesHandoff = (root.__mChanges = { viewer: line.viewer, queue: [] });
-	// A stamp's tokens replace those of the values it answers; the values an ask left out keep theirs.
+	// A stamp's tokens replace those of the values it answers; the values an ask left out, and the page's own when the
+	// answer carries none, keep theirs.
 	const learn = (answer: ChangesStamp, asked: Asked): Known | undefined => {
 		const { k, t } = answer;
-		if (!k || !t) return undefined;
-		const values = new Map(asked !== true && known?.k === k ? known.values : []);
+		if (!k || !t || (asked !== true && known?.k !== k)) return undefined;
+		const values = new Map(asked !== true ? known!.values : []);
 		if (asked !== true) for (const id of asked) values.delete(id);
 		for (const [id, at] of Object.entries(answer.n ?? {})) values.set(id, at.map((index) => t[index]!));
-		return { k, page: (answer.g ?? t.map((_, index) => index)).map((index) => t[index]!), values, check: answer.c ?? 0 };
+		const page = answer.g ? answer.g.map((index) => t[index]!) : asked === true ? t : known!.page;
+		return { k, page, values, check: answer.c ?? 0 };
 	};
 	let version = stamp.v;
 	let known = learn(stamp, true);
