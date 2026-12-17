@@ -236,11 +236,13 @@ export function planRoutePackGroups(input: {
 	const render = new Map<string, Set<string>>();
 	const reveal = new Map<string, Set<string>>();
 	const known = new Set<string>();
+	const unboundedReveal = new Map<string, Set<string>>();
+	const boundedReveal = new Map<string, Set<string>>();
 	for (const route of input.closures ?? []) {
 		if (route.fallback) continue;
 		known.add(route.route);
 		for (const consumer of route.consumers)
-			for (const id of consumer.modules)
+			for (const id of consumer.modules) {
 				add(
 					consumer.kind === 'render'
 						? render
@@ -250,7 +252,14 @@ export function planRoutePackGroups(input: {
 					id,
 					route.route,
 				);
+				if (consumer.kind === 'reveal')
+					add(consumer.conservative ? unboundedReveal : boundedReveal, id, route.route);
+			}
 	}
+	// An unbounded click holds an arm another route reveals in its first use, so that route's packs stay as they were.
+	for (const [id, routes] of unboundedReveal)
+		if ([...(boundedReveal.get(id) ?? [])].some((route) => !routes.has(route)))
+			for (const route of routes) add(firstUse, id, route);
 	const planned = [...owners.keys()].filter(
 		(id) => eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)),
 	);
@@ -282,7 +291,26 @@ export function planRoutePackGroups(input: {
 	}
 	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
-	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
+	// Navigation code folded into the landing would load a closed arm's pack it imports with the page, so it rides that pack.
+	const revealPackOf = new Map<string, string>();
+	if (!deferRender)
+		for (const [key, ids] of revealPacks) for (const id of ids) revealPackOf.set(id, key);
+	for (let moved = revealPackOf.size > 0; moved;) {
+		moved = false;
+		for (const id of renderIds) {
+			if (revealPackOf.has(id)) continue;
+			const key = input.modules
+				.get(id)!
+				.dependencies.map((dependency) => revealPackOf.get(dependency))
+				.find((found) => found !== undefined);
+			if (key === undefined) continue;
+			revealPackOf.set(id, key);
+			revealPacks.get(key)!.push(id);
+			moved = true;
+		}
+	}
+	if (!deferRender)
+		for (const id of renderIds) if (!revealPackOf.has(id)) firstUse.set(id, render.get(id)!);
 	const idleIds = planned.filter(
 		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
 	);
