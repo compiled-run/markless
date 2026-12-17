@@ -19,6 +19,8 @@ let root = '';
 let built: BuiltServer | undefined;
 let dev: FixtureDevServer | undefined;
 let browser: Browser | undefined;
+// The built server runs the deadline task every second, as a due-date check would; the dev server runs it when asked.
+const deadlineTask = { experimental: { tasks: true }, scheduledTasks: { '* * * * * *': ['deadline'] } };
 
 beforeAll(async () => {
 	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-live-updates-app-')));
@@ -27,11 +29,11 @@ beforeAll(async () => {
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
-	await buildFixture({ root });
+	await buildFixture({ root, nitro: deadlineTask });
 	built = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
-	dev = await startFixtureDev(root);
+	dev = await startFixtureDev(root, { nitro: deadlineTask });
 	browser = await launchBrowser(chromium);
 }, 240_000);
 
@@ -253,4 +255,24 @@ test('an async value re-run by an EventSource message refreshes as quietly as a 
 	}
 	expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
 	await page.close();
+});
+
+describe.each(['built Node server', 'dev server'] as const)('a Nitro task on the %s', (name) => {
+	test('a page shows what the task changed once it finishes, and asks nothing itself', async () => {
+		const origin = servers().find(([label]) => label === name)![1];
+		const page = await watchedPage();
+		const asked: string[] = [];
+		page.on('request', (sent) => new URL(sent.url()).pathname === '/api/job/deadline' && asked.push(sent.url()));
+		await page.goto(`${origin}/deadline`);
+		const shown = Number(await page.textContent('[data-count]'));
+		if (name === 'dev server') await fetch(`${origin}/_nitro/tasks/deadline`);
+		await page.waitForFunction(
+			(before) => Number(document.querySelector('[data-count]')?.textContent) > before,
+			shown,
+			{ timeout: 5_000 },
+		);
+		expect(asked).toEqual([]);
+		expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
+		await page.close();
+	});
 });

@@ -29,7 +29,6 @@ export type {
 	RequestFileRoute,
 } from './request-files.ts';
 export { navigate } from './navigate.ts';
-export { reportChange } from './changes.ts';
 export type { NavigateOptions } from './navigate.ts';
 export { startRouteUpdateRenderer } from './route-renderer.ts';
 // Consumed by the published vite-plugin client entry (src/vite/entries/

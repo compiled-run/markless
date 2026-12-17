@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { changesAt, heard, openChanges, recordServed, reportChange, type CheckedAnswer } from '../src/changes.ts';
+import { changesAt, heard, openChanges, recordServed, type CheckedAnswer } from '../src/changes.ts';
 
 const opened: AbortController[] = [];
 afterEach(() => {
@@ -82,7 +82,7 @@ test('a current page whose render recorded nothing is sent every answer at the f
 	await tick(300);
 	expect(page.checks()).toBe(0);
 
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(page.messages.at(-1)?.values?.map((value) => value.graphNodeId)).toEqual(['computed:job', 'computed:ledger']);
 });
@@ -96,7 +96,7 @@ test('a page that connects before its render recorded what it served takes the r
 	recordServed(load, at, data.current);
 	const before = page.messages.length;
 
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(page.messages).toHaveLength(before);
 });
@@ -107,7 +107,7 @@ test('after a change, a viewer is sent only the values whose answer differs', as
 	await tick(300);
 
 	data.current = answers({ job: 'open', ledger: [1, 2] });
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(page.messages.at(-1)?.values).toEqual([{ graphNodeId: 'computed:ledger', value: [1, 2] }]);
 });
@@ -118,7 +118,7 @@ test('a change that leaves every answer as it was sends the viewer nothing', asy
 	await tick(300);
 	const before = page.messages.length;
 
-	reportChange('jobs');
+	heard({});
 	await tick(300);
 	expect(page.checks()).toBe(1);
 	expect(page.messages).toHaveLength(before);
@@ -133,7 +133,7 @@ test('viewers of one load share one check, and each is sent the new answer', asy
 	const checksBefore = first.checks() + second.checks();
 
 	data.current = answers({ job: 'closed' });
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(first.checks() + second.checks() - checksBefore).toBe(1);
 	expect(first.messages.at(-1)?.values?.[0]?.value).toBe('closed');
@@ -166,12 +166,12 @@ test('a value whose check fails is loaded again by the page itself, and its next
 	await tick(300);
 
 	data.current = answers({}, ['job']);
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(page.messages.at(-1)?.load).toEqual(['computed:job']);
 
 	data.current = answers({ job: 'open' });
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(page.messages.at(-1)?.values).toEqual([{ graphNodeId: 'computed:job', value: 'open' }]);
 });
@@ -182,12 +182,12 @@ test('a check that throws tells the page to load everything it shows itself', as
 	await tick(300);
 
 	data.current = new Error('down');
-	reportChange();
+	heard({});
 	await tick(300);
 	expect(page.messages.at(-1)?.load).toBe('all');
 });
 
-test('changes heard in one turn, such as one write heard from its api route and from the database, cost one check', async () => {
+test('writes heard in one turn cost one check', async () => {
 	const data = { current: answers({ ledger: [0] }) };
 	const page = connect(distinctLoad(), 'a', data);
 	await tick(300);
@@ -195,7 +195,7 @@ test('changes heard in one turn, such as one write heard from its api route and 
 
 	for (let write = 1; write <= 50; write++) {
 		data.current = answers({ ledger: [write] });
-		reportChange();
+		heard({});
 	}
 	await tick(600);
 	expect(page.checks() - before).toBe(1);
@@ -210,7 +210,7 @@ test('a burst spread over a second costs at most four checks a second, and the l
 
 	for (let write = 1; write <= 50; write++) {
 		data.current = answers({ ledger: [write] });
-		reportChange();
+		heard({});
 		await tick(20);
 	}
 	await tick(600);
@@ -234,7 +234,7 @@ test('a page shown again within five minutes is compared with what it held, not 
 	await tick(300);
 
 	data.current = answers({ job: 'open', ledger: [1, 2] });
-	reportChange();
+	heard({});
 	await tick(300);
 	const again = connect(load, 'returning', data, first.messages[0]!.at);
 	await tick(300);

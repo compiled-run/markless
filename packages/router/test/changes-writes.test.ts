@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { CHANGES_VIEWER_HEADER, changesAt, hearChanges } from '../src/changes.ts';
 import { endpointHandler } from '../src/vite/runtime/request-handler.ts';
+import { taskHandler } from '../src/vite/runtime/task-handler.ts';
 
 const own = 'https://shop.example';
 
@@ -35,4 +36,20 @@ test('a write refused as cross-site is not a change', async () => {
 		'sec-fetch-site': 'cross-site',
 	});
 	expect(counted).toBe(false);
+});
+
+test('a Nitro task that finishes is a change, and one that throws is not', async () => {
+	const before = changesAt();
+	const done = taskHandler({ run: () => ({ result: 'sent' }) });
+	expect(await done.run({} as never)).toEqual({ result: 'sent' });
+	expect(changesAt()).not.toBe(before);
+
+	const after = changesAt();
+	const failed = taskHandler({
+		run: () => {
+			throw new Error('down');
+		},
+	});
+	await expect(failed.run({} as never)).rejects.toThrow('down');
+	expect(changesAt()).toBe(after);
 });

@@ -8,8 +8,6 @@ const CHANGES_HUB = Symbol.for('@markless/router/changes');
 // Changes heard within this long of a check's start wait and merge into one more check: four a second at most per load.
 const MERGE_MS = 250;
 const KEEP_ALIVE_MS = 15_000;
-// One write is often heard twice a millisecond apart (its api route and the app's own report): measured, 0 ms ran 1.6 checks a write, 2 ms ran 1.
-const COALESCE_MS = 2;
 // A connection a hidden page closed keeps what it held this long, so the page is compared, not resent, when shown.
 const PARKED_MS = 5 * 60_000;
 const PARKED_MAX = 10_000;
@@ -20,7 +18,8 @@ export type CheckedAnswer = {
 	readonly snapshot: { readonly status: string };
 };
 
-export type ChangeReport = { readonly names?: ReadonlyArray<string>; readonly viewer?: string };
+/** A write the framework ran to completion; `viewer` names the page whose own save it was. */
+export type ChangeReport = { readonly viewer?: string };
 
 type Held = Map<string, string>;
 
@@ -94,15 +93,7 @@ function countFrom(at: string | null | undefined): number | undefined {
 	return process === hub().process && count !== undefined && /^\d+$/.test(count) ? Number(count) : undefined;
 }
 
-/**
- * Tells every open page that shows loaded values that the app's data changed, so each value whose answer differs is sent
- * its new answer. A successful write through an api/ route reports itself; call this for writes made any other way.
- */
-export function reportChange(...names: string[]): void {
-	heard(names.length > 0 ? { names } : {});
-}
-
-/** Counts a change and checks every load on screen. */
+/** Counts a finished write and checks every load on screen. */
 export function heard(change: ChangeReport): void {
 	const state = hub();
 	state.count++;
@@ -121,7 +112,7 @@ function schedule(load: Load): void {
 		return;
 	}
 	if (load.timer) return;
-	const wait = Math.max(load.startedAt + MERGE_MS - Date.now(), COALESCE_MS);
+	const wait = Math.max(load.startedAt + MERGE_MS - Date.now(), 0);
 	load.timer = setTimeout(() => ((load.timer = undefined), void run(load)), wait);
 }
 

@@ -198,6 +198,7 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/create-server-entry': './src/vite/runtime/create-server-entry.ts',
 			'vite/runtime/request-handler': './src/vite/runtime/request-handler.ts',
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
+			'vite/runtime/task-handler': './src/vite/runtime/task-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
 			'typescript-plugin': './src/typescript-plugin/index.ts',
