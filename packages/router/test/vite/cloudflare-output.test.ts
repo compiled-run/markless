@@ -23,7 +23,7 @@ import {
 	pruneRenderedPages,
 	workerFirstPatterns,
 } from '../../src/vite/nitro-cloudflare.ts';
-import { ANSWERS_NONE, ANSWERS_PATH_PREFIX } from '../../src/changes.ts';
+import { ANSWERS_NONE, ANSWERS_PATH_PREFIX, CHANGES_PATH } from '../../src/changes.ts';
 import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -622,6 +622,19 @@ test('a public page’s answers address is run once in the Worker and then answe
 	expect(signedIn.headers.get('cache-control')).toBe('private, no-store');
 	expect(await signedIn.text()).not.toBe(bodies[0]);
 	expect(await runs()).toBe(before + 2);
+});
+
+test('the changes connection a Worker holds reads as events, encoded once by the Worker itself', async () => {
+	const controller = new AbortController();
+	const response = await fetch(`${origin}${CHANGES_PATH}?viewer=worker-page`, {
+		headers: { 'sec-fetch-site': 'same-origin', 'accept-encoding': 'gzip' },
+		signal: controller.signal,
+	});
+	const reader = response.body!.getReader();
+	let text = '';
+	while (!text.includes('\n\n')) text += new TextDecoder().decode((await reader.read()).value);
+	controller.abort();
+	expect(text).toMatch(/^retry: 1000\ndata: \{"v":"[\da-f]{8}"\}\n\n/);
 });
 
 test("the edge cache keeps an app's own __markless_version query apart from the deployed version", async () => {

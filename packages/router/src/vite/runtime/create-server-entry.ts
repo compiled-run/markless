@@ -400,7 +400,6 @@ export function createServerEntry(options: ServerEntryOptions) {
 			viewer,
 			...(typeof client === 'string' && { client }),
 			signal: request.signal,
-			gzip: /\bgzip\b/.test(request.headers.get('accept-encoding') ?? ''),
 		});
 	}
 

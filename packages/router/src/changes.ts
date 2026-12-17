@@ -90,27 +90,12 @@ export type ChangesConnection = {
 	/** The address the connection came from, for the bound on connections per client. */
 	readonly client?: string;
 	readonly signal: AbortSignal;
-	/** Whether the connection request accepts a gzip body. */
-	readonly gzip?: boolean;
 };
 
-type Zlib = {
-	createGzip(): {
-		write(chunk: Uint8Array): void;
-		flush(kind: number, done: () => void): void;
-		on(event: 'data', listener: (chunk: Uint8Array) => void): void;
-		end(): void;
-	};
-	readonly constants: { readonly Z_SYNC_FLUSH: number };
-};
-
-// The keep-alives repeat, so gzip folds them; a host without zlib sends them plain.
-function hostZlib(): Zlib | undefined {
-	const host = (globalThis as { process?: { getBuiltinModule?: (name: string) => unknown } }).process;
-	return host?.getBuiltinModule?.('node:zlib') as Zlib | undefined;
-}
-
-/** The event stream a page holds to hear that something changed, or a 503 once the bounds on connections are reached. */
+/**
+ * The event stream a page holds to hear that something changed, or a 503 once the bounds on connections are reached.
+ * It is never encoded here: a host that encodes responses itself, as a Worker does, would encode it twice.
+ */
 export function openChanges(connection: ChangesConnection): Response {
 	const state = hub();
 	const { client } = connection;
@@ -120,7 +105,6 @@ export function openChanges(connection: ChangesConnection): Response {
 			headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30' },
 		});
 	const encoder = new TextEncoder();
-	const zlib = connection.gzip ? hostZlib() : undefined;
 	let keepAlive: ReturnType<typeof setInterval> | undefined;
 	let socket: Socket | undefined;
 	const close = () => {
@@ -136,19 +120,9 @@ export function openChanges(connection: ChangesConnection): Response {
 	};
 	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
-			const gzip = zlib?.createGzip();
-			gzip?.on('data', (chunk) => {
-				try {
-					controller.enqueue(chunk);
-				} catch {
-					close();
-				}
-			});
 			const send = (text: string) => {
 				try {
-					if (!gzip) return controller.enqueue(encoder.encode(text));
-					gzip.write(encoder.encode(text));
-					gzip.flush(zlib!.constants.Z_SYNC_FLUSH, () => {});
+					controller.enqueue(encoder.encode(text));
 				} catch {
 					close();
 				}
@@ -173,7 +147,6 @@ export function openChanges(connection: ChangesConnection): Response {
 			'content-type': 'text/event-stream',
 			'cache-control': 'no-store',
 			'x-accel-buffering': 'no',
-			...(zlib && { 'content-encoding': 'gzip', vary: 'accept-encoding' }),
 		},
 	});
 }
