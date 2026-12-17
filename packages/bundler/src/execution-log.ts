@@ -38,7 +38,7 @@ export const EXECUTION_LOG_GESTURE_EVENTS = [
 	'keydown',
 ] as const;
 
-// Fired many times a second, so a line prints only for new cost or a record's first run; discrete events always print.
+// Fired many times a second, so these keep no ledger turn unless a record's first run or new cost.
 const EXECUTION_LOG_CONTINUOUS_EVENT_PATTERN =
 	'/^(?:(?:pointer|mouse)(?:move|over|out|enter|leave)|pointerrawupdate|touchmove|wheel|scroll|drag(?:over)?)$/';
 
@@ -125,6 +125,8 @@ let marklessAttribution;
 let marklessInstallPromise;
 let marklessRenderSummaryTurn;
 const marklessContinuousSeen = new Set();
+// The console prints the load line and turns that ran new code or went wrong; ?markless-log=all prints every turn. Never read from storage: a page's storage reads are its own.
+const marklessEveryTurn = (() => { try { return new URLSearchParams(location.search).get('markless-log') === 'all'; } catch { return false; } })();
 function modules(log) { return log ? [...log] : []; }
 function sizeRecord(input) { return !input ? undefined : typeof input === 'number' ? { raw: input, estimated: true } : input; }
 function normalizeSizes(input) { if (!input) return undefined; const map = new Map(); for (const id of Object.keys(input)) if (id !== 'attribution' && id !== 'unshipped') map.set(id, sizeRecord(input[id])); return map; }
@@ -151,7 +153,7 @@ function attributionScopes(tables) { if (!tables) return undefined; const route 
 // with zero or several candidates is skipped, and an id nobody owns uniquely
 // stays unmapped.
 function scopeChain(scope) { const chain = []; for (let current = scope; ; ) { chain.push(current); if (!current) return chain; const next = current.replace(/c\\d+:$/, ''); if (next === current) return chain; current = next; } }
-function qualifySymbolIds(ids, hostNodeId, sizes, tables) { const scopes = attributionScopes(tables); if (!scopes) return ids; const host = /^((?:c\\d+:)*)[^:]+$/.exec(hostNodeId); const hostScope = host && host[1]; return ids.map((id) => { const own = /^((?:c\\d+:)+)(.*)$/.exec(id); const scope = own ? own[1] : hostScope; if (scope === null || scope === undefined || !Object.hasOwn(scopes, scope)) return id; const local = own ? own[2] : id; const base = baseSymbolId(local); const sizeSymbolId = base || local; if (!sizeSymbolId.startsWith('symbol:')) return id; for (const candidate of scopeChain(scope)) { if (!Object.hasOwn(scopes, candidate)) continue; const matches = [...(sizes?.keys() || [])].filter((key) => { const match = /^virtual:markless:symbol:([^:]+):([^:]+)$/.exec(key); if (!match || match[1] !== scopes[candidate]) return false; try { return decodeURIComponent(match[2]) === sizeSymbolId; } catch { return false; } }); if (matches.length !== 1) continue; if (!base) return matches[0]; const match = /^virtual:markless:symbol:([^:]+):/.exec(matches[0]); return match ? 'virtual:markless:symbol:' + match[1] + ':' + encodeURIComponent(local) : id; } return id; }); }
+function qualifySymbolIds(ids, hostNodeId, sizes, tables) { const scopes = attributionScopes(tables); if (!scopes) return ids; const host = /^((?:c\\d+:)*)[^:]+$/.exec(hostNodeId); const hostScope = host && host[1]; return ids.map((id) => { const own = /^((?:c\\d+:)+)(.*)$/.exec(id); const scope = own ? own[1] : hostScope; if (scope === null || scope === undefined || !Object.hasOwn(scopes, scope)) return id; const local = own ? own[2] : id; const base = baseSymbolId(local); const sizeSymbolId = base || local; if (!sizeSymbolId.startsWith('symbol:')) return id; for (const candidate of scopeChain(scope)) { if (!Object.hasOwn(scopes, candidate)) continue; const matches = [...(sizes?.keys() || [])].filter((key) => { const match = /^virtual:markless:symbol:([^:]+):([^:]+)$/.exec(key); if (!match || match[1] !== scopes[candidate]) return false; try { return decodeURIComponent(match[2]) === sizeSymbolId; } catch { return false; } }); if (matches.length !== 1) continue; return base ? matches[0].slice(0, matches[0].lastIndexOf(':') + 1) + encodeURIComponent(local) : matches[0]; } return id; }); }
 function canonicalId(id, sizes) {
 	if (!sizes || sizes.has(id)) return id;
 	const qualified = symbolParts(id); const local = qualified ? qualified.symbolId : id.replace(/^(?:c\\d+:)+/, ''); const sizeSymbolId = baseSymbolId(local) || local;
@@ -161,27 +163,20 @@ function canonicalId(id, sizes) {
 }
 function displayId(id) { const parts = symbolParts(id); return parts ? parts.symbolId + ' (' + (parts.source.split('/').pop() || parts.source) + ')' : id; }
 function displayObservedId(id, sizes) { const parts = symbolParts(id); return displayId(baseSymbolId(parts ? parts.symbolId : id) ? id : canonicalId(id, sizes)); }
-function accounting(items, sizes) {
-	const ids = [...new Set(items.map((id) => canonicalId(id, sizes)))];
-	if (!sizes) return { appBytes: ids.length ? null : 0, instrumentBytes: 0, appModules: ids.length, instrumentModules: 0, estimated: { app: false, instrument: false }, unmappedIds: [] };
-	let appBytes = 0, instrumentBytes = 0, appModules = 0, instrumentModules = 0, appEstimated = false, instrumentEstimated = false; const unmappedIds = [];
-	for (const id of ids) { const record = sizes.get(id); if (!record) { appModules++; unmappedIds.push(id); continue; } const bytes = record.raw; instrumentBytes += record.instrumentRaw || 0; if (record.instrument) { instrumentModules++; instrumentBytes += bytes; instrumentEstimated ||= !!record.estimated; } else { appModules++; appBytes += bytes; appEstimated ||= !!record.estimated; } }
-	return { appBytes: unmappedIds.length ? null : appBytes, instrumentBytes, appModules, instrumentModules, estimated: { app: appEstimated, instrument: instrumentEstimated }, unmappedIds };
-}
-function rowKb(items, sizes) { const a = accounting(items, sizes); if (a.unmappedIds.length) return 'bytes unknown'; const total = (a.appBytes || 0) + (a.instrumentBytes || 0); return (total / 1024).toFixed(1) + ' KB' + (a.estimated.app || a.estimated.instrument ? ' est. source' : ''); }
+function rowKb(record) { return record ? ledgerKb((record.raw || 0) + (record.instrumentRaw || 0)) + (record.estimated ? ' est. source' : '') : 'bytes unknown'; }
 // One cumulative ledger owns every number the console prints. A module's charge is its own share
 // of its chunk's raw bytes when the build map carries one, else the whole chunk; unit says which.
 function marklessLedger() { return (globalThis.${MARKLESS_EXECUTION_LEDGER_GLOBAL} ||= ${MARKLESS_EXECUTION_LEDGER_INIT}); }
-function ledgerCategory(id, record) { return record && record.instrument ? 'instrument' : ${EXECUTION_LOG_FRAMEWORK_ID_PATTERN}.test(id) ? 'framework' : 'app'; }
+function ledgerCategory(id, record) { return record?.instrument ? 'instrument' : ${EXECUTION_LOG_FRAMEWORK_ID_PATTERN}.test(id) ? 'framework' : 'app'; }
 function ledgerCharge(l, ids, sizes) {
 	const seen = (l.chargedIds ||= new Set());
 	const seenChunks = (l.chargedChunks ||= new Set());
 	const delta = { app: 0, framework: 0, instrument: 0, gzip: 0, modules: [], unmapped: [] };
 	const charge = (raw, viaAlias) => {
 		const id = canonicalId(raw, sizes);
-		const record = sizes && sizes.get(id);
+		const record = sizes?.get(id);
 		// A name several modules answer to charges each of them, once.
-		if (record && record.alias) { if (!viaAlias) for (const member of record.alias) charge(member, true); return; }
+		if (record?.alias) { if (!viaAlias) for (const member of record.alias) charge(member, true); return; }
 		// The dedupe unit is the unit charged: the module when the map splits its chunk, else the
 		// chunk, so one chunk reached under two names is one charge. Dev estimates dedupe by id.
 		const chunk = record && !record.module && record.chunk;
@@ -192,7 +187,7 @@ function ledgerCharge(l, ids, sizes) {
 		delta[ledgerCategory(id, record)] += record.raw; delta.instrument += record.instrumentRaw || 0; delta.gzip += record.gzip || 0; delta.modules.push(id);
 	};
 	for (const raw of ids) charge(raw, false);
-	if (delta.unmapped.length) l.incomplete = { reason: 'unmapped-id', ids: [...new Set([...(l.incomplete ? l.incomplete.ids : []), ...delta.unmapped])] };
+	if (delta.unmapped.length) l.incomplete = { reason: 'unmapped-id', ids: [...new Set([...(l.incomplete?.ids || []), ...delta.unmapped])] };
 	return delta;
 }
 // Load is everything charged before the FIRST USER GESTURE, which the activation
@@ -212,11 +207,11 @@ function ledgerApply(l, kind, label, delta) {
 		if (l.open) { ledgerAdd(l.open.delta, delta, l.open.modules); return l.open; }
 		const held = (l.carry ||= { app: 0, framework: 0, instrument: 0, modules: [] });
 		ledgerAdd(held, delta, held.modules);
-		delta = { app: 0, framework: 0, instrument: 0, modules: [] };
+		delta = undefined;
 	}
 	const turn = { kind, label, delta: { app: 0, framework: 0, instrument: 0 }, modules: [] };
 	if (gesture && l.carry) { ledgerAdd(turn.delta, l.carry, turn.modules); l.carry = undefined; }
-	ledgerAdd(turn.delta, delta, turn.modules);
+	if (delta) ledgerAdd(turn.delta, delta, turn.modules);
 	l.turns.push(turn); if (gesture) l.open = turn;
 	return turn;
 }
@@ -227,10 +222,40 @@ function ledgerVisible(part) { return part.app + part.framework + part.inline; }
 function ledgerLine(l, turn) {
 	let line = 'markless: ' + ledgerKb(ledgerVisible(l.load)) + ' executed at load';
 	if (turn && turn.kind !== 'render' && turn.kind !== 'resume') line += ' · this ' + turn.kind + ' +' + ledgerKb(turn.delta.app + turn.delta.framework);
-	line += ' · total ' + ledgerKb(ledgerVisible(l.total));
-	if (l.totalGzip) line += ' (gzip ' + ledgerKb(l.totalGzip) + ')';
-	if (l.incomplete) line += ' · ' + l.incomplete.ids.length + ' unmapped (excluded)';
+	return line + ' · total ' + ledgerKb(ledgerVisible(l.total)) + ledgerGzip(l.totalGzip) + ledgerUnmapped(l);
+}
+function ledgerGzip(bytes) { return bytes ? ' (gzip ' + ledgerKb(bytes) + ')' : ''; }
+function ledgerUnmapped(l) { return l.incomplete ? ' · ' + l.incomplete.ids.length + ' unmapped (excluded)' : ''; }
+function loadLine(l) {
+	return 'markless: page loaded · ' + ledgerKb(ledgerVisible(l.load)) + ' executed at load' + ledgerGzip(l.loadGzip) + (l.incomplete ? ' · ' + l.incomplete.ids.length + ' modules missing from the size map (excluded)' : '');
+}
+// One load line per figure: the inline resumer prints the first, this one once load has grown before any gesture, or late when sizes only arrived with one.
+function printLoadLine(l) {
+	const load = ledgerVisible(l.load);
+	if (l.printedLoad === load || (l.loadClosed && l.printedLoad !== undefined)) return;
+	l.printedLoad = load;
+	console.log(loadLine(l));
+}
+function targetName(event) {
+	const element = event.element;
+	const tag = typeof element?.tagName === 'string' ? element.tagName.toLowerCase() : '';
+	if (/^(?:button|a|summary|label|option|select)$/.test(tag) || /^(?:button|link|menuitem|tab|option|checkbox|switch|radio)$/.test(element?.getAttribute?.('role'))) {
+		const text = (element.getAttribute?.('aria-label') || element.textContent || '').replace(/\\s+/g, ' ').trim();
+		if (text) return '"' + (text.length > 40 ? text.slice(0, 39) + '…' : text) + '"';
+	}
+	return event.selector || tag || 'event target';
+}
+function interactionLine(event, turn, modules, unmapped) {
+	const bytes = turn.delta.app + turn.delta.framework;
+	let line = 'markless: ' + event.eventName + ' on ' + targetName(event);
+	const count = (n) => n + (n === 1 ? ' module' : ' modules');
+	if (bytes || modules) line += ' ran ' + count(modules) + ', +' + ledgerKb(bytes);
+	if (unmapped) line += ' · ' + count(unmapped) + ' missing from the size map';
+	if (event.threw) line += ' · the handler threw';
 	return line;
+}
+function totalsRow(l) {
+	return 'total ' + ledgerKb(ledgerVisible(l.total)) + ' executed' + ledgerGzip(l.totalGzip) + ', ' + ledgerKb(ledgerVisible(l.load)) + ' of it at load' + ledgerUnmapped(l);
 }
 function ledgerMirror(l, turn, text, attribute) {
 	const root = document.documentElement; if (!root) return;
@@ -239,46 +264,43 @@ function ledgerMirror(l, turn, text, attribute) {
 	if (turn) { const d = turn.delta; set('app-bytes', d.app); set('framework-bytes', d.framework); set('instrument-bytes', d.instrument); set('turn-bytes', d.app + d.framework); set('turn-modules', turn.modules.join(' ')); set('turn-label', turn.kind + (turn.label ? ' ' + turn.label : '')); }
 	if (l.incomplete) set('incomplete', l.incomplete.ids.length); else root.removeAttribute('data-markless-log-incomplete');
 }
-function warmIds(event) { return [...new Set([event.dispatchModuleId, ...((event.eventRecord && event.eventRecord.symbolIds) || [])].filter(Boolean))]; }
+function warmIds(event) { return [...new Set([event.dispatchModuleId, ...(event.eventRecord?.symbolIds || [])].filter(Boolean))]; }
 function causeRows(input) {
 	const before = input.before || new Set(); const after = input.after || new Set(); const woken = [...after].filter((id) => !before.has(id)); const record = input.eventRecord;
 	const cause = record ? input.eventName + ' matched event record ' + record.hostNodeId : input.eventName + ' matched runtime records';
-	const label = (id) => displayObservedId(id, input.moduleSizes) + (input.moduleSizes ? ' (' + rowKb([id], input.moduleSizes) + (input.moduleSizes.get(canonicalId(id, input.moduleSizes))?.instrument ? ' instrument' : '') + ')' : '');
+	const sizes = input.moduleSizes;
+	const label = (id) => { const size = sizes && sizes.get(canonicalId(id, sizes)); return displayObservedId(id, sizes) + (sizes ? ' (' + rowKb(size) + (size?.instrument ? ' instrument' : '') + ')' : ''); };
 	const rows = woken.map((id) => 'woke ' + label(id) + ' <- ' + cause);
 	if (record) for (const id of warmIds(input)) rows.push('ran warm ' + label(id) + ' <- ' + cause);
 	if (record && !(input.view?.behaviors || []).some((b) => b.hostNodeId === record.hostNodeId)) rows.push('skip behavior — no matching record touched');
 	return rows;
 }
+// A turn merged into an open gesture belongs to that gesture, so it mirrors onto the interaction attribute.
+function ledgerTurn(kind, sizes) { const l = marklessLedger(); const turn = ledgerApply(l, kind, undefined, ledgerCharge(l, modules(globalThis.__mxLog), sizes)); ledgerMirror(l, turn, ledgerLine(l, turn), turn.kind === kind ? 'summary' : 'last'); return turn.kind === kind && l; }
 function mirrorInteraction(l, turn, text) {
 	const root = document.documentElement; if (!root) return;
-	root.setAttribute('data-markless-log-interactions', String(Number(root.getAttribute('data-markless-log-interactions') || '0') + 1));
+	const name = 'data-markless-log-interactions'; root.setAttribute(name, String(Number(root.getAttribute(name)) + 1));
 	ledgerMirror(l, turn, text, 'last');
 }
 export async function installMarklessExecutionLog(input = {}) {
 	const log = globalThis.__mxLog; if (!log || globalThis.__mxLogInteraction) return;
 	if (marklessInstallPromise) return marklessInstallPromise;
 	marklessInstallPromise = (async () => {
-	const moduleSizes = await loadModuleSizes(input); const current = modules(log);
-	if (input.printResumeSummary !== false) {
-		const l = marklessLedger(); const turn = ledgerApply(l, 'resume', undefined, ledgerCharge(l, current, moduleSizes)); const summary = ledgerLine(l, turn);
-		// This summary publishes into the ledger and mirrors; it never prints. The
-		// ledger's turn line is the one printed line, and a resume that lands
-		// beside a render turn would otherwise print the same load figure twice.
-		// A turn merged into an open gesture belongs to that gesture, so it mirrors
-		// onto the interaction attribute instead of the load one.
-		ledgerMirror(l, turn, summary, turn.kind === 'resume' ? 'summary' : 'last');
-	}
+	const moduleSizes = await loadModuleSizes(input);
+	if (input.printResumeSummary !== false) ledgerTurn('resume', moduleSizes);
 	globalThis.__mxLogInteraction = (event) => {
-		const capturedAfter = modules(event.after || log);
-		const symbolIds = qualifySymbolIds((event.eventRecord && event.eventRecord.symbolIds) || [], event.eventRecord && event.eventRecord.hostNodeId, moduleSizes, marklessAttribution);
+		const after = modules(event.after || log);
+		const symbolIds = qualifySymbolIds(event.eventRecord?.symbolIds || [], event.eventRecord?.hostNodeId, moduleSizes, marklessAttribution);
 		if (event.eventRecord) event = { ...event, eventRecord: { ...event.eventRecord, symbolIds } };
-		const after = capturedAfter; const before = event.before || new Set(); if (log.has(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}) && !after.includes(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)})) after.push(${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}); const woken = after.filter((id) => !before.has(id)); const warm = warmIds(event);
+		const before = event.before || new Set(); const self = ${JSON.stringify(MARKLESS_EXECUTION_LOG_MODULE_ID)}; if (log.has(self) && !after.includes(self)) after.push(self); const woken = after.filter((id) => !before.has(id)); const warm = warmIds(event);
 		const l = marklessLedger(); const label = '[' + (event.selector || 'event target') + ']';
+		if (!marklessEveryTurn && ledgerVisible(l.load)) printLoadLine(l);
 		const continuous = ${EXECUTION_LOG_CONTINUOUS_EVENT_PATTERN}.test(event.eventName);
 		if (event.noMatch) {
 			if (continuous) return;
 			const turn = ledgerApply(l, event.eventName, label, ledgerCharge(l, [], moduleSizes)); const line = ledgerLine(l, turn) + ' · no event record matched ' + label;
-			console.info(line); mirrorInteraction(l, turn, line); return;
+			if (marklessEveryTurn) console.info(line);
+			mirrorInteraction(l, turn, line); return;
 		}
 		const delta = ledgerCharge(l, [...woken, ...warm], moduleSizes);
 		if (continuous) {
@@ -287,10 +309,14 @@ export async function installMarklessExecutionLog(input = {}) {
 			if (ranBefore && !l.carry && !delta.modules.length && !delta.unmapped.length && !delta.instrument) return;
 		}
 		const turn = ledgerApply(l, event.eventName, label, delta); const header = ledgerLine(l, turn);
-		console.groupCollapsed(header);
+		mirrorInteraction(l, turn, header);
+		const charged = turn.modules.filter((id) => !moduleSizes?.get(id)?.instrument).length;
+		if (!marklessEveryTurn && !(turn.delta.app + turn.delta.framework) && !charged && !delta.unmapped.length && !event.threw) return;
+		console.groupCollapsed(marklessEveryTurn ? header : interactionLine(event, turn, charged, delta.unmapped.length));
 		console.log(event.eventName + ' ' + label + ' · woke ' + woken.length + ' modules · ran warm ' + warm.length + ' modules');
 		for (const row of causeRows({ ...event, after: new Set(after), moduleSizes })) console.log(row);
-		console.groupEnd(); mirrorInteraction(l, turn, header);
+		console.log(totalsRow(l));
+		console.groupEnd();
 	};
 	log.__marklessInstalled = true;
 	})();
@@ -304,14 +330,13 @@ export async function logMarklessSpecializedInteraction(input, before) {
 	if (!input.event) return logMarklessSpecializedWake();
 	const target = input.element ?? input.event.target;
 	const tag = typeof target?.tagName === 'string' ? target.tagName.toLowerCase() : 'element';
-	await logMarklessInteraction({ eventName: input.event.type ?? 'event', eventRecord: input.eventRecord, before, selector: tag + (target?.id ? '#' + target.id : ''), after: new Set(globalThis.__mxLog) });
+	await logMarklessInteraction({ eventName: input.event.type ?? 'event', eventRecord: input.eventRecord, before, selector: tag + (target?.id ? '#' + target.id : ''), element: target, after: new Set(globalThis.__mxLog) });
 }
 async function logMarklessSpecializedWake() {
 	await installMarklessExecutionLog({ printResumeSummary: false });
-	const log = globalThis.__mxLog; if (!log) return;
-	const moduleSizes = await loadModuleSizes({}); const l = marklessLedger();
-	const turn = ledgerApply(l, 'resume', undefined, ledgerCharge(l, modules(log), moduleSizes));
-	ledgerMirror(l, turn, ledgerLine(l, turn), turn.kind === 'resume' ? 'summary' : 'last');
+	if (!globalThis.__mxLog) return;
+	const l = ledgerTurn('resume', await loadModuleSizes({}));
+	if (l) printLoadLine(l);
 }
 function marklessRenderSummaryTurnEnd() {
 	// Each injected entry module calls in from its own dynamic-import
@@ -319,25 +344,17 @@ function marklessRenderSummaryTurnEnd() {
 	// a frame holds them all. The timeout is the backstop for a document that
 	// never paints, and whichever lands first ends the turn.
 	if (typeof requestAnimationFrame !== 'function') return Promise.resolve();
-	return new Promise((resolve) => { let ended; const end = () => { if (ended) return; ended = true; resolve(); }; requestAnimationFrame(end); setTimeout(end, 50); });
+	return new Promise((resolve) => { requestAnimationFrame(resolve); setTimeout(resolve, 50); });
 }
 // Only the console line coalesces: the attribute mirror keeps its per-call
 // last-wins timing, which the interaction mirror interleaves with.
-function coalesceMarklessRenderSummaryLine(summary) {
-	if (marklessRenderSummaryTurn) { marklessRenderSummaryTurn.summary = summary; return marklessRenderSummaryTurn.printed; }
-	const turn = { summary };
-	turn.printed = marklessRenderSummaryTurnEnd().then(() => { marklessRenderSummaryTurn = undefined; console.log(turn.summary); });
-	marklessRenderSummaryTurn = turn;
-	return turn.printed;
+function coalesceMarklessRenderSummaryLine(l) {
+	return (marklessRenderSummaryTurn ||= marklessRenderSummaryTurnEnd().then(() => { marklessRenderSummaryTurn = undefined; if (marklessEveryTurn) console.log(ledgerLine(l)); else printLoadLine(l); }));
 }
 export async function logMarklessRenderSummary(input = {}) {
-	const log = globalThis.__mxLog; if (!log) return;
-	const moduleSizes = await loadModuleSizes(input); const l = marklessLedger();
-	const turn = ledgerApply(l, 'render', undefined, ledgerCharge(l, modules(log), moduleSizes));
-	const summary = ledgerLine(l, turn);
-	if (turn.kind !== 'render') { ledgerMirror(l, turn, summary, 'last'); return; }
-	ledgerMirror(l, turn, summary, 'summary');
-	return coalesceMarklessRenderSummaryLine(summary);
+	if (!globalThis.__mxLog) return;
+	const l = ledgerTurn('render', await loadModuleSizes(input));
+	if (l) return coalesceMarklessRenderSummaryLine(l);
 }
 `;
 }

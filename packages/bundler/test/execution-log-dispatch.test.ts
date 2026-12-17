@@ -53,7 +53,7 @@ function domEvent(type: string, target: FakeElement) {
 
 let logModuleImport = 0;
 
-async function pageWithLoggedHandler(eventName: string) {
+async function pageWithLoggedHandler(eventName: string, throws = false) {
 	const attributes = new Map<string, string>();
 	vi.stubGlobal('document', {
 		documentElement: {
@@ -104,7 +104,9 @@ async function pageWithLoggedHandler(eventName: string) {
 		} as never,
 		loadSymbol: () => () => {
 			log.add('symbol:highlight');
+			if (throws) throw new Error('handler failed');
 		},
+		reportRuntimeError: () => {},
 	} as never);
 	await resume.start();
 	const dispatch = (target: FakeElement) =>
@@ -130,16 +132,37 @@ test('a matched pointermove prints when its handler costs bytes, then stays quie
 	await page.dispatch(page.option);
 
 	expect(page.printed.filter((line) => line.startsWith('markless:'))).toEqual([
-		'markless: 0.0 KB executed at load · this pointermove +3.0 KB · total 3.0 KB',
+		'markless: pointermove on li ran 2 modules, +3.0 KB',
 	]);
 });
 
-test('an unmatched click still prints its line', async () => {
+test('a click no record matched prints nothing', async () => {
 	const page = await pageWithLoggedHandler('click');
 
 	await page.dispatch(page.outside);
 
-	expect(page.printed).toEqual([
-		'markless: 0.0 KB executed at load · this click +0.0 KB · total 0.0 KB · no event record matched [p]',
+	expect(page.printed).toEqual([]);
+});
+
+test('a click prints when it loads code and is silent once warm', async () => {
+	const page = await pageWithLoggedHandler('click');
+
+	await page.dispatch(page.option);
+	await page.dispatch(page.option);
+
+	expect(page.printed.filter((line) => line.startsWith('markless:'))).toEqual([
+		'markless: click on li ran 2 modules, +3.0 KB',
+	]);
+});
+
+test('a warm click whose handler throws still prints, saying so', async () => {
+	const page = await pageWithLoggedHandler('click', true);
+
+	await page.dispatch(page.option).catch(() => {});
+	await page.dispatch(page.option).catch(() => {});
+
+	expect(page.printed.filter((line) => line.startsWith('markless:'))).toEqual([
+		'markless: click on li ran 2 modules, +3.0 KB · the handler threw',
+		'markless: click on li · the handler threw',
 	]);
 });

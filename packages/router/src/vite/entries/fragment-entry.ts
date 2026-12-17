@@ -123,7 +123,7 @@ export type FragmentNavigationState = {
 	readonly fresh: (entry: FragmentPrefetch, now: number) => boolean;
 	shown: string;
 	readonly eligible: (anchor: Element | null | undefined, forClick?: boolean) => URL | undefined;
-	readonly preloadCode: (url: URL, low: boolean) => void;
+	readonly preloadCode: (url: URL, low: boolean, following?: boolean) => void;
 	// speculative: a prefetch (low priority, `Purpose: prefetch`), not a click.
 	readonly request: (url: URL, speculative: boolean) => FragmentPrefetch;
 	readonly prefetch: (url: URL) => void;
@@ -238,12 +238,12 @@ function take(
 			abort: () => {},
 		};
 	}
+	state.preloadCode(url, false, true);
 	if (existing && state.fresh(existing, now)) {
 		existing.want();
 		return existing;
 	}
 	existing?.abort();
-	state.preloadCode(url, false);
 	return state.request(url, false);
 }
 
