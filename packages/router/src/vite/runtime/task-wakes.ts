@@ -90,15 +90,18 @@ export function taskWakes(
 		fire() {
 			return serial(async () => {
 				const now = Date.now();
+				const ran = new Set<string>();
 				for (const [name, time] of due) {
 					if (time > now) continue;
+					ran.add(name);
 					try {
 						await run(name);
 					} catch (error) {
 						report(error);
 					}
-					await settle(name, true);
 				}
+				// A run can add or move another task's work as well as its own.
+				for (const name of Object.keys(tasks)) await settle(name, ran.has(name));
 				await arm();
 			});
 		},

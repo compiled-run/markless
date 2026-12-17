@@ -50,6 +50,18 @@ test('a wake runs only the tasks whose time has come, then arms for what is next
 	expect(armed.at(-1)).toBe(1_004_000);
 });
 
+test("a run that adds another task's work arms for it as well", async () => {
+	let reminders: NextRunTime = null;
+	const { wakes, armed } = harness({
+		deadlines: () => (reminders === null ? 1_000_000 : null),
+		reminders: () => reminders,
+	});
+	await wakes.recompute();
+	reminders = 1_002_000;
+	await wakes.fire();
+	expect(armed.at(-1)).toBe(1_002_000);
+});
+
 test('work still due at the same time after a run is held by someone else, so the next look is a second later', async () => {
 	const { wakes, armed, ran } = harness({ deadlines: () => 1_000_000 });
 	await wakes.recompute();
