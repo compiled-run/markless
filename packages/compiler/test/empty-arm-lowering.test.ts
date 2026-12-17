@@ -99,3 +99,27 @@ export default function Shelf() @{
 	);
 	expect(construct?.message).toContain('inside a @try');
 });
+
+test('an @empty arm joins the side of its list that already holds a construct, so the rows stay placed', async () => {
+	const shelf = (rest: string) => `import { state } from '@markless/core';
+
+export default function Shelf() @{
+	let books = state<string[]>([]);
+	let banner = state(false);
+
+	<ol>
+		<li>head</li>
+		@if (banner) { <li>notice</li> }
+		${rest}
+		<li>tail</li>
+	</ol>
+}
+`;
+	const lowered = await compile(shelf('@for (const book of books; key book) { <li>{book}</li> } @empty { <li>none</li> }'));
+	const written = await compile(
+		shelf('@if (!books?.length) { <li>none</li> }\n\t\t@for (const book of books; key book) { <li>{book}</li> }'),
+	);
+	expect(collectTsrxModuleDiagnostics(lowered).filter((each) => each.severity === 'error')).toEqual([]);
+	expect(lowered.protocolView).toEqual(written.protocolView);
+	expect(lowered.renderData.chunks).toEqual(written.renderData.chunks);
+});

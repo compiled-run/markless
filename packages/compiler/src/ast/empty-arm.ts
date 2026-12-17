@@ -1,5 +1,6 @@
 import { expressionSource, SYNTHETIC_SOURCE } from './source.ts';
 import type { AnyNode } from './nodes.ts';
+import { getDynamicTagExpression, getElementTagName, isHostTagName } from './tsrx.ts';
 
 type Node = { type?: unknown; start?: unknown; end?: unknown; [key: string]: unknown };
 
@@ -30,7 +31,10 @@ export function lowerEmptyArms(program: object, source: string): void {
 					// An @if reading a @try's value does not render in its pending shell, so lists there keep @empty.
 					const arm = wholeArm || tried ? undefined : emptyArmOf(child, source);
 					if (arm) {
-						value.splice(index + 1, 0, arm);
+						// Rows need one side of plain elements to be placed, so the arm joins the side already holding a construct.
+						const before =
+							value.slice(0, index).some(isConstruct) && !value.slice(index + 1).some(isConstruct);
+						value.splice(before ? index : index + 1, 0, arm);
 						pending.push(arm);
 					}
 				}
@@ -52,6 +56,17 @@ export function lowerEmptyArms(program: object, source: string): void {
 			}
 		}
 	}
+}
+
+const CONSTRUCTS = new Set(['JSXIfExpression', 'JSXForExpression', 'JSXSwitchExpression', 'JSXTryExpression']);
+
+function isConstruct(node: Node | null): boolean {
+	if (!node || typeof node.type !== 'string') return false;
+	if (CONSTRUCTS.has(node.type)) return true;
+	if (node.type !== 'JSXElement' && node.type !== 'Element') return false;
+	const element = node as AnyNode;
+	const name = getElementTagName(element);
+	return getDynamicTagExpression(element) !== undefined || !name || !isHostTagName(name);
 }
 
 function rendersNode(node: Node | null): boolean {
