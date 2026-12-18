@@ -440,9 +440,14 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.evaluate((deadline) => {
 				const later = window.setTimeout;
 				window.setTimeout = ((callback: () => void, ms?: number) =>
-					ms === deadline ? 0 : later.call(window, callback, ms)) as typeof window.setTimeout;
+					ms === deadline
+						? 0
+						: later.call(window, callback, ms)) as typeof window.setTimeout;
 			}, MARKLESS_NAV_SETTLE_DEADLINE_MS);
-			const failed = page.waitForEvent('requestfailed', (request) => request === run.request());
+			const failed = page.waitForEvent(
+				'requestfailed',
+				(request) => request === run.request(),
+			);
 			holdBack();
 			await page.evaluate(() => history.back());
 			await expect.poll(() => awayAnswers.length, { timeout: 10_000 }).toBe(1);
@@ -1195,7 +1200,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				// The arriving page's stylesheet goes into the head, unapplied, ahead of the swap: cancel right then.
 				new MutationObserver((records, observer) => {
 					const added = records.flatMap((record) => [...record.addedNodes]);
-					if (!added.some((node) => (node as HTMLLinkElement).rel === 'stylesheet')) return;
+					if (!added.some((node) => (node as HTMLLinkElement).rel === 'stylesheet'))
+						return;
 					observer.disconnect();
 					(document.querySelector('[data-crumb-home]') as HTMLElement).click();
 				}).observe(document.head, { childList: true });
@@ -1206,11 +1212,14 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			expect(await page.title()).toBe('Guide home');
 			const head = () =>
 				page.evaluate(() =>
-					[...document.head.querySelectorAll('title, meta[name], link[rel="canonical"]')].map(
-						(element) =>
-							element.localName === 'title'
-								? element.textContent
-								: (element.getAttribute('content') ?? element.getAttribute('href')),
+					[
+						...document.head.querySelectorAll(
+							'title, meta[name], link[rel="canonical"]',
+						),
+					].map((element) =>
+						element.localName === 'title'
+							? element.textContent
+							: (element.getAttribute('content') ?? element.getAttribute('href')),
 					),
 				);
 			expect(await head()).toEqual(['Guide home', 'About Guide home', 'https://guide.test/']);
@@ -1223,7 +1232,11 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			).toEqual(['not all']);
 			await page.locator('[data-pager-next]').click();
 			await landedOn(page, 'alpha');
-			expect(await head()).toEqual(['Alpha guide', 'About Alpha guide', 'https://guide.test/alpha']);
+			expect(await head()).toEqual([
+				'Alpha guide',
+				'About Alpha guide',
+				'https://guide.test/alpha',
+			]);
 			expect(errors).toEqual([]);
 			await page.close();
 		});
@@ -1289,7 +1302,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 					'scroll',
 					(event) => {
 						const held = (window as unknown as Record<string, unknown>).__holdBoxScroll;
-						if (held && (event.target as Element).id === 'side') event.stopImmediatePropagation();
+						if (held && (event.target as Element).id === 'side')
+							event.stopImmediatePropagation();
 					},
 					true,
 				);
@@ -1322,7 +1336,9 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 					count,
 				);
 			const follow = async (link: string, name: string, count: number) => {
-				await page.locator(`[data-side-link="${link}"]`).evaluate((anchor) => (anchor as HTMLElement).click());
+				await page
+					.locator(`[data-side-link="${link}"]`)
+					.evaluate((anchor) => (anchor as HTMLElement).click());
 				await landedOn(page, name);
 				await rendered(count);
 			};
@@ -1354,34 +1370,44 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.close();
 		});
 
-		// Its five 3.5 s idle windows spend 17.5 s of the budget before any navigation runs.
-		test('the idle tier fetches each page at most once a session, even after its fetch was used or a page was left', async () => {
+		// Its five idle windows take about 12 s.
+		test('the idle tier fetches again only the page just left, and never a page it still holds', async () => {
 			const { page, errors } = await open(browser);
-			// Requests made while the page sits idle after landing: the idle tier's, not a hover's or a click's.
-			const idle: string[] = [];
-			let idling = true;
+			// Page fetches, one list per page shown: its idle tier may start as soon as the swap lands, so a list opens at the press.
+			const windows: string[][] = [[]];
+			let pressedTo = '';
 			page.on('request', (request) => {
 				const url = fragmentPageUrl(new URL(request.url()));
-				if (idling && url) idle.push(url.pathname);
+				if (url && url.pathname !== pressedTo) windows.at(-1)!.push(url.pathname);
 			});
 			await page.waitForTimeout(3500);
-			for (const [link, name] of [
-				['other', 'other'],
-				['home', 'home'],
-				['other', 'other'],
-				['home', 'home'],
-			] as const) {
-				idling = false;
+			const steps = [
+				['other', 'other', '/', '/other'],
+				['home', 'home', '/other', '/'],
+				['other', 'other', '/', '/other'],
+				['home', 'home', '/other', '/'],
+			] as const;
+			for (const [link, name, left, to] of steps) {
+				windows.push([]);
+				pressedTo = to;
 				await page.locator(`[data-nav="${link}"]`).first().click();
 				await landedOn(page, name);
 				// The pointer leaves the links, so no hover fetch lands in the idle window.
 				await page.mouse.move(790, 590);
-				idling = true;
-				await page.waitForTimeout(3500);
+				await expect
+					.poll(() => windows.at(-1)!.includes(left), { timeout: 10_000 })
+					.toBe(true);
+				await page.waitForTimeout(1500);
 			}
-			// Each page at most once (the idle tier's timing under load decides which of them it reached first).
-			expect(idle.length).toBeGreaterThanOrEqual(3);
-			expect(idle.toSorted()).toEqual([...new Set(idle)].toSorted());
+			const [first, ...after] = windows;
+			expect(first!.toSorted()).toEqual([...new Set(first)].toSorted());
+			// The press took the page just left out of what was held, so the next page fetches it again, once.
+			for (const [at, [, , left]] of steps.entries())
+				expect(after[at]!.filter((path) => path === left)).toEqual([left]);
+			// Pages still held from the first window (well inside their 30 s) are not fetched again.
+			const all = windows.flat();
+			for (const held of first!.filter((path) => path !== '/' && path !== '/other'))
+				expect(all.filter((path) => path === held)).toEqual([held]);
 			expect(errors).toEqual([]);
 			await page.close();
 		}, 60_000);
