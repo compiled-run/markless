@@ -1,4 +1,4 @@
-import { keyOf, keysEqual, lastGood } from '@markless/runtime/graph-kept';
+import { keysEqual, lastGood } from '@markless/runtime/graph-kept';
 import { createAsyncPlane, type AsyncRefreshModule } from '@markless/runtime/graph-async-load';
 import type {
 	AsyncComputedPlane,
@@ -176,8 +176,14 @@ async function asyncComputedFromRecord(
 		...(syncHops && syncHops.length > 0 && { syncHops }),
 		...(computed.boundaryGate && { boundaryGate: true as const }),
 		initialSnapshot,
-		key: (read: RuntimeGraphRead) =>
-			keyOf(dependencies.map((dependency) => read(dependency.graphNodeId, dependency.path))),
+		key: (read: RuntimeGraphRead) => {
+			const values = dependencies.map((dependency) =>
+				read(dependency.graphNodeId, dependency.path),
+			);
+			const [only] = values;
+			// An object changed in place keeps its identity, so it is never the same key twice.
+			return values.length > 1 || Object(only) === only ? values : only;
+		},
 		run: async ({ key, signal, read }) => {
 			const graph = graphRef();
 			let runner = await input.loadSymbol(runnerSymbolId);

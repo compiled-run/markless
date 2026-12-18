@@ -38,7 +38,6 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
-import { keyOf } from '../../../runtime/src/graph-kept.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
@@ -236,7 +235,7 @@ type SsrAsyncRunner = (context: {
 type SsrAsyncRunnerDefinition = {
 	readonly run: SsrAsyncRunner;
 	/** The dependency values the browser keys this value on, so a served answer is not fetched again for the same key. */
-	readonly key?: (read: SsrAsyncRead) => ReadonlyArray<unknown>;
+	readonly key?: (read: SsrAsyncRead) => unknown;
 	readonly dependencies?: ReadonlyArray<string>;
 	readonly async?: boolean;
 };
@@ -840,7 +839,7 @@ async function marklessSsrSettleAsyncComputed(
 ): Promise<SsrAsyncSnapshot> {
 	let key: unknown = null;
 	try {
-		if (keyValues) key = keyOf(keyValues(read));
+		key = keyValues ? keyValues(read) : null;
 	} catch {}
 	try {
 		const value = await run({ key, signal, read });
