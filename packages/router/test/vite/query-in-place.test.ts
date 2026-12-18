@@ -32,7 +32,8 @@ beforeAll(async () => {
 		join(root, 'node_modules/nitro'),
 		'dir',
 	);
-	await buildFixture({ root });
+	// Idle fetches on any link, so whether the idle tier runs never depends on how fast this machine measured the page's downloads.
+	await buildFixture({ root, router: { prefetch: { idle: 'all' } } });
 	server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
@@ -164,14 +165,10 @@ test('Back and Forward between query-only entries update the page in place, and 
 test('links to the page shown that arrive after it loaded, in a streamed arm, are not fetched ahead as pages', async () => {
 	const { page, errors, fragments } = await open('/board');
 	await page.locator('[data-cards] a').first().waitFor();
-	await page.waitForLoadState('networkidle');
-	// Two idle callbacks after the network went quiet: the link bridge has had its idle moment.
-	await page.evaluate(async () => {
-		for (let round = 0; round < 2; round++)
-			await new Promise((done) => requestIdleCallback(done, { timeout: 3000 }));
-	});
-	await page.waitForLoadState('networkidle');
-	// The other page's link in view is fetched at idle, so the idle tier ran; the card links never are.
+	// The other page's link in view is fetched at idle; the scan issues every fetch it makes in that one task.
+	await expect.poll(() => fragments).toContain('/');
+	// A round trip after that task: any card link the scan fetched has been reported by now.
+	await page.evaluate(() => 0);
 	expect(fragments).toEqual(['/']);
 	expect(errors).toEqual([]);
 	await page.close();
