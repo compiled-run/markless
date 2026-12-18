@@ -477,6 +477,18 @@ describe('intent', () => {
 		await s.page.close();
 	});
 
+	test('a mouse that was still, then lands on a link in one move, fetches it after the hover dwell', async () => {
+		const s = await open({ prefetch: { idle: 'none' } });
+		await s.measured(true);
+		await s.armed();
+		await s.page.mouse.move(600, 5);
+		await s.page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+		await s.page.mouse.move(120, 2 * 40 + 60);
+		await s.afterDwell();
+		expect(await s.fetches()).toEqual([expect.objectContaining({ path: '/p/2', purpose: 'prefetch' })]);
+		await s.page.close();
+	});
+
 	test("'fast' intent waits for a fast link; 'none' never fetches on hover or focus", async () => {
 		const fastOnly = await open({ prefetch: { intent: 'fast', idle: 'none' } });
 		await fastOnly.measured(false);
