@@ -200,3 +200,27 @@ test('the asks one signal causes are spread over the time the server names', asy
 	expect(spread).toBeGreaterThan(50);
 	expect(spread).toBeLessThan(600);
 });
+
+test.each([
+	['decades behind', '1999-01-01T00:00:00Z'],
+	['decades ahead', '2099-01-01T00:00:00Z'],
+])('a browser whose clock is %s still asks at a newer version and only then', async (_wrong, clock) => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date(clock));
+	try {
+		install({});
+		await vi.waitFor(() => expect(FakeEventSource.opened).toHaveLength(1));
+		const source = FakeEventSource.opened[0]!;
+		// Versions are the server's milliseconds; the page's own is older than both of these.
+		const server = Date.parse('2026-12-17T12:00:00Z');
+		source.signal(server.toString(36));
+		await vi.waitFor(() => expect(asks).toHaveLength(1));
+		asks[0]!.answer(new Response(null, { status: 204 }));
+		await tick(5);
+		source.signal((server - 1_000).toString(36));
+		await tick(20);
+		expect(asks).toHaveLength(1);
+	} finally {
+		vi.useRealTimers();
+	}
+});
