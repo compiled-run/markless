@@ -61,7 +61,7 @@ import {
 	renameClientAssetChunks,
 	writeClientAssetsManifest,
 } from './client-assets-manifest.ts';
-import type { FragmentSwapModules } from './entries/fragment-entry.ts';
+import { FRAGMENT_STATE_SHAPE, type FragmentSwapModules } from './entries/fragment-entry.ts';
 import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
@@ -1370,6 +1370,7 @@ function linkBridgeFilesPlugin(
 					fragmentNavigationSource: minifiedFragmentNavigationSource(),
 					fragmentNavigationRunSource:
 						minifiedFragmentNavigationSource(runFragmentNavigation),
+					fragmentStateShape: FRAGMENT_STATE_SHAPE,
 					fragmentNavigationViewportSource:
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
@@ -1441,6 +1442,7 @@ function serverEntrySource(
 		`  fragmentPressSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchSwapModulesAtPress))},`,
 		`  fragmentNavigationSource: ${JSON.stringify(minifiedFragmentNavigationSource())},`,
 		`  fragmentNavigationRunSource: ${JSON.stringify(minifiedFragmentNavigationSource(runFragmentNavigation))},`,
+		`  fragmentStateShape: ${FRAGMENT_STATE_SHAPE},`,
 		`  fragmentNavigationViewportSource: ${JSON.stringify(minifiedFragmentNavigationSource(watchViewport))},`,
 		`  idleFilesSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchFilesAtIdle))},`,
 		...(options.prefetch === undefined
