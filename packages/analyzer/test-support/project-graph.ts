@@ -217,8 +217,8 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 	),
 	appBuildOutput(
 		'packages/router/src/vite/entries/resume-entry.ts',
-		1,
-		"loadRouteResumeModule() imports the route script's built chunk URL, or the dev loader's URL for the route file: the route's resume module from the app build.",
+		2,
+		"loadRouteResumeModule() imports the route script's built chunk URL, and in dev the route file's resume-module URL again under a fresh query after a failed load: the route's resume module from the app build.",
 	),
 	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',
