@@ -11,7 +11,14 @@ export function updateQueryInPlace(
 	renderedEvent: string,
 	prefetchAttribute: string,
 ): void {
-	type Shown = { readonly script: Element; readonly root: Element; readonly path: string; warmed: boolean };
+	type Writer = (href: string) => unknown;
+	// writer: absent until intent or a press, a promise while the page's runtime and code load, then the function a press calls in its own task.
+	type Shown = {
+		readonly script: Element;
+		readonly root: Element;
+		readonly path: string;
+		writer?: Promise<Writer | undefined> | Writer;
+	};
 	const script = d.currentScript;
 	const root = script?.closest(`[${containerAttribute}]`);
 	if (!script || !root) return;
@@ -28,26 +35,36 @@ export function updateQueryInPlace(
 			if (sameLink(anchor, page.path)) anchor.setAttribute(prefetchAttribute, 'none');
 	};
 	// One set of listeners per document: a page swapped in again only names itself as the page they serve.
-	host.__mQ = { script, root, path: w.location.pathname, warmed: false };
+	host.__mQ = { script, root, path: w.location.pathname };
 	quiet(host.__mQ);
 	if (installed) return;
 	const shown = () => {
 		const page = host.__mQ!;
 		return page.script.isConnected && w.location.pathname === page.path ? page : undefined;
 	};
-	const write = (page: Shown, href: string) =>
-		import(/* @vite-ignore */ resumeEntry)
+	// The first write, of the address shown, starts the page's runtime and loads the code its readers re-run with.
+	const writerOf = (page: Shown) =>
+		(page.writer ??= import(/* @vite-ignore */ resumeEntry)
 			.then((entry: { routeModule: (root: Element) => Promise<unknown> | undefined }) => entry.routeModule(page.root))
-			.then((module) =>
-				(module as Record<string, (root: Element, href: string) => unknown> | undefined)?.[followExport]?.(
-					page.root,
-					href,
-				),
-			);
+			.then(async (module) => {
+				const follow = (module as Record<string, (root: Element, href: string) => unknown> | undefined)?.[
+					followExport
+				];
+				if (!follow) return undefined;
+				await follow(page.root, w.location.href);
+				const writer = (href: string) => follow(page.root, href);
+				page.writer = writer;
+				return writer;
+			}));
+	const write = (page: Shown, href: string) => {
+		const writer = writerOf(page);
+		return typeof writer === 'function'
+			? Promise.resolve(writer(href))
+			: writer.then((ready) => ready?.(href));
+	};
 	const follow = (page: Shown, href: string) => {
 		const nav = (d as { __marklessFragmentNav?: { shown: string } }).__marklessFragmentNav;
 		if (nav) nav.shown = w.location.pathname + w.location.search;
-		page.warmed = true;
 		void write(page, href).finally(() => {
 			quiet(page);
 			d.dispatchEvent(new CustomEvent(renderedEvent));
@@ -68,10 +85,9 @@ export function updateQueryInPlace(
 	// Intent starts the page's runtime and its code, so the press itself only writes the address; a link rendered since is quieted first.
 	const warm = (event: Event) => {
 		const link = inPlace(event);
-		if (link) link.anchor.setAttribute(prefetchAttribute, 'none');
-		if (!link || link.page.warmed) return;
-		link.page.warmed = true;
-		void write(link.page, w.location.href);
+		if (!link) return;
+		link.anchor.setAttribute(prefetchAttribute, 'none');
+		void writerOf(link.page);
 	};
 	for (const type of ['pointerover', 'pointerdown', 'touchstart', 'focusin'])
 		w.addEventListener(type, warm, { capture: true, passive: true });
