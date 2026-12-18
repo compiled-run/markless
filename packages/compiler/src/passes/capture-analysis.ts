@@ -306,12 +306,15 @@ function importedCaptureSymbols(
 						? slot.routes.flatMap((route) =>
 								route.kind === 'passthrough-route'
 									? edgePaths.map((path) =>
+											// The forwarder's own field rides in the route; a passthrough re-applies only the slot's path when it reads.
 											propCaptureRoute(
 												path,
 												route.propName,
-												[...route.path, ...slot.path],
+												slot.path,
 												input,
 												absentPropIsUndefined(slot),
+												undefined,
+												route.path,
 											),
 										)
 									: [],
@@ -1122,6 +1125,7 @@ function propCaptureRoute(
 	input: CaptureAnalysisInput,
 	absentPropIsUndefined = false,
 	deriveRead?: RowItemDeriveRead,
+	forwardedPath: ReadonlyArray<string> = [],
 ): CaptureSlotRoute {
 	const terminalEdge = componentEdgePath.at(-1);
 	if (!terminalEdge) {
@@ -1131,7 +1135,7 @@ function propCaptureRoute(
 		componentEdgePath,
 		componentEdgePath.length - 1,
 		propName,
-		[],
+		forwardedPath,
 		readPath,
 		terminalEdge.id,
 		input,

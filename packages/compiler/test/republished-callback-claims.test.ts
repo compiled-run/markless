@@ -183,6 +183,68 @@ export function Top() @{
 	).toEqual([`c0:${middleRead.graphNodeId}`]);
 });
 
+test('a member of a prop the top module forwards keeps its field when the middle module passes it on', async () => {
+	for (const [leaf, middle, top, prop, field, outer] of [
+		['Badge', 'Heading', 'Job', 'state', 'state', 'job'],
+		['Tag', 'Title', 'Card', 'tone', 'kind', 'item'],
+	] as const) {
+		const files = { leaf: `/w/src/${leaf}.tsrx`, middle: `/w/src/${middle}.tsrx`, top: `/w/src/${top}.tsrx` };
+		const { middle: middleResult, top: topResult, topLinked } = await compileChain({
+			leaf: {
+				file: files.leaf,
+				source: `
+const words = { a: 'A', b: 'B' };
+
+export function ${leaf}({ ${prop} }) @{
+	<span data-value={${prop}}>{words[${prop}]}</span>
+}
+`,
+			},
+			middle: {
+				file: files.middle,
+				source: `
+import { ${leaf} } from '${files.leaf}';
+
+export function ${middle}({ ${outer} }) @{
+	<header>
+		<${leaf} ${prop}={${outer}.${field}} />
+	</header>
+}
+`,
+			},
+			top: {
+				file: files.top,
+				source: `
+import { ${middle} } from '${files.middle}';
+
+export function ${top}({ ${outer} }) @{
+	<article>
+		<${middle} ${outer}={${outer}} />
+	</article>
+}
+`,
+			},
+			topLeafEdgeIds: [],
+			topMiddleEdgeId: 'component-edge:0',
+		});
+		const middleRoutes = middleResult.captureAnalysis
+			.boundResolverRows!.flatMap((row) => row.captureSlots)
+			.map((slot) => slot.route);
+		expect(middleRoutes).toContainEqual(
+			expect.objectContaining({ kind: 'passthrough-route', propName: outer, path: [field] }),
+		);
+		const republishedIds = new Set(
+			topLinked.symbols.filter((symbol) => symbol.id.includes('bound')).map((symbol) => symbol.id),
+		);
+		const topRoutes = topResult.captureAnalysis
+			.boundResolverRows!.filter((row) => row.loaderSymbolId && republishedIds.has(row.loaderSymbolId))
+			.flatMap((row) => row.captureSlots.map((slot) => slot.route));
+		expect(topRoutes.length).toBeGreaterThan(0);
+		for (const route of topRoutes)
+			expect(route).toEqual(expect.objectContaining({ kind: 'passthrough-route', propName: outer, path: [field] }));
+	}
+});
+
 test('a forwarded claim that also runs a middle module callback stays with the middle module', async () => {
 	const { topLinked } = await compileChain({
 		leaf: {
