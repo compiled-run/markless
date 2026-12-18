@@ -347,7 +347,7 @@ test('a page that shows no loaded value carries no changes tag and no opener', a
 	expect(html).not.toContain(ANSWERS_PATH_PREFIX);
 });
 
-test('a page whose ask is now refused loads again, so a signed-out viewer stops seeing what was private', async () => {
+test('a page whose ask is now refused stays as it is and stops following: no update becomes a document load', async () => {
 	const browser = await launchBrowser(chromium);
 	try {
 		const context = await browser.newContext();
@@ -357,12 +357,27 @@ test('a page whose ask is now refused loads again, so a signed-out viewer stops 
 		await page.goto(`${built!.origin}/admin`);
 		await page.locator('[data-total]').waitFor();
 		await following;
-		expect(new URL(page.url()).pathname).toBe('/admin');
+		await page.evaluate(() => ((window as { stayed?: boolean }).stayed = true));
+		const documents: string[] = [];
+		page.on('request', (sent) => {
+			if (sent.isNavigationRequest()) documents.push(sent.url());
+		});
 		await context.clearCookies();
-		const reloaded = page.waitForURL((url) => url.pathname === '/');
+		const refused = page.waitForResponse((answer) => answer.url().includes(ANSWERS_PATH_PREFIX));
 		await post('/api/write', { 'sec-fetch-site': 'same-origin' });
-		await reloaded;
-		await expect(page.locator('[data-page="home"]').count()).resolves.toBe(1);
+		expect((await refused).status()).toBe(302);
+		const asks: string[] = [];
+		page.on('request', (sent) => {
+			if (sent.url().includes(ANSWERS_PATH_PREFIX) || sent.url().includes(CHANGES_PATH)) asks.push(sent.url());
+		});
+		await post('/api/write', { 'sec-fetch-site': 'same-origin' });
+		await settle();
+		await page.waitForTimeout(500);
+		expect(documents).toEqual([]);
+		expect(asks).toEqual([]);
+		expect(new URL(page.url()).pathname).toBe('/admin');
+		expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true);
+		await expect(page.locator('[data-total]').count()).resolves.toBe(1);
 	} finally {
 		await browser.close();
 	}
