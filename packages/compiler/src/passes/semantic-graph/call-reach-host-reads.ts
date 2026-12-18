@@ -175,6 +175,28 @@ export function hostReadKind(
 	return 'page';
 }
 
+// Node built-in modules whose every export computes from its arguments in the process (crypto also reads entropy).
+const IN_PROCESS_BUILTINS: Readonly<Record<string, HostReadKind | null>> = {
+	crypto: 'random',
+	buffer: null,
+	string_decoder: null,
+	querystring: null,
+	url: null,
+	path: null,
+	'path/posix': null,
+	'path/win32': null,
+	'util/types': null,
+};
+
+/**
+ * What importing the Node built-in module `specifier` reads of the host: null when it only computes, undefined when it
+ * is not a built-in known to keep to the process (the file system, the network, workers, the process itself).
+ */
+export function builtinModuleReadKind(specifier: string): HostReadKind | null | undefined {
+	const name = specifier.startsWith('node:') ? specifier.slice(5) : specifier;
+	return Object.hasOwn(IN_PROCESS_BUILTINS, name) ? IN_PROCESS_BUILTINS[name] : undefined;
+}
+
 /** `Math.<method>` whose last bits ECMAScript leaves to each engine. */
 export function isEngineMathMethod(method: string): boolean {
 	return ENGINE_MATH.has(method);

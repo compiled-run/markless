@@ -5,6 +5,7 @@ import {
 	DATA_CHANNEL,
 	dataTokens,
 	newRecording,
+	pageNames,
 	recordingFor,
 	recordInto,
 	useDataSecret,
@@ -177,4 +178,58 @@ test('writes merged into one signal name everything any of them touched', async 
 	const signal = page.at(-1)!;
 	expect(await touches(signal, jobs.t)).toBe(true);
 	expect(await touches(signal, sites.t)).toBe(true);
+});
+
+const loaded = (...reads: string[]) => {
+	const recording = newRecording();
+	for (const name of reads) recording.reads.add(name);
+	return recording;
+};
+const visitorPath = (path: ReadonlyArray<string> | undefined) => path?.[0] === 'http' || path === undefined;
+
+test('a value is named by its own load and by every loaded value it reads through the graph, across components', () => {
+	const read = pageNames(
+		['state'],
+		loaded('session|token=a'),
+		new Map([
+			['c0:computed:count', loaded('ledger')],
+			['c2:computed:card', loaded('cards|id=4')],
+			['c2:c1:computed:badge', loaded('badges|card=4')],
+		]),
+		[
+			{ graphNodeId: 'c0:computed:count', async: true, dependencies: [] },
+			{ graphNodeId: 'c2:computed:card', async: true, dependencies: [{ graphNodeId: 'prop:props', path: ['params', 'id'] }] },
+			{ graphNodeId: 'c2:computed:title', dependencies: [{ graphNodeId: 'c2:computed:card', path: ['value', 'title'] }] },
+			{ graphNodeId: 'c2:c1:computed:badge', async: true, dependencies: [{ graphNodeId: 'c2:computed:title', path: [] }] },
+		],
+		['c0:computed:count', 'c2:computed:card', 'c2:c1:computed:badge'],
+		visitorPath,
+	)!;
+	expect(read.whole).toEqual(['state', 'session|token=a']);
+	expect([...read.named.get('c0:computed:count')!]).toEqual(['ledger']);
+	expect([...read.named.get('c2:c1:computed:badge')!].sort()).toEqual(['badges|card=4', 'cards|id=4']);
+	expect([...read.same].sort()).toEqual(['c0:computed:count', 'c2:c1:computed:badge', 'c2:computed:card']);
+});
+
+test('a value that reads state, storage, an untraced prop or the visitor is asked at every signal or answered per viewer', () => {
+	const read = pageNames(
+		[],
+		loaded(),
+		new Map([
+			['computed:filtered', loaded('jobs')],
+			['computed:mine', loaded('jobs|owner=a')],
+			['c1:computed:row', loaded('rows')],
+			['computed:unsaid', { ...loaded(), readsUnknown: true }],
+		]),
+		[
+			{ graphNodeId: 'computed:filtered', async: true, dependencies: [{ graphNodeId: 'state:filter', path: [] }] },
+			{ graphNodeId: 'computed:mine', async: true, dependencies: [{ graphNodeId: 'prop:props', path: ['http', 'locals'] }] },
+			{ graphNodeId: 'c1:computed:row', async: true, dependencies: [{ graphNodeId: 'c1:prop:props', path: ['item'] }] },
+			{ graphNodeId: 'computed:unsaid', async: true, dependencies: [] },
+		],
+		['computed:filtered', 'computed:mine', 'c1:computed:row', 'computed:unsaid'],
+		visitorPath,
+	)!;
+	expect([...read.named.keys()]).toEqual(['computed:mine']);
+	expect([...read.same]).toEqual([]);
 });

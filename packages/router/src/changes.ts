@@ -4,10 +4,12 @@ import {
 	CHANGES_META_NAME,
 	CHANGES_PATH,
 	CHANGES_VIEWER_HEADER,
+	CHECK_HEADER,
 	HELD_HEADER,
+	ONLY_HEADER,
 } from '@markless/web/fns/changes-protocol';
 
-export { ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER, HELD_HEADER };
+export { ANSWERS_PATH_PREFIX, CHANGES_META_NAME, CHANGES_PATH, CHANGES_VIEWER_HEADER, CHECK_HEADER, HELD_HEADER, ONLY_HEADER };
 
 // Api files and the page server entry are separate bundles in one process, so the hub lives on globalThis.
 const CHANGES_HUB = Symbol.for('@markless/router/changes');
@@ -23,12 +25,18 @@ export const CONNECTIONS_MAX = 10_000;
  * A write the framework ran to completion; `viewer` names the page whose own save it was. `touched` holds the tokens of
  * every name the write touched, when the build knows each data source it reaches reports; without it every page asks.
  */
-export type ChangeReport = { readonly viewer?: string; readonly touched?: TouchedTokens };
+export type ChangeReport = { readonly viewer?: string; readonly touched?: TouchedTokens; readonly write?: WriteSeen };
 
 export type TouchedTokens = { readonly k: string; readonly t: readonly string[] };
 
+/** A write as the server alone keeps it for checking narrowing: its file and the names it touched. Never sent. */
+export type WriteSeen = { readonly file: string; readonly names: readonly string[] | 'unknown' };
+
 // Past this many names a signal says only that something changed.
 const TOUCHED_MAX = 256;
+// The signals whose writes a check can still name.
+const SIGNALS_KEPT = 64;
+const WRITES_KEPT = 32;
 
 type Socket = { readonly viewer: string; readonly client: string | undefined; readonly send: (event: string) => void };
 
@@ -43,6 +51,12 @@ type Hub = {
 	others: boolean;
 	/** The tokens the writes since the last signal touched; null once any of them could not say. */
 	touched?: { readonly k: string; readonly t: Set<string> } | null;
+	/** The writes since the last signal, then those of each recent signal, by its version. */
+	writes: WriteSeen[];
+	readonly signalled: Map<string, readonly WriteSeen[]>;
+	/** Writes running now, and how many have started in all. */
+	writing: number;
+	started: number;
 	followed: boolean;
 	sending: Promise<void>;
 	sentAt: number;
@@ -58,6 +72,10 @@ function hub(): Hub {
 		hear: new Set(),
 		own: new Set(),
 		others: false,
+		writes: [],
+		signalled: new Map(),
+		writing: 0,
+		started: 0,
 		followed: false,
 		sending: Promise.resolve(),
 		sentAt: 0,
@@ -83,6 +101,7 @@ export function heard(change: ChangeReport): void {
 	if (state.touched === undefined && touched) state.touched = { k: touched.k, t: new Set(touched.t) };
 	else if (state.touched && touched?.k === state.touched.k) for (const token of touched.t) state.touched.t.add(token);
 	else state.touched = null;
+	if (change.write && state.writes.length < WRITES_KEPT) state.writes.push(change.write);
 	if (!state.timer) state.timer = setTimeout(signal, Math.max(state.sentAt + MERGE_MS - Date.now(), 0));
 }
 
@@ -98,6 +117,12 @@ function signal(): void {
 	state.own.clear();
 	state.others = false;
 	state.touched = undefined;
+	state.signalled.set(version, state.writes);
+	state.writes = [];
+	for (const kept of state.signalled.keys()) {
+		if (state.signalled.size <= SIGNALS_KEPT) break;
+		state.signalled.delete(kept);
+	}
 	state.sending = state.sending.then(async () => {
 		const text = message(
 			touched && touched.t.size <= TOUCHED_MAX ? await narrowedSignal(version, previous, touched) : { v: version },
@@ -118,6 +143,41 @@ async function narrowedSignal(v: string, p: string, touched: { readonly k: strin
 	while (size < t.length) size *= 2;
 	while (t.length < size) t.push(await blindToken(s, newVersion()));
 	return { v, p, k: touched.k, s, t: t.sort() };
+}
+
+/** Marks a write as running until the call it returns, so a check never blames a value's change on the writes before it. */
+export function writeRunning(): () => void {
+	const state = hub();
+	state.writing++;
+	state.started++;
+	let ended = false;
+	return () => {
+		if (!ended) state.writing--;
+		ended = true;
+	};
+}
+
+/** Where the writes stand when no write is running or waiting for its signal; undefined otherwise. */
+export function changesAtRest(): string | undefined {
+	const state = hub();
+	return state.writing > 0 || state.timer || state.writes.length > 0 ? undefined : `${state.version} ${state.started}`;
+}
+
+/**
+ * The writes behind the signals `versions` names, when a page at `at` can still be told what changed under it: no write
+ * ran from `rest` (a value of changesAtRest taken before the values were run) until now, and each version is kept.
+ * Otherwise undefined, as a value may differ from a write not yet signalled.
+ */
+export function signalledWrites(at: string, versions: readonly string[], rest: string | undefined): readonly WriteSeen[] | undefined {
+	const state = hub();
+	if (!rest || rest !== changesAtRest() || at !== state.version) return undefined;
+	const writes: WriteSeen[] = [];
+	for (const version of versions) {
+		const kept = state.signalled.get(version);
+		if (!kept) return undefined;
+		writes.push(...kept);
+	}
+	return writes;
 }
 
 /** Whether this process has shown a loaded value or held a changes connection; until then no request records its data. */

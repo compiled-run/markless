@@ -1,4 +1,5 @@
 import { reportServedAnswers, type LoadedAnswer } from './served-answers.ts';
+import type { SsrValueRuns } from './fns/ssr.ts';
 import {
 	createStorageCookieReader,
 	escapeScriptJson,
@@ -168,6 +169,8 @@ export type RenderToStringOptions = {
 	readonly storagePaint?: { readonly page: string };
 	/** Hears, before the render returns, the answers in payload form of the async values it shows that have settled. */
 	readonly onAnswers?: (answers: LoadedAnswer[]) => void;
+	/** Wraps each run of a loaded value's load, so the host can record what that load reads. */
+	readonly valueRuns?: SsrValueRuns;
 };
 
 export type ModulePreloadInput =
@@ -192,16 +195,17 @@ export async function renderToString(
 	// Start every value the page reaches before waiting on any, so separate blocks load side by side.
 	const runs = new Map<string, { readonly promise?: Promise<unknown> }>();
 	const storage = storageRenderContext(options.cookie);
+	const values = options.valueRuns;
 	const discovered = await renderSsrOutput(component, options.props, {
 		...storage,
-		streaming: { runs, prestart: true },
+		streaming: { runs, prestart: true, values },
 	});
 	if (runs.size === 0) return assembleSsrContainer(component, discovered, options);
 	await Promise.all([...runs.values()].map((run) => run.promise));
 	// A whole-page render has no first flush, so a value the discovery pass did not reach is waited for in place.
 	const output = await renderSsrOutput(component, options.props, {
 		...storage,
-		streaming: { runs, deadline: new Promise<never>(() => {}) },
+		streaming: { runs, deadline: new Promise<never>(() => {}), values },
 	});
 	if (options.onAnswers)
 		reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);

@@ -57,21 +57,30 @@ import {
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
-import { renderLoadedAnswers, type LoadedAnswer } from '../../../../web/src/render-loaded-answers.ts';
+import {
+	renderLoadedAnswers,
+	type LoadedAnswer,
+	type ShownGraph,
+} from '../../../../web/src/render-loaded-answers.ts';
 import {
 	answerDigest,
 	ANSWERS_PATH_PREFIX,
 	CHANGES_META_NAME,
 	CHANGES_PATH,
+	changesAtRest,
 	changesVersion,
+	CHECK_HEADER,
 	followingChanges,
 	HELD_HEADER,
 	markFollowing,
+	ONLY_HEADER,
 	openChanges,
-	type TouchedTokens,
 } from '../../changes.ts';
+import { narrowingMisses } from './narrowing-check.ts';
 import {
-	dataTokens,
+	pageNames,
+	pageTokens,
+	recordEachValue,
 	recordingFor,
 	recordInto,
 	type DataFacts,
@@ -86,7 +95,8 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
-import { createPageHttp, pageReadsVisitor } from './page-http.ts';
+import { createPageHttp, pageReadsVisitor, propsPathReadsVisitor } from './page-http.ts';
+import { learnSameValues, sameAnswers } from './shared-values.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
@@ -557,6 +567,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		let allFulfilled = true;
 		// A value still loading when the head goes out reads more than the head can say.
 		let allSettled = true;
+		// The page's composed graph as the latest render pass left it: what each computed reads, across components.
+		let shownGraph: ShownGraph = [];
 		const routedArtifact = {
 			...pageArtifact,
 			...(options.prerenderWakeEntryPath
@@ -571,6 +583,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				}
 				type AsyncRecord = { readonly async?: boolean; readonly snapshot?: { readonly status?: string } };
 				const computed = (output.state as { readonly computed?: readonly AsyncRecord[] } | undefined)?.computed ?? [];
+				shownGraph = computed as ShownGraph;
 				allFulfilled = computed.every((record) => record.async !== true || record.snapshot?.status !== 'rejected');
 				allSettled = computed.every(
 					(record) => record.async !== true || record.snapshot?.status === 'fulfilled' || record.snapshot?.status === 'rejected',
@@ -586,21 +599,84 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// What each value's load read, recorded apart from the rest of the page, so a write asks again for only what it touched.
+		const loads = new Map<string, DataRecording>();
+		const valueRuns = recording ? recordEachValue(loads) : undefined;
 		// The tokens of what the page read: the state the build saw it reach and the names its data sources reported.
-		const readTokens = async () => {
+		const readNames = (shown: Iterable<string>, graph: ShownGraph) => {
 			const names = options.dataFacts?.pages[file];
-			if (!names || !recording || recording.readsUnknown) return undefined;
-			return dataTokens([...names, ...recording.reads]);
+			return names && recording ? pageNames(names, recording, loads, graph, shown, propsPathReadsVisitor) : undefined;
 		};
 		// A changes check's own request for the page: the same gates and status as a document, answered with the loaded values.
 		if (answerRequests.has(request)) {
-			const answers = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps });
-			const sent = http.commit(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
+			const held = heldDigests(request.headers.get(HELD_HEADER));
+			const only = valueRuns && request.headers.has(ONLY_HEADER) ? new Set(Object.keys(held)) : undefined;
+			const rest = request.headers.has(CHECK_HEADER) ? changesAtRest() : undefined;
+			const commit = () => http.commit(status, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
+			// Values that read nothing of the visitor are run once per address and version, whoever asks.
+			const version = changesVersion();
+			const address = url.pathname + url.search;
+			const sharing = only && options.dataFacts?.pages[file] ? sameAnswers(file, address, version, only) : undefined;
+			const reused = await sharing?.found;
+			if (reused) {
+				const sent = commit();
+				if (sent.status !== 200) {
+					sent.headers.delete('content-type');
+					return new Response(null, sent);
+				}
+				const answers = [...reused].map(([graphNodeId, answer]) => ({ graphNodeId, snapshot: answer.snapshot }));
+				const tokens = await pageTokens({ named: new Map([...reused].map(([key, answer]) => [key, answer.names])) });
+				const differing = await differingAnswers(answers, held, tokens);
+				return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
+			}
+			let rendered: Awaited<ReturnType<typeof renderLoadedAnswers>>;
+			let read: ReturnType<typeof readNames>;
+			try {
+				rendered = await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps, valueRuns, only });
+				const fulfilled = rendered.answers.filter((answer) => answer.snapshot.status === 'fulfilled');
+				read = readNames(
+					fulfilled.map((answer) => answer.graphNodeId),
+					rendered.graph,
+				);
+				if (read) {
+					learnSameValues(file, read.same, read.named.keys());
+					const same = read.same;
+					const named = read.named;
+					if (rendered.some && changesVersion() === version)
+						sharing?.settle?.(
+							new Map(
+								fulfilled.flatMap((answer) =>
+									same.has(answer.graphNodeId)
+										? [[answer.graphNodeId, { snapshot: answer.snapshot, names: named.get(answer.graphNodeId)! }] as const]
+										: [],
+								),
+							),
+						);
+				}
+			} finally {
+				sharing?.settle?.(undefined);
+			}
+			const { answers, some } = rendered;
+			const sent = commit();
 			if (sent.status !== 200) {
 				sent.headers.delete('content-type');
 				return new Response(null, sent);
 			}
-			const differing = await differingAnswers(answers, request.headers.get(HELD_HEADER), await readTokens());
+			const check = some ? null : request.headers.get(CHECK_HEADER);
+			const missed =
+				check && read
+				? await narrowingMisses({
+						check,
+						rest,
+						held,
+						answers,
+						read,
+						page: url.pathname,
+						again: async () => (await renderLoadedAnswers(routedArtifact as never, { cookie, props: pageProps })).answers,
+					})
+				: undefined;
+			const tokens = await pageTokens(read && (some ? { named: read.named } : read));
+			const differing = await differingAnswers(answers, held, tokens || missed ? { ...tokens, ...(missed && { missed }) } : undefined);
 			return differing ? new Response(differing, sent) : new Response(null, { ...sent, status: 204 });
 		}
 		let shownAnswers: readonly LoadedAnswer[] = [];
@@ -611,11 +687,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const held: Record<string, string> = {};
 			for (const answer of shownAnswers)
 				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = await answerDigest(answer.snapshot);
-			const tokens = allSettled ? await readTokens() : undefined;
+			const tokens = allSettled ? await pageTokens(readNames(Object.keys(held), shownGraph)) : undefined;
 			return JSON.stringify({ v: allFulfilled ? producedVersion : '', held, ...tokens });
 		};
 		const renderOptions = {
 			cookie,
+			valueRuns,
 			onAnswers: (answers: LoadedAnswer[]) => {
 				shownAnswers = answers;
 			},
@@ -727,18 +804,21 @@ function answersPageUrl(requestUrl: URL): URL | undefined {
 	return page;
 }
 
+function heldDigests(heldHeader: string | null): Record<string, unknown> {
+	try {
+		const parsed = JSON.parse(heldHeader ?? '{}') as unknown;
+		if (parsed && typeof parsed === 'object') return parsed as Record<string, unknown>;
+	} catch {}
+	return {};
+}
+
 // The page's answers whose digest differs from what the asking page holds, with their new digests; undefined when none.
 // A page told its tokens is always answered with them, as what it read may change while what it shows does not.
 async function differingAnswers(
 	answers: readonly LoadedAnswer[],
-	heldHeader: string | null,
-	tokens: TouchedTokens | undefined,
+	held: Record<string, unknown>,
+	tokens: object | undefined,
 ): Promise<string | undefined> {
-	let held: Record<string, unknown> = {};
-	try {
-		const parsed = JSON.parse(heldHeader ?? '{}') as unknown;
-		if (parsed && typeof parsed === 'object') held = parsed as Record<string, unknown>;
-	} catch {}
 	const digests: Record<string, string> = {};
 	const values: Array<{ readonly graphNodeId: string; readonly value: unknown }> = [];
 	const load: string[] = [];

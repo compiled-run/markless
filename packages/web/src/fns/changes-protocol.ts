@@ -4,6 +4,13 @@ export const CHANGES_PATH = '/_markless/changes';
 export const ANSWERS_PATH_PREFIX = '/_markless/answers';
 /** The header a page's ask carries: a digest of each loaded value it shows, so only values whose answer differs come back. */
 export const HELD_HEADER = 'x-markless-held';
+/** Set on an ask for only the values its held header names: the rest of the page read nothing the write touched. */
+export const ONLY_HEADER = 'x-markless-only';
+/**
+ * Set on an ask for every value that checks the page's narrowing: the version the page is at, then the signals some value
+ * slept through. A value whose answer differs anyway was changed by a write that did not name what it read.
+ */
+export const CHECK_HEADER = 'x-markless-check';
 /** The header a page's own save names its changes connection with, so it is not signalled about its own save. */
 export const CHANGES_VIEWER_HEADER = 'x-markless-viewer';
 /** The head tag carrying the change version the page was produced at and the digest of each loaded value it shows. */
@@ -11,13 +18,19 @@ export const CHANGES_META_NAME = 'markless-changes';
 
 /**
  * What the changes meta tag and each answers response carry: the version, a digest per value, and, when the server knows
- * everything the page read, an opaque token per piece of data it read (`t`) under the key `k`.
+ * what the page read, an opaque token per piece of data it read (`t`) under the key `k`, with the positions in `t` the
+ * whole page depends on (`g`) and those each value depends on (`n`, by value). A value `n` leaves out is asked for at
+ * every signal.
  */
 export type ChangesStamp = {
 	readonly v?: string;
 	readonly held: Readonly<Record<string, string>>;
 	readonly k?: string;
 	readonly t?: readonly string[];
+	readonly g?: readonly number[];
+	readonly n?: Readonly<Record<string, readonly number[]>>;
+	/** The share of signals a value sleeps through after which the page checks every value anyway (see CHECK_HEADER). */
+	readonly c?: number;
 };
 
 /**

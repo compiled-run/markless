@@ -1,6 +1,6 @@
-import { followingChanges, heard } from '../../changes.ts';
+import { followingChanges, heard, writeRunning } from '../../changes.ts';
 import { newRecording, recordInto } from '../../data-names.ts';
-import { touchedTokens, writeNames, type FileDataFacts } from './request-handler.ts';
+import { writeNames, writeReport, type FileDataFacts } from './request-handler.ts';
 
 type NitroTask = { readonly run: (event: never) => unknown };
 
@@ -10,11 +10,15 @@ export function taskHandler<Task extends NitroTask>(task: Task, data?: FileDataF
 	return {
 		...task,
 		async run(event: never) {
-			const recording = names && followingChanges() ? newRecording() : undefined;
-			const result = await (recording ? recordInto(recording, () => task.run(event)) : task.run(event));
-			const touched = await touchedTokens(names, recording).catch(() => undefined);
-			heard(touched ? { touched } : {});
-			return result;
+			const ended = writeRunning();
+			try {
+				const recording = names && followingChanges() ? newRecording() : undefined;
+				const result = await (recording ? recordInto(recording, () => task.run(event)) : task.run(event));
+				heard(await writeReport(data, recording));
+				return result;
+			} finally {
+				ended();
+			}
 		},
 	};
 }

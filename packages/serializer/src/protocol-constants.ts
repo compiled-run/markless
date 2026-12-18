@@ -1,5 +1,8 @@
 import { protocolInstancePath } from './protocol-instance-path.ts';
 
+/** The graph node holding a component's own props; at the top of a page, its address and route params. */
+export const PROTOCOL_PROPS_NODE_ID = 'prop:props';
+
 export const ASYNC_PROTOCOL_VERSION = 1;
 export const STORAGE_PROTOCOL_VERSION = 2;
 

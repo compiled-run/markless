@@ -11,17 +11,25 @@ type Module = {
 	readonly shipped?: string;
 };
 
-function view(modules: Record<string, Module>): GraphView {
+// Package files the server loads at run time, by the specifier an importer names them with.
+type Installed = Record<string, string>;
+
+function view(modules: Record<string, Module>, installed: Installed = {}): GraphView {
 	return {
 		imports: (id) => modules[id]?.imports ?? (modules[id] ? [] : undefined),
 		external: (id) => !(id in modules),
 		transformed: (id) => modules[id]?.code,
 		rendered: (id) => modules[id]?.shipped ?? modules[id]?.code,
 		reports: (id) => modules[id]?.reports === true,
+		runtimeModule: (specifier) => {
+			if (specifier.startsWith('node:')) return { builtin: specifier };
+			const code = installed[specifier];
+			return code === undefined ? undefined : { id: `/node_modules/${specifier}`, code };
+		},
 	};
 }
 
-const facts = (modules: Record<string, Module>, middleware: readonly string[] = []) =>
+const facts = (modules: Record<string, Module>, middleware: readonly string[] = [], installed: Installed = {}) =>
 	entryFacts(
 		{
 			pages: new Map(
@@ -36,7 +44,7 @@ const facts = (modules: Record<string, Module>, middleware: readonly string[] = 
 			),
 			middleware,
 		},
-		view(modules),
+		view(modules, installed),
 	);
 
 test('a page whose data comes only from a reporting module is listed with no names, whatever that module imports', () => {
@@ -142,4 +150,73 @@ test('what middleware reaches counts for every page and write', () => {
 		pages: {},
 		writes: {},
 	});
+});
+
+test('a package the build leaves to run time is judged by its own installed files', () => {
+	const page = (name: string, specifier: string) => ({
+		[`pages/${name}.tsrx`]: {
+			code: `export default function P() @{ <p /> }`,
+			imports: [`lib/${name}.ts`],
+		},
+		[`lib/${name}.ts`]: { code: `import { check } from "${specifier}"; export const ok = (x) => check(x);`, imports: [specifier] },
+	});
+	const installed = {
+		'tiny-schema': 'import { trim } from "./text.js"; export const check = (x) => trim(String(x)).length > 0;',
+		'./text.js': 'export const trim = (s) => s.trim();',
+		'schema-with-config': 'let config = {}; export const configure = (c) => { config = c; }; export const check = (x) => x !== config.empty;',
+		'remote-check': 'import { connect } from "node:net"; export const check = (x) => connect(x);',
+		'signed': 'import { createHmac } from "node:crypto"; export const check = (x) => createHmac("sha256", "k").update(x).digest("hex");',
+		'loose-cjs': 'module.exports.check = (x) => x;',
+	};
+	expect(
+		facts(
+			{
+				...page('pure', 'tiny-schema'),
+				...page('configured', 'schema-with-config'),
+				...page('remote', 'remote-check'),
+				...page('signed', 'signed'),
+				...page('cjs', 'loose-cjs'),
+				...page('missing', 'not-installed'),
+			},
+			[],
+			installed,
+		).pages,
+	).toEqual({ 'pages/pure.tsrx': [], 'pages/configured.tsrx': ['state'], 'pages/signed.tsrx': [] });
+});
+
+test('a Node built-in the app imports directly counts as outside unless it only computes', () => {
+	const page = (name: string, builtin: string) => ({
+		[`pages/${name}.tsrx`]: { code: 'export default function P() @{ <p /> }', imports: [`server/${name}.ts`] },
+		[`server/${name}.ts`]: { code: `import * as m from "${builtin}"; export const run = (x) => m.go(x);`, imports: [builtin] },
+	});
+	expect(facts({ ...page('hash', 'node:crypto'), ...page('disk', 'node:fs'), ...page('path', 'node:path') }).pages).toEqual({
+		'pages/hash.tsrx': [],
+		'pages/path.tsrx': [],
+	});
+});
+
+test('an error class a page only tests with instanceof runs none of its package at request time', () => {
+	const page = (name: string, code: string, specifier = 'db-driver') => ({
+		[`pages/${name}.tsrx`]: { code: 'export default function P() @{ <p /> }', imports: [`server/${name}.ts`] },
+		[`server/${name}.ts`]: { code, imports: [specifier] },
+	});
+	const installed = {
+		'db-driver': 'import { Socket } from "node:net"; import { DriverError } from "./errors.js"; export { DriverError }; export const connect = () => new Socket();',
+		'./errors.js': 'export class DriverError extends Error { constructor(m) { super(m); this.code = m; } }',
+		'odd-driver': 'import { connect } from "node:net"; export class OddError extends Error { static [Symbol.hasInstance](e) { return connect(e); } }',
+		'base-driver': 'import { connect } from "node:net"; class Base { static [Symbol.hasInstance](e) { return connect(e); } } export class BaseError extends Base {}',
+	};
+	expect(
+		facts(
+			{
+				...page('tested', 'import { DriverError } from "db-driver"; export const failed = (e) => e instanceof DriverError && e.code === "x";'),
+				...page('called', 'import { DriverError, connect } from "db-driver"; export const go = (e) => e instanceof DriverError || connect();'),
+				...page('built', 'import { DriverError } from "db-driver"; export const wrap = (e) => new DriverError(e);'),
+				...page('odd', 'import { OddError } from "odd-driver"; export const failed = (e) => e instanceof OddError;', 'odd-driver'),
+				...page('based', 'import { BaseError } from "base-driver"; export const failed = (e) => e instanceof BaseError;', 'base-driver'),
+			},
+			[],
+			installed,
+		).pages,
+	).toEqual({ 'pages/tested.tsrx': ['state'] });
 });

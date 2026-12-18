@@ -135,6 +135,7 @@ export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';
 export { clientDeadBranches } from './passes/semantic-graph/client-env.ts';
 export { evaluateConstantExpression } from './passes/semantic-graph/constant-values.ts';
 export { linkCallReach } from './passes/semantic-graph/call-reach-link.ts';
+export { builtinModuleReadKind } from './passes/semantic-graph/call-reach-host-reads.ts';
 export type {
 	CallReachGraph,
 	CallReachHostRead,

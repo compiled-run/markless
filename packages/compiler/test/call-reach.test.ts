@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { analyzeModuleCallReach, linkCallReach, type CallReachResult } from '../src/index.ts';
+import { analyzeModuleCallReach, builtinModuleReadKind, linkCallReach, type CallReachResult } from '../src/index.ts';
 
 // Call reach follows a call through every module its import graph evaluates, dependency code included, and reports
 // what the reached code reads of the host. A method runs only on an object that exists, so a method is reached by
@@ -263,6 +263,34 @@ test('a class extending a built-in error class keeps to the process', () => {
 	expect(unfollowable('export class NotFound extends Error {}\nexport class Bad extends TypeError {}')).toEqual([]);
 	expect(unfollowable('export class Widget extends HTMLElement {}')).toEqual(['reflection']);
 	expect(unfollowable('export class Odd extends globalThis.Error {}')).toEqual(['reflection']);
+});
+
+test('an imported class only tested with instanceof is handed to the engine, not called', () => {
+	const uses = (source: string) =>
+		analyzeModuleCallReach({ filename: '/app/failures.ts', source }).units.flatMap((unit) =>
+			unit.uses.filter((use) => 'import' in use.target).map((use) => ({ ...use, target: undefined })),
+		);
+	expect(uses(`import { DriverError as E } from 'driver';\nexport const isDriver = (e: unknown) => e instanceof (E);`)).toEqual([
+		{ how: 'escape', instanceOf: true, target: undefined },
+	]);
+	expect(uses(`import { DriverError } from 'driver';\nexport const wrap = (e) => new DriverError(e);\nexport const keep = () => DriverError;`)).toEqual([
+		{ how: 'construct', target: undefined },
+		{ how: 'escape', target: undefined },
+	]);
+	expect(uses(`import * as driver from 'driver';\nexport const is = (e) => driver instanceof e;`)).toEqual([
+		{ how: 'escape', target: undefined },
+	]);
+});
+
+test('a Node built-in module that only computes keeps to the process; one that reaches the host does not', () => {
+	expect(builtinModuleReadKind('node:crypto')).toBe('random');
+	expect(builtinModuleReadKind('crypto')).toBe('random');
+	expect(builtinModuleReadKind('node:buffer')).toBeNull();
+	expect(builtinModuleReadKind('node:path/posix')).toBeNull();
+	expect(builtinModuleReadKind('node:fs')).toBeUndefined();
+	expect(builtinModuleReadKind('node:net')).toBeUndefined();
+	expect(builtinModuleReadKind('node:async_hooks')).toBeUndefined();
+	expect(builtinModuleReadKind('postgres')).toBeUndefined();
 });
 
 test('a module that names the global object can share values with modules it never imports', () => {
