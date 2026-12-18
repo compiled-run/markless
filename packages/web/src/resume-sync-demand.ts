@@ -87,14 +87,11 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 			);
 		}
 	}
-	// A module constant reads no node, so no write wakes it and the page does not carry it: its first read derives it.
+	// A value the page does not carry (a module constant, or a computed of a component the browser built) waits for no write: its first read derives it.
 	const constant =
 		batches &&
 		records.find(
-			(record) =>
-				record.deriveOnRead &&
-				!record.dependencies?.length &&
-				graph.read(record.graphNodeId, []) === undefined,
+			(record) => record.deriveOnRead && graph.read(record.graphNodeId, []) === undefined,
 		);
 	// An async value's key may read a sync computed nothing derived yet: the async plane derives it now.
 	const keys =

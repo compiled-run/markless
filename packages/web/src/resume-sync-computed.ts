@@ -394,6 +394,13 @@ export async function refreshWhenShown(
 	))
 		markStale(record.graphNodeId);
 	markStale(input.computed.graphNodeId);
+	// A component the browser built: its derives load now, so a row built next derives each at its first read rather than reading nothing.
+	if (unwritten)
+		await Promise.all(
+			[...nodes.values()]
+				.filter((node) => node.stale && node.record.dependencies?.length)
+				.map((node) => prepare(node)),
+		);
 	if (!unwritten && shown(input.computed.graphNodeId))
 		await refresh(nodes.get(input.computed.graphNodeId)!);
 }
