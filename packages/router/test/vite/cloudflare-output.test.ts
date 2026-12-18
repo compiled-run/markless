@@ -201,6 +201,26 @@ beforeAll(async () => {
 		"import { greeting } from '../lib/greeting.ts';\nexport default () => Response.json({ greeting: greeting() });\n",
 	);
 	await writeFile(
+		join(root, 'lib/endpoints.ts'),
+		[
+			"import type { EndpointHttpContext } from '@markless/router';",
+			"import { greeting } from './greeting.ts';",
+			'export function entryEndpoint({ params }: EndpointHttpContext<{ id: string }>) {',
+			'\treturn Response.json({ entry: params.id, greeting: greeting() });',
+			'}',
+			'export const pathEndpoint = ({ url }: EndpointHttpContext) => Response.json({ path: url.pathname });',
+		].join('\n'),
+	);
+	await mkdir(join(root, 'api/entries'), { recursive: true });
+	await writeFile(
+		join(root, 'api/entries/[id].get.ts'),
+		"export { entryEndpoint as default } from '../../lib/endpoints.ts';\n",
+	);
+	await writeFile(
+		join(root, 'api/entries/path.get.ts'),
+		"import { pathEndpoint } from '../../lib/endpoints.ts';\nexport default pathEndpoint;\n",
+	);
+	await writeFile(
 		join(root, 'api/path.ts'),
 		"import { toPath } from 'node-build-only';\nexport default () => Response.json({ path: toPath('file:///a/b') });\n",
 	);
@@ -294,6 +314,14 @@ test("a page and an api route read a binding through the runtime's cloudflare:wo
 	expect(await page.text()).toContain('hello from a binding');
 	const api = await get('/api/greeting');
 	expect(await api.json()).toEqual({ greeting: 'hello from a binding' });
+});
+
+test('an api file whose default export is a handler imported from another module answers in the Worker', async () => {
+	expect(await (await get('/api/entries/7')).json()).toEqual({
+		entry: '7',
+		greeting: 'hello from a binding',
+	});
+	expect(await (await get('/api/entries/path')).json()).toEqual({ path: '/api/entries/path' });
 });
 
 test('browser code that imports cloudflare:workers fails the build with a message naming the import', async () => {

@@ -12,17 +12,47 @@ import {
 
 type Node = { readonly type: string; readonly [key: string]: unknown };
 type Export = AnalyzedModule['exports'][number];
+type Binding = NonNullable<Export['local']>;
+type Import = NonNullable<Binding['import']>;
 
 /** A request file's route from its path, and its default export, cache metadata and diagnostics from the module's export facts. */
 export function parseRequestFile(fileId: string, sourceText: string): RequestFileParseResult {
+	return parseRequestModule(fileId, sourceText).request;
+}
+
+/** What a module export is, as far as one module's analysis says: a function, a ready Nitro handler, an export of another module, or none of these. */
+type ExportOrigin =
+	| { readonly kind: 'function'; readonly parameterName: string | undefined }
+	| { readonly kind: 'nitro' }
+	| { readonly kind: 'import'; readonly specifier: string; readonly name: string }
+	| { readonly kind: 'stars'; readonly specifiers: readonly string[]; readonly name: string }
+	| { readonly kind: 'refused'; readonly why: string };
+
+function parseRequestModule(
+	fileId: string,
+	sourceText: string,
+): { readonly request: RequestFileParseResult; readonly origin: ExportOrigin } {
 	const route = requestFileRoute(fileId);
-	if (route.kind === 'none') return { ...route, diagnostics: [] };
+	if (route.kind === 'none')
+		return { request: { ...route, diagnostics: [] }, origin: { kind: 'refused', why: '' } };
 
 	const module = analyzeModule(sourceText, { path: route.file });
+	const origin = exportOrigin(module, 'default');
+	return { request: requestFileFacts(route, module, origin), origin };
+}
+
+function requestFileFacts(
+	route: Exclude<ReturnType<typeof requestFileRoute>, { kind: 'none' }>,
+	module: AnalyzedModule,
+	origin: ExportOrigin,
+): RequestFileParseResult {
 	const exports = new Map(
 		module.exports.flatMap((entry) => (entry.name ? [[entry.name, entry]] : [])),
 	);
-	const defaultExport = defaultFunction(module, exports.get('default'));
+	const defaultExport: RequestFileDefaultExport | undefined =
+		origin.kind === 'function'
+			? { kind: 'function', parameterName: origin.parameterName }
+			: undefined;
 	const missingDefault: RequestFileDiagnostic[] = defaultExport
 		? []
 		: [
@@ -89,28 +119,203 @@ const FUNCTION_TYPES = new Set([
 	'FunctionExpression',
 ]);
 
-function defaultFunction(
-	module: AnalyzedModule,
-	entry: Export | undefined,
-): RequestFileDefaultExport | undefined {
-	if (!entry) return undefined;
-	const exported = view(entry.node);
-	const value =
-		exported.type === 'ExportDefaultDeclaration' && !entry.local
-			? (exported.declaration as Node)
-			: declaredValue(module, entry);
-	const fn = value && withoutParens(value);
-	if (!fn || !FUNCTION_TYPES.has(fn.type)) return undefined;
-	const [first] = fn.params as readonly Node[];
+// Packages whose calls return a handler Nitro runs as it is.
+const NITRO_HANDLER_PACKAGES = new Set(['nitro', 'h3']);
+const NOT_EXPORTED = 'that module does not export';
+
+/** Reads and resolves the modules a request file's default export leads to. */
+export interface RequestFileModules {
+	/** The file an import specifier names from `importer`, or undefined when it names no file the build can read. */
+	resolve(specifier: string, importer: string): Promise<string | undefined>;
+	read(file: string): Promise<string>;
+}
+
+/**
+ * The module the server imports for a request file, following its default export into the modules it is imported
+ * from, or the build error for a request file whose default export does not lead to a function.
+ */
+export async function requestFileModule(
+	fileId: string,
+	file: string,
+	sourceText: string,
+	modules: RequestFileModules,
+): Promise<{ readonly source: string } | { readonly error: string }> {
+	const { request, origin } = parseRequestModule(fileId, sourceText);
+	if (request.kind === 'none') return { source: requestHandlerModuleSource(request, file) };
+	const handler = await followExport(origin, file, undefined, new Set(), modules);
+	const others = request.diagnostics.filter((entry) => entry.code !== 'missing-default-function');
+	if (others.length > 0)
+		return {
+			error: `Markless Router: ${request.file}: ${others.map((entry) => entry.message).join(' ')}`,
+		};
+	if (handler.kind === 'refused') return { error: refusedDefaultMessage(request.file, handler) };
+	if (handler.kind === 'nitro')
+		return { source: `export { default } from ${JSON.stringify(file)};\n` };
 	return {
-		kind: 'function',
-		parameterName: first?.type === 'Identifier' ? (first.name as string) : undefined,
+		source: requestHandlerModuleSource(
+			{
+				...request,
+				defaultExport: { kind: 'function', parameterName: handler.parameterName },
+				diagnostics: [],
+			},
+			file,
+		),
 	};
 }
 
+type FollowedExport =
+	| Extract<ExportOrigin, { kind: 'function' | 'nitro' }>
+	| { readonly kind: 'refused'; readonly subject: string | undefined; readonly why: string };
+
+async function followExport(
+	origin: ExportOrigin,
+	importer: string,
+	subject: string | undefined,
+	followed: Set<string>,
+	modules: RequestFileModules,
+): Promise<FollowedExport> {
+	if (origin.kind === 'function' || origin.kind === 'nitro') return origin;
+	if (origin.kind === 'refused') return { kind: 'refused', subject, why: origin.why };
+	if (origin.kind === 'stars') {
+		for (const specifier of origin.specifiers) {
+			const found = await followExport(
+				{ kind: 'import', specifier, name: origin.name },
+				importer,
+				subject,
+				followed,
+				modules,
+			);
+			if (found.kind !== 'refused' || found.why !== NOT_EXPORTED) return found;
+		}
+		return { kind: 'refused', subject, why: NOT_EXPORTED };
+	}
+	const target = await modules.resolve(origin.specifier, importer);
+	if (!target)
+		return {
+			kind: 'refused',
+			subject: `${origin.name} from ${JSON.stringify(origin.specifier)} in ${importer}`,
+			why: 'names no file the build can read',
+		};
+	const key = `${target}\0${origin.name}`;
+	if (followed.has(key))
+		return { kind: 'refused', subject, why: 'leads back to an export already followed' };
+	followed.add(key);
+	const module = analyzeModule(await modules.read(target), { path: target });
+	return followExport(
+		exportOrigin(module, origin.name),
+		target,
+		`${origin.name} in ${target}`,
+		followed,
+		modules,
+	);
+}
+
+function refusedDefaultMessage(
+	file: string,
+	refused: Extract<FollowedExport, { kind: 'refused' }>,
+): string {
+	const reason =
+		refused.why === NOT_EXPORTED && refused.subject === undefined
+			? 'it has no default export'
+			: refused.subject === undefined
+				? `its default export ${refused.why}`
+				: `its default export is ${refused.subject}, which ${refused.why}`;
+	return `Markless Router: ${file} must default export a function, written in the file or imported from another module, but ${reason}. Write \`export default function handler(http) { ... }\` in the file, or \`export { name as default } from './module.ts'\` naming a function that module exports.`;
+}
+
+/** What the module's export `name` is, from its export, import and binding facts. */
+function exportOrigin(module: AnalyzedModule, name: string): ExportOrigin {
+	const entry = module.exports.find((candidate) => candidate.name === name);
+	if (!entry) {
+		const specifiers = module.exports.flatMap((candidate) =>
+			candidate.kind === 'star' && candidate.specifier && name !== 'default'
+				? [candidate.specifier]
+				: [],
+		);
+		return specifiers.length > 0
+			? { kind: 'stars', specifiers, name }
+			: { kind: 'refused', why: NOT_EXPORTED };
+	}
+	if (entry.typeOnly) return { kind: 'refused', why: 'is only a type' };
+	if (entry.kind === 'reExport' && entry.specifier && entry.fromName)
+		return { kind: 'import', specifier: entry.specifier, name: entry.fromName };
+	if (entry.kind !== 'named')
+		return { kind: 'refused', why: 'is a whole module, not a function' };
+	if (entry.local) return bindingOrigin(module, entry.local, new Set());
+	const exported = view(entry.node);
+	return exported.type === 'ExportDefaultDeclaration'
+		? valueOrigin(module, exported.declaration as Node, new Set())
+		: { kind: 'refused', why: 'is not a function' };
+}
+
+function bindingOrigin(module: AnalyzedModule, binding: Binding, seen: Set<Binding>): ExportOrigin {
+	if (binding.import) return importOrigin(binding.import);
+	if (seen.has(binding)) return { kind: 'refused', why: 'is not a function' };
+	seen.add(binding);
+	const value = declaredValue(module, binding);
+	return value ? valueOrigin(module, value, seen) : { kind: 'refused', why: 'is not a function' };
+}
+
+function importOrigin(entry: Import): ExportOrigin {
+	if (entry.typeOnly) return { kind: 'refused', why: 'is only a type' };
+	return entry.name === null
+		? { kind: 'refused', why: 'is a whole module, not a function' }
+		: { kind: 'import', specifier: entry.specifier, name: entry.name };
+}
+
+const TYPE_WRAPPERS = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression']);
+
+function valueOrigin(module: AnalyzedModule, node: Node, seen: Set<Binding>): ExportOrigin {
+	let value = withoutParens(node);
+	while (TYPE_WRAPPERS.has(value.type)) value = withoutParens(value.expression as Node);
+	if (FUNCTION_TYPES.has(value.type)) {
+		const [first] = value.params as readonly Node[];
+		return {
+			kind: 'function',
+			parameterName: first?.type === 'Identifier' ? (first.name as string) : undefined,
+		};
+	}
+	if (value.type === 'Identifier') {
+		const binding = module.referenceOf(value as never)?.binding;
+		return binding
+			? bindingOrigin(module, binding, seen)
+			: { kind: 'refused', why: 'is not a function' };
+	}
+	if (value.type === 'MemberExpression' && !value.computed) {
+		const namespace = importOf(module, value.object as Node);
+		if (namespace?.kind === 'namespace' && !namespace.typeOnly)
+			return {
+				kind: 'import',
+				specifier: namespace.specifier,
+				name: (value.property as Node).name as string,
+			};
+	}
+	if (value.type === 'CallExpression') {
+		const callee = importOf(module, value.callee as Node);
+		return callee && NITRO_HANDLER_PACKAGES.has(packageName(callee.specifier))
+			? { kind: 'nitro' }
+			: {
+					kind: 'refused',
+					why: 'is the result of a call the build cannot see is a function',
+				};
+	}
+	return { kind: 'refused', why: 'is not a function' };
+}
+
+function importOf(module: AnalyzedModule, node: Node): Import | null {
+	if (node.type !== 'Identifier') return null;
+	return module.referenceOf(node as never)?.binding?.import ?? null;
+}
+
+const packageName = (specifier: string) =>
+	specifier
+		.split('/')
+		.slice(0, specifier.startsWith('@') ? 2 : 1)
+		.join('/');
+
 /** The function or initializer a module-level binding was declared with. */
-function declaredValue(module: AnalyzedModule, entry: Export): Node | undefined {
-	const name = entry.local?.declarations[0];
+function declaredValue(module: AnalyzedModule, binding: Binding): Node | undefined {
+	const name = binding.declarations[0];
 	if (!name) return undefined;
 	const found = module.parentOf(name);
 	if (!found) return undefined;
