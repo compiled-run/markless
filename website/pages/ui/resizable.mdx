@@ -90,20 +90,20 @@ two horizontal arrows swap.
 
 ## API
 
-Every prop is optional unless its row says it is required. `ResizableSizes` is
-`Record<string, number>`. `ResizableOrientation` is `'horizontal' | 'vertical'`.
+Every prop is optional unless its row says it is required. `resizable.Sizes` is
+`Record<string, number>`. `resizable.Orientation` is `'horizontal' | 'vertical'`.
 
 ### `resizable.root`
 
 | Prop           | Type                              | What it does                                                                         |
 | -------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
-| `sizes`        | `ResizableSizes`                  | The sizes in force. It makes the widget controlled. Nothing moves until a new record comes in. |
-| `defaultSizes` | `ResizableSizes`                  | The starting sizes of an uncontrolled widget. A panel you leave out gets an equal share. |
-| `orientation`  | `ResizableOrientation`            | The axis the panels sit along. Omit it and they sit side by side.                    |
+| `sizes`        | `resizable.Sizes`                  | The sizes in force. It makes the widget controlled. Nothing moves until a new record comes in. |
+| `defaultSizes` | `resizable.Sizes`                  | The starting sizes of an uncontrolled widget. A panel you leave out gets an equal share. |
+| `orientation`  | `resizable.Orientation`            | The axis the panels sit along. Omit it and they sit side by side.                    |
 | `step`         | `number`                          | How far one arrow key moves a divider, in points of the group. The default is 1.     |
 | `disabled`     | `boolean`                         | Stops all resizing.                                                                  |
-| `onChange`     | `(sizes: ResizableSizes) => void` | Gets every panel's size each time one changes, also during a drag.                   |
-| `onChangeEnd`  | `(sizes: ResizableSizes) => void` | Gets the sizes once a change settles.                                                |
+| `onChange`     | `(sizes: resizable.Sizes) => void` | Gets every panel's size each time one changes, also during a drag.                   |
+| `onChangeEnd`  | `(sizes: resizable.Sizes) => void` | Gets the sizes once a change settles.                                                |
 
 Shift multiplies `step` by ten.
 
@@ -126,7 +126,7 @@ The root passes anything a `<div>` accepts to its element, except `onChange`.
 | Prop          | Type                   | What it does                                                                                  |
 | ------------- | ---------------------- | --------------------------------------------------------------------------------------------- |
 | **`value`**   | `string`               | Required. The panel's name. It keys the sizes record and becomes the panel's `id`.            |
-| `orientation` | `ResizableOrientation` | Makes this panel hold a nested group, laid out along that axis.                               |
+| `orientation` | `resizable.Orientation` | Makes this panel hold a nested group, laid out along that axis.                               |
 
 The `value` becomes an `id`, so it must be unique on the page.
 
@@ -164,7 +164,7 @@ Every screen reader then reads the same name. Name the divider with `aria-label`
 | `max`           | `number`               | The largest share that panel can have. The default is 100.                     |
 | `collapsible`   | `boolean`              | Lets **Enter** fold the panel and bring it back.                               |
 | `collapsedSize` | `number`               | The panel's share while it is folded. The default is 0.                        |
-| `orientation`   | `ResizableOrientation` | The axis of the group this divider sits in. Omit it to use the root's axis.    |
+| `orientation`   | `resizable.Orientation` | The axis of the group this divider sits in. Omit it to use the root's axis.    |
 | `aria-label`    | `string`               | The divider's name. It is read through `aria-labelledby`, as described above. |
 
 | Attribute                        | Present when                           | Use it for                                                         |

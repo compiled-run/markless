@@ -6,18 +6,16 @@ export {
 	TreeItemTrigger as itemtrigger,
 	TreeLabel as label,
 	TreeRoot as root,
-	treeItemState,
 	// One node's instance, for a consumer whose own part sits inside a node.
 	treeItemState as itemstate,
-	treeState,
 	treeState as state,
 } from './tree.tsrx';
 export type {
-	TreeItemContentProps,
-	TreeItemIndicatorProps,
-	TreeItemLabelProps,
-	TreeItemProps,
-	TreeItemTriggerProps,
-	TreeLabelProps,
-	TreeRootProps,
+	TreeItemContentProps as ItemContentProps,
+	TreeItemIndicatorProps as ItemIndicatorProps,
+	TreeItemLabelProps as ItemLabelProps,
+	TreeItemProps as ItemProps,
+	TreeItemTriggerProps as ItemTriggerProps,
+	TreeLabelProps as LabelProps,
+	TreeRootProps as RootProps,
 } from './tree-types.ts';

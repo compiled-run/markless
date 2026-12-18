@@ -3,18 +3,16 @@ export {
 	ButtonGroupItemField as itemfield,
 	ButtonGroupLabel as label,
 	ButtonGroupRoot as root,
-	buttongroupItemState,
 	// One item's instance, for a consumer whose own part sits inside an item.
 	buttongroupItemState as itemstate,
-	buttongroupState,
 	buttongroupState as state,
 } from './buttongroup.tsrx';
 export type {
-	ButtonGroupItemFieldProps,
-	ButtonGroupItemProps,
-	ButtonGroupLabelProps,
-	ButtonGroupOrientation,
-	ButtonGroupRootProps,
-	ButtonGroupValue,
+	ButtonGroupItemFieldProps as ItemFieldProps,
+	ButtonGroupItemProps as ItemProps,
+	ButtonGroupLabelProps as LabelProps,
+	ButtonGroupOrientation as Orientation,
+	ButtonGroupRootProps as RootProps,
+	ButtonGroupValue as Value,
 } from './buttongroup-types.ts';
 export { heldValues } from './buttongroup-values.ts';

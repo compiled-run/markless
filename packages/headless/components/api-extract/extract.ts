@@ -125,6 +125,66 @@ const exportedSymbol = (
 
 const typeText = (module: YukuModule, node: AstNode) => module.source.slice(node.start, node.end);
 
+/** The name a family's index exports a declaration under, keyed by where it is declared. */
+type PublicNames = ReadonlyMap<string, string>;
+
+const declarationKey = ({ module, node }: Resolved) => `${module.path}:${node.start}`;
+
+const publicNamesOf = (analyzer: YukuAnalyzer, index: YukuModule): PublicNames => {
+	const names = new Map<string, string>();
+	for (const entry of index.exports) {
+		if (!entry.typeOnly || !entry.name || !entry.fromName || entry.name === entry.fromName)
+			continue;
+		const target = entry.resolvedFile;
+		const symbol = target?.rootScope.lookup(entry.fromName, 'type');
+		const resolved = target && symbol ? resolveSymbol(analyzer, target, symbol) : null;
+		if (resolved) names.set(declarationKey(resolved), entry.name);
+	}
+
+	return names;
+};
+
+/**
+ * A type as authored, except that a type the family exports under another name
+ * (`ResizableSizes` as `Sizes`) is written the way an author can import it.
+ */
+const publicTypeText = (
+	analyzer: YukuAnalyzer,
+	module: YukuModule,
+	node: AstNode,
+	publicNames: PublicNames,
+): string => {
+	const renames: { start: number; end: number; name: string }[] = [];
+	const visit = (value: unknown): void => {
+		if (Array.isArray(value)) {
+			for (const child of value) visit(child);
+			return;
+		}
+		if (!value || typeof value !== 'object') return;
+		const candidate = value as AstNode;
+		if (candidate.type === 'TSTypeReference') {
+			const typeName = candidate['typeName'] as AstNode & { name?: string };
+			if (typeName?.type === 'Identifier' && typeName.name) {
+				const symbol = module.rootScope.lookup(typeName.name, 'type');
+				const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
+				const name = resolved ? publicNames.get(declarationKey(resolved)) : undefined;
+				if (name) renames.push({ start: typeName.start, end: typeName.end, name });
+			}
+		}
+		for (const [key, child] of Object.entries(candidate)) if (key !== 'type') visit(child);
+	};
+	visit(node);
+
+	let text = '';
+	let at = node.start;
+	for (const rename of renames.sort((a, b) => a.start - b.start)) {
+		text += module.source.slice(at, rename.start) + rename.name;
+		at = rename.end;
+	}
+
+	return text + module.source.slice(at, node.end);
+};
+
 const memberName = (member: AstNode): string | null => {
 	const key = member['key'] as AstNode & { name?: string; value?: string };
 	if (!key) return null;
@@ -136,27 +196,27 @@ const memberName = (member: AstNode): string | null => {
  * A prop type is kept as authored. The one substitution is a package-local
  * alias that names a set of values rather than a shape: a docs table wants the
  * four sides, not the word `PopoverSide`. An alias over an object or another
- * named type keeps its name, which is what a reader can look up.
+ * named type keeps its public name, which is what a reader can look up.
  */
 const displayedPropType = (
 	analyzer: YukuAnalyzer,
 	module: YukuModule,
 	annotation: AstNode,
+	publicNames: PublicNames,
 ): string => {
-	if (annotation.type !== 'TSTypeReference') return typeText(module, annotation);
+	const authored = () => publicTypeText(analyzer, module, annotation, publicNames);
+	if (annotation.type !== 'TSTypeReference') return authored();
 	const typeName = annotation['typeName'] as AstNode & { name?: string };
 	if (annotation['typeArguments'] || typeName?.type !== 'Identifier' || !typeName.name) {
-		return typeText(module, annotation);
+		return authored();
 	}
 	const symbol = module.rootScope.lookup(typeName.name, 'type');
 	const resolved = symbol ? resolveSymbol(analyzer, module, symbol) : null;
-	if (!resolved || resolved.node.type !== 'TSTypeAliasDeclaration') {
-		return typeText(module, annotation);
-	}
+	if (!resolved || resolved.node.type !== 'TSTypeAliasDeclaration') return authored();
 	const aliased = resolved.node['typeAnnotation'] as AstNode;
-	if (!namesValueSet(aliased)) return typeText(module, annotation);
+	if (!namesValueSet(aliased)) return authored();
 
-	return typeText(resolved.module, aliased);
+	return publicTypeText(analyzer, resolved.module, aliased, publicNames);
 };
 
 // A shape is anything that introduces members or leans on another named type;
@@ -193,13 +253,14 @@ const collectProps = (
 	module: YukuModule,
 	typeNode: AstNode,
 	seen: Set<AstNode>,
+	publicNames: PublicNames,
 ): PropEntry[] => {
 	if (seen.has(typeNode)) return [];
 	seen.add(typeNode);
 
 	if (typeNode.type === 'TSIntersectionType') {
 		return (typeNode['types'] as AstNode[]).flatMap((member) =>
-			collectProps(analyzer, module, member, seen),
+			collectProps(analyzer, module, member, seen, publicNames),
 		);
 	}
 
@@ -216,6 +277,7 @@ const collectProps = (
 			resolved.module,
 			resolved.node['typeAnnotation'] as AstNode,
 			seen,
+			publicNames,
 		);
 	}
 
@@ -231,7 +293,7 @@ const collectProps = (
 		const doc = docCommentAbove(module, member);
 		props.push({
 			name,
-			type: displayedPropType(analyzer, module, inner),
+			type: displayedPropType(analyzer, module, inner, publicNames),
 			required: member['optional'] !== true,
 			...(doc ? { doc } : {}),
 		});
@@ -282,13 +344,14 @@ const propsTypeOf = (
 	analyzer: YukuAnalyzer,
 	module: YukuModule,
 	component: AstNode,
+	publicNames: PublicNames,
 ): PropEntry[] => {
 	const pattern = (component['params'] as AstNode[] | undefined)?.[0];
 	const annotation = pattern?.['typeAnnotation'] as AstNode | undefined;
 	const inner = annotation?.['typeAnnotation'] as AstNode | undefined;
 	if (!inner) return [];
 
-	return collectProps(analyzer, module, inner, new Set());
+	return collectProps(analyzer, module, inner, new Set(), publicNames);
 };
 
 /**
@@ -322,6 +385,7 @@ const familyParts = (analyzer: YukuAnalyzer, familyDir: string): PartEntry[] => 
 	const index = analyzer.files.get(`${familyDir}/index.ts`);
 	if (!index) return [];
 
+	const publicNames = publicNamesOf(analyzer, index);
 	const parts: PartEntry[] = [];
 	const seenComponents = new Set<AstNode>();
 	for (const entry of [...index.exports].sort((a, b) => a.node.start - b.node.start)) {
@@ -339,7 +403,7 @@ const familyParts = (analyzer: YukuAnalyzer, familyDir: string): PartEntry[] => 
 		const componentName = (component['id'] as (AstNode & { name?: string }) | null)?.name;
 		const doc = partDoc(analyzer, resolved.module, component);
 		const defaults = componentDefaults(resolved.module, component);
-		const props = propsTypeOf(analyzer, resolved.module, component).map((prop) => {
+		const props = propsTypeOf(analyzer, resolved.module, component, publicNames).map((prop) => {
 			const value = defaults.get(prop.name);
 
 			return value === undefined ? prop : { ...prop, default: value };

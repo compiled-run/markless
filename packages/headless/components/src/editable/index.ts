@@ -6,15 +6,14 @@ export {
 	EditableLabel as label,
 	EditableRoot as root,
 	EditableTrigger as trigger,
-	editableState,
 	editableState as state,
 } from './editable.tsrx';
 export type {
-	EditableDescriptionProps,
-	EditableErrorProps,
-	EditableFieldProps,
-	EditableInputProps,
-	EditableLabelProps,
-	EditableRootProps,
-	EditableTriggerProps,
+	EditableDescriptionProps as DescriptionProps,
+	EditableErrorProps as ErrorProps,
+	EditableFieldProps as FieldProps,
+	EditableInputProps as InputProps,
+	EditableLabelProps as LabelProps,
+	EditableRootProps as RootProps,
+	EditableTriggerProps as TriggerProps,
 } from './editable-types.ts';

@@ -1,5 +1,4 @@
 import { state } from '@markless/core';
-import type { PadPoint } from '../index.ts';
 import { pad } from '../../index.ts';
 
 const FIELD = 'display: block; width: 200px; height: 200px';
@@ -8,7 +7,7 @@ const START = [{ id: 'offset', x: 0.25, y: 0.75 }];
 // The points live in the page, not in the family: nothing moves until `onChange`
 // or `onDrag` hands them back and they are written in again.
 export default function Controlled() @{
-	let held = state(START as readonly PadPoint[]);
+	let held = state(START as readonly pad.Point[]);
 	let calls = state(0);
 	let drags = state(0);
 

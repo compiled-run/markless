@@ -5,14 +5,13 @@ export {
 	PopoverRoot as root,
 	PopoverTitle as title,
 	PopoverTrigger as trigger,
-	popoverState,
 	popoverState as state,
 } from './popover.tsrx';
 export type {
-	PopoverCloseProps,
-	PopoverContentProps,
-	PopoverDescriptionProps,
-	PopoverRootProps,
-	PopoverTitleProps,
-	PopoverTriggerProps,
+	PopoverCloseProps as CloseProps,
+	PopoverContentProps as ContentProps,
+	PopoverDescriptionProps as DescriptionProps,
+	PopoverRootProps as RootProps,
+	PopoverTitleProps as TitleProps,
+	PopoverTriggerProps as TriggerProps,
 } from './popover-types.ts';

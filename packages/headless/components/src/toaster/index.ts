@@ -5,10 +5,8 @@ export {
 	ToasterItemIcon as itemicon,
 	ToasterItemTitle as itemtitle,
 	ToasterRoot as root,
-	toasterItemState,
 	// One message's instance, for a consumer whose own part sits inside an item.
 	toasterItemState as itemstate,
-	toasterState,
 	toasterState as state,
 } from './toaster.tsrx';
 export {
@@ -26,10 +24,10 @@ export type {
 	ToastOptions,
 	ToastRecord,
 	ToastTone,
-	ToasterItemCloseProps,
-	ToasterItemDescriptionProps,
-	ToasterItemIconProps,
-	ToasterItemProps,
-	ToasterItemTitleProps,
-	ToasterRootProps,
+	ToasterItemCloseProps as ItemCloseProps,
+	ToasterItemDescriptionProps as ItemDescriptionProps,
+	ToasterItemIconProps as ItemIconProps,
+	ToasterItemProps as ItemProps,
+	ToasterItemTitleProps as ItemTitleProps,
+	ToasterRootProps as RootProps,
 } from './toaster-types.ts';

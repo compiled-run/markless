@@ -11,12 +11,12 @@
 export { pageRange as entries } from './pagination-range.ts';
 export type { PageEntry } from './pagination-range.ts';
 export type {
-	PaginationBackTriggerProps,
-	PaginationForwardTriggerProps,
-	PaginationItemLinkProps,
-	PaginationItemProps,
-	PaginationItemTriggerProps,
-	PaginationRootProps,
+	PaginationBackTriggerProps as BackTriggerProps,
+	PaginationForwardTriggerProps as ForwardTriggerProps,
+	PaginationItemLinkProps as ItemLinkProps,
+	PaginationItemProps as ItemProps,
+	PaginationItemTriggerProps as ItemTriggerProps,
+	PaginationRootProps as RootProps,
 } from './pagination-types.ts';
 export {
 	PaginationBackTrigger as backtrigger,
