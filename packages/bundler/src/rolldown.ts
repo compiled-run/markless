@@ -391,8 +391,8 @@ export function createMarklessRolldownPlugin(input: {
 
 			const currentRoot = getRoot();
 			const isRoute = internalOptions.routeModules;
-			// A dev server compiles modules one request at a time and never learns every importer first.
-			if (isRoute && internalOptions.dev !== true && currentRoot) {
+			// Dev and build decide which pages only the router renders from the same importer scan, so both reach one verdict.
+			if (isRoute && currentRoot) {
 				const imported = await importedRouteModules({
 					root: currentRoot,
 					isRoute: (file) => isRoute(moduleIdFor(file, currentRoot)),

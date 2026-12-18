@@ -1503,7 +1503,23 @@ export async function navigate(
 		settle();
 		return true;
 	};
-	const focusHeld = d.activeElement !== null && d.activeElement !== d.body;
+	// A navigation that keeps the page (a new query only) leaves focus to whatever the interaction put it on.
+	const focusHeld =
+		d.activeElement !== null &&
+		d.activeElement !== d.body &&
+		new URL(leaving.key, d.baseURI).pathname !== url.pathname;
+	// A query-only navigation is the page changing its own state: a control its swap or a streamed arm replaced hands focus to the one at its place.
+	const held = d.activeElement;
+	const refocus: ScrolledBox | undefined =
+		held && held !== d.body && scope.contains(held) && new URL(leaving.key, d.baseURI).pathname === url.pathname
+			? { element: held, path: elementPath(scope, held), id: held.id, kind: boxKind(held), top: 0, left: 0 }
+			: undefined;
+	const focusBack = () => {
+		if (!refocus || refocus.element.isConnected || id !== session.navigation) return;
+		if (d.activeElement && d.activeElement !== d.body) return;
+		const placed = sameBox(scope, refocus) as HTMLElement | undefined;
+		if (placed && boxKind(placed) === refocus.kind) placed.focus({ preventScroll: true });
+	};
 	const committed = commit();
 	if (!committed) return;
 	if (restored)
@@ -1537,6 +1553,7 @@ export async function navigate(
 	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
 	if (autofocus) autofocus.focus();
 	else if (focusHeld) focusArrival(d, region, () => id === session.navigation);
+	else focusBack();
 	if (restore === 'reset') {
 		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
@@ -1547,9 +1564,17 @@ export async function navigate(
 	d.dispatchEvent(new CustomEvent(state.config.renderedEvent));
 	state.rescan();
 	const key = state.shown;
+	const armsShown = () => {
+		const arms = (w as unknown as Record<string, { idle?: (then: () => void) => void } | undefined>)[
+			state.config.streamExecutorGlobal
+		];
+		if (arms?.idle) arms.idle(focusBack);
+		else focusBack();
+	};
 	void streamAppends(d, state, fetched, end, controller.signal, arrived).then(
 		(rest) => {
 			ended();
+			if (refocus) armsShown();
 			if (rest === undefined) return;
 			state.visited.delete(key);
 			const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;

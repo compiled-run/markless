@@ -333,6 +333,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				__MARKLESS_DEBUG_ENABLED__: debugDefine,
 				__MARKLESS_DEV_ENABLED__: devDefine,
 			};
+			if (!devEnabled) bundlerTimingsOffUnlessChosen(config);
 			configDefaults(config, options, rolldownOptions);
 			if (devEnabled) {
 				includeOptimizedDeps(config, [
@@ -734,6 +735,23 @@ function skipDuplicateBuilds(builder: ViteBuilder, names: readonly string[]) {
 		}
 		return build(environment);
 	};
+}
+
+type BundlerChecks = { checks?: { bundlerTimings?: boolean; pluginTimings?: boolean } };
+
+// The bundler's plugin-timings notice names Markless's own callbacks, which an app author cannot act on.
+function bundlerTimingsOffUnlessChosen(config: UserConfig): void {
+	const build = (config.build ??= {}) as { rolldownOptions?: BundlerChecks; rollupOptions?: BundlerChecks };
+	// Only an explicit `true` keeps it: a client build in its own process sees the `false` this function wrote.
+	const chosen = (options: BundlerChecks | undefined) =>
+		options?.checks?.bundlerTimings === true || options?.checks?.pluginTimings === true;
+	if (chosen(build.rolldownOptions) || chosen(build.rollupOptions)) return;
+	const off = (options: BundlerChecks) => {
+		options.checks = { ...options.checks, bundlerTimings: false };
+	};
+	off((build.rolldownOptions ??= {}));
+	const worker = (config.worker ??= {}) as { rolldownOptions?: BundlerChecks };
+	off((worker.rolldownOptions ??= {}));
 }
 
 function configDefaults(

@@ -59,6 +59,16 @@ export default function Arms() @{
 						<button type="submit">Add in opened</button>
 					</form>
 				}
+				<form method="post" action="/api/todos" data-arm-form="repeat">
+					<input name="title" aria-label="Title in repeat" />
+					@for (const todo of todos; key todo.id) {
+						<label>
+							<input type="radio" name="after" value={todo.id} />
+							{todo.title}
+						</label>
+					}
+					<button type="submit">Add in repeat</button>
+				</form>
 				<ul data-list>
 					@for (const todo of todos; key todo.id) {
 						<li>{todo.title}</li>

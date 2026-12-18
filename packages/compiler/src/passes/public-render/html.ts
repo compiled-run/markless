@@ -166,7 +166,8 @@ function ssrAsyncKeySource(
 		const { name, members } = dependency.local;
 		reads.push(name + members.map((member) => `?.[${JSON.stringify(member)}]`).join(''));
 	}
-	return `({read})=>[${reads.join(',')}]`;
+	// The browser's key shape (web async-plane.ts): one value as itself unless it is an object, else the list.
+	return reads.length > 1 ? `({read})=>[${reads.join(',')}]` : `({read})=>{const k=${reads[0]};return Object(k)===k?[k]:k}`;
 }
 
 function ssrAsyncRunnerSource(

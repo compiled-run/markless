@@ -268,7 +268,7 @@ async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext
 	const marklessSsrBranches = [];
 	const marklessSsrAsyncSnapshots = [];
 	const marklessSsrAsyncRuns = marklessSsrRenderContext?.streaming?.runs ?? new Map();
-	const marklessSsrAsyncRunnerDefinitions = new Map([["computed:details",{run:async () => ({ title: query }),key:({read})=>[query],dependencies:[],async:true}]]);
+	const marklessSsrAsyncRunnerDefinitions = new Map([["computed:details",{run:async () => ({ title: query }),key:({read})=>{const k=query;return Object(k)===k?[k]:k},dependencies:[],async:true}]]);
 	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
 	if(typeof query!=='undefined')marklessSsrRenderStateValues.set("state:query",query);
 	const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';
