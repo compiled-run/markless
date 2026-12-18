@@ -513,11 +513,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const storageCells = compiled.moduleGraphInterface.render.components.some(
 		(component) => component.storageCells === true,
 	);
-	const pageNeedsFullResume = needsFullResume(
-		compiled.protocolState,
-		compiled.protocolView,
-		compiled.runtimeDemandMap,
-	);
+	// A page updated in place writes its url into the graph, which only the full runtime holds.
+	const pageNeedsFullResume =
+		compiled.semanticGraph.pageQueryInPlace === true ||
+		needsFullResume(compiled.protocolState, compiled.protocolView, compiled.runtimeDemandMap);
 	const prerenderClosureNeedsWake =
 		pageNeedsFullResume || (input.prerenderRecords === true && linkedChildHasBrowserTriggers);
 	const emitsPrerenderWakeVariant =
@@ -718,6 +717,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				// pages (artifact-shaped package children) emit ordinary render
 				// data, so records mode must not import from it.
 				needsFullResume: prerenderClosureNeedsWake,
+				followsPageUrl: compiled.semanticGraph.pageQueryInPlace === true,
 				// Trigger groups are the staged FIRST choice, not a replacement:
 				// the unmatched-interaction fallback derives from the render-data
 				// surface, so staged modules keep their prerenderDataId.
@@ -1588,7 +1588,7 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 	};
 }
 
-// The router renders a page anew rather than changing its props, when no module renders it as a child.
+// The router renders a page anew rather than changing its props, when no module renders it as a child and a query-only navigation does not update it in place.
 function routerRendered(
 	input: CompiledTransformInput,
 	compiled: Awaited<ReturnType<typeof compileTsrxModule>>,
@@ -1596,6 +1596,7 @@ function routerRendered(
 ): boolean {
 	return (
 		input.routeRoot === true &&
+		compiled.semanticGraph.pageQueryInPlace !== true &&
 		compiled.semanticGraph.components?.some(
 			(component) => component.name === componentName && component.exportName === 'default',
 		) === true
