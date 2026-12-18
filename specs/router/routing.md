@@ -304,8 +304,10 @@ networks, `'fast'` ones, or `'none'`:
   nearest the pointer (else the viewport's centre) first, as links scroll in.
 - `idle` (default `'fast'`): once the page is idle, up to six page links on
   screen.
-- `concurrency` (default 2): viewport and idle fetches in flight at once; the
-  rest wait for a free slot. Intent fetches are outside it: a hover or press
+- `concurrency` (default 6, as many as the idle tier's links): viewport and
+  idle fetches in flight at once; the rest wait for a free slot. With the
+  default, the links on screen when the page goes idle are all fetched
+  together, so each is on hand one server answer after load. Intent fetches are outside it: a hover or press
   never waits for a slot, and guesses still arriving are cancelled to make
   room for it.
 - `budget` (default 2 MiB, `FRAGMENT_GUESS_BUDGET_BYTES`): wire bytes viewport

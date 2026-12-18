@@ -173,6 +173,7 @@
 		"packages/router/test/vite/handler-inline-import.test.ts",
 		"packages/router/test/vite/handles-after-navigation.test.ts",
 		"packages/router/test/vite/hash-route-settle.test.ts",
+		"packages/router/test/vite/idle-links-at-once-built.test.ts",
 		"packages/router/test/vite/idle-wake-refresh.test.ts",
 		"packages/router/test/vite/if-arm-guard.test.ts",
 		"packages/router/test/vite/inline-css.test.ts",
