@@ -250,6 +250,8 @@ export type WalkState = {
 	forms: FormCandidate[];
 	/** Elements with a `formmethod` attribute, which may submit their form with another method. */
 	formMethodHosts: string[];
+	/** Hidden inputs and buttons, whose bound `value` a form reset leaves as it is. */
+	resetLeavesValueHosts: string[];
 	/** The host element each component edge sits inside, in its parent's own markup. */
 	edgeHosts: Map<string, string>;
 	currentHelperCall: HelperStateCallSite | null;
@@ -430,6 +432,7 @@ export function createWalkState(input: {
 		authoredSubmitAriaDisabled: [],
 		forms: [],
 		formMethodHosts: [],
+		resetLeavesValueHosts: [],
 		edgeHosts: new Map(),
 		currentHelperCall: null,
 		helperFunctions: new Map(),
