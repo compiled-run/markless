@@ -388,8 +388,9 @@ export function runFragmentNavigation(
 	const allows = (level: number) =>
 		!connection?.saveData && d.visibilityState !== 'hidden' && onNetwork(level);
 	const pageKey = (url: URL) => url.pathname + url.search;
-	// Pages this tab already fetched, for any reason: the idle tier never downloads one again; a hover or a press still does.
-	const fetched = new Set<string>();
+	// Pages the page shown already fetched ahead, and pages whose fetch ahead failed or ran over budget in this tab: the idle tier does not download them again; a hover or a press still does.
+	let fetched = new Set<string>();
+	const refused = new Set<string>();
 	let module: Promise<FragmentEntryModule> | undefined;
 	// Even a loaded module's import() resolves a task later, after the next paint: a click on a pressed link calls it directly.
 	let loaded: FragmentEntryModule | undefined;
@@ -781,7 +782,10 @@ export function runFragmentNavigation(
 		(entry as { result: Promise<FragmentFetched> }).result = read();
 		entry.result.catch(() => {
 			received();
-			if (entry.phase !== GONE) move(entry, GONE);
+			if (entry.phase !== GONE) {
+				refused.add(key);
+				move(entry, GONE);
+			}
 			queueMicrotask(pumpIdle);
 		});
 		return entry;
@@ -849,7 +853,17 @@ export function runFragmentNavigation(
 			if (!current || stamps.get(current) !== stamp) return;
 			state.prefetches.delete(key);
 			current.abort();
+			renew(key);
 		}, config.prefetchTtlMs);
+	};
+	// The idle scan's links in view on the page shown: an answer of theirs that stops being usable is fetched again at idle, not at the press.
+	let watched = new Map<string, URL>();
+	const renew = (key: string) => {
+		const url = watched.get(key);
+		if (!url || state.prefetches.has(key) || refused.has(key)) return;
+		fetched.delete(key);
+		if (!idleQueue.some((queued) => pageKey(queued) === key)) idleQueue.push(url);
+		queueMicrotask(pumpIdle);
 	};
 	// What the page shown may still fetch ahead, one state moved only by `speculate`: PAUSED while a navigation
 	// is on its way, then for each page shown SHOWN, ARMED at its first idle moment, and WATCHING once the idle scan ran.
@@ -868,7 +882,9 @@ export function runFragmentNavigation(
 	};
 	let idleQueue: URL[] = [];
 	const unfetched = (url: URL) =>
-		!state.prefetches.has(pageKey(url)) && !fetched.has(pageKey(url));
+		!state.prefetches.has(pageKey(url)) &&
+		!fetched.has(pageKey(url)) &&
+		!refused.has(pageKey(url));
 	// Idle and viewport guesses share the app's concurrency and wait for a free slot rather than cancel one another.
 	const pumpIdle = () => {
 		if (speculation.phase < ARMED) return;
@@ -921,6 +937,7 @@ export function runFragmentNavigation(
 	const settle = (key: string) => {
 		speculate(PAUSED);
 		idleQueue = [];
+		watched = new Map();
 		viewport?.stop();
 		for (const [other, entry] of state.prefetches)
 			if (other !== key && inFlight(entry)) {
@@ -931,6 +948,8 @@ export function runFragmentNavigation(
 	// A page is shown: after a swap, or when a navigation was cancelled and the page it left stays.
 	const rescan = () => {
 		speculate(SHOWN, speculation.page + 1);
+		fetched = new Set();
+		watched = new Map();
 		const page = speculation.page;
 		const current = () => speculation.page === page;
 		void (host.__marklessFragmentIdle ?? Promise.resolve(false)).then((measured) => {
@@ -983,8 +1002,11 @@ export function runFragmentNavigation(
 					visible.set(pageKey(url), url);
 				}
 				idleQueue = [];
-				for (const url of visible.values())
+				visible.delete(state.shown);
+				for (const [key, url] of visible) {
+					if (watched.size < config.idleFragments) watched.set(key, url);
 					if (idleQueue.length < config.idleFragments && unfetched(url)) idleQueue.push(url);
+				}
 				pumpIdle();
 			};
 			if (w.requestIdleCallback) w.requestIdleCallback(arm, { timeout: 3000 });
@@ -1033,6 +1055,8 @@ export function runFragmentNavigation(
 		state.prefetches.clear();
 		state.visited.clear();
 	};
+	// Fetch writes not yet answered: links in view are fetched again once the last one answers.
+	let writing = 0;
 	d.addEventListener('submit', wrote, true);
 	const read = new Set(['GET', 'HEAD', 'OPTIONS']);
 	const send = w.fetch;
@@ -1049,8 +1073,14 @@ export function runFragmentNavigation(
 					location.origin;
 			} catch {}
 			if (same) {
+				writing++;
 				wrote();
-				response.then(wrote, wrote);
+				const answered = () => {
+					writing--;
+					wrote();
+					if (!writing) for (const key of watched.keys()) renew(key);
+				};
+				response.then(answered, answered);
 			}
 		}
 		return response;
