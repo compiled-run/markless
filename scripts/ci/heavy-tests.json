@@ -55,6 +55,7 @@
 		"packages/bundler/test/build-directory-independence.test.ts",
 		"packages/bundler/test/build-emit-burst.test.ts",
 		"packages/bundler/test/bundle-size-symbol-table.test.ts",
+		"packages/bundler/test/bundler-timings-notice.test.ts",
 		"packages/bundler/test/chunk-import-map.test.ts",
 		"packages/bundler/test/compile-cache-size.test.ts",
 		"packages/bundler/test/compiler-warnings.test.ts",
