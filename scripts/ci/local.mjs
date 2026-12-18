@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleOwnerUid, consoleSessionProblem } from './console-session.mjs';
+import { nodeBuildProblem, runningNode, workflowNodeMajors } from './node-build.mjs';
 import { recordPass, workingTree } from './pass-record.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -284,7 +285,7 @@ const readWorkflow = (workflowPath) => {
 			runsOn: job['runs-on'],
 		});
 	}
-	return { file, jobs };
+	return { file, jobs, nodeMajors: workflowNodeMajors(doc) };
 };
 
 const comboLabel = (combo) => {
@@ -393,6 +394,11 @@ const selectJobs = (workflow, options) => {
 
 const runJobs = (workflow, options) => {
 	const selected = selectJobs(workflow, options);
+	const wrongNode = options.dryRun ? null : nodeBuildProblem(runningNode(), workflow.nodeMajors);
+	if (wrongNode) {
+		console.error(wrongNode);
+		return 1;
+	}
 	const results = [];
 	const baseEnv = { ...process.env, CI: 'true' };
 
