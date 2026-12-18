@@ -79,6 +79,19 @@ export function componentsWithUpdateMoments(
 	);
 }
 
+/** Components that have a submit record themselves, or render a component that does. */
+export function componentsWithSubmitRecords(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.events.flatMap((event) => (event.componentName && event.eventName === 'submit' ? [event.componentName] : [])),
+		importedModuleInterfaces,
+		(component) => component.submitRecords === true,
+	);
+}
+
 /** Components that carry an `overlay` mark themselves, or render a component that does. */
 export function componentsWithOverlays(
 	graph: Pick<SemanticGraphArtifact, 'overlays' | 'componentEdges'>,

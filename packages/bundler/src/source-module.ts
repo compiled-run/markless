@@ -343,6 +343,8 @@ export function emitSourceModule(input: {
 	/** The module's tree reaches a storage() cell, its own or an imported child's. */
 	readonly storageCells?: boolean;
 	readonly hasIdleEvents?: boolean;
+	/** The module or a component it renders has a submit record (the analyzer's `submitRecords`). */
+	readonly hasSubmitEvents?: boolean;
 	/** The document and window record names this module's own elements own (`document.keydown`). */
 	readonly globalEventNames?: ReadonlyArray<string>;
 	readonly runtimeDemandMap?: unknown;
@@ -445,6 +447,9 @@ export function emitSourceModule(input: {
 		// And for `onIdle`: a CSR mount gets the idle wake only from an app module with an idle record.
 		input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly
 			? emitIdleTriggerInstall()
+			: null,
+		input.environment === 'client' && input.hasSubmitEvents === true
+			? emitArmSubmitHoldInstall()
 			: null,
 		// A composed page loads a child only as its symbols, so the relay rides there too.
 		input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0
@@ -678,6 +683,14 @@ export function emitIdleTriggerInstall(): string {
 	return [
 		"import { installMarklessIdle } from '@markless/web/fns/idle-trigger';",
 		'installMarklessIdle();',
+	].join('\n');
+}
+
+/** Only a module that renders a submit record names the hold, so a page without forms never loads it. */
+export function emitArmSubmitHoldInstall(): string {
+	return [
+		"import { installMarklessArmSubmitHold } from '@markless/web/fns/arm-submit-hold';",
+		'installMarklessArmSubmitHold();',
 	].join('\n');
 }
 
@@ -1005,6 +1018,8 @@ export function emitResumeModule(input: {
 	readonly servedScalarPlans?: unknown;
 	readonly needsFullResume?: boolean;
 	readonly hasIdleEvents?: boolean;
+	/** This module or a component it renders has a submit record (the analyzer's `submitRecords`). */
+	readonly hasSubmitEvents?: boolean;
 	/** This module or a component it renders carries an `overlay` mark (the analyzer's `overlayRecords`). */
 	readonly rendersOverlay?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
@@ -1158,6 +1173,7 @@ export function emitResumeModule(input: {
 			? emitStoragePlaneLoaderInstall()
 			: null,
 		input.hasIdleEvents ? emitIdleTriggerInstall() : null,
+		input.hasSubmitEvents ? emitArmSubmitHoldInstall() : null,
 		// Row building is pay-per-use the same way: this module is the ONLY place
 		// the mint's specifier is written, so an app whose repeats carry neither
 		// `rowTemplate` nor `emptyArm` never emits its chunk. The loader stays

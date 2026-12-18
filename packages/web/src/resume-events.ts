@@ -66,19 +66,6 @@ const loadSubmitHold = () => (submitHold ??= import('./submit-hold.ts').catch(()
 const pressRecords = new WeakMap<object, string>();
 const submittedForm = (event: ResumeDomEvent) =>
 	event.type === 'submit' && event.target?.tagName === 'FORM' ? (event.target as unknown as HTMLFormElement) : undefined;
-// A submit pressed while its arm is still wiring is cancelled at the press; submit-hold sends it again if nothing else cancelled it.
-const heldSubmits = new WeakMap<object, { cancelled: boolean }>();
-const resubmitting = (event: ResumeDomEvent) => (submittedForm(event) as { __mNative?: 1 } | undefined)?.__mNative === 1;
-function holdWiringSubmit(event: ResumeDomEvent, wiring: boolean): void {
-	const pressed = event as unknown as Event;
-	if (!wiring || !submittedForm(event) || heldSubmits.has(event) || !pressed.eventPhase || pressed.defaultPrevented) return;
-	const held = { cancelled: false };
-	const cancel = event.preventDefault!.bind(event);
-	cancel();
-	heldSubmits.set(event, held);
-	Object.defineProperty(event, 'preventDefault', { value: () => ((held.cancelled = true), cancel()) });
-	void loadSubmitHold();
-}
 
 export type ResumeRowEventMatch = {
 	readonly repeat: ResumeKeyedRepeatRecord;
@@ -542,11 +529,7 @@ export function createEventWiring(input: {
 		runPolicy = (await import('./inline/sync-policy-core-lazy.ts'))
 			.runSyncPolicyActions as never;
 	}
-	const wiringArmHolds = (target: ResumeDomElement | null) =>
-		[...((input.root as ArmRegisteringRoot).__marklessArmRegistering ?? [])].some((entry) => entry.holds(target));
 	function dispatch(event: ResumeDomEvent, dispatchOptions?: ResumeDispatchOptions): Promise<void> {
-		if (resubmitting(event)) return Promise.resolve();
-		holdWiringSubmit(event, wiringArmHolds(event.target));
 		// Another dispatch's flush may land while this one's handler still loads.
 		const releaseArrivingEdits = marklessNoteArrivingControlEdits(event);
 		const pressed = submittedForm(event);
@@ -557,11 +540,6 @@ export function createEventWiring(input: {
 			turn.start();
 			handled();
 			releaseArrivingEdits();
-			const form = heldSubmits.get(event)?.cancelled === false ? submittedForm(event) : undefined;
-			if (form)
-				void loadSubmitHold().then((module) =>
-					module?.sendHeldSubmit(form, (event as unknown as SubmitEvent).submitter, !!eventRecords.get(form as unknown as ResumeDomElement)?.get('submit')?.inPlaceSubmit),
-				);
 		});
 	}
 	// Presses that let the dispatch queue go while their arm registered, in arrival order, until each one's handler starts.
@@ -1016,8 +994,6 @@ export function createEventWiring(input: {
 		}
 	};
 	const applySyncPolicy = (event: ResumeDomEvent): void => {
-		if (resubmitting(event)) return;
-		holdWiringSubmit(event, wiringArmHolds(event.target));
 		if (event.target)
 			applyPolicies(
 				collectDispatchPath(event.target, event.type, eventRecords, rowEventRecords, event.bubbles !== false),
