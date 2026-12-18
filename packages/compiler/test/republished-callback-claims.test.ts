@@ -498,6 +498,67 @@ export function Top() @{
 	}
 });
 
+test('a value a leaf module hands on to its own inner component reaches it through a middle module', async () => {
+	for (const [outer, inner, middleName, prop, leafFile, middleFile, topFile] of [
+		['Group', 'GroupRow', 'Queue', 'selectedKey', '/w/src/rows.tsrx', '/w/src/queue.tsrx', '/w/src/page.tsrx'],
+		['Panel', 'PanelLine', 'Board', 'current', '/x/parts/panel.tsrx', '/x/parts/board.tsrx', '/x/app.tsrx'],
+	] as const) {
+		const { leaf, top, topLinked } = await compileChain({
+			leaf: {
+				file: leafFile,
+				source: `
+export function ${outer}({ ${prop} }) @{
+	<section>
+		<${inner} ${prop}={${prop}} />
+	</section>
+}
+
+function ${inner}({ ${prop} }) @{
+	<p data-on={${prop} === 'y' ? 'yes' : 'no'}>{${prop}}</p>
+}
+`,
+			},
+			middle: {
+				file: middleFile,
+				source: `
+import { ${outer} } from '${leafFile}';
+
+export function ${middleName}({ ${prop} }) @{
+	<div>
+		<${outer} ${prop}={${prop}} />
+	</div>
+}
+`,
+			},
+			top: {
+				file: topFile,
+				source: `
+import { state } from '@markless/core';
+import { ${middleName} } from '${middleFile}';
+
+export function Top() @{
+	let chosen = state(null);
+	<main>
+		<button type="button" onClick={() => (chosen = 'y')}>y</button>
+		<${middleName} ${prop}={chosen} />
+	</main>
+}
+`,
+			},
+			topLeafEdgeIds: [],
+			topMiddleEdgeId: 'component-edge:0',
+		});
+		const derive = leaf.captureAnalysis.extractedSymbols.find((symbol) => symbol.kind === 'sync-computed-derive')!;
+		const republished = topLinked.symbols.find((symbol) => symbol.captureSymbol?.kind === 'sync-computed-derive');
+		expect(republished?.chunk).toBe(`virtual:markless:symbol:${leafFile}:${derive.symbolId}`);
+		const topRow = top.captureAnalysis.boundResolverRows!.find((row) => row.loaderSymbolId === republished!.id);
+		expect(topRow?.captureSlots.map((slot) => slot.route)).toEqual([
+			expect.objectContaining({ kind: 'graph-reference', graphNodeId: 'state:chosen', path: [] }),
+		]);
+		expect(top.captureAnalysis.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+	}
+});
+
 test('an async recipe reading a prop that a row item hands its middle module stays with the middle module', async () => {
 	const { topLinked, top } = await compileChain({
 		leaf: {

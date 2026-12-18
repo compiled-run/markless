@@ -524,7 +524,11 @@ function claimedSymbolChunk(
 	const row = input
 		.captureMetadataForSource(source)
 		?.boundResolverRows?.find((candidate) => candidate.id === symbolId);
-	return row ? claimedSymbolChunk(row.baseSymbolId, input, seen) : undefined;
+	if (!row) return undefined;
+	return (
+		claimedSymbolChunk(row.baseSymbolId, input, seen) ??
+		input.symbolClaimsForSource(source)?.symbols.find((symbol) => symbol.symbolId === row.baseSymbolId)
+	);
 }
 
 function linkedImportedClaimsMissingDiagnostic(
