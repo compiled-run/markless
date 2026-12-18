@@ -203,7 +203,28 @@ export function encodeProtocolPayloadLists<T extends object>(
 	}
 	if (encoded && Object.keys(inRows).length) encoded.inRows = inRows;
 	if (encoded && paths.size) encoded.instancePaths = encodeInstancePaths(paths);
+	const boundaries = type === 'markless/view' && servedArmBoundaries(payload);
+	if (boundaries)
+		(encoded ??= { ...(payload as Record<string, unknown>) }).asyncBoundaries = boundaries;
 	return (encoded as T | undefined) ?? payload;
+}
+
+type ServedArmBoundary = { readonly armRecords?: object };
+
+// The arm a boundary served is one record set and is served like a payload; the compiler's per-arm plan stays as it is.
+function servedArmBoundaries(payload: object): ReadonlyArray<ServedArmBoundary> | undefined {
+	const boundaries = (payload as { readonly asyncBoundaries?: ReadonlyArray<ServedArmBoundary> })
+		.asyncBoundaries;
+	if (!boundaries?.some(({ armRecords }) => armRecords && !Array.isArray(armRecords)))
+		return undefined;
+	return boundaries.map((boundary) =>
+		boundary.armRecords && !Array.isArray(boundary.armRecords)
+			? {
+					...boundary,
+					armRecords: encodeProtocolPayloadLists('markless/view', boundary.armRecords),
+				}
+			: boundary,
+	);
 }
 
 type ArmRecords = {
