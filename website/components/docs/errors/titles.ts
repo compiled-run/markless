@@ -199,6 +199,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ELEMENT_GUARD_RETURN_UNSUPPORTED: 'A guard returns an element',
 	MARKLESS_IMPORTED_SYMBOL_CLAIMS_MISSING: 'An imported component was built by an older Markless',
 	MARKLESS_PAYLOAD_INVALID: 'The page’s state data is broken',
+	MARKLESS_PLAIN_EXPORT_NAME_RESERVED: 'A .tsrx file exports a name its compiled module already uses',
 	MARKLESS_PRERENDER_WAKE_RESOLVER_MISSING: 'A prerendered page has nothing to load its code',
 	MARKLESS_PROTOCOL_VERSION_MISMATCH: 'The page was rendered by a different Markless version',
 	MARKLESS_PUBLIC_RENDER_GATE_PLAN_DISAGREEMENT: 'A component passed its checks but has no render plan',

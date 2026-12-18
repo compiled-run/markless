@@ -1693,11 +1693,11 @@ export const errorIndex: ErrorIndex = {
 			codes: [
 				{
 					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
-					title: '',
+					title: 'A .tsrx file exports a name its compiled module already uses',
 					chip: 'error',
 					kind: 'build error',
 					guided: false,
-					words: ' markless_plain_export_name_reserved a markless build tooling error from @markless/bundler.',
+					words: 'a .tsrx file exports a name its compiled module already uses markless_plain_export_name_reserved a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_CATCH_RESET_GRAPH_MISSING',
