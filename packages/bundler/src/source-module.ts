@@ -8,7 +8,11 @@ import type {
 } from '@markless/web/inline/resumer';
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
-import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
+import {
+	ASYNC_PROTOCOL_VERSION,
+	PAGE_URL_FOLLOW_EXPORT,
+	hasLiveSharedDefinitions,
+} from '@markless/serializer';
 import type {
 	PlainExportsArtifact,
 	RuntimeDemandMapArtifact,
@@ -1004,6 +1008,8 @@ export function emitResumeModule(input: {
 	// Scalar plans of a module compiled for the conservative demand class, for payload-document containers.
 	readonly servedScalarPlans?: unknown;
 	readonly needsFullResume?: boolean;
+	/** The page follows a navigation that changes only its query in place (the analyzer's `pageQueryInPlace`). */
+	readonly followsPageUrl?: boolean;
 	readonly hasIdleEvents?: boolean;
 	/** This module or a component it renders carries an `overlay` mark (the analyzer's `overlayRecords`). */
 	readonly rendersOverlay?: boolean;
@@ -1158,6 +1164,14 @@ export function emitResumeModule(input: {
 			? emitStoragePlaneLoaderInstall()
 			: null,
 		input.hasIdleEvents ? emitIdleTriggerInstall() : null,
+		input.followsPageUrl
+			? [
+					"import { marklessFollowPageUrl as marklessWritePageUrl } from '@markless/web/fns/page-url';",
+					`export function ${PAGE_URL_FOLLOW_EXPORT}(root, href) {`,
+					'\treturn marklessWritePageUrl(root, href, resumeContainerEvent);',
+					'}',
+				].join('\n')
+			: null,
 		// Row building is pay-per-use the same way: this module is the ONLY place
 		// the mint's specifier is written, so an app whose repeats carry neither
 		// `rowTemplate` nor `emptyArm` never emits its chunk. The loader stays
