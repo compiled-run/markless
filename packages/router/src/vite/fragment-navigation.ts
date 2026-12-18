@@ -797,8 +797,8 @@ export function runFragmentNavigation(
 	};
 	const prefetch = (url: URL, code = true, started?: FragmentEarly, idle = false) => {
 		const key = pageKey(url);
-		// A hover timer can fire after its link's page is already shown.
-		if (!config.prefetch || key === state.shown) return;
+		// A hover timer can fire after its link's page is already shown; a kept copy that follows changes needs no fetch.
+		if (!config.prefetch || key === state.shown || keeps(url)) return;
 		const existing = state.prefetches.get(key);
 		// An idle-fetched page still needs its code on intent, or the swap fetches it a round late.
 		if (existing && fresh(existing, w.performance.now())) {
@@ -999,6 +999,18 @@ export function runFragmentNavigation(
 		entry.writes === state.writes &&
 		now - entry.at < config.prefetchTtlMs &&
 		(entry.expires === undefined || now < entry.expires);
+	// Read once per kept copy: the changes tag the server put in the copy's own head.
+	const following = new Map<string, { readonly text: string; readonly follows: boolean }>();
+	const keeps = (url: URL) => {
+		const key = pageKey(url);
+		const text = state.visited.get(key);
+		if (text === undefined) return false;
+		const known = following.get(key);
+		if (known?.text === text) return known.follows;
+		const follows = parse(url.href, text).doc.head.querySelector(`meta[name="${config.changesMetaName}"]`) !== null;
+		following.set(key, { text, follows });
+		return follows;
+	};
 	const state: FragmentNavigationState = {
 		config,
 		routes,
@@ -1011,6 +1023,7 @@ export function runFragmentNavigation(
 		preloadCode,
 		request,
 		prefetch,
+		keeps,
 		parse,
 		rescan,
 		scrolled,
@@ -1025,6 +1038,7 @@ export function runFragmentNavigation(
 		for (const entry of state.prefetches.values()) entry.abort();
 		state.prefetches.clear();
 		state.visited.clear();
+		following.clear();
 	};
 	d.addEventListener('submit', wrote, true);
 	const read = new Set(['GET', 'HEAD', 'OPTIONS']);
