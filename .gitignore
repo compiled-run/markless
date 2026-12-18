@@ -27,9 +27,10 @@ scripts/experiments/**/node_modules
 .DS_Store
 *.log
 
-# Local planning output
+# Local planning output and the early proof-of-concept tree
 goals/
 /output/
+/poc/
 
 # Local Claude Code state (worktree copies pollute fmt/lint scans). The
 # generated agent files stay tracked so the ruler drift check still sees them.

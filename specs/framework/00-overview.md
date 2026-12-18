@@ -146,10 +146,7 @@ Protocol and payload contract types live with serializer until implementation
 tests prove a separate public protocol package is needed; until then, do not
 document or rely on deep package APIs as public framework surface.
 
-The proof implementation lives under `poc/packages/*` and proof fixtures live
-under `poc/fixtures/proofs/*`. That POC tree is executable evidence that the
-design is possible, but it is not the production source tree. Real framework
-implementation begins in root `packages/*` using the same boundaries.
+The framework is implemented in root `packages/*`.
 
 Initial internal production package map:
 
