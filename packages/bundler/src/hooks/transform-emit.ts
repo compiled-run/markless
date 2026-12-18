@@ -86,9 +86,7 @@ export function registerFirstPassArtifacts(
 			updateDevPrerenderHashes: internalOptions.updateDevPrerenderHashes,
 		});
 	} else {
-		moduleMetadata.recordCaptureMetadata(source, transformed.manifest, {
-			provisional: internalOptions.dev !== true,
-		});
+		moduleMetadata.recordCaptureMetadata(source, transformed.manifest, { provisional: true });
 		moduleMetadata.recordSymbolClaims(
 			manifestSource,
 			renderDataClaimManifest(transformed.manifest, manifestSource),
