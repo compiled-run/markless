@@ -1,0 +1,128 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/branch-arm-text"
+			],
+			"set": 640,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal-direct"
+			],
+			"delta": 36,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal-load"
+			],
+			"delta": 39,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 337,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 251,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/branch-arm-text"
+			],
+			"set": 640,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal-direct"
+			],
+			"delta": 36,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal-load"
+			],
+			"delta": 39,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 337,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -6,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 72,
+			"reason": "text written straight into an @if arm rewrites its own text node instead of re-rendering the arm (resume-branches +307 B rendered; the writer loads only on pages with such text)",
+			"date": "2026-12-18"
+		}
+	]
+}

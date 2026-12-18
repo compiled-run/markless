@@ -19,7 +19,10 @@ export function applyDirectJournalEntries(
 ): DomJournalEntry[] {
 	const deferred: DomJournalEntry[] = [];
 	for (const entry of entries) {
-		if (entry.type !== 'setText' && entry.type !== 'setAttr' && entry.type !== 'setProp') {
+		if (
+			(entry.type !== 'setText' && entry.type !== 'setAttr' && entry.type !== 'setProp') ||
+			entry.locator.endsWith(':start')
+		) {
 			deferred.push(entry);
 			continue;
 		}

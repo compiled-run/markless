@@ -5,8 +5,12 @@ type RangeJournal = typeof import('./dom-journal.ts');
 let rangeJournal: RangeJournal | undefined;
 let rangeJournalLoad: Promise<RangeJournal> | undefined;
 
+// A text written past a range's start anchor (an arm's own text node) needs the range journal's anchor lookup.
 export function isDirectJournalEntry(entry: DomJournalEntry): boolean {
-	return entry.type === 'setText' || entry.type === 'setAttr' || entry.type === 'setProp';
+	return (
+		(entry.type === 'setText' || entry.type === 'setAttr' || entry.type === 'setProp') &&
+		!entry.locator.endsWith(':start')
+	);
 }
 
 /** The journal that moves ranges, loaded once for every applier; a promise only while it still loads. */

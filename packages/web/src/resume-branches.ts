@@ -230,14 +230,14 @@ function createBranchRegistration(
 			if (at) armFlipReleasesByBoundary.set(at, [...(armFlipReleasesByBoundary.get(at) ?? []), release]);
 			input.storeContainerSubscription(release);
 		};
-		function wireRead(kind: 'test' | 'content', read: ResumeBranchRecord['testReads'][number]) {
+		function wireRead(kind: 'test' | 'content', read: NonNullable<ResumeBranchRecord['contentReads']>[number]) {
 			const release = onceRelease(
 				input.graph.subscribe({
 					// A nested branch its outer flip rewires must not share its stale wiring's id.
 					id: `branch-${kind}:${branch.armBoundaryId ? `${branch.armBoundaryId}>` : ''}${branch.id}:${read.graphNodeId}:${read.path.join('.')}`,
 					graphNodeId: read.graphNodeId,
 					path: read.path,
-					async run() {
+					async run(value: unknown) {
 						if (!wired()) return release();
 						// Hold the prior arm while the deciding async computed re-runs (the branch's only test read).
 						if (kind === 'test' && input.holdPendingFlip?.(read.graphNodeId)) return;
@@ -245,6 +245,11 @@ function createBranchRegistration(
 							? readBranchArm(input.graph, branch)
 							: currentArm;
 						if (kind === 'test' ? arm === currentArm : arm !== currentArm) return;
+						const text = kind === 'content' ? read.text : undefined;
+						if (text)
+							return text.arm === arm
+								? (await import('./fns/branch-arm-text.ts')).branchArmTextJournal(branch.id, text, value)
+								: undefined;
 						return replaceArmRange(arm);
 					},
 				}),

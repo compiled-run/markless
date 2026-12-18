@@ -246,7 +246,11 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 	});
 	const branchContentReads = input.semanticGraph.templateReads.flatMap((read) => {
 		if (!read.armScopeBranchSiteId) return [];
-		const entry = { branchSiteId: read.armScopeBranchSiteId, source: read.source };
+		const entry = {
+			branchSiteId: read.armScopeBranchSiteId,
+			source: read.source,
+			...(read.armText ? { text: read.armText } : {}),
+		};
 		if (read.computedGraphNodeId)
 			return [{ ...entry, graphNodeId: read.computedGraphNodeId, path: [] }];
 		const resolved = resolveTemplateRead(read);
