@@ -2264,6 +2264,14 @@ export type SemanticMarkupChunk = {
 		readonly name: string;
 		readonly value: string;
 	}>;
+	/** Where each `<noscript>`'s content sits in `statics`, which a served page parses as one text node; absent when none. */
+	readonly noscriptContents?: ReadonlyArray<NoscriptContent>;
+};
+
+export type NoscriptContent = {
+	readonly staticIndex: number;
+	readonly start: number;
+	readonly end: number;
 };
 
 export type SemanticMarkupArtifact = {
@@ -3870,6 +3878,8 @@ export type PublicRenderModuleInput = {
 export type PublicRenderModuleArtifact = {
 	readonly passId: 'public-render-module';
 	readonly renderDataModuleSource: string;
+	/** The browser's copy, present only where a `<noscript>` must reach the browser as text. */
+	readonly browserRenderDataModuleSource?: string;
 	readonly moduleSource: string;
 	readonly rootExportName: string | null;
 	readonly ssrModuleSource: string;

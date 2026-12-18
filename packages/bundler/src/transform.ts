@@ -628,7 +628,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 									input.filename,
 									input.moduleId ?? input.filename,
 								)
-							: compiled.publicRenderModule.renderDataModuleSource,
+							: renderDataModuleSourceFor(compiled, input.environment),
 					},
 				]
 			: []),
@@ -1224,6 +1224,14 @@ function clientBehaviorsLoader(compiled: CompileTsrxModuleResult): string[] {
 	return line ? [line] : [];
 }
 
+function renderDataModuleSourceFor(
+	compiled: CompileTsrxModuleResult,
+	environment: TransformTsrxModuleInput['environment'],
+): string {
+	const module = compiled.publicRenderModule;
+	return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;
+}
+
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
 	environment: TransformTsrxModuleInput['environment'],
@@ -1435,7 +1443,7 @@ async function prerenderDataModuleSource(
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
 		...preludes,
-		served ? served.renderDataModuleSource : compiled.publicRenderModule.renderDataModuleSource,
+		served ? served.renderDataModuleSource : renderDataModuleSourceFor(compiled, environment),
 		...factored.factories,
 		`const marklessPrerenderComponents = {${componentEntries
 			.map(

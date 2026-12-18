@@ -290,7 +290,7 @@ export function collectPublicRenderComponentDefinitions(
 				];
 			}),
 		);
-		const nativeChunks = chunks.map(({ statics: _statics, ...chunk }) => ({
+		const nativeChunks = chunks.map(({ statics: _statics, noscriptContents: _noscript, ...chunk }) => ({
 			...foldInertHosts(chunk, addressedHosts),
 			nativeTemplateId: `markless-render-data:${encodeURIComponent(moduleIdOf(input.source))}:${encodeURIComponent(componentName)}:template:${encodeURIComponent(chunk.id)}`,
 		}));
