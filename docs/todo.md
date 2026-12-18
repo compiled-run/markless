@@ -6,7 +6,7 @@ The detailed goal board lives in `docs/goals/packed-delivery-performance/`
 
 ## Publish @markless/ui, @markless/icons and @markless/ui-tools
 
-0.5.0 shipped without these three: `@markless/icons` and `@markless/ui-tools`
+0.5.0 through 0.19.0 shipped without these three: `@markless/icons` and `@markless/ui-tools`
 have never been published, and the release workflow cannot claim a new name
 (it has no npm token by design). They are marked `"private": true` in their
 `package.json` until then; their `publishConfig` stays, so
@@ -14,6 +14,23 @@ have never been published, and the release workflow cannot claim a new name
 
 To release them (needs the owner's npm login and 2FA), follow "Bringing back
 the held packages" in `docs/ci-process.md`.
+
+## After 0.19.0 (released 2026-12-18)
+
+These fixes missed 0.19.0 and go in the next minor once they are green:
+
+- The cold dev server answering 500 when two compiles of one page race
+  (`MARKLESS_RESOLVER_CLAIMS_DIVERGED`). 0.19.0 ships only the dev retry of a
+  failed page-module import (#1716); the race fix was taken out of that PR
+  because it broke two `lift-parity` browser tests.
+- A tab left open across a framework change loads its next page as a document
+  instead of throwing (#1708): over its byte budgets.
+- A served async value not loaded again when the browser first derives a key
+  input (#1703): adds 52 B gzip to docs pages that do not use it.
+- Focus after an in-place navigation (#1698): over its byte budgets.
+- The changelog generator wrote "No user-facing changes" for 0.19.0, because
+  tonight's commit subjects have no conventional-commit type. The 0.19.0 section
+  was written by hand.
 
 ## Finish the packed-delivery goal
 

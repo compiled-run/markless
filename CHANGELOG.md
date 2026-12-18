@@ -12,7 +12,52 @@ This file starts at 0.2.0. Earlier versions have no changelog entries.
 
 ## 0.19.0
 
-No user-facing changes in the released packages.
+**TLDR:** Markless 0.19.0 is about trusting your dev server and your build. A page in dev no longer dies after one failed load, the dev server and the build agree on what they refuse, builds are faster and quieter, and a long list of things that broke on real pages now just work.
+
+### Dev server and build
+
+- In dev, if a page's code fails to load once (for example on a cold server), the next press asks for it again instead of leaving the page dead until you reload.
+- The dev server and the build now give the same verdict on the same code. A value from the request passed to a child component used to be accepted by the build and refused in dev; now both accept it.
+- Your build no longer prints the bundler's plugin-timings notice for Markless's own plugins. When the notice does print, it counts only the plugins your app adds.
+- Builds are faster: the website's client build dropped about 20 seconds across three changes.
+- The dev console prints one load line, then only the steps that ran new code or failed. Pointer moves that cost nothing stay quiet.
+- A long-running dev server relinks a page after a component it uses changes, and a `<Link>` to a page you edited since the tab loaded opens it fresh.
+
+### Pages and data
+
+- A value the server already sent is not fetched again when the page wakes up in the browser.
+- On a client-rendered page, the first click no longer gets lost if the page was still starting up in the background.
+- A handler that awaits `navigate()` sees the new page's elements through a `shared()` handle.
+- `useRequest()` keeps the page's request in streamed sections, on Node and on Workers.
+- A query-only navigation, like switching a tab or a filter, keeps its CSS transitions.
+- Re-asking a value that is still loading starts it over, so a change that lands mid-load is not lost.
+
+### Components and markup
+
+- A plain function, constant or class that a `.tsrx` file exports is a real export on the server and in the browser.
+- An `@empty` block can hold components and control flow.
+- An `attach` inside an `@if` in a list row runs when that branch opens, including rows a `@try` adds later.
+- A list inside an `@if` works in rows built in the browser and in a client-rendered `@try`.
+- Text next to a component in `children` follows its value, and a prop written inline inside a `@for` row reaches the child.
+- A menu above a `@try` keeps working after the `@try` fails or resets.
+- A nested `@try` re-rendered after a refused form send draws the outer `@try` as the page shows it.
+- A `<style>` inside `<noscript>` or `<template>` stays where you wrote it.
+- `element()` handles passed down through several components bind where the innermost one renders them, and `attach` reads a `shared()` element handle as the element.
+
+### Streaming and widgets
+
+- Selects, tab sets and shared widgets that first arrive in a streamed section work on the first press after load, in dev and in production.
+- A section served with the page resumes correctly after a nested section streams into it.
+
+### New apps and your editor
+
+- A fresh pnpm app has `test` and `test:watch` scripts, passes its own check, installs with pnpm 12 without warnings or peer conflicts, and lints its `.tsrx` pages.
+- Completions work for a tag or member typed last in a block, and a component hovers with its parameter named `props`.
+- Page and api code built for Cloudflare can import `cloudflare:workers`.
+
+`@markless/ui`, `@markless/icons` and `@markless/ui-tools` are not part of this release. They ship once their npm publishing is set up.
+
+If `pnpm create markless@latest` still makes a 0.18.0 app today, that is pnpm 12 holding back versions newer than a day. Run `pnpm create markless@0.19.0`, or `npm create markless@latest`, instead.
 
 [All 56 commits since v0.18.0](https://github.com/compiled-run/markless/compare/0e319f667d83c1358f9359b3f0580b64295d044d...v0.19.0)
 
