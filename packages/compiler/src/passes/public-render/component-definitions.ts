@@ -89,7 +89,7 @@ export function collectPublicRenderComponentDefinitions(
 		renderData: input.renderData,
 	});
 	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
-	return [...componentNames].flatMap((componentName) => {
+	return withoutSiblingDerives([...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
 		const chunks = input.renderData.chunks.filter(
@@ -466,6 +466,49 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 			};
 		}
+	}));
+}
+
+type DefinitionRecord = Readonly<Record<string, unknown>> & {
+	readonly stateGraphNodeIds?: ReadonlyArray<string>;
+	readonly initialValues?: PublicRenderModuleInput['renderData']['initialValues'];
+	readonly initialValueKinds?: Readonly<Record<string, string>>;
+};
+
+// A derive belongs to the one component that claims its node; a served page strips walked-through siblings' claims, so the record a sibling evaluates must not carry it.
+function withoutSiblingDerives(
+	definitions: ReadonlyArray<DefinitionRecord>,
+): ReadonlyArray<Readonly<Record<string, unknown>>> {
+	const claimants = new Map<string, number>();
+	for (const definition of definitions)
+		for (const id of definition.stateGraphNodeIds ?? [])
+			claimants.set(id, (claimants.get(id) ?? 0) + 1);
+	return definitions.map((definition) => {
+		const own = new Set(definition.stateGraphNodeIds ?? []);
+		const kinds = definition.initialValueKinds ?? {};
+		const foreign = (initial: NonNullable<DefinitionRecord['initialValues']>[number]) =>
+			initial.value.kind === 'symbol-function' &&
+			kinds[initial.graphNodeId] !== 'shared-seed' &&
+			kinds[initial.value.symbolId] !== 'shared-seed' &&
+			!own.has(initial.graphNodeId) &&
+			claimants.has(initial.graphNodeId);
+		const initialValues = definition.initialValues ?? [];
+		if (!initialValues.some(foreign)) return definition;
+		const kept = initialValues.filter((initial) => !foreign(initial));
+		const named = new Set(
+			kept.flatMap((initial) =>
+				initial.value.kind === 'symbol-function'
+					? [initial.graphNodeId, initial.value.symbolId]
+					: [initial.graphNodeId],
+			),
+		);
+		return {
+			...definition,
+			initialValues: kept,
+			initialValueKinds: Object.fromEntries(
+				Object.entries(kinds).filter(([key]) => named.has(key)),
+			),
+		};
 	});
 }
 
