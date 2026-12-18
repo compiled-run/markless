@@ -974,6 +974,8 @@ export function runFragmentNavigation(
 					const url = eligible(anchor);
 					// Only destinations the server listed as pages: a dead link is never fetched speculatively.
 					if (!url || !state.routes[url.pathname]) continue;
+					// A link that changes only this page's query (a row opening a drawer, a tab) waits for a hover or a press: each guess renders the whole page.
+					if (url.pathname === w.location.pathname) continue;
 					if (anchor.getAttribute(config.prefetchAttribute) === 'intent') continue;
 					const box = anchor.getBoundingClientRect();
 					if (!box.width || box.bottom < 0 || box.top > w.innerHeight) continue;

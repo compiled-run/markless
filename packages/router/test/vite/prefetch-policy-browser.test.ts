@@ -63,6 +63,8 @@ type Setup = {
 	// 'throw': the swap module's navigate rejects.
 	readonly navigation?: 'swap' | 'hang' | 'throw';
 	readonly heldChars?: number;
+	// Links to the landing page that change only its query, as rows opening a drawer do, placed before the others.
+	readonly rowLinks?: number;
 };
 
 type Fetch = { readonly path: string; readonly purpose?: string };
@@ -127,8 +129,13 @@ function landing(setup: Setup): string {
 		['/', []],
 		...Array.from({ length: LINKS }, (_, i) => [`/p/${i}`, []]),
 	]);
+	const rows = Array.from(
+		{ length: setup.rowLinks ?? 0 },
+		(_, index) =>
+			`<a ${LINK} href="/?open=row-${index}" style="position:absolute;left:400px;top:${index * 40 + 45}px;height:30px;width:200px">row ${index}</a>`,
+	).join('');
 	return `<!doctype html><html><head></head><body style="margin:0;height:${LINKS * 40 + 600}px">
-<a ${LINK} href="/" ${PREFETCH_ATTRIBUTE}="none" style="position:absolute;left:400px;top:5px">home</a>${links}<script>
+<a ${LINK} href="/" ${PREFETCH_ATTRIBUTE}="none" style="position:absolute;left:400px;top:5px">home</a>${rows}${links}<script>
 const d = document;
 d.__marklessFragmentIdle = new Promise((done) => (window.__gate = done));
 window.__navigated = [];
@@ -181,7 +188,7 @@ async function open(setup: Setup) {
 			const url = new URL(String(input), location.href);
 			if (url.pathname.startsWith(`${prefix}/`))
 				fetches.push({
-					path: url.pathname.slice(prefix.length),
+					path: url.pathname.slice(prefix.length) + url.search,
 					purpose: (init?.headers as Record<string, string> | undefined)?.purpose,
 				});
 			return send.call(this, input, init);
@@ -331,6 +338,18 @@ describe('idle tier', () => {
 			expect(inView).toContain(fetch.path);
 			expect(fetch.purpose).toBe('prefetch');
 		}
+		await s.page.close();
+	});
+
+	test('it leaves out links that change only the query of the page shown; a hover still fetches one', async () => {
+		const s = await open({ rowLinks: 6 });
+		await s.measured(true);
+		await expect.poll(s.idle).toBe(1);
+		await expect.poll(async () => (await s.fetches()).length).toBe(6);
+		await expect.poll(s.allArrived).toBe(true);
+		for (const path of await s.paths()) expect(inView).toContain(path);
+		await s.page.hover('a[href="/?open=row-2"]');
+		await expect.poll(s.paths).toContain('/?open=row-2');
 		await s.page.close();
 	});
 
