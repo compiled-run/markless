@@ -10,6 +10,12 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.20.0
+
+No user-facing changes in the released packages.
+
+[All 15 commits since v0.19.0](https://github.com/compiled-run/markless/compare/8ac151b9b40cf1cd703a233ef843a7105831c9b4...v0.20.0)
+
 ## 0.19.0
 
 **TLDR:** Markless 0.19.0 is about trusting your dev server and your build. A page in dev no longer dies after one failed load, the dev server and the build agree on what they refuse, builds are faster and quieter, and a long list of things that broke on real pages now just work.
