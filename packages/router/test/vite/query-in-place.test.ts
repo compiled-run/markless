@@ -85,14 +85,23 @@ const readNextFrame = (page: Page, name?: string) =>
 		};
 	}, name);
 
-const clickAndReadNextFrame = (page: Page, name: string) => readNextFrame(page, name);
+// The pointer's warm-up has started the page's runtime and code: what a press then writes reaches the page in its own task.
+const warmed = (page: Page) =>
+	page.waitForFunction(
+		() => typeof (document as Document & { __mQ?: { writer?: unknown } }).__mQ?.writer === 'function',
+	);
+
+const clickAndReadNextFrame =(page: Page, name: string) => readNextFrame(page, name);
 const pageNow = (page: Page) => readNextFrame(page);
 
 test('a filter link on a page that reads the query only in computed values shows its rows in the same frame, fetching nothing for the page', async () => {
 	const { page, errors, later, fragments } = await open('/jobs');
 	await expect.poll(() => page.locator('[data-list] li').count()).toBe(4);
+	// A slow CI runner, at its slowest: the press must still reach the page in its own task.
+	await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
 	// The pointer reaching a link starts the page's own interaction code, as any first gesture on it does.
 	await page.getByRole('link', { name: 'Plumbing', exact: true }).hover();
+	await warmed(page);
 	await page.waitForLoadState('networkidle');
 	expect(later.filter((path) => !path.endsWith('.js'))).toEqual([]);
 	const firstPress = later.length;
@@ -193,6 +202,7 @@ test('a page swapped in from another page updates in place too, and Back leaves 
 	await page.getByRole('link', { name: 'Jobs' }).click();
 	await expect.poll(() => page.locator('[data-list] li').count()).toBe(4);
 	await page.getByRole('link', { name: 'Plumbing', exact: true }).hover();
+	await warmed(page);
 	await page.waitForLoadState('networkidle');
 	const before = later.length;
 	expect(await clickAndReadNextFrame(page, 'Plumbing')).toEqual({
