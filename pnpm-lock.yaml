@@ -1027,19 +1027,31 @@ importers:
 
   packages/headless/components:
     dependencies:
+      '@iconify/json':
+        specifier: ^2.2.382
+        version: 2.2.483
+      '@iconify/utils':
+        specifier: ^3.1.7
+        version: 3.1.7
       '@markless/core':
         specifier: workspace:*
         version: link:../../core
       '@markless/device':
         specifier: workspace:*
         version: link:../../device
-      '@markless/icons':
-        specifier: workspace:*
-        version: link:../icons
-      '@markless/ui-tools':
-        specifier: workspace:*
-        version: link:../tools
+      '@tsrx/yuku':
+        specifier: 0.9.0
+        version: 0.9.0
+      magic-string:
+        specifier: ^0.30.17
+        version: 0.30.21
+      vite:
+        specifier: npm:@voidzero-dev/vite-plus-core@1.3.0
+        version: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)'
     devDependencies:
+      '@iconify/types':
+        specifier: ^2.0.0
+        version: 2.0.0
       '@markless/compiler':
         specifier: workspace:*
         version: link:../../compiler
@@ -1052,9 +1064,6 @@ importers:
       '@tsrx/content-mapper':
         specifier: 0.1.2
         version: 0.1.2
-      '@tsrx/yuku':
-        specifier: 0.9.0
-        version: 0.9.0
       axe-core:
         specifier: 4.13.0
         version: 4.13.0
@@ -1064,25 +1073,6 @@ importers:
       yuku:
         specifier: ^0.30.0
         version: 0.30.1
-
-  packages/headless/icons:
-    dependencies:
-      '@iconify/json':
-        specifier: ^2.2.382
-        version: 2.2.483
-      '@iconify/utils':
-        specifier: ^3.1.7
-        version: 3.1.7
-      '@tsrx/yuku':
-        specifier: 0.9.0
-        version: 0.9.0
-      magic-string:
-        specifier: ^0.30.17
-        version: 0.30.21
-    devDependencies:
-      '@iconify/types':
-        specifier: ^2.0.0
-        version: 2.0.0
 
   packages/headless/sr-app:
     dependencies:
@@ -1109,32 +1099,20 @@ importers:
         specifier: 1.3.0
         version: 1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1)
 
-  packages/headless/tools:
-    dependencies:
-      '@markless/icons':
-        specifier: workspace:*
-        version: link:../icons
-      vite:
-        specifier: npm:@voidzero-dev/vite-plus-core@1.3.0
-        version: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)'
-
   packages/mobile:
     dependencies:
       '@markless/compiler':
         specifier: workspace:*
         version: link:../compiler
-      '@markless/icons':
-        specifier: workspace:*
-        version: link:../headless/icons
       '@markless/router':
         specifier: workspace:*
         version: link:../router
       '@markless/serializer':
         specifier: workspace:*
         version: link:../serializer
-      '@markless/ui-tools':
+      '@markless/ui':
         specifier: workspace:*
-        version: link:../headless/tools
+        version: link:../headless/components
       '@markless/web':
         specifier: workspace:*
         version: link:../web
@@ -1148,9 +1126,6 @@ importers:
       '@markless/core':
         specifier: workspace:*
         version: link:../core
-      '@markless/ui':
-        specifier: workspace:*
-        version: link:../headless/components
       scule:
         specifier: 1.3.0
         version: 1.3.0
@@ -7104,7 +7079,7 @@ snapshots:
 
   magic-string@0.30.21:
     dependencies:
-      '@jridgewell/sourcemap-codec': 1.5.5
+      '@jridgewell/sourcemap-codec': 1.6.0
 
   magic-string@1.4.3:
     dependencies:

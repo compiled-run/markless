@@ -13,7 +13,7 @@ export function icons(input: IconsOptions = {}): Plugin {
 	const options = resolveOptions(input);
 	const transform = iconSourceTransform(input);
 	return {
-		name: '@markless/icons',
+		name: '@markless/ui',
 		enforce: 'pre',
 		transform: {
 			order: 'pre',
@@ -23,7 +23,7 @@ export function icons(input: IconsOptions = {}): Plugin {
 				const { code: transformed, warnings } = await transform(code, filename);
 				for (const message of warnings) this.warn(message);
 				if (transformed === undefined) return;
-				if (options.debug) this.info(`@markless/icons: transformed ${filename}`);
+				if (options.debug) this.info(`@markless/ui: transformed ${filename}`);
 				return { code: transformed, map: null };
 			},
 		},
@@ -78,7 +78,7 @@ function resolveOptions(input: IconsOptions): ResolvedIconsOptions {
 		const name = packName(prefix);
 		if (!name)
 			throw new Error(
-				`@markless/icons: collection prefix ${prefix} does not produce a pack name`,
+				`@markless/ui: collection prefix ${prefix} does not produce a pack name`,
 			);
 		const group = byName.get(name) ?? [];
 		if (!group.includes(prefix)) group.push(prefix);
@@ -87,7 +87,7 @@ function resolveOptions(input: IconsOptions): ResolvedIconsOptions {
 	for (const [name, group] of byName) {
 		if (group.length < 2) continue;
 		throw new Error(
-			`@markless/icons: pack name ${name} is ambiguous between ${group.join(' and ')}; name one explicitly, for example packs: { ${name}: { iconifyPrefix: '${group[0]!}' } }`,
+			`@markless/ui: pack name ${name} is ambiguous between ${group.join(' and ')}; name one explicitly, for example packs: { ${name}: { iconifyPrefix: '${group[0]!}' } }`,
 		);
 	}
 	const packs = new Map([...byName].map(([name, group]) => [name, group[0]!]));
@@ -95,7 +95,7 @@ function resolveOptions(input: IconsOptions): ResolvedIconsOptions {
 		packs.set(name, value.iconifyPrefix);
 	return {
 		debug: input.debug ?? false,
-		importSources: new Set(input.importSources ?? ['@markless/icons']),
+		importSources: new Set(input.importSources ?? ['@markless/ui']),
 		packs,
 		collections: input.collections,
 		loadCollection: input.loadCollection,

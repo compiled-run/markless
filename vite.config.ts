@@ -241,26 +241,6 @@ const buildOrder: PackUserConfig[] = [
 		},
 	}),
 	marklessPack({
-		packageName: 'icons',
-		packageDirectory: 'headless/icons',
-		platform: 'node',
-		entry: {
-			index: './src/index.ts',
-			vite: './src/vite.ts',
-		},
-		// The per-icon declarations are generated, not compiled; clean: true would
-		// otherwise leave the published ./dist/packs.d.ts target absent after a build.
-		copy: ['./generated/packs.d.ts'],
-	}),
-	marklessPack({
-		packageName: 'ui-tools',
-		packageDirectory: 'headless/tools',
-		platform: 'node',
-		entry: {
-			vite: './src/vite.ts',
-		},
-	}),
-	marklessPack({
 		packageName: 'ui',
 		packageDirectory: 'headless/components',
 		platform: 'node',

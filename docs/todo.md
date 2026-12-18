@@ -4,17 +4,6 @@ Open work parked on 2026-09-25, when the focus moved to compiling to native.
 The detailed goal board lives in `docs/goals/packed-delivery-performance/`
 (gitignored, local only); this file is the durable summary.
 
-## Publish @markless/ui, @markless/icons and @markless/ui-tools
-
-0.5.0 through 0.19.0 shipped without these three: `@markless/icons` and `@markless/ui-tools`
-have never been published, and the release workflow cannot claim a new name
-(it has no npm token by design). They are marked `"private": true` in their
-`package.json` until then; their `publishConfig` stays, so
-`verify-packed-manifests.mjs` still checks their tarballs on every run.
-
-To release them (needs the owner's npm login and 2FA), follow "Bringing back
-the held packages" in `docs/ci-process.md`.
-
 ## After 0.19.0 (released 2026-12-18)
 
 These fixes missed 0.19.0 and go in the next minor once they are green:

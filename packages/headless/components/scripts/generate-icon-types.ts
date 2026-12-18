@@ -1,16 +1,14 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IconifyJSON } from '@iconify/types';
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const iconsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '../src/icons');
 const collectionDirectory = resolve(
 	dirname(createRequire(import.meta.url).resolve('@iconify/json/package.json')),
 	'json',
 );
-const generatedDirectory = resolve(packageDirectory, 'generated');
-const sourceDirectory = resolve(packageDirectory, 'src');
 const prefixes = readdirSync(collectionDirectory)
 	.filter((file) => file.endsWith('.json'))
 	.map((file) => file.slice(0, -'.json'.length))
@@ -28,10 +26,8 @@ const propsDeclaration = [
 ];
 const declarations = [...propsDeclaration, 'export declare function packs(): readonly string[];'];
 const runtime = [
-	"import type { Icon } from './index.ts';",
-	'',
-	'const missingPlugin = (pack: string) => new Proxy({} as Record<string, Icon>, {',
-	"\tget(_target, property) { throw new Error(`@markless/icons: <${pack}.${String(property)} /> reached runtime. Add ui() from '@markless/ui/vite' before markless() in vite.config, or icons() from '@markless/icons/vite' when you use icons without @markless/ui.`); },",
+	'const missingPlugin = (pack) => new Proxy({}, {',
+	"\tget(_target, property) { throw new Error(`@markless/ui: <${pack}.${String(property)} /> reached runtime. Add ui() from '@markless/ui/vite' before markless() in vite.config.`); },",
 	'});',
 	'',
 ];
@@ -44,14 +40,14 @@ for (const prefix of prefixes) {
 	declarations.push(`export declare const ${pack}: {`);
 	for (const property of properties) declarations.push(`\treadonly ${property}: Icon;`);
 	declarations.push('};');
-	runtime.push(`export const ${pack}: Record<string, Icon> = missingPlugin(${JSON.stringify(pack)});`);
+	runtime.push(`export const ${pack} = missingPlugin(${JSON.stringify(pack)});`);
 }
 
-runtime.push('', `const installedPacks = ${JSON.stringify(prefixes.map(normalizePack).filter((name) => name && !/^\d/.test(name)).sort())} as const;`);
-runtime.push('export function packs(): readonly string[] { return installedPacks; }', '');
-mkdirSync(generatedDirectory, { recursive: true });
-writeFileSync(resolve(generatedDirectory, 'packs.d.ts'), `${declarations.join('\n')}\n`);
-writeFileSync(resolve(sourceDirectory, 'generated-runtime.ts'), `${runtime.join('\n')}\n`);
+runtime.push('', `const installedPacks = ${JSON.stringify(prefixes.map(normalizePack).filter((name) => name && !/^\d/.test(name)).sort())};`);
+runtime.push('export function packs() { return installedPacks; }', '');
+// packs.js carries no types; TypeScript reads packs.d.ts for `./packs.js`, so each icon name type-checks.
+writeFileSync(resolve(iconsDirectory, 'packs.d.ts'), `${declarations.join('\n')}\n`);
+writeFileSync(resolve(iconsDirectory, 'packs.js'), `${runtime.join('\n')}\n`);
 
 function normalizePack(value: string): string {
 	return value.toLowerCase().replace(/[^a-z0-9]/g, '');

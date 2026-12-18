@@ -3,7 +3,6 @@
 	"compilerOptions": {
 		"baseUrl": "../../../..",
 		"paths": {
-			"@markless/icons": ["packages/headless/icons/generated/packs.d.ts"],
 			"@markless/ui": ["packages/headless/components/src/index.ts"]
 		},
 		"types": ["node", "vite/client", "vitest"]

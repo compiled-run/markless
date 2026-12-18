@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { IconifyJSON } from '@iconify/types';
 import { compileTsrxModule } from '../../../compiler/src/index.ts';
-import { ICON_SOURCE_ID, icons } from '../src/vite.ts';
-import { lucide } from '../src/index.ts';
-import { mayContainIconTags } from '../src/transform/tsrx.ts';
+import { ICON_SOURCE_ID, icons } from '../src/icons/vite.ts';
+import { lucide } from '../src/icons/packs.js';
+import { mayContainIconTags } from '../src/icons/transform/tsrx.ts';
 
 const collection: IconifyJSON = {
 	prefix: 'test-pack',
@@ -40,7 +40,7 @@ describe('icons transform', () => {
 		};
 		const { transform, warn } = transformer(vi.fn(async () => dirty));
 		const source = `
-import { testpack as glyphs } from '@markless/icons';
+import { testpack as glyphs } from '@markless/ui';
 export function App() @{
 	<glyphs.arrowdown />
 }
@@ -67,7 +67,7 @@ export function App() @{
 	test('rewrites TSRX member tags, aliases, attributes, children, and imports', async () => {
 		const { transform } = transformer();
 		const source = `
-import { testpack as glyphs, retained } from '@markless/icons';
+import { testpack as glyphs, retained } from '@markless/ui';
 import { testpack as foreign } from 'elsewhere';
 export function App() @{
 	const props = { id: 'arrow' };
@@ -101,7 +101,7 @@ export function App() @{
 
 	test('rewrites MDX flow and inline tags but leaves fenced code untouched', async () => {
 		const { transform } = transformer();
-		const source = `import { testpack as i } from '@markless/icons';
+		const source = `import { testpack as i } from '@markless/ui';
 
 <i.arrowdown />
 
@@ -114,26 +114,26 @@ Text <i.downward title={"Down"} /> here.
 		const result = await transform(source, '/pages/icons.mdx');
 		expect(result?.code.match(/<svg/g)).toHaveLength(2);
 		expect(result?.code).toContain('```tsx\n<i.arrowdown />\n```');
-		expect(result?.code).not.toContain("from '@markless/icons'");
+		expect(result?.code).not.toContain("from '@markless/ui'");
 	});
 
 	test('loads a collection once, reports unknown icons, leaves non-pack namespaces alone', async () => {
 		const setup = transformer();
 		await setup.transform(
-			`import { testpack } from '@markless/icons'; export function A() @{ <><testpack.arrowdown/><testpack.downward/></> }`,
+			`import { testpack } from '@markless/ui'; export function A() @{ <><testpack.arrowdown/><testpack.downward/></> }`,
 			'/a.tsrx',
 		);
 		expect(setup.loadCollection).toHaveBeenCalledTimes(1);
 		await expect(
 			setup.transform(
-				`import { testpack } from '@markless/icons'; export function A() @{ <testpack.arrowdwn/> }`,
+				`import { testpack } from '@markless/ui'; export function A() @{ <testpack.arrowdwn/> }`,
 				'/bad.tsrx',
 			),
 		).rejects.toThrow('/bad.tsrx');
 		// A namespace that is not a pack is a component family (accordion, select): left alone.
 		await expect(
 			setup.transform(
-				`import { missing } from '@markless/icons'; export function A() @{ <missing.arrowdown/> }`,
+				`import { missing } from '@markless/ui'; export function A() @{ <missing.arrowdown/> }`,
 				'/pack.tsrx',
 			),
 		).resolves.toBeUndefined();
@@ -142,7 +142,7 @@ Text <i.downward title={"Down"} /> here.
 	test('the transformed TSRX compiles without an icon component runtime', async () => {
 		const { transform } = transformer();
 		const transformed = await transform(
-			`import { testpack } from '@markless/icons'; export default function App() @{ <testpack.arrowdown aria-hidden="true"/> }`,
+			`import { testpack } from '@markless/ui'; export default function App() @{ <testpack.arrowdown aria-hidden="true"/> }`,
 			'/App.tsrx',
 		);
 		const compiled = await compileTsrxModule({
@@ -169,12 +169,12 @@ Text <i.downward title={"Down"} /> here.
 		const output = await module.marklessRenderSsr();
 		expect(output.html).toContain('<svg');
 		expect(output.html).toContain('<path d="M1 2"></path>');
-		expect(moduleSource).not.toContain('@markless/icons');
+		expect(moduleSource).not.toContain('@markless/ui');
 	});
 
 	test('runtime proxies fail loudly when the plugin did not transform a tag', () => {
 		expect(() => lucide.chevrondown).toThrow(
-			/@markless\/icons.*ui\(\) from '@markless\/ui\/vite'.*icons\(\) from '@markless\/icons\/vite'/,
+			/@markless\/ui: .*ui\(\) from '@markless\/ui\/vite' before markless\(\)/,
 		);
 	});
 
@@ -185,7 +185,7 @@ Text <i.downward title={"Down"} /> here.
 		};
 		const setup = transformer(vi.fn(async () => unsafe));
 		const result = await setup.transform(
-			`import { testpack } from '@markless/icons'; export function A() @{ <testpack.unsafe/> }`,
+			`import { testpack } from '@markless/ui'; export function A() @{ <testpack.unsafe/> }`,
 			'/unsafe.tsrx',
 		);
 		expect(result?.code).toContain('<path d="M0 0"/>');
@@ -196,7 +196,7 @@ Text <i.downward title={"Down"} /> here.
 	test('a string title or description becomes a quoted child, an expression stays one', async () => {
 		const { transform } = transformer();
 		const result = await transform(
-			`import { testpack } from '@markless/icons'; export function A() @{ <><testpack.arrowdown title="a < b {x} & c" /><testpack.downward description={label} /></> }`,
+			`import { testpack } from '@markless/ui'; export function A() @{ <><testpack.arrowdown title="a < b {x} & c" /><testpack.downward description={label} /></> }`,
 			'/label.tsrx',
 		);
 
@@ -207,7 +207,7 @@ Text <i.downward title={"Down"} /> here.
 	test('an authored role or aria-hidden survives the accessibility defaults', async () => {
 		const { transform } = transformer();
 		const result = await transform(
-			`import { testpack } from '@markless/icons'; export function A() @{ <><testpack.arrowdown title="Down" role="presentation" /><testpack.downward aria-hidden="false" /></> }`,
+			`import { testpack } from '@markless/ui'; export function A() @{ <><testpack.arrowdown title="Down" role="presentation" /><testpack.downward aria-hidden="false" /></> }`,
 			'/aria.tsrx',
 		);
 
@@ -220,33 +220,33 @@ Text <i.downward title={"Down"} /> here.
 	test('a pack local named only by rewritten tags loses its specifier', async () => {
 		const { transform } = transformer();
 		const result = await transform(
-			`import { testpack as glyphs, retained } from '@markless/icons'; export function A() @{ <glyphs.arrowdown/> }`,
+			`import { testpack as glyphs, retained } from '@markless/ui'; export function A() @{ <glyphs.arrowdown/> }`,
 			'/dropped.tsrx',
 		);
 
-		expect(result?.code).toContain("import { retained } from '@markless/icons'");
+		expect(result?.code).toContain("import { retained } from '@markless/ui'");
 		expect(result?.code).not.toContain('glyphs');
 	});
 
 	test('a pack local read outside a tag keeps its import specifier', async () => {
 		const { transform } = transformer();
 		const result = await transform(
-			`import { testpack } from '@markless/icons'; const fallback = testpack.arrowdown; export function A() @{ <testpack.arrowdown/> }`,
+			`import { testpack } from '@markless/ui'; const fallback = testpack.arrowdown; export function A() @{ <testpack.arrowdown/> }`,
 			'/kept.tsrx',
 		);
 
-		expect(result?.code).toContain("import { testpack } from '@markless/icons'");
+		expect(result?.code).toContain("import { testpack } from '@markless/ui'");
 		expect(result?.code).toContain('<svg');
 	});
 
 	test('a default specifier survives when every named pack specifier goes', async () => {
 		const { transform } = transformer();
 		const result = await transform(
-			`import shared, { testpack } from '@markless/icons'; export function A() @{ <testpack.arrowdown/> }`,
+			`import shared, { testpack } from '@markless/ui'; export function A() @{ <testpack.arrowdown/> }`,
 			'/default.tsrx',
 		);
 
-		expect(result?.code).toContain("import shared from '@markless/icons'");
+		expect(result?.code).toContain("import shared from '@markless/ui'");
 	});
 
 	test('an icon tag inside another icon tag is a named error', async () => {
@@ -254,7 +254,7 @@ Text <i.downward title={"Down"} /> here.
 
 		await expect(
 			transform(
-				`import { testpack } from '@markless/icons'; export function A() @{ <testpack.arrowdown><testpack.downward/></testpack.arrowdown> }`,
+				`import { testpack } from '@markless/ui'; export function A() @{ <testpack.arrowdown><testpack.downward/></testpack.arrowdown> }`,
 				'/nested.tsrx',
 			),
 		).rejects.toThrow(/\/nested\.tsrx.*<testpack\.downward> sits inside <testpack\.arrowdown>/);
@@ -263,25 +263,25 @@ Text <i.downward title={"Down"} /> here.
 	test('the pre-check skips only sources no parse could rewrite', async () => {
 		const options = {
 			debug: false,
-			importSources: new Set(['@markless/icons']),
+			importSources: new Set(['@markless/ui']),
 			packs: new Map([['testpack', 'test-pack']]),
 		};
 		const tag = 'export function A() @{ <testpack.arrowdown/> }';
 		expect(
-			mayContainIconTags(`import { testpack } from '@markless/icons'; ${tag}`, options),
+			mayContainIconTags(`import { testpack } from '@markless/ui'; ${tag}`, options),
 		).toBe(true);
 		expect(mayContainIconTags(`import { testpack } from 'elsewhere'; ${tag}`, options)).toBe(
 			false,
 		);
 		expect(
 			mayContainIconTags(
-				`import { other } from '@markless/icons'; ${tag.replaceAll('testpack', 'other')}`,
+				`import { other } from '@markless/ui'; ${tag.replaceAll('testpack', 'other')}`,
 				options,
 			),
 		).toBe(false);
 		expect(
 			mayContainIconTags(
-				"import { testpack } from '@markless/icons'; export const a = testpack;",
+				"import { testpack } from '@markless/ui'; export const a = testpack;",
 				options,
 			),
 		).toBe(false);
@@ -290,13 +290,13 @@ Text <i.downward title={"Down"} /> here.
 		).toBe(true);
 		expect(
 			mayContainIconTags(
-				"import { testpack as t } from '@markless/icons'; <\n  t /* x */ .arrowdown/>",
+				"import { testpack as t } from '@markless/ui'; <\n  t /* x */ .arrowdown/>",
 				options,
 			),
 		).toBe(true);
 		expect(
 			mayContainIconTags(
-				"import { testpacks } from '@markless/icons'; <testpacks.arrowdown/>",
+				"import { testpacks } from '@markless/ui'; <testpacks.arrowdown/>",
 				options,
 			),
 		).toBe(false);
@@ -312,7 +312,7 @@ Text <i.downward title={"Down"} /> here.
 		const { transform } = transformer();
 		const source = [
 			'```mdx',
-			"import { testpack as i } from '@markless/icons';",
+			"import { testpack as i } from '@markless/ui';",
 			'',
 			'<i.arrowdown />',
 			'```',
@@ -326,7 +326,7 @@ Text <i.downward title={"Down"} /> here.
 
 	test('a tag inside a backtick span stays prose', async () => {
 		const { transform } = transformer();
-		const source = `import { testpack as i } from '@markless/icons';\n\nWrite \`<i.arrowdown />\` to draw <i.downward />.\n`;
+		const source = `import { testpack as i } from '@markless/ui';\n\nWrite \`<i.arrowdown />\` to draw <i.downward />.\n`;
 
 		const result = await transform(source, '/docs/prose.mdx');
 
