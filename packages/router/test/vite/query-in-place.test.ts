@@ -248,3 +248,16 @@ test('a page that reads the query in a plain const keeps fetching the page for a
 	expect(errors).toEqual([]);
 	await page.close();
 });
+
+test('a post whose redirect changes only the query updates the page in place and clears the form', async () => {
+	const { page, errors, fragments } = await open('/tickets');
+	await expect.poll(() => page.locator('[data-tickets] li').count()).toBe(2);
+	await page.locator('[data-query-title]').fill('Squeaky door');
+	await page.locator('[data-query-submit]').click();
+	await expect.poll(() => page.locator('[data-tickets] li').count()).toBe(3);
+	expect(await page.evaluate(() => location.search)).toBe('?status=open');
+	await expect.poll(() => page.locator('[data-query-title]').inputValue()).toBe('');
+	expect(fragments.filter((path) => path.startsWith('/tickets'))).toEqual([]);
+	expect(errors).toEqual([]);
+	await page.close();
+});
