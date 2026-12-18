@@ -9,10 +9,9 @@
 // swap commits as soon as the destination's boundaries settle; only a
 // destination still pending at the deadline swaps showing its @pending arms.
 //
-// This mirrors the server's first-flush deadline tier
-// (MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS = 10, packages/web/src/
-// render-to-stream.ts). The client deadline is larger because a navigation's
-// settle includes full fetch round trips, not just local runner starts.
+// The server's first send waits for its values up to the same deadline
+// (packages/web/src/render-to-stream.ts): a server value is a database or
+// service round trip just as a navigation's is.
 export {
 	MARKLESS_PENDING_SETTLE_DEADLINE_MS as MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_PENDING_MIN_VISIBLE_MS as MARKLESS_NAV_PENDING_MIN_MS,

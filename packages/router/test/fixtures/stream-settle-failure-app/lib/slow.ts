@@ -1,6 +1,11 @@
-export function slow<T>(value: T, ms: number): Promise<T> {
-	if (typeof window !== 'undefined')
+import { heldUntilReleased } from './held.ts';
+
+export async function slow<T>(value: T, ms: number): Promise<T> {
+	if (typeof window === 'undefined') await heldUntilReleased();
+	else {
 		(window as unknown as { browserRuns: number }).browserRuns =
 			((window as unknown as { browserRuns?: number }).browserRuns ?? 0) + 1;
-	return new Promise((resolve) => setTimeout(() => resolve(value), ms));
+		await new Promise((resolve) => setTimeout(resolve, ms));
+	}
+	return value;
 }

@@ -7,6 +7,9 @@ import {
 } from '../src/inline/resumer.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 
+// The lighthouse value is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
+
 // Once the page has painted, the reveal train holds a streamed commit on a timer.
 // An event-less wake that starts the runtime before that commit lands finds the
 // template still queued, skips its snapshot, and re-runs the fetch client-side.
@@ -78,7 +81,7 @@ function lighthouseArtifact(delayMs: number) {
 }
 
 async function streamedExecutorAndCommit(): Promise<{ executor: string; commit: string }> {
-	const stream = await renderToStream(lighthouseArtifact(30) as never, {});
+	const stream = await renderToStream(lighthouseArtifact(30) as never, { clock: firstSendGone });
 	expect(stream.pendingArmCount).toBe(1);
 	let appended = '';
 	for await (const chunk of stream.appends()) appended += chunk;

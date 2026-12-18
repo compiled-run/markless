@@ -4,7 +4,10 @@ import { compileTsrxModule } from '../../compiler/src/index.ts';
 import { marklessSsrRunAsyncComputed } from '../src/fns/ssr.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 
-const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
+// Every value here is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
+
+const HELPERS =/from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
 	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
@@ -87,7 +90,7 @@ export function Shelf() @{
 	</main>
 }
 `);
-		const stream = await renderToStream(page as never, {});
+		const stream = await renderToStream(page as never, { clock: firstSendGone });
 		expect(stream.shell).toContain('pending list');
 		const settled = await drainWithin(stream.appends(), 2_000);
 		for (const line of shape.expected) expect(settled).toContain(line);
@@ -147,7 +150,7 @@ export function Shelf() @{
 	</main>
 }
 `);
-	const stream = await renderToStream(page as never, {});
+	const stream = await renderToStream(page as never, { clock: firstSendGone });
 	const chunks = await timedChunks(stream.appends(), 3_000);
 	const holding = (text: string) => chunks.findIndex((chunk) => chunk.html.includes(text));
 	const [a, b, c] = ['<p data-a', '<p data-b', '<p data-c'].map(holding);
@@ -186,7 +189,7 @@ export function Shelf() @{
 	</main>
 }
 `);
-	const stream = await renderToStream(page as never, {});
+	const stream = await renderToStream(page as never, { clock: firstSendGone });
 	const settled = await drainWithin(stream.appends(), 2_000);
 	expect(settled).toContain('<li data-pair="">a first / a first then second</li>');
 	expect(settled).not.toContain('data-pair-pending');
@@ -223,7 +226,7 @@ export function Shelf() @{
 	</main>
 }
 `);
-	const stream = await renderToStream(page as never, {});
+	const stream = await renderToStream(page as never, { clock: firstSendGone });
 	const settled = await drainWithin(stream.appends(), 2_000);
 	expect(settled).toContain('<li data-note-failed="">no note for a</li>');
 	expect(settled).not.toContain('data-note-pending');
@@ -262,7 +265,7 @@ export function Shelf() @{
 	</main>
 }
 `);
-	const stream = await renderToStream(page as never, {});
+	const stream = await renderToStream(page as never, { clock: firstSendGone });
 	setTimeout(() => stream.cancel('client left'), 300);
 	const chunks = await timedChunks(stream.appends(), 2_000);
 	const html = chunks.map((chunk) => chunk.html).join('');
@@ -352,7 +355,7 @@ function nestedRender(inner: { readonly runner?: string; readonly settles: boole
 
 test('a nested boundary whose value settled but still renders @pending fails the stream once every other arm has streamed', async () => {
 	const { renderable, renders } = nestedRender({ runner: 'computed:inner', settles: true });
-	const stream = await renderToStream(renderable as never, {});
+	const stream = await renderToStream(renderable as never, { clock: firstSendGone });
 	const chunks: string[] = [];
 	const drained = (async () => {
 		for await (const chunk of stream.appends()) chunks.push(chunk);
@@ -365,6 +368,6 @@ test('a nested boundary whose value settled but still renders @pending fails the
 
 test('a nested boundary with no value the server is loading fails the stream instead of staying on @pending', async () => {
 	const { renderable } = nestedRender({ settles: false });
-	const stream = await renderToStream(renderable as never, {});
+	const stream = await renderToStream(renderable as never, { clock: firstSendGone });
 	await expect(drainWithin(stream.appends(), 2_000)).rejects.toThrow(/MARKLESS_STREAM_ARM_RENDER_MISSING.*inner:0/);
 });
