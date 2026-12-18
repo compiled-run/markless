@@ -63,6 +63,8 @@ export function collectSsrAsyncRunnerDefinitions(
 	string,
 	{
 		readonly source: string;
+		/** Reads the values the browser keys this async value on, in record order. */
+		readonly key?: string;
 		readonly dependencies: ReadonlyArray<string>;
 		readonly async: boolean;
 	}
@@ -115,12 +117,56 @@ export function collectSsrAsyncRunnerDefinitions(
 										registeredGraphNodeIds.has(graphNodeId),
 									),
 								async: symbol.kind === 'async-computed-runner',
+								...(symbol.kind === 'async-computed-runner' && {
+									key: ssrAsyncKeySource(
+										symbol,
+										computedByGraphNode.get(symbol.graphNodeId)?.dependencies ?? [],
+										registeredGraphNodeIds,
+										sharedGraphNodeIds,
+									),
+								}),
 							},
 						] as const,
 					]
 				: [],
 		),
 	);
+}
+
+// The browser keys an async value on its record's dependencies; the server reads the same values through the locals its runner closes over.
+function ssrAsyncKeySource(
+	symbol: Extract<
+		PublicRenderModuleInput['symbolResolver']['symbols'][number],
+		{ readonly kind: 'async-computed-runner' }
+	>,
+	recordDependencies: ReadonlyArray<{ readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>,
+	registeredGraphNodeIds: ReadonlySet<string>,
+	stateGraphNodeIds: ReadonlySet<string>,
+): string | undefined {
+	if (recordDependencies.length === 0) return undefined;
+	const reads: string[] = [];
+	for (const { graphNodeId, path = [] } of recordDependencies) {
+		if (registeredGraphNodeIds.has(graphNodeId)) {
+			reads.push(`read(${JSON.stringify(graphNodeId)},${JSON.stringify(path)})`);
+			continue;
+		}
+		if (stateGraphNodeIds.has(graphNodeId)) {
+			reads.push(
+				`marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(graphNodeId)}),${JSON.stringify(path)})`,
+			);
+			continue;
+		}
+		const dependency = (symbol.dependencies ?? []).find(
+			(candidate) =>
+				candidate.graphNodeId === graphNodeId &&
+				candidate.path.length === path.length &&
+				candidate.path.every((segment, index) => segment === path[index]),
+		);
+		if (!dependency) return undefined;
+		const { name, members } = dependency.local;
+		reads.push(name + members.map((member) => `?.[${JSON.stringify(member)}]`).join(''));
+	}
+	return `({read})=>[${reads.join(',')}]`;
 }
 
 function ssrAsyncRunnerSource(

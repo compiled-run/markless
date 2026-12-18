@@ -233,7 +233,7 @@ export function ssrAsyncRegistryLines(input: PublicRenderModuleInput): string[] 
 		`const marklessSsrAsyncRunnerDefinitions = new Map([${[...definitions]
 			.map(
 				([graphNodeId, definition]) =>
-					`[${JSON.stringify(graphNodeId)},{run:${definition.source},dependencies:${JSON.stringify(definition.dependencies)},async:${String(definition.async)}}]`,
+					`[${JSON.stringify(graphNodeId)},{run:${definition.source},${definition.key ? `key:${definition.key},` : ''}dependencies:${JSON.stringify(definition.dependencies)},async:${String(definition.async)}}]`,
 			)
 			.join(',')}]);`,
 	];
