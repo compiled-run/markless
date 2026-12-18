@@ -236,7 +236,7 @@ export function registerTransformArtifacts(
 		}
 	}
 	state.moduleMetadata.recordCaptureMetadata(input.source, input.result.manifest, {
-		provisional: input.finalPublication === false && input.devServer !== true,
+		provisional: input.finalPublication === false,
 	});
 	if (input.finalPublication !== false && input.recordSymbolClaims !== false) {
 		recordEmittedClaimOwnership(state, {
