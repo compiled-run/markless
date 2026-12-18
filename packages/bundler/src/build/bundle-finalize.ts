@@ -51,6 +51,7 @@ import {
 	sourceForResumeVirtualImporter,
 	sourceForSettleVirtualImporter,
 	stripBuildPrefix,
+	withoutPlainExportOnlyOwners,
 } from '../virtual-ids.ts';
 
 export type FinalizeBundleOptions = {
@@ -115,8 +116,9 @@ if (tableRewrite.unresolved.length > 0) {
 }
 // The strip can erase a resolver together with every route it owned.
 // Final symbol claims therefore follow exact emitted module identities.
-const emittedSymbolClaims = moduleMetadata.emittedSymbolClaimMap(
-	emittedBundleModuleIds(manifestBundle),
+const emittedSymbolClaims = withoutPlainExportOnlyOwners(
+	moduleMetadata.emittedSymbolClaimMap(emittedBundleModuleIds(manifestBundle)),
+	manifestBundle,
 );
 const attributionClaims = [...moduleMetadata.symbolClaimManifests()];
 const tableIntegrity = verifyGeneratedSymbolTableRoutes(
