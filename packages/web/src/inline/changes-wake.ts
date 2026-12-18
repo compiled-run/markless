@@ -7,6 +7,7 @@ import {
 	type ChangesHandoff,
 	type ChangesStamp,
 } from '../fns/changes-protocol.ts';
+import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol-stream-open.ts';
 import type { InlineWakeSources } from './resumer.ts';
 
 type Root = HTMLElement & {
@@ -37,6 +38,7 @@ export function runInlineChangesWake(
 	answersPrefix: string,
 	none: string,
 	lateProperty: string,
+	streamOpenProperty: string,
 	resumeModuleUrl: string | undefined,
 	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
 ): void {
@@ -88,6 +90,11 @@ export function runInlineChangesWake(
 		pulling = true;
 		again = false;
 		try {
+			// A page still streaming asks once its stream has ended: its late values are held by then, and no answer wakes it mid-stream.
+			if (document.readyState === 'loading')
+				await new Promise((done) => document.addEventListener('DOMContentLoaded', done, { once: true }));
+			await (document as unknown as Record<string, Promise<void> | undefined>)[streamOpenProperty];
+			if (!page.here()) return void (pulling = false);
 			// Sorted, so every viewer holding the same answers asks for the same address.
 			const names = Object.keys(held).sort();
 			const digests = names.length
@@ -155,7 +162,7 @@ export function runInlineChangesWake(
 }
 
 export function createInlineChangesWakeSource(resumeModuleUrl: string | undefined, wakes: InlineWakeSources): string {
-	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, resumeModuleUrl]
+	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, PROTOCOL_STREAM_OPEN_PROPERTY, resumeModuleUrl]
 		.map((value) => JSON.stringify(value ?? null))
 		.join(',')},${wakes.moduleLoader});`;
 }
