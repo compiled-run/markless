@@ -1474,7 +1474,11 @@ export async function navigate(
 		settle();
 		return true;
 	};
-	const focusHeld = d.activeElement !== null && d.activeElement !== d.body;
+	// A navigation that keeps the page (a new query only) leaves focus to whatever the interaction put it on.
+	const focusHeld =
+		d.activeElement !== null &&
+		d.activeElement !== d.body &&
+		new URL(leaving.key, d.baseURI).pathname !== url.pathname;
 	const committed = commit();
 	if (!committed) return;
 	if (restored)
