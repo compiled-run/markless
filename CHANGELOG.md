@@ -10,6 +10,12 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.21.0
+
+No user-facing changes in the released packages.
+
+[All 7 commits since v0.20.0](https://github.com/compiled-run/markless/compare/652e4e8b84871d3aa983aa3cb525c1e420fc65bb...v0.21.0)
+
 ## 0.20.0
 
 No user-facing changes in the released packages.
