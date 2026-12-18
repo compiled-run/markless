@@ -9,6 +9,7 @@ export function updateQueryInPlace(
 	replaceAttribute: string,
 	// Dispatched on the document once the page shows the new address, as after a swap; navigate() resolves on it.
 	renderedEvent: string,
+	prefetchAttribute: string,
 ): void {
 	type Shown = { readonly script: Element; readonly root: Element; readonly path: string; warmed: boolean };
 	const script = d.currentScript;
@@ -17,8 +18,18 @@ export function updateQueryInPlace(
 	const w = d.defaultView!;
 	const host = d as Document & { __mQ?: Shown };
 	const installed = host.__mQ;
+	const sameLink = (anchor: HTMLAnchorElement, path: string) => {
+		const url = new URL(anchor.href, d.baseURI);
+		return url.origin === w.location.origin && url.pathname === path && !url.hash ? url : undefined;
+	};
+	// This page's own query links never fetch the page ahead: a press updates it in place.
+	const quiet = (page: Shown) => {
+		for (const anchor of page.root.querySelectorAll<HTMLAnchorElement>('a[href]'))
+			if (sameLink(anchor, page.path)) anchor.setAttribute(prefetchAttribute, 'none');
+	};
 	// One set of listeners per document: a page swapped in again only names itself as the page they serve.
 	host.__mQ = { script, root, path: w.location.pathname, warmed: false };
+	quiet(host.__mQ);
 	if (installed) return;
 	const shown = () => {
 		const page = host.__mQ!;
@@ -37,7 +48,10 @@ export function updateQueryInPlace(
 		const nav = (d as { __marklessFragmentNav?: { shown: string } }).__marklessFragmentNav;
 		if (nav) nav.shown = w.location.pathname + w.location.search;
 		page.warmed = true;
-		void write(page, href).finally(() => d.dispatchEvent(new CustomEvent(renderedEvent)));
+		void write(page, href).finally(() => {
+			quiet(page);
+			d.dispatchEvent(new CustomEvent(renderedEvent));
+		});
 	};
 	// A link on the page shown that changes only its query: the press stays here.
 	const inPlace = (event: Event) => {
@@ -48,13 +62,13 @@ export function updateQueryInPlace(
 		);
 		if (!page || !anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self'))
 			return undefined;
-		const url = new URL(anchor.href, d.baseURI);
-		if (url.origin !== w.location.origin || url.pathname !== page.path || url.hash) return undefined;
-		return url.search === w.location.search ? undefined : { page, anchor, url };
+		const url = sameLink(anchor, page.path);
+		return !url || url.search === w.location.search ? undefined : { page, anchor, url };
 	};
-	// Intent starts the page's runtime and its code, so the press itself only writes the address.
+	// Intent starts the page's runtime and its code, so the press itself only writes the address; a link rendered since is quieted first.
 	const warm = (event: Event) => {
 		const link = inPlace(event);
+		if (link) link.anchor.setAttribute(prefetchAttribute, 'none');
 		if (!link || link.page.warmed) return;
 		link.page.warmed = true;
 		void write(link.page, w.location.href);

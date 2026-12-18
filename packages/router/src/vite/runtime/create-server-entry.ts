@@ -961,6 +961,7 @@ function updateQueryInPlaceScript(options: ServerEntryOptions): string {
 		CONTAINER_ATTRIBUTE,
 		REPLACE_ATTRIBUTE,
 		MARKLESS_ROUTER_RENDERED_EVENT,
+		PREFETCH_ATTRIBUTE,
 	].map((value) => JSON.stringify(value));
 	return `<script>(${options.fragmentInPlaceSource ?? updateQueryInPlace.toString()})(document,${args.join(',')})</script>`;
 }
