@@ -1,10 +1,11 @@
 import type { Plugin, ResolvedConfig } from 'vite';
-import { COORDINATORS_ID, type CoordinatorsState } from './coordinators.ts';
-import { cloudflareCoordinatorTarget } from './nitro-cloudflare.ts';
+import type { CoordinatorsState } from './coordinators.ts';
+import { cloudflareCoordinatorTarget, coordinatorObjectNames } from './nitro-cloudflare.ts';
 
 /** The coordinator that holds every page's changes connection on a host whose instances share no memory. */
 export const CHANGES_COORDINATOR = 'changes';
-const CHANGES_RELAY_ID = 'virtual:markless-router/changes-relay';
+/** What a Worker's page server and api routes await before their first answer: its relay to the changes object. */
+export const CHANGES_RELAY_ID = 'virtual:markless-router/changes-relay';
 const RESOLVED_CHANGES_RELAY_ID = `\0${CHANGES_RELAY_ID}`;
 
 type DemandMaps = Iterable<{ readonly payloadRecords?: ReadonlyArray<{ readonly kind: string }> } | undefined>;
@@ -27,34 +28,28 @@ export function cloudflareChangesPlugin(state: CoordinatorsState): Plugin {
 	let config: ResolvedConfig;
 	return {
 		name: 'markless-router:cloudflare-changes',
-		apply: 'build',
 		configResolved(resolved) {
 			config = resolved;
 		},
+		resolveId(source) {
+			if (source === CHANGES_RELAY_ID) return RESOLVED_CHANGES_RELAY_ID;
+		},
+		// Loaded, not imported: the prerenderer runs the page server under Node, where cloudflare:workers does not exist.
+		load(id) {
+			if (id !== RESOLVED_CHANGES_RELAY_ID) return;
+			if (!cloudflareCoordinatorTarget.runsHere(config)) return 'export const changesRelayReady = undefined;\n';
+			const binding = JSON.stringify(coordinatorObjectNames(CHANGES_COORDINATOR).binding);
+			return `export const changesRelayReady = import('@markless/router/vite/runtime/cloudflare-changes').then((relay) => relay.changesOnCoordinatorIfDeclared(${binding}), () => {});\n`;
+		},
 		buildStart() {
 			const nitro = state.nitro;
-			if (this.environment.name !== 'nitro' || !nitro || nitro.options.dev) return;
+			if (config.command !== 'build' || this.environment.name !== 'nitro' || !nitro || nitro.options.dev) return;
 			if (!cloudflareCoordinatorTarget.runsHere(config) || !showsLoadedValues(config)) return;
 			if (!state.contributions.some((entry) => entry.name === CHANGES_COORDINATOR))
 				state.contributions.push({
 					name: CHANGES_COORDINATOR,
 					module: '@markless/router/vite/runtime/changes-coordinator',
 				});
-			if (!nitro.options.plugins.includes(CHANGES_RELAY_ID)) nitro.options.plugins.push(CHANGES_RELAY_ID);
-		},
-		resolveId(source) {
-			if (source === CHANGES_RELAY_ID) return RESOLVED_CHANGES_RELAY_ID;
-		},
-		load(id) {
-			if (id !== RESOLVED_CHANGES_RELAY_ID) return;
-			return [
-				`import { coordinator } from ${JSON.stringify(COORDINATORS_ID)};`,
-				`import { changesOnCoordinator } from '@markless/router/vite/runtime/cloudflare-changes';`,
-				`export default function marklessChangesRelay() {`,
-				`\tchangesOnCoordinator(() => coordinator(${JSON.stringify(CHANGES_COORDINATOR)}));`,
-				`}`,
-				'',
-			].join('\n');
 		},
 	};
 }

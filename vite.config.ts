@@ -201,8 +201,6 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/task-handler': './src/vite/runtime/task-handler.ts',
 			'vite/runtime/process-coordinators': './src/vite/runtime/process-coordinators.ts',
 			'vite/runtime/cloudflare-coordinators': './src/vite/runtime/cloudflare-coordinators.ts',
-			'vite/runtime/task-wakes-coordinator': './src/vite/runtime/task-wakes-coordinator.ts',
-			'vite/runtime/task-wakes-requests': './src/vite/runtime/task-wakes-requests.ts',
 			'vite/runtime/changes-coordinator': './src/vite/runtime/changes-coordinator.ts',
 			'vite/runtime/cloudflare-changes': './src/vite/runtime/cloudflare-changes.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',

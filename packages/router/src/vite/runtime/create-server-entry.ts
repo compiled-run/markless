@@ -27,6 +27,7 @@ import {
 import {
 	renderToStream,
 	STREAM_ARM_EXECUTOR_GLOBAL,
+	STREAM_ARM_SWAP_PROPERTY,
 	STREAMED_ARM_SELECTOR,
 } from '@markless/web/render-to-stream';
 import {
@@ -541,6 +542,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		let rendersStorage = false;
 		// The change version the page's answers include, read before they load.
 		const producedVersion = changesVersion();
+		const producedAt = Date.now();
 		let showsLoaded = false;
 		// A page whose head went out with a failed value asks again as soon as it connects.
 		let allFulfilled = true;
@@ -610,7 +612,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			const held: Record<string, string> = {};
 			for (const answer of shownAnswers)
 				if (answer.snapshot.status === 'fulfilled') held[answer.graphNodeId] = answerDigest(answer.snapshot);
-			stamped = { v: allFulfilled ? producedVersion : '', held };
+			stamped = allFulfilled ? { v: producedVersion, t: producedAt, held } : { v: '', held };
 			return JSON.stringify(stamped);
 		};
 		// A document's values that settle after its head went out are stamped at its end, so a cached or prerendered copy
@@ -1614,6 +1616,7 @@ function fragmentConfig(
 		reaskProperty: CONTAINER_REASK_PROPERTY,
 		sharedInstances: [PROTOCOL_SHARED_INSTANCES_PROPERTY, RESUME_MODULE_ATTRIBUTE],
 		streamExecutorGlobal: STREAM_ARM_EXECUTOR_GLOBAL,
+		streamSwapProperty: STREAM_ARM_SWAP_PROPERTY,
 		streamedArmSelector: STREAMED_ARM_SELECTOR,
 		streamOpenProperty: PROTOCOL_STREAM_OPEN_PROPERTY,
 		pendingDeadlineMs: MARKLESS_NAV_SETTLE_DEADLINE_MS,

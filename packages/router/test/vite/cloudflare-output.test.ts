@@ -761,7 +761,7 @@ test('the changes connection a Worker holds reads as events, encoded once by the
 	let text = '';
 	while (!text.includes('\n\n')) text += new TextDecoder().decode((await reader.read()).value);
 	controller.abort();
-	expect(text).toMatch(/^retry: 1000\ndata: \{"v":"[\da-f]{8}"\}\n\n/);
+	expect(text).toMatch(/^retry: 1000\ndata: \{"v":"[\da-f]{8}","at":\d+\}\n\n/);
 });
 
 test("the edge cache keeps an app's own __markless_version query apart from the deployed version", async () => {

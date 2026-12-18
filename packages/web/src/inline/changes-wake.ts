@@ -19,9 +19,10 @@ type Root = HTMLElement & {
 // One connection per document, whatever pages it shows in turn: the signal says nothing about any page.
 type Line = {
 	readonly viewer: string;
-	readonly pages: Set<{ readonly here: () => boolean; readonly hear: (version: string | undefined) => void }>;
+	readonly pages: Set<{ readonly here: () => boolean; readonly hear: (version: string | undefined, at: number | undefined) => void }>;
 	source?: EventSource;
 	version?: string;
+	at?: number;
 	retry?: ReturnType<typeof setTimeout>;
 	failures: number;
 	watching?: true;
@@ -72,9 +73,11 @@ export function runInlineChangesWake(
 	};
 	const page = {
 		here: () => !handoff.ended && root.isConnected && location.pathname + location.search === address,
-		hear: (next: string | undefined) => {
+		hear: (next: string | undefined, at: number | undefined) => {
 			if (next === version) return;
 			version = next;
+			// Another instance's hub has another version; it signalled nothing since this page was rendered, so nothing changed.
+			if (at !== undefined && stamp.t !== undefined && at <= stamp.t) return;
 			void pull();
 		},
 	};
@@ -109,11 +112,11 @@ export function runInlineChangesWake(
 						handoff.queue.push(text);
 						void wake();
 					}
-				// A redirect or a refusal is what a request for the page now answers: what it shows is no longer this viewer's, so it loads again.
+				// A redirect or a refusal means this viewer's session ended: the page stops following and stays as it is, never reloading.
 			} else if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 500)) {
 				handoff.ended = true;
-				close();
-				location.reload();
+				line.pages.delete(page);
+				if (line.pages.size === 0) close();
 			}
 		} catch {}
 		pulling = false;
@@ -127,9 +130,11 @@ export function runInlineChangesWake(
 		const opened = (line.source = new EventSource(`${path}?viewer=${line.viewer}`));
 		opened.onmessage = (event) => {
 			line.failures = 0;
-			line.version = (JSON.parse(event.data) as { readonly v?: string }).v;
+			const heard = JSON.parse(event.data) as { readonly v?: string; readonly at?: number };
+			line.version = heard.v;
+			line.at = heard.at;
 			for (const shown of line.pages)
-				if (shown.here()) shown.hear(line.version);
+				if (shown.here()) shown.hear(line.version, line.at);
 				else line.pages.delete(shown);
 			if (line.pages.size === 0) close();
 		};
@@ -145,7 +150,7 @@ export function runInlineChangesWake(
 	}
 	line.pages.add(page);
 	// A page that lands in place after the connection heard a version asks at once if its own is another.
-	if (line.version !== undefined) page.hear(line.version);
+	if (line.version !== undefined) page.hear(line.version, line.at);
 	(globalThis.requestIdleCallback ?? setTimeout)(open);
 }
 

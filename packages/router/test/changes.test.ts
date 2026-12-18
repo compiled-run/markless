@@ -6,7 +6,7 @@ afterEach(() => {
 	for (const connection of opened.splice(0)) connection.abort();
 });
 
-type Heard = { readonly v?: string };
+type Heard = { readonly v?: string; readonly at?: number };
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -41,7 +41,7 @@ test('a connection hears the current version at once, and nothing else', async (
 	const page = connect('a');
 	await tick(20);
 	expect(page.response.headers.get('content-type')).toBe('text/event-stream');
-	expect(page.messages).toEqual([{ v: changesVersion() }]);
+	expect(page.messages).toEqual([{ v: changesVersion(), at: expect.any(Number) }]);
 });
 
 test('a write tells every open page that something changed, with a new opaque version and no data', async () => {
@@ -52,8 +52,8 @@ test('a write tells every open page that something changed, with a new opaque ve
 	heard({});
 	await tick(20);
 	expect(changesVersion()).not.toBe(before);
-	expect(first.messages.at(-1)).toEqual({ v: changesVersion() });
-	expect(second.messages.at(-1)).toEqual({ v: changesVersion() });
+	expect(first.messages.at(-1)).toEqual({ v: changesVersion(), at: expect.any(Number) });
+	expect(second.messages.at(-1)).toEqual({ v: changesVersion(), at: expect.any(Number) });
 });
 
 test('writes heard in one turn send one signal', async () => {
@@ -75,7 +75,7 @@ test('a burst spread over a second sends at most four signals a second, and the 
 	}
 	await tick(400);
 	expect(page.messages.length - before).toBeLessThanOrEqual(6);
-	expect(page.messages.at(-1)).toEqual({ v: changesVersion() });
+	expect(page.messages.at(-1)).toEqual({ v: changesVersion(), at: expect.any(Number) });
 });
 
 test('the page whose own save was the only write is not signalled, while every other page is', async () => {
@@ -86,12 +86,12 @@ test('the page whose own save was the only write is not signalled, while every o
 	heard({ viewer: 'saver' });
 	await tick(20);
 	expect(saver.messages).toHaveLength(saverBefore);
-	expect(other.messages.at(-1)).toEqual({ v: changesVersion() });
+	expect(other.messages.at(-1)).toEqual({ v: changesVersion(), at: expect.any(Number) });
 
 	await tick(300);
 	heard({});
 	await tick(20);
-	expect(saver.messages.at(-1)).toEqual({ v: changesVersion() });
+	expect(saver.messages.at(-1)).toEqual({ v: changesVersion(), at: expect.any(Number) });
 });
 
 test('past the bound on one client’s connections, its next connection is refused 503 while other clients connect', async () => {

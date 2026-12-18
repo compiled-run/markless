@@ -118,7 +118,7 @@ test('two open pages hear a third request’s write as one opaque version each, 
 		await vi.waitFor(() => expect(versions(first.text())).toHaveLength(2));
 		await vi.waitFor(() => expect(versions(second.text())).toHaveLength(2));
 		for (const text of [first.text(), second.text()])
-			for (const data of versions(text)) expect(data).toMatch(/^\{"v":"[0-9a-f]{8}"\}$/);
+			for (const data of versions(text)) expect(data).toMatch(/^\{"v":"[0-9a-f]{8}","at":\d+\}$/);
 		expect(versions(first.text())[1]).toBe(versions(second.text())[1]);
 		expect(versions(first.text())[1]).not.toBe(versions(first.text())[0]);
 	} finally {

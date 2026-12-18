@@ -87,6 +87,7 @@ export function createResumeRuntime(
 		| undefined;
 	let behaviorRuntime: BehaviorRuntime | undefined, branchRuntime: BranchRuntime | undefined;
 	let events: EventWiring | undefined, runtimeShared: RuntimeShared | undefined;
+	const applyArmSyncPolicy = (event: ResumeDomEvent) => events?.applySyncPolicy(event);
 	const behaviorHostIds = new Set(input.view.behaviors.map((behavior) => behavior.hostNodeId));
 	const graphNodeIds =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
@@ -297,7 +298,7 @@ export function createResumeRuntime(
 					registerServedArmRecords: registerServedBranchArmRecords,
 				}),
 			);
-			const listener = input.root.__marklessDelegatedDispatch ? eventWiring.applySyncPolicy : dispatchCaptured;
+			const listener = input.root.__marklessDelegatedDispatch ? applyArmSyncPolicy : dispatchCaptured;
 			for (const eventType of eventTypes) {
 				if (eventTypesBefore.has(eventType)) continue;
 				input.root.addEventListener?.(eventType, listener, { capture: true });
@@ -413,8 +414,14 @@ export function createResumeRuntime(
 		if (eventTypes.has(eventType)) return;
 		eventTypes.add(eventType);
 		// Arm rows paint before they register, so the delegated container listens for them first.
-		if (input.root.__marklessDelegatedDispatch) input.delegatedTriggers?.registerRowEventName(eventType);
-		else if (phase === 1)
+		if (input.root.__marklessDelegatedDispatch) {
+			input.delegatedTriggers?.registerRowEventName(eventType);
+			// The delegated listener forwards after an await, so the arm's policies run from one of the runtime's own.
+			input.root.addEventListener?.(eventType, applyArmSyncPolicy, { capture: true });
+			storeContainerSubscription(() =>
+				input.root.removeEventListener?.(eventType, applyArmSyncPolicy, { capture: true }),
+			);
+		} else if (phase === 1)
 			input.root.addEventListener?.(eventType, dispatchCaptured, { capture: true });
 	}
 	// The branch runtime files and disposes hosts only through this pair.

@@ -714,8 +714,6 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 			}
 		}),
 	);
-<<<<<<< HEAD
-=======
 });
 
 test('a cloudflare-format app builds a Worker named after its folder and runs it with wrangler; a node app gets none of it', async () => {
@@ -750,7 +748,6 @@ test('a cloudflare-format app builds a Worker named after its folder and runs it
 
 	expect(await exists(join(root, 'node-app/wrangler.jsonc'))).toBe(false);
 	expect(await readFile(join(root, 'node-app/vite.config.ts'), 'utf-8')).not.toContain('nitro');
->>>>>>> 896b784ce (router, web, cli: stack the Workers round-one drafts (#1616, #1662, #1667, #1663, #1658, #1656, #1657, #1660))
 });
 
 test('a node-format manifest lets npm and pnpm install the vite-plus vite alias', async () => {

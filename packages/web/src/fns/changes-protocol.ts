@@ -17,7 +17,13 @@ export const CHANGES_META_NAME = 'markless-changes';
  * What the changes meta tag and each answers response carry. The stamp a document ends with, for values that settled
  * after its head, also names the page address it belongs to.
  */
-export type ChangesStamp = { readonly v?: string; readonly page?: string; readonly held: Readonly<Record<string, string>> };
+/** `t`: when the server began the render, so a page whose hub signalled nothing since need not ask again on connect. */
+export type ChangesStamp = {
+	readonly v?: string;
+	readonly t?: number;
+	readonly page?: string;
+	readonly held: Readonly<Record<string, string>>;
+};
 
 /** The window property the opener puts its taker of a document's closing stamp on. */
 export const CHANGES_LATE_PROPERTY = '__mChangesLate';

@@ -1,4 +1,6 @@
+import { env } from 'cloudflare:workers';
 import { useChangesTarget } from '../../changes.ts';
+import { objectCoordinator } from './cloudflare-coordinators.ts';
 import type { CoordinatorStub } from '../../coordinators.ts';
 import { CHANGES_CLIENT_HEADER, CHANGES_VIEWER_PARAM } from './changes-coordinator.ts';
 
@@ -25,4 +27,9 @@ export function changesOnCoordinator(changes: () => CoordinatorStub): void {
 			);
 		},
 	});
+}
+
+/** On a Worker whose build declared the changes object, the page server relays to it; otherwise nothing changes. */
+export function changesOnCoordinatorIfDeclared(binding: string): void {
+	if ((env as Record<string, unknown>)[binding]) changesOnCoordinator(() => objectCoordinator(binding, 'app'));
 }

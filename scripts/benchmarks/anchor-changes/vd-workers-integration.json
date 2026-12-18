@@ -1,0 +1,216 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 350,
+			"reason": "#1695: the settle that follows a first read of an unserved page computed re-renders the row",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-events"
+			],
+			"delta": 1149,
+			"reason": "#1697: a submit pressed in an arm the runtime is still wiring is held and cancelled by its handler, never also sent natively",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": 879,
+			"reason": "signal-then-fetch (#1662): a page restored by Back names its saves from the one changes connection and asks once if the version moved",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": 274,
+			"reason": "#1697: the runtime releases held submits once an arm's handlers are wired",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-sync-demand"
+			],
+			"delta": 859,
+			"reason": "#1695: a browser-settled row @try derives the page's unserved computed at first read and re-renders on settle",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/submit-hold"
+			],
+			"delta": 335,
+			"reason": "#1697: the hold records which arm a pending submit belongs to",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/changes-connection"
+			],
+			"delta": -1339,
+			"reason": "signal-then-fetch (#1662): the connection carries only an opaque version and a send time, the page asks for its own values",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/changes-protocol"
+			],
+			"delta": -114,
+			"reason": "signal-then-fetch (#1662): the protocol drops pushed values; a stamp carries version and production time",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 215,
+			"reason": "fixture build wall time re-measured with the integration stack's runtime changes above",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 350,
+			"reason": "#1695: the settle that follows a first read of an unserved page computed re-renders the row",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-events"
+			],
+			"delta": 1149,
+			"reason": "#1697: a submit pressed in an arm the runtime is still wiring is held and cancelled by its handler, never also sent natively",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": 879,
+			"reason": "signal-then-fetch (#1662): a page restored by Back names its saves from the one changes connection and asks once if the version moved",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": 274,
+			"reason": "#1697: the runtime releases held submits once an arm's handlers are wired",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-sync-demand"
+			],
+			"delta": 859,
+			"reason": "#1695: a browser-settled row @try derives the page's unserved computed at first read and re-renders on settle",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/submit-hold"
+			],
+			"delta": 335,
+			"reason": "#1697: the hold records which arm a pending submit belongs to",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/changes-connection"
+			],
+			"delta": -1339,
+			"reason": "signal-then-fetch (#1662): the connection carries only an opaque version and a send time, the page asks for its own values",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/changes-protocol"
+			],
+			"delta": -114,
+			"reason": "signal-then-fetch (#1662): the protocol drops pushed values; a stamp carries version and production time",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 202,
+			"reason": "fixture build wall time re-measured with the integration stack's runtime changes above",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 216,
+			"reason": "fixture build wall time re-measured with the integration stack's runtime changes above",
+			"date": "2026-12-18"
+		}
+	]
+}

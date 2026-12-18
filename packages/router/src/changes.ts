@@ -129,7 +129,7 @@ function signal(): void {
 	const only = !state.others && state.own.size === 1 ? state.own.values().next().value : undefined;
 	state.own.clear();
 	state.others = false;
-	const text = message({ v: state.version });
+	const text = message({ v: state.version, at: state.sentAt });
 	for (const socket of state.sockets) if (socket.viewer !== only) socket.send(text);
 }
 
@@ -184,7 +184,8 @@ export function openChanges(connection: ChangesConnection): Response {
 			state.sockets.add(socket);
 			if (client !== undefined) state.clients.set(client, (state.clients.get(client) ?? 0) + 1);
 			// The current version: a page produced at another one asks again at once.
-			send(`retry: 1000\n${message({ v: changesVersion() })}`);
+			// The version, and when this hub last signalled: a page rendered after that, by any instance, has nothing to ask.
+			send(`retry: 1000\n${message({ v: changesVersion(), at: state.sentAt })}`);
 			keepAlive = setInterval(() => send(': keep-alive\n\n'), KEEP_ALIVE_MS);
 			connection.signal.addEventListener('abort', () => {
 				close();

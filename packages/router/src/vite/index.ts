@@ -113,8 +113,7 @@ import {
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
 import { routerNitroImportsPlugin } from './nitro-imports.ts';
-import { taskWakesModule } from './nitro-task-wakes.ts';
-import { cloudflareChangesPlugin } from './cloudflare-changes.ts';
+import { CHANGES_RELAY_ID, cloudflareChangesPlugin } from './cloudflare-changes.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import {
 	cloudflareCoordinatorTarget,
@@ -894,7 +893,6 @@ function createNitroConfig(
 			}),
 			coordinatorsNitroModule(coordinators),
 			pageServerHandlersModule(pageServerHandlers),
-			taskWakesModule(pageServerHandlers, coordinators),
 			...(isBuild
 				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]
 				: [devNitroModule(devNitro)]),
@@ -1111,6 +1109,7 @@ function virtualModulesPlugin(
 ): Plugin {
 	let root = '';
 	let serving = false;
+	let workerBuild = false;
 
 	return {
 		name: 'markless-router:routes',
@@ -1125,6 +1124,7 @@ function virtualModulesPlugin(
 		configResolved(config) {
 			root = config.root;
 			serving = config.command === 'serve';
+			workerBuild = cloudflareCoordinatorTarget.runsHere(config);
 		},
 		resolveId: {
 			filter: {
@@ -1163,7 +1163,7 @@ function virtualModulesPlugin(
 			filter: { id: /^\0/ },
 			handler(id) {
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options, serving);
+					return serverEntrySource(root, options, serving, workerBuild);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
 					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
@@ -1429,7 +1429,12 @@ function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): s
 	return [...files];
 }
 
-function serverEntrySource(root: string, options: MarklessRouterOptions, serving: boolean): string {
+function serverEntrySource(
+	root: string,
+	options: MarklessRouterOptions,
+	serving: boolean,
+	workerBuild: boolean,
+): string {
 	const query = rootScopeQuery(root);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
@@ -1476,6 +1481,13 @@ function serverEntrySource(root: string, options: MarklessRouterOptions, serving
 		`  pageModuleLoaders,`,
 		`  routeFileIds,`,
 		`});`,
+		...(workerBuild
+			? [
+					`import { changesRelayReady } from ${JSON.stringify(CHANGES_RELAY_ID)};`,
+					`const answer = entry.fetch;`,
+					`entry.fetch = async (...args) => (await changesRelayReady, answer(...args));`,
+				]
+			: []),
 		`export const fetch = entry.fetch;`,
 		...(options.nitro === false
 			? []

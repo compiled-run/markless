@@ -527,13 +527,21 @@ async function prepareBoundarySettle(
 		});
 	}
 	const symbol = await input.loadSymbol(source.symbolId);
-	const update = await symbol({
+	const context = {
 		graph: composedArmRecordQualifier()?.graph?.(input.graph, boundary) ?? input.graph,
 		status,
 		element: input.root,
 		getElementHandle: input.elementHandles.get,
 		asyncBoundary: boundary,
-	});
+	};
+	await input.graph.settleWriteObservers?.();
+	let update = await symbol(context);
+	// A computed the arm read before its derive had loaded answered nothing; once it derives, the arm renders again.
+	const derived = input.graph.settleWriteObservers?.();
+	if (derived) {
+		await derived;
+		update = await symbol(context);
+	}
 	if (!isResumeBranchUpdate(update)) throw emptySettleRenderError(boundary.id);
 	if (newerRunPending()) return;
 	if (input.commitArm) {

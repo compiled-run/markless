@@ -99,6 +99,7 @@ async function install(page: Page): Promise<void> {
 			reaskProperty: '__reask',
 			sharedInstances: ['__shared', 'data-shared-resume'],
 			streamExecutorGlobal: '__exec',
+			streamSwapProperty: '__swap',
 			streamedArmSelector: 'template[data-streamed]',
 			streamOpenProperty: '__streamOpen',
 			pendingDeadlineMs: deadline,

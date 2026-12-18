@@ -150,7 +150,7 @@ export const cloudflareCoordinatorTarget: CoordinatorTarget = {
 	name: 'cloudflare',
 	runsHere: (config) =>
 		config.command === 'build' &&
-		(config.environments.nitro?.resolve.conditions.includes('workerd') ?? false),
+		(config.environments?.nitro?.resolve.conditions.includes('workerd') ?? false),
 	requestSource: (contributions) =>
 		coordinatorsSource(
 			contributions,
@@ -429,6 +429,8 @@ export function cloudflareNodeBuildsPlugin(): Plugin {
 					__filename: JSON.stringify('/index.mjs'),
 					__dirname: JSON.stringify('/'),
 				},
+				// The Workers runtime takes only handlers and classes from the entry: code shared between chunks never moves into it.
+				build: { rolldownOptions: { preserveEntrySignatures: 'strict' } },
 			};
 		},
 		resolveId: {

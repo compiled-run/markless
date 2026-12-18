@@ -21,8 +21,11 @@ export function middlewareHandler(handler: RequestFileHandler) {
 export function endpointHandler(
 	handler: RequestFileHandler,
 	answer: (event: RequestFileEvent) => unknown = (event) => runRequestFile(handler, event),
+	// A Worker's relay to the object holding the pages' connections; a write before it is installed would reach no page.
+	changesRelayReady?: Promise<unknown>,
 ) {
 	return defineHandler(async (event) => {
+		if (changesRelayReady) await changesRelayReady;
 		const refused = __marklessRefuseCrossSiteWrite(event);
 		if (refused) return refused;
 		const answered = await answer(event);

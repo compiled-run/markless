@@ -1,0 +1,5 @@
+{
+	"name": "markless-own-timer-signal",
+	"durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
+	"migrations": [{ "tag": "clock-v1", "new_sqlite_classes": ["Clock"] }]
+}

@@ -87,6 +87,37 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 			);
 		}
 	}
+	// A sync computed the page does not carry, which a browser render can read before any write derives it, derives at that first read.
+	const unserved = graph.pullBeforeRead
+		? input.computed.filter(
+				(record) =>
+					record.async === false &&
+					typeof record.deriveSymbolId === 'string' &&
+					!record.deriveOnRead &&
+					graph.read(record.graphNodeId, []) === undefined,
+			)
+		: [];
+	if (unserved.length > 0) {
+		// Started since the last settle, so a render that read one, even one that has since landed, renders again.
+		const started: Promise<void>[] = [];
+		for (const computed of unserved as ReadonlyArray<DemandRecord>)
+			graph.pullBeforeRead!(computed.graphNodeId, () => {
+				// A write derived it since: nothing to pull.
+				if (graph.read(computed.graphNodeId, []) !== undefined) return;
+				started.push(
+					import('./resume-sync-computed.ts')
+						.then((module) => (syncComputedModule ??= module).refreshSyncComputed(at(module, computed)))
+						.catch(() => undefined),
+				);
+			});
+		input.storeContainerSubscription(
+			graph.subscribeWrite?.({
+				graphNodeId: unserved[0]!.graphNodeId,
+				settle: () => (started.length ? Promise.all(started.splice(0)).then(() => undefined) : undefined),
+				run() {},
+			}) ?? (() => {}),
+		);
+	}
 	// A module constant reads no node, so no write wakes it and the page does not carry it: its first read derives it.
 	const constant =
 		batches &&

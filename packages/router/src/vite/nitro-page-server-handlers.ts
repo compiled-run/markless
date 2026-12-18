@@ -44,8 +44,6 @@ export interface PageServerHandlersState {
 	readonly built: Map<string, string>;
 	/** Every module the production page server build holds. */
 	readonly pageServerModules: Set<string>;
-	/** The task files that export `nextRun`; unset when none does. */
-	wakes?: { readonly files: ReadonlySet<string> };
 }
 
 export function pageServerHandlersState(): PageServerHandlersState {
@@ -157,12 +155,11 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return `import task from ${JSON.stringify(file)};
 import { taskHandler } from "@markless/router/vite/runtime/task-handler";
 export default taskHandler(task);
-${state.wakes?.files.has(file) ? `export { nextRun } from ${JSON.stringify(file)};\n` : ''}`;
+`;
 			}
 			if (id.startsWith(HANDLER_ENTRY_PREFIX)) {
 				const file = id.slice(HANDLER_ENTRY_PREFIX.length);
-				const names = state.wakes?.files.has(file) ? 'default, nextRun' : 'default';
-				return `export { ${names} } from ${JSON.stringify(handlerModule(state, file))};`;
+				return `export { default } from ${JSON.stringify(handlerModule(state, file))};`;
 			}
 			if (id !== RESOLVED_PAGE_SERVER_HANDLERS_ID) return null;
 			const files = build
@@ -223,10 +220,8 @@ export function pageServerHandlerImportsPlugin(
 		load(id) {
 			if (id.startsWith(DEV_PLUGIN_PREFIX))
 				return devPluginSource(id.slice(DEV_PLUGIN_PREFIX.length));
-			if (id.startsWith(DEV_TASK_PREFIX)) {
-				const file = id.slice(DEV_TASK_PREFIX.length);
-				return devTaskSource(handlerModule(state, file), state.wakes?.files.has(file) ?? false);
-			}
+			if (id.startsWith(DEV_TASK_PREFIX))
+				return devTaskSource(handlerModule(state, id.slice(DEV_TASK_PREFIX.length)));
 			if (!id.startsWith(DEV_HANDLER_PREFIX)) return null;
 			return devHandlerSource(handlerModule(state, id.slice(DEV_HANDLER_PREFIX.length)));
 		},
@@ -237,10 +232,22 @@ export function pageServerHandlerImportsPlugin(
 				(state.nitro?.options?.plugins ?? []).filter((file) => !fromPageServer.has(file)),
 				state.pageServerModules,
 				(id) => this.getModuleInfo(id),
-			))
+			)) {
+				// A plugin the router generated holding its own copy is the router's defect, never the app's to fix.
+				if (generatedPlugin(plugin, state.nitro)) this.error(sharedPluginModuleMessage(plugin, shared));
 				this.warn(sharedPluginModuleMessage(plugin, shared));
+			}
 		},
 	};
+}
+
+function generatedPlugin(plugin: string, nitro: HandlerScanningNitro | undefined): boolean {
+	const { rootDir, buildDir } = nitro?.options ?? {};
+	return (
+		!isAbsolute(plugin) ||
+		(buildDir !== undefined && inside(buildDir, plugin)) ||
+		(rootDir !== undefined && !inside(rootDir, plugin))
+	);
 }
 
 // Nitro starts its plugins before the page server loads, so they keep their own copy of each module; say so.
@@ -290,14 +297,13 @@ function devHandlerSource(module: string): string {
 `;
 }
 
-function devTaskSource(module: string, wakes: boolean): string {
-	const load = `globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(module)})`;
+function devTaskSource(module: string): string {
 	return `export default {
 	async run(event) {
-		return (await ${load}).default.run(event);
+		return (await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(module)})).default.run(event);
 	},
 };
-${wakes ? `export const nextRun = async () => (await ${load}).nextRun();\n` : ''}`;
+`;
 }
 
 // Nitro does not await a plugin, so the dev close waits on each start before it runs the close hooks.

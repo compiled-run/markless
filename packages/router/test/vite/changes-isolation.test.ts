@@ -86,7 +86,7 @@ async function currentVersion(): Promise<string> {
 	const connection = await openChanges('version-reader');
 	for (let waited = 0; !/data: /.test(connection.text()) && waited < 2000; waited += 20) await new Promise((wait) => setTimeout(wait, 20));
 	connection.close();
-	return /data: \{"v":"([\da-f]{8})"\}/.exec(connection.text())![1]!;
+	return /data: \{"v":"([\da-f]{8})","at":\d+\}/.exec(connection.text())![1]!;
 }
 
 const runsOf = async (page: string) => ((await (await fetch(`${built!.origin}/api/runs?page=${page}`)).json()) as { runs: number }).runs;
@@ -103,7 +103,7 @@ const post = (path: string, headers: Record<string, string> = {}) =>
 const settle = () => new Promise((resolveWait) => setTimeout(resolveWait, 600));
 const signalsOnly = (text: string) => text.replace(/^retry: \d+\n/gm, '').replace(/^: keep-alive\n\n/gm, '');
 // Nothing but opaque versions: no value, no identity, no count.
-const ONLY_SIGNALS = /^(data: \{"v":"[\da-f]{8}"\}\n\n)+$/;
+const ONLY_SIGNALS = /^(data: \{"v":"[\da-f]{8}","at":\d+\}\n\n)+$/;
 
 test('a page an auth middleware guards sends its loaded values to no one the guard turns away', async () => {
 	expect((await fetch(`${built!.origin}/admin`, { redirect: 'manual' })).status).toBe(302);
@@ -347,7 +347,7 @@ test('a page that shows no loaded value carries no changes tag and no opener', a
 	expect(html).not.toContain(ANSWERS_PATH_PREFIX);
 });
 
-test('a page whose ask is now refused loads again, so a signed-out viewer stops seeing what was private', async () => {
+test('a page whose ask is now refused stays as it is and stops following: no update becomes a document load', async () => {
 	const browser = await launchBrowser(chromium);
 	try {
 		const context = await browser.newContext();
@@ -357,12 +357,27 @@ test('a page whose ask is now refused loads again, so a signed-out viewer stops 
 		await page.goto(`${built!.origin}/admin`);
 		await page.locator('[data-total]').waitFor();
 		await following;
-		expect(new URL(page.url()).pathname).toBe('/admin');
+		await page.evaluate(() => ((window as { stayed?: boolean }).stayed = true));
+		const documents: string[] = [];
+		page.on('request', (sent) => {
+			if (sent.isNavigationRequest()) documents.push(sent.url());
+		});
 		await context.clearCookies();
-		const reloaded = page.waitForURL((url) => url.pathname === '/');
+		const refused = page.waitForResponse((answer) => answer.url().includes(ANSWERS_PATH_PREFIX));
 		await post('/api/write', { 'sec-fetch-site': 'same-origin' });
-		await reloaded;
-		await expect(page.locator('[data-page="home"]').count()).resolves.toBe(1);
+		expect((await refused).status()).toBe(302);
+		const asks: string[] = [];
+		page.on('request', (sent) => {
+			if (sent.url().includes(ANSWERS_PATH_PREFIX) || sent.url().includes(CHANGES_PATH)) asks.push(sent.url());
+		});
+		await post('/api/write', { 'sec-fetch-site': 'same-origin' });
+		await settle();
+		await page.waitForTimeout(500);
+		expect(documents).toEqual([]);
+		expect(asks).toEqual([]);
+		expect(new URL(page.url()).pathname).toBe('/admin');
+		expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true);
+		await expect(page.locator('[data-total]').count()).resolves.toBe(1);
 	} finally {
 		await browser.close();
 	}

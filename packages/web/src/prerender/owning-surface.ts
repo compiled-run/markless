@@ -24,6 +24,8 @@ export type OwningSurfaceReach = {
 	/** The edge that composed the owner, and the prefix its props are spelled under. */
 	readonly edge?: NonNullable<PrerenderDataSurface['components'][string]['edges']>[number];
 	readonly edgePrefix?: string;
+	/** The reach that composed this one, whose edge answers a prop this edge only passes through. */
+	readonly composer?: OwningSurfaceReach;
 };
 
 /** The surface whose own components hold `componentName`, and the prefixes the page reaches it under. */
@@ -58,6 +60,7 @@ export function marklessOwningSurface(
 							symbolPrefix: reach.symbolPrefix + edge.symbolPrefix,
 							edge,
 							edgePrefix: reach.symbolPrefix,
+							composer: reach,
 						});
 				}
 		}

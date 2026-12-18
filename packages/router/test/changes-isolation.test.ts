@@ -46,7 +46,7 @@ test('a write starts no code that could run in the writer’s request context: i
 	request.run('writer-x', () => heard({}));
 	await tick(300);
 	const signals = page.texts.slice(before).join('');
-	expect(signals).toMatch(/^data: \{"v":"[\w-]+"\}\n\n$/);
+	expect(signals).toMatch(/^data: \{"v":"[\w-]+","at":\d+\}\n\n$/);
 	expect(signals).not.toContain('writer-x');
 });
 
@@ -64,7 +64,7 @@ test('a viewer that never wrote learns nothing about how many writes other viewe
 	heard({});
 	await tick(300);
 	const afterThree = thrice.texts.slice(thriceStart).join('');
-	const shape = (text: string) => text.replace(/"v":"[\w-]+"/g, '"v":"…"');
+	const shape = (text: string) => text.replace(/"v":"[\w-]+"/g, '"v":"…"').replace(/"at":\d+/g, '"at":…');
 	expect(shape(afterThree)).toBe(shape(afterOne));
 	expect(thriceBefore).toBeGreaterThan(0);
 });
@@ -80,5 +80,5 @@ test('one client cannot make a change run any load on the server, however many c
 	await tick(300);
 	// Each open page gets one small fixed signal; no load runs here, so a write costs no server work per connection.
 	for (const [index, connection] of open.entries())
-		expect(connection.texts.slice(before[index]).join('')).toMatch(/^data: \{"v":"[\w-]+"\}\n\n$/);
+		expect(connection.texts.slice(before[index]).join('')).toMatch(/^data: \{"v":"[\w-]+","at":\d+\}\n\n$/);
 });
