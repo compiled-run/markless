@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { PAGE_URL_FOLLOW_EXPORT } from '../../../serializer/src/protocol-constants.ts';
 import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -208,6 +209,10 @@ test('a page swapped in from another page updates in place too, and Back leaves 
 });
 
 test('a page that reads the query in a plain const keeps fetching the page for a query-only link', async () => {
+	// Nothing of the in-place update is served: no script, so no listener and no work at load or at a press.
+	const html = await (await fetch(new URL('/plain', server!.origin))).text();
+	expect(html).not.toContain(PAGE_URL_FOLLOW_EXPORT);
+	expect(await (await fetch(new URL('/jobs', server!.origin))).text()).toContain(PAGE_URL_FOLLOW_EXPORT);
 	const { page, errors, fragments } = await open('/plain');
 	await page.getByRole('link', { name: 'Plumbing' }).click();
 	await expect.poll(() => page.locator('[data-trade]').textContent()).toBe('plumbing');
