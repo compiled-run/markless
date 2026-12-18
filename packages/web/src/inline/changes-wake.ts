@@ -134,7 +134,8 @@ export function runInlineChangesWake(
 				if (what === true) return ask(true);
 				if (what.size > 0) ask(what);
 				if (Object.keys(held).every((id) => what.has(id))) return;
-				slept.push(signal.v);
+				// Past 64 the server no longer keeps the writes, so the check would blame too few of them.
+				if (slept.length <= 64) slept.push(signal.v);
 				// A sampled check, and a long-interval backstop, ask for every value and name the writes slept through.
 				if (Math.random() < known!.check || Date.now() - checkedAt > 900_000) ask(true);
 			});
