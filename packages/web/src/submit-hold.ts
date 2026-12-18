@@ -48,3 +48,16 @@ export function holdSubmit(
 		void marked.then(() => mark(false));
 	};
 }
+
+/** Sends a submit that was cancelled at its press while its arm was still wiring: pressed again through the now-wired listeners when it is sent in place, else by the browser. */
+export function sendHeldSubmit(form: HTMLFormElement, submitter: HTMLElement | null, inPlace: boolean): void {
+	if (!form.isConnected) return;
+	if (inPlace) return void HTMLFormElement.prototype.requestSubmit.call(form, submitter);
+	const native = form as HTMLFormElement & { __mNative?: 1 };
+	native.__mNative = 1;
+	try {
+		HTMLFormElement.prototype.requestSubmit.call(form, submitter);
+	} finally {
+		delete native.__mNative;
+	}
+}
