@@ -1,7 +1,7 @@
 import type { ProtocolSubmitEventFacts } from '@markless/serializer/protocol';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
 import type { KeptSubmission } from './inline/sync-policy-core.ts';
-import { followedAnswer } from './resume-return-reask.ts';
+import { followed } from './resume-return-reask.ts';
 import { holdSubmit } from './submit-hold.ts';
 
 // Loaded on the first submit sent in place. A field named like a form property shadows it, so the form is read through its prototype.
@@ -88,16 +88,18 @@ export async function sendInPlace(
 		...(relList.contains('noreferrer') && { referrerPolicy: 'no-referrer' as const }),
 	});
 	if (!response.ok) throw await failure(response);
+	void response.body?.cancel().catch(() => {});
+	const pointed = response.headers.get(IN_PLACE_LOCATION_HEADER);
+	// A route the wrapper does not answer lets fetch follow its redirect, as before.
+	const landed =
+		pointed !== null
+			? new URL(pointed, response.url || kept.action)
+			: response.redirected
+				? new URL(response.url)
+				: undefined;
+	// Nothing shown here is asked again when the answer took the page elsewhere.
+	let left = !!landed;
 	try {
-		void response.body?.cancel().catch(() => {});
-		const pointed = response.headers.get(IN_PLACE_LOCATION_HEADER);
-		// A route the wrapper does not answer lets fetch follow its redirect, as before.
-		const landed =
-			pointed !== null
-				? new URL(pointed, response.url || kept.action)
-				: response.redirected
-					? new URL(response.url)
-					: undefined;
 		// Only a web address is followed: a javascript: or data: location would run on this page, which a native submit never does.
 		if (landed && landed.protocol !== 'http:' && landed.protocol !== 'https:')
 			throw new Error('The save answered with a redirect that is not a web address.');
@@ -109,9 +111,10 @@ export async function sendInPlace(
 			// A page updated in place commits the address in the click and stays; any other page is swapped or loaded later.
 			if (pageKey(new URL(location.href)) !== pageKey(landed)) return;
 		}
+		left = false;
 		if (fresh) HTMLFormElement.prototype.reset.call(form);
 	} finally {
-		followedAnswer(response);
+		followed.get(response)?.(left);
 	}
 }
 

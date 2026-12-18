@@ -2,7 +2,7 @@ import type { AsyncComputedPlane, PaintHoldInternals, PaintHoldPlane, RuntimeGra
 import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
-import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
+import { IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -491,23 +491,8 @@ function warnIfResent(method: string, url: string): void {
 		}
 }
 
-// A form sent in place follows its answer first: a redirect that changes only the query of a page updated in place does not leave it.
-const followed = new WeakMap<Response, () => void>();
-
-/** Called once a form sent in place has followed its answer, so whether it left the page is read from where it is now. */
-export function followedAnswer(answer: Response): void {
-	followed.get(answer)?.();
-	followed.delete(answer);
-}
-
-// A form sent in place whose answer points at another page leaves this one, so nothing shown here is asked again.
-function leavesPage(answer: Response, inPlace: boolean): boolean {
-	// A form sent in place also follows a redirect fetch already took, which a handler's own request never does.
-	const pointed = answer.headers.get(IN_PLACE_LOCATION_HEADER) ?? (inPlace && answer.redirected ? answer.url : null);
-	if (pointed === null) return false;
-	const landed = new URL(pointed, answer.url || location.href);
-	return landed.origin !== location.origin || landed.pathname + landed.search !== location.pathname + location.search;
-}
+/** A form sent in place settles its save once it has followed the answer, saying whether that left the page. */
+export const followed = new WeakMap<Response, (left: boolean) => void>();
 
 let patched = false;
 function patchFetch(): void {
@@ -533,11 +518,10 @@ function patchFetch(): void {
 		const sender = begin(open);
 		const inPlace = new Headers(init?.headers ?? request?.headers).has(IN_PLACE_REQUEST_HEADER);
 		response.then(
-			(answer) => {
-				const settle = () => end(leavesPage(answer, inPlace) ? 'left' : answer.ok ? 'saved' : 'failed', sender);
-				if (inPlace && answer.ok) followed.set(answer, settle);
-				else settle();
-			},
+			(answer) =>
+				inPlace && answer.ok
+					? followed.set(answer, (left) => end(left ? 'left' : 'saved', sender))
+					: end(answer.ok ? 'saved' : 'failed', sender),
 			() => end('failed', sender),
 		);
 		return response;
