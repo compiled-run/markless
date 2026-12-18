@@ -513,14 +513,16 @@ The cut needs "Allow GitHub Actions to create and approve pull requests" turned 
 
 Because a release is one click from whatever `main` is, `main` must always be releasable. Merge each fix as soon as its own checks pass, rather than batching fixes into one large push. A red `main` blocks the release cut as well as other pushes (see section 5).
 
-### Bringing back the held packages
+### A package's first publish
 
-`@markless/ui`, `@markless/icons` and `@markless/ui-tools` are marked `"private": true`, so releases skip them. `@markless/icons` and `@markless/ui-tools` have never been published, and npm only lets a workflow publish a name that already exists. To bring them back (needs the owner's npm login and two-factor device, once):
+npm only lets a workflow publish a name that already exists and has a trusted publisher, so a new package's first release fails with E404 until the owner claims the name (needs the owner's npm login and two-factor device, once per name). `@markless/ui` was claimed this way on 2026-08-24 and `@markless/device` before 0.20.0:
 
-1. Remove `"private": true` from `packages/headless/icons/package.json`, `packages/headless/tools/package.json` and `packages/headless/components/package.json`. Do this first: `pnpm release:trust --only` refuses a package that is still private. Their `publishConfig` already exists, so `verify-packed-manifests.mjs` has been checking their tarballs on every release.
-2. Claim the two new names with a placeholder: a bare `package.json` at version 0.0.1 for each, published by hand (`npm publish --access public` in `/tmp/ml-bootstrap/icons` and `/tmp/ml-bootstrap/ui-tools`).
-3. Attach the trusted publisher to all three: `pnpm release:trust --only @markless/icons`, `pnpm release:trust --only @markless/ui-tools`, then `pnpm release:trust --check`.
-4. Merge the change from step 1 and cut the next release as usual. The cut moves the three packages to the release version with everything else. Packages publish in folder order, so `@markless/ui` goes out a moment before its two dependencies; if the run stops between them, run the cut again and it publishes the rest.
+1. The package is public in the workspace (no `"private": true`): `pnpm release:trust --only` refuses a private one.
+2. Publish a placeholder by hand: a `package.json` with only `name`, `version` 0.0.1, `description`, `license`, `repository` (with `directory`) and `publishConfig.access: public`, then `npm publish --access public` in its folder.
+3. Attach the trusted publisher: `pnpm release:trust --only <name>` (or `npm trust github <name> --file release.yml --repository compiled-run/markless --allow-publish`), then `pnpm release:trust --check`.
+4. Cut the next release as usual; it publishes the package at the release version with everything else.
+
+`@markless/icons` and `@markless/ui-tools` were folded into `@markless/ui` (its main entry and `@markless/ui/vite`) before their first publish, so those names were never claimed.
 
 ## 9. Ecosystem CI: the migrated sites
 

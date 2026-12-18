@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { installedPrefixes, resolveCollectionFile } from '../src/collection-loader.ts';
-import { icons } from '../src/vite.ts';
+import { installedPrefixes, resolveCollectionFile } from '../src/icons/collection-loader.ts';
+import { icons } from '../src/icons/vite.ts';
 
 describe('installed collections', () => {
 	test('a per-pack package wins over the whole-set bundle', () => {
@@ -63,7 +63,7 @@ describe('installed collections', () => {
 		const handler = transform.handler.bind({ warn: vi.fn(), info: vi.fn() });
 
 		const result = await handler(
-			"import { lucide } from '@markless/icons'; export function A() @{ <lucide.check/> }",
+			"import { lucide } from '@markless/ui'; export function A() @{ <lucide.check/> }",
 			'/src/App.tsrx',
 		);
 

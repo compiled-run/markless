@@ -33,9 +33,7 @@ describe('ui plugin', () => {
 
 	test.each([
 		['@markless/ui', '/src/App.tsrx'],
-		['@markless/icons', '/src/App.tsrx'],
 		['@markless/ui', '/src/page.mdx'],
-		['@markless/icons', '/src/page.mdx'],
 	])('rewrites icons imported from %s in %s', async (importSource, filename) => {
 		const transform = transformer({
 			icons: {
@@ -65,14 +63,14 @@ describe('ui plugin', () => {
 		expect(() =>
 			hook.call(
 				undefined as never,
-				resolvedWith(['vite-plugin-markless', '@markless/ui-tools']),
+				resolvedWith(['vite-plugin-markless', '@markless/ui']),
 			),
 		).toThrow(/ui\(\) from '@markless\/ui\/vite' before markless\(\)/);
 	});
 
 	test.each([
-		['ui() first', ['@markless/ui-tools', 'vite-plugin-markless']],
-		['ui() alone', ['@markless/ui-tools']],
+		['ui() first', ['@markless/ui', 'vite-plugin-markless']],
+		['ui() alone', ['@markless/ui']],
 	])('ui() accepts a config with %s', (_case, names) => {
 		const hook = ui().configResolved;
 		if (typeof hook !== 'function') throw new Error('Expected a configResolved hook.');

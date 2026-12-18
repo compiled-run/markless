@@ -45,23 +45,23 @@ export class CollectionLoader {
 		if (!iconName) {
 			const nearest = nearestName(property, lookup.keys());
 			throw new Error(
-				`@markless/icons: ${file}: unknown icon ${pack}.${property}${nearest ? `; nearest name is ${pack}.${nearest}` : ''}`,
+				`@markless/ui: ${file}: unknown icon ${pack}.${property}${nearest ? `; nearest name is ${pack}.${nearest}` : ''}`,
 			);
 		}
 		const data = getIconData(collection, iconName);
-		if (!data) throw new Error(`@markless/icons: ${file}: could not resolve ${pack}.${property}`);
+		if (!data) throw new Error(`@markless/ui: ${file}: could not resolve ${pack}.${property}`);
 		const svg = iconToSVG(data);
 		const sanitized = sanitizeBody(svg.body);
 		if (sanitized.changed) {
 			diagnostic?.(
-				`@markless/icons: ${file}: sanitized unsupported SVG source in ${pack}.${property} (${iconName})`,
+				`@markless/ui: ${file}: sanitized unsupported SVG source in ${pack}.${property} (${iconName})`,
 			);
 		}
 		const parsed = parse(`<svg>${sanitized.body}</svg>`);
 		const fatal = parsed.diagnostics.find((item) => item.severity === 'error');
 		if (fatal) {
 			throw new Error(
-				`@markless/icons: ${file}: unsupported SVG source in ${pack}.${property} (${iconName}): ${fatal.message}`,
+				`@markless/ui: ${file}: unsupported SVG source in ${pack}.${property} (${iconName}): ${fatal.message}`,
 			);
 		}
 		return { ...svg, body: sanitized.body, iconName };
@@ -76,7 +76,7 @@ export class CollectionLoader {
 		return pending.catch((error: unknown) => {
 			this.#collections.delete(prefix);
 			throw new Error(
-				`@markless/icons: ${file}: failed to load pack ${pack} (${prefix}) for ${pack}.${property}: ${error instanceof Error ? error.message : String(error)}`,
+				`@markless/ui: ${file}: failed to load pack ${pack} (${prefix}) for ${pack}.${property}: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		});
 	}
@@ -118,7 +118,7 @@ export function resolveCollectionFile(
 		}
 	}
 	throw new Error(
-		`@markless/icons: collection ${prefix} is not installed; add @iconify-json/${prefix} for this pack alone, or @iconify/json for every pack`,
+		`@markless/ui: collection ${prefix} is not installed; add @iconify-json/${prefix} for this pack alone, or @iconify/json for every pack`,
 	);
 }
 

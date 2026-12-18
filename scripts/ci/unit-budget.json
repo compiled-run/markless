@@ -3287,7 +3287,7 @@
 			"packages/compiler/test/widget-fallback-carriers.test.ts": 154,
 			"packages/compiler/test/write-through-locals.test.ts": 483,
 			"packages/core/test/storage-types.test.ts": 3714,
-			"packages/headless/icons/test/icons.test.ts": 121,
+			"packages/headless/components/test/icons.test.ts": 121,
 			"packages/mobile/test/app-rungs.test.ts": 985,
 			"packages/mobile/test/app-server.test.ts": 8729,
 			"packages/mobile/test/app-warnings.test.ts": 125,

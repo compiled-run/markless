@@ -4,6 +4,7 @@
 // that every published exports target exists on disk and the core root entry
 // stays node-free after packing.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, matchesGlob, relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import rootConfig from '../../vite.config.ts';
@@ -134,6 +135,40 @@ function publishedSourceFiles(packageDir: string, manifest: PackageManifest): st
 		});
 	const src = resolve(packageDir, 'src');
 	return existsSync(src) ? walk(src) : [];
+}
+
+type EditorTsconfig = {
+	readonly contentMappers?: ReadonlyArray<{ readonly package?: string }>;
+	readonly tsrx?: { readonly compiler?: string };
+};
+
+const namesPackage = (specifier: string | undefined, name: string) =>
+	specifier === name || specifier?.startsWith(`${name}/`) === true;
+
+/**
+ * A shipped tsconfig.json resolves its content mapper and `.tsrx` compiler from the package, and the editor TypeScript
+ * that compiler makes of each published `.tsrx` file imports from the package too, so those count as uses of a peer.
+ */
+async function editorConfigUsers(
+	packageDir: string,
+	manifest: PackageManifest,
+	peer: string,
+): Promise<string[]> {
+	if (!manifest.files?.includes('tsconfig.json')) return [];
+	const tsconfigPath = resolve(packageDir, 'tsconfig.json');
+	const tsconfig = JSON.parse(readFileSync(tsconfigPath, 'utf8')) as EditorTsconfig;
+	const compiler = tsconfig.tsrx?.compiler;
+	const named = [...(tsconfig.contentMappers ?? []).map((mapper) => mapper.package), compiler];
+	if (named.some((specifier) => namesPackage(specifier, peer))) return [tsconfigPath];
+	const tsrxFile = publishedSourceFiles(packageDir, manifest).find((path) => path.endsWith('.tsrx'));
+	if (!compiler || !tsrxFile) return [];
+	const editor = (await import(createRequire(tsconfigPath).resolve(compiler))) as {
+		compileToVolarMappings(source: string, filename: string): { code: string };
+	};
+	const { code } = editor.compileToVolarMappings(readFileSync(tsrxFile, 'utf8'), tsrxFile);
+	const escaped = peer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const jsxSource = new RegExp(`@jsxImportSource\\s+${escaped}(?![\\w/-])`).test(code);
+	return jsxSource || importsPackage(code, peer) ? [tsrxFile] : [];
 }
 
 function importsPackage(source: string, name: string): boolean {
@@ -294,10 +329,11 @@ describe('publish manifest shape', () => {
 	for (const entry of releasePackageEntries) {
 		const manifest = readManifest(entry.name);
 		for (const peer of Object.keys(manifest.peerDependencies ?? {})) {
-			test(`${entry.name} imports its peer ${peer} from a published file`, () => {
+			test(`${entry.name} imports its peer ${peer} from a published file`, async () => {
 				const importers = publishedSourceFiles(entry.packageDir, manifest).filter((path) =>
 					importsPackage(readFileSync(path, 'utf8'), peer),
 				);
+				importers.push(...(await editorConfigUsers(entry.packageDir, manifest, peer)));
 				expect(
 					importers,
 					`${entry.name} declares peer ${peer} but no published file imports it; remove the peer`,

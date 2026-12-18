@@ -50,7 +50,7 @@ export async function transformTsrx(
 	if (!mayContainIconTags(source, options)) return undefined;
 	const result = parse(source);
 	const fatal = result.diagnostics.find((diagnostic) => diagnostic.severity === 'error');
-	if (fatal) throw new Error(`@markless/icons: ${file}: ${fatal.message}`);
+	if (fatal) throw new Error(`@markless/ui: ${file}: ${fatal.message}`);
 	const program = result.program as unknown as Node;
 	const imports: ImportDeclarationSpan[] = [];
 	const bindings = new Map<string, string>();
@@ -95,7 +95,7 @@ export async function transformTsrx(
 		const outer = replaced.find((range) => within(element.start, [range]));
 		if (outer) {
 			throw new Error(
-				`@markless/icons: ${file}: <${tag}> sits inside <${outer.tag}>; an icon tag cannot contain another icon tag`,
+				`@markless/ui: ${file}: <${tag}> sits inside <${outer.tag}>; an icon tag cannot contain another icon tag`,
 			);
 		}
 		const icon = await loader.icon(prefix, member.parts[1]!, file, pack, diagnostic);

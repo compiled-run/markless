@@ -38,7 +38,7 @@ export async function transformMdx(
 		const outer = replaced.find((range) => within(tag.start, [range]));
 		if (outer) {
 			throw new Error(
-				`@markless/icons: ${file}: <${tag.name}> sits inside <${outer.tag}>; an icon tag cannot contain another icon tag`,
+				`@markless/ui: ${file}: <${tag.name}> sits inside <${outer.tag}>; an icon tag cannot contain another icon tag`,
 			);
 		}
 		const icon = await loader.icon(prefix, parts[1]!, file, pack, diagnostic);

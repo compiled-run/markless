@@ -41,6 +41,8 @@ goals/
 packages/vitest-browser/.vitest-attachments/
 packages/vitest-browser/browser/__screenshots__/
 packages/vitest-browser/browser/element-address/generated/
+# Every Iconify pack's icon names, written on install by @markless/ui's prepare script.
+packages/headless/components/src/icons/packs.d.ts
 packages/headless/*/.vitest-attachments/
 packages/headless/*/test/__screenshots__/
 .fable-codex/
