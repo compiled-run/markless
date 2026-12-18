@@ -201,6 +201,11 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 		"publish() wakes a dormant container by importing its script's data-markless-resume-module URL: the page's resume module.",
 	),
 	appBuildOutput(
+		'packages/web/src/fns/outliving-handles.ts',
+		1,
+		"A handler whose navigate() retired its page wakes the page shown by importing its data-markless-resume-module URL: the page's resume module.",
+	),
+	appBuildOutput(
 		'packages/web/src/shared-swap.ts',
 		1,
 		"A swap imports the incoming page's resume-module attribute URL: the page's resume module.",
