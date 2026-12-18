@@ -38,7 +38,7 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
-import { keyOf } from '../async-key.ts';
+import { keyOf } from '../../../runtime/src/graph-kept.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 

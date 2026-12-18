@@ -1,5 +1,4 @@
-import { keysEqual, lastGood } from '@markless/runtime/graph-kept';
-import { keyOf } from '../async-key.ts';
+import { keyOf, keysEqual, lastGood } from '@markless/runtime/graph-kept';
 import { createAsyncPlane, type AsyncRefreshModule } from '@markless/runtime/graph-async-load';
 import type {
 	AsyncComputedPlane,
