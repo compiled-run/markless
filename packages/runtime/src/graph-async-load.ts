@@ -337,6 +337,10 @@ export function createAsyncPlane(
 			return peek(node, path);
 		},
 		invalidate,
+		fillServedKey(node) {
+			if (node.phase !== NODE_SETTLED || written?.has(node)) return false;
+			return context().held?.fillServedKey(node) ?? false;
+		},
 		startWritten,
 		drop(owns) {
 			for (const [graphNodeId, node] of nodes)

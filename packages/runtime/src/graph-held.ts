@@ -20,6 +20,8 @@ export type HeldInputsPlane = {
 		read: RuntimeGraphRead,
 	) => ReadonlyArray<RuntimeAsyncInput>;
 	readonly seed: (node: RuntimeAsyncComputedNode) => void;
+	/** True when a served value, not run since, still has the key it was served with once the inputs the page carried no value for are known; it then takes that key. */
+	readonly fillServedKey: (node: RuntimeAsyncComputedNode) => boolean;
 	readonly startOnShownInputs: (node: RuntimeAsyncComputedNode) => boolean;
 	readonly shownRead: (
 		dependencies: ReadonlyArray<RuntimeGraphComputedDependency>,
@@ -35,6 +37,15 @@ const inputId = (input: { readonly graphNodeId: string; readonly path?: Readonly
 
 const startsWith = (path: ReadonlyArray<string>, prefix: ReadonlyArray<string>) =>
 	prefix.length <= path.length && prefix.every((segment, index) => path[index] === segment);
+
+// A served key read undefined where an input had no value yet; those places take any value.
+const agreesWhereKnown = (served: unknown, key: unknown): boolean =>
+	served === undefined ||
+	keysEqual(served, key) ||
+	(Array.isArray(served) &&
+		Array.isArray(key) &&
+		served.length === key.length &&
+		served.every((value, index) => value === undefined || Object.is(value, key[index])));
 
 // The latest kept value's key, through re-runs and failures.
 const keptKey = (node: RuntimeAsyncComputedNode): { readonly key: unknown } | undefined => {
@@ -220,6 +231,16 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 		if (node.snapshot.key == null) node.servedKey = { key: node.key(peek) };
 	};
 
+	const fillServedKey = (node: RuntimeAsyncComputedNode): boolean => {
+		const served = node.servedKey;
+		if (!served || node.snapshot.status !== 'fulfilled') return false;
+		const key = node.key(peek);
+		if (!agreesWhereKnown(served.key, key)) return false;
+		node.servedKey = { key };
+		node.valueInputs = keyInputs(node.dependencies, peek);
+		return true;
+	};
+
 	// `true` when two input lists share an input and agree on it, `false` when they differ, `undefined` when they share none.
 	const agreement = (
 		left: ReadonlyArray<RuntimeAsyncInput>,
@@ -256,6 +277,7 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 		},
 		capture: (node, read) => keyInputs(node.dependencies, read),
 		seed,
+		fillServedKey,
 		shownRead,
 		// While its async inputs refresh, a value whose own key moved runs at once on their shown inputs, then keeps waiting.
 		startOnShownInputs(node) {
