@@ -109,11 +109,11 @@ export function runInlineChangesWake(
 						handoff.queue.push(text);
 						void wake();
 					}
-				// A redirect or a refusal is what a request for the page now answers: what it shows is no longer this viewer's, so it loads again.
+				// A redirect or a refusal means this viewer's session ended: the page stops following and stays as it is, never reloading.
 			} else if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 500)) {
 				handoff.ended = true;
-				close();
-				location.reload();
+				line.pages.delete(page);
+				if (line.pages.size === 0) close();
 			}
 		} catch {}
 		pulling = false;
