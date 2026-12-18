@@ -137,6 +137,8 @@ function assertSlotInstanceRendered(
 	if (slash <= 0) return;
 	const definitionId = resolvedNodeId.slice(0, slash);
 	if (page.getSharedDefinition(definitionId) !== undefined) return;
+	// A widget a browser render rooted is filed in the registry, never in the graph's served definitions.
+	if (marklessGraphWidgetRegistry(page).rootPaths.has(definitionId)) return;
 	const error = new Error(
 		`MARKLESS_CALLBACK_SLOT_UNRESOLVED: ${graphNodeId} was dispatched from a part whose widget instance no rendered widget owns, so the consumer's callback could never be reached.`,
 	) as Error & Record<string, unknown>;

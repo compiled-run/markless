@@ -362,6 +362,7 @@ export async function renderPrerenderBoundary(
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
 	readonly moduleRootPath?: string;
 }> {
 	if (isPrerenderDataSurface(page)) {
@@ -1788,6 +1789,7 @@ async function settledBoundaryResult(output: SsrRenderOutput, anchorId: string, 
 		html: anchor.html,
 		armRecords: nested.length > 0 ? { ...set, asyncBoundaries: nested } : set,
 		computed: records.state.computed,
+		sharedDefinitions: records.state.sharedDefinitions,
 	};
 }
 
