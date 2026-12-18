@@ -431,5 +431,23 @@ for (const [name, browserType] of [
 				expect(errors).toEqual([]);
 				await page.close();
 			});
+
+		// The data inside the page's @try streams after the response starts, so the swap first shows its @pending arm, then the arm.
+		for (const wait of ['quick', 'late'] as const)
+			test(`a query-only navigation from a control inside a streamed @try leaves focus on that control once the arm is back (${wait})`, async () => {
+				const { page, errors } = await open(browser, `/chooser?wait=${wait}`);
+				await page.locator('[data-answer]').waitFor();
+				for (const pick of ['a', 'b', 'a']) {
+					await page.locator(`[data-pick="${pick}"]`).focus();
+					await page.keyboard.press('Enter');
+					await page.waitForURL((url) => url.searchParams.get('pick') === pick);
+					await page.locator('[data-answer]').waitFor();
+					await expect
+						.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-pick') ?? document.activeElement?.localName))
+						.toBe(pick);
+				}
+				expect(errors).toEqual([]);
+				await page.close();
+			});
 	});
 }
