@@ -60,3 +60,41 @@ test('rows with a run-time element count on both sides are refused, not left fro
 	expect(unplaced(compiled).map((entry) => entry.severity)).toEqual(['error']);
 	expect(unplaced(compiled)[0]!.message).toContain('@for over item');
 });
+
+const sheets = (lists: string) =>
+	compileTsrxModule({
+		filename: 'src/Sheets.tsrx',
+		source: `import { state } from '@markless/core';
+
+function Sheet({ label }: { readonly label: string }) @{
+	<dialog>{label}</dialog>
+}
+
+export function Sheets() @{
+	let open = state(false);
+	let early = state([{ id: 'a' }]);
+	let late = state([{ id: 'b' }]);
+
+	<main>
+		@if (open) { <Sheet label="open" /> }
+		${lists}
+	</main>
+}
+`,
+		symbols: [],
+	});
+
+test('two lists after a component arm: the first is refused with its fix, and wrapping it in an element places both', async () => {
+	const bare = await sheets(`@for (const sheet of early; key sheet.id) { <Sheet label={sheet.id} /> }
+		@for (const sheet of late; key sheet.id) { <Sheet label={sheet.id} /> }`);
+	expect(unplaced(bare).map((entry) => entry.message)).toEqual([expect.stringContaining('@for over sheet')]);
+	expect(unplaced(bare)[0]!.suggestions?.[0]?.message).toContain('Wrap this @for');
+
+	const wrapped = await sheets(`<div>@for (const sheet of early; key sheet.id) { <Sheet label={sheet.id} /> }</div>
+		@for (const sheet of late; key sheet.id) { <Sheet label={sheet.id} /> }`);
+	expect(unplaced(wrapped)).toEqual([]);
+	expect(placement(wrapped)).toEqual([
+		{ start: 0, end: undefined },
+		{ start: 0, end: 0 },
+	]);
+});
