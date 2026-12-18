@@ -6624,9 +6624,26 @@ export function buildEventHandlerEmission(
 			...buildResultImports(input.buildResultCalls ?? []),
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
+	const navigation = handleReadingNavigate(symbol, imports);
 
 	return {
 		program: moduleProgramNode([
+			...(navigation
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: AFTER_NAVIGATE_FN,
+							importedName: 'afterNavigate',
+							source: '@markless/web/fns/outliving-handles',
+						}),
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: ROUTER_NAVIGATE_FN,
+							importedName: navigation.importedName,
+							source: navigation.source,
+						}),
+					]
+				: []),
 			// Only a symbol that dispatches through a slot its own module resolved
 			// carries this import, so no other page pays for it.
 			...(referenced.has(ROW_ITEM_PATH_FN)
@@ -6735,6 +6752,7 @@ export function buildEventHandlerEmission(
 			...declarationStatements,
 			exportNamedDeclarationNode(
 				eventHandlerFunctionNode(exportName, isAsync, [
+					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
 					...(importedReference ? [] : eventHandlerParameterStatements(input)),
 					...(entryMarks
@@ -6752,6 +6770,40 @@ export function buildEventHandlerEmission(
 		outputFileName: `${exportName}.js`,
 		site,
 	};
+}
+
+/**
+ * The router's `navigate` as the handler imports it, when the handler also reads an element handle:
+ * a handle read after `await navigate()` names the page the navigation shows, not the one it retired.
+ */
+function handleReadingNavigate(
+	symbol: EventHandlerEmissionInput['symbol'],
+	imports: ReadonlyArray<SemanticModuleImport>,
+): SemanticModuleImport | undefined {
+	if (!symbol.elementHandleReads?.length) return undefined;
+	return imports.find(
+		(moduleImport) =>
+			moduleImport.kind === 'named' &&
+			moduleImport.source === '@markless/router' &&
+			moduleImport.importedName === 'navigate',
+	);
+}
+
+/** `const navigate = (...args) => marklessAfterNavigate(context, marklessRouterNavigate(...args));` */
+function afterNavigateStatement(localName: string): EmissionNode {
+	const args = identifierNode('args');
+	return constDeclarationNode(localName, {
+		type: 'ArrowFunctionExpression',
+		id: null,
+		params: [{ type: 'RestElement', argument: args }],
+		body: callNode(identifierNode(AFTER_NAVIGATE_FN), [
+			identifierNode('context'),
+			callNode(identifierNode(ROUTER_NAVIGATE_FN), [{ type: 'SpreadElement', argument: args }]),
+		]),
+		expression: true,
+		async: false,
+		generator: false,
+	} as EmissionNode);
 }
 
 /**
@@ -8421,6 +8473,8 @@ const WRITE_THROUGH_FN = 'marklessWriteThrough';
 const OBJECT_ASSIGN_FN = 'marklessObjectAssign';
 const ELEMENT_PATH_FN = 'marklessElementPath';
 const CHANGED_FN = 'marklessChanged';
+const AFTER_NAVIGATE_FN = 'marklessAfterNavigate';
+const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';
 const CATCH_RESET_FN = 'marklessCatchReset';
 const REPEATING_TIMER_FN = 'marklessRepeatingTimer';
 const MESSAGE_SOURCE_FN = 'marklessMessageSource';

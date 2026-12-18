@@ -907,6 +907,49 @@ test('boot leaves a symbol only a control or nothing loads to that control, unle
 	expect(unbounded.get('boot')).toContain(symbol(file, 'symbol:3'));
 });
 
+test('a symbol shipped in a group seeds the group on every route whose resume start runs it', () => {
+	const card = `${root}/widgets/card.tsrx`;
+	const pages = [`${root}/pages/one.tsrx`, `${root}/pages/two.tsrx`];
+	const modules = new Map<string, InteractionClosureModule>([
+		...pages.map((page): [string, InteractionClosureModule] => [
+			`${page}?markless-resume`,
+			{ dependencies: [`${card}?markless-resume`], source: page },
+		]),
+		[
+			`${card}?markless-resume`,
+			{
+				dependencies: [],
+				dynamicDependencies: [symbol(card, 'group:0'), symbol(card, 'symbol:2')],
+				source: card,
+			},
+		],
+		[symbol(card, 'group:0'), { dependencies: [], source: card }],
+		[symbol(card, 'symbol:2'), { dependencies: [], source: card }],
+	]);
+	const closures = computeInteractionClosures({
+		root,
+		modules,
+		routes: new Map(
+			pages.map((page) => [page.slice(root.length + 1), [`${page}?markless-resume`]]),
+		),
+		demand: [
+			...pages.map((page) => ({ source: `${page}?markless-symbols`, map: demandMap({}) })),
+			{
+				source: `${card}?markless-symbols`,
+				map: demandMap({ page: { resume: { symbolIds: ['symbol:1'], runtimeModuleIds: [] } } }),
+				symbolGroups: new Map([['symbol:1', 'group:0']]),
+			},
+		],
+	});
+	expect(closures.map((route) => route.route)).toEqual(['pages/one.tsrx', 'pages/two.tsrx']);
+	for (const route of closures) {
+		const boot = route.consumers.find((consumer) => consumer.key === 'boot')!;
+		expect(boot.conservative).toBeUndefined();
+		expect(boot.modules).toContain(symbol(card, 'group:0'));
+		expect(boot.modules).not.toContain(symbol(card, 'symbol:2'));
+	}
+});
+
 test('a landing symbol no module carries widens boot to its own file, never to code only another file loads lazily', () => {
 	const page = `${root}/pages/home.tsrx`;
 	const figure = `${root}/figures/printout.tsrx`;
