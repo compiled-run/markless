@@ -183,6 +183,22 @@ test('a namespace a module imports as a whole stays beside the loader built for 
 	expect(pack.code).toMatch(/first_exports/);
 });
 
+test('a namespace another chunk imports by name stays exported beside the loader built for a lazy load of it', async () => {
+	const sources: Record<string, string> = {
+		entry: 'export const load = () => import("first"); export const whole = () => import("reader");',
+		first: 'globalThis.trace?.push("first"); export const value = Math.max(1, 0);',
+		reader: 'import * as first from "first"; export const keys = () => Object.keys(first);',
+	};
+	const { chunks } = await build(sources, (id) => (id === 'first' ? 'pack' : null));
+	const pack = chunks.find((chunk) => chunk.moduleIds.includes('first'))!;
+	const reader = chunks.find((chunk) => chunk.moduleIds.includes('reader'))!;
+	expect(reader).not.toBe(pack);
+	expect(pack.code).toContain('$ml');
+	const exported = /export \{[^}]*\bfirst_exports\b[^}]*\}/;
+	expect(pack.code).toMatch(exported);
+	expect(reader.code).toMatch(/import \{[^}]*\bfirst_exports\b[^}]*\} from/);
+});
+
 test('lazy namespace loads run each module once and in the order a facade load ran them', async () => {
 	const run = async (sources: Record<string, string>) => {
 		const { chunks } = await build(sources, lazyPack);

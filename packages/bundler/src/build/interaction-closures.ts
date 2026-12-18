@@ -201,15 +201,22 @@ export function computeInteractionClosures(input: {
 			(groups.get(symbolId) ?? groups.set(symbolId, new Set()).get(symbolId)!).add(group);
 	}
 	// A symbol shipped in a group seeds the whole group: a page that needs one member loads all of it with the page.
+	// Every route seeds the same symbols, so each symbol's modules are looked up once.
+	const symbolModules = new Map<string, Map<string, string[]>>();
 	const seedSymbol = (seeds: Set<string>, file: string, symbolId: string): boolean => {
-		let found = false;
-		for (const id of [symbolId, ...(groupOf.get(file)?.get(symbolId) ?? [])]) {
-			const module = byVirtualId.get(symbolVirtualModuleId(file, id));
-			if (!module) continue;
-			seeds.add(module);
-			found = true;
+		let known = symbolModules.get(file);
+		if (!known) symbolModules.set(file, (known = new Map()));
+		let found = known.get(symbolId);
+		if (!found) {
+			found = [];
+			for (const id of [symbolId, ...(groupOf.get(file)?.get(symbolId) ?? [])]) {
+				const module = byVirtualId.get(symbolVirtualModuleId(file, id));
+				if (module) found.push(module);
+			}
+			known.set(symbolId, found);
 		}
-		return found;
+		for (const module of found) seeds.add(module);
+		return found.length > 0;
 	};
 	const byRuntimeId = new Map<string, string[]>();
 	const byVirtualId = new Map<string, string>();
