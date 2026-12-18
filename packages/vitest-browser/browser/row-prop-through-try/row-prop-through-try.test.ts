@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { cleanup, render, renderSSRPhased } from '../../src/index.ts';
+import { cleanup, render, renderServerHTML, renderSSRPhased, renderStreamShell } from '../../src/index.ts';
 import { renderProgressiveSSR, resetExecutedModules } from '../support/progressive-helpers.ts';
 import ListPage from './list-page.tsrx';
 
@@ -43,3 +43,18 @@ for (const mode of ['csr', 'ssr'] as const) {
 		expect([...seen].filter((href) => !href.startsWith('/jobs'))).toEqual([]);
 	});
 }
+
+test('stream shell: a row\'s @try the browser settles reads the address its ancestors pass, never undefined', async () => {
+	const shell = await renderStreamShell(ListPage);
+	const { container } = renderServerHTML(shell);
+	const seen = new Set<string>();
+	const observer = new MutationObserver(() => {
+		for (const href of hrefs(container)) seen.add(String(href));
+	});
+	observer.observe(container, { subtree: true, childList: true, attributes: true });
+	await expect
+		.poll(() => hrefs(container))
+		.toEqual(['/jobs?open=7', '/jobs?open=7&tab=activity']);
+	observer.disconnect();
+	expect([...seen].filter((href) => !href.startsWith('/jobs'))).toEqual([]);
+});
