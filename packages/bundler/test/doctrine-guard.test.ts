@@ -31,6 +31,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Client render-data registers the lazy overlay capability before CSR mount; server output excludes browser capability registration.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' ? clientBehaviorsLoader(compiled) : []),":
 		'Client render-data installs the behavior runtime loader for a module whose analysis found attach or onVisible; server output never starts behaviors.',
+	"packages/bundler/src/transform.ts :: return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;":
+		"Only the browser parses render-data markup in a detached <template>, where a <noscript>'s content would become elements the served page never had; the server keeps the markup it serves.",
 	"packages/bundler/src/hooks/transform-emit.ts :: if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))":
 		'The behavior loader module is answered only to the resolved client request; the server compiles the query to the plain source module.',
 	"packages/bundler/src/build/chunking.ts :: if (environment === 'server') {":

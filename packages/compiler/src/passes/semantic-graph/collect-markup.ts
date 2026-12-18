@@ -123,6 +123,7 @@ type ChunkBuilder = {
 	/** Static texts and attributes by position, kept for native builds only (null otherwise). */
 	readonly texts?: NonNullable<SemanticMarkupChunk['texts']>[number][] | null;
 	readonly attributes?: NonNullable<SemanticMarkupChunk['attributes']>[number][] | null;
+	noscriptContents?: NonNullable<SemanticMarkupChunk['noscriptContents']>[number][];
 };
 
 type WithoutStaticIndex<Slot> = Slot extends unknown ? Omit<Slot, 'staticIndex'> : never;
@@ -748,8 +749,13 @@ function emitNode(
 	else {
 		const enclosingDetached = context.inDetachedContent;
 		if (detachedContentMode(tag)) context.inDetachedContent = true;
+		const staticIndex = builder.statics.length - 1;
+		const start = builder.statics[staticIndex]!.length;
 		emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
 		context.inDetachedContent = enclosingDetached;
+		const end = builder.statics[staticIndex]!.length;
+		if (tag === 'noscript' && end > start && builder.statics.length - 1 === staticIndex)
+			(builder.noscriptContents ??= []).push({ staticIndex, start, end });
 	}
 	context.selectValue = enclosingSelectValue;
 	if (!VOID_TAG_NAMES.has(tagName.toLowerCase())) append(builder, `</${tagName}>`);

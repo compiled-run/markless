@@ -4,6 +4,7 @@ import {
 	withInertHostsFolded,
 } from '../../artifact-helpers/addressed-hosts.ts';
 import type { PublicRenderModuleInput, ServedRenderDataArtifact } from '../../artifacts.ts';
+import { browserChunk, servedChunk } from '../browser-markup.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import {
 	componentAstsForResidueReaders,
@@ -125,8 +126,8 @@ export function collectServedRenderData(
 		...input.renderData,
 		chunks: input.renderData.chunks.map((chunk) =>
 			parts.chunkIds.has(chunk.id)
-				? chunk
-				: { ...chunk, statics: chunk.statics.map(() => '') },
+				? browserChunk(chunk)
+				: { ...servedChunk(chunk), statics: chunk.statics.map(() => '') },
 		),
 	};
 	return {
