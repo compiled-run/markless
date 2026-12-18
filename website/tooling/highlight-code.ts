@@ -268,6 +268,7 @@ export function signaturePainter(
 				lang: 'typescript',
 				themes: { light: LIGHT_THEME, dark: DARK_THEME },
 				defaultColor: 'light',
+				tokenizeTimeLimit: 0,
 			}),
 			light,
 			dark,
@@ -316,6 +317,7 @@ export async function renderFence(
 		// The light colour stays the span's `color`, so the light output is the
 		// single-theme output with one extra custom property beside it.
 		defaultColor: 'light',
+		tokenizeTimeLimit: 0,
 	});
 	// Real types first: the quick-info pass reads the rendered code by counting
 	// characters, and the tooltip text `addTsrxHovers` injects is not code.
