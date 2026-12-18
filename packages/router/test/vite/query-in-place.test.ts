@@ -89,7 +89,7 @@ const clickAndReadNextFrame = (page: Page, name: string) => readNextFrame(page, 
 const pageNow = (page: Page) => readNextFrame(page);
 
 test('a filter link on a page that reads the query only in computed values shows its rows in the same frame, fetching nothing for the page', async () => {
-	const { page, errors, later } = await open('/jobs');
+	const { page, errors, later, fragments } = await open('/jobs');
 	await expect.poll(() => page.locator('[data-list] li').count()).toBe(4);
 	// The pointer reaching a link starts the page's own interaction code, as any first gesture on it does.
 	await page.getByRole('link', { name: 'Plumbing', exact: true }).hover();
@@ -116,6 +116,8 @@ test('a filter link on a page that reads the query only in computed values shows
 	await page.waitForLoadState('networkidle');
 	// Rows coming back load the page's row-building code once, at the first press that builds a row; never the page.
 	expect(later.slice(firstPress).filter((path) => !path.endsWith('.js'))).toEqual([]);
+	// Not ahead of a press either: at idle, on the pointer or at the press, the page's own query links fetch nothing.
+	expect(fragments).toEqual([]);
 	expect(errors).toEqual([]);
 	await page.close();
 });
