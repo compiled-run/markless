@@ -1580,14 +1580,14 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 	};
 }
 
-// The router renders a page anew rather than changing its props; only a build knows no module renders it as a child.
+// The router renders a page anew rather than changing its props, when no module renders it as a child.
 function routerRendered(
 	input: CompiledTransformInput,
 	compiled: Awaited<ReturnType<typeof compileTsrxModule>>,
 	componentName: string,
 ): boolean {
 	return (
-		(input.dev === true ? input.routeModule : input.routeRoot) === true &&
+		input.routeRoot === true &&
 		compiled.semanticGraph.components?.some(
 			(component) => component.name === componentName && component.exportName === 'default',
 		) === true
