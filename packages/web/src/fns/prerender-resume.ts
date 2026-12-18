@@ -68,6 +68,7 @@ export async function renderPrerenderBoundary(
 	pageBoundaryId?: string,
 	// The whole render data, when `page` is the served subset only the kernel reads.
 	wholePage?: () => Promise<unknown>,
+	root?: Pick<ResumeDomElement, '__marklessShownAsyncArm'>,
 ) {
 	if (isPrerenderDataSurface(page)) {
 		try {
@@ -102,6 +103,7 @@ export async function renderPrerenderBoundary(
 		graph as never,
 		propsOrLoadSymbol,
 		pageBoundaryId,
+		root?.__marklessShownAsyncArm,
 	);
 }
 

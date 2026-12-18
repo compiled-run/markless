@@ -356,6 +356,7 @@ export async function renderPrerenderBoundary(
 	graph: RuntimeGraph,
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBoundaryId?: string,
+	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
 ): Promise<{
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
@@ -390,6 +391,8 @@ export async function renderPrerenderBoundary(
 				...(owner && { owner }),
 				...(status === 'rejected' && { keepsShown: true as const }),
 				...(pageBoundaryId && { settling: boundaryId }),
+				// A @try around this one draws the arm the page shows, whatever its own value is doing now.
+				...(shownAsyncArm && { shownAsyncArm }),
 			},
 		);
 		const settled = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId);
