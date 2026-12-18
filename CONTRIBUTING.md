@@ -112,6 +112,3 @@ Ignore generated and local-output folders while scanning:
 - `packages/bundler/.witness/`
 - `goals/`
 
-The `poc/` tree contains executable proof fixtures and earlier proof packages.
-Use it as design evidence and regression material, not as the production package
-surface.

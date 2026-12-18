@@ -1,8 +1,7 @@
 # Project to-do
 
 Open work parked on 2026-09-25, when the focus moved to compiling to native.
-The detailed goal board lives in `docs/goals/packed-delivery-performance/`
-(gitignored, local only); this file is the durable summary.
+The detailed goal board is local only; this file is the durable summary.
 
 ## After 0.19.0 (released 2026-12-18)
 
