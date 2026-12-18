@@ -4,10 +4,13 @@ import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
 import { basename, dirname, join, normalize, relative } from 'pathe';
 import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
-import { testProvesGlobalPresent } from '@markless/compiler';
+import { testProvesGlobalPresent, type PlainExportsArtifact } from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
 import { CALL_REACH_RESOLVE } from '../hooks/call-reach.ts';
+import { PLAIN_EXPORT_IMPORTS_META } from '../source-module.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
+
+type PlainExportImports = PlainExportsArtifact['importSources'];
 import { STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
 export const NODE_IN_BROWSER_ERROR = 'MARKLESS_NODE_IN_BROWSER';
@@ -417,12 +420,44 @@ function describeFinding(violation: NodeInBrowserViolation) {
 	}
 }
 
+/** The plain exports of `importer`, a compiled `.tsrx` module, whose code imports `imported` (a resolved id or a specifier). */
+export type PlainExportCarriers = (importer: string, imported: string) => readonly string[];
+
+const noCarriers: PlainExportCarriers = () => [];
+
+const carriedLine = (names: readonly string[], what = 'the next module') =>
+	`      its plain export${names.length > 1 ? 's' : ''} ${names.map((name) => `\`${name}\``).join(', ')} import${names.length > 1 ? '' : 's'} ${what}`;
+
+// Each chain module, and below a `.tsrx` module the plain exports that carry the next import.
+function chainLines(
+	chain: readonly ChainLink[],
+	root: string,
+	carriers: PlainExportCarriers,
+	carried: Set<string>,
+): string[] {
+	return chain.flatMap((link, index) => {
+		const arrow = index === 0 ? '  ' : link.dynamic ? '  → import() ' : '  → ';
+		const next = chain[index + 1];
+		const names = next ? carriers(link.id, next.id) : [];
+		for (const name of names) carried.add(name);
+		return [`${arrow}${displayId(link.id, root)}`, ...(names.length > 0 ? [carriedLine(names)] : [])];
+	});
+}
+
+const plainExportFix = (carried: Set<string>) =>
+	carried.size === 0
+		? []
+		: [
+				`Fix for ${[...carried].map((name) => `\`${name}\``).join(', ')}: a .tsrx file's plain exports ship to the browser with the file, so server-only code does not belong there. Move it into a .ts module that only server code imports, or load it inside \`if (import.meta.env.SSR)\` with \`await import(...)\`.`,
+			];
+
 /** The error a browser build fails with: each import chain once, what its last module does, then how to fix it. */
 export function nodeInBrowserMessage(
 	environment: string,
 	violations: readonly NodeInBrowserViolation[],
 	chainOf: (id: string) => readonly ChainLink[],
 	root: string,
+	carriers: PlainExportCarriers = noCarriers,
 ): string {
 	const byImporter = new Map<string, NodeInBrowserViolation[]>();
 	for (const violation of violations) {
@@ -430,14 +465,23 @@ export function nodeInBrowserMessage(
 		list.push(violation);
 		byImporter.set(violation.importer, list);
 	}
+	const carried = new Set<string>();
 	const sections = [...byImporter].map(([importer, findings]) => {
-		const lines = chainOf(importer).map((link, index) => {
-			const arrow = index === 0 ? '  ' : link.dynamic ? '  → import() ' : '  → ';
-			return `${arrow}${displayId(link.id, root)}`;
-		});
+		const lines = chainLines(chainOf(importer), root, carriers, carried);
 		// Imports resolve concurrently, so findings are ordered by what they name, not by when they were recorded.
-		const described = [...new Set(findings.toSorted(compareFindings).map(describeFinding))];
-		return [...lines, ...described.map((finding) => `      ${finding}`)].join('\n');
+		const described = [
+			...new Set(
+				findings.toSorted(compareFindings).flatMap((finding) => {
+					const names = finding.kind === 'builtin' ? carriers(importer, finding.specifier) : [];
+					for (const name of names) carried.add(name);
+					return [
+						`      ${describeFinding(finding)}`,
+						...(names.length > 0 ? [carriedLine(names, 'it')] : []),
+					];
+				}),
+			),
+		];
+		return [...lines, ...described].join('\n');
 	});
 	return [
 		`${NODE_IN_BROWSER_ERROR}: Node-only code is reachable from the browser build ("${environment}").`,
@@ -446,6 +490,7 @@ export function nodeInBrowserMessage(
 		'',
 		'A browser cannot run Node code: Vite would ship an empty stand-in that breaks when it is used.',
 		'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
+		...plainExportFix(carried),
 	].join('\n');
 }
 
@@ -455,12 +500,11 @@ export function serverInBrowserMessage(
 	violations: readonly ServerInBrowserViolation[],
 	chainOf: (id: string) => readonly ChainLink[],
 	root: string,
+	carriers: PlainExportCarriers = noCarriers,
 ): string {
+	const carried = new Set<string>();
 	const sections = violations.map((violation) => {
-		const lines = chainOf(violation.importer).map((link, index) => {
-			const arrow = index === 0 ? '  ' : link.dynamic ? '  → import() ' : '  → ';
-			return `${arrow}${displayId(link.id, root)}`;
-		});
+		const lines = chainLines(chainOf(violation.importer), root, carriers, carried);
 		return [...lines, `      ${describeServerFinding(violation)}`].join('\n');
 	});
 	return [
@@ -470,6 +514,7 @@ export function serverInBrowserMessage(
 		'',
 		'A browser reads a server env value as undefined, and an env file it imports ships its text to every visitor.',
 		'Fix: inside `if (import.meta.env.SSR)`, load the code that reads it with `await import(...)`; in the browser half, fetch an API route that calls it.',
+		...plainExportFix(carried),
 	].join('\n');
 }
 
@@ -599,7 +644,11 @@ export function browserNodeGuard(): Plugin {
 	const standInsByEnvironment = new Map<string, Set<string>>();
 	const findingsByEnvironment = new Map<
 		string,
-		{ node: Finding<NodeInBrowserViolation>[]; server: Finding<ServerInBrowserViolation>[] }
+		{
+			node: Finding<NodeInBrowserViolation>[];
+			server: Finding<ServerInBrowserViolation>[];
+			carriers: PlainExportCarriers;
+		}
 	>();
 	const listIn = <Value>(map: Map<string, Value[]>, environment: string) => {
 		const list = map.get(environment) ?? [];
@@ -758,7 +807,7 @@ export function browserNodeGuard(): Plugin {
 			standIns.add(id);
 			return { code: valuesModule(['default']), moduleSideEffects: false };
 		},
-		buildEnd(error) {
+		async buildEnd(error) {
 			if (error) return;
 			const environment = this.environment as unknown as GuardedEnvironment;
 			const imported = (importer: string, id: string) => {
@@ -805,7 +854,24 @@ export function browserNodeGuard(): Plugin {
 					kept: (kept) => !standIns.has(id) || (kept.exports.get(id)?.length ?? 0) > 0,
 				});
 			}
-			findingsByEnvironment.set(environment.name, { node, server });
+			// A compiled `.tsrx` module names the imports its plain exports reach; a refusal names those exports.
+			const carriedBy = new Map<string, readonly string[]>();
+			for (const id of this.getModuleIds()) {
+				const meta = this.getModuleInfo(id)?.meta as
+					| { readonly [PLAIN_EXPORT_IMPORTS_META]?: PlainExportImports }
+					| undefined;
+				for (const { source, exportNames } of meta?.[PLAIN_EXPORT_IMPORTS_META] ?? []) {
+					carriedBy.set(`${id}\0${source}`, exportNames);
+					if (isNodeBuiltinSpecifier(source)) continue;
+					const resolved = await this.resolve(source, id, { skipSelf: true });
+					if (resolved) carriedBy.set(`${id}\0${resolved.id}`, exportNames);
+				}
+			}
+			findingsByEnvironment.set(environment.name, {
+				node,
+				server,
+				carriers: (importer, imported) => carriedBy.get(`${importer}\0${imported}`) ?? [],
+			});
 		},
 		generateBundle(_, bundle) {
 			const environment = this.environment as unknown as GuardedEnvironment;
@@ -813,6 +879,7 @@ export function browserNodeGuard(): Plugin {
 			const graph = importerGraph(this);
 			const chainOf = (id: string) => importChain(graph, id);
 			const findings = findingsByEnvironment.get(environment.name);
+			const carriers = findings?.carriers ?? noCarriers;
 			const server = (findings?.server ?? []).filter((finding) => finding.kept(kept));
 			if (server.length > 0)
 				this.error(
@@ -821,6 +888,7 @@ export function browserNodeGuard(): Plugin {
 						server.map((finding) => finding.violation),
 						chainOf,
 						environment.config.root,
+						carriers,
 					),
 				);
 			const node = (findings?.node ?? []).filter((finding) => finding.kept(kept));
@@ -831,13 +899,16 @@ export function browserNodeGuard(): Plugin {
 						node.map((finding) => finding.violation),
 						chainOf,
 						environment.config.root,
+						carriers,
 					),
 				);
 			const reads: ServerInBrowserViolation[] = [...keptValues(kept, SERVER_ENV_ID_PREFIX)].map(
 				([importer, names]) => ({ kind: 'server-env', importer, names }),
 			);
 			if (reads.length > 0)
-				this.error(serverInBrowserMessage(environment.name, reads, chainOf, environment.config.root));
+				this.error(
+					serverInBrowserMessage(environment.name, reads, chainOf, environment.config.root, carriers),
+				);
 		},
 	};
 }
