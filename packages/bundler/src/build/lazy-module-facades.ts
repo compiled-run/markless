@@ -1357,6 +1357,14 @@ function namespaceObjectEdits(
 		}
 		return found.get(name) ?? 0;
 	};
+	const bindings = new Map<Chunk, ReadonlyMap<string, readonly string[]>>();
+	const importsAnyOf = (reader: Chunk, target: Chunk, names: readonly string[]) => {
+		let found = bindings.get(reader);
+		if (!found) bindings.set(reader, (found = staticBindingsBySource(reader.code)));
+		const path = relative(dirname(reader.fileName), target.fileName);
+		const source = JSON.stringify(path.startsWith('.') ? path : `./${path}`);
+		return found.get(source)?.some((imported) => names.includes(imported)) ?? false;
+	};
 	const byTarget = new Map<
 		Chunk,
 		{ added: Set<string>; dropped: NamespaceObject[]; droppedNames: Set<string> }
@@ -1492,18 +1500,18 @@ const NAMESPACE_NAME_EXACT = /^[A-Za-z_$][\w$]*_exports(?:\$\d+)?$/;
 const EXPORT_STATEMENT = /^export \{ ([^}]*) \};$/gm;
 const HELPER_IMPORT_STATEMENT = /^import \{ ([^}]*\b__exportAll\b[^}]*) \} from ("[^"\n]+");$/gm;
 
-// Whether a static import or re-export in `reader` names one of `names` from `target`.
-function importsAnyOf(reader: Chunk, target: Chunk, names: readonly string[]): boolean {
-	const path = relative(dirname(reader.fileName), target.fileName);
-	const source = JSON.stringify(path.startsWith('.') ? path : `./${path}`);
-	for (const match of reader.code.matchAll(STATIC_BINDINGS)) {
-		if (match[2] !== source) continue;
+// The names each static import or re-export in a chunk takes from each quoted source.
+function staticBindingsBySource(code: string): Map<string, string[]> {
+	const bySource = new Map<string, string[]>();
+	for (const match of code.matchAll(STATIC_BINDINGS)) {
+		let names = bySource.get(match[2]!);
+		if (!names) bySource.set(match[2]!, (names = []));
 		for (const specifier of match[1]!.split(',')) {
 			const imported = specifier.trim().split(/\s+as\s+/)[0];
-			if (imported && names.includes(imported)) return true;
+			if (imported) names.push(imported);
 		}
 	}
-	return false;
+	return bySource;
 }
 
 const STATIC_BINDINGS = /^(?:import|export) \{([^}]*)\} from ("[^"\n]+");$/gm;
