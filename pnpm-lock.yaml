@@ -34,9 +34,6 @@ overrides:
   vitest: 5.0.5
 
 patchedDependencies:
-  '@async/witness@0.7.0':
-    hash: c74a4a75c9d69be45c6a80d51974ba551d0e0bea1c2ca0690fc2b47cd605ee3d
-    path: patches/@async__witness@0.7.0.patch
   '@guidepup/virtual-screen-reader@0.32.1':
     hash: 9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7
     path: patches/@guidepup__virtual-screen-reader@0.32.1.patch
@@ -49,8 +46,8 @@ importers:
   .:
     devDependencies:
       '@async/witness':
-        specifier: 0.7.0
-        version: 0.7.0(patch_hash=c74a4a75c9d69be45c6a80d51974ba551d0e0bea1c2ca0690fc2b47cd605ee3d)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))
+        specifier: 0.11.0
+        version: 0.11.0(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))
       '@guidepup/guidepup':
         specifier: 0.33.2
         version: 0.33.2
@@ -1445,8 +1442,8 @@ packages:
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
 
-  '@async/witness@0.7.0':
-    resolution: {integrity: sha512-EYJ4RG8uMl4abIgGqg/NgIOakZZwmm5J1Jb6ady9M7nY47S0GCPniHs0G0/TFN/y8ZCypMkdQum0Nl3QKdMPqg==}
+  '@async/witness@0.11.0':
+    resolution: {integrity: sha512-/grvpo/3lwzGFizjDJQhFNiTXqHnQtcvm3J77/zacRiUd75IxzvnBXKjUeGOJtKJnzxoQIPtKewoDyt8bQjZ6A==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -4961,7 +4958,7 @@ snapshots:
       package-manager-detector: 1.9.0
       tinyexec: 1.3.1
 
-  '@async/witness@0.7.0(patch_hash=c74a4a75c9d69be45c6a80d51974ba551d0e0bea1c2ca0690fc2b47cd605ee3d)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))':
+  '@async/witness@0.11.0(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))':
     dependencies:
       mitt: 3.0.1
       pathe: 2.0.3
