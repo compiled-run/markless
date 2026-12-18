@@ -13,6 +13,7 @@ import { emitDirectPublicRenderModule } from './direct-module.ts';
 import { emitPublicSsrRenderModule } from './ssr-module.ts';
 import { selectPublicRenderRoot } from './plan.ts';
 import { collectSeedChildrenDiagnostics } from './seed-children-diagnostics.ts';
+import { collectPlainExports } from './plain-exports.ts';
 import { hasExecutableBodyStatements, sharedInstanceLocalNames } from './render-body.ts';
 import { sameModuleSsrComponentNames, ssrComponentFunctionName } from './same-module.ts';
 import { componentPropNames, isFragmentNode } from './shared.ts';
@@ -117,6 +118,7 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 						: [],
 				)
 			: [];
+	const plainExports = collectPlainExports(input);
 	return {
 		passId: 'public-render-module',
 		renderDataModuleSource: root
@@ -129,6 +131,7 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 		ssrComponentExports,
 		componentDefinitions,
 		...(root ? { servedRenderData: collectServedRenderData(input, root.componentName) } : {}),
+		...(plainExports ? { plainExports } : {}),
 		diagnostics: [
 			...input.publicRenderPlan.diagnostics,
 			...(ssrModuleSource ? collectSsrDeriveSetDiagnostics(input) : []),
