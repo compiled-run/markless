@@ -10,7 +10,7 @@ const message = (error: unknown) => String((error as { message?: unknown })?.mes
 try {
 	const builder = await createBuilder({
 		root: build.root,
-		logLevel: 'silent',
+		logLevel: build.logLevel ?? 'silent',
 		...(build.configFile
 			? { configFile: build.configFile }
 			: {
