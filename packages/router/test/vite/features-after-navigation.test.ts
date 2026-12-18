@@ -306,11 +306,18 @@ import { later } from '../src/notes.ts';`,
 	},
 	{
 		page: 'document-key',
+		before: `function Part({ children, ...rest }: { readonly children?: unknown; readonly onDocumentKeyDown?: (event: KeyboardEvent) => void }) @{
+	<section {...rest}>{children}</section>
+}
+`,
 		body: `let presses = state(0);
-	<output data-presses onDocumentKeyDown={(event) => { if (event.key === 'k') presses = presses + 1; }}>{presses}</output>`,
+	let passed = state(0);
+	<output data-presses onDocumentKeyDown={(event) => { if (event.key === 'k') presses = presses + 1; }}>{presses}</output>
+	<Part onDocumentKeyDown={(event: KeyboardEvent) => { if (event.key === 'k') passed = passed + 1; }}><output data-passed>{passed}</output></Part>`,
 		exercise: async (page, expect) => {
 			await page.keyboard.press('k');
 			await expect.poll(() => count(page, '[data-presses]')).toBe(1);
+			await expect.poll(() => count(page, '[data-passed]')).toBe(1);
 		},
 	},
 	{

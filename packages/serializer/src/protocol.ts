@@ -30,6 +30,7 @@ export {
 	protocolInstanceSegment,
 	protocolProjectionSegment,
 	protocolRowSegment,
+	PROTOCOL_SSR_CALLBACKS_PROP,
 } from './protocol-constants.ts';
 export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol-page-markers.ts';
 export {

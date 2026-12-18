@@ -41,6 +41,7 @@ import {
 	type ProtocolViewPayload,
 } from '@markless/serializer';
 import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
+import { globalEventAttribute } from '../ast/events.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
@@ -235,8 +236,7 @@ export function createRuntimeDemandMap(
 		readonly sharedCallbackBindings?: ReadonlyArray<SemanticSharedCallbackBinding>;
 		readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
 		readonly events?: ReadonlyArray<SemanticEvent>;
-		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
-		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
+		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
 		readonly rendersUpdateMoments?: boolean;
 	},
 	demandClass: RuntimeDemandClass,
@@ -354,6 +354,12 @@ export function createRuntimeDemandMap(
 			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
+			: {}),
+		...((Array.isArray(input.componentEdges)
+			? (input.componentEdges as ReadonlyArray<SemanticComponentEdge>)
+			: []
+		).some((edge) => edge.props.some((prop) => prop.kind === 'callback' && globalEventAttribute(prop.name)))
+			? { forwardedGlobalEvents: true as const }
 			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,

@@ -988,7 +988,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					hasLiveSharedState,
 					storageCells,
 					hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
-					globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
+					globalEventNames: moduleGlobalEventNames(compiled.semanticGraph, compiled.protocolView),
 					runtimeDemandMap: compiled.runtimeDemandMap,
 					resumeModuleUrl: input.resumeModuleUrl,
 					scalarActions: input.includeScalarActionPlans
@@ -1884,12 +1884,15 @@ function componentEdgesReachableFrom(
 }
 
 // A client-rendered mount wakes its runtime at idle from the module whose own records, arms and rows included, name idle.
-function moduleGlobalEventNames(graph: {
-	readonly events: ReadonlyArray<{ readonly eventName: string }>;
-}): ReadonlyArray<string> {
+// The view adds the records a consumer's props forward onto a part's spread element, which the graph does not hold.
+function moduleGlobalEventNames(
+	...sources: ReadonlyArray<{ readonly events: ReadonlyArray<{ readonly eventName: string }> }>
+): ReadonlyArray<string> {
 	return [
 		...new Set(
-			graph.events.flatMap((event) => (protocolGlobalEvent(event.eventName) ? [event.eventName] : [])),
+			sources.flatMap((source) =>
+				source.events.flatMap((event) => (protocolGlobalEvent(event.eventName) ? [event.eventName] : [])),
+			),
 		),
 	];
 }

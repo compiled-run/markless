@@ -7,6 +7,7 @@ import Controlled from './scenarios/controlled.tsrx';
 import Described from './scenarios/described.tsrx';
 import Disabled from './scenarios/disabled.tsrx';
 import Form from './scenarios/form.tsrx';
+import GlobalEvent from './scenarios/global-event.tsrx';
 import Nested from './scenarios/nested.tsrx';
 import ServedOpen from './scenarios/served-open.tsrx';
 import SpentTrigger from './scenarios/spent-trigger.tsrx';
@@ -239,6 +240,20 @@ async function openNestedPair() {
 }
 
 for (const mode of MODES) {
+	test(`${mode}: a document or window prop given to a part runs, as it would on an element`, async () => {
+		if (mode === 'CSR') await render(GlobalEvent);
+		else await renderSSR(GlobalEvent);
+
+		el(Background).dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+		await expect.poll(() => el(page.getByTestId('plain')).textContent).toBe('1');
+		await expect.poll(() => el(page.getByTestId('keys')).textContent).toBe('1');
+		el(Background).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await expect.poll(() => el(page.getByTestId('presses')).textContent).toBe('1');
+		await quiet();
+		expect([el(page.getByTestId('plain')).textContent, el(page.getByTestId('keys')).textContent]).toEqual(['1', '1']);
+		expect(el(page.getByTestId('presses')).textContent).toBe('1');
+	});
+
 	// The title names the surface by reference with no prop; aria-labelledby outranks aria-label in the name computation.
 	test(`${mode}: a rendered title names the dialog, and an aria-label beside it does not replace it`, async () => {
 		if (mode === 'CSR') await render(Labelled);

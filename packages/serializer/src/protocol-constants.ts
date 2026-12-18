@@ -59,6 +59,8 @@ export function protocolProjectionSegment(edgeIndex: number): string {
 export { protocolInstancePath, protocolRowSegment } from './protocol-instance-path.ts';
 
 export const PROTOCOL_PROPS_GRAPH_NODE_ID = 'prop:props';
+/** The prop a component edge hands its child the ids of its callback symbols under. */
+export const PROTOCOL_SSR_CALLBACKS_PROP = '__marklessSsrCallbacks';
 export { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from './protocol-prop-prefix.ts';
 
 // Compiler-synthesized graph node id families. Composition classifies every

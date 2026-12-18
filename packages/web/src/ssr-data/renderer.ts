@@ -3,6 +3,11 @@ import { marklessAttributeValue } from '../dom-attribute.ts';
 import type { KeepParts } from '../fns/keep-parts-hook.ts';
 import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
 import {
+	PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE,
+	protocolGlobalEventName,
+	protocolGlobalEventProp,
+} from '../../../serializer/src/protocol-global-event-props.ts';
+import {
 	MARKLESS_DEFERRED_COUNT_CLOSE,
 	MARKLESS_DEFERRED_COUNT_NAME,
 	MARKLESS_DEFERRED_COUNT_OPEN,
@@ -14,6 +19,7 @@ import {
 } from '../prerender/shared-seed-slot.ts';
 import {
 	ASYNC_BOUNDARY_ARM,
+	PROTOCOL_SSR_CALLBACKS_PROP,
 	renderPayloadScripts,
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
@@ -23,6 +29,8 @@ import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+// False when no module of the app passes a component a document or window prop.
+declare const __MARKLESS_FORWARDED_GLOBAL_EVENTS__: boolean;
 
 export type SsrDataResidue =
 	| {
@@ -674,7 +682,11 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 				}));
 			case 'spread-attributes':
 				return marklessThen(input.read(slot.residue, context), (value) => ({
-					html: renderSpreadAttributes(value, slot.excludeNames, input.attributeName),
+					html:
+						typeof __MARKLESS_FORWARDED_GLOBAL_EVENTS__ === 'undefined' || __MARKLESS_FORWARDED_GLOBAL_EVENTS__
+							? renderGlobalEventOwner(value, slot.excludeNames) +
+								renderSpreadAttributes(value, slot.excludeNames, input.attributeName)
+							: renderSpreadAttributes(value, slot.excludeNames, input.attributeName),
 					tokens: [],
 				}));
 			case 'child-component': {
@@ -1243,6 +1255,25 @@ function renderAttribute(name: string, value: unknown): string {
 		);
 	const text = marklessAttributeValue(name, value);
 	return text === null ? '' : ` ${name}="${escapeHtml(text)}"`;
+}
+
+// The relay finds an owner by this attribute, so a document or window handler a consumer passed through the spread is named here too.
+// An element that owns such a prop itself already wrote the attribute, which a second one could not extend.
+function renderGlobalEventOwner(value: unknown, excludeNames: ReadonlyArray<string>): string {
+	if (excludeNames.some((name) => protocolGlobalEventProp(name))) return '';
+	const names: string[] = [];
+	const callbacks =
+		value && typeof value === 'object'
+			? (value as Record<string, unknown>)[PROTOCOL_SSR_CALLBACKS_PROP]
+			: undefined;
+	if (callbacks && typeof callbacks === 'object')
+		for (const key of Object.keys(callbacks)) {
+			const global = !excludeNames.includes(key) && protocolGlobalEventProp(key);
+			if (!global) continue;
+			const name = protocolGlobalEventName(global.target, global.type);
+			if (!names.includes(name)) names.push(name);
+		}
+	return names.length ? ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${names.join(' ')}"` : '';
 }
 
 function renderSpreadAttributes(
