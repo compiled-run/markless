@@ -104,6 +104,9 @@ import {
 	type PrefetchPolicy,
 	type RouterPrefetch,
 } from '../prefetch-policy.ts';
+import { importMapScript } from '../../../../bundler/src/build/import-map-script.ts';
+import { middlewareHeaders } from '../../request-locals.ts';
+import { inlineScriptNonce, nonceAttribute } from './content-security-policy.ts';
 
 
 // Nitro marks each request its prerenderer makes with this header.
@@ -134,8 +137,8 @@ export interface ServerEntryOptions {
 	readonly stylesheetSources?: Readonly<Record<string, string>>;
 	// Route stylesheets whose text arrives with the page module that uses them, under PAGE_STYLESHEET_SOURCES_EXPORT.
 	readonly inlineStylesheets?: readonly string[];
-	// `<script type="importmap">` resolving the chunk specifiers built chunks import each other by.
-	readonly importMap?: string;
+	// The import map resolving the chunk specifiers built chunks import each other by.
+	readonly importMap?: { readonly imports: Record<string, string> };
 	readonly documentModuleLoader: (() => Promise<unknown>) | undefined;
 	// 'document' when document.tsrx renders from the request URL: Links then load a fresh document.
 	readonly documentNavigation?: 'client' | 'document';
@@ -430,6 +433,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			? ((await options.documentModuleLoader()) as DocumentModule)
 			: undefined;
 		const headers: Record<string, string> = { 'content-type': 'text/html;charset=utf-8' };
+		const nonce = inlineScriptNonce(middlewareHeaders(request));
 
 		const baseArtifact = pageModule.default;
 		const renderSsr = baseArtifact?.renderSsr ?? pageModule.marklessRenderSsr;
@@ -455,7 +459,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 					? { resume: options.routeResumeModules[file] }
 					: {}),
 			},
-			options.navigationEntryPath,
+			// Under a nonce policy links load fresh documents: scripts swapped into this one would carry their own response's nonce.
+			nonce ? undefined : options.navigationEntryPath,
 			(pageStylesheets(options, file) ?? []).map((href) =>
 				inlineStylesheets.injection(
 					href,
@@ -498,6 +503,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 						source: options.idleFilesSource ?? fetchFilesAtIdle.toString(),
 					},
 			fragment ? undefined : options.routeFilePreloads?.[file],
+			nonce,
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -521,6 +527,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 		const renderOptions = {
 			cookie,
+			nonce,
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
@@ -535,8 +542,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// A landing the router swaps away from needs its served <html> and <body> attributes: scripts may change them before it runs.
 		// A navigation lands in a document whose import map already resolves every chunk, and a later map could not change it.
 		const headStart =
-			(fragmentNavigation && !fragment ? servedHtmlAttributesScript() : '') +
-			(fragment ? '' : (options.importMap ?? ''));
+			(fragmentNavigation && !fragment ? servedHtmlAttributesScript(nonceAttribute(nonce)) : '') +
+			(fragment || !options.importMap ? '' : importMapScript(options.importMap, nonce));
 
 		// Blocking opt-out: the pre-T107 whole-page await.
 		if (options.render === 'blocking') {
@@ -737,6 +744,7 @@ function routedPageArtifact(
 	idlePreloads?: readonly string[],
 	idleFiles?: { readonly files: readonly (readonly [string, number])[]; readonly source: string },
 	filePreloads?: readonly { readonly href: string }[],
+	nonce?: string,
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -758,8 +766,8 @@ function routedPageArtifact(
 				output.state || output.view
 					? renderRouteScript(route) +
 						renderFilePreloads(filePreloads) +
-						renderIdlePreloadLinks(idlePreloads) +
-						renderIdleFiles(idleFiles)
+						renderIdlePreloadLinks(idlePreloads, nonce) +
+						renderIdleFiles(idleFiles, nonce)
 					: '';
 			// ONE lazy bridge, structure-triggered: it imports the navigation
 			// runtime only on Link/'#/' anchor interaction, or at load when a
@@ -772,9 +780,10 @@ function routedPageArtifact(
 						fragment,
 						output.html.includes('href="#/'),
 						linkBridgePaths,
+						nonce,
 					)
 				: '';
-			const press = fragment && swapModules ? swapModulesAtPress(output, swapModules) : '';
+			const press = fragment && swapModules ? swapModulesAtPress(output, swapModules, nonce) : '';
 			const stateWithProps = withPagePropsCell(output.state, pageProps);
 			return routeScript || linkBridge || press || stateWithProps !== output.state
 				? {
@@ -790,7 +799,11 @@ function routedPageArtifact(
 type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
 
 // Only a page whose render keeps state across a navigation names the swap's lazy modules and the relay that fetches them at a press.
-function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): string {
+function swapModulesAtPress(
+	output: RenderOutput,
+	swap: SwapModulesAtPress,
+	nonce: string | undefined,
+): string {
 	const [shared, kept] = swap.modules;
 	const files = new Set([
 		...(hasLiveSharedDefinitions(output.state as Parameters<typeof hasLiveSharedDefinitions>[0])
@@ -799,7 +812,7 @@ function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): str
 		...((output as { readonly keptState?: true }).keptState ? kept : []),
 	]);
 	if (files.size === 0) return '';
-	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson([...files])}</script><script>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
+	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson([...files])}</script><script${nonceAttribute(nonce)}>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
 }
 
 // Symbol modules and props+state computeds re-running on a resumed page read
@@ -1163,7 +1176,10 @@ function renderRouteScript(route: RouteScript): string {
 
 // A page arrives in one round trip, so any link in it starts before first paint; an inert template holds the
 // links until first contentful paint is reported (or load, where paint timing is missing), still well before a press.
-function renderIdlePreloadLinks(hrefs: readonly string[] | undefined): string {
+function renderIdlePreloadLinks(
+	hrefs: readonly string[] | undefined,
+	nonce: string | undefined,
+): string {
 	if (!hrefs?.length) return '';
 	const links = hrefs
 		.map(
@@ -1171,7 +1187,7 @@ function renderIdlePreloadLinks(hrefs: readonly string[] | undefined): string {
 				`<link rel="modulepreload" href="${escapeHtml(href)}" crossorigin="anonymous" fetchpriority="low">`,
 		)
 		.join('');
-	return `<template>${links}</template><script>{let t=document.currentScript.previousSibling,f=()=>document.head.append(t.content);new PerformanceObserver(l=>l.getEntriesByName("first-contentful-paint")[0]&&f()).observe({type:"paint",buffered:!0});addEventListener("load",f)}</script>`;
+	return `<template>${links}</template><script${nonceAttribute(nonce)}>{let t=document.currentScript.previousSibling,f=()=>document.head.append(t.content);new PerformanceObserver(l=>l.getEntriesByName("first-contentful-paint")[0]&&f()).observe({type:"paint",buffered:!0});addEventListener("load",f)}</script>`;
 }
 
 // Files the page's startup code reads: in the first parse, after the head's code links.
@@ -1188,9 +1204,10 @@ function renderIdleFiles(
 	idle:
 		| { readonly files: readonly (readonly [string, number])[]; readonly source: string }
 		| undefined,
+	nonce: string | undefined,
 ): string {
 	if (!idle?.files.length) return '';
-	return `<script>(${idle.source})(${escapeScriptJson(idle.files)},${FRAGMENT_GUESS_BUDGET_BYTES},${FRAGMENT_IDLE_WITHOUT_CONNECTION_INFO})</script>`;
+	return `<script${nonceAttribute(nonce)}>(${idle.source})(${escapeScriptJson(idle.files)},${FRAGMENT_GUESS_BUDGET_BYTES},${FRAGMENT_IDLE_WITHOUT_CONNECTION_INFO})</script>`;
 }
 
 // Per page: the destinations this page links, and whether it links a '#/' route.
@@ -1374,10 +1391,11 @@ function renderLinkBridgeScript(
 	fragment?: FragmentBridge,
 	hashLinks = false,
 	modulePaths?: readonly [string, string],
+	nonce?: string,
 ): string {
 	const debugBootstrap =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
-			? `<script data-markless-router-debug-bootstrap>${escapeInlineScript(`(() => {
+			? `<script data-markless-router-debug-bootstrap${nonceAttribute(nonce)}>${escapeInlineScript(`(() => {
 	const d = document;
 	const s = d.currentScript;
 	const r = s && s.closest('[data-async-container]');
@@ -1400,7 +1418,7 @@ function renderLinkBridgeScript(
 			? ['0', escapeScriptJson(indexed.preloads), escapeScriptJson(indexed.destinations)]
 			: [];
 		// Async: a module script waits for every one before it, so the document's own scripts would wait on this low-priority download.
-		return `${debugBootstrap}${table}<script type="module" async ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}>${escapeInlineScript(`import b from${JSON.stringify(modulePath)};b(${args.join(',')})`)}</script>`;
+		return `${debugBootstrap}${table}<script type="module" async ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}${nonceAttribute(nonce)}>${escapeInlineScript(`import b from${JSON.stringify(modulePath)};b(${args.join(',')})`)}</script>`;
 	}
 	const body = linkBridgeBody(
 		resumeEntryPath,
@@ -1412,7 +1430,7 @@ function renderLinkBridgeScript(
 			hashLinks,
 		},
 	);
-	return `${debugBootstrap}${table}<script ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}>${escapeInlineScript(`(()=>{const d=document,s=d.currentScript,r=s&&s.closest('[data-async-container]');if(!r)return;${body}
+	return `${debugBootstrap}${table}<script ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}${nonceAttribute(nonce)}>${escapeInlineScript(`(()=>{const d=document,s=d.currentScript,r=s&&s.closest('[data-async-container]');if(!r)return;${body}
 })();`)}</script>`;
 }
 

@@ -143,4 +143,20 @@ export default function request(http: import('@markless/router').MiddlewareHttpC
 
 Each file in `api/` or `middleware/` is a `.ts` file with one `export default` function, and the file name gives the method.
 
+## Scripts carry your content security policy's nonce
+
+A policy without `'unsafe-inline'` blocks the small scripts a page carries inline, which wire up its buttons and show the `@try` content that arrives later. Send the policy from middleware with a new *nonce* (a random value) on each request, and the page's scripts carry that nonce:
+
+```ts title="middleware/policy.ts"
+export default function policy(http: import('@markless/router').MiddlewareHttpContext) {
+	const nonce = btoa(crypto.randomUUID());
+	http.response.headers.set('content-security-policy', `script-src 'self' 'nonce-${nonce}'`);
+}
+```
+
+- The router reads the nonce from `script-src-elem`, `script-src` or `default-src`, the directive the browser checks.
+- A `<style>` you write in a component does not carry it, so a `style-src` without `'unsafe-inline'` blocks it. Put those rules in a CSS file instead.
+- A link on such a page loads the next page fresh instead of swapping it in, because each response has its own nonce.
+- A page with a nonce is different on every request, so no cache may share it.
+
 Ready to put it online? [Build and deploy your app](/router/deploying).

@@ -17,6 +17,12 @@ export function requestLocals(request: Request): object | undefined {
 	return table().get(request)?.locals;
 }
 
+/** The response headers middleware wrote for this request, read without moving them. */
+export function middlewareHeaders(request: Request): Headers | undefined {
+	const record = table().get(request);
+	return record?.taken ?? record?.headers;
+}
+
 /**
  * The response headers middleware wrote for this request, moved off the server's
  * response: it drops them from a non-2xx page and would repeat them on a 2xx one.

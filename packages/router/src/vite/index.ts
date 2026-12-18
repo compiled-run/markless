@@ -48,7 +48,6 @@ import {
 	MARKLESS_PUBLIC_BUILD_METADATA_FILES,
 	MARKLESS_BUILD_PREFIX,
 	MARKLESS_IMPORT_MAP_ASSET,
-	importMapScript,
 } from '@markless/bundler/rolldown';
 import { anchorTransformPlugin } from './anchor-transform.ts';
 import {
@@ -1522,7 +1521,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`const stylesheetSourcesJson = globalThis.__marklessRouterStylesheetSourcesJson ?? ${JSON.stringify(STYLESHEET_SOURCES_PLACEHOLDER)};`,
 				`export const stylesheetSources = stylesheetSourcesJson.startsWith('{') ? JSON.parse(stylesheetSourcesJson) : {};`,
 				`export const inlineStylesheets = ${JSON.stringify(state.persisted ? Object.keys(state.stylesheetSources) : [])};`,
-				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? importMapScript(state.importMap) : '')};`,
+				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? state.importMap : undefined) ?? 'undefined'};`,
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
 				`export const routeFilePreloads = routePreloadData.files ?? {};`,
