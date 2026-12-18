@@ -47,6 +47,8 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 	readonly loadSymbol: ResumeRuntimeInput['loadSymbol'];
 	readonly elementHandles: ResumePreparedCore['elementHandles'];
 	readonly storeContainerSubscription: (release: () => void) => void;
+	/** The records belong to markup the browser just built (an arm a press showed), not to the page it resumed. */
+	readonly built?: true;
 }): Promise<void> {
 	const records = [
 		...input.computed.filter(
@@ -138,6 +140,7 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 						at(module, constant),
 						onReadBatches.get(graph)!,
 						true,
+						input.built,
 					),
 				)
 				.then(() => keys)

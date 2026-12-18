@@ -122,6 +122,8 @@ export function createArmCommitter(
 		readonly graphNodeIds?: ReadonlySet<string> & { readonly add?: (id: string) => unknown };
 		readonly registerComputedRefreshes?: (
 			records: ProtocolStatePayload['computed'],
+			sharedSeeds?: undefined,
+			built?: true,
 		) => Promise<void> | void;
 		readonly loadSymbol?: (symbolId: string) => unknown | Promise<unknown>;
 		readonly getElementHandle?: (handleId: string) => ResumeElementHandleValue;
@@ -215,7 +217,7 @@ export async function registerArmRecordSet(
 		if (!deps.registerComputedRefreshes)
 			throw new Error('Markless async arm computed-refresh registration is unavailable.');
 		// The async records ride along: a derive over an unsettled async value waits for it instead of running.
-		await deps.registerComputedRefreshes(update.computed!);
+		await deps.registerComputedRefreshes(update.computed!, undefined, true);
 	}
 	if (deferred.repeats.length)
 		await deps.registerKeyedRepeats?.(deferred.repeats, update.painted, update.computed);
