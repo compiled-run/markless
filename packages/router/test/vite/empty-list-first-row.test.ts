@@ -8,7 +8,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 
-// A row component reading a widget rooted above its list (a page-level shared(), a family root) builds the rows the list gains after resume.
+// A row component reading a widget rooted above its list (a page-level shared(), a family root), or beside a component reading a subtree shared() the page never renders, builds the rows the list gains after resume.
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const document = `import type { Children } from '@markless/core';
@@ -58,6 +58,25 @@ function Row(${jobProps}) @{
 		head: '	const b = board();',
 		open: '<section data-label={b.label}><ul>',
 		close: '</ul></section>',
+	},
+	sibling: {
+		imports: `import { shared } from '@markless/core';`,
+		row: `const board = shared(() => {
+	const label = state('jobs');
+	return { label };
+}, { scope: 'subtree' });
+
+export function Board() @{
+	const b = board();
+
+	<p>{b.label}</p>
+}
+
+function Row(${jobProps}) @{
+	<li data-testid="row"><span data-testid="title">{job.title}</span></li>
+}`,
+		open: '<ul>',
+		close: '</ul>',
 	},
 	table: {
 		imports: `import { table } from '@markless/ui';`,
