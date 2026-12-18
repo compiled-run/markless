@@ -420,6 +420,7 @@ async function runHandler(
 			return 'saved';
 		},
 		console: { log: (value: unknown) => recorder.calls.push(`log ${JSON.stringify(value)}`) },
+		marklessReleaseReturned: (_context: unknown, value: unknown) => value,
 	};
 
 	const names = Object.keys(stubs);
@@ -464,12 +465,13 @@ test('both paths choose the same module shape for every fixture', async () => {
 		'scalar-leaf-step': 'scalar-leaf/sync/imports:1',
 		'scalar-leaf-local': 'scalar-leaf/sync/imports:1',
 		'guarded-scalar-leaf': 'scalar-leaf/sync/imports:1',
-		'imported-reference': 'general/sync/imports:1',
+		// A returned call's value may be a promise, which lets the next event start.
+		'imported-reference': 'general/sync/imports:2',
 		'authored-body-writes': 'general/sync/imports:0',
 		'method-call-write': 'general/sync/imports:0',
 		'commented-body': 'general/sync/imports:0',
 		'capture-child-handler': 'general/async/imports:0',
-		'capture-callback-prop': 'general/sync/imports:0',
+		'capture-callback-prop': 'general/sync/imports:1',
 		'empty-body': 'general/sync/imports:0',
 	});
 });
@@ -671,9 +673,11 @@ test('an imported callback reference with several parameters calls through the a
 
 	// A spread argument is an assignment expression, so `...context.args ?? []`
 	// is the same tree as the parenthesized form the string path used to write.
-	expect(spliced).toContain('return trace(...context.args ?? []);');
+	expect(spliced).toContain('trace(...context.args ?? [])');
 	expect(printed).toContain('import { trace } from "./api.ts";');
-	expect(printed).toContain('return trace(...context.args ?? []);');
+	expect(printed).toContain(
+		'return marklessReleaseReturned(context, trace(...context.args ?? []));',
+	);
 	expect(spliced).toBe(printed);
 });
 

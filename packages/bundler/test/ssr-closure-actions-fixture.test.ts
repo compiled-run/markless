@@ -190,7 +190,8 @@ test('compiled closure actions match full resume after every step of every actio
 		expect(keys.errors).toEqual([]);
 		await keys.page.close();
 
-		// A navigation waits for the container's unhandled events; a lean body that returns a promise is handled when it returns.
+		// A navigation waits for the container's unhandled events; a body that returns a promise is handled when it returns.
+		// A returned call can only let the next press start on the page runtime, so this one starts it.
 		const hold = await open(browser, 'compiled');
 		let asked!: () => void;
 		const sent = new Promise<void>((done) => (asked = done));
@@ -207,7 +208,7 @@ test('compiled closure actions match full resume after every step of every actio
 						.__mH?.size ?? 0,
 			);
 		await expect.poll(unhandled).toBe(0);
-		expect(await runtimeStarted(hold.page)).toBe(false);
+		expect(await runtimeStarted(hold.page)).toBe(true);
 		expect(hold.errors).toEqual([]);
 		await hold.page.unrouteAll({ behavior: 'ignoreErrors' });
 		await hold.page.close();

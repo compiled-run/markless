@@ -206,9 +206,9 @@ function handlerIsClosureSafe(
 	// An awaited write lands after the closure committed, on a store the page no longer reads.
 	if (/^\s*async\b/.test(handler.source)) return false;
 	const module = input.symbolModules.get(handler.id);
-	return (
-		!!module && !FULL_CONTEXT_READ.test(module.source) && !graphAccessInNestedFunction(handler)
-	);
+	// The closure has no dispatch queue to let go of, so a returned promise would hold every later event.
+	if (!module || module.releasesQueue) return false;
+	return !FULL_CONTEXT_READ.test(module.source) && !graphAccessInNestedFunction(handler);
 }
 
 // The closure decodes only record-free served values; a `new` seed always serializes to records.

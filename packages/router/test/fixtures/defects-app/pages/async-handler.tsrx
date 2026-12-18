@@ -20,6 +20,19 @@ export default function AsyncHandlerPage() @{
 		>
 			slow
 		</button>
+		<button type="button" data-slow-return onClick={() => held()}>
+			slow return
+		</button>
+		<button
+			type="button"
+			data-slow-write-return
+			onClick={() => {
+				slow = 'sent';
+				return held();
+			}}
+		>
+			slow write return
+		</button>
 		<button type="button" data-quick onClick={() => (quick = quick + 1)}>
 			quick
 		</button>

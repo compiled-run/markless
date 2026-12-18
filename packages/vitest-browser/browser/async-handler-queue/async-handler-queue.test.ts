@@ -3,6 +3,8 @@ import { cleanup, render, renderSSR } from '../../src/index.ts';
 import InputPage from './ahq-input.tsrx';
 import CurrentTargetPage from './ahq-current-target.tsrx';
 import Page from './ahq-page.tsrx';
+import ReturnsSavePage from './ahq-returns.tsrx';
+import { heldSaves } from './ahq-save.ts';
 
 afterEach(cleanup);
 
@@ -30,6 +32,31 @@ test('SSR: a pending async handler does not hold later clicks', async () => {
 	await renderSSR(Page);
 	await pinLaterClicksFlow();
 });
+
+// A handler with no await of its own that returns its save's promise has sent the save; only that answer is left.
+async function pinReturnedSaveFlow(approve: string) {
+	heldSaves().length = 0;
+	await expect.poll(() => text('[data-checks]')).toBe('0');
+	click(approve);
+	await expect.poll(() => heldSaves().map((save) => save.what)).toEqual(['approve']);
+	click('[data-reject]');
+	await expect.poll(() => heldSaves().map((save) => save.what)).toEqual(['approve', 'reject']);
+	click('[data-check]');
+	await expect.poll(() => text('[data-checks]')).toBe('1');
+	for (const save of heldSaves().splice(0)) save.answer();
+}
+
+for (const mode of ['CSR', 'SSR'] as const)
+	for (const [shape, approve] of [
+		['() => save()', '[data-approve]'],
+		['async () => save()', '[data-approve-async]'],
+		['() => save() as a prop the child puts on its button', '[data-relayed]'],
+		['() => save() as a prop the child calls', '[data-child-calls]'],
+	] as const)
+		test(`${mode}: a handler written ${shape} does not hold later clicks while its save is out`, async () => {
+			await (mode === 'CSR' ? render(ReturnsSavePage) : renderSSR(ReturnsSavePage));
+			await pinReturnedSaveFlow(approve);
+		});
 
 const heldInputs = () => ((globalThis as { __heldInputs?: Array<() => void> }).__heldInputs ??= []);
 
