@@ -57,6 +57,20 @@ with a `Route conflict:` error naming both files; an endpoint for another
 method, such as `api/contact.post.ts` beside `pages/api/contact.tsrx`, leaves
 the page its GET.
 
+A request file's default export is the function the router wraps. It may be
+written in the file or come from another module, as
+`export { listEndpoint as default } from '#features/ledger/ledger.ts'` or an
+imported name exported as default; the build follows the export through
+imports and re-exports, using each module's export and import facts, and wraps
+the function it reaches exactly as one written in place. A default export that
+reaches anything else, or that the build cannot follow (a missing export, a
+specifier that names no readable file, a call whose result the build cannot
+see), fails the build with a message naming the request file, what its default
+export reached, and what to write instead. Another request-file diagnostic (an
+HTTP-method export, invalid cache metadata) fails the build the same way. A
+default export that is the result of a call to a function from `nitro` or `h3`
+is a ready Nitro handler and is served as it is.
+
 Every endpoint in `api/` refuses a write that a browser sent from another site,
 before its function runs and before any endpoint cache is read. A write is any
 method other than GET, HEAD and OPTIONS. When the request carries
