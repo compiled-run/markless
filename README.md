@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/markless-mug.svg" alt="The Markless mug" width="150" />
+  <img src="./docs/markless-mug.svg" alt="The Markless mug" width="150" />
 </p>
 
 <h1 align="center">Markless</h1>

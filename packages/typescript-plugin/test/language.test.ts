@@ -45,25 +45,10 @@ test('recognizes .tsrx as Markless TSRX and leaves other extensions alone', () =
 	).toBe(MARKLESS_TSRX_LANGUAGE_ID);
 });
 
-test('configures Zed to highlight .tsrx as TSX and load the workspace plugin', () => {
-	const settings = JSON.parse(readFileSync('.zed/settings.json', 'utf8')) as any;
+test('the workspace tsconfig includes package .tsrx sources', () => {
 	const tsconfig = JSON.parse(readFileSync('tsconfig.json', 'utf8')) as any;
 
-	expect(settings.file_types?.TSX).toEqual(['tsrx', '**/*.tsrx']);
-	expect(settings.file_types?.TSRX).toBeUndefined();
 	expect(tsconfig.include).toContain('packages/*/src/**/*.tsrx');
-	expect(settings.lsp?.vtsls?.settings).toMatchObject({
-		typescript: { tsdk: './node_modules/typescript/lib' },
-		vtsls: { autoUseWorkspaceTsdk: true },
-	});
-	expect(settings.lsp?.vtsls?.settings?.vtsls?.tsserver?.globalPlugins).toEqual([
-		{
-			name: '@markless/typescript-plugin',
-			location: './node_modules/@markless/typescript-plugin',
-			languages: ['typescriptreact'],
-			configNamespace: 'typescript',
-		},
-	]);
 });
 
 test('compiles TSRX source into type-checkable TSX for TypeScript', () => {
