@@ -12,7 +12,7 @@ import {
 import type { ArmRegistrationDeps } from '../resume-commit-arm.ts';
 import { isUncountedComment } from '../resume-anchor-census.ts';
 import { spliceCensus } from '../resume-census.ts';
-import { marklessOwningSurface } from '../prerender/owning-surface.ts';
+import { marklessOwningSurface, type OwningSurfaceReach } from '../prerender/owning-surface.ts';
 import { marklessSsrRowQualifiedView } from './row-qualified-view.ts';
 import {
 	marklessBoundSymbolId,
@@ -868,7 +868,7 @@ function ownerProjectionView(
 // A minted row has no render above it to qualify ids spelled in its owner's module, so they take its prefix here.
 function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayload; readonly view: ProtocolViewPayload }>(
 	rendered: R,
-	owner: { readonly symbolPrefix: string; readonly edge?: OwningSurfaceEdge; readonly edgePrefix?: string },
+	owner: OwnerPropReach & { readonly symbolPrefix: string },
 	modulePrefix: string,
 	ownerHostPrefix: string,
 	instanceScope: InstanceScopeModule | undefined,
@@ -911,16 +911,8 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 	const route = <T extends { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>(read: T): T => {
 		if (!own(read.graphNodeId)) return read;
 		if (!read.graphNodeId.startsWith(PROP)) return { ...read, graphNodeId: graphNode(read.graphNodeId) };
-		const [name, ...rest] =
-			read.graphNodeId === PROPS ? (read.path ?? []) : [read.graphNodeId.slice(PROP.length), ...(read.path ?? [])];
-		const prop = owner.edge?.props.find((candidate) => candidate.name === name);
-		return prop?.kind === 'graph-reference' && prop.graphNodeId
-			? {
-					...read,
-					graphNodeId: (owner.edgePrefix ?? '') + prop.graphNodeId,
-					path: [...(prop.path ?? []), ...rest],
-				}
-			: { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId };
+		const source = ownerPropSource(owner, read.graphNodeId, read.path ?? []);
+		return 'value' in source ? { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId } : { ...read, ...source };
 	};
 	return {
 		...rendered,
@@ -998,34 +990,47 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 	};
 }
 
+type OwnerPropReach = Pick<OwningSurfaceReach, 'edge' | 'edgePrefix' | 'composer'>;
+
+// A prop an edge passes on from its own props lives where the edge above it took it from.
+function ownerPropSource(
+	reach: OwnerPropReach | undefined,
+	graphNodeId: string,
+	path: ReadonlyArray<string>,
+): { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } | { readonly value: unknown } {
+	const [name, ...rest] = graphNodeId === PROPS ? path : [graphNodeId.slice(PROP.length), ...path];
+	const prop = reach?.edge?.props.find((candidate) => candidate.name === name);
+	if (prop?.kind === 'graph-reference' && prop.graphNodeId) {
+		const at = [...(prop.path ?? []), ...rest];
+		return prop.graphNodeId.startsWith(PROP) && reach!.composer?.edge
+			? ownerPropSource(reach!.composer, prop.graphNodeId, at)
+			: { graphNodeId: (reach!.edgePrefix ?? '') + prop.graphNodeId, path: at };
+	}
+	let value = prop && 'value' in prop ? prop.value : undefined;
+	for (const key of rest) value = (value as Record<string, unknown> | undefined)?.[key];
+	return { value };
+}
+
 // An owner composed under a prefix reads its own nodes, and the props its edge passed, in page space.
 function ownerSpaceRead(
 	graph: RuntimeGraph,
-	owner: { readonly symbolPrefix: string; readonly edge?: OwningSurfaceEdge; readonly edgePrefix?: string },
+	owner: OwnerPropReach & { readonly symbolPrefix: string },
 	instanceScope: InstanceScopeModule | undefined,
 ): (graphNodeId: string, path?: ReadonlyArray<string>) => unknown {
 	if (!owner.symbolPrefix || !instanceScope) return (graphNodeId, path = []) => graph.read(graphNodeId, path);
 	const registry = instanceScope.marklessGraphWidgetRegistry(graph);
-	const read = (graphNodeId: string, path: ReadonlyArray<string> = []): unknown => {
-		if (!graphNodeId.startsWith('prop:'))
+	return (graphNodeId: string, path: ReadonlyArray<string> = []): unknown => {
+		if (!graphNodeId.startsWith(PROP))
 			return graph.read(
 				instanceScope.marklessInstancePath(graphNodeId)
 					? graphNodeId
 					: instanceScope.marklessComposedGraphNodeId(graphNodeId, owner.symbolPrefix, registry),
 				path,
 			);
-		const [name, ...rest] = graphNodeId === 'prop:props' ? path : [graphNodeId.slice(5), ...path];
-		const prop = owner.edge?.props.find((candidate) => candidate.name === name);
-		if (prop?.kind === 'graph-reference' && prop.graphNodeId)
-			return graph.read((owner.edgePrefix ?? '') + prop.graphNodeId, [...(prop.path ?? []), ...rest]);
-		let value = prop && 'value' in prop ? prop.value : undefined;
-		for (const key of rest) value = (value as Record<string, unknown> | undefined)?.[key];
-		return value;
+		const source = ownerPropSource(owner, graphNodeId, path);
+		return 'value' in source ? source.value : graph.read(source.graphNodeId, source.path);
 	};
-	return read;
 }
-
-type OwningSurfaceEdge = NonNullable<PrerenderDataSurface['components'][string]['edges']>[number];
 
 function placeMintedRow(input: ComponentRowInput, render: RenderedComponentRow): MintedRow {
 	const rowComponent = input.repeat.rowComponent!;
