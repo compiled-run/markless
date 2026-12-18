@@ -19,3 +19,20 @@ test("client-rendered: the row component's code arriving late still opens the ar
 	await until(() => one('[data-link="b"]').dataset.attached, 'yes');
 	expect(document.activeElement).toBe(one('[data-link="b"]'));
 });
+
+test('client-rendered: a click while another trigger is still starting the runtime waits for that start, so its write still opens the arm', async () => {
+	const { runtime } = await render(LateRowsPage);
+	const started = runtime.runtime.start();
+	// The graph exists before start finishes, and the late row code keeps start running past the click.
+	const graphBuilt = () => {
+		try {
+			return Boolean(runtime.graph);
+		} catch {
+			return false;
+		}
+	};
+	await expect.poll(graphBuilt).toBe(true);
+	one('[data-return="b"]').click();
+	await until(() => one('[data-link="b"]').dataset.attached, 'yes');
+	await started;
+});
