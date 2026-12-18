@@ -516,63 +516,32 @@ type RenderedComponentRow = {
 	};
 };
 
-type RowOwner = { readonly surface: PrerenderDataSurface; readonly symbolPrefix: string };
-
-function rowOwner(
-	surface: PrerenderDataSurface,
-	repeat: ResumeKeyedRepeatRecord,
-	enclosingInstancePath: string,
-	instanceScope: InstanceScopeModule | undefined,
-): { readonly found: RowOwner; readonly owner: RowOwner } {
-	const componentName = repeat.rowComponent!.componentName;
-	// A composed page declares no child's components itself: the owner sits
-	// an import down, under the prefix its symbols must be spelled in.
-	const found = marklessOwningSurface(
-		surface,
-		componentName,
-		repeat.ownerHostNodeId ?? repeat.parentHostNodeId,
-	) ?? { surface, symbolPrefix: '' };
-	// A repeat over its owner's own nodes names the instance it rendered in, deeper than the surface walk sees.
-	const instancePath = repeat.instancePath;
-	const owner =
-		instancePath !== undefined &&
-		instancePath === enclosingInstancePath &&
-		instancePath.length > found.symbolPrefix.length &&
-		(instancePath.startsWith(found.symbolPrefix) ||
-			// An owner a row placed: its instance holds the row segments the edge walk cannot spell.
-			instanceScope?.marklessRowFreeSymbolId(instancePath, instancePath) === found.symbolPrefix)
-			? { ...found, symbolPrefix: instancePath }
-			: found;
-	return { found, owner };
-}
-
-// Where the row's component stands in graph space: its edge's symbol prefix holds every projection it sits in.
-function rowEdgeInstancePath(
-	surface: PrerenderDataSurface,
-	repeat: ResumeKeyedRepeatRecord,
-	enclosingInstancePath: string,
-	instanceScope: InstanceScopeModule,
-): string | undefined {
-	const edgeId = repeat.rowComponent?.componentEdgeId;
-	if (!edgeId) return undefined;
-	const { owner } = rowOwner(surface, repeat, enclosingInstancePath, instanceScope);
-	const edge = owner.surface.components[repeat.rowComponent!.componentName]?.edges?.find(
-		(candidate) => candidate.id === edgeId,
-	);
-	return edge && owner.symbolPrefix + edge.symbolPrefix;
-}
-
 function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedComponentRow> {
 	const rowComponent = input.repeat.rowComponent!;
 	return marklessThen(
 		loadEvaluator(),
 		({ renderRepeatRowComponent, rowSegmentOf }) => {
-			const { found, owner } = rowOwner(
+			// A composed page declares no child's components itself: the owner sits
+			// an import down, under the prefix its symbols must be spelled in.
+			const found = marklessOwningSurface(
 				input.surface,
-				input.repeat,
-				input.enclosing.instancePath,
-				instanceScopeModule,
-			);
+				rowComponent.componentName,
+				input.repeat.ownerHostNodeId ?? input.repeat.parentHostNodeId,
+			) ?? {
+				surface: input.surface,
+				symbolPrefix: '',
+			};
+			// A repeat over its owner's own nodes names the instance it rendered in, deeper than the surface walk sees.
+			const instancePath = input.repeat.instancePath;
+			const owner =
+				instancePath !== undefined &&
+				instancePath === input.enclosing.instancePath &&
+				instancePath.length > found.symbolPrefix.length &&
+				(instancePath.startsWith(found.symbolPrefix) ||
+					// An owner a row placed: its instance holds the row segments the edge walk cannot spell.
+					instanceScopeModule?.marklessRowFreeSymbolId(instancePath, instancePath) === found.symbolPrefix)
+					? { ...found, symbolPrefix: instancePath }
+					: found;
 			// The owner's prefix already names its own instance; the key carries only what it does not.
 			const fullPath = rowKeyInstancePath(input.repeat, input.enclosing),
 				rowInstancePath = fullPath.startsWith(owner.symbolPrefix)
@@ -1248,8 +1217,6 @@ async function commitMintedRow(
 type EnclosingWidgets = {
 	readonly instancePath: string;
 	readonly roots: ReadonlyMap<string, string>;
-	/** Widget ids the page component itself roots: their bare spelling is the live instance. */
-	readonly pageRooted: ReadonlySet<string>;
 };
 
 /**
@@ -1297,22 +1264,38 @@ function enclosingWidgetsFor(
 	return marklessThen(loadInstanceScope(), (instanceScope) => {
 		const instancePath = instanceScope.marklessInstancePath(repeat.collectionGraphNodeId);
 		const registry = instanceScope.marklessGraphWidgetRegistry(graph);
-		if (registry.rootPaths.size === 0) return { instancePath, roots: new Map(), pageRooted: new Set() };
+		if (registry.rootPaths.size === 0) return { instancePath, roots: new Map() };
 		const roots = new Map(instanceScope.marklessEnclosingWidgetRoots(instancePath, registry));
-		// Host ids number a child among its parent's children, widget roots by its module edge; only the edge path is in the roots' space.
-		const rowPath = rowEdgeInstancePath(surface, repeat, instancePath, instanceScope);
+		const rowPath = rowEdgeInstancePath(surface, repeat);
 		for (const [definitionId, rootPath] of instanceScope.marklessWidgetRootsAroundPaths(
 			registry,
-			rowPath !== undefined
-				? new Set([rowPath])
-				: hostInstancePathsAround(parent, hosts, instanceScope.marklessInstancePath),
+			rowPath === undefined
+				? hostInstancePathsAround(parent, hosts, instanceScope.marklessInstancePath)
+				: new Set([rowPath]),
 		))
 			if (!roots.has(definitionId)) roots.set(definitionId, rootPath);
-		const pageRooted = new Set<string>();
-		for (const [id, rootPath] of registry.rootPaths)
-			if (rootPath === '' && !instanceScope.marklessInstancePath(id)) pageRooted.add(id);
-		return { instancePath, roots, pageRooted };
+		// A widget the page itself roots is spelled bare, which is already its live instance.
+		for (const [id, rootPath] of registry.rootPaths) if (rootPath === '' && !roots.has(id)) roots.set(id, '');
+		return { instancePath, roots };
 	});
+}
+
+// Host ids number a child among its parent's children and widget roots by its module edge, so only the row edge's symbol prefix is in the roots' space.
+function rowEdgeInstancePath(
+	surface: PrerenderDataSurface,
+	repeat: ResumeKeyedRepeatRecord,
+): string | undefined {
+	const row = repeat.rowComponent!;
+	if (!row.componentEdgeId) return undefined;
+	const found = marklessOwningSurface(
+		surface,
+		row.componentName,
+		repeat.ownerHostNodeId ?? repeat.parentHostNodeId,
+	);
+	const edge = (found?.surface ?? surface).components[row.componentName]?.edges?.find(
+		(candidate) => candidate.id === row.componentEdgeId,
+	);
+	return edge && (repeat.instancePath ?? found?.symbolPrefix ?? '') + edge.symbolPrefix;
 }
 
 // The instance paths of the live hosts the repeat's rows sit inside, walked up
@@ -1342,7 +1325,7 @@ function assertRowWidgetsResolved(
 ): void {
 	for (const definition of state.sharedDefinitions ?? []) {
 		if (definition.scope !== 'subtree') continue;
-		if (definition.id.startsWith('shared:') && !enclosing.pageRooted.has(definition.id))
+		if (definition.id.startsWith('shared:') && enclosing.roots.get(definition.id) !== '')
 			throw rowComponentError(
 				repeat,
 				'MARKLESS_REPEAT_ROW_COMPONENT_WIDGET_UNRESOLVED',
