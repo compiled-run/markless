@@ -721,6 +721,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly behaviorRecords?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
+	/** A component of this module renders a submit record, itself or through a component it renders, rows and arms included. */
+	readonly submitRecords?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	readonly render: {
@@ -765,6 +767,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly behaviorRecords?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
+			/** This component or one it renders has a submit record. */
+			readonly submitRecords?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */

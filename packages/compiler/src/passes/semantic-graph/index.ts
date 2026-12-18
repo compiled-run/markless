@@ -39,6 +39,7 @@ import {
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
+	componentsWithSubmitRecords,
 	componentsWithUpdateMoments,
 	componentsWithWidgets,
 } from './idle-records.ts';
@@ -381,6 +382,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
+	const submitComponents = componentsWithSubmitRecords(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
@@ -405,6 +407,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
+		...(submitComponents.size > 0 ? { submitRecords: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		render: {
 			version: 1,
@@ -472,6 +475,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
+						...(submitComponents.has(component.name) ? { submitRecords: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(importerRootedRoots.get(component.name)
