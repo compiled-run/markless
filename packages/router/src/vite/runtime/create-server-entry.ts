@@ -113,7 +113,7 @@ import {
 import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
 import { updateQueryInPlace } from '../query-in-place.ts';
-import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/protocol-constants.ts';
+import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/page-url-follow.ts';
 import {
 	prefetches,
 	prefetchPolicy,

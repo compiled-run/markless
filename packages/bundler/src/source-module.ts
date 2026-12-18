@@ -8,11 +8,8 @@ import type {
 } from '@markless/web/inline/resumer';
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
-import {
-	ASYNC_PROTOCOL_VERSION,
-	PAGE_URL_FOLLOW_EXPORT,
-	hasLiveSharedDefinitions,
-} from '@markless/serializer';
+import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
+import { PAGE_URL_FOLLOW_EXPORT } from '../../serializer/src/page-url-follow.ts';
 import type {
 	PlainExportsArtifact,
 	RuntimeDemandMapArtifact,

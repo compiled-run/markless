@@ -59,8 +59,6 @@ export function protocolProjectionSegment(edgeIndex: number): string {
 export { protocolInstancePath, protocolRowSegment } from './protocol-instance-path.ts';
 
 export const PROTOCOL_PROPS_GRAPH_NODE_ID = 'prop:props';
-/** The route resume module export that writes a new page URL into a page updated in place by a query-only navigation. */
-export const PAGE_URL_FOLLOW_EXPORT = 'marklessFollowPageUrl';
 export { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from './protocol-prop-prefix.ts';
 
 // Compiler-synthesized graph node id families. Composition classifies every
