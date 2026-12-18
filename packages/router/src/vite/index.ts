@@ -50,6 +50,7 @@ import {
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
 } from '@markless/bundler/rolldown';
+import { markFrameworkPlugins } from '@markless/bundler/vite';
 import { anchorTransformPlugin } from './anchor-transform.ts';
 import {
 	clientAssetFileName,
@@ -234,14 +235,14 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	// plugin construction, mirroring the MARKLESS_PRERENDER pattern.
 	prerenderWakeChannelCaptured = process.env.MARKLESS_PRERENDER_WAKE === '1';
 	if (options.nitro === false) {
-		return [
+		return markFrameworkPlugins([
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(),
 			htmlTransformPlugin(),
 			virtualModulesPlugin(undefined, undefined, undefined, undefined, options),
-		];
+		]);
 	}
 
 	const nitroPlugins = nitroOutsideVitest(nitro());
@@ -255,7 +256,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
 
-	return [
+	return markFrameworkPlugins([
 		routerConfigPlugin(
 			nitroPlugins,
 			resumeEntry,
@@ -293,7 +294,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		cloudflareWorkerTrimPlugin(),
 		targetRuntimeModulesPlugin(),
 		nitroPlugins,
-	];
+	]);
 }
 
 function pageServerOnlyPropsPlugin(): Plugin {

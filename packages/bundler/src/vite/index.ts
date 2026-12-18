@@ -86,6 +86,9 @@ import { browserNodeGuard } from './browser-node-guard.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
+import { appPluginTimingsPlugin, markFrameworkPlugins } from './app-plugin-timings.ts';
+
+export { markFrameworkPlugins } from './app-plugin-timings.ts';
 
 export type {
 	BundleGraphAdder,
@@ -600,8 +603,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		configureVitest(context: VitestCacheKeyContext): void;
 	};
 
-	return [
+	return markFrameworkPlugins([
 		marklessPlugin,
+		appPluginTimingsPlugin(),
 		browserSourceMaps(),
 		...fileModulesPlugins(),
 		browserNodeGuard(),
@@ -676,7 +680,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						},
 					} satisfies Plugin,
 				]),
-	];
+	]);
 }
 
 async function buildMarklessEnvironments(builder: ViteBuilder, options: MarklessViteOptions) {

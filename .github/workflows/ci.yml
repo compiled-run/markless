@@ -64,6 +64,10 @@ jobs:
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
 
+            # The website's build reads the committed error pages; only its dev server regenerates them.
+            - name: Check the website's error pages match the error codes in packages/*/src
+              run: pnpm docs:errors:check
+
     # Fast static gate in front of the 30-minute `test` job, so type red kills
     # the run in seconds instead of half an hour. tsc is the gate of record;
     # `vp check --no-fmt` adds the lint stage (fmt is excluded: the tree has
