@@ -135,6 +135,79 @@ export function Top() @{
 	}
 });
 
+test("a leaf's own function handed to a ui part, calling a callback a middle module forwards, is bound by the module that owns the callback", async () => {
+	for (const [leafName, middleName, prop, family, leafFile, middleFile, topFile] of [
+		['Pick', 'Filters', 'onChoose', 'select', '/w/src/pick.tsrx', '/w/src/filters.tsrx', '/w/src/page.tsrx'],
+		['Choice', 'Bar', 'onPress', 'listbox', '/x/parts/choice.tsrx', '/x/parts/bar.tsrx', '/x/app.tsrx'],
+	] as const) {
+		const { middle, top, topLinked } = await compileChain({
+			leaf: {
+				file: leafFile,
+				source: `
+import { ${family} } from '@markless/ui';
+
+export function ${leafName}({ name, ${prop} }) @{
+	function choose(next) {
+		${prop}({ name, value: next });
+	}
+	<${family}.root name={name} value="a" onChange={choose}>
+		<span>{name}</span>
+	</${family}.root>
+}
+`,
+			},
+			middle: {
+				file: middleFile,
+				source: `
+import { ${leafName} } from '${leafFile}';
+
+export function ${middleName}({ ${prop} }) @{
+	<form>
+		<${leafName} name="kind" ${prop}={${prop}} />
+	</form>
+}
+`,
+			},
+			top: {
+				file: topFile,
+				source: `
+import { state } from '@markless/core';
+import { ${middleName} } from '${middleFile}';
+
+export function Top() @{
+	let last = state('');
+	function chose(press) {
+		last = press.value;
+	}
+	<main>
+		<${middleName} ${prop}={chose} />
+		<output>{last}</output>
+	</main>
+}
+`,
+			},
+			topLeafEdgeIds: [],
+			topMiddleEdgeId: 'component-edge:0',
+		});
+		const middleRow = middle.captureAnalysis.boundResolverRows!.find((row) =>
+			row.captureSlots.some((slot) => slot.route.kind === 'passthrough-route'),
+		)!;
+		expect(middleRow).toBeDefined();
+		const republished = topLinked.symbols.find(
+			(symbol) => symbol.id === `imported:${encodeURIComponent(middleFile)}:${middleRow.id}`,
+		);
+		expect(republished?.captureSymbol?.kind).toBe('callback-prop');
+		const topRow = top.captureAnalysis.boundResolverRows!.find(
+			(row) => row.loaderSymbolId === republished!.id,
+		);
+		expect(topRow?.captureSlots.map((slot) => slot.route.kind)).toEqual([
+			'callback-route',
+			'compiler-known-constant',
+		]);
+		expect(top.captureAnalysis.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+	}
+});
+
 test('a forwarded claim that also reads the middle module state reads it under the middle instance', async () => {
 	const { middle, top } = await compileChain({
 		leaf: {

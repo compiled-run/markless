@@ -446,6 +446,7 @@ function republishedClaimInputs(
 		const extracted = captureMetadata.extractedSymbols.find(
 			(symbol) =>
 				(symbol.kind === 'event-handler' ||
+					symbol.kind === 'callback-prop' ||
 					symbol.kind === 'sync-computed-derive' ||
 					symbol.kind === 'async-computed-runner') &&
 				(row.loaderSymbolId
