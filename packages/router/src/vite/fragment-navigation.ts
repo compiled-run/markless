@@ -1354,7 +1354,8 @@ export const FRAGMENT_APPEND_END = '<!--markless:append-end-->';
 export const FRAGMENT_HOVER_DWELL_MS = 20;
 export const FRAGMENT_PREFETCH_TTL_MS = 30_000;
 // Unused prefetches still streaming their @pending pieces; older ones are cancelled past this.
-export const FRAGMENT_PREFETCH_CONNECTIONS = 2;
+// As many as the idle tier's links (FRAGMENT_IDLE_FRAGMENTS), so a page's links in view are fetched together.
+export const FRAGMENT_PREFETCH_CONNECTIONS = 6;
 // Wire bytes viewport and idle fetches may spend per page shown: about what the Next.js original of the shadcn docs prefetched (1.5 MB).
 export const FRAGMENT_GUESS_BUDGET_BYTES = 2 * 1024 * 1024;
 /** Performance marks a tool can read: the page's guess budget ran out; guessing was ruled out (detail.reason). */
