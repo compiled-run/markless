@@ -62,6 +62,8 @@ function fromInternal(internal: ShikiInternal): Highlighter {
 					lang: languageOf(file),
 					themes: { light: LIGHT_THEME, dark: DARK_THEME },
 					defaultColor: 'light',
+					// shiki stops a line after 500 ms and paints the rest in the last colour; a busy phone or CI host hits that.
+					tokenizeTimeLimit: 0,
 				}).tokens;
 			} catch {
 				return code.split('\n').map(escapeText);
