@@ -1,0 +1,6 @@
+import { promises as fs } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { writeRouteTypes } from '../../../packages/router/src/vite/route-typegen.ts';
+
+await writeRouteTypes(fs, resolve(dirname(fileURLToPath(import.meta.url)), '..'));
