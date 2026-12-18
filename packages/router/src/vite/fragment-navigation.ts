@@ -480,9 +480,7 @@ export function runFragmentNavigation(
 		const present = new Set(
 			[
 				...d.querySelectorAll<HTMLLinkElement>(
-					following
-						? 'link[rel="modulepreload"]'
-						: 'link[rel="prefetch"],link[rel="modulepreload"]',
+					following ? 'link[rel="modulepreload"]' : 'link[rel="prefetch"],link[rel="modulepreload"]',
 				),
 			].map((link) => link.href),
 		);
@@ -509,12 +507,12 @@ export function runFragmentNavigation(
 			if (low) link.fetchPriority = 'low';
 			if (link.rel !== 'prefetch')
 				arriving.set(
-					href,
-					new Promise((done) => {
-						link.addEventListener('load', done, { once: true });
-						link.addEventListener('error', done, { once: true });
-					}),
-				);
+				href,
+				new Promise((done) => {
+					link.addEventListener('load', done, { once: true });
+					link.addEventListener('error', done, { once: true });
+				}),
+			);
 			d.head.appendChild(link);
 		}
 	};
@@ -614,11 +612,7 @@ export function runFragmentNavigation(
 	};
 	const move = (entry: FragmentPrefetch, next: number) => {
 		if (entry.phase === next) return;
-		if (
-			entry.phase === GONE ||
-			(entry.phase === ARRIVED && next !== GONE) ||
-			next < entry.phase
-		)
+		if (entry.phase === GONE || (entry.phase === ARRIVED && next !== GONE) || next < entry.phase)
 			return illegal(`no prefetch move from ${entry.phase} to ${next}`);
 		entry.phase = next;
 	};
@@ -745,12 +739,7 @@ export function runFragmentNavigation(
 				const chunk = await reader.read();
 				if (chunk.done) {
 					closed();
-					const arrived = fragmentOf(
-						finalUrl.href,
-						text + decoder.decode(),
-						undefined,
-						!speculative,
-					);
+					const arrived = fragmentOf(finalUrl.href, text + decoder.decode(), undefined, !speculative);
 					if (!speculative) void arrived.doc;
 					return hold(entry, arrived, text.length);
 				}
@@ -977,10 +966,7 @@ export function runFragmentNavigation(
 					? 'save-data'
 					: d.visibilityState === 'hidden'
 						? 'hidden'
-						: would.some(
-									(trigger) =>
-										!onNetwork(trigger === 'idle' ? idleLevel : viewportLevel),
-							  )
+						: would.some((trigger) => !onNetwork(trigger === 'idle' ? idleLevel : viewportLevel))
 							? 'network'
 							: '';
 				if (would.length && reason)
@@ -994,8 +980,7 @@ export function runFragmentNavigation(
 					});
 				if (
 					loadViewport &&
-					(viewportLevel ||
-						d.querySelector(`a[href][${config.prefetchAttribute}="viewport"]`))
+					(viewportLevel || d.querySelector(`a[href][${config.prefetchAttribute}="viewport"]`))
 				)
 					startViewport().then(
 						(started) => current() && speculation.phase >= ARMED && started.watch(),
@@ -1012,10 +997,7 @@ export function runFragmentNavigation(
 					const box = anchor.getBoundingClientRect();
 					if (!box.width || box.bottom < 0 || box.top > w.innerHeight) continue;
 					if (box.right < 0 || box.left > w.innerWidth) continue;
-					const hit = d.elementFromPoint(
-						box.left + box.width / 2,
-						box.top + box.height / 2,
-					);
+					const hit = d.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 					if (!hit || (hit !== anchor && !anchor.contains(hit))) continue;
 					visible.set(pageKey(url), url);
 				}
@@ -1023,8 +1005,7 @@ export function runFragmentNavigation(
 				visible.delete(state.shown);
 				for (const [key, url] of visible) {
 					if (watched.size < config.idleFragments) watched.set(key, url);
-					if (idleQueue.length < config.idleFragments && unfetched(url))
-						idleQueue.push(url);
+					if (idleQueue.length < config.idleFragments && unfetched(url)) idleQueue.push(url);
 				}
 				pumpIdle();
 			};
@@ -1227,8 +1208,7 @@ export function runFragmentNavigation(
 					// A navigation that threw swapped nothing: the address names the page still shown again.
 					if (
 						written &&
-						(history.state as FragmentHistoryState)?.__marklessFragment?.id ===
-							written.id
+						(history.state as FragmentHistoryState)?.__marklessFragment?.id === written.id
 					)
 						history.replaceState(before[0], '', before[1]);
 					failed(error);
@@ -1333,8 +1313,7 @@ export function watchViewport(
 		)) {
 			if (more && levels.has(anchor)) continue;
 			const asked = anchor.getAttribute(prefetchAttribute);
-			const linkLevel =
-				asked === 'viewport' ? Math.max(level, 1) : asked === 'intent' ? 0 : level;
+			const linkLevel = asked === 'viewport' ? Math.max(level, 1) : asked === 'intent' ? 0 : level;
 			const url = linkLevel ? candidate(anchor) : undefined;
 			if (!url) continue;
 			levels.set(anchor, [url, linkLevel]);
@@ -1391,10 +1370,7 @@ export const FRAGMENT_PREFETCH_CONNECTIONS = 2;
 // Wire bytes viewport and idle fetches may spend per page shown: about what the Next.js original of the shadcn docs prefetched (1.5 MB).
 export const FRAGMENT_GUESS_BUDGET_BYTES = 2 * 1024 * 1024;
 /** Performance marks a tool can read: the page's guess budget ran out; guessing was ruled out (detail.reason). */
-export const PREFETCH_MARKS = [
-	'markless:prefetch-budget-spent',
-	'markless:prefetch-skipped',
-] as const;
+export const PREFETCH_MARKS = ['markless:prefetch-budget-spent', 'markless:prefetch-skipped'] as const;
 export const FRAGMENT_IDLE_FRAGMENTS = 6;
 // Characters of page text kept for pages fetched ahead: 8 MB as one-byte strings, 16 MB if a page has text outside Latin-1.
 // Parsed documents (pages intent wanted, the page shown) are not counted.
