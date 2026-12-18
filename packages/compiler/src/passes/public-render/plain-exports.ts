@@ -57,34 +57,41 @@ export function collectPlainExports(
 	const imports = valueModuleImports(input.semanticGraph.moduleImports);
 	const keptDeclarations = new Set<(typeof declarations)[number]>();
 	const keptImports = new Set<(typeof imports)[number]>();
-	const pending = names.map((entry) => entry.localName);
-	const visited = new Set<string>();
-	while (pending.length > 0) {
-		const name = pending.pop()!;
-		if (visited.has(name)) continue;
-		visited.add(name);
-		const declaration = declarationOf.get(name);
-		const statement = statementOf(name);
-		if (!declaration || !statement) continue;
-		keptDeclarations.add(declaration);
-		for (const reference of module.references) {
-			const binding = reference.binding;
-			if (
-				!binding ||
-				binding.scope !== module.rootScope ||
-				reference.inTypePosition ||
-				reference.node.start < statement.start ||
-				reference.node.end > statement.end
-			)
-				continue;
-			if (binding.import) {
-				const moduleImport = imports.find(
-					(candidate) => candidate.localName === binding.name,
-				);
-				if (moduleImport) keptImports.add(moduleImport);
-				continue;
+	const exportsReaching = new Map<string, Set<string>>();
+	for (const { exportName, localName } of names) {
+		const pending = [localName];
+		const visited = new Set<string>();
+		while (pending.length > 0) {
+			const name = pending.pop()!;
+			if (visited.has(name)) continue;
+			visited.add(name);
+			const declaration = declarationOf.get(name);
+			const statement = statementOf(name);
+			if (!declaration || !statement) continue;
+			keptDeclarations.add(declaration);
+			for (const reference of module.references) {
+				const binding = reference.binding;
+				if (
+					!binding ||
+					binding.scope !== module.rootScope ||
+					reference.inTypePosition ||
+					reference.node.start < statement.start ||
+					reference.node.end > statement.end
+				)
+					continue;
+				if (binding.import) {
+					const moduleImport = imports.find(
+						(candidate) => candidate.localName === binding.name,
+					);
+					if (moduleImport) {
+						keptImports.add(moduleImport);
+						const reaching = exportsReaching.get(moduleImport.source) ?? new Set();
+						exportsReaching.set(moduleImport.source, reaching.add(exportName));
+					}
+					continue;
+				}
+				pending.push(binding.name);
 			}
-			pending.push(binding.name);
 		}
 	}
 	return {
@@ -92,6 +99,10 @@ export function collectPlainExports(
 		imports: imports
 			.filter((moduleImport) => keptImports.has(moduleImport))
 			.map(emitValueImport),
+		importSources: [...exportsReaching].map(([source, exportNames]) => ({
+			source,
+			exportNames: [...exportNames],
+		})),
 		declarations: declarations
 			.filter((declaration) => keptDeclarations.has(declaration))
 			.map((declaration) =>

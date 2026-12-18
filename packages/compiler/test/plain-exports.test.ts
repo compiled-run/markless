@@ -44,6 +44,7 @@ export default function Cards() @{
 		{ exportName: 'CardDeck', localName: 'Deck' },
 	]);
 	expect(plain?.imports).toEqual(['import { shout } from "./shout.ts";']);
+	expect(plain?.importSources).toEqual([{ source: './shout.ts', exportNames: ['cardText'] }]);
 	expect(plain?.declarations.join('\n')).not.toContain('lonely');
 	expect(plain?.declarations.join('\n')).not.toContain(': string');
 	expect(plain?.declarations).toHaveLength(5);

@@ -383,7 +383,9 @@ instead.
 A plain function, constant or class a `.tsrx` file exports is a real export of
 its compiled modules on the server and in the browser, carried with the
 module-scope declarations and imports it reaches, so other code imports it
-statically or through `import()` as from a `.ts` file.
+statically or through `import()` as from a `.ts` file. Because it ships to the
+browser with its file, the browser build refuses one that reaches server-only
+code (a Node built-in, or a server env value or env file), naming the export.
 
 ### Implementation: compiler-owned graph state
 

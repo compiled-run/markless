@@ -3891,6 +3891,11 @@ export type PlainExportsArtifact = {
 	readonly names: ReadonlyArray<{ readonly exportName: string; readonly localName: string }>;
 	/** Value imports the exported declarations reach, for a module that does not carry the SSR body. */
 	readonly imports: ReadonlyArray<string>;
+	/** Each imported module specifier the exports reach, with the exports that reach it. */
+	readonly importSources: ReadonlyArray<{
+		readonly source: string;
+		readonly exportNames: ReadonlyArray<string>;
+	}>;
 	/** The module-scope declarations they reach, types stripped, in source order. */
 	readonly declarations: ReadonlyArray<string>;
 };

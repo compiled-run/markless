@@ -48,6 +48,7 @@ import type {
 } from './types.ts';
 import {
 	MARKLESS_VIRTUAL_PREFIX,
+	PLAIN_EXPORT_IMPORTS_META,
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
@@ -1023,6 +1024,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				input.filename,
 			)),
 		map: null,
+		...(compiled.publicRenderModule.plainExports?.importSources.length
+			? {
+					meta: {
+						[PLAIN_EXPORT_IMPORTS_META]: compiled.publicRenderModule.plainExports.importSources,
+					},
+				}
+			: {}),
 		virtualModules,
 		manifest,
 		compilerWarnings,

@@ -20,6 +20,8 @@ import { RESIDENT_LOAD_MODULE, emitSymbolRouteTable } from './rebound-symbol-rou
 
 export const MARKLESS_VIRTUAL_PREFIX = 'virtual:markless:';
 
+export const PLAIN_EXPORT_IMPORTS_META = 'marklessPlainExportImports';
+
 // At or below this count the loader spells one literal `import()` per symbol, so
 // those symbol modules are dynamic-import roots and cannot be coalesced.
 export const SMALL_SYMBOL_DIRECT_LOAD_LIMIT = 8;
