@@ -125,6 +125,8 @@ export type PrerenderDataDefinition = {
 			readonly symbolId?: string;
 			readonly source?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
+			/** The row's item under its key: the child's own prop cell follows it when it changes. */
+			readonly rowItem?: true;
 		}>;
 		readonly materialized?: SsrRenderOutput & {
 			// Render-data children carry the full ssr-data structure, not just anchors.
