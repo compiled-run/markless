@@ -97,7 +97,15 @@ the HTML:
 2. **Async snapshots** — demanded async computed IDs, dependency keys, request
    versions, status (`pending`, `resolved`, `rejected`), and settled value/error
    data when available. This prevents resume from refetching data the initial
-   render already resolved.
+   render already resolved. A settled value carries only the paths code reads of
+   it: the compiler's `servedValueReads` fact unions the member paths of every
+   reference the analyzer resolves to the value (markup, handlers, computeds,
+   `@for` rows under the every-item segment, and the props a same-module child or
+   an imported child's interface `propReads` reads), and keeps the value whole
+   from any point it cannot follow (a call, a spread, a dynamic key, rendering it
+   whole, a child whose reads are unknown). A rejected value carries its error's
+   message only when a `@catch` binding that is used guards a read of it, or the
+   value is handed to a component; otherwise only the error's name.
 3. **Shared instances** — shared definition IDs, request/container/page scope,
    version counters, and the plain state snapshot for each touched shared
    instance. Methods/actions are never serialized.
