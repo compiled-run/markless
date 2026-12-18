@@ -264,6 +264,7 @@ export function marklessRowComponentMint(
 												repeat,
 												parent,
 												rowHost.elementsByHostId,
+												pageSurfaceValue,
 											);
 										},
 									),
@@ -1030,7 +1031,7 @@ type OwningSurfaceEdge = NonNullable<PrerenderDataSurface['components'][string][
 function placeMintedRow(input: ComponentRowInput, render: RenderedComponentRow): MintedRow {
 	const rowComponent = input.repeat.rowComponent!;
 	const { rendered, rowSegment } = render;
-	assertRowWidgetsResolved(input.repeat, rendered.state);
+	assertRowWidgetsResolved(input.repeat, rendered.state, input.enclosing);
 	const childNodes = parseRowNodes(input.parent, input.repeat, rendered.html);
 	// The child's locators and branch anchors index its OWN fragment, so they
 	// resolve against the child's nodes whether or not a wrapper holds them.
@@ -1081,7 +1082,7 @@ function placeMintedChild(
 		outgoing = Array.from(holder?.childNodes ?? []).slice(from, from + count);
 	if (!holder || count === 0 || outgoing.length !== count) return undefined;
 	const { rendered, rowSegment } = after;
-	assertRowWidgetsResolved(input.repeat, rendered.state);
+	assertRowWidgetsResolved(input.repeat, rendered.state, input.enclosing);
 	const childNodes = parseRowNodes(input.parent, input.repeat, rendered.html);
 	const elementsByHostId = resolveRowHosts(input.repeat, childNodes, rendered.view);
 	const comments = rowComments(childNodes);
@@ -1258,19 +1259,43 @@ function enclosingWidgetsFor(
 	repeat: ResumeKeyedRepeatRecord,
 	parent: ResumeDomElement,
 	hosts: ReadonlyMap<string, ResumeDomElement> | undefined,
+	surface: PrerenderDataSurface,
 ): Awaitable<EnclosingWidgets> {
 	return marklessThen(loadInstanceScope(), (instanceScope) => {
 		const instancePath = instanceScope.marklessInstancePath(repeat.collectionGraphNodeId);
 		const registry = instanceScope.marklessGraphWidgetRegistry(graph);
 		if (registry.rootPaths.size === 0) return { instancePath, roots: new Map() };
 		const roots = new Map(instanceScope.marklessEnclosingWidgetRoots(instancePath, registry));
+		const rowPath = rowEdgeInstancePath(surface, repeat);
 		for (const [definitionId, rootPath] of instanceScope.marklessWidgetRootsAroundPaths(
 			registry,
-			hostInstancePathsAround(parent, hosts, instanceScope.marklessInstancePath),
+			rowPath === undefined
+				? hostInstancePathsAround(parent, hosts, instanceScope.marklessInstancePath)
+				: new Set([rowPath]),
 		))
 			if (!roots.has(definitionId)) roots.set(definitionId, rootPath);
+		// A widget the page itself roots is spelled bare, which is already its live instance.
+		for (const [id, rootPath] of registry.rootPaths) if (rootPath === '' && !roots.has(id)) roots.set(id, '');
 		return { instancePath, roots };
 	});
+}
+
+// Host ids number a child among its parent's children and widget roots by its module edge, so only the row edge's symbol prefix is in the roots' space.
+function rowEdgeInstancePath(
+	surface: PrerenderDataSurface,
+	repeat: ResumeKeyedRepeatRecord,
+): string | undefined {
+	const row = repeat.rowComponent!;
+	if (!row.componentEdgeId) return undefined;
+	const found = marklessOwningSurface(
+		surface,
+		row.componentName,
+		repeat.ownerHostNodeId ?? repeat.parentHostNodeId,
+	);
+	const edge = (found?.surface ?? surface).components[row.componentName]?.edges?.find(
+		(candidate) => candidate.id === row.componentEdgeId,
+	);
+	return edge && (repeat.instancePath ?? found?.symbolPrefix ?? '') + edge.symbolPrefix;
 }
 
 // The instance paths of the live hosts the repeat's rows sit inside, walked up
@@ -1296,10 +1321,11 @@ function hostInstancePathsAround(
 function assertRowWidgetsResolved(
 	repeat: ResumeKeyedRepeatRecord,
 	state: ProtocolStatePayload,
+	enclosing: EnclosingWidgets,
 ): void {
 	for (const definition of state.sharedDefinitions ?? []) {
 		if (definition.scope !== 'subtree') continue;
-		if (definition.id.startsWith('shared:'))
+		if (definition.id.startsWith('shared:') && enclosing.roots.get(definition.id) !== '')
 			throw rowComponentError(
 				repeat,
 				'MARKLESS_REPEAT_ROW_COMPONENT_WIDGET_UNRESOLVED',
