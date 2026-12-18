@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import {
 	createProjectGraph,
 	DYNAMIC_IMPORT_DECLARATIONS,
+	isVersionOnlyManifestChange,
 	loadProjectGraph,
 	SPAWNED_APP_BUILDS,
 	type ProjectGraph,
@@ -483,6 +484,72 @@ describe('path rules', () => {
 				'.vscode/settings.json',
 			]),
 		).toEqual({ tests: [], runAll: null });
+	});
+
+	describe('a release bump', () => {
+		const manifest = (fields: Record<string, unknown>) =>
+			`${JSON.stringify({ name: '@markless/web', version: '0.19.0', scripts: { test: 'vp test' }, dependencies: { yuku: 'workspace:*' }, ...fields }, null, '\t')}\n`;
+		const before = manifest({});
+		const selectBump = async (changed: string[], after: Record<string, string>) => {
+			const versionOnly = new Set(
+				changed.filter((path) =>
+					path in after ? isVersionOnlyManifestChange(before, after[path]!) : false,
+				),
+			);
+			return (await graphOf({ files })).affectedTests(changed, testsIn(files), {
+				versionOnlyManifests: versionOnly,
+			});
+		};
+
+		test('manifests that change only their version, with CHANGELOG.md, select no unit test', async () => {
+			const bumped = manifest({ version: '0.20.0' });
+			expect(
+				await selectBump(['CHANGELOG.md', 'package.json', 'packages/web/package.json'], {
+					'package.json': bumped,
+					'packages/web/package.json': bumped,
+				}),
+			).toEqual({ tests: [], runAll: null });
+		});
+
+		test('a version change beside a dependency or script change runs everything', async () => {
+			for (const fields of [
+				{ version: '0.20.0', dependencies: { yuku: 'workspace:^' } },
+				{ version: '0.20.0', scripts: { test: 'vp test --bail' } },
+			]) {
+				const selection = await selectBump(['packages/web/package.json'], {
+					'packages/web/package.json': manifest(fields),
+				});
+				expect(selection.runAll).toBe(
+					'a package manifest changed: packages/web/package.json',
+				);
+				expect(selection.tests).toHaveLength(4);
+			}
+		});
+
+		test('the lockfile beside version-only manifests runs everything', async () => {
+			const selection = await selectBump(['packages/web/package.json', 'pnpm-lock.yaml'], {
+				'packages/web/package.json': manifest({ version: '0.20.0' }),
+			});
+			expect(selection.runAll).toBe('the lockfile changed: pnpm-lock.yaml');
+		});
+
+		test('only a parsed top-level version difference counts', () => {
+			const bumped = manifest({ version: '0.20.0' });
+			expect(isVersionOnlyManifestChange(before, bumped)).toBe(true);
+			expect(isVersionOnlyManifestChange(before, before)).toBe(false);
+			expect(isVersionOnlyManifestChange(null, bumped)).toBe(false);
+			expect(isVersionOnlyManifestChange(before, null)).toBe(false);
+			expect(isVersionOnlyManifestChange(before, '{ not json')).toBe(false);
+			expect(isVersionOnlyManifestChange(before, manifest({ version: undefined }))).toBe(
+				false,
+			);
+			expect(
+				isVersionOnlyManifestChange(
+					before,
+					manifest({ version: '0.20.0', publishConfig: { version: '1' } }),
+				),
+			).toBe(false);
+		});
 	});
 
 	test('a markdown file a test reads from disk still selects that test', async () => {

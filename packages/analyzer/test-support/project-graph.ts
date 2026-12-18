@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Project, walk, type Core, type SourceFile as Module } from 'yuku';
 
 export type WorkspacePackage = {
@@ -51,6 +52,27 @@ export type ProjectGraphInput = {
 };
 
 export type Selection = { tests: string[]; runAll: string | null };
+
+/** Whether two package.json sources, both present, parse to objects that differ only in their top-level `version`. */
+export function isVersionOnlyManifestChange(before: string | null, after: string | null): boolean {
+	if (before === null || after === null) return false;
+	let previous: unknown;
+	let next: unknown;
+	try {
+		previous = JSON.parse(before);
+		next = JSON.parse(after);
+	} catch {
+		return false;
+	}
+	const isObject = (value: unknown): value is Record<string, unknown> =>
+		typeof value === 'object' && value !== null && !Array.isArray(value);
+	if (!isObject(previous) || !isObject(next)) return false;
+	if (typeof previous.version !== 'string' || typeof next.version !== 'string') return false;
+	if (previous.version === next.version) return false;
+	const withoutVersion = (manifest: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'version'));
+	return isDeepStrictEqual(withoutVersion(previous), withoutVersion(next));
+}
 
 type PathRule = { glob: string; reason: string };
 
@@ -122,7 +144,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 	{ glob: 'packages/cli/README.md', tests: ['packages/cli/'] },
 	{
 		glob: 'packages/core/agent/**',
-		tests: ['packages/core/test/storage-types.test.ts', 'packages/compiler/test/agent-async-doc.test.ts'],
+		tests: [
+			'packages/core/test/storage-types.test.ts',
+			'packages/compiler/test/agent-async-doc.test.ts',
+		],
 	},
 	{
 		glob: 'packages/bundler/README.md',
@@ -486,7 +511,9 @@ export class ProjectGraph {
 
 	dependenciesOf(path: string): string[] {
 		const module = this.analyzer.files.get(path);
-		const dependencies = module ? module.dependencies.map((dependency) => dependency.path!) : [];
+		const dependencies = module
+			? module.dependencies.map((dependency) => dependency.path!)
+			: [];
 		return [...dependencies, ...(this.extraDependencies.get(path) ?? [])];
 	}
 
@@ -500,7 +527,11 @@ export class ProjectGraph {
 	affectedTests(
 		changedPaths: readonly string[],
 		testFiles: readonly string[],
-		options: { ignoreUndeclaredImports?: boolean } = {},
+		options: {
+			ignoreUndeclaredImports?: boolean;
+			/** Manifests whose change `isVersionOnlyManifestChange` proved: a release bump selects no test. */
+			versionOnlyManifests?: ReadonlySet<string>;
+		} = {},
 	): Selection {
 		const tests = new Set(testFiles);
 		const selected = new Set<string>();
@@ -515,6 +546,8 @@ export class ProjectGraph {
 		});
 
 		for (const path of changedPaths) {
+			if (options.versionOnlyManifests?.has(path) && matchesGlob(path, '**/package.json'))
+				continue;
 			const ruled = RUN_ALL_PATHS.find((rule) => matchesGlob(path, rule.glob));
 			if (ruled) return runAll(`${ruled.reason}: ${path}`);
 			if (matchesAny(path, NO_UNIT_TEST_PATHS)) continue;
@@ -937,9 +970,7 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 	const opaque: string[] = [];
 	const link = (targets: string[] | null, label: string) => {
 		if (targets === null) opaque.push(label);
-		else
-			for (const target of targets)
-				if (target !== path) graph.addExtraEdge(path, target);
+		else for (const target of targets) if (target !== path) graph.addExtraEdge(path, target);
 	};
 	const computedTargets = (node: AstNode, bareIsRelative = false) => {
 		const parts = specifierParts(node);
