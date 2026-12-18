@@ -103,7 +103,6 @@ export async function transformHook(
 		);
 	}
 	ctx.state.runningCompiles.start(source);
-	const endTurn = await ctx.state.runningCompiles.turn(source);
 	try {
 		return await runTransformSteps(request);
 	} catch (error) {
@@ -116,7 +115,6 @@ export async function transformHook(
 		);
 		throw error;
 	} finally {
-		endTurn();
 		ctx.state.runningCompiles.finish(source);
 	}
 }

@@ -7,21 +7,6 @@ type RunningCompiles = {
 
 export class RunningSourceCompiles {
 	readonly #bySource = new Map<string, RunningCompiles>();
-	readonly #turns = new Map<string, Promise<void>>();
-
-	// One compile of a source links at a time, whichever environment asked: a second waits and links against the children the first finished.
-	async turn(source: string): Promise<() => void> {
-		const before = this.#turns.get(source);
-		let release!: () => void;
-		const mine = new Promise<void>((resolve) => (release = resolve));
-		const chained = (before ?? Promise.resolve()).then(() => mine);
-		this.#turns.set(source, chained);
-		await before;
-		return () => {
-			release();
-			if (this.#turns.get(source) === chained) this.#turns.delete(source);
-		};
-	}
 
 	start(source: string): void {
 		const running = this.#bySource.get(source);
