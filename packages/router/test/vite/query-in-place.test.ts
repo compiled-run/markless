@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { PAGE_URL_FOLLOW_EXPORT } from '../../../serializer/src/protocol-constants.ts';
+import { PAGE_URL_FOLLOW_EXPORT } from '../../../serializer/src/page-url-follow.ts';
 import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
