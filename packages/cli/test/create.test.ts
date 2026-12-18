@@ -1639,3 +1639,127 @@ function runtime(
 		},
 	};
 }
+
+test('--database postgres wires the full-stack starter to Postgres, and no other run writes its files', async () => {
+	const root = await makeWorkspace();
+	await new CreateProgram().run(
+		['db-app', '--starter', 'full-stack', '--database', 'postgres', '--no-install', '--no-git'],
+		runtime(root),
+	);
+	const appRoot = join(root, 'db-app');
+	for (const path of [
+		'.env.example',
+		'.reylo.yaml',
+		'api/notes.get.ts',
+		'migrations/001_notes.sql',
+		'pages/notes.tsrx',
+		'server/clock.ts',
+		'server/db.ts',
+		'server/list-notes.sql',
+		'server/migrate.ts',
+		'shared/notes.ts',
+		'test/notes.test.ts',
+		'test/support/with-database.ts',
+	]) {
+		await expect(exists(join(appRoot, path)), path).resolves.toBe(true);
+	}
+	const manifest = JSON.parse(await readFile(join(appRoot, 'package.json'), 'utf-8')) as {
+		imports: Record<string, string>;
+		scripts: Record<string, string>;
+		dependencies: Record<string, string>;
+		devDependencies: Record<string, string>;
+	};
+	expect(manifest.imports).toEqual({
+		'#components/*': './components/*',
+		'#server/*': './server/*',
+		'#shared/*': './shared/*',
+	});
+	expect(manifest.scripts.migrate).toBe('node --env-file-if-exists=.env server/migrate.ts');
+	expect(manifest.scripts.typecheck).toContain('node test/support/with-database.ts tsc');
+	expect(manifest.scripts.build).toBe('node test/support/with-database.ts vp build');
+	expect(Object.keys(manifest.dependencies)).toEqual([
+		'@markless/core',
+		'@markless/router',
+		'postgres',
+		'reylo',
+		'vite-plus',
+	]);
+	expect(manifest.devDependencies['@types/node']).toMatch(/^\d+\.\d+\.\d+$/);
+	expect(await readFile(join(appRoot, '.env.example'), 'utf-8')).toBe(
+		'DATABASE_URL=postgres://localhost:5432/db-app\n',
+	);
+	expect(await readFile(join(appRoot, '.gitignore'), 'utf-8')).toBe(GITIGNORE);
+	const readme = await readFile(join(appRoot, 'README.md'), 'utf-8');
+	expect(readme).toContain('## Database');
+	expect(readme).toContain('npm run migrate');
+	const tsconfig = JSON.parse(await readFile(join(appRoot, 'tsconfig.json'), 'utf-8')) as {
+		contentMappers: unknown;
+		include: string[];
+	};
+	expect(tsconfig.contentMappers).toEqual([
+		{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+		{ package: 'reylo' },
+	]);
+	expect(tsconfig.include).toContain('server');
+
+	const plain = await makeWorkspace();
+	await new CreateProgram().run(
+		['plain-app', '--starter', 'full-stack', '--no-install', '--no-git'],
+		runtime(plain),
+	);
+	await expect(exists(join(plain, 'plain-app/server'))).resolves.toBe(false);
+	await expect(exists(join(plain, 'plain-app/.env.example'))).resolves.toBe(false);
+	await expect(readFile(join(plain, 'plain-app/README.md'), 'utf-8')).resolves.not.toContain(
+		'## Database',
+	);
+});
+
+test('the Postgres tsconfig is the common one plus Reylo and Node types', async () => {
+	const read = async (path: string) =>
+		JSON.parse(await readFile(new URL(`../templates/${path}`, import.meta.url), 'utf-8')) as {
+			contentMappers: unknown[];
+			compilerOptions: { types: string[] };
+		};
+	const common = await read('common/tsconfig.json');
+	const postgres = await read('databases/postgres/tsconfig.json');
+	expect(postgres).toEqual({
+		...common,
+		contentMappers: [...common.contentMappers, { package: 'reylo' }],
+		compilerOptions: { ...common.compilerOptions, types: [...common.compilerOptions.types, 'node'] },
+	});
+});
+
+test('--database refuses any starter but full-stack and any format but node', async () => {
+	for (const args of [
+		['--database', 'postgres'],
+		['--starter', 'app', '--database', 'postgres'],
+		['--starter', 'full-stack', '--format', 'bun', '--database', 'postgres'],
+	]) {
+		const root = await makeWorkspace();
+		await expect(
+			new CreateProgram().run(['db-app', ...args, '--no-install', '--no-git'], runtime(root)),
+			args.join(' '),
+		).rejects.toThrow('--database works only with --starter full-stack and --format node.');
+	}
+	const root = await makeWorkspace();
+	await expect(
+		new CreateProgram().run(['db-app', '--database', 'mysql'], runtime(root)),
+	).rejects.toThrow('Unsupported database: mysql. Use postgres.');
+});
+
+test('the Postgres vite.config.ts is the common one plus Reylo and the test database setup', async () => {
+	const read = (path: string) =>
+		readFile(new URL(`../templates/${path}`, import.meta.url), 'utf-8');
+	const common = await read('common/vite.config.ts');
+	const expected = common
+		.replace(
+			"import { defineConfig } from 'vite-plus';",
+			"import reylo from 'reylo/vite';\nimport { defineConfig } from 'vite-plus';",
+		)
+		.replace('plugins: [markless(), router()],', 'plugins: [markless(), router(), reylo()],')
+		.replace(
+			'\t\tpassWithNoTests: true,\n',
+			"\t\tglobalSetup: ['test/support/global-setup.ts'],\n\t\tsetupFiles: ['test/support/each-file.ts'],\n",
+		);
+	expect(await read('databases/postgres/vite.config.ts')).toBe(expected);
+});

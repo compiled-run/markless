@@ -1,4 +1,4 @@
-import { findNodeAtLocation, parseTree } from 'jsonc-parser';
+import { applyEdits, findNodeAtLocation, modify, parseTree } from 'jsonc-parser';
 import { basename, dirname, normalize, resolve } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 import {
@@ -43,6 +43,7 @@ export type ProjectFormat = 'node' | 'bun';
 export type Starter = 'minimal' | 'app' | 'docs' | 'full-stack';
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 export type Editor = 'vscode' | 'zed' | 'none';
+export type Database = 'postgres';
 
 export type Choice<T extends string> = {
 	readonly value: T;
@@ -88,6 +89,14 @@ export const EDITOR_CHOICES = [
 	{ value: 'zed', label: 'Zed', hint: '' },
 	{ value: 'none', label: 'Other', hint: 'Writes no editor settings.' },
 ] as const satisfies readonly Choice<Editor>[];
+
+export const DATABASE_CHOICES = [
+	{
+		value: 'postgres',
+		label: 'Postgres',
+		hint: 'postgres.js, typed .sql files through Reylo, migrations, and a test database per run.',
+	},
+] as const satisfies readonly Choice<Database>[];
 
 const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/', zed: '.zed/' } as const;
 
@@ -212,6 +221,7 @@ export interface ValidatedCreateInput {
 	version: boolean;
 	agents?: WritableAgentId[];
 	editor?: Editor;
+	database?: Database;
 	cwd: string;
 	packageManager: PackageManager;
 }
@@ -229,6 +239,8 @@ export interface CreateOptions {
 	agentDriven?: WritableAgentId;
 	/** Whose settings files the app gets. Undefined means the editor detected from the environment. */
 	editor?: Editor;
+	/** The database the full-stack starter is wired to. Undefined writes no database files. */
+	database?: Database;
 	/**
 	 * The workspace the new app would land inside, decided once in `interact`
 	 * and only read from here on. Null when the app is not inside one.
@@ -245,6 +257,7 @@ export interface CreateOptions {
 type StarterFile = {
 	readonly path: string;
 	readonly contents: string;
+	readonly overlay?: boolean;
 };
 
 const DEFAULT_TARGET = 'my-markless-app';
@@ -289,10 +302,12 @@ export class CreateProgram {
 			if (driving === 'cursor') writeCursorUnavailable(runtime);
 			const target = input.target!;
 			const format = input.format ?? 'node';
+			const starter = input.starter ?? 'minimal';
+			checkDatabase({ database: input.database, format, starter });
 			return {
 				target,
 				format,
-				starter: input.starter ?? 'minimal',
+				starter,
 				install: input.install ?? true,
 				git: input.git ?? true,
 				force: input.force,
@@ -301,6 +316,7 @@ export class CreateProgram {
 				agents: input.agents ?? (agentDriven ? [agentDriven] : []),
 				agentDriven,
 				editor: input.editor ?? detectEditor(runtime.env),
+				...(input.database ? { database: input.database } : {}),
 				// A run that cannot ask defaults to keeping the app separate,
 				// and says so before installing. `--workspace` is the only way
 				// such a run joins.
@@ -347,6 +363,7 @@ export class CreateProgram {
 				message: 'Where should it run?',
 				options: PROJECT_FORMAT_CHOICES,
 			}));
+		checkDatabase({ database: input.database, format, starter });
 		const editor =
 			input.editor ??
 			(await prompts.select<Editor>({
@@ -405,6 +422,7 @@ export class CreateProgram {
 			cwd: input.cwd,
 			agents,
 			editor,
+			...(input.database ? { database: input.database } : {}),
 			enclosingWorkspace,
 			workspace,
 		};
@@ -610,6 +628,15 @@ function parseArgs(args: readonly string[]): ValidatedCreateInput {
 			);
 			continue;
 		}
+		if (arg === '--database' || arg.startsWith('--database=')) {
+			parsed.database = readChoice(
+				'database',
+				arg,
+				arg.includes('=') ? undefined : args[++index],
+				DATABASE_CHOICES,
+			);
+			continue;
+		}
 		if (arg === '--editor' || arg.startsWith('--editor=')) {
 			parsed.editor = readChoice(
 				'editor',
@@ -624,6 +651,17 @@ function parseArgs(args: readonly string[]): ValidatedCreateInput {
 	}
 
 	return parsed;
+}
+
+function checkDatabase(options: {
+	readonly database: Database | undefined;
+	readonly format: ProjectFormat;
+	readonly starter: Starter;
+}): void {
+	if (!options.database) return;
+	if (options.starter !== 'full-stack' || options.format !== 'node') {
+		throw new Error('--database works only with --starter full-stack and --format node.');
+	}
 }
 
 function parseAgentsOption(args: readonly string[]): WritableAgentId[] | undefined {
@@ -737,6 +775,7 @@ function creationSummary(options: CreateOptions): string {
 		`Install:  ${options.install ? `Yes, with ${options.packageManager}` : 'No'}`,
 		`Git:      ${options.git ? 'Yes' : 'No'}`,
 		`Editor:   ${options.editor === 'none' ? 'Other, no editor settings' : choiceLabel(EDITOR_CHOICES, options.editor ?? 'vscode')}`,
+		...(options.database ? [`Database: ${choiceLabel(DATABASE_CHOICES, options.database)}`] : []),
 		// Left out for an app that already matches a member declaration: that
 		// case is silent, and there is no choice to report.
 		...(enclosing && !enclosing.isMember
@@ -840,6 +879,7 @@ async function starterFiles(
 		await Promise.all(directories.map((directory) => readTemplateDirectory(directory, fs)))
 	)
 		.flat()
+		.concat(await databaseFiles(options, fs))
 		.filter((file) =>
 			Object.entries(EDITOR_SETTINGS_DIRECTORIES).every(
 				([editor, directory]) =>
@@ -847,7 +887,7 @@ async function starterFiles(
 			),
 		);
 
-	const renderedFiles = renderTemplateFiles(files, {
+	const renderedFiles = renderTemplateFiles(withDatabaseOverlay(files), {
 		devUrl: `http://localhost:${STARTER_DEV_PORTS[options.starter]}`,
 		install: `${options.packageManager} install`,
 		marklessVersion: await marklessVersion(fs),
@@ -859,6 +899,70 @@ async function starterFiles(
 			? { ...file, contents: withTypeCheckedPaths(file.contents, renderedFiles) }
 			: file,
 	);
+}
+
+async function databaseFiles(
+	options: Pick<CreateOptions, 'database'>,
+	fs: ProgramFileSystem,
+): Promise<StarterFile[]> {
+	if (!options.database) return [];
+	const files = await readTemplateDirectory(
+		new URL(`databases/${options.database}/`, TEMPLATE_ROOT),
+		fs,
+	);
+	return files.map((file) => ({ ...file, overlay: true }));
+}
+
+// A database overlay adds its keys to package.json, a section to the README, and replaces any other file it shares a path with.
+function withDatabaseOverlay(files: readonly StarterFile[]): StarterFile[] {
+	const overlays = new Map(files.filter((file) => file.overlay).map((file) => [file.path, file]));
+	const merged = files
+		.filter((file) => !file.overlay)
+		.map((file) => {
+			const overlay = overlays.get(file.path);
+			if (!overlay) return file;
+			overlays.delete(file.path);
+			if (file.path === 'package.json')
+				return { path: file.path, contents: mergeJson(file.contents, overlay.contents) };
+			if (file.path === 'README.md')
+				return { path: file.path, contents: file.contents + overlay.contents };
+			return { path: file.path, contents: overlay.contents };
+		});
+	return [...merged, ...[...overlays.values()].map(({ path, contents }) => ({ path, contents }))];
+}
+
+// An overlay object whose base is also an object adds its entries, kept in name order when the base was; any other value replaces the base's, and a new key lands before the next overlay key the base has.
+function mergeJson(base: string, overlay: string): string {
+	const formattingOptions = { insertSpaces: false, tabSize: 1, eol: '\n' };
+	const overlayEntries = Object.entries(JSON.parse(overlay) as Record<string, unknown>);
+	let contents = base;
+	for (const [position, [key, value]] of overlayEntries.entries()) {
+		const current = (JSON.parse(contents) as Record<string, unknown>)[key];
+		let next = value;
+		if (isPlainObject(value) && isPlainObject(current)) {
+			const names = Object.keys(current);
+			const sorted = names.every(
+				(name, index) => index === 0 || names[index - 1]!.localeCompare(name) <= 0,
+			);
+			const entries = Object.entries({ ...current, ...value });
+			next = Object.fromEntries(
+				sorted ? entries.toSorted(([left], [right]) => left.localeCompare(right)) : entries,
+			);
+		}
+		const getInsertionIndex = (names: string[]) => {
+			const later = overlayEntries.slice(position + 1).find(([name]) => names.includes(name));
+			return later ? names.indexOf(later[0]) : names.length;
+		};
+		contents = applyEdits(
+			contents,
+			modify(contents, [key], next, { formattingOptions, getInsertionIndex }),
+		);
+	}
+	return contents;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 const TYPE_CHECKED_FILE = /\.(?:ts|tsrx)$/;
@@ -1116,6 +1220,7 @@ Options:
   --format <name>   node or bun
   --starter <name>  minimal, app, docs, or full-stack
   --editor <name>   vscode, zed, or none
+  --database <name> postgres: wires the full-stack starter (node format) to Postgres
   --agents <list>   claude-code, codex, gemini-cli, github-copilot, or none
   --no-install      Skip dependency installation
   --no-git          Skip git initialization

@@ -1,0 +1,19 @@
+{
+	"imports": {
+		"#components/*": "./components/*",
+		"#server/*": "./server/*",
+		"#shared/*": "./shared/*"
+	},
+	"scripts": {
+		"build": "node test/support/with-database.ts vp build",
+		"migrate": "node --env-file-if-exists=.env server/migrate.ts",
+		"typecheck": "node scripts/route-types.mjs && node test/support/with-database.ts tsc --runExternalCode"
+	},
+	"dependencies": {
+		"postgres": "4.3.0",
+		"reylo": "0.12.0"
+	},
+	"devDependencies": {
+		"@types/node": "24.12.2"
+	}
+}
