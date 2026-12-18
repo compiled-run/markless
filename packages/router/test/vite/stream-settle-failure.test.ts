@@ -39,27 +39,39 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
+// The fixture's values wait on the server until released, so the first send goes out with their @pending arms.
+async function releaseValues() {
+	await expect
+		.poll(async () => (await fetch(`${server!.origin}/api/release`, { method: 'POST' })).json())
+		.toBeGreaterThan(0);
+}
+
 test('settled content that fails to render on the server streams its @catch content', async () => {
 	const response = await fetch(`${server!.origin}/settle-failure`);
 	// The status went out with the shell, before the value settled.
 	expect(response.status).toBe(200);
+	await releaseValues();
 	expect(await response.text()).toContain('<p>failed</p>');
 	await server!.waitForOutput('MARKLESS_COMPOSED_READ_UNMAPPED');
 	const page = await browser!.newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
-	await page.goto(`${server!.origin}/settle-failure`);
+	await page.goto(`${server!.origin}/settle-failure`, { waitUntil: 'commit' });
+	await releaseValues();
 	await expect.poll(() => page.locator('main').innerText()).toBe('failed');
 	expect(errors).toEqual([]);
 	await page.close();
 });
 
 test('only the boundary whose settled content fails to render takes @catch', async () => {
-	const html = await (await fetch(`${server!.origin}/settle-failure-pair`)).text();
+	const response = await fetch(`${server!.origin}/settle-failure-pair`);
+	await releaseValues();
+	const html = await response.text();
 	expect(html).toContain('<p>broken failed</p>');
 	expect(html).toContain('<p id="fine">fine</p>');
 	const page = await browser!.newPage();
-	await page.goto(`${server!.origin}/settle-failure-pair`);
+	await page.goto(`${server!.origin}/settle-failure-pair`, { waitUntil: 'commit' });
+	await releaseValues();
 	await expect.poll(() => page.locator('#broken').innerText()).toBe('broken failed');
 	expect(await page.locator('#fine').innerText()).toBe('fine');
 	await page.close();

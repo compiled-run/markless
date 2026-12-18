@@ -422,3 +422,27 @@ test('a link back to a page this tab showed swaps in the kept copy at once and a
 		await browser.close();
 	}
 });
+
+test('a page still streaming when it hears a change asks for its values only once its stream has ended', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const page = await (await browser.newContext()).newPage();
+		// Another server instance's version, as a Worker isolate other than the one that rendered the page sends it.
+		await page.route(`**${CHANGES_PATH}?*`, (route) =>
+			route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: 'data: {"v":"0badbeef"}\n\n' }),
+		);
+		const asked: number[] = [];
+		page.on('request', (sent) => {
+			if (sent.url().includes(ANSWERS_PATH_PREFIX)) asked.push(Date.now());
+		});
+		let parsed = 0;
+		page.on('domcontentloaded', () => (parsed = Date.now()));
+		await page.goto(`${built!.origin}/long`, { waitUntil: 'commit' });
+		await page.locator('[data-board]').waitFor();
+		await expect.poll(() => asked.length).toBeGreaterThan(0);
+		expect(parsed).toBeGreaterThan(0);
+		expect(asked[0]!).toBeGreaterThanOrEqual(parsed);
+	} finally {
+		await browser.close();
+	}
+});

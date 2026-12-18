@@ -3,7 +3,10 @@ import { compileTsrxModule } from '../../compiler/src/index.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 
-const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
+// Every value here is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
+
+const HELPERS =/from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
 	const compiled = await compileTsrxModule({ filename: 'src/Dock.tsrx', source, symbols: [] });
@@ -53,7 +56,7 @@ export function Dock() @{
 	} @pending { <b data-cargo-pending>Unloading</b> } @catch { <b data-cargo-failed>Lost</b> }</section>
 }
 `);
-	const stream = await renderToStream(page as never, {});
+	const stream = await renderToStream(page as never, { clock: firstSendGone });
 	expect(stream.shell).toContain('data-cargo-pending');
 
 	const chunks = await collectWithin(stream.appends(), 2_000);

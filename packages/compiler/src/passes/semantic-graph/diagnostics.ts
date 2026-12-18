@@ -496,7 +496,7 @@ export function globalEventUnknownDiagnostic(input: {
 			? alternative.reason === 'bubbles'
 				? `Write ${alternative.attribute}: "${alternative.type}" is the form of "${input.type}" that bubbles up to the ${input.target}.`
 				: `Write ${alternative.attribute}: "${input.type}" fires on the ${other}, not the ${input.target}.`
-			: `Check the spelling, or use an ordinary on* prop on the element the event fires on.`,
+			: `Check the spelling, or use an ordinary on* prop on the element the event fires on. onDocument… and onWindow… take only the events the browser sends to the document or the window. To let one component react to something another did, write it to a shared() state both read.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_GLOBAL_EVENT_UNKNOWN',
 	});
 }
@@ -1738,6 +1738,21 @@ export function elementHandlePropUnsupportedDiagnostic(
 		span: binding.sourceSpan,
 		suggestion:
 			'Pass the element() handle as its own component prop for now, or bind it in the component that renders the host element.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_HANDLE_PROP_UNSUPPORTED',
+	});
+}
+
+export function elementHandlePropUnresolvedDiagnostic(
+	binding: SemanticElementHandleBinding,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_ELEMENT_HANDLE_PROP_UNSUPPORTED',
+		title: 'Nested prop-forwarded element handles are not supported yet',
+		message: `Cannot bind el={${binding.handleName}} because no component in this file passes this prop one element() handle. A handle passed down as a prop, through any number of components, can be bound only by a component in the file that declares the handle.`,
+		why: 'The compiler finds the handle a prop carries by following the components that pass it, and it reads those only in the file it is compiling; a component rendered from another file, or passed different handles by different callers, names no one handle.',
+		span: binding.sourceSpan,
+		suggestion:
+			'Keep the components that pass the handle down in the file that declares it, or declare the handle in a shared() that both the page and this component call, and bind it here with el={...}.',
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_HANDLE_PROP_UNSUPPORTED',
 	});
 }

@@ -7,7 +7,9 @@ import {
 	type ChangesHandoff,
 	type ChangesStamp,
 } from '../fns/changes-protocol.ts';
+import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol-stream-open.ts';
 import type { InlineWakeSources } from './resumer.ts';
+import { STREAM_TRAIN_IDLE_PROPERTY } from '../render-to-stream.ts';
 
 type Root = HTMLElement & {
 	__mChanges?: ChangesHandoff;
@@ -37,6 +39,8 @@ export function runInlineChangesWake(
 	answersPrefix: string,
 	none: string,
 	lateProperty: string,
+	streamOpenProperty: string,
+	trainIdleProperty: string,
 	resumeModuleUrl: string | undefined,
 	loadModule: (url: string) => Promise<{ resumeContainerEvent(input: { root: Element; event: 0 }): unknown }>,
 ): void {
@@ -61,6 +65,9 @@ export function runInlineChangesWake(
 	let again = false;
 	const wake = async () => {
 		if (typeof root.__mReask === 'function') return;
+		// A streamed arm the reveal train still holds is adopted, not demanded again, once the train has left.
+		const trainIdle = Reflect.get(document, trainIdleProperty) as ((run: () => void) => void) | undefined;
+		if (trainIdle) await new Promise<void>((done) => trainIdle(done));
 		root.__marklessDelegatedDispatch = true;
 		const module = await (root.__mResume ||= loadModule(resumeModuleUrl).catch((error) => {
 			throw ((root.__mResume = undefined), error);
@@ -88,6 +95,11 @@ export function runInlineChangesWake(
 		pulling = true;
 		again = false;
 		try {
+			// A page still streaming asks once its stream has ended: its late values are held by then, and no answer wakes it mid-stream.
+			if (document.readyState === 'loading')
+				await new Promise((done) => document.addEventListener('DOMContentLoaded', done, { once: true }));
+			await (document as unknown as Record<string, Promise<void> | undefined>)[streamOpenProperty];
+			if (!page.here()) return void (pulling = false);
 			// Sorted, so every viewer holding the same answers asks for the same address.
 			const names = Object.keys(held).sort();
 			const digests = names.length
@@ -155,7 +167,7 @@ export function runInlineChangesWake(
 }
 
 export function createInlineChangesWakeSource(resumeModuleUrl: string | undefined, wakes: InlineWakeSources): string {
-	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, resumeModuleUrl]
+	return `;(${wakes.changesWake})(${[CHANGES_META_NAME, CHANGES_PATH, ANSWERS_PATH_PREFIX, ANSWERS_NONE, CHANGES_LATE_PROPERTY, PROTOCOL_STREAM_OPEN_PROPERTY, STREAM_TRAIN_IDLE_PROPERTY, resumeModuleUrl]
 		.map((value) => JSON.stringify(value ?? null))
 		.join(',')},${wakes.moduleLoader});`;
 }

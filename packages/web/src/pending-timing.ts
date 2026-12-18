@@ -1,7 +1,7 @@
-// Client pending-UI timing — the single source for the deadline-gated
+// Pending-UI timing — the single source for the deadline-gated
 // @pending ruling (spec D8): router navigation swaps
 // (packages/router/src/navigation-hold.ts re-exports these under their
-// navigation names), the settle commit floor and the refresh announcer.
+// navigation names), the server's first send, the settle commit floor and the refresh announcer.
 // All values are structural or latency-decided; there is no per-block or
 // per-link configuration. Do not mint new numbers — one vocabulary.
 export const MARKLESS_PENDING_SETTLE_DEADLINE_MS = 250;

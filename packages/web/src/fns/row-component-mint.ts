@@ -300,6 +300,11 @@ export function marklessRowComponentMint(
 													preparedRows.set(rowKey, placeMintedRow(rowInput, after));
 													return undefined;
 												}
+												// A child whose sites read the item from its live prop cell rewrites only them, so its elements stay.
+												if (followsItem(rowGraph, after, repeat.rowComponent!.itemPropName)) {
+													rendered.set(rowKey, [itemCopy(item), rowIndex]);
+													return followRowItem(rowGraph, after);
+												}
 												const from = renderedFrom(rowKey);
 												// A row that only moved changes only the props that read its index: a child with state follows them and keeps it.
 												const moved = sameItem(from?.[0], item, 0) && keepsState(after);
@@ -607,6 +612,13 @@ function followRowItem(
 	};
 	if (direct !== undefined || cell.value === undefined) return write(direct);
 	return marklessThen(deserializeGraphValue(cell.value as SerializedGraphPayload), write);
+}
+
+// A child passed the item itself holds it in its prop cell; one passed fields of the item holds those.
+function followsItem(graph: RuntimeGraph, render: RenderedComponentRow, itemPropName: string | undefined): boolean {
+	const cell = rowPropCell(graph, render);
+	const props = cell && graph.read(cell.graphNodeId, []);
+	return !!props && typeof props === 'object' && (itemPropName === undefined || Object.hasOwn(props, itemPropName));
 }
 
 // A stateless row child is served presentational, with no live sites to follow its props.

@@ -38,11 +38,17 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
+import { keyOf } from '../async-key.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
-import { ASYNC_BOUNDARY_ARM, serializeGraphValue, valueAlongPaths } from '@markless/serializer';
+import {
+	ASYNC_BOUNDARY_ARM,
+	PROTOCOL_PROPS_GRAPH_NODE_ID,
+	serializeGraphValue,
+	valueAlongPaths,
+} from '@markless/serializer';
 import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
@@ -234,6 +240,8 @@ type SsrAsyncRunner = (context: {
 }) => unknown;
 type SsrAsyncRunnerDefinition = {
 	readonly run: SsrAsyncRunner;
+	/** The dependency values the browser keys this value on, so a served answer is not fetched again for the same key. */
+	readonly key?: (read: SsrAsyncRead) => ReadonlyArray<unknown>;
 	readonly dependencies?: ReadonlyArray<string>;
 	readonly async?: boolean;
 };
@@ -766,6 +774,7 @@ function marklessSsrEnsureAsyncComputedRun(
 				(readGraphNodeId, path) =>
 					marklessSsrReadAsyncComputedSnapshot(readGraphNodeId, path, runs, snapshots),
 				signal,
+				definition.key,
 			);
 		})
 		.then((settledSnapshot) => {
@@ -832,12 +841,17 @@ async function marklessSsrSettleAsyncComputed(
 	run: SsrAsyncRunner,
 	read: SsrAsyncRead,
 	signal: AbortSignal = new AbortController().signal,
+	keyValues?: SsrAsyncRunnerDefinition['key'],
 ): Promise<SsrAsyncSnapshot> {
+	let key: unknown = null;
 	try {
-		const value = await run({ key: null, signal, read });
-		return { status: 'fulfilled', version: 1, key: null, value };
+		if (keyValues) key = keyOf(keyValues(read));
+	} catch {}
+	try {
+		const value = await run({ key, signal, read });
+		return { status: 'fulfilled', version: 1, key, value };
 	} catch (error) {
-		return { status: 'rejected', version: 1, key: null, error };
+		return { status: 'rejected', version: 1, key, error };
 	}
 }
 export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
@@ -1708,12 +1722,18 @@ export function marklessSsrAppendChildView(context: {
 			],
 		};
 	}
+	const ownPropCell = (context.child.output?.state?.cells ?? []).some(
+		(cell) =>
+			cell.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID ||
+			cell.graphNodeId.endsWith(`:${PROTOCOL_PROPS_GRAPH_NODE_ID}`),
+	);
 	for (const update of childView.domUpdates) {
 		const mapped = marklessCsrRemapChildDomUpdate(
 			update,
 			context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
+			ownPropCell,
 		);
 		if (!mapped) continue;
 		context.domUpdates.push({

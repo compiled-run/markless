@@ -1825,6 +1825,14 @@ export type SemanticHandlerStatement =
 	  }
 	| { readonly kind: 'unsupported'; readonly construct: string };
 
+/** The text node an arm-scoped read owns: the arm that holds it, the node's position past the arm's start comment, and the static text around the value. */
+export type SemanticBranchArmText = {
+	readonly arm: number;
+	readonly node: number;
+	readonly prefix?: string;
+	readonly suffix?: string;
+};
+
 export type SemanticTemplateRead = {
 	readonly source: string;
 	/** The read's value as a tree (for a conditional class, its test). */
@@ -1836,6 +1844,8 @@ export type SemanticTemplateRead = {
 	// The branch site whose arm body holds this read directly, with no host of
 	// its own. Such a read drives the arm's range, never the enclosing element.
 	readonly armScopeBranchSiteId?: string;
+	// Where such a read's text sits in its arm, when the arm's static markup fixes it: that one node is rewritten and the arm keeps its elements.
+	readonly armText?: SemanticBranchArmText;
 	// The @try whose arm body holds this read with no host of its own; the arm re-renders on refresh.
 	readonly armScopeBoundaryId?: string;
 	// The component edge whose children hold this read directly. It is projected
@@ -2747,6 +2757,7 @@ export type PayloadArenaArtifact = {
 		readonly branchContentReads?: ReadonlyArray<{
 			readonly branchSiteId: string;
 			readonly source: string;
+			readonly text?: SemanticBranchArmText;
 			readonly graphNodeId: string;
 			readonly path: ReadonlyArray<string>;
 		}>;
@@ -2881,6 +2892,7 @@ export type PlannedSymbol =
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
+				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
 				readonly catchResets?: ReadonlyArray<{
 					readonly name: string;
 					readonly resets: ReadonlyArray<ReadonlyArray<string>>;
@@ -3473,6 +3485,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly nestedRowCollections?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
+	/** Text written straight into an `@if` arm of this module has its own update record, so the app's browser runtime must write it; absent otherwise. */
+	readonly armText?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;
@@ -3881,7 +3895,23 @@ export type PublicRenderModuleArtifact = {
 	readonly componentDefinitions: ReadonlyArray<Readonly<Record<string, unknown>>>;
 	/** The render data a server-rendered page's browser loads; absent where there is no client render data. */
 	readonly servedRenderData?: ServedRenderDataArtifact;
+	/** The file's exported functions, constants and classes; absent when it exports none. */
+	readonly plainExports?: PlainExportsArtifact;
 	readonly diagnostics: ReadonlyArray<CompilerDiagnostic>;
+};
+
+/** A `.tsrx` file's plain exports: what other code imports from it besides its components. */
+export type PlainExportsArtifact = {
+	readonly names: ReadonlyArray<{ readonly exportName: string; readonly localName: string }>;
+	/** Value imports the exported declarations reach, for a module that does not carry the SSR body. */
+	readonly imports: ReadonlyArray<string>;
+	/** Each imported module specifier the exports reach, with the exports that reach it. */
+	readonly importSources: ReadonlyArray<{
+		readonly source: string;
+		readonly exportNames: ReadonlyArray<string>;
+	}>;
+	/** The module-scope declarations they reach, types stripped, in source order. */
+	readonly declarations: ReadonlyArray<string>;
 };
 
 /**

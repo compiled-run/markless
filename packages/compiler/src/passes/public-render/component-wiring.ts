@@ -202,10 +202,16 @@ export function componentEdgeGraphRoutes(
 					kind: prop.kind === 'serializable' ? 'compiler-known-constant' : prop.kind,
 					// A child that hands this prop to an event as is cancels with it during the dispatch.
 					...(prop.kind === 'callback' && prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
+					...(rowItemProp(prop) ? { rowItem: true as const } : {}),
 				},
 	);
 	if (!hasProjection || routes.some((route) => route.name === 'children')) return routes;
 	return [...routes, childrenRoute(edge)];
+}
+
+/** A row's item under its key: it can change, and the child's own prop cell follows it there. */
+export function rowItemProp(prop: ComponentEdge['props'][number]): boolean {
+	return prop.kind === 'opaque' && !!prop.rowRead && !prop.rowRead.index && !prop.fixedValue;
 }
 
 // Text-only children are one text node the child follows like any prop; text opening or closing mixed children rides the projection.

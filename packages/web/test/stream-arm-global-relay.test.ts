@@ -3,7 +3,10 @@ import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/prot
 import { compileTsrxModule } from '../../compiler/src/index.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 
-const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
+// The value here is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
+
+const HELPERS =/from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
 	const compiled = await compileTsrxModule({ filename: 'src/Queue.tsrx', source, symbols: [] });
@@ -52,7 +55,7 @@ export function Queue() @{
 `;
 
 async function streamed(owner: string) {
-	const stream = await renderToStream((await compiledPage(page(owner))) as never, {});
+	const stream = await renderToStream((await compiledPage(page(owner))) as never, { clock: firstSendGone });
 	let appends = '';
 	for await (const chunk of stream.appends()) appends += chunk;
 	return { shell: stream.shell, appends };

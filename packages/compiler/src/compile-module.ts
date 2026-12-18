@@ -568,6 +568,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						keyedRepeats: (inputs.semanticGraph as SemanticGraphArtifact).keyedRepeats,
 						events: (inputs.semanticGraph as SemanticGraphArtifact).events,
 						behaviors: (inputs.semanticGraph as SemanticGraphArtifact).behaviors,
+						templateReads: (inputs.semanticGraph as SemanticGraphArtifact).templateReads,
 						rendersUpdateMoments:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.updateMoments === true,

@@ -1,10 +1,10 @@
 // THE APP STREAMS IN ITS OWN ORACLE (T116 gate 2, repeatable).
 //
 // Runs the markless-dashboard smoke + issues e2e suites against a preview
-// build whose /api/view responses are ~300ms slow — slower than BOTH the
-// server first-flush deadline (10ms => every page streams) and the client
-// navigation settle deadline (250ms => holds and pending minimums engage on
-// client swaps) — and captures evidence that the streaming path actually ran.
+// build whose /api/view responses are ~300ms slow — slower than the 250ms
+// deadline both the server's first send (so every page streams) and a client
+// navigation (so holds and pending minimums engage on client swaps) wait —
+// and captures evidence that the streaming path actually ran.
 //
 // Invocation (from the markless repo root; requires a built dashboard,
 // i.e. `pnpm --dir ../design-system-manager/markless-dashboard build`):
@@ -231,7 +231,7 @@ try {
 	console.log(
 		`\nthrottled-dashboard: PASS — smoke+issues green with ${oracleDelayed} throttled ` +
 			`/api/view during the oracle (delay ${delayMs}ms > 250ms nav deadline: hold/pending ` +
-			'paths engaged on every client swap; > 10ms first-flush deadline: SSR streamed)\n',
+			'paths engaged on every client swap and the first send streamed)\n',
 	);
 } finally {
 	await cleanup();

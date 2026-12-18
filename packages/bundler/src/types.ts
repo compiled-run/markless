@@ -156,6 +156,10 @@ export interface TransformTsrxModuleResult {
 	importedFunctionWriteRequests?: ReadonlyArray<string>;
 	/** Refusals a `linkPending` compile held; a compile with every component interface decides them. */
 	linkPendingDiagnostics?: ReadonlyArray<CompilerDiagnostic>;
+	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard. */
+	meta?: {
+		readonly marklessPlainExportImports: import('@markless/compiler').PlainExportsArtifact['importSources'];
+	};
 }
 
 export type ArtifactChildCandidate = {
@@ -204,6 +208,8 @@ export interface MarklessTransformManifest {
 	symbolGroups?: Readonly<Record<string, string>>;
 	/** This client module mounts through the direct-DOM renderer, which never reaches render()'s other paths. */
 	directCsr?: boolean;
+	/** The names the authored file exports besides its components and shared definitions. */
+	plainExports?: ReadonlyArray<string>;
 }
 
 export interface MarklessBuildModuleReference {
@@ -299,6 +305,7 @@ export type MarklessRolldownPluginApi = {
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
 	rowBehaviors: () => boolean;
+	armText: () => boolean;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
 		readonly map: RuntimeDemandMapManifest | undefined;

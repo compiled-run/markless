@@ -5,6 +5,83 @@
 			"path": [
 				"modules",
 				"@fixtures/vite-csr",
+				"runtime/graph"
+			],
+			"delta": 168,
+			"reason": "#1703: the graph keeps a served async value when the browser first derives a key input it carried",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"serializer/protocol"
+			],
+			"delta": 92,
+			"reason": "#1699: the protocol names an arm's direct text sites; #1707: it names a served value's key",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"serializer/protocol-constants"
+			],
+			"delta": 77,
+			"reason": "#1699 and #1707: the protocol constants for arm text sites and served value keys",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal-direct"
+			],
+			"delta": 9,
+			"reason": "#1699: a direct text write inside an @if arm goes to its own text node",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal-load"
+			],
+			"delta": 10,
+			"reason": "#1699: the journal loader learns the arm text write",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 249,
+			"reason": "#1701: a keyed row whose item changes under its key keeps its elements and rewrites only the sites that read it",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/ssr"
+			],
+			"delta": 206,
+			"reason": "#1707: the server stamps each served async value with its key",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
 				"web/resume-async-wiring"
 			],
 			"delta": 350,
@@ -40,8 +117,8 @@
 				"@fixtures/vite-csr",
 				"web/resume-runtime"
 			],
-			"delta": 274,
-			"reason": "#1697: the runtime releases held submits once an arm's handlers are wired",
+			"delta": 350,
+			"reason": "#1704: a page still streaming holds its ask until the stream ends; #1707: wake keeps served values by key",
 			"date": "2026-12-18"
 		},
 		{
@@ -96,8 +173,85 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 215,
-			"reason": "fixture build wall time re-measured with the integration stack's runtime changes above",
+			"delta": 287,
+			"reason": "fixture build time or size re-measured with #1699, #1701, #1703, #1707 and #1709 carried",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"runtime/graph"
+			],
+			"delta": 168,
+			"reason": "#1703: the graph keeps a served async value when the browser first derives a key input it carried",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"serializer/protocol"
+			],
+			"delta": 92,
+			"reason": "#1699: the protocol names an arm's direct text sites; #1707: it names a served value's key",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"serializer/protocol-constants"
+			],
+			"delta": 77,
+			"reason": "#1699 and #1707: the protocol constants for arm text sites and served value keys",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal-direct"
+			],
+			"delta": 9,
+			"reason": "#1699: a direct text write inside an @if arm goes to its own text node",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal-load"
+			],
+			"delta": 10,
+			"reason": "#1699: the journal loader learns the arm text write",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 249,
+			"reason": "#1701: a keyed row whose item changes under its key keeps its elements and rewrites only the sites that read it",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/ssr"
+			],
+			"delta": 206,
+			"reason": "#1707: the server stamps each served async value with its key",
 			"date": "2026-12-18"
 		},
 		{
@@ -140,8 +294,8 @@
 				"@fixtures/vite-plus",
 				"web/resume-runtime"
 			],
-			"delta": 274,
-			"reason": "#1697: the runtime releases held submits once an arm's handlers are wired",
+			"delta": 350,
+			"reason": "#1704: a page still streaming holds its ask until the stream ends; #1707: wake keeps served values by key",
 			"date": "2026-12-18"
 		},
 		{
@@ -196,8 +350,8 @@
 				"maxRuntimeChunkGzipBytes",
 				"measured"
 			],
-			"delta": 202,
-			"reason": "fixture build wall time re-measured with the integration stack's runtime changes above",
+			"delta": 254,
+			"reason": "fixture build time or size re-measured with #1699, #1701, #1703, #1707 and #1709 carried",
 			"date": "2026-12-18"
 		},
 		{
@@ -208,8 +362,8 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 216,
-			"reason": "fixture build wall time re-measured with the integration stack's runtime changes above",
+			"delta": 283,
+			"reason": "fixture build time or size re-measured with #1699, #1701, #1703, #1707 and #1709 carried",
 			"date": "2026-12-18"
 		}
 	]

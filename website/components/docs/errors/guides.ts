@@ -129,7 +129,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: {
 		summary: 'An `onDocument…` or `onWindow…` prop names an event that never reaches the document or the window.',
 		what: '`onDocument…` listens on the document and `onWindow…` on the window. Some events fire on one element and do not bubble up, such as `focus`, `mouseenter` or a video\'s `play`, so a listener on the document never hears them. Others exist only on the window, such as `resize`, or the name is not an event at all.',
-		how: 'The error names the prop to write when there is one: the bubbling form on the same target (`onDocumentFocusIn` for `onDocumentFocus`, `onDocumentPointerOver` for `onDocumentPointerEnter`), or the same event on the other target (`onWindowResize` for `onDocumentResize`). For an event on one element, put an ordinary `on…` prop on that element.',
+		how: 'The error names the prop to write when there is one: the bubbling form on the same target (`onDocumentFocusIn` for `onDocumentFocus`, `onDocumentPointerOver` for `onDocumentPointerEnter`), or the same event on the other target (`onWindowResize` for `onDocumentResize`). For an event on one element, put an ordinary `on…` prop on that element. An event of the app\'s own is not one the browser sends to the document: to let one component react to something another did, write it to a `shared()` state both read.',
 		before: [
 			"import { state } from '@markless/core';",
 			'',
