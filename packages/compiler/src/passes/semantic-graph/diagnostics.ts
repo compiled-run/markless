@@ -496,7 +496,7 @@ export function globalEventUnknownDiagnostic(input: {
 			? alternative.reason === 'bubbles'
 				? `Write ${alternative.attribute}: "${alternative.type}" is the form of "${input.type}" that bubbles up to the ${input.target}.`
 				: `Write ${alternative.attribute}: "${input.type}" fires on the ${other}, not the ${input.target}.`
-			: `Check the spelling, or use an ordinary on* prop on the element the event fires on.`,
+			: `Check the spelling, or use an ordinary on* prop on the element the event fires on. onDocument… and onWindow… take only the events the browser sends to the document or the window. To let one component react to something another did, write it to a shared() state both read.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_GLOBAL_EVENT_UNKNOWN',
 	});
 }

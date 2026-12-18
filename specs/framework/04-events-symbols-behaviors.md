@@ -553,7 +553,9 @@ Any other name is the build error `MARKLESS_GLOBAL_EVENT_UNKNOWN`. When there
 is a prop that works, its title names it: the bubbling form on the same target
 (`"focus" does not reach the document; use onDocumentFocusIn`), or the same
 event on the other target (`"resize" does not reach the document; use
-onWindowResize`). The prop types reject the same names, so the editor and
+onWindowResize`). A name that is no event the browser sends there, such as an
+app's own `onDocumentSheetClosed`, has no prop to name; its suggestion says to
+write the fact to a `shared()` state the two components read. The prop types reject the same names, so the editor and
 `pnpm run typecheck` report them before the build does, and give the handler the
 event type the map names (`KeyboardEvent` for `keydown`). In completions,
 `onDocument*` and `onWindow*` rank below the element's own events, and first
