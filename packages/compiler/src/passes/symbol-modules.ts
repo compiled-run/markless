@@ -306,6 +306,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const foreignScope = foreignFactoryScopeCarry(input, emittedModules, captureSlotsBySymbol);
 	const modules = foreignScope.modules;
 	const refusedRowItemNames = readOnlyRowWriteNames(input.semanticGraph);
+	const boundaryWidgets = widgetBoundaryIds(input);
 
 	return {
 		passId: 'symbol-modules',
@@ -316,6 +317,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 		...(branchArms.propDecided.length > 0
 			? { propDecidedBranches: branchArms.propDecided }
 			: {}),
+		...(boundaryWidgets.length > 0 ? { widgetBoundaryIds: boundaryWidgets } : {}),
 		diagnostics: [
 			...input.captureAnalysis.diagnostics,
 			...withoutAcceptedArmRefusals(input, branchArms, modules),
@@ -1745,7 +1747,7 @@ function renderBranchArms(
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
-						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(armRootsWidgets(input, branch.armChunkIds) && { rootsWidgets: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 					});
 					const site = input.semanticGraph?.branchSites.find(
@@ -1776,14 +1778,14 @@ function renderBranchArms(
 }
 
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
-function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+function armRootsWidgets(input: SymbolModulesInput, armChunkIds: ReadonlyArray<string>): boolean {
 	const semanticGraph = input.semanticGraph;
 	const chunks = input.renderData?.chunks ?? [];
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
 	const interfaces = input.source?.importedModuleInterfaces;
 	const seen = new Set<string>();
-	const pending = [...branch.armChunkIds];
+	const pending = [...armChunkIds];
 	while (pending.length > 0) {
 		const id = pending.pop()!;
 		if (seen.has(id)) continue;
@@ -1804,6 +1806,18 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 		}
 	}
 	return false;
+}
+
+// The @try blocks whose arms render a widget, which their settle files before its records register.
+function widgetBoundaryIds(input: SymbolModulesInput): ReadonlyArray<string> {
+	return (input.renderData?.chunks ?? []).flatMap((chunk) =>
+		chunk.slots.flatMap((slot) =>
+			slot.kind === 'async' &&
+			armRootsWidgets(input, Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : [])))
+				? [slot.boundaryId]
+				: [],
+		),
+	);
 }
 
 // A computed counts as a prop when everything it derives from is one: `@if (from <= 0)` is decided by `from`.

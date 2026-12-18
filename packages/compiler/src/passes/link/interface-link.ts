@@ -216,6 +216,7 @@ function linkedBoundaryUpdateSymbols(
 					exportName,
 					source: linkedRenderDataBoundarySymbolSource({
 						boundaryId: boundary.id,
+						rootsWidgets: input.compiled.symbolModules.widgetBoundaryIds?.includes(boundary.id) === true,
 						exportName,
 						renderDataId: input.renderDataId,
 						...(input.servedRenderDataId && { servedRenderDataId: input.servedRenderDataId }),
@@ -281,6 +282,7 @@ function linkedBranchEscalationSymbols(
 
 function linkedRenderDataBoundarySymbolSource(input: {
 	readonly boundaryId: string;
+	readonly rootsWidgets: boolean;
 	readonly exportName: string;
 	readonly renderDataId: string;
 	readonly servedRenderDataId?: string;
@@ -299,15 +301,20 @@ function linkedRenderDataBoundarySymbolSource(input: {
 					`const marklessWholePrerenderData = () => import(${JSON.stringify(input.renderDataId)}).then((module) => module.marklessPrerenderData);`,
 				]
 			: []),
+		...(input.rootsWidgets ? [widgetFilingImport] : []),
 		`export async function ${input.exportName}(context) {`,
 		`\tconst rendered = await renderPrerenderBoundary(marklessPrerenderData, ${JSON.stringify(input.boundaryId)}, context.status, context.graph, marklessLoadLinkedSymbol, context.asyncBoundary?.id, ${served ? 'marklessWholePrerenderData' : 'undefined'}, context.element);`,
+		...(input.rootsWidgets ? armWidgetFiling : []),
 		'\treturn { ...rendered, arm: context.status === "rejected" ? 2 : 0 };',
 		'}',
 	].join('\n');
 }
 
+const widgetFilingImport =
+	"import { marklessGraphWidgetRegistry, marklessInstancePath, marklessNoteWidgetRoot } from '@markless/web/fns/instance-scope';";
+
 // Files the widgets an arm rooted in page space; emitted only where one can be, since a runtime module would ride page loads.
-const branchWidgetFiling = [
+const armWidgetFiling = [
 	'\tconst qualify = context.graph.marklessQualifyGraphNodeId ?? ((graphNodeId) => graphNodeId);',
 	'\tconst widgets = marklessGraphWidgetRegistry(context.graph.marklessPageGraph ?? context.graph);',
 	"\tfor (const definition of rendered.sharedDefinitions ?? []) if (definition.scope === 'subtree') {",
@@ -327,9 +334,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 }): string {
 	return [
 		...linkedRenderDataSymbolPreamble(input, 'renderPrerenderBranch'),
-		...(input.rootsWidgets
-			? ["import { marklessGraphWidgetRegistry, marklessInstancePath, marklessNoteWidgetRoot } from '@markless/web/fns/instance-scope';"]
-			: []),
+		...(input.rootsWidgets ? [widgetFilingImport] : []),
 		`export async function ${input.exportName}(context) {`,
 		...(input.emptyArms.length > 0
 			? [
@@ -337,7 +342,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 				]
 			: []),
 		`\tconst rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
-		...(input.rootsWidgets ? branchWidgetFiling : []),
+		...(input.rootsWidgets ? armWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
 		// nothing must not be mistaken for a module that found no parts.
 		'\treturn { ...rendered, arm: context.arm, resolved: true };',

@@ -3310,6 +3310,8 @@ export type SymbolModulesArtifact = {
 	readonly diagnostics: ReadonlyArray<CaptureAnalysisDiagnostic | SymbolModulesDiagnostic>;
 	readonly armEscalationCandidates?: ReadonlyArray<ArmEscalationCandidate>;
 	readonly propDecidedBranches?: ReadonlyArray<PropDecidedBranch>;
+	/** @try blocks whose arms can render a widget, which their settle files before its records register. */
+	readonly widgetBoundaryIds?: ReadonlyArray<string>;
 };
 
 export type RuntimeDemandMapRecordKind =
