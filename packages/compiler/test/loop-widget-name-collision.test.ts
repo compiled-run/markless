@@ -69,7 +69,7 @@ test('a @for item named like a widget local keeps its prop over the row, not the
 	const compiled = await compile('seat');
 
 	expect(chairEdgeProps(compiled)).toEqual([
-		{ name: 'label', kind: 'opaque', source: 'seat.label' },
+		{ name: 'label', kind: 'opaque', source: 'seat.label', rowItem: true },
 	]);
 });
 
