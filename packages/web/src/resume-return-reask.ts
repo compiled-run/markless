@@ -491,6 +491,15 @@ function warnIfResent(method: string, url: string): void {
 		}
 }
 
+// A form sent in place follows its answer first: a redirect that changes only the query of a page updated in place does not leave it.
+const followed = new WeakMap<Response, () => void>();
+
+/** Called once a form sent in place has followed its answer, so whether it left the page is read from where it is now. */
+export function followedAnswer(answer: Response): void {
+	followed.get(answer)?.();
+	followed.delete(answer);
+}
+
 // A form sent in place whose answer points at another page leaves this one, so nothing shown here is asked again.
 function leavesPage(answer: Response, inPlace: boolean): boolean {
 	// A form sent in place also follows a redirect fetch already took, which a handler's own request never does.
@@ -524,7 +533,11 @@ function patchFetch(): void {
 		const sender = begin(open);
 		const inPlace = new Headers(init?.headers ?? request?.headers).has(IN_PLACE_REQUEST_HEADER);
 		response.then(
-			(answer) => end(leavesPage(answer, inPlace) ? 'left' : answer.ok ? 'saved' : 'failed', sender),
+			(answer) => {
+				const settle = () => end(leavesPage(answer, inPlace) ? 'left' : answer.ok ? 'saved' : 'failed', sender);
+				if (inPlace && answer.ok) followed.set(answer, settle);
+				else settle();
+			},
 			() => end('failed', sender),
 		);
 		return response;
