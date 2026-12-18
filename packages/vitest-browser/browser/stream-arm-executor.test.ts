@@ -3,6 +3,9 @@ import { renderToStream } from '@markless/web/render-to-stream';
 import { marklessSsrAttachSnapshots, marklessSsrRunAsyncComputed } from '@markless/web/fns/ssr';
 import { ASYNC_BOUNDARY_ARM, ASYNC_PROTOCOL_VERSION } from '../../serializer/src/index.ts';
 
+// Every value here is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
+
 // T107 streaming, show half of the show-then-adopt split: the __mArm inline
 // executor commits a later-flushed inert <template m:arm> into the
 // boundary's existing anchor range by REAL range replacement — no runtime
@@ -251,7 +254,7 @@ test('same-wave streamed commits reveal in dependency order, not document order'
 			{ key: 'detail', delayMs: 25, label: 'Slack water 14:10', dependsOn: ['summary'] },
 			{ key: 'summary', delayMs: 25, label: 'Ebb tide until 13:40' },
 		]) as never,
-		{},
+		{ clock: firstSendGone },
 	);
 	expect(stream.pendingArmCount).toBe(2);
 
@@ -287,7 +290,7 @@ test('an independent commit arriving just after a reveal joins the next train, o
 			{ key: 'height', delayMs: 20, label: 'High water 2.1m' },
 			{ key: 'wind', delayMs: 70, label: 'Wind SW 4' },
 		]) as never,
-		{},
+		{ clock: firstSendGone },
 	);
 	expect(stream.pendingArmCount).toBe(2);
 
@@ -326,7 +329,7 @@ test('an independent commit arriving just after a reveal joins the next train, o
 test('a streamed commit arriving just after first paint waits out the pending minimum visibility', async () => {
 	const stream = await renderToStream(
 		tideArtifact([{ key: 'salinity', delayMs: 20, label: 'Salinity 34 PSU' }]) as never,
-		{},
+		{ clock: firstSendGone },
 	);
 	expect(stream.pendingArmCount).toBe(1);
 
@@ -363,7 +366,7 @@ test('a streamed commit arriving just after first paint waits out the pending mi
 });
 
 test('__mArm commits a later-flushed template into the anchor range without the runtime', async () => {
-	const stream = await renderToStream(beaconArtifact(30) as never, {});
+	const stream = await renderToStream(beaconArtifact(30) as never, { clock: firstSendGone });
 	expect(stream.pendingArmCount).toBe(1);
 
 	const host = document.createElement('div');
@@ -415,7 +418,7 @@ test('__mArm commits a later-flushed template into the anchor range without the 
 
 test('__mArm commits until the runtime reads the streamed patches, then leaves the template unflushed', async () => {
 	for (const adopted of [false, true]) {
-		const stream = await renderToStream(beaconArtifact(30) as never, {});
+		const stream = await renderToStream(beaconArtifact(30) as never, { clock: firstSendGone });
 		const host = document.createElement('div');
 		document.body.appendChild(host);
 		const tail = document.createElement('div');
@@ -450,7 +453,7 @@ test('__mArm commits until the runtime reads the streamed patches, then leaves t
 });
 
 test('a queued commit whose arm the runtime already adopted and removed is a no-op, not an error', async () => {
-	const stream = await renderToStream(beaconArtifact(30) as never, {});
+	const stream = await renderToStream(beaconArtifact(30) as never, { clock: firstSendGone });
 	const host = document.createElement('div');
 	document.body.appendChild(host);
 	const tail = document.createElement('div');

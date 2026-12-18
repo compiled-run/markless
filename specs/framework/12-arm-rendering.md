@@ -178,9 +178,10 @@ decide):
    HOLDS the stream — the structural deferStream equivalent. A value a page-body
    statement sets the response from also HOLDS the stream, whatever arms read
    it (specs/router/routing.md, page `http`).
-3. Per-request: a first-flush deadline renders fast-settling boundaries inline
-   (no pending flash, no template bytes); only boundaries still pending at
-   flush time stream out of order. Latency decides, not configuration.
+3. Per-request: the first send is held until the values settle, capped at the
+   navigation deadline (D8); boundaries settled by then render inline (no
+   pending flash, no template bytes); only boundaries still pending at the cap
+   stream out of order. Latency decides, not configuration.
 
 ## D7. Navigation
 
@@ -207,8 +208,9 @@ expressed structurally in an arm.
 @pending shows only when the wait is genuinely long, under one uniform rule
 across all three cases:
 
-- First load: the server's first-flush deadline renders fast-settling
-  boundaries inline; only genuinely slow boundaries flush @pending and stream.
+- First load: the server holds its first send until the values settle,
+  capped at the same deadline a navigation waits; only boundaries still
+  pending at the cap send @pending and stream.
 - Navigation: the outgoing page stays live and interactive until the
   destination settles or the client deadline passes; past the deadline the
   destination's @pending shows.
@@ -685,8 +687,12 @@ Fast paths never show pending — testable as a frame-sampled invariant. Once
 pending UI shows, it stays a minimum duration (no blink). The client
 deadline, min-duration and reveal-cadence constants live in one documented
 module (`packages/web/src/pending-timing.ts`: deadline 250 ms, minimum pending
-visibility 200 ms, reveal-train cadence 300 ms); the server's first-flush deadline (10 ms) lives with the stream
-renderer. The timing state machine is pure and tested under a fake clock
+visibility 200 ms, reveal-train cadence 300 ms). The server's first send is held until the page's
+values settle, capped at that same navigation deadline: a value that settles at 60 ms goes out inline at
+60 ms with no @pending arm ever sent; only a boundary still pending at the cap sends its @pending arm,
+which then stays the minimum visibility. This replaces the 10 ms first-flush window (2026-12-17): on a
+deployed app whose queries take 30 to 120 ms, 10 ms sent @pending on every refresh and the minimum
+visibility turned each 60 ms wait into a 200 to 300 ms grey flash. The timing state machine is pure and tested under a fake clock
 across sweeps of settle times. Reveal choreography is
 tier-aware: value-slot commits are layout-safe and commit immediately; range
 commits join dependency-ordered reveal trains. All timing behavior is
