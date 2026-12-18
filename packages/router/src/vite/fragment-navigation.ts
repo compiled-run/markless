@@ -1076,7 +1076,9 @@ export function runFragmentNavigation(
 			if (eligible(anchorOf(event))?.href !== resting) stopRest();
 			return;
 		}
-		const gap = previous ? point.t - previous.t : 0;
+		// A gap of several frames means the pointer had stopped: this move starts afresh, as the first one does.
+		const since = previous ? point.t - previous.t : 0;
+		const gap = since < 100 ? since : 0;
 		const creeping =
 			!!previous &&
 			gap > 0 &&
