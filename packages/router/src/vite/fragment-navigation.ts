@@ -999,14 +999,16 @@ export function runFragmentNavigation(
 		entry.writes === state.writes &&
 		now - entry.at < config.prefetchTtlMs &&
 		(entry.expires === undefined || now < entry.expires);
-	const following = new Map<string, string>();
+	// Read once per kept copy: the changes tag the server put in the copy's own head.
+	const following = new Map<string, { readonly text: string; readonly follows: boolean }>();
 	const keeps = (url: URL) => {
 		const key = pageKey(url);
 		const text = state.visited.get(key);
 		if (text === undefined) return false;
-		if (following.get(key) === text) return true;
+		const known = following.get(key);
+		if (known?.text === text) return known.follows;
 		const follows = parse(url.href, text).doc.head.querySelector(`meta[name="${config.changesMetaName}"]`) !== null;
-		if (follows) following.set(key, text);
+		following.set(key, { text, follows });
 		return follows;
 	};
 	const state: FragmentNavigationState = {
@@ -1036,6 +1038,7 @@ export function runFragmentNavigation(
 		for (const entry of state.prefetches.values()) entry.abort();
 		state.prefetches.clear();
 		state.visited.clear();
+		following.clear();
 	};
 	d.addEventListener('submit', wrote, true);
 	const read = new Set(['GET', 'HEAD', 'OPTIONS']);
