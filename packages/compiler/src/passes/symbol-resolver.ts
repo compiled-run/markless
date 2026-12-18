@@ -283,7 +283,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			order,
 			...(authored?.carriesBodyFunctions ? { carriesBodyFunctions: true as const } : {}),
 			...(authored?.callsFactory ? { callsFactory: true as const } : {}),
-			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets),
+			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets, handleReadsOf),
 		});
 	});
 
@@ -1140,6 +1140,7 @@ function behaviorGraphAccess(
 	input: SymbolResolverInput,
 	semanticsReader: SymbolSourceSemanticsReader,
 	boundaryResets: (boundaryId: string) => ReadonlyArray<ReadonlyArray<string>>,
+	handleReadsOf: (reads: ReadonlyArray<LoweredStateRead>) => ReadonlyArray<LoweredElementHandleRead>,
 ): Pick<Extract<PlannedSymbol, { readonly kind: 'behavior' }>, 'graphAccess'> {
 	const sourceSpan = authored?.functionSpan;
 	if (!authored || !sourceSpan) return {};
@@ -1159,6 +1160,7 @@ function behaviorGraphAccess(
 	if (!changed && !inRow && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
 	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
 	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
+	const elementHandleReads = handleReadsOf(reads);
 	return {
 		graphAccess: {
 			sourceSpan,
@@ -1168,6 +1170,7 @@ function behaviorGraphAccess(
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			reads,
 			writes,
+			...(elementHandleReads.length > 0 ? { elementHandleReads } : {}),
 			...(catchResets.length > 0 ? { catchResets } : {}),
 		},
 	};

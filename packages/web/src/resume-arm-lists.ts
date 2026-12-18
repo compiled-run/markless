@@ -5,11 +5,15 @@ import type { ResumeBranchRecord, ResumeDomNode, ResumeKeyedRepeatRecord } from 
 // The lists whose parent element a showing arm renders, each filed and wired under an arm-scoped id page wiring never looks up.
 export async function wireArmLists(
 	input: any,
-	branch: ResumeBranchRecord & { readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord> },
+	branch: ResumeBranchRecord & {
+		readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>;
+		readonly armComputed?: ReadonlyArray<{ readonly graphNodeId: string; readonly directValue?: unknown }>;
+	},
 	armIndex: number,
 	lists: NonNullable<NonNullable<ResumeBranchRecord['armRecords']>[number]['repeatParents']>,
 	armNodes: ReadonlyArray<ResumeDomNode>,
 	committed: ReadonlyArray<{ readonly id: string }> = [],
+	drawn?: true,
 ): Promise<void> {
 	const records: ResumeKeyedRepeatRecord[] = [];
 	for (const { repeatId, parentHostPath } of lists) {
@@ -29,6 +33,17 @@ export async function wireArmLists(
 	}
 	// The lists nested in their rows go with them; the page's own are found by the nested wiring.
 	if (records.length) records.push(...(branch.armLists ?? []).filter((each) => each.enclosingRow));
-	if (records.length)
-		await (await input.armRegistrationDeps({ events: [], behaviors: [] })).registerKeyedRepeats(records);
+	if (!records.length) return;
+	// A write that lands before this wiring applies over rows adopted as drawn, not as it left them.
+	const repeats = drawn && (await import('./resume-keyed-repeats-lazy.ts'));
+	const collections = new Map<string, ReadonlyArray<unknown>>();
+	for (const record of repeats ? records : []) {
+		const items = record.collectionPath.reduce(
+			(value: any, key) => value?.[key],
+			branch.armComputed?.find((each) => each.graphNodeId === record.collectionGraphNodeId)?.directValue,
+		);
+		if (Array.isArray(items)) collections.set(record.id, items);
+	}
+	const painted = repeats && collections.size ? { moved: repeats.movedSincePaint(input.graph, input.view.keyedRepeats ?? []), collections } : undefined;
+	await (await input.armRegistrationDeps({ events: [], behaviors: [] })).registerKeyedRepeats(records, painted, undefined, branch.armComputed);
 }

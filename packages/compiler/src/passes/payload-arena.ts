@@ -6,7 +6,6 @@ import type {
 	PayloadRowBehavior,
 	SemanticBehavior,
 	PayloadKeyedRepeat,
-	SemanticComponentPropBinding,
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticKeyedRepeat,
@@ -25,6 +24,7 @@ import {
 } from '../artifact-helpers/graph-paths.ts';
 import { createRenderData } from './render-data/index.ts';
 import { resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
+import { propForwardedElementHandle } from './semantic-graph/collect-elements.ts';
 
 export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact {
 	const renderData =
@@ -429,22 +429,9 @@ function resolveElementHandleBinding(
 	const propName = direct.path[0];
 	if (!propName || direct.path.length !== 1) return undefined;
 
-	const prop = input.semanticGraph.componentEdges
-		.filter((edge) => edge.childComponentName === binding.componentName)
-		.flatMap((edge) => edge.props)
-		.find(
-			(
-				candidate,
-			): candidate is Extract<SemanticComponentPropBinding, { kind: 'graph-reference' }> =>
-				candidate.name === propName &&
-				candidate.kind === 'graph-reference' &&
-				candidate.graphBindingKind === 'element' &&
-				candidate.path.length === 0,
-		);
-	if (!prop) return undefined;
-
-	return input.semanticGraph.graphBindings.find(
-		(graphBinding) => graphBinding.id === prop.graphNodeId,
+	return (
+		propForwardedElementHandle(binding.componentName, propName, input.semanticGraph) ??
+		undefined
 	);
 }
 

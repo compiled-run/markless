@@ -24,18 +24,27 @@ export async function wireArmKeyedRepeats(
 	painted?: PaintSnapshot,
 	// The arm's own records: a computed a component in the arm declares is not in the page's.
 	armComputed?: NonNullable<ResumeRuntimeInput['state']>['computed'],
+	// The records of the arm a branch shows: they derive a collection only where its node holds no value.
+	shownArmComputed?: NonNullable<ResumeRuntimeInput['state']>['computed'],
 ): Promise<void> {
-	const { primeKeyedRepeatCollections, wireKeyedRepeats } =
+	const { primeKeyedRepeatCollections, wireKeyedRepeats, readKeyedRepeatCollection } =
 		await import('./resume-keyed-repeats-lazy.ts');
 	await primeKeyedRepeatCollections({
 		graph: runtime.graph,
 		repeats: records,
-		computed: [...(runtime.state?.computed ?? []), ...(armComputed ?? [])],
+		computed: [...(runtime.state?.computed ?? []), ...(armComputed ?? []), ...(shownArmComputed ?? [])],
 		root: runtime.root,
 		loadSymbol: runtime.loadSymbol,
 		elementHandles: host.elementHandles,
 		arm: new Set((armComputed ?? []).map((record) => record.graphNodeId)),
 	});
+	// Rows drawn from what the collection still holds adopt it as it is, so no reconcile runs over them.
+	for (const record of shownArmComputed ? records : [])
+		try {
+			const items = painted?.collections?.get(record.id);
+			if (items && JSON.stringify(items) === JSON.stringify(readKeyedRepeatCollection(runtime.graph, record)))
+				painted!.collections!.delete(record.id);
+		} catch {}
 	if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
 		for (const record of records) ((globalThis as BuiltRowRepeats).__marklessBuiltRowRepeats ??= new WeakSet()).add(record);
 		// A page whose only rows are in an arm has no page-level repeat to have put this on its root.

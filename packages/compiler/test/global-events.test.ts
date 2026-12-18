@@ -98,6 +98,17 @@ test('an event that never reaches the document or window fails the build with a 
 	expect(found.filter((diagnostic) => diagnostic.severity === 'error')).toHaveLength(5);
 });
 
+test('a document prop naming an event of the app’s own says to share the fact through shared() state', async () => {
+	const [found] = await diagnostics(`<div onDocumentSheetClosed={() => (open = false)}>x</div>`);
+	expect(found?.code).toBe('MARKLESS_GLOBAL_EVENT_UNKNOWN');
+	expect(found?.title).toBe('onDocumentSheetClosed names no event the document receives');
+	expect(JSON.stringify(found)).toContain(
+		'onDocument… and onWindow… take only the events the browser sends to the document or the window. To let one component react to something another did, write it to a shared() state both read.',
+	);
+	const [named] = await diagnostics(`<p onDocumentFocus={() => (open = false)}>a</p>`);
+	expect(JSON.stringify(named)).not.toContain('shared()');
+});
+
 test('a document or window prop inside an @for row warns once per prop, and builds', async () => {
 	const found = await diagnostics(`<ul>
 		@for (const row of rows; key row.id) {

@@ -2881,6 +2881,7 @@ export type PlannedSymbol =
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
+				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
 				readonly catchResets?: ReadonlyArray<{
 					readonly name: string;
 					readonly resets: ReadonlyArray<ReadonlyArray<string>>;
@@ -3881,7 +3882,23 @@ export type PublicRenderModuleArtifact = {
 	readonly componentDefinitions: ReadonlyArray<Readonly<Record<string, unknown>>>;
 	/** The render data a server-rendered page's browser loads; absent where there is no client render data. */
 	readonly servedRenderData?: ServedRenderDataArtifact;
+	/** The file's exported functions, constants and classes; absent when it exports none. */
+	readonly plainExports?: PlainExportsArtifact;
 	readonly diagnostics: ReadonlyArray<CompilerDiagnostic>;
+};
+
+/** A `.tsrx` file's plain exports: what other code imports from it besides its components. */
+export type PlainExportsArtifact = {
+	readonly names: ReadonlyArray<{ readonly exportName: string; readonly localName: string }>;
+	/** Value imports the exported declarations reach, for a module that does not carry the SSR body. */
+	readonly imports: ReadonlyArray<string>;
+	/** Each imported module specifier the exports reach, with the exports that reach it. */
+	readonly importSources: ReadonlyArray<{
+		readonly source: string;
+		readonly exportNames: ReadonlyArray<string>;
+	}>;
+	/** The module-scope declarations they reach, types stripped, in source order. */
+	readonly declarations: ReadonlyArray<string>;
 };
 
 /**
