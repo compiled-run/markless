@@ -23,6 +23,7 @@ export interface FragmentNavigationConfig {
 	readonly handlingProperty: string;
 	// Set on a container Back or Forward shows again as it was left, so its async values re-ask once its runtime wires.
 	readonly reaskProperty: string;
+	readonly changesMetaName: string;
 	// Where the document (or a container element) holds its live shared() instances, which the swap keeps,
 	// and the resumer script attribute naming the module that binds the next page to them.
 	readonly sharedInstances: readonly [property: string, resumeModuleAttribute: string];
@@ -128,6 +129,7 @@ export type FragmentNavigationState = {
 	// speculative: a prefetch (low priority, `Purpose: prefetch`), not a click.
 	readonly request: (url: URL, speculative: boolean) => FragmentPrefetch;
 	readonly prefetch: (url: URL) => void;
+	readonly keeps: (url: URL) => boolean;
 	readonly parse: (url: string, text: string) => FragmentFetched;
 	// Schedules the idle tier: at idle, fetch a few page fragments of the links in view; their code waits for intent.
 	readonly rescan: () => void;
@@ -224,21 +226,24 @@ function take(
 	const key = pageKey(url);
 	const existing = state.prefetches.get(key);
 	state.prefetches.delete(key);
-	// Back and Forward restore the page as it was left, never waiting on a newer fetch of it.
-	const cached = traverse ? state.visited.get(key) : undefined;
-	if (cached !== undefined) {
+	const kept = (cached: string): FragmentPrefetch => {
 		existing?.abort();
-		const ready = parsedVisits.get(state)?.get(key);
+		const ready = parsedVisits.get(state)?.get(key) ?? state.parse(url.href, cached);
 		parsedVisits.get(state)?.delete(key);
 		return {
 			at: now,
 			writes: state.writes,
 			phase: 2,
-			result: Promise.resolve(ready ?? state.parse(url.href, cached)),
+			result: Promise.resolve(ready),
 			want: () => {},
 			abort: () => {},
 		};
-	}
+	};
+	const cached = state.visited.get(key);
+	// Back and Forward restore the page as it was left, never waiting on a newer fetch of it.
+	if (traverse && cached !== undefined) return kept(cached);
+	// A page that follows changes asks for its changed values itself, so a link back to it shows the copy this tab kept.
+	if (cached !== undefined && state.keeps(url)) return kept(cached);
 	state.preloadCode(url, false, true);
 	if (existing && state.fresh(existing, now)) {
 		existing.want();

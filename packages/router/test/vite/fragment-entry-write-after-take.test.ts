@@ -97,6 +97,7 @@ async function install(page: Page): Promise<void> {
 			retireProperty: '__retire',
 			handlingProperty: '__handling',
 			reaskProperty: '__reask',
+			changesMetaName: 'markless-changes',
 			sharedInstances: ['__shared', 'data-shared-resume'],
 			streamExecutorGlobal: '__exec',
 			streamSwapProperty: '__swap',

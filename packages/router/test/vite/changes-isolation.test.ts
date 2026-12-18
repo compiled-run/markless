@@ -382,3 +382,43 @@ test('a page whose ask is now refused stays as it is and stops following: no upd
 		await browser.close();
 	}
 });
+
+test('a link back to a page this tab showed swaps in the kept copy at once and asks only whether its values changed', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const page = await (await browser.newContext()).newPage();
+		const follow = async (href: string) => {
+			await page.evaluate((to) => {
+				const link = document.createElement('a');
+				link.href = to;
+				link.textContent = to;
+				document.querySelector('main')!.append(link);
+				link.click();
+			}, href);
+			await page.waitForURL((url) => url.pathname === href);
+		};
+		await page.goto(`${built!.origin}/`);
+		await follow('/board');
+		const shown = await page.locator('[data-board]').innerText();
+		await follow('/');
+		await settle();
+		const fetched: string[] = [];
+		page.on('request', (sent) => {
+			const path = new URL(sent.url()).pathname;
+			if (path.startsWith('/_markless/fragment') || path.startsWith(ANSWERS_PATH_PREFIX)) fetched.push(path);
+		});
+		await follow('/board');
+		await expect(page.locator('[data-board]').innerText()).resolves.toBe(shown);
+		await settle();
+		expect(fetched).toEqual([]);
+		await follow('/');
+		await post('/api/write', { 'sec-fetch-site': 'same-origin' });
+		await settle();
+		await follow('/board');
+		await expect.poll(() => page.locator('[data-board]').innerText()).not.toBe(shown);
+		expect(fetched.filter((path) => path.startsWith('/_markless/fragment/board'))).toEqual([]);
+		expect(fetched.filter((path) => path.startsWith(ANSWERS_PATH_PREFIX))).toHaveLength(1);
+	} finally {
+		await browser.close();
+	}
+});
