@@ -121,7 +121,7 @@ test('router full-stack fixture separates UI, request, and public artifacts', as
 	});
 	expect(
 		requestHandlerModuleSource(parseRequestFile('api/health.ts', healthSource), '/app/api/health.ts'),
-	).toContain('endpointHandler(handler)');
+	).toContain('endpointHandler(handler, undefined, changesRelayReady)');
 	expect(
 		requestHandlerModuleSource(
 			parseRequestFile('middleware/request.ts', middlewareSource),

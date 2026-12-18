@@ -1,0 +1,9 @@
+{
+	"name": "own-timer-signal-app",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#clock": { "workerd": "./clock/workers.ts", "default": "./clock/node.ts" },
+		"#clock-app": { "workerd": "./clock/no-app.ts", "default": "./clock/node.ts" }
+	}
+}

@@ -1,3 +1,4 @@
+import type { ProtocolBranchContentRead } from '@markless/serializer/protocol';
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer';
 import type { DomJournalResult, RuntimeGraph, RuntimeGraphSharedPatch } from '@markless/runtime';
 
@@ -205,8 +206,8 @@ export type ResumeBranchRecord = {
 	readonly testReads: NonNullable<
 		NonNullable<ProtocolViewPayload['branches']>[number]['testReads']
 	>;
-	// Reads the arm renders with no element of its own; they refresh its range.
-	readonly contentReads?: ResumeBranchRecord['testReads'];
+	// Reads the arm renders with no element of its own; they refresh its range, or only their own text node when `text` places it.
+	readonly contentReads?: ReadonlyArray<ProtocolBranchContentRead>;
 	readonly armTests?: ReadonlyArray<unknown>;
 	// State cells an arm declares: written back to `value` each time that arm opens.
 	readonly armSeeds?: ReadonlyArray<{

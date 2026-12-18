@@ -202,6 +202,9 @@ const renderSsrIslandsCommand: BrowserCommand<
 	};
 };
 
+// A stream test asks for the stream: values that settle in microtasks go in the first send, any value that waits on a timer streams after it.
+const firstSendAfterOneTurn = { wait: () => new Promise<void>((done) => setTimeout(done, 0)) };
+
 const renderStreamShellCommand: BrowserCommand<
 	[componentModulePath: string, exportName: string, options?: SsrFixtureRenderOptions],
 	StreamShellCommandResult
@@ -218,7 +221,7 @@ const renderStreamShellCommand: BrowserCommand<
 				`Available exports: ${Object.keys(moduleExports).join(', ')}`,
 		);
 	}
-	const stream = await renderToStream(artifact, { ...options, executionLog: 'never' });
+	const stream = await renderToStream(artifact, { ...options, executionLog: 'never', clock: firstSendAfterOneTurn });
 	return { shell: stream.shell };
 };
 
@@ -238,7 +241,7 @@ const renderStreamCommand: BrowserCommand<
 				`Available exports: ${Object.keys(moduleExports).join(', ')}`,
 		);
 	}
-	const stream = await renderToStream(artifact, { ...options, executionLog: 'never' });
+	const stream = await renderToStream(artifact, { ...options, executionLog: 'never', clock: firstSendAfterOneTurn });
 	const appends: string[] = [];
 	for await (const chunk of stream.appends()) appends.push(chunk);
 	return { shell: stream.shell, appends };

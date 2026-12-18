@@ -1,0 +1,228 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/changes-connection"
+			],
+			"set": 5119,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/changes-protocol"
+			],
+			"set": 354,
+			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it (+814 B rendered in resume-return-reask, +187 B in resume-async-wiring); the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 134,
+			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it (+814 B rendered in resume-return-reask, +187 B in resume-async-wiring); the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": 885,
+			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it; the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/changes-connection"
+			],
+			"set": 5119,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/changes-protocol"
+			],
+			"set": 354,
+			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it (+814 B rendered in resume-return-reask, +187 B in resume-async-wiring); the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 134,
+			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it (+814 B rendered in resume-return-reask, +187 B in resume-async-wiring); the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": 885,
+			"reason": "live values: a page's own saves name its changes connection and pages with a loaded value start it; the connection itself (changes-connection, changes-protocol) loads only when a page holds one",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -12,
+			"reason": "live values: an answer for a value still waiting on its own stream waits for that value to land (lazy changes-connection only)",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/changes-connection"
+			],
+			"set": 5119,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-16"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/changes-protocol"
+			],
+			"set": 354,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 134,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-return-reask"
+			],
+			"delta": 885,
+			"reason": "live values: pages that show a loaded value hold a changes connection (lazy module) and their saves name it; pages without one load none of this",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 140,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 1332,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 140,
+			"reason": "live values: every page with a @try loads the save tag and the changes-connection start stub (resume-return-reask, resume-async-wiring)",
+			"date": "2026-12-17"
+		}
+	]
+}

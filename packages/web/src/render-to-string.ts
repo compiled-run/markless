@@ -1,3 +1,4 @@
+import { reportServedAnswers, type LoadedAnswer } from './served-answers.ts';
 import {
 	createStorageCookieReader,
 	escapeScriptJson,
@@ -50,6 +51,7 @@ import {
 	createInlineResumerSelfWakeSource,
 	createInlineResumerSource,
 	createInlineResumerReturnWakeSource,
+	authoredInlineWakeSources,
 	createInlineResumerStorageWakeSource,
 	createInlineResumerSharedWakeSource,
 	createInlineInPlaceCheckSource,
@@ -85,6 +87,7 @@ import {
 	globalEventNames,
 } from './inline/global-relay.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
+import { createInlineChangesWakeSource } from './inline/changes-wake.ts';
 import {
 	servedElementAt,
 	servedElementTree,
@@ -163,6 +166,8 @@ export type RenderToStringOptions = {
 	readonly armEmission?: string;
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
+	/** Hears, before the render returns, the answers in payload form of the async values it shows that have settled. */
+	readonly onAnswers?: (answers: LoadedAnswer[]) => void;
 };
 
 export type ModulePreloadInput =
@@ -198,6 +203,8 @@ export async function renderToString(
 		...storage,
 		streaming: { runs, deadline: new Promise<never>(() => {}) },
 	});
+	if (options.onAnswers)
+		reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
 	return assembleSsrContainer(component, output, options);
 }
 
@@ -787,7 +794,8 @@ function returnWakeSource(
 ): string {
 	return Object.keys(view.asyncRunners ?? {}).length > 0 ||
 		view.asyncBoundaries.some((boundary) => boundary.asyncReads.some((read) => !!read.runnerSymbolId))
-		? createInlineResumerReturnWakeSource(resumeModuleUrl, CONTAINER_REASK_PROPERTY, wakes)
+		? createInlineResumerReturnWakeSource(resumeModuleUrl, CONTAINER_REASK_PROPERTY, wakes) +
+				createInlineChangesWakeSource(resumeModuleUrl, wakes ?? authoredInlineWakeSources())
 		: '';
 }
 

@@ -116,9 +116,17 @@ class Api {
 	};
 }
 
+// The page's boards wait on the server until its first send has gone out, as on a slow database; then the rest streams.
+async function streamedPage(path: string): Promise<string> {
+	await fetch(`${server.origin}/api/hold`, { method: 'POST' });
+	const response = await fetch(`${server.origin}${path}`);
+	expect(await (await fetch(`${server.origin}/api/release`, { method: 'POST' })).json()).toBeGreaterThan(0);
+	return await response.text();
+}
+
 type Visit = { readonly page: Page; readonly api: Api; readonly errors: string[]; navigations: number };
 
-async function visit(path: string): Promise<Visit> {
+async function visit(path: string, streamed = false): Promise<Visit> {
 	const page = await browser.newPage();
 	opened.push(page);
 	const api = new Api();
@@ -126,7 +134,12 @@ async function visit(path: string): Promise<Visit> {
 	await page.route('**/grid/**', api.handle);
 	page.on('pageerror', (error) => errors.push(error.message));
 	const visited: Visit = { page, api, errors, navigations: 0 };
-	await page.goto(`${server.origin}${path}`);
+	if (streamed) {
+		await fetch(`${server.origin}/api/hold`, { method: 'POST' });
+		await page.goto(`${server.origin}${path}`, { waitUntil: 'commit' });
+		expect(await (await fetch(`${server.origin}/api/release`, { method: 'POST' })).json()).toBeGreaterThan(0);
+		await page.waitForLoadState('load');
+	} else await page.goto(`${server.origin}${path}`);
 	page.on('framenavigated', (frame) => {
 		if (frame === page.mainFrame()) visited.navigations++;
 	});
@@ -565,12 +578,11 @@ describe('composition grid, production build', () => {
 	});
 
 	test('g. forms in a child file in a streamed @try: a pointer click and Enter both save, a refused submit reaches @catch', async () => {
-		const response = await fetch(`${server.origin}/g-editor`);
-		const html = await response.text();
+		const html = await streamedPage('/g-editor');
 		expect(html.indexOf('data-g="pending"'), 'the response starts with the @pending arm').toBeGreaterThan(-1);
 		expect(html.indexOf('a round 0'), 'and streams the answer after it').toBeGreaterThan(html.indexOf('data-g="pending"'));
 		const shape: Shape = { path: '/g-editor', view: (b) => [title(b), ...rows(b)] };
-		const run = new Run(shape, await visit(shape.path));
+		const run = new Run(shape, await visit(shape.path, true));
 		await run.firstRender();
 		await run.saveHeld();
 		await run.saveHeld(async () => {
@@ -691,9 +703,9 @@ describe('composition grid, production build', () => {
 		],
 	] as const)
 		test(`n. ${name} inside an arm the server streams: each press changes only its own lines`, async () => {
-			const html = await (await fetch(`${server.origin}${path}`)).text();
+			const html = await streamedPage(path);
 			expect(html.indexOf('<template m:arm='), 'the @try arm streams after the shell').toBeGreaterThan(html.indexOf('data-g="pending"'));
-			const { page, errors } = await visit(path);
+			const { page, errors } = await visit(path, true);
 			await expect.poll(() => lines(page), poll).toEqual(['title: a round 0', ...first]);
 			for (const [at, shown] of steps) {
 				await (typeof at === 'number' ? page.locator('[data-flag]').nth(at) : page.locator(at)).click();

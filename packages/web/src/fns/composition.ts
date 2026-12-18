@@ -1027,6 +1027,7 @@ export function marklessCsrRemapChildDomUpdate(
 	graphProps: ComposeGraphProps,
 	hostPrefix = '',
 	instancePath = '',
+	ownPropCell = false,
 ): ComposeGraphRead | null {
 	const propName = marklessCompositionPropName(update.graphNodeId, update.path);
 	if (propName === null)
@@ -1037,6 +1038,14 @@ export function marklessCsrRemapChildDomUpdate(
 				}
 			: update;
 	const binding = marklessCompositionGraphProp(graphProps, propName);
+	// A row item has no route up, but the child's own prop cell holds it and follows it under its key.
+	if (
+		binding === null &&
+		ownPropCell &&
+		instancePath &&
+		graphProps!.find((prop) => prop.name === propName)?.rowItem === true
+	)
+		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
 	if (binding === null) {
 		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
 		const text = graphProps!.find((prop) => prop.name === propName)!.text as ComposeGraphRead | undefined;

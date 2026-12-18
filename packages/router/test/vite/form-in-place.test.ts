@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
+import { ANSWERS_PATH_PREFIX } from '@markless/web/fns/changes-protocol';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -68,9 +69,12 @@ async function open(javaScriptEnabled: boolean, path = '/') {
 	page.on('pageerror', (error) => errors.push(String(error)));
 	const documents: string[] = [];
 	const posts: Array<[string, number]> = [];
+	// A page's ask for its loaded values after another test's write renders its own path through middleware too.
+	const asks: string[] = [];
 	page.on('request', (request) => {
 		if (request.isNavigationRequest() && request.frame() === page.mainFrame())
 			documents.push(`${request.method()} ${new URL(request.url()).pathname}`);
+		if (new URL(request.url()).pathname.startsWith(ANSWERS_PATH_PREFIX)) asks.push(request.url());
 	});
 	page.on('response', (response) => {
 		if (response.request().method() === 'POST')
@@ -78,7 +82,7 @@ async function open(javaScriptEnabled: boolean, path = '/') {
 	});
 	await page.goto(server!.origin + path);
 	await requests();
-	return { page, documents, posts, errors, close: () => context.close() };
+	return { page, documents, posts, errors, asks, close: () => context.close() };
 }
 
 test('only a page with a form sent in place carries the check its boot runs on submit', async () => {
@@ -281,7 +285,7 @@ describe('with JavaScript on, the same form is sent in place', () => {
 	});
 
 	test('a route that is not behind the api/ wrapper still works: its redirect is followed as before', async () => {
-		const { page, documents, close } = await open(true);
+		const { page, documents, asks, close } = await open(true);
 		await page.fill('[data-legacy-title]', 'unused');
 		await page.click('[data-legacy-submit]');
 		await page.waitForFunction(
@@ -294,7 +298,7 @@ describe('with JavaScript on, the same form is sent in place', () => {
 		const seen = await requests();
 		expect(seen).toContain('POST /legacy-save');
 		// The fallback: fetch follows the middleware's redirect, so the page it names is rendered once and not shown.
-		expect(pageRenders(seen, '/')).toHaveLength(1);
+		expect(pageRenders(seen, '/')).toHaveLength(1 + asks.length);
 		expect(documents).toEqual(['GET /']);
 		expect(await page.inputValue('[data-legacy-title]')).toBe('');
 		await close();

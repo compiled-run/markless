@@ -5,7 +5,7 @@ import type { ArmCommitUpdate } from './resume-commit-arm.ts';
 import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
-import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
+import { followChangesWhenIdle, reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
 import type {
 	ResumeArmRecordSet,
 	ResumeAsyncBoundaryRecord,
@@ -149,10 +149,12 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 	let disposed = false;
 	let stopReasking: (() => void) | undefined;
 	let stopWriteRefresh: (() => void) | undefined;
+	let stopFollowing: (() => void) | undefined;
 	input.storeContainerSubscription(() => {
 		disposed = true;
 		stopReasking?.();
 		stopWriteRefresh?.();
+		stopFollowing?.();
 		for (const boundaryId of releasesById.keys()) release(boundaryId);
 	});
 	const wire = (
@@ -287,6 +289,7 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 	if (!disposed) {
 		stopReasking = reaskOnReturn(input.root, input.graph, input.asyncBoundariesById);
 		stopWriteRefresh = registerWriteRefresh(input.graph, input.asyncBoundariesById);
+		stopFollowing = followChangesWhenIdle(input.root, input.graph, input.asyncBoundariesById);
 	}
 	return {
 		add(boundary, shown) {
@@ -524,13 +527,21 @@ async function prepareBoundarySettle(
 		});
 	}
 	const symbol = await input.loadSymbol(source.symbolId);
-	const update = await symbol({
+	const context = {
 		graph: composedArmRecordQualifier()?.graph?.(input.graph, boundary) ?? input.graph,
 		status,
 		element: input.root,
 		getElementHandle: input.elementHandles.get,
 		asyncBoundary: boundary,
-	});
+	};
+	await input.graph.settleWriteObservers?.();
+	let update = await symbol(context);
+	// A computed the arm read before its derive had loaded answered nothing; once it derives, the arm renders again.
+	const derived = input.graph.settleWriteObservers?.();
+	if (derived) {
+		await derived;
+		update = await symbol(context);
+	}
 	if (!isResumeBranchUpdate(update)) throw emptySettleRenderError(boundary.id);
 	if (newerRunPending()) return;
 	if (input.commitArm) {

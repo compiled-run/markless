@@ -75,6 +75,8 @@ export type AsyncComputedPlane = {
 	readonly nodes: ReadonlyMap<string, RuntimeAsyncComputedNode>;
 	readonly read: (node: RuntimeAsyncComputedNode, path: ReadonlyArray<string>) => unknown;
 	readonly invalidate: (node: RuntimeAsyncComputedNode) => void;
+	/** Called instead of `invalidate` for a cell's first value: true when the value was served with that input, so nothing runs. */
+	readonly fillServedKey?: (node: RuntimeAsyncComputedNode) => boolean;
 	/**
 	 * Starts the runs that writes since the last call asked for; a flush calls it before its subscriptions read.
 	 * A value an arm owns waits for `passEnd`, when the pass has decided its arm, and starts only if the arm still shows.
@@ -85,6 +87,8 @@ export type AsyncComputedPlane = {
 	readonly define: (asyncComputed: RuntimeGraphAsyncComputed) => void;
 	/** Re-runs a rejected async value with the key it already has, or quietly revalidates a fulfilled one when `revalidate` is set; false otherwise. */
 	readonly rerun: (graphNodeId: string, revalidate?: boolean) => boolean;
+	/** Quietly settles an async value with an answer received from elsewhere, when `sameKey` accepts the key a run would have now; a load in flight is replaced. False when the value cannot take it. */
+	readonly answer?: (graphNodeId: string, value: unknown, sameKey: (key: unknown) => boolean) => boolean;
 	/** The listed async values and every async value they read through sync computeds, each input before its readers. */
 	readonly withInputs: (graphNodeIds: Iterable<string>) => RuntimeAsyncComputedNode[];
 	/** Reads `path` of an async value as `read` does, with `value` standing in for its answer. */
@@ -620,18 +624,13 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		return readPath(shown ? shown.value : cells.get(graphNodeId), path);
 	};
 
-	const markDirtyPath = (graphNodeId: string, path: ReadonlyArray<string>): void => {
+	const markDirtyPath = (graphNodeId: string, path: ReadonlyArray<string>, firstValue = false): void => {
 		asyncPlane?.wrote(graphNodeId, path);
 		dirtyPaths.push({ graphNodeId, path });
 		plane?.recordWrite(graphNodeId, path);
-		markDirtyComputedDependencies(
-			graphNodeId,
-			path,
-			dependents,
-			dirtyPaths,
-			plane,
-			(node) => asyncPlane!.invalidate(node),
-		);
+		markDirtyComputedDependencies(graphNodeId, path, dependents, dirtyPaths, plane, (node) => {
+			if (!(firstValue && asyncPlane!.fillServedKey?.(node))) asyncPlane!.invalidate(node);
+		});
 		// Last, so an observer that reads back finds every computed this write
 		// invalidated already marked and answering afresh.
 		notifyWriteObservers(graphNodeId, path);
@@ -645,12 +644,13 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		value: unknown,
 		held = paintPlane?.before(graphNodeId, path) ?? false,
 		replay?: (shown: unknown) => unknown,
+		firstValue = false,
 	): void => {
 		const dirty = dirtyPathForGraphWrite(cells.get(graphNodeId), path);
 		cells.set(graphNodeId, writePath(cells.get(graphNodeId), path, value));
 		if (!held)
 			paintPlane?.after(graphNodeId, path, (copy) => writePath(copy, path, replay ? replay(readPath(copy, path)) : value), !!replay);
-		markDirtyPath(graphNodeId, dirty);
+		markDirtyPath(graphNodeId, dirty, firstValue);
 	};
 
 	/**
@@ -942,7 +942,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 					Object.is(readPath(current, path), write.value)
 				)
 			)
-				commitCell(write.graphNodeId, path, write.value);
+				commitCell(write.graphNodeId, path, write.value, undefined, undefined, !seeded);
 			return write.value;
 		},
 		update(update) {

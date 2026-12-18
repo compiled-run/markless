@@ -21,8 +21,10 @@ import {
 	cloudflareNodeBuildsPlugin,
 	cloudflareWorkerTrimPlugin,
 	pruneRenderedPages,
+	SHARED_IO_MESSAGE,
 	workerFirstPatterns,
 } from '../../src/vite/nitro-cloudflare.ts';
+import { ANSWERS_NONE, ANSWERS_PATH_PREFIX, CHANGES_PATH } from '../../src/changes.ts';
 import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -37,6 +39,7 @@ const SERVED_FROM_ASSETS = '<!--served from the uploaded file-->';
 let root = '';
 let origin = '';
 let worker: ChildProcess | undefined;
+let workerLog = '';
 
 // Stylesheets the pages import: intro's only a prerendered page uses, held's only a runtime page, shared both kinds.
 const SHEET_MARKS = {
@@ -111,6 +114,22 @@ beforeAll(async () => {
 			vars: { GREETING: 'hello from a binding' },
 		}),
 	);
+	// Keeps the first request's response body at module level, as a module-level database pool keeps its sockets.
+	await mkdir(join(root, 'api'), { recursive: true });
+	await writeFile(
+		join(root, 'api/shared-body.ts'),
+		[
+			'let kept: ReadableStream<Uint8Array> | null = null;',
+			'export default async function sharedBody() {',
+			'\tif (!kept) {',
+			`\t\tkept = (await fetch(${JSON.stringify(gateUrl)})).body;`,
+			"\t\treturn new Response('kept');",
+			'\t}',
+			'\tawait kept.getReader().read();',
+			"\treturn new Response('read');",
+			'}',
+		].join('\n'),
+	);
 	await mkdir(join(root, 'lib'), { recursive: true });
 	await writeFile(
 		join(root, 'lib/greeting.ts'),
@@ -173,12 +192,52 @@ beforeAll(async () => {
 			'let answers = 0;',
 			'export default (event) => {',
 			'\tanswers++;',
-			"\tconst headers = { 'cache-control': 'public, max-age=0, s-maxage=600' };",
+			"\tconst headers = { 'cache-control': 'public, max-age=0, s-maxage=600', 'x-answers': String(answers) };",
 			"\tif (event.url.searchParams.has('session')) headers['set-cookie'] = 'sid=1';",
 			"\tif (event.url.searchParams.has('lang')) headers.vary = 'Accept-Language';",
+			"\tif (event.url.searchParams.has('visitor')) headers.vary = 'Cookie, Authorization';",
+			"\tif (event.url.searchParams.has('empty')) return new Response(null, { status: 204, headers });",
 			'\treturn Response.json({ answers }, { headers });',
 			'};',
 		].join('\n'),
+	);
+	// A public page whose load counts its runs in this isolate, as a page's loads would cost a database.
+	await writeFile(
+		join(root, 'pages/board.tsrx'),
+		[
+			"import { computed } from '@markless/core';",
+			"import type { PageProps } from '@markless/router';",
+			"import { boardRun } from '../lib/board-runs.ts';",
+			'',
+			'export default function Board({ http }: PageProps) @{',
+			"\thttp.response.headers.set('cache-control', 'public, max-age=0, s-maxage=60');",
+			'\tconst board = computed(async () => boardRun());',
+			'',
+			'\t<main data-page="board">',
+			'\t\t@try {',
+			'\t\t\t<p data-board>{board.runs}</p>',
+			'\t\t} @pending {',
+			'\t\t\t<p data-pending>loading</p>',
+			'\t\t}',
+			'\t</main>',
+			'}',
+		].join('\n'),
+	);
+	await mkdir(join(root, 'lib'), { recursive: true });
+	await writeFile(
+		join(root, 'lib/board-runs.ts'),
+		[
+			'const counts = ((globalThis as { boardRuns?: { runs: number } }).boardRuns ??= { runs: 0 });',
+			'export async function boardRun() {',
+			'\tcounts.runs += 1;',
+			'\tawait new Promise((resolve) => setTimeout(resolve, 20));',
+			'\treturn { runs: counts.runs };',
+			'}',
+		].join('\n'),
+	);
+	await writeFile(
+		join(root, 'api/board-runs.ts'),
+		"export default () => Response.json({ runs: (globalThis as { boardRuns?: { runs: number } }).boardRuns?.runs ?? 0 }, { headers: { 'cache-control': 'no-store' } });\n",
 	);
 	// Like typescript.js inside ts-morph: CommonJS that reads __filename as it loads.
 	const commonjs = join(root, 'node_modules/reads-filename');
@@ -275,6 +334,7 @@ function startWrangler(config: string): Promise<string> {
 	return new Promise((ready, fail) => {
 		const read = (chunk: Buffer) => {
 			output += chunk.toString();
+			workerLog += chunk.toString();
 			const listening = /Ready on (http:\/\/\S+)/.exec(output);
 			if (listening) ready(listening[1]!);
 		};
@@ -294,6 +354,14 @@ test("a page and an api route read a binding through the runtime's cloudflare:wo
 	expect(await page.text()).toContain('hello from a binding');
 	const api = await get('/api/greeting');
 	expect(await api.json()).toEqual({ greeting: 'hello from a binding' });
+});
+
+test('a connection kept at module level and used by the next request fails it, and the Worker says once to open the client where it is used', async () => {
+	expect(await (await get('/api/shared-body')).text()).toBe('kept');
+	expect((await get('/api/shared-body')).status).toBe(500);
+	expect((await get('/api/shared-body')).status).toBe(500);
+	await vi.waitFor(() => expect(workerLog).toContain(SHARED_IO_MESSAGE));
+	expect(workerLog.split(SHARED_IO_MESSAGE)).toHaveLength(2);
 });
 
 test('browser code that imports cloudflare:workers fails the build with a message naming the import', async () => {
@@ -649,6 +717,51 @@ test('a Worker answer marked for shared caches is answered from the edge cache f
 	expect(await answers('/api/counted?lang=1')).toBeGreaterThan(varied);
 	const cookie = await answers('/api/counted?session=1');
 	expect(await answers('/api/counted?session=1')).toBeGreaterThan(cookie);
+});
+
+test('the edge cache keeps an answer that varies only on cookie and authorization for requests carrying neither', async () => {
+	const answers = async (path: string, init?: RequestInit) => Number((await fetch(origin + path, init)).headers.get('x-answers'));
+	const visitor = await answers('/api/counted?visitor=1');
+	expect(await answers('/api/counted?visitor=1')).toBe(visitor);
+	expect(await answers('/api/counted?visitor=1', { headers: { cookie: 'sid=3' } })).toBeGreaterThan(visitor);
+	expect(await answers('/api/counted?visitor=1', { headers: { authorization: 'Bearer t' } })).toBeGreaterThan(visitor);
+	// Cloudflare's cache keeps no 204, which is why a shared "nothing differs" is an empty 200.
+	const empty = await answers('/api/counted?empty=1');
+	expect(await answers('/api/counted?empty=1')).toBeGreaterThan(empty);
+});
+
+test('a public page’s answers address is run once in the Worker and then answered from the edge cache; a cookie gets its own run', async () => {
+	const runs = async () => ((await (await fetch(`${origin}/api/board-runs`)).json()) as { runs: number }).runs;
+	const address = `${origin}${ANSWERS_PATH_PREFIX}/edgecafe/${ANSWERS_NONE}/board`;
+	const before = await runs();
+	const asks = await Promise.all(
+		Array.from({ length: 100 }, () => fetch(address, { headers: { 'sec-fetch-site': 'same-origin' } })),
+	);
+	const bodies = await Promise.all(asks.map((asked) => asked.text()));
+	expect(new Set(asks.map((asked) => asked.status))).toEqual(new Set([200]));
+	expect(new Set(bodies).size).toBe(1);
+	expect(asks[0]!.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+	expect(await runs()).toBe(before + 1);
+	const later = await fetch(address, { headers: { 'sec-fetch-site': 'same-origin' } });
+	expect(await later.text()).toBe(bodies[0]);
+	expect(await runs()).toBe(before + 1);
+	const signedIn = await fetch(address, { headers: { 'sec-fetch-site': 'same-origin', cookie: 'session=1' } });
+	expect(signedIn.headers.get('cache-control')).toBe('private, no-store');
+	expect(await signedIn.text()).not.toBe(bodies[0]);
+	expect(await runs()).toBe(before + 2);
+});
+
+test('the changes connection a Worker holds reads as events, encoded once by the Worker itself', async () => {
+	const controller = new AbortController();
+	const response = await fetch(`${origin}${CHANGES_PATH}?viewer=worker-page`, {
+		headers: { 'sec-fetch-site': 'same-origin', 'accept-encoding': 'gzip' },
+		signal: controller.signal,
+	});
+	const reader = response.body!.getReader();
+	let text = '';
+	while (!text.includes('\n\n')) text += new TextDecoder().decode((await reader.read()).value);
+	controller.abort();
+	expect(text).toMatch(/^retry: 1000\ndata: \{"v":"[\da-f]{8}","at":\d+\}\n\n/);
 });
 
 test("the edge cache keeps an app's own __markless_version query apart from the deployed version", async () => {

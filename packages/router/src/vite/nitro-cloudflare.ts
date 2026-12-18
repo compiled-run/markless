@@ -4,6 +4,12 @@ import { parseTOML } from 'confbox/toml';
 import { dirname, join, resolve } from 'pathe';
 import type { Plugin } from 'vite';
 import { buildRouteManifestFromFileIds, normalizeRouteFileId } from '../route-manifest.ts';
+import {
+	COORDINATOR_OBJECTS_ID,
+	coordinatorsSource,
+	type CoordinatorContribution,
+	type CoordinatorTarget,
+} from './coordinators.ts';
 import { FRAGMENT_PATH_PREFIX } from './fragment-navigation.ts';
 import { isCloudflarePreset } from './nitro-compressed-assets.ts';
 
@@ -13,6 +19,7 @@ interface CloudflareNitro {
 		readonly dev?: boolean;
 		entry?: string;
 		readonly buildDir?: string;
+		readonly plugins?: string[];
 		readonly rootDir?: string;
 		readonly cloudflare?: {
 			readonly wrangler?: {
@@ -61,9 +68,10 @@ export * from ${JSON.stringify(entry)};
 const shared = (request) => request.method === 'GET' && !request.headers.has('cookie') && !request.headers.has('authorization');
 const kept = (response) => {
 	const control = response.headers.get('cache-control') ?? '';
-	// Cloudflare's cache keys on the URL alone: an answer that varies on anything but its encoding is never shared.
+	// Cloudflare's cache keys on the URL alone: an answer that varies on anything but its encoding is never shared. Only
+	// requests with no cookie and no authorization reach the cache, so an answer varying on those two is their answer.
 	const vary = (response.headers.get('vary') ?? '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
-	return response.status === 200 && !response.headers.has('set-cookie') && /(?:^|,)\\s*s-maxage=[1-9]/i.test(control) && !/\\b(?:private|no-store)\\b/i.test(control) && vary.every((name) => name === 'accept-encoding');
+	return response.status === 200 && !response.headers.has('set-cookie') && /(?:^|,)\\s*s-maxage=[1-9]/i.test(control) && !/\\b(?:private|no-store)\\b/i.test(control) && vary.every((name) => name === 'accept-encoding' || name === 'cookie' || name === 'authorization');
 };
 export default {
 	...worker,
@@ -82,14 +90,115 @@ export default {
 };
 `;
 
+const pascal = (name: string) =>
+	name
+		.split('-')
+		.map((part) => part[0]!.toUpperCase() + part.slice(1))
+		.join('');
+
+/** The Durable Object class the Worker exports for a coordinator, and the binding request code reaches it through. */
+export function coordinatorObjectNames(name: string): { className: string; binding: string } {
+	return {
+		className: `MarklessCoordinator${pascal(name)}`,
+		binding: `MARKLESS_COORDINATOR_${name.replaceAll('-', '_').toUpperCase()}`,
+	};
+}
+
+function coordinatorObjectsSource(contributions: readonly CoordinatorContribution[]): string {
+	if (contributions.length === 0) return '';
+	return [
+		`import { coordinatorObject } from '@markless/router/vite/runtime/cloudflare-coordinators';`,
+		...contributions.map(
+			(contribution, index) =>
+				`import Coordinator${index} from ${JSON.stringify(contribution.module)};\nexport const ${coordinatorObjectNames(contribution.name).className} = coordinatorObject(Coordinator${index});`,
+		),
+		'',
+	].join('\n');
+}
+
+type CoordinatorWrangler = {
+	durable_objects?: { bindings?: { name: string; class_name: string }[] };
+	migrations?: { tag: string; new_sqlite_classes?: string[]; new_classes?: string[] }[];
+};
+
+// Each coordinator gets its binding and, once, a migration creating its class; an app's own objects and migrations stay first.
+export function withCoordinatorObjects(
+	config: CoordinatorWrangler,
+	contributions: readonly CoordinatorContribution[],
+): void {
+	if (contributions.length === 0) return;
+	const bindings = (config.durable_objects ??= {}).bindings ?? [];
+	config.durable_objects.bindings = bindings;
+	const migrations = (config.migrations ??= []);
+	const created = new Set(
+		migrations.flatMap((step) => [
+			...(step.new_sqlite_classes ?? []),
+			...(step.new_classes ?? []),
+		]),
+	);
+	for (const { name } of contributions) {
+		const { className, binding } = coordinatorObjectNames(name);
+		if (!bindings.some((entry) => entry.name === binding))
+			bindings.push({ name: binding, class_name: className });
+		if (!created.has(className))
+			migrations.push({ tag: `markless-${name}-v1`, new_sqlite_classes: [className] });
+	}
+}
+
+/** A Worker build reaches each coordinator as a Durable Object; dev keeps them in its one process. */
+export const cloudflareCoordinatorTarget: CoordinatorTarget = {
+	name: 'cloudflare',
+	runsHere: (config) =>
+		config.command === 'build' &&
+		(config.environments?.nitro?.resolve.conditions.includes('workerd') ?? false),
+	requestSource: (contributions) =>
+		coordinatorsSource(
+			contributions,
+			`import { objectCoordinator } from '@markless/router/vite/runtime/cloudflare-coordinators';`,
+			(contribution) =>
+				`objectCoordinator(${JSON.stringify(coordinatorObjectNames(contribution.name).binding)}, key)`,
+		),
+	entrySource: coordinatorObjectsSource,
+};
+/** What the Worker logs, once, when a request used a connection another request opened. */
+export const SHARED_IO_MESSAGE =
+	'[markless-router] A request used a connection that another request opened. A Worker cannot share a database client or pool between requests: open the client inside the page server half, api route or task that runs the query, and end it when the work is done. See https://markless.dev/router/deploying#postgres-from-a-worker';
+
+// workerd names the fault in the error it throws, or in the cause a client library wraps it in.
+const SHARED_IO_PLUGIN_SOURCE = `const fault = 'Cannot perform I/O on behalf of a different request';
+const sharedIo = (error) => {
+	for (let depth = 0; error && depth < 8; error = error.cause, depth++)
+		if (String(error.message ?? error).includes(fault)) return true;
+	return false;
+};
+let told = false;
+export default function cloudflareSharedIo(nitroApp) {
+	nitroApp.hooks.hook('error', (error) => {
+		if (told || !sharedIo(error)) return;
+		told = true;
+		console.error(${JSON.stringify(SHARED_IO_MESSAGE)});
+	});
+}
+`;
+
 // Cloudflare serves an asset only at the URL its file name implies and redirects the other spelling,
 // so a prerendered page is written as `guide.html` for `/guide` and `guide/index.html` for `/guide/`.
-export function cloudflareModule(configured: { readonly autoSubfolderIndex: boolean }) {
+export function cloudflareModule(configured: {
+	readonly autoSubfolderIndex: boolean;
+	readonly coordinators: readonly CoordinatorContribution[];
+}) {
 	return {
 		name: 'markless-router:cloudflare',
 		async setup(nitro: CloudflareNitro) {
 			if (nitro.options.dev || !isCloudflarePreset(nitro.options.preset)) return;
 			trim.pages = nitro.options.preset === 'cloudflare-pages';
+			if (nitro.options.buildDir && nitro.options.plugins) {
+				const dir = join(nitro.options.buildDir, 'markless-router');
+				const plugin = join(dir, 'cloudflare-shared-io.mjs');
+				await mkdir(dir, { recursive: true });
+				await writeFile(plugin, SHARED_IO_PLUGIN_SOURCE);
+				nitro.options.plugins.push(plugin);
+			}
 			trim.workerFirst =
 				Boolean(nitro.options.cloudflare?.wrangler?.assets?.run_worker_first) ||
 				(await nearestWranglerSays(nitro.options.rootDir ?? '.', /run_worker_first/));
@@ -104,7 +213,9 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 				await mkdir(dir, { recursive: true });
 				await writeFile(
 					entry,
-					edgeCacheEntrySource(nitro.options.entry, await versionBinding(nitro)),
+					edgeCacheEntrySource(nitro.options.entry, await versionBinding(nitro)) +
+						// Loaded when Nitro bundles the Worker, so a coordinator a feature adds during the build is in it; none adds no code.
+						`export * from ${JSON.stringify(COORDINATOR_OBJECTS_ID)};\n`,
 				);
 				nitro.options.entry = entry;
 			}
@@ -121,10 +232,12 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 					await readFile(join(serverDir, 'wrangler.json'), 'utf8').catch(() => '{}'),
 				) as WranglerConfig;
 				if (config.main && !config.pages_build_output_dir) {
-					const own = config as WranglerConfig & {
-						version_metadata?: { binding?: string };
-					};
+					const own = config as WranglerConfig &
+						CoordinatorWrangler & {
+							version_metadata?: { binding?: string };
+						};
 					own.version_metadata ??= { binding: CLOUDFLARE_VERSION_BINDING };
+					withCoordinatorObjects(own, configured.coordinators);
 					await writeFile(
 						join(serverDir, 'wrangler.json'),
 						`${JSON.stringify(own, null, 2)}\n`,
@@ -316,6 +429,8 @@ export function cloudflareNodeBuildsPlugin(): Plugin {
 					__filename: JSON.stringify('/index.mjs'),
 					__dirname: JSON.stringify('/'),
 				},
+				// The Workers runtime takes only handlers and classes from the entry: code shared between chunks never moves into it.
+				build: { rolldownOptions: { preserveEntrySignatures: 'strict' } },
 			};
 		},
 		resolveId: {

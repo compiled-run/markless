@@ -123,10 +123,11 @@ describe('TSRX Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys, works out nested lists read from an expression and runs row attach.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach and writes arm text.
 		const serverDefine = {
 			transform: {
 				define: {
+					__MARKLESS_ARM_TEXT__: 'true',
 					__MARKLESS_JOINED_KEYS__: 'true',
 					__MARKLESS_ROW_COLLECTIONS__: 'true',
 					__MARKLESS_ROW_BEHAVIORS__: 'true',

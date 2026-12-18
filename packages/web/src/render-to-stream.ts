@@ -1,3 +1,4 @@
+import { reportServedAnswers, type LoadedAnswer } from './served-answers.ts';
 import {
 	ASYNC_BOUNDARY_ARM,
 	serializeRuntimeAsyncSnapshots,
@@ -20,7 +21,10 @@ import {
 } from '@markless/serializer/protocol';
 import {
 	MARKLESS_PENDING_MIN_VISIBLE_MS,
+	MARKLESS_PENDING_SETTLE_DEADLINE_MS,
 	MARKLESS_REVEAL_TRAIN_CADENCE_MS,
+	type PendingTimingClock,
+	waitMs,
 } from './pending-timing.ts';
 import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resumer.ts';
 import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
@@ -56,17 +60,21 @@ import { boundariesInside } from './prerender/records.ts';
 // which makes the settled content INTERACTIVE. A runtime that woke first
 // adopts each later arm through `__mArm` handing it over (fns/streamed-arms).
 
-// Per-request first-flush deadline: computeds that settle within it render
-// inline with zero streaming bytes; only still-pending boundaries stream.
-// Implementation-defined and deliberately not user-configurable (owner
-// ruling 2026-07-07). One shared timer bounds the whole first flush.
-export const MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS = 10;
 
 // A navigation that swaps the page out clears this global, retiring the old executor and its queue.
 export const STREAM_ARM_EXECUTOR_GLOBAL = '__mArm';
+// The executor publishes its train's idle here, so a wake on a page that streams can wait for held arms without naming it.
+export const STREAM_TRAIN_IDLE_PROPERTY = '__mTrainIdle';
+// Set on the document by the first in-place swap: `retired` is the no-op a swap leaves as the executor, and `inserting` is
+// true while the router inserts a fetched page's piece. Until the document finishes parsing, an arm call outside such an
+// insert is the left page's own stream and is ignored.
+export const STREAM_ARM_SWAP_PROPERTY = '__mArmSwap';
 export const STREAMED_ARM_SELECTOR = `template[m\\:arm],script[type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}"],script[type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}"]`;
 
-export type RenderToStreamOptions = RenderToStringOptions;
+export type RenderToStreamOptions = RenderToStringOptions & {
+	/** Tests stand in for the timer the first send waits on. */
+	readonly clock?: PendingTimingClock;
+};
 
 export type MarklessSsrStream = {
 	// The complete container shell (pending arms in place). Hosts flush this
@@ -74,6 +82,8 @@ export type MarklessSsrStream = {
 	readonly shell: string;
 	readonly pendingArmCount: number;
 	readonly appends: () => AsyncGenerator<string, void, void>;
+	// The answers of the loaded values the shell shows that have been fulfilled by now; after appends(), the late ones too.
+	readonly settledAnswers: () => LoadedAnswer[];
 	// Abandon pending appends and abort runner work that observes its signal.
 	readonly cancel: (reason?: unknown) => void;
 };
@@ -121,9 +131,8 @@ export async function renderToStream(
 ): Promise<MarklessSsrStream> {
 	const runs = new Map<string, StreamRunEntry>();
 	const settleController = new AbortController();
-	const deadline = new Promise<void>((resolve) =>
-		setTimeout(resolve, MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS),
-	);
+	// The first send waits for the values, as long as a navigation would: a server value is a database or service round trip too.
+	const deadline = (options.clock?.wait ?? waitMs)(MARKLESS_PENDING_SETTLE_DEADLINE_MS);
 	// C1 parallel runner starts: a discovery pass starts EVERY boundary runner
 	// at request start (compiler-known read sets mean no fetch-on-reach
 	// waterfall — the render-pure contract makes the extra body execution
@@ -151,6 +160,8 @@ export async function renderToStream(
 		output = await renderSsrOutput(component, options.props, renderContext);
 	}
 	const shell = await assembleSsrContainer(component, output, options);
+	if (options.onAnswers)
+		reportServedAnswers(runs as never, output.state?.computed, options.onAnswers);
 	const pendingArms = pendingStreamArms(output, renderContext);
 	const resumeModuleUrl = options.resumeModuleUrl ?? artifactResumeModuleUrl(component);
 	return {
@@ -165,6 +176,11 @@ export async function renderToStream(
 				resumeModuleUrl,
 				shellState: output.state,
 			}),
+		settledAnswers: () => {
+			let answers: LoadedAnswer[] = [];
+			reportServedAnswers(runs as never, output.state?.computed, (settled) => (answers = settled));
+			return answers;
+		},
 		cancel: (reason) => settleController.abort(reason),
 	};
 }
@@ -773,7 +789,7 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 			}
 			${debugActivate}`
 		: '';
-	const source = `globalThis.__mArm ||= (() => {
+	const source = `if (!globalThis.__mArm || globalThis.__mArm === (document[${JSON.stringify(STREAM_ARM_SWAP_PROPERTY)}] || {}).retired) globalThis.__mArm = (() => {
 	const d = document;
 	const queue = [];
 	const done = new Set();
@@ -831,8 +847,14 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 		if (!paint) return void requestAnimationFrame(flush);
 		setTimeout(flush, Math.max(paint.startTime + ${String(MARKLESS_PENDING_MIN_VISIBLE_MS)}, last + ${String(MARKLESS_REVEAL_TRAIN_CADENCE_MS)}) - performance.now());
 	};
-	const arm = (id, deps) => { queue.push([id, deps || []]); schedule(); };
+	const arm = (id, deps) => {
+		const swap = d[${JSON.stringify(STREAM_ARM_SWAP_PROPERTY)}];
+		if (swap && !swap.inserting && d.readyState === 'loading') return;
+		queue.push([id, deps || []]);
+		schedule();
+	};
 	arm.idle = (f) => (scheduled ? idle.push(f) : f());
+	document[${JSON.stringify(STREAM_TRAIN_IDLE_PROPERTY)}] = arm.idle;
 	arm.flush = flush;
 	return arm;
 })();`;

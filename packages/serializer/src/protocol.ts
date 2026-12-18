@@ -303,6 +303,13 @@ export type ProtocolBranchContentRead = {
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
 	readonly source: string;
+	/** The one text node this read owns in arm `arm`, `node` nodes past the arm's start comment: a change rewrites it and the arm keeps its elements. */
+	readonly text?: {
+		readonly arm: number;
+		readonly node: number;
+		readonly prefix?: string;
+		readonly suffix?: string;
+	};
 };
 
 /**

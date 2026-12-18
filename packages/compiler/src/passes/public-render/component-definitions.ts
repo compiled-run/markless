@@ -34,7 +34,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
+import { collectSsrPropEvents, endTextRoute, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
@@ -144,6 +144,7 @@ export function collectPublicRenderComponentDefinitions(
 							? { graphNodeId: prop.graphNodeId, path: prop.path }
 							: {}),
 						...('excludeNames' in prop ? { excludeNames: prop.excludeNames } : {}),
+						...(rowItemProp(prop) ? { rowItem: true as const } : {}),
 						...('value' in prop ? { value: prop.value } : {}),
 						...(prop.kind === 'callback'
 							? {

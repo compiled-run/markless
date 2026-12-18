@@ -473,6 +473,7 @@ function branchContentReadsField(input: ProtocolViewPayloadInput, branchSiteId: 
 					graphNodeId: read.graphNodeId,
 					path: read.path,
 					source: read.source,
+					...(read.text ? { text: read.text } : {}),
 				})),
 			}
 		: {};

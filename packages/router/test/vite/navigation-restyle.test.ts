@@ -25,6 +25,38 @@ beforeAll(async () => {
 	// Alpha links to Beta after its frame: the swap fills the frame with Beta's parts before it removes that link.
 	const alpha = join(root, 'pages/alpha.tsrx');
 	await writeFile(alpha, (await readFile(alpha, 'utf8')).replace(`</Frame>`, `</Frame><p><a href="/beta" data-in-page>{'Read beta'}</a></p>`));
+	// One page whose controls change only its query: a choice, a tab and a drawer's close.
+	await writeFile(
+		join(root, 'pages/chooser.tsrx'),
+		`import type { PageProps } from '@markless/router';
+
+export default function Chooser({ url }: PageProps) @{
+	const state = url.searchParams.get('state') ?? '';
+	const tab = url.searchParams.get('tab') ?? 'overview';
+	const open = url.searchParams.get('open') ?? '';
+
+	<main>
+		<h1 data-title>{'Chooser'}</h1>
+		<p data-shown>{state === '' ? 'any' : state}</p>
+		@if (state === '') {
+			<a href="/chooser?state=new" data-choose>{'New'}</a>
+		} @else {
+			<a href="/chooser" data-choose>{'Any'}</a>
+		}
+		<nav>
+			<a href="/chooser?tab=overview" data-tab="overview" aria-current={tab === 'overview' ? 'true' : undefined}>{'Overview'}</a>
+			<a href="/chooser?tab=activity" data-tab="activity" aria-current={tab === 'activity' ? 'true' : undefined}>{'Activity'}</a>
+		</nav>
+		<a href="/chooser?open=job-1" data-opener>{'Open job 1'}</a>
+		@if (open !== '') {
+			<aside data-drawer>
+				<a href="/chooser" data-close>{'Close'}</a>
+			</aside>
+		}
+	</main>
+}
+`,
+	);
 	await mkdir(join(root, 'public'), { recursive: true });
 	for (const name of ['alpha', 'beta']) await writeFile(join(root, `public/${name}.css`), `${SHEET}\n/* ${name} */\n`);
 	await writeFile(
@@ -124,8 +156,88 @@ test('a navigation from a link the swap removes restyles the whole document once
 	await page.waitForLoadState('networkidle');
 	// Removing the focused link mid-swap would force a style recalculation of the half-built document.
 	expect(await wholeDocumentRestyles(page, '[data-in-page]', 'Beta')).toBe(1);
-	expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 	expect(errors).toEqual([]);
+	await page.close();
+});
+
+const focusedAfter = async (page: Page, press: string) => {
+	await page.locator(press).focus();
+	await page.keyboard.press('Enter');
+	await page.waitForURL((url) => url.pathname === '/beta');
+	await page.locator('[data-title]', { hasText: 'Beta' }).waitFor();
+	return page.waitForFunction(() => {
+		const focused = document.activeElement;
+		return focused && focused !== document.body && (focused.getAttribute('data-title') !== null ? 'heading' : focused.getAttribute('data-top') ?? focused.tagName);
+	}, undefined, { timeout: 2000 }).then((handle) => handle.jsonValue()).catch(() => 'body');
+};
+
+test('a navigation from a link the swap removes moves focus to the new page heading, never leaving it on the body', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/alpha`);
+	await page.waitForLoadState('networkidle');
+	expect(await focusedAfter(page, '[data-in-page]')).toBe('heading');
+	await page.close();
+});
+
+test('a navigation from a link the swap keeps leaves focus on that link', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/alpha`);
+	await page.waitForLoadState('networkidle');
+	expect(await focusedAfter(page, '[data-top="beta"]')).toBe('beta');
+	await page.close();
+});
+
+const focusedOn = (page: Page) =>
+	page.evaluate(() => {
+		const focused = document.activeElement;
+		if (!focused || focused === document.body) return 'body';
+		if (focused.hasAttribute('data-title')) return 'heading';
+		return focused.getAttribute('data-tab') ?? focused.getAttribute('data-choose') ?? focused.tagName;
+	});
+
+// Two frames past the swap, when a heading move would have landed.
+const afterFrames = (page: Page) =>
+	page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50)))));
+
+test('a choice that changes only the page query never moves focus to the heading, though the swap removes the control', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/chooser`);
+	await page.waitForLoadState('networkidle');
+	const seen: string[] = [];
+	for (let run = 0; run < 30; run++) {
+		const next = run % 2 === 0 ? 'new' : 'any';
+		await page.locator('[data-choose]').focus();
+		await page.keyboard.press('Enter');
+		await page.locator('[data-shown]', { hasText: next }).waitFor();
+		await afterFrames(page);
+		seen.push(await focusedOn(page));
+	}
+	expect(seen.filter((place) => place === 'heading')).toEqual([]);
+	await page.close();
+});
+
+test('a tab that changes only the page query keeps focus on the tab', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/chooser`);
+	await page.waitForLoadState('networkidle');
+	await page.locator('[data-tab="activity"]').focus();
+	await page.keyboard.press('Enter');
+	await page.waitForURL((url) => url.search === '?tab=activity');
+	await afterFrames(page);
+	expect(await focusedOn(page)).toBe('activity');
+	await page.close();
+});
+
+test('closing a drawer by a link back to the same page never moves focus to the heading', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/chooser?open=job-1`);
+	await page.waitForLoadState('networkidle');
+	await page.locator('[data-close]').focus();
+	await page.keyboard.press('Enter');
+	await page.waitForURL((url) => url.search === '');
+	await page.locator('[data-drawer]').waitFor({ state: 'detached' });
+	await afterFrames(page);
+	expect(await focusedOn(page)).not.toBe('heading');
 	await page.close();
 });
 

@@ -1,6 +1,9 @@
 // The swap half of fragment navigation; the inline link bridge (vite/fragment-navigation.ts) fetches, this module commits.
 import type { ModulePreloadInput } from '@markless/web/render-to-string';
 
+/** The shape of the navigation state a page's inline script builds; bump it whenever that state's members change. */
+export const FRAGMENT_STATE_SHAPE = 2;
+
 // The swap's lazy modules with their imports: shared-swap's, then kept-swap's.
 export type FragmentSwapModules = readonly [shared: readonly string[], kept: readonly string[]];
 
@@ -23,10 +26,12 @@ export interface FragmentNavigationConfig {
 	readonly handlingProperty: string;
 	// Set on a container Back or Forward shows again as it was left, so its async values re-ask once its runtime wires.
 	readonly reaskProperty: string;
+	readonly changesMetaName: string;
 	// Where the document (or a container element) holds its live shared() instances, which the swap keeps,
 	// and the resumer script attribute naming the module that binds the next page to them.
 	readonly sharedInstances: readonly [property: string, resumeModuleAttribute: string];
 	readonly streamExecutorGlobal: string;
+	readonly streamSwapProperty: string;
 	readonly streamedArmSelector: string;
 	readonly streamOpenProperty: string;
 	// The leaving page stays up this long after the click while the next one still streams its @pending arms.
@@ -66,6 +71,7 @@ export interface FragmentNavigationConfig {
 	readonly strictMoves: boolean;
 	// Development only: the document property where the dev client answers whether this tab's code predates a page edit.
 	readonly devStaleCode?: string;
+	readonly stateShape: number;
 	// Performance mark names: [budget spent, guessing skipped].
 	readonly prefetchMarks: readonly [budgetSpent: string, skipped: string];
 	// [intent, viewport, idle]: 0 never, 1 on a fast link, 2 on any (never under Save-Data or in a hidden tab).
@@ -127,6 +133,7 @@ export type FragmentNavigationState = {
 	// speculative: a prefetch (low priority, `Purpose: prefetch`), not a click.
 	readonly request: (url: URL, speculative: boolean) => FragmentPrefetch;
 	readonly prefetch: (url: URL) => void;
+	readonly keeps: (url: URL) => boolean;
 	readonly parse: (url: string, text: string) => FragmentFetched;
 	// Schedules the idle tier: at idle, fetch a few page fragments of the links in view; their code waits for intent.
 	readonly rescan: () => void;
@@ -223,21 +230,24 @@ function take(
 	const key = pageKey(url);
 	const existing = state.prefetches.get(key);
 	state.prefetches.delete(key);
-	// Back and Forward restore the page as it was left, never waiting on a newer fetch of it.
-	const cached = traverse ? state.visited.get(key) : undefined;
-	if (cached !== undefined) {
+	const kept = (cached: string): FragmentPrefetch => {
 		existing?.abort();
-		const ready = parsedVisits.get(state)?.get(key);
+		const ready = parsedVisits.get(state)?.get(key) ?? state.parse(url.href, cached);
 		parsedVisits.get(state)?.delete(key);
 		return {
 			at: now,
 			writes: state.writes,
 			phase: 2,
-			result: Promise.resolve(ready ?? state.parse(url.href, cached)),
+			result: Promise.resolve(ready),
 			want: () => {},
 			abort: () => {},
 		};
-	}
+	};
+	const cached = state.visited.get(key);
+	// Back and Forward restore the page as it was left, never waiting on a newer fetch of it.
+	if (traverse && cached !== undefined) return kept(cached);
+	// A page that follows changes asks for its changed values itself, so a link back to it shows the copy this tab kept.
+	if (cached !== undefined && state.keeps(url)) return kept(cached);
 	state.preloadCode(url, false, true);
 	if (existing && state.fresh(existing, now)) {
 		existing.want();
@@ -1151,22 +1161,34 @@ async function streamAppends(
 	const decoder = new TextDecoder();
 	let text = fetched.tail;
 	let all = fetched.tail;
+	const swap = (d as unknown as Record<string, { inserting: boolean }>)[state.config.streamSwapProperty]!;
 	const insert = (piece: string) => {
 		const parent = end.parentNode;
 		if (signal.aborted || !piece.trim() || !parent) return;
 		const range = d.createRange();
 		range.selectNodeContents(parent);
-		parent.insertBefore(range.createContextualFragment(piece), end);
+		swap.inserting = true;
+		try {
+			parent.insertBefore(range.createContextualFragment(piece), end);
+		} finally {
+			swap.inserting = false;
+		}
 	};
-	const flush = (final: boolean) => {
+	// Only a piece its end marker closed is inserted: text after the last marker is a piece the response cut off.
+	const flush = () => {
 		const pieces = text.split(marker);
-		text = final ? '' : pieces.pop()!;
+		text = pieces.pop()!;
 		for (const piece of pieces) insert(piece);
 	};
 	if (fetched.rest) {
-		flush(false);
+		flush();
 		for (;;) {
-			const chunk = await fetched.rest.read();
+			let chunk: ReadableStreamReadResult<Uint8Array>;
+			try {
+				chunk = await fetched.rest.read();
+			} catch {
+				break;
+			}
 			if (signal.aborted) {
 				void fetched.rest.cancel().catch(() => {});
 				break;
@@ -1175,17 +1197,18 @@ async function streamAppends(
 			const decoded = decoder.decode(chunk.value, { stream: true });
 			text += decoded;
 			all += decoded;
-			flush(false);
+			flush();
 		}
 	}
-	flush(true);
+	flush();
+	const cut = text.trim() !== '';
 	// Arms that all arrived before the swap commit in its task, so @pending never paints.
 	if (arrived && !signal.aborted)
 		(d.defaultView as unknown as Record<string, { flush?: () => void } | undefined>)[
 			state.config.streamExecutorGlobal
 		]?.flush?.();
 	if ((end as Comment).data !== state.config.pageEndComment) end.parentNode?.removeChild(end);
-	return signal.aborted ? undefined : all;
+	return signal.aborted || cut ? undefined : all;
 }
 
 export async function navigate(
@@ -1212,6 +1235,8 @@ export async function navigate(
 		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
+	// The page's inline script built this state for another framework version: the destination loads as a document once.
+	if (state.config.stateShape !== FRAGMENT_STATE_SHAPE) return fallback(url.href);
 	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
 	const devStaleCode = state.config.devStaleCode;
 	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
@@ -1388,7 +1413,11 @@ export async function navigate(
 		state.scrolled.clear();
 		retire(state, outgoing);
 		forgetRuntimeState(outgoing, sharedProperty);
-		(w as unknown as Record<string, unknown>)[state.config.streamExecutorGlobal] = undefined;
+		// The left document may still be parsing its own stream: its later arm calls land on this no-op.
+		const swapState = ((d as unknown as Record<string, { inserting: boolean; retired: () => void }>)[
+			state.config.streamSwapProperty
+		] ??= { inserting: false, retired: () => {} });
+		(w as unknown as Record<string, unknown>)[state.config.streamExecutorGlobal] = swapState.retired;
 		for (const element of d.querySelectorAll(state.config.streamedArmSelector))
 			element.remove();
 		state.shown = pageKey(new URL(w.location.href));
@@ -1474,6 +1503,23 @@ export async function navigate(
 		settle();
 		return true;
 	};
+	// A navigation that keeps the page (a new query only) leaves focus to whatever the interaction put it on.
+	const focusHeld =
+		d.activeElement !== null &&
+		d.activeElement !== d.body &&
+		new URL(leaving.key, d.baseURI).pathname !== url.pathname;
+	// A query-only navigation is the page changing its own state: a control its swap or a streamed arm replaced hands focus to the one at its place.
+	const held = d.activeElement;
+	const refocus: ScrolledBox | undefined =
+		held && held !== d.body && scope.contains(held) && new URL(leaving.key, d.baseURI).pathname === url.pathname
+			? { element: held, path: elementPath(scope, held), id: held.id, kind: boxKind(held), top: 0, left: 0 }
+			: undefined;
+	const focusBack = () => {
+		if (!refocus || refocus.element.isConnected || id !== session.navigation) return;
+		if (d.activeElement && d.activeElement !== d.body) return;
+		const placed = sameBox(scope, refocus) as HTMLElement | undefined;
+		if (placed && boxKind(placed) === refocus.kind) placed.focus({ preventScroll: true });
+	};
 	const committed = commit();
 	if (!committed) return;
 	if (restored)
@@ -1504,7 +1550,10 @@ export async function navigate(
 	wakeShared?.();
 	const active = d.activeElement as HTMLElement | null;
 	if (active && active !== d.body && !region.contains(active)) active.blur?.();
-	(region.querySelector('[autofocus]') as HTMLElement | null)?.focus();
+	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
+	if (autofocus) autofocus.focus();
+	else if (focusHeld) focusArrival(d, region, () => id === session.navigation);
+	else focusBack();
 	if (restore === 'reset') {
 		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
@@ -1515,9 +1564,17 @@ export async function navigate(
 	d.dispatchEvent(new CustomEvent(state.config.renderedEvent));
 	state.rescan();
 	const key = state.shown;
+	const armsShown = () => {
+		const arms = (w as unknown as Record<string, { idle?: (then: () => void) => void } | undefined>)[
+			state.config.streamExecutorGlobal
+		];
+		if (arms?.idle) arms.idle(focusBack);
+		else focusBack();
+	};
 	void streamAppends(d, state, fetched, end, controller.signal, arrived).then(
 		(rest) => {
 			ended();
+			if (refocus) armsShown();
 			if (rest === undefined) return;
 			state.visited.delete(key);
 			const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;
@@ -1541,6 +1598,20 @@ export async function navigate(
 		},
 	);
 	await ran;
+}
+
+// Focus the swap took from a removed element goes to the new page's heading, so the next Tab starts in the page, not at its top.
+function focusArrival(d: Document, region: Element, current: () => boolean): void {
+	d.defaultView!.requestAnimationFrame(() => {
+		if (!current() || (d.activeElement && d.activeElement !== d.body)) return;
+		const target = (region.querySelector('h1') ?? region.querySelector('main') ?? region) as HTMLElement;
+		if (!target.isConnected) return;
+		if (!target.hasAttribute('tabindex')) {
+			target.setAttribute('tabindex', '-1');
+			target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+		}
+		target.focus({ preventScroll: true });
+	});
 }
 
 // Tells screen readers which page a swap landed on, as Next.js's route announcer does.

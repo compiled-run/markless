@@ -8,7 +8,11 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { marklessSsrAttachSnapshots, marklessSsrRunAsyncComputed } from '../src/fns/ssr.ts';
 import { IN_PLACE_CHECK } from '../src/inline/resumer.ts';
+import { MARKLESS_PENDING_SETTLE_DEADLINE_MS } from '../src/pending-timing.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
+
+// Under these fake timers a runner this much later than the first send's deadline misses it.
+const pastFlush = MARKLESS_PENDING_SETTLE_DEADLINE_MS;
 
 // A compiled-module-shaped artifact: renderSsr threads the render context
 // into marklessSsrRunAsyncComputed exactly like emitted code does, renders
@@ -441,8 +445,8 @@ test('a boundary keeps the pending snapshot captured before a sibling materializ
 	const stream = await renderToStream(
 		orchardArtifact(
 			[
-				{ key: 'upper', delayMs: 15, label: 'Upper terrace ready' },
-				{ key: 'lower', delayMs: 50, label: 'Lower terrace ready' },
+				{ key: 'upper', delayMs: pastFlush + 15, label: 'Upper terrace ready' },
+				{ key: 'lower', delayMs: pastFlush + 50, label: 'Lower terrace ready' },
 			],
 			{ shellBoundaryLagMs: 10 },
 		) as never,
@@ -462,7 +466,7 @@ test('a boundary keeps the pending snapshot captured before a sibling materializ
 test('a slow early boundary does not make a later deadline-beating boundary stream', async () => {
 	const stream = await renderToStream(
 		orchardArtifact([
-			{ key: 'frost', delayMs: 60, label: 'Frost risk low' },
+			{ key: 'frost', delayMs: pastFlush + 60, label: 'Frost risk low' },
 			{ key: 'soil', delayMs: 5, label: 'Soil moisture 42%' },
 		]) as never,
 		{},
@@ -491,8 +495,8 @@ test('a settle racing the re-render pass streams its own settled wave, never the
 	const stream = await renderToStream(
 		orchardArtifact(
 			[
-				{ key: 'canopy', delayMs: 30, label: 'Canopy shade 60%' },
-				{ key: 'irrigation', delayMs: 50, label: 'Irrigation line clear' },
+				{ key: 'canopy', delayMs: pastFlush + 30, label: 'Canopy shade 60%' },
+				{ key: 'irrigation', delayMs: pastFlush + 50, label: 'Irrigation line clear' },
 			],
 			{ settleWaveLagMs: 40 },
 		) as never,
@@ -534,7 +538,7 @@ test('hold-the-stream boundaries resolve their runners in parallel, not sequenti
 });
 
 test('renderToStream flushes the pending shell and appends the settled arm out of order', async () => {
-	const stream = await renderToStream(relayArtifact({ delayMs: 40 }) as never, {});
+	const stream = await renderToStream(relayArtifact({ delayMs: pastFlush + 40 }) as never, {});
 
 	// Shell: pending arm in place, pending snapshot in the payload, resumer on.
 	expect(stream.pendingArmCount).toBe(1);
@@ -571,20 +575,20 @@ test('renderToStream flushes the pending shell and appends the settled arm out o
 
 test('an arm holding a form sent in place carries the in-place check its submit runs; another arm does not', async () => {
 	const check = `self.${IN_PLACE_CHECK}||=`;
-	const form = await renderToStream(relayArtifact({ delayMs: 40, inPlaceForm: true }) as never, {});
+	const form = await renderToStream(relayArtifact({ delayMs: pastFlush + 40, inPlaceForm: true }) as never, {});
 	expect(form.shell).not.toContain(check);
 	const [chunk] = await collect(form.appends());
 	expect(chunk).toContain(check);
 	expect(chunk!.indexOf(check)).toBeLessThan(chunk!.indexOf('__mArm("boundary:0")'));
-	const plain = await renderToStream(relayArtifact({ delayMs: 40 }) as never, {});
+	const plain = await renderToStream(relayArtifact({ delayMs: pastFlush + 40 }) as never, {});
 	expect((await collect(plain.appends())).join('')).not.toContain(check);
 });
 
 test('wake-channel streaming emits a zero-payload baseline shell without changing installment bytes', async () => {
-	const legacy = await renderToStream(relayArtifact({ delayMs: 40 }) as never, {});
+	const legacy = await renderToStream(relayArtifact({ delayMs: pastFlush + 40 }) as never, {});
 	const wake = await renderToStream(
 		relayArtifact({
-			delayMs: 40,
+			delayMs: pastFlush + 40,
 			prerenderWakeModuleUrl: '/build/prerender-wake-relay.js',
 		}) as never,
 		{},
@@ -645,15 +649,32 @@ test('renderToStream renders inline when the runner beats the first-flush deadli
 	expect(await collect(stream.appends())).toHaveLength(0);
 });
 
+test('a value a database round trip answers in 120 ms renders inline: the first flush waits as long as a navigation would', async () => {
+	const stream = await renderToStream(relayArtifact({ delayMs: 120 }) as never, {});
+
+	expect(stream.pendingArmCount).toBe(0);
+	expect(stream.shell).toContain('Relay report ready');
+	expect(stream.shell).not.toContain('Scanning channels');
+	expect(stream.shell).not.toContain('m:arm');
+});
+
+test('a value slower than the navigation deadline still streams behind its @pending arm', async () => {
+	const stream = await renderToStream(relayArtifact({ delayMs: pastFlush + 400 }) as never, {});
+
+	expect(stream.pendingArmCount).toBe(1);
+	expect(stream.shell).toContain('Scanning channels');
+	expect(stream.shell).not.toContain('Relay report ready');
+});
+
 // T116 best-effort 4: the render-context threading exists exactly so that
 // two overlapping streamed responses cannot bleed values, boundary chunks, or
 // snapshot patches into each other — even when they share graph node ids.
 test('two interleaved streaming renders with different props/latencies stay isolated', async () => {
 	const [slowStream, fastStream] = await Promise.all([
-		renderToStream(relayArtifact({ delayMs: 60 }) as never, {
+		renderToStream(relayArtifact({ delayMs: pastFlush + 60 }) as never, {
 			props: { headline: 'Alpha uplink ready' },
 		}),
-		renderToStream(relayArtifact({ delayMs: 15 }) as never, {
+		renderToStream(relayArtifact({ delayMs: pastFlush + 15 }) as never, {
 			props: { headline: 'Beta uplink ready' },
 		}),
 	]);
@@ -700,8 +721,8 @@ test('two interleaved streaming renders with different props/latencies stay isol
 test('streamed commit invocations carry compiler-known dependency edges onto streamed boundaries', async () => {
 	const stream = await renderToStream(
 		orchardArtifact([
-			{ key: 'weather', delayMs: 25, label: 'Weather feed live' },
-			{ key: 'advice', delayMs: 25, label: 'Prune after the frost', dependsOn: ['weather'] },
+			{ key: 'weather', delayMs: pastFlush + 25, label: 'Weather feed live' },
+			{ key: 'advice', delayMs: pastFlush + 25, label: 'Prune after the frost', dependsOn: ['weather'] },
 		]) as never,
 		{},
 	);
@@ -717,8 +738,8 @@ test('streamed commit invocations carry compiler-known dependency edges onto str
 test('two boundaries reading one streamed async value both stream their settled arm', async () => {
 	const stream = await renderToStream(
 		orchardArtifact([
-			{ key: 'harvest', delayMs: 30, label: 'Harvest logged' },
-			{ key: 'harvest', delayMs: 30, label: 'Harvest logged' },
+			{ key: 'harvest', delayMs: pastFlush + 30, label: 'Harvest logged' },
+			{ key: 'harvest', delayMs: pastFlush + 30, label: 'Harvest logged' },
 		]) as never,
 		{},
 	);
@@ -739,7 +760,7 @@ test('dependency edges onto inline-settled boundaries are not reveal dependencie
 	const stream = await renderToStream(
 		orchardArtifact([
 			{ key: 'weather', delayMs: 0, label: 'Weather feed live' },
-			{ key: 'advice', delayMs: 30, label: 'Prune after the frost', dependsOn: ['weather'] },
+			{ key: 'advice', delayMs: pastFlush + 30, label: 'Prune after the frost', dependsOn: ['weather'] },
 		]) as never,
 		{},
 	);
@@ -754,7 +775,7 @@ test('dependency edges onto inline-settled boundaries are not reveal dependencie
 });
 
 test('renderToStream streams the settled @catch arm with the durable error shape', async () => {
-	const stream = await renderToStream(relayArtifact({ delayMs: 40, fail: true }) as never, {});
+	const stream = await renderToStream(relayArtifact({ delayMs: pastFlush + 40, fail: true }) as never, {});
 
 	expect(stream.shell).toContain('Scanning channels');
 	const chunks = await collect(stream.appends());

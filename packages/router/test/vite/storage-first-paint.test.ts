@@ -403,11 +403,19 @@ async function throttlingProxy(upstream: string) {
 		const url = new URL(request.url!, 'http://proxy');
 		const chunked = url.searchParams.has('chunked');
 		url.searchParams.delete('chunked');
-		const answer = await fetch(upstream + url.pathname + url.search, {
-			headers: { cookie: request.headers.cookie ?? '', accept: request.headers.accept ?? '' },
-			redirect: 'manual',
-		});
-		const body = Buffer.from(await answer.arrayBuffer());
+		let answer: Response;
+		let body: Buffer;
+		try {
+			answer = await fetch(upstream + url.pathname + url.search, {
+				headers: { cookie: request.headers.cookie ?? '', accept: request.headers.accept ?? '' },
+				redirect: 'manual',
+			});
+			body = Buffer.from(await answer.arrayBuffer());
+		} catch {
+			// A long-lived answer (the page's changes connection) is cut when the server closes.
+			response.destroy();
+			return;
+		}
 		const headers: Record<string, string> = {};
 		for (const [name, value] of answer.headers)
 			if (!['content-encoding', 'content-length', 'transfer-encoding', 'connection'].includes(name)) headers[name] = value;

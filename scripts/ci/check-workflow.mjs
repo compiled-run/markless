@@ -54,6 +54,8 @@ const NON_TEST_JOBS = new Set([
 	// Runs on every push like `typecheck`, with no content hash; the gate still needs it.
 	'typecheck-ts7',
 	'package-manager-matrix',
+	// Installs a starter's third-party dependencies from the registry, as package-manager-matrix does.
+	'cloudflare-starter',
 	'changes',
 	'benchmark',
 	'benchmark-guard',

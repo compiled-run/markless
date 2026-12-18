@@ -97,8 +97,11 @@ async function install(page: Page): Promise<void> {
 			retireProperty: '__retire',
 			handlingProperty: '__handling',
 			reaskProperty: '__reask',
+			stateShape: 2,
+			changesMetaName: 'markless-changes',
 			sharedInstances: ['__shared', 'data-shared-resume'],
 			streamExecutorGlobal: '__exec',
+			streamSwapProperty: '__swap',
 			streamedArmSelector: 'template[data-streamed]',
 			streamOpenProperty: '__streamOpen',
 			pendingDeadlineMs: deadline,
@@ -432,4 +435,14 @@ describe('a write between the click and the swap', () => {
 		expect(await h(page, (h) => h.requests())).toEqual(['/about']);
 		expect((await viewOf(page)).page).toBe('about');
 	});
+});
+
+test('a page whose inline script built its navigation state for another framework version loads the next page as a document', async () => {
+	const { page, documents } = await open();
+	await page.evaluate(() => {
+		const h = (window as unknown as { __h: { state: { config: { stateShape: number } } } }).__h;
+		h.state.config.stateShape = 0;
+	});
+	await h(page, (h) => void h.go('/about'));
+	await expect.poll(() => documents).toContain('/about');
 });

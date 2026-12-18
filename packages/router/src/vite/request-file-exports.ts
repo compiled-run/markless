@@ -1,3 +1,4 @@
+import { CHANGES_RELAY_ID } from './cloudflare-changes.ts';
 import { normalize, relative } from 'pathe';
 import { withoutLeadingSlash } from 'ufo';
 import { analyzeModule, type AnalyzedModule } from '@markless/compiler';
@@ -79,7 +80,8 @@ export default cachedEndpointHandler(handler, cache);
 `;
 	return `import handler from ${from};
 import { endpointHandler } from ${runtime('request-handler')};
-export default endpointHandler(handler);
+import { changesRelayReady } from ${JSON.stringify(CHANGES_RELAY_ID)};
+export default endpointHandler(handler, undefined, changesRelayReady);
 `;
 }
 

@@ -42,7 +42,12 @@ import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
-import { ASYNC_BOUNDARY_ARM, serializeGraphValue, valueAlongPaths } from '@markless/serializer';
+import {
+	ASYNC_BOUNDARY_ARM,
+	PROTOCOL_PROPS_GRAPH_NODE_ID,
+	serializeGraphValue,
+	valueAlongPaths,
+} from '@markless/serializer';
 import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
@@ -1716,12 +1721,18 @@ export function marklessSsrAppendChildView(context: {
 			],
 		};
 	}
+	const ownPropCell = (context.child.output?.state?.cells ?? []).some(
+		(cell) =>
+			cell.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID ||
+			cell.graphNodeId.endsWith(`:${PROTOCOL_PROPS_GRAPH_NODE_ID}`),
+	);
 	for (const update of childView.domUpdates) {
 		const mapped = marklessCsrRemapChildDomUpdate(
 			update,
 			context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
+			ownPropCell,
 		);
 		if (!mapped) continue;
 		context.domUpdates.push({

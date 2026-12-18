@@ -51,28 +51,37 @@ afterAll(async () => {
 async function splitAtArmCommit(upstream: string) {
 	let release = () => {};
 	const released = new Promise<void>((done) => (release = done));
+	let answered = () => {};
+	const firstSend = new Promise<void>((done) => (answered = done));
 	const proxy: Server = createServer(async (request, response) => {
 		const answer = await fetch(`${upstream}${request.url}`, {
 			headers: { accept: 'text/html' },
 		});
+		answered();
 		response.writeHead(answer.status, {
 			'content-type': answer.headers.get('content-type') ?? 'text/html',
 		});
 		const decoder = new TextDecoder();
 		let held = '';
 		let split = false;
-		for await (const chunk of answer.body as unknown as AsyncIterable<Uint8Array>) {
-			if (split) {
-				response.write(chunk);
-				continue;
+		try {
+			for await (const chunk of answer.body as unknown as AsyncIterable<Uint8Array>) {
+				if (split) {
+					response.write(chunk);
+					continue;
+				}
+				held += decoder.decode(chunk, { stream: true });
+				const at = held.search(/<script[^>]*>__mArm\(/);
+				if (at < 0) continue;
+				response.write(held.slice(0, at));
+				await released;
+				response.write(held.slice(at));
+				split = true;
 			}
-			held += decoder.decode(chunk, { stream: true });
-			const at = held.search(/<script[^>]*>__mArm\(/);
-			if (at < 0) continue;
-			response.write(held.slice(0, at));
-			await released;
-			response.write(held.slice(at));
-			split = true;
+		} catch {
+			// A long-lived answer (the page's changes connection) is cut when the server closes.
+			response.destroy();
+			return;
 		}
 		if (!split) response.write(held);
 		response.end();
@@ -82,8 +91,16 @@ async function splitAtArmCommit(upstream: string) {
 	return {
 		origin: `http://127.0.0.1:${port}`,
 		release,
+		firstSend,
 		close: () => new Promise<void>((done) => proxy.close(() => done())),
 	};
+}
+
+// The fixture's values wait on the server until released, so each page's first send goes out with its @pending arms.
+async function releaseValues() {
+	await expect
+		.poll(async () => (await fetch(`${server!.origin}/api/release`, { method: 'POST' })).json(), { timeout: 10_000 })
+		.toBeGreaterThan(0);
 }
 
 test('a streamed arm the woken runtime adopted before the stream commits it shows once, with no error', async () => {
@@ -92,7 +109,11 @@ test('a streamed arm the woken runtime adopted before the stream commits it show
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	try {
-		await page.goto(`${proxy.origin}/profile`, { waitUntil: 'commit' });
+		// The proxy holds every byte until the commit call, so the value is released once the server's first send has reached it.
+		const committed = page.goto(`${proxy.origin}/profile`, { waitUntil: 'commit' });
+		await proxy.firstSend;
+		await releaseValues();
+		await committed;
 		// Everything of the arm but its commit has arrived; a runtime awake now may take it first.
 		await page.locator('script[type="markless/state-patch"]').waitFor({ state: 'attached' });
 		await page.click('.tap');
@@ -126,7 +147,9 @@ async function openSettled(path: string) {
 	const page = await browser!.newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
-	await page.goto(`${server!.origin}${path}`, { waitUntil: 'load' });
+	await page.goto(`${server!.origin}${path}`, { waitUntil: 'commit' });
+	await releaseValues();
+	await page.waitForLoadState('load');
 	// Every streamed arm has committed; no idle period is awaited, since a busy CI runner may never give one.
 	await page.evaluate(
 		() =>
@@ -215,10 +238,17 @@ test('without scripting, a late value shows in a @try without @pending and stays
 	const context = await browser!.newContext({ javaScriptEnabled: false });
 	try {
 		const page = await context.newPage();
-		await page.goto(`${server!.origin}/waited`, { waitUntil: 'load' });
+		// A value an earlier test left held would satisfy the release poll before this page's own value is held.
+		await fetch(`${server!.origin}/api/release`, { method: 'POST' });
+		const waited = page.goto(`${server!.origin}/waited`, { waitUntil: 'load' });
+		await releaseValues();
+		await waited;
 		expect(await page.locator('.profile').textContent()).toBe('value waited');
 		// The whole response has arrived at load: the settled arm is in the document but only a script places it.
-		await page.goto(`${server!.origin}/profile`, { waitUntil: 'load' });
+		await fetch(`${server!.origin}/api/release`, { method: 'POST' });
+		await page.goto(`${server!.origin}/profile`, { waitUntil: 'commit' });
+		await releaseValues();
+		await page.waitForLoadState('load');
 		expect(await page.locator('template[m\\:arm]').count()).toBe(1);
 		expect(await page.locator('.profile').textContent()).toBe('loading');
 	} finally {

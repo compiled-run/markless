@@ -19,6 +19,8 @@ let root = '';
 let built: BuiltServer | undefined;
 let dev: FixtureDevServer | undefined;
 let browser: Browser | undefined;
+// The built server runs the deadline task every second, as a due-date check would; the dev server runs it when asked.
+const deadlineTask = { experimental: { tasks: true }, scheduledTasks: { '* * * * * *': ['deadline'] } };
 
 beforeAll(async () => {
 	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-live-updates-app-')));
@@ -27,11 +29,11 @@ beforeAll(async () => {
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
-	await buildFixture({ root });
+	await buildFixture({ root, nitro: deadlineTask });
 	built = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
-	dev = await startFixtureDev(root);
+	dev = await startFixtureDev(root, { nitro: deadlineTask });
 	browser = await launchBrowser(chromium);
 }, 240_000);
 
@@ -212,12 +214,15 @@ test('a page opens its EventSource in attach, follows events without showing @pe
 test('an event written straight into state that @try shows updates the page with no busy mark and no announcement', async () => {
 	const origin = built!.origin;
 	const page = await watchedPage();
+	const asked: string[] = [];
+	page.on('request', (sent) => new URL(sent.url()).pathname === '/api/job/pushed' && asked.push(sent.url()));
 	await page.goto(`${origin}/pushed`);
 	await statsUntil(origin, 'pushed', (now) => now.listening === 1);
 	await bumpAndSee(page, origin, 'pushed');
 	await bumpAndSee(page, origin, 'pushed');
 	expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
-	expect((await stats(origin, 'pushed')).reads).toBe(1);
+	// The server reads the value again after each bump to check what the page shows; the page itself asks nothing.
+	expect(asked).toEqual([]);
 	await page.close();
 });
 
@@ -250,4 +255,33 @@ test('an async value re-run by an EventSource message refreshes as quietly as a 
 	}
 	expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
 	await page.close();
+});
+
+describe.each(['built Node server', 'dev server'] as const)('a Nitro task on the %s', (name) => {
+	test('a page shows what the task changed once it finishes, and asks nothing itself', async () => {
+		const origin = servers().find(([label]) => label === name)![1];
+		const page = await watchedPage();
+		const asked: string[] = [];
+		page.on('request', (sent) => new URL(sent.url()).pathname === '/api/job/deadline' && asked.push(sent.url()));
+		await page.goto(`${origin}/deadline`);
+		const shown = Number(await page.textContent('[data-count]'));
+		if (name === 'dev server') await fetch(`${origin}/_nitro/tasks/deadline`);
+		await page.waitForFunction(
+			(before) => Number(document.querySelector('[data-count]')?.textContent) > before,
+			shown,
+			{ timeout: 5_000 },
+		);
+		expect(asked).toEqual([]);
+		expect(await seen(page)).toEqual({ pending: 0, busy: 0, announced: [] });
+		await page.close();
+	});
+});
+
+test('the built server with a scheduled task exits on SIGTERM without being killed', async () => {
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	expect((await fetch(`${server.origin}/deadline`)).status).toBe(200);
+	await server.close('SIGTERM');
+	expect(server.exitSignal()).not.toBe('SIGKILL');
 });

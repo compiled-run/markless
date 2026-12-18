@@ -895,6 +895,7 @@ export async function shikiHighlight(): Promise<Highlight> {
 			lang: 'tsrx',
 			themes: { light: LIGHT_THEME, dark: DARK_THEME },
 			defaultColor: 'light',
+			tokenizeTimeLimit: 0,
 		}).tokens;
 		return lines.map((tokens, li) => ({
 			id: `l${li}`,

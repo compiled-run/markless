@@ -114,7 +114,8 @@ test('serves API and middleware files through the router handler, importing the 
 		handlerModule('api/users/[id].get.ts', 'export default async function (http) { return http.params.id; }'),
 	).toBe(`import handler from "/app/api/users/[id].get.ts";
 import { endpointHandler } from "@markless/router/vite/runtime/request-handler";
-export default endpointHandler(handler);
+import { changesRelayReady } from "virtual:markless-router/changes-relay";
+export default endpointHandler(handler, undefined, changesRelayReady);
 `);
 	expect(
 		handlerModule('api/posts.get.ts', 'export const cache = { maxAge: 60 }; export default function () {}'),

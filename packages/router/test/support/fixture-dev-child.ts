@@ -6,11 +6,13 @@ import { FIXTURE_DEV_READY } from './fixture-dev.ts';
 
 const root = process.argv[2]!;
 const port = Number(process.argv[3]);
+const nitro = JSON.parse(process.argv[5] || 'null') as Record<string, unknown> | null;
 const server = await createServer({
 	root,
 	configFile: false,
 	logLevel: 'warn',
 	plugins: [markless(), router()],
+	...(nitro && { nitro }),
 	// The fixture is copied outside the workspace; Nitro's dev entry and the packages stay inside it.
 	server: {
 		host: '127.0.0.1',

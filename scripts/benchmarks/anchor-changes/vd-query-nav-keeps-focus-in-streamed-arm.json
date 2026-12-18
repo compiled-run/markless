@@ -1,0 +1,86 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 159,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 159,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 159,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 167,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 167,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 167,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 825,
+			"reason": "A query-only navigation hands focus back to the control its swap or a streamed @try arm replaced (owner-reported filter focus loss); any page that navigates in place can make one",
+			"date": "2026-12-18"
+		}
+	]
+}

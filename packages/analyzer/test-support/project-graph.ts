@@ -357,8 +357,9 @@ export const isCodePath = (path: string) =>
 const isTestPath = (path: string) => /\.test\.[cm]?[jt]sx?$/.test(path);
 
 const builtins = new Set(builtinModules);
+// A package name or a path never holds a scheme, so `node:fs` or a module the deploy target provides is never a repo file.
 const isExternalScheme = (specifier: string) =>
-	/^(node|bun|virtual|data|https?|file):/.test(specifier) ||
+	/^[a-z][a-z0-9+.-]+:/i.test(specifier) ||
 	specifier.startsWith('\0') ||
 	builtins.has(specifier) ||
 	builtins.has(specifier.split('/')[0]);

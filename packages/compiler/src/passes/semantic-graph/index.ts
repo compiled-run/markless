@@ -63,6 +63,7 @@ import {
 } from '../../ast/tsrx.ts';
 import {
 	collectConditionalBranchText,
+	placeBranchArmText,
 	collectElement,
 	collectElementHandleDiagnostics,
 	collectMaybeAbsentElementHandles,
@@ -738,6 +739,7 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 					const guards: ArmGuard[] = chain.tests
 						.slice(0, Math.min(arm + 1, chain.tests.length))
 						.flatMap((test, index) => (test ? [{ kind: 'if', test, holds: index === arm }] : []));
+					placeBranchArmText(body, arm, state);
 					withArm(state, site, arm, () =>
 						withArmGuards(state, guards, () => walkBranch(body, state)),
 					);

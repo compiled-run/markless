@@ -1,3 +1,4 @@
+import { CHANGES_PATH } from '@markless/web/fns/changes-protocol';
 import { cp, mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
@@ -83,7 +84,8 @@ function quiet(page: Page, held: (url: string) => boolean): () => Promise<void> 
 	const open = new Set<Request>();
 	let changed: () => void = () => {};
 	page.on('request', (request) => {
-		if (!held(request.url())) open.add(request);
+		// The page's changes connection stays open for as long as the page does.
+		if (!held(request.url()) && new URL(request.url()).pathname !== CHANGES_PATH) open.add(request);
 	});
 	const done = (request: Request) => {
 		open.delete(request);

@@ -23,6 +23,9 @@ import { resumeScalarRowEventFromPayloadDocument } from '../src/event-only-lean/
 import { createResumeRuntime } from '../src/index.ts';
 import { renderCsrRuntime } from '../src/render-csr.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
+
+// The streamed value is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
 import { renderToString } from '../src/render-to-string.ts';
 import { createResumeRuntime as createDebugResumeRuntime } from '../src/resume-runtime.ts';
 
@@ -293,12 +296,12 @@ describe('debug registration mirrors successful framework wiring', () => {
 
 	test('fully strips unflagged streamed preparation and executes flagged arm registration', async () => {
 		(globalThis as any).__MARKLESS_DEBUG_ENABLED__ = false;
-		const plain = await renderToStream(streamArtifact() as never);
+		const plain = await renderToStream(streamArtifact() as never, { clock: firstSendGone });
 		let plainOutput = '';
 		for await (const value of plain.appends()) plainOutput += value;
 		expect(plainOutput).not.toContain('const nodes = [r]');
 		(globalThis as any).__MARKLESS_DEBUG_ENABLED__ = true;
-		const stream = await renderToStream(streamArtifact() as never);
+		const stream = await renderToStream(streamArtifact() as never, { clock: firstSendGone });
 		let chunk = '';
 		for await (const value of stream.appends()) chunk += value;
 		const source = requiredScriptContent(

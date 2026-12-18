@@ -48,7 +48,9 @@ async function open(path: string): Promise<{ page: Page; errors: string[] }> {
 test('a retried @try redraws its arm without reading the page\'s http in the browser', async () => {
 	const { page, errors } = await open('/retry');
 	expect(await page.locator('[data-mode]').textContent()).toBe('still');
-	await page.click('button');
+	// A page that shows loaded values loads a failed one again once its changes connection opens; otherwise the press does.
+	const retry = page.locator('button');
+	if (await retry.isVisible()) await retry.click({ timeout: 2_000 }).catch(() => {});
 	await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
 	expect(await page.locator('[data-path]').textContent()).toBe('/retry');
 	expect(await page.locator('[data-mode]').textContent()).toBe('still');
