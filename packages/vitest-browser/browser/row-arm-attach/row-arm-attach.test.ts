@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import AsyncRowsPage from './async-rows-page.tsrx';
 import RowsPage from './rows-page.tsrx';
+import { until } from './until.ts';
 
 afterEach(cleanup);
 
@@ -35,13 +36,13 @@ async function withoutErrors(run: () => Promise<void>) {
 }
 
 async function opensArms() {
-	await expect.poll(() => document.querySelector('[data-link="b"]')).not.toBeNull();
+	await until(() => document.querySelector('[data-link="b"]') !== null, true);
 	one('[data-return="b"]').click();
-	await expect.poll(() => one('[data-link="b"]').dataset.attached).toBe('yes');
+	await until(() => one('[data-link="b"]').dataset.attached, 'yes');
 	expect(document.activeElement).toBe(one('[data-link="b"]'));
 
 	one('[data-return="c"]').click();
-	await expect.poll(() => one('[data-link="c"]').dataset.attached).toBe('yes');
+	await until(() => one('[data-link="c"]').dataset.attached, 'yes');
 	expect(document.activeElement).toBe(one('[data-link="c"]'));
 	expect(one('[data-link="b"]').dataset.attached).toBeUndefined();
 }
@@ -55,7 +56,7 @@ for (const [mode, draw] of [
 			await draw();
 			await opensArms();
 			one('[data-count]').click();
-			await expect.poll(() => one('[data-count]').textContent).toBe('pressed 1');
+			await until(() => one('[data-count]').textContent, 'pressed 1');
 		});
 	});
 }
@@ -69,10 +70,10 @@ for (const [mode, draw] of [
 			await draw();
 			await opensArms();
 			await userEvent.keyboard('{ArrowDown}');
-			await expect.poll(() => one('[data-keys]').textContent).toBe('keys 1');
+			await until(() => one('[data-keys]').textContent, 'keys 1');
 			expect(document.activeElement).toBe(one('[data-link="a"]'));
 			await userEvent.keyboard('{ArrowDown}');
-			await expect.poll(() => one('[data-keys]').textContent).toBe('keys 2');
+			await until(() => one('[data-keys]').textContent, 'keys 2');
 		});
 	});
 }

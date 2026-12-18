@@ -23,6 +23,19 @@ function noErrorOverlay(): Plugin {
 	};
 }
 
+// A module whose file name starts `served-late-` is served 1.5 s late, the way a cold runner serves a page's later code.
+function servedLateModules(): Plugin {
+	return {
+		name: 'markless-test:served-late-modules',
+		configureServer(server) {
+			server.middlewares.use((request, _response, next) => {
+				if (request.url?.includes('/served-late-')) setTimeout(next, 1500);
+				else next();
+			});
+		},
+	};
+}
+
 // Off-page coordinates so no element, in any tester frame, sits under the mouse.
 const parkPointer: BrowserCommand<[]> = async ({ page }) => {
 	await page.mouse.move(-1, -1);
@@ -41,7 +54,7 @@ const throttleCpu: BrowserCommand<[rate: number]> = async ({ page }, rate) => {
 // playwright provider. The markless plugin compiles .tsrx fixtures; testSSR
 // rewrites string and first-flush streaming markers into SSR browser commands.
 export default defineProject({
-	plugins: [testSSR(), executedModulesPlugin(), markless(), noErrorOverlay()],
+	plugins: [testSSR(), executedModulesPlugin(), markless(), noErrorOverlay(), servedLateModules()],
 	test: {
 		name: 'browser',
 		include: ['browser/**/*.test.ts'],

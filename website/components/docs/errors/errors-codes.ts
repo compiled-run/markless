@@ -1800,6 +1800,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_PAYLOAD_INVALID.ts'),
 	},
+	MARKLESS_PLAIN_EXPORT_NAME_RESERVED: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_PLAIN_EXPORT_NAME_RESERVED.ts'),
+	},
 	MARKLESS_PRERENDER_BOUNDARY_MISSING: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

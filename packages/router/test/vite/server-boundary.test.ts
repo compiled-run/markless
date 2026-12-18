@@ -175,6 +175,36 @@ describe('server-only code and server env values stay out of the browser', () =>
 		expect(message).not.toContain(BUILD_KEY);
 	});
 
+	test('a plain export of a .tsrx file that reaches a server/ module stops the build and names the export', async () => {
+		const message = await buildError(await app('plain-export-server'));
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expectChain(message, ['pages/plain-export-server.tsrx', 'server/vendors.ts']);
+		expect(message).toContain('its plain export `totalFor` imports the next module');
+		expect(message).toContain('Fix for `totalFor`');
+	});
+
+	test('a plain export of a .tsrx file that reaches a Node built-in stops the build and names the export', async () => {
+		const message = await buildError(await app('plain-export-node'));
+		expect(message).toContain('MARKLESS_NODE_IN_BROWSER');
+		expect(message).toContain('node:fs');
+		expect(message).toContain('its plain export `readNotes` imports it');
+		expect(message).toContain('Fix for `readNotes`');
+	});
+
+	test('a plain export that reaches server/ only through the import.meta.env.SSR split builds', async () => {
+		const root = await app('plain-export-split');
+		vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
+		try {
+			await buildFixture({ root });
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		const shipped = (await filesUnder(join(root, '.output/public'))).filter((file) =>
+			file.endsWith('.js'),
+		);
+		for (const file of shipped) expect(await readFile(file, 'utf8')).not.toContain(BUILD_KEY);
+	});
+
 	test('the import.meta.env.SSR split keeps server/ and the key out of the browser and reads the key at run time', async () => {
 		const root = await app();
 		vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);

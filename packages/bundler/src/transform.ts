@@ -48,6 +48,7 @@ import type {
 } from './types.ts';
 import {
 	MARKLESS_VIRTUAL_PREFIX,
+	PLAIN_EXPORT_IMPORTS_META,
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
@@ -557,6 +558,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		...(input.directCsr === true && compiled.publicRenderModule.moduleSource
 			? { directCsr: true }
 			: {}),
+		...(compiled.publicRenderModule.plainExports
+			? {
+					plainExports: compiled.publicRenderModule.plainExports.names.map(
+						(entry) => entry.exportName,
+					),
+				}
+			: {}),
 	};
 	// The settle module and the fill plan travel together: both exist only for a
 	// prerendered page whose wake variant is emitted, so a page that never ships
@@ -1006,6 +1014,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					sharedDefinitionExports: compiled.moduleGraphInterface?.sharedDefinitions?.map(
 						(published) => published.exportName,
 					),
+					plainExports: compiled.publicRenderModule.plainExports,
 					hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
 					symbols: symbolRows,
 					behaviorSymbols,
@@ -1015,6 +1024,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				input.filename,
 			)),
 		map: null,
+		...(compiled.publicRenderModule.plainExports?.importSources.length
+			? {
+					meta: {
+						[PLAIN_EXPORT_IMPORTS_META]: compiled.publicRenderModule.plainExports.importSources,
+					},
+				}
+			: {}),
 		virtualModules,
 		manifest,
 		compilerWarnings,
