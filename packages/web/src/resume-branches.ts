@@ -13,6 +13,8 @@ import type {
 	ResumeViewRecord,
 } from './resume-types.ts';
 
+declare const __MARKLESS_ARM_TEXT__: boolean;
+
 type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
@@ -237,7 +239,7 @@ function createBranchRegistration(
 					id: `branch-${kind}:${branch.armBoundaryId ? `${branch.armBoundaryId}>` : ''}${branch.id}:${read.graphNodeId}:${read.path.join('.')}`,
 					graphNodeId: read.graphNodeId,
 					path: read.path,
-					async run(value: unknown) {
+					async run() {
 						if (!wired()) return release();
 						// Hold the prior arm while the deciding async computed re-runs (the branch's only test read).
 						if (kind === 'test' && input.holdPendingFlip?.(read.graphNodeId)) return;
@@ -245,10 +247,11 @@ function createBranchRegistration(
 							? readBranchArm(input.graph, branch)
 							: currentArm;
 						if (kind === 'test' ? arm === currentArm : arm !== currentArm) return;
-						const text = kind === 'content' ? read.text : undefined;
+						// An app with no such text compiles this out: its builds set the flag only when some module has it.
+						const text = (typeof __MARKLESS_ARM_TEXT__ === 'undefined' || __MARKLESS_ARM_TEXT__) && kind === 'content' ? read.text : undefined;
 						if (text)
 							return text.arm === arm
-								? (await import('./fns/branch-arm-text.ts')).branchArmTextJournal(branch.id, text, value)
+								? (await import('./fns/branch-arm-text.ts')).branchArmTextJournal(branch.id, text, input.graph.read(read.graphNodeId, read.path))
 								: undefined;
 						return replaceArmRange(arm);
 					},

@@ -1,5 +1,7 @@
 import type { DomJournalEntry, DomJournalListener } from '@markless/runtime';
 
+declare const __MARKLESS_ARM_TEXT__: boolean;
+
 type RangeJournal = typeof import('./dom-journal.ts');
 // Even an evaluated module's import() costs a task.
 let rangeJournal: RangeJournal | undefined;
@@ -9,7 +11,7 @@ let rangeJournalLoad: Promise<RangeJournal> | undefined;
 export function isDirectJournalEntry(entry: DomJournalEntry): boolean {
 	return (
 		(entry.type === 'setText' || entry.type === 'setAttr' || entry.type === 'setProp') &&
-		!entry.locator.endsWith(':start')
+		!((typeof __MARKLESS_ARM_TEXT__ === 'undefined' || __MARKLESS_ARM_TEXT__) && entry.locator.endsWith(':start'))
 	);
 }
 

@@ -2,6 +2,8 @@ import type { DomJournalEntry } from '@markless/runtime';
 import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.ts';
 import { marklessControlWriteHeld } from './control-edit-hold.ts';
 
+declare const __MARKLESS_ARM_TEXT__: boolean;
+
 type DirectJournalTarget = {
 	textContent?: string | null;
 	setAttribute?: (name: string, value: string) => void;
@@ -21,7 +23,7 @@ export function applyDirectJournalEntries(
 	for (const entry of entries) {
 		if (
 			(entry.type !== 'setText' && entry.type !== 'setAttr' && entry.type !== 'setProp') ||
-			entry.locator.endsWith(':start')
+			((typeof __MARKLESS_ARM_TEXT__ === 'undefined' || __MARKLESS_ARM_TEXT__) && entry.locator.endsWith(':start'))
 		) {
 			deferred.push(entry);
 			continue;

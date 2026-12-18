@@ -144,3 +144,26 @@ export default function Mixed() @{
 	const [branch] = result.protocolView.branches ?? [];
 	expect(branch?.contentReads?.[0]).not.toHaveProperty('text');
 });
+
+// The build ships the arm-text writer only when some module demands it, so an app with none pays nothing for it.
+test('a module with placed arm text demands the arm-text runtime; one without does not', async () => {
+	const placed = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	expect(placed.runtimeDemandMap?.armText).toBe(true);
+	const unplaced = await compileTsrxModule({
+		filename: 'src/Plain.tsrx',
+		source: `import { state } from '@markless/core';
+
+export default function Plain() @{
+	let count = state(0);
+
+	<div>
+		@if (count > 0) {
+			<span>{count}</span>
+		}
+	</div>
+}
+`,
+		symbols: [],
+	});
+	expect(unplaced.runtimeDemandMap).not.toHaveProperty('armText');
+});
