@@ -213,6 +213,7 @@
 		"packages/router/test/vite/repeat-key-from-fields.test.ts",
 		"packages/router/test/vite/request-context.test.ts",
 		"packages/router/test/vite/resume-first-gestures.test.ts",
+		"packages/router/test/vite/retry-failed-gate.test.ts",
 		"packages/router/test/vite/retry-resume-locator.test.ts",
 		"packages/router/test/vite/retry-server-only.test.ts",
 		"packages/router/test/vite/route-bound-kept-part.test.ts",

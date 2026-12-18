@@ -189,7 +189,15 @@ function createNode(asyncComputed: RuntimeGraphAsyncComputed): RuntimeAsyncCompu
 	};
 	return {
 		...asyncComputed,
-		phase: snapshot.status === 'pending' ? NODE_PLANNED : snapshot.status === 'idle' ? NODE_IDLE : NODE_SETTLED,
+		// A gate that arrives rejected took on its input's failure, as no handler runs before resume.
+		phase:
+			snapshot.status === 'pending'
+				? NODE_PLANNED
+				: snapshot.status === 'idle'
+					? NODE_IDLE
+					: asyncComputed.boundaryGate && snapshot.status === 'rejected'
+						? NODE_BLOCKED
+						: NODE_SETTLED,
 		snapshot,
 		version: snapshot.version,
 	};
