@@ -1,6 +1,9 @@
 // The swap half of fragment navigation; the inline link bridge (vite/fragment-navigation.ts) fetches, this module commits.
 import type { ModulePreloadInput } from '@markless/web/render-to-string';
 
+/** The shape of the navigation state a page's inline script builds; bump it whenever that state's members change. */
+export const FRAGMENT_STATE_SHAPE = 1;
+
 // The swap's lazy modules with their imports: shared-swap's, then kept-swap's.
 export type FragmentSwapModules = readonly [shared: readonly string[], kept: readonly string[]];
 
@@ -66,6 +69,7 @@ export interface FragmentNavigationConfig {
 	readonly strictMoves: boolean;
 	// Development only: the document property where the dev client answers whether this tab's code predates a page edit.
 	readonly devStaleCode?: string;
+	readonly stateShape: number;
 	// Performance mark names: [budget spent, guessing skipped].
 	readonly prefetchMarks: readonly [budgetSpent: string, skipped: string];
 	// [intent, viewport, idle]: 0 never, 1 on a fast link, 2 on any (never under Save-Data or in a hidden tab).
@@ -1212,6 +1216,8 @@ export async function navigate(
 		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
+	// The page's inline script built this state for another framework version: the destination loads as a document once.
+	if (state.config.stateShape !== FRAGMENT_STATE_SHAPE) return fallback(url.href);
 	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
 	const devStaleCode = state.config.devStaleCode;
 	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())

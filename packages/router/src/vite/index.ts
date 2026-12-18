@@ -61,7 +61,7 @@ import {
 	renameClientAssetChunks,
 	writeClientAssetsManifest,
 } from './client-assets-manifest.ts';
-import type { FragmentSwapModules } from './entries/fragment-entry.ts';
+import { FRAGMENT_STATE_SHAPE, type FragmentSwapModules } from './entries/fragment-entry.ts';
 import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
@@ -466,8 +466,11 @@ function routerConfigPlugin(
 			async handler(source, importer, options) {
 				const swap = source === SHARED_SWAP_MODULE || source === KEPT_SWAP_MODULE;
 				if (source !== NAVIGATION_POLYFILL_MODULE && !swap) return null;
+				// Named fields only: spreading the hook's options reads its deprecated `ssr` flag.
 				const resolved = await this.resolve(source, importer, {
-					...options,
+					kind: options.kind,
+					custom: options.custom,
+					isEntry: options.isEntry,
 					skipSelf: true,
 				});
 				if (resolved && swap)
@@ -1367,6 +1370,7 @@ function linkBridgeFilesPlugin(
 					fragmentNavigationSource: minifiedFragmentNavigationSource(),
 					fragmentNavigationRunSource:
 						minifiedFragmentNavigationSource(runFragmentNavigation),
+					fragmentStateShape: FRAGMENT_STATE_SHAPE,
 					fragmentNavigationViewportSource:
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
@@ -1438,6 +1442,7 @@ function serverEntrySource(
 		`  fragmentPressSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchSwapModulesAtPress))},`,
 		`  fragmentNavigationSource: ${JSON.stringify(minifiedFragmentNavigationSource())},`,
 		`  fragmentNavigationRunSource: ${JSON.stringify(minifiedFragmentNavigationSource(runFragmentNavigation))},`,
+		`  fragmentStateShape: ${FRAGMENT_STATE_SHAPE},`,
 		`  fragmentNavigationViewportSource: ${JSON.stringify(minifiedFragmentNavigationSource(watchViewport))},`,
 		`  idleFilesSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchFilesAtIdle))},`,
 		...(options.prefetch === undefined
