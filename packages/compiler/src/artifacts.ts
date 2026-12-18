@@ -2321,6 +2321,8 @@ export type SemanticGraphArtifact = {
 	readonly sharedCallbackBindings: ReadonlyArray<SemanticSharedCallbackBinding>;
 	readonly hostNodes: ReadonlyArray<SemanticHostNode>;
 	readonly keyedRepeats: ReadonlyArray<SemanticKeyedRepeat>;
+	/** A page that reads its query only in computed values and markup: a navigation that changes only the query updates it in place, so its `url` is live in the browser. */
+	readonly pageQueryInPlace?: true;
 	/**
 	 * A `@for` written straight inside a component's tag whose rows this module cannot place, because it was analyzed
 	 * without the child's interface. Left out of `keyedRepeats`; a build that places rows itself (native) still reads it.

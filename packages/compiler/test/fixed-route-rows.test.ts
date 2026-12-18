@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-// A page's props come from the router, which renders the page once and never
-// changes them in place. Rows that read only those props (through computeds)
-// and their own items can never change in the browser, so their record ships
-// no row markup and the page demands no row-building runtime.
+// A page's path comes from the router, which renders a page anew for a new path.
+// Rows that read only the path (through computeds) and their own items can never
+// change in the browser, so their record ships no row markup and the page demands
+// no row-building runtime. Rows over the query can: a query-only navigation
+// updates the page in place.
 async function compile(source: string, routeRoot: boolean) {
 	const result = await compileTsrxModule({
 		filename: 'pages/index.tsrx',
@@ -23,7 +24,7 @@ const fromProps = `import { computed, state } from '@markless/core';
 
 export default function Page({ url }) @{
 	let picked = state('');
-	const items = computed(() => url.search.split('&').map((part) => ({ id: part, label: part.toUpperCase() })));
+	const items = computed(() => url.pathname.split('/').map((part) => ({ id: part, label: part.toUpperCase() })));
 	<main>
 		<p>{picked}</p>
 		<ul>
@@ -54,10 +55,18 @@ test('the same rows on a module that may be rendered as a child keep their row m
 	expect(demand).toContain('web/fns/row-mint');
 });
 
+test("rows over a page root's query keep their row markup: a query-only navigation changes them in place", async () => {
+	const overQuery = fromProps.replace("url.pathname.split('/')", "url.search.split('&')");
+	const { repeat, demand } = await compile(overQuery, true);
+	expect(repeat).not.toHaveProperty('fixed');
+	expect(repeat).toHaveProperty('rowTemplate');
+	expect(demand).toContain('web/fns/row-mint');
+});
+
 test('rows over page state, or rows that show page state, can change', async () => {
 	const overState = fromProps.replace(
-		"const items = computed(() => url.search.split('&')",
-		"const items = computed(() => (picked + url.search).split('&')",
+		"const items = computed(() => url.pathname.split('/')",
+		"const items = computed(() => (picked + url.pathname).split('/')",
 	);
 	expect((await compile(overState, true)).repeat).not.toHaveProperty('fixed');
 	const showsState = fromProps.replace(

@@ -1408,7 +1408,7 @@ function fixedRows(
 ): boolean {
 	const graph = input.semanticGraph;
 	const root = renderDataOf(input).root?.componentName;
-	if (input.source?.routeRoot !== true || !graph || !root || repeat.enclosingRepeatId)
+	if (input.source?.routeRoot !== true || !graph || graph.pageQueryInPlace || !root || repeat.enclosingRepeatId)
 		return false;
 	const semantic = graph.keyedRepeats.find((candidate) => candidate.id === repeat.id);
 	const chunk = renderDataOf(input).chunks.find(
@@ -1435,7 +1435,7 @@ function invariantInBrowser(
 		(candidate) => candidate.id === graphNodeId && (candidate.componentName ?? root) === root,
 	);
 	if (!binding || binding.sharedDefinitionId !== undefined) return false;
-	if (binding.kind === 'prop') return true;
+	if (binding.kind === 'prop') return graph.pageQueryInPlace !== true;
 	if (binding.kind !== 'computed' || binding.storage) return false;
 	// An async value is asked again in the browser (a return re-ask, a reset), so its rows can change.
 	if (binding.async || binding.asyncCapable) return false;

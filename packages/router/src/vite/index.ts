@@ -79,6 +79,7 @@ import {
 } from './fragment-navigation.ts';
 import { prefetches, prefetchPolicy, type RouterPrefetch } from './prefetch-policy.ts';
 import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
+import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
@@ -1462,6 +1463,7 @@ function serverEntrySource(
 		`  fragmentEntryPath,`,
 		`  fragmentSwapModules,`,
 		`  fragmentPressSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchSwapModulesAtPress))},`,
+		`  fragmentInPlaceSource: ${JSON.stringify(minifiedFragmentNavigationSource(updateQueryInPlace))},`,
 		`  fragmentNavigationSource: ${JSON.stringify(minifiedFragmentNavigationSource())},`,
 		`  fragmentNavigationRunSource: ${JSON.stringify(minifiedFragmentNavigationSource(runFragmentNavigation))},`,
 		`  fragmentStateShape: ${FRAGMENT_STATE_SHAPE},`,

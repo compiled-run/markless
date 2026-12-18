@@ -110,8 +110,9 @@ render of a `#/` route.
   replaced, a custom element is replaced unless it is unchanged, and a form
   control shows the value the server rendered for the next page.
 - The address and its history entry change when the navigation commits: in
-  the task that swaps the next page in, never at the click, so the address bar
-  never names a page that is not on screen. `replace` replaces the current
+  the task that swaps the next page in, so the address bar never names a page
+  that is not on screen. A navigation updated in place (below) commits at the
+  click: its page is already on screen. `replace` replaces the current
   entry at that moment instead of adding one. The leaving page stays on screen
   and interactive until the next page's response has ended or the navigation
   deadline (`MARKLESS_NAV_SETTLE_DEADLINE_MS`) has passed since the click; past
@@ -139,6 +140,26 @@ render of a `#/` route.
   the next page starts, exactly as on a landing. Attributes a script set on the
   container stay, and the document's nodes before the start comment and after
   the end comment are not touched.
+- A navigation updated in place: a link, a GET form, `navigate()`, Back or Forward that
+  changes only the query of the page shown (same path, no `#`) updates that
+  page instead of fetching it, when the build finds that the page reads its
+  query only in `computed()` values and markup expressions. The page's `url`
+  is a read-only value derived from the address, so in the task of the click
+  the address and its history entry change, `url` becomes the new URL, and
+  what reads it re-runs as it does for any value it depends on: a sync
+  computed over values already loaded shows its result in the next frame, and
+  an async computed whose inputs changed loads only its own value. Nothing is
+  fetched for the page and nothing is swapped; focus, scroll and the page's
+  `state()` values stay. `http` is not read again: what the page works out
+  from it keeps its landing value. A page that reads its query any other way
+  (a plain `const` over `url` in the page body, an event handler, a helper
+  handed the whole `url`, a component's prop or child, a markup expression
+  holding a function, `http.url`, `http.request.url`, or `http` or
+  `http.request` handed on whole; `http.request.headers` and
+  `http.request.method` carry no address) is fetched and swapped as above.
+  The build decides this from the page's code; nothing is written for it, a
+  page that does not read its query ships nothing for it, and `PageProps` is
+  unchanged.
 
 ## Page request and response
 

@@ -130,6 +130,7 @@ import { buildResultImports, collectBuildResultCalls } from './build-results.ts'
 import { serverOnlyPropReads } from './server-only-prop-reads.ts';
 import { chunkRootIsOneElement } from '../row-range.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
+import { pageReadsQueryOnlyInComputedsAndMarkup } from './page-query-reads.ts';
 
 export async function buildSemanticGraph(
 	input: SemanticGraphInput,
@@ -171,6 +172,18 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 	});
 	state.walk = walk;
+	if (
+		state.routeRoot &&
+		pageReadsQueryOnlyInComputedsAndMarkup(state.semantic(), {
+			frameworkApiImports,
+			serverOnlyPropNames: new Set(
+				state.serverOnlyProps
+					.filter((prop) => prop.exportName === 'default')
+					.map((prop) => prop.propName),
+			),
+		})
+	)
+		graph.pageQueryInPlace = true;
 	collectMemberTagTargets(statements, state);
 	for (const statement of statements) {
 		const declaration =

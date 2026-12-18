@@ -12,13 +12,15 @@ import type { WalkState } from './types.ts';
 /**
  * Whether a component prop the parent works out with plain code keeps the value it rendered with: it reads
  * module values, globals and body consts over them, and no graph value the browser can change. A page's own
- * props count as fixed, since the router renders a page anew rather than changing them.
+ * props count as fixed, since the router renders a page anew rather than changing them, unless a query-only
+ * navigation updates the page in place.
  */
 export function readsOnlyFixedValues(expression: AnyNode, state: WalkState): boolean {
 	const inlined = inlineRenderLocals(expression, state);
 	if (inlined.kind !== 'inlined') return false;
 	const pageProps =
 		state.routeRoot &&
+		state.graph.pageQueryInPlace !== true &&
 		state.graph.components.find((component) => component.name === state.currentComponentName)
 			?.exportName === 'default';
 	return [expression, ...inlined.definitions].every((node) =>

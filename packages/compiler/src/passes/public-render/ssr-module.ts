@@ -399,6 +399,7 @@ export function emitPublicSsrRenderModule(
 		'		structure: marklessSsrRendered.structure,',
 		'		structureTokens: marklessSsrRendered.structureTokens,',
 		'		...(marklessSsrChildren.some((marklessSsrChild) => marklessSsrChild.output.keptState) ? { keptState: true } : {}),',
+		...(input.semanticGraph.pageQueryInPlace ? ['		queryInPlace: true,'] : []),
 		...(widgetFallbacksOutputField(input, rootInfo.componentName)
 			? [`	${widgetFallbacksOutputField(input, rootInfo.componentName).slice(2)},`]
 			: []),

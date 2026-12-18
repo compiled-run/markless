@@ -112,6 +112,8 @@ import {
 } from '../fragment-navigation.ts';
 import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
+import { updateQueryInPlace } from '../query-in-place.ts';
+import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/protocol-constants.ts';
 import {
 	prefetches,
 	prefetchPolicy,
@@ -170,6 +172,8 @@ export interface ServerEntryOptions {
 	readonly fragmentSwapModules?: FragmentSwapModules;
 	// The relay that fetches them, minified by the build (the source form serves otherwise).
 	readonly fragmentPressSource?: string;
+	// What a page updated in place by a query-only navigation serves ahead of the link bridge, minified the same way.
+	readonly fragmentInPlaceSource?: string;
 	// The inline half of fragment navigation, minified by the build (the source form serves otherwise).
 	readonly fragmentNavigationSource?: string;
 	// The half of fragment navigation the bridge loads on the first link intent or at idle, minified the same way.
@@ -542,6 +546,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 						source: options.idleFilesSource ?? fetchFilesAtIdle.toString(),
 					},
 			fragment ? undefined : options.routeFilePreloads?.[file],
+			fragmentBridge && options.resumeEntryPath
+				? updateQueryInPlaceScript(options)
+				: undefined,
 		);
 		let rendersStorage = false;
 		// The change version the page's answers include, read before they load.
@@ -889,6 +896,8 @@ function routedPageArtifact(
 	idlePreloads?: readonly string[],
 	idleFiles?: { readonly files: readonly (readonly [string, number])[]; readonly source: string },
 	filePreloads?: readonly { readonly href: string }[],
+	// The script a page the build updates in place for a query-only navigation serves ahead of the link bridge.
+	queryInPlace?: string,
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -927,12 +936,16 @@ function routedPageArtifact(
 					)
 				: '';
 			const press = fragment && swapModules ? swapModulesAtPress(output, swapModules) : '';
+			const inPlace =
+				queryInPlace && (output as { readonly queryInPlace?: true }).queryInPlace
+					? queryInPlace
+					: '';
 			const stateWithProps = withPagePropsCell(output.state, pageProps);
-			return routeScript || linkBridge || press || stateWithProps !== output.state
+			return routeScript || linkBridge || press || inPlace || stateWithProps !== output.state
 				? {
 						...output,
 						state: stateWithProps,
-						html: `${output.html}${routeScript}${linkBridge}${press}`,
+						html: `${output.html}${inPlace}${routeScript}${linkBridge}${press}`,
 					}
 				: output;
 		},
@@ -940,6 +953,17 @@ function routedPageArtifact(
 }
 
 type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
+
+function updateQueryInPlaceScript(options: ServerEntryOptions): string {
+	const args = [
+		options.resumeEntryPath,
+		PAGE_URL_FOLLOW_EXPORT,
+		CONTAINER_ATTRIBUTE,
+		REPLACE_ATTRIBUTE,
+		MARKLESS_ROUTER_RENDERED_EVENT,
+	].map((value) => JSON.stringify(value));
+	return `<script>(${options.fragmentInPlaceSource ?? updateQueryInPlace.toString()})(document,${args.join(',')})</script>`;
+}
 
 // Only a page whose render keeps state across a navigation names the swap's lazy modules and the relay that fetches them at a press.
 function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): string {

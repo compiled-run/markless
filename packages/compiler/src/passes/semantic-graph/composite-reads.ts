@@ -625,7 +625,11 @@ function readsIntoPageProps(
 	state: WalkState,
 	propObjectRoots?: ReadonlySet<string>,
 ): boolean {
-	if (!state.routeRoot || !dependencies.every((dependency) => dependency.graphNodeId.startsWith('prop:')))
+	if (
+		!state.routeRoot ||
+		state.graph.pageQueryInPlace === true ||
+		!dependencies.every((dependency) => dependency.graphNodeId.startsWith('prop:'))
+	)
 		return false;
 	if (
 		state.graph.components.find((component) => component.name === state.currentComponentName)
