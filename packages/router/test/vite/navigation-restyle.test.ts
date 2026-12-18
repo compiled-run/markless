@@ -124,8 +124,34 @@ test('a navigation from a link the swap removes restyles the whole document once
 	await page.waitForLoadState('networkidle');
 	// Removing the focused link mid-swap would force a style recalculation of the half-built document.
 	expect(await wholeDocumentRestyles(page, '[data-in-page]', 'Beta')).toBe(1);
-	expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 	expect(errors).toEqual([]);
+	await page.close();
+});
+
+const focusedAfter = async (page: Page, press: string) => {
+	await page.locator(press).focus();
+	await page.keyboard.press('Enter');
+	await page.waitForURL((url) => url.pathname === '/beta');
+	await page.locator('[data-title]', { hasText: 'Beta' }).waitFor();
+	return page.waitForFunction(() => {
+		const focused = document.activeElement;
+		return focused && focused !== document.body && (focused.getAttribute('data-title') !== null ? 'heading' : focused.getAttribute('data-top') ?? focused.tagName);
+	}, undefined, { timeout: 2000 }).then((handle) => handle.jsonValue()).catch(() => 'body');
+};
+
+test('a navigation from a link the swap removes moves focus to the new page heading, never leaving it on the body', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/alpha`);
+	await page.waitForLoadState('networkidle');
+	expect(await focusedAfter(page, '[data-in-page]')).toBe('heading');
+	await page.close();
+});
+
+test('a navigation from a link the swap keeps leaves focus on that link', async () => {
+	const page = await browser!.newPage({ viewport: { width: 1000, height: 700 } });
+	await page.goto(`${server!.origin}/alpha`);
+	await page.waitForLoadState('networkidle');
+	expect(await focusedAfter(page, '[data-top="beta"]')).toBe('beta');
 	await page.close();
 });
 

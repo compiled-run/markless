@@ -1474,6 +1474,7 @@ export async function navigate(
 		settle();
 		return true;
 	};
+	const focusHeld = d.activeElement !== null && d.activeElement !== d.body;
 	const committed = commit();
 	if (!committed) return;
 	if (restored)
@@ -1504,7 +1505,9 @@ export async function navigate(
 	wakeShared?.();
 	const active = d.activeElement as HTMLElement | null;
 	if (active && active !== d.body && !region.contains(active)) active.blur?.();
-	(region.querySelector('[autofocus]') as HTMLElement | null)?.focus();
+	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
+	if (autofocus) autofocus.focus();
+	else if (focusHeld) focusArrival(d, region, () => id === session.navigation);
 	if (restore === 'reset') {
 		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
@@ -1541,6 +1544,20 @@ export async function navigate(
 		},
 	);
 	await ran;
+}
+
+// Focus the swap took from a removed element goes to the new page's heading, so the next Tab starts in the page, not at its top.
+function focusArrival(d: Document, region: Element, current: () => boolean): void {
+	d.defaultView!.requestAnimationFrame(() => {
+		if (!current() || (d.activeElement && d.activeElement !== d.body)) return;
+		const target = (region.querySelector('h1') ?? region.querySelector('main') ?? region) as HTMLElement;
+		if (!target.isConnected) return;
+		if (!target.hasAttribute('tabindex')) {
+			target.setAttribute('tabindex', '-1');
+			target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+		}
+		target.focus({ preventScroll: true });
+	});
 }
 
 // Tells screen readers which page a swap landed on, as Next.js's route announcer does.
