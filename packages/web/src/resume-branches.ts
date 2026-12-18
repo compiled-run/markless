@@ -13,6 +13,8 @@ import type {
 	ResumeViewRecord,
 } from './resume-types.ts';
 
+declare const __MARKLESS_ARM_TEXT__: boolean;
+
 type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
@@ -230,7 +232,7 @@ function createBranchRegistration(
 			if (at) armFlipReleasesByBoundary.set(at, [...(armFlipReleasesByBoundary.get(at) ?? []), release]);
 			input.storeContainerSubscription(release);
 		};
-		function wireRead(kind: 'test' | 'content', read: ResumeBranchRecord['testReads'][number]) {
+		function wireRead(kind: 'test' | 'content', read: NonNullable<ResumeBranchRecord['contentReads']>[number]) {
 			const release = onceRelease(
 				input.graph.subscribe({
 					// A nested branch its outer flip rewires must not share its stale wiring's id.
@@ -245,6 +247,12 @@ function createBranchRegistration(
 							? readBranchArm(input.graph, branch)
 							: currentArm;
 						if (kind === 'test' ? arm === currentArm : arm !== currentArm) return;
+						// An app with no such text compiles this out: its builds set the flag only when some module has it.
+						const text = (typeof __MARKLESS_ARM_TEXT__ === 'undefined' || __MARKLESS_ARM_TEXT__) && kind === 'content' ? read.text : undefined;
+						if (text)
+							return text.arm === arm
+								? (await import('./fns/branch-arm-text.ts')).branchArmTextJournal(branch.id, text, input.graph.read(read.graphNodeId, read.path))
+								: undefined;
 						return replaceArmRange(arm);
 					},
 				}),

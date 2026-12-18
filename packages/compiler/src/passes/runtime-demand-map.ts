@@ -21,6 +21,7 @@ import type {
 	SemanticComponentEdge,
 	SemanticComponentPropBinding,
 	SemanticBehavior,
+	SemanticTemplateRead,
 	SemanticEvent,
 	SemanticGraphBinding,
 	SemanticKeyedRepeat,
@@ -236,6 +237,7 @@ export function createRuntimeDemandMap(
 		readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
 		readonly events?: ReadonlyArray<SemanticEvent>;
 		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
+		readonly templateReads?: ReadonlyArray<Pick<SemanticTemplateRead, 'armText'>>;
 		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
 		readonly rendersUpdateMoments?: boolean;
 	},
@@ -355,6 +357,7 @@ export function createRuntimeDemandMap(
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
+		...((input.templateReads ?? []).some((read) => read.armText) ? { armText: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

@@ -29,6 +29,7 @@ import {
 } from '../../ast/tsrx.ts';
 import type {
 	SemanticBehavior,
+	SemanticBranchArmText,
 	SemanticComponentEdge,
 	SemanticComponentPropBinding,
 	SemanticElementHandleBinding,
@@ -140,6 +141,7 @@ import {
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
+import { armStatements } from './if-chain.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -330,6 +332,7 @@ export function collectTemplateExpression(expression: AnyNode | undefined, state
 		target: armText ?? state.currentTextTarget ?? { kind: 'text' },
 		asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
 		...(armScoped ? { armScopeBranchSiteId: state.currentArmScope!.branchSiteId } : {}),
+		...(armScoped && branchArmTextTargets.has(expression) ? { armText: branchArmTextTargets.get(expression)! } : {}),
 		...(asyncArmScoped ? { armScopeBoundaryId: state.currentAsyncBoundaryId! } : {}),
 		...(projected
 			? { projectedComponentEdgeId: state.currentProjectionScope!.componentEdgeId }
@@ -875,6 +878,39 @@ export function placeAsyncArmText(boundary: AnyNode, arm: AnyNode, state: WalkSt
 			kind: 'text',
 			...holeAffixes(parts, hole),
 			textNode,
+		});
+	}
+}
+
+const branchArmTextTargets = new WeakMap<AnyNode, SemanticBranchArmText>();
+
+/** Text written straight into an @if arm owns the node it renders past the arm's start comment, so a change rewrites that node and the arm keeps its elements. Call before walking the arm. */
+export function placeBranchArmText(body: AnyNode | undefined, arm: number, state: WalkState): void {
+	const statements = armStatements(body).filter((statement) => !isIgnorableJsxTextNode(statement));
+	const only = statements.length === 1 ? statements[0] : undefined;
+	const fragment = only?.type === 'ExpressionStatement' ? (only.expression as AnyNode | undefined) : only;
+	if (fragment?.type !== 'JSXFragment') return;
+	const children = asNodes(fragment.children).filter((child) => !isIgnorableJsxTextNode(child));
+	const shapes = children.map(hostChildShape);
+	for (const run of textRuns(shapes)) {
+		const node = staticNodeCount(shapes.slice(0, run.start));
+		if (node === null) continue;
+		const parts = children
+			.slice(run.start, run.end)
+			.filter((_, at) => shapes[run.start + at] !== 'none');
+		const holes = parts.filter(isTemplateExpressionChild);
+		if (run.holes > 1) {
+			if (!joinTextParts(parts, state)) continue;
+			branchArmTextTargets.set(holes[0]!.expression as AnyNode, { arm, node });
+			continue;
+		}
+		const hole = holes[0]!;
+		const { prefix, suffix } = holeAffixes(parts, hole) as { readonly prefix?: string; readonly suffix?: string };
+		branchArmTextTargets.set(hole.expression as AnyNode, {
+			arm,
+			node,
+			...(prefix ? { prefix } : {}),
+			...(suffix ? { suffix } : {}),
 		});
 	}
 }

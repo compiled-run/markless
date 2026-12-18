@@ -40,11 +40,11 @@ test('the fragment arm binds no update to the element around the branch', async 
 	expect(payload.locators.map((locator) => locator.tagName)).toEqual([]);
 });
 
-test('the fragment arm read arrives as a branch content read', async () => {
+test('the fragment arm read arrives as a branch content read that owns its text node', async () => {
 	const [branch] = payload(await view());
 
 	expect(branch.contentReads).toEqual([
-		{ graphNodeId: 'state:count', path: [], source: 'count' },
+		{ graphNodeId: 'state:count', path: [], source: 'count', text: { arm: 0, node: 0 } },
 	]);
 	expect(branch.symbolId).toBeTruthy();
 });
@@ -82,3 +82,88 @@ function payload(viewPayload: Awaited<ReturnType<typeof view>>) {
 	expect(branches).toHaveLength(1);
 	return branches;
 }
+
+// Text beside elements in an arm owns the node its static markup places it at, counted past the arm's start comment.
+test('text written beside an arm element is placed by its position and static affixes', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Beside.tsrx',
+		source: `import { state } from '@markless/core';
+
+export default function Beside() @{
+	let revision = state(1);
+
+	<section>
+		@if (revision > 0) {
+			<>
+				<b>Now</b>
+				Revision {revision} seen
+				<input name="typed" />
+			</>
+		}
+	</section>
+}
+`,
+		symbols: [],
+	});
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	const [branch] = result.protocolView.branches ?? [];
+	expect(branch?.contentReads).toEqual([
+		{
+			graphNodeId: 'state:revision',
+			path: [],
+			source: 'revision',
+			text: { arm: 0, node: 1, prefix: 'Revision ', suffix: ' seen' },
+		},
+	]);
+});
+
+test('a component among the arm children leaves the text unplaced, so the arm re-renders as before', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Mixed.tsrx',
+		source: `import { state } from '@markless/core';
+
+function Tag() @{
+	<i>tag</i>
+}
+
+export default function Mixed() @{
+	let revision = state(1);
+
+	<section>
+		@if (revision > 0) {
+			<>
+				<Tag />
+				Revision {revision}
+			</>
+		}
+	</section>
+}
+`,
+		symbols: [],
+	});
+	const [branch] = result.protocolView.branches ?? [];
+	expect(branch?.contentReads?.[0]).not.toHaveProperty('text');
+});
+
+// The build ships the arm-text writer only when some module demands it, so an app with none pays nothing for it.
+test('a module with placed arm text demands the arm-text runtime; one without does not', async () => {
+	const placed = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	expect(placed.runtimeDemandMap?.armText).toBe(true);
+	const unplaced = await compileTsrxModule({
+		filename: 'src/Plain.tsrx',
+		source: `import { state } from '@markless/core';
+
+export default function Plain() @{
+	let count = state(0);
+
+	<div>
+		@if (count > 0) {
+			<span>{count}</span>
+		}
+	</div>
+}
+`,
+		symbols: [],
+	});
+	expect(unplaced.runtimeDemandMap).not.toHaveProperty('armText');
+});
