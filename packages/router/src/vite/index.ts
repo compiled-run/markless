@@ -466,8 +466,11 @@ function routerConfigPlugin(
 			async handler(source, importer, options) {
 				const swap = source === SHARED_SWAP_MODULE || source === KEPT_SWAP_MODULE;
 				if (source !== NAVIGATION_POLYFILL_MODULE && !swap) return null;
+				// Named fields only: spreading the hook's options reads its deprecated `ssr` flag.
 				const resolved = await this.resolve(source, importer, {
-					...options,
+					kind: options.kind,
+					custom: options.custom,
+					isEntry: options.isEntry,
 					skipSelf: true,
 				});
 				if (resolved && swap)

@@ -1,5 +1,5 @@
 import type { PageProps } from '../../index.ts';
-import { FRAGMENT_STATE_SHAPE } from '../fragment-state-shape.ts';
+import { FRAGMENT_STATE_SHAPE } from '../entries/fragment-entry.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,

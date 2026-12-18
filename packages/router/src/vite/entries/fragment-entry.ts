@@ -1,6 +1,8 @@
 // The swap half of fragment navigation; the inline link bridge (vite/fragment-navigation.ts) fetches, this module commits.
 import type { ModulePreloadInput } from '@markless/web/render-to-string';
-import { FRAGMENT_STATE_SHAPE } from '../fragment-state-shape.ts';
+
+/** The shape of the navigation state a page's inline script builds; bump it whenever that state's members change. */
+export const FRAGMENT_STATE_SHAPE = 1;
 
 // The swap's lazy modules with their imports: shared-swap's, then kept-swap's.
 export type FragmentSwapModules = readonly [shared: readonly string[], kept: readonly string[]];
