@@ -1,0 +1,62 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 416,
+			"reason": "The hold for a submit pressed in an arm still wiring, in its own module web/fns/arm-submit-hold: /records and /settings render forms, and / and /concepts/state download it only by preloading linked pages that do (as main already does for web/submit-hold)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 416,
+			"reason": "The hold for a submit pressed in an arm still wiring, in its own module web/fns/arm-submit-hold: /records and /settings render forms, and / and /concepts/state download it only by preloading linked pages that do (as main already does for web/submit-hold)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 416,
+			"reason": "The hold for a submit pressed in an arm still wiring, in its own module web/fns/arm-submit-hold: /records and /settings render forms, and / and /concepts/state download it only by preloading linked pages that do (as main already does for web/submit-hold)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 1131,
+			"reason": "The hold for a submit pressed in an arm still wiring, in its own module web/fns/arm-submit-hold: /records and /settings render forms, and / and /concepts/state download it only by preloading linked pages that do (as main already does for web/submit-hold)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/arm-submit-hold"
+			],
+			"set": 1718,
+			"reason": "The hold for a submit pressed in an arm still wiring; only pages that render a form, or preload a linked page that does, load it",
+			"date": "2026-12-18"
+		}
+	]
+}
