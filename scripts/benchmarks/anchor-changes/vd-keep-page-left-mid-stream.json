@@ -1,0 +1,14 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 501,
+			"reason": "a navigation a later click superseded puts its fetched answer back, so pressing that link again does not fetch the page again (#1752)",
+			"date": "2026-12-19"
+		}
+	]
+}

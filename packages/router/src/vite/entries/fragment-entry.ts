@@ -1240,12 +1240,14 @@ export async function navigate(
 			? import('@markless/web/kept-swap')
 			: undefined;
 	keptSwapping?.catch(() => {});
-	const abandon = () => taken.abort();
+	let fetched!: FragmentFetched;
 	// A later click won before this page swapped in: its answer, parsed again from its text, waits for the next link to it.
-	const shelve = (copy: FragmentFetched) => {
+	const abandon = () => {
 		const key = pageKey(url);
+		const copy = fetched;
 		const other = state.prefetches.get(key);
-		if ((other && other.phase > 1) || !state.fresh(taken, w.performance.now())) return abandon();
+		if (!copy || (other && other.phase > 1) || !state.fresh(taken, w.performance.now()))
+			return taken.abort();
 		other?.abort();
 		state.prefetches.set(key, {
 			...taken,
@@ -1258,7 +1260,6 @@ export async function navigate(
 			abort: () => void copy.rest?.cancel().catch(() => {}),
 		});
 	};
-	let fetched: FragmentFetched;
 	for (let again = false; ; again = true) {
 		try {
 			fetched = await taken.result;
@@ -1267,7 +1268,7 @@ export async function navigate(
 			w.setTimeout(() => stale() || fallback(url.href), state.config.pendingDeadlineMs);
 			return;
 		}
-		if (stale()) return shelve(fetched);
+		if (stale()) return abandon();
 		// A write since the fetch began may change the page: fetch it once more, never in a loop.
 		if (again || taken.writes === state.writes) break;
 		abandon();
@@ -1283,7 +1284,7 @@ export async function navigate(
 		arrived = held.ended;
 		fetched = { ...fetched, rest: held.reader };
 	}
-	if (stale()) return shelve(fetched);
+	if (stale()) return abandon();
 	// A prefetch is shared by every link to the page, so the address takes the clicked link's #fragment.
 	const landed = new URL(fetched.url);
 	landed.hash = url.hash;
@@ -1323,7 +1324,7 @@ export async function navigate(
 		Promise.all([...code, handled(state, outgoing)]),
 		new Promise((resolve) => w.setTimeout(resolve, state.config.swapDeadlineMs)),
 	]);
-	if (stale()) return shelve(fetched);
+	if (stale()) return abandon();
 	let wakeShared: (() => void) | undefined;
 	if (sharedSwap) {
 		try {
@@ -1333,11 +1334,11 @@ export async function navigate(
 		} catch (error) {
 			reportAsync(error);
 		}
-		if (stale()) return shelve(fetched);
+		if (stale()) return abandon();
 	}
 	let adoptKept: import('@markless/web/kept-swap').KeptCarry | undefined;
 	const swapping = await keptSwapping?.catch(() => undefined);
-	if (stale()) return shelve(fetched);
+	if (stale()) return abandon();
 	keptSwap = swapping;
 	const pairs = keptSwap ? keptPairs(outgoing, incoming, keepAttribute, instanceAttribute) : [];
 	if (keptSwap && pairs.length > 0) {
@@ -1351,13 +1352,13 @@ export async function navigate(
 					resumeAttribute,
 					pairs,
 				});
-				if (stale()) return shelve(fetched);
+				if (stale()) return abandon();
 				if (!adoptKept?.moved()) break;
 			}
 		} catch (error) {
 			reportAsync(error);
 		}
-		if (stale()) return shelve(fetched);
+		if (stale()) return abandon();
 		keptSwap = swapping;
 	}
 	let restore = scroll;
