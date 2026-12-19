@@ -1240,8 +1240,26 @@ export async function navigate(
 			? import('@markless/web/kept-swap')
 			: undefined;
 	keptSwapping?.catch(() => {});
-	const abandon = () => taken.abort();
-	let fetched: FragmentFetched;
+	let fetched!: FragmentFetched;
+	// A later click won before this page swapped in: its answer, parsed again from its text, waits for the next link to it.
+	const abandon = () => {
+		const key = pageKey(url);
+		const copy = fetched;
+		const other = state.prefetches.get(key);
+		if (!copy || (other && other.phase > 1) || !state.fresh(taken, w.performance.now()))
+			return taken.abort();
+		other?.abort();
+		state.prefetches.set(key, {
+			...taken,
+			phase: 2,
+			result: Promise.resolve().then(() => ({
+				...state.parse(copy.url, copy.prefix + state.config.regionEndMarker + copy.tail),
+				rest: copy.rest,
+			})),
+			want() {},
+			abort: () => void copy.rest?.cancel().catch(() => {}),
+		});
+	};
 	for (let again = false; ; again = true) {
 		try {
 			fetched = await taken.result;
