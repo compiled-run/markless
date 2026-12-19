@@ -29,14 +29,22 @@ export function updateQueryInPlace(
 		const url = new URL(anchor.href, d.baseURI);
 		return url.origin === w.location.origin && url.pathname === path && !url.hash ? url : undefined;
 	};
+	const path = w.location.pathname;
 	// This page's own query links never fetch the page ahead: a press updates it in place.
-	const quiet = (page: Shown) => {
-		for (const anchor of page.root.querySelectorAll<HTMLAnchorElement>('a[href]'))
-			if (sameLink(anchor, page.path)) anchor.setAttribute(prefetchAttribute, 'none');
+	const quiet = (node: Node) => {
+		if (node.nodeType !== 1) return;
+		for (const anchor of [node as Element, ...(node as Element).querySelectorAll('a[href]')])
+			if (anchor.localName === 'a' && sameLink(anchor as HTMLAnchorElement, path))
+				anchor.setAttribute(prefetchAttribute, 'none');
 	};
 	// One set of listeners per document: a page swapped in again only names itself as the page they serve.
-	host.__mQ = { script, root, path: w.location.pathname };
-	quiet(host.__mQ);
+	host.__mQ = { script, root, path };
+	quiet(root);
+	// Links that arrive later (a streamed arm, rows built in the browser) are quieted before the bridge's idle moment can see them.
+	new w.MutationObserver((changes) => {
+		for (const change of changes)
+			for (const node of change.type === 'attributes' ? [change.target] : change.addedNodes) quiet(node);
+	}).observe(root, { childList: true, subtree: true, attributeFilter: ['href'] });
 	if (installed) return;
 	const shown = () => {
 		const page = host.__mQ!;
@@ -65,10 +73,7 @@ export function updateQueryInPlace(
 	const follow = (page: Shown, href: string) => {
 		const nav = (d as { __marklessFragmentNav?: { shown: string } }).__marklessFragmentNav;
 		if (nav) nav.shown = w.location.pathname + w.location.search;
-		void write(page, href).finally(() => {
-			quiet(page);
-			d.dispatchEvent(new CustomEvent(renderedEvent));
-		});
+		void write(page, href).finally(() => d.dispatchEvent(new CustomEvent(renderedEvent)));
 	};
 	// A link on the page shown that changes only its query: the press stays here.
 	const inPlace = (event: Event) => {
@@ -82,12 +87,10 @@ export function updateQueryInPlace(
 		const url = sameLink(anchor, page.path);
 		return !url || url.search === w.location.search ? undefined : { page, anchor, url };
 	};
-	// Intent starts the page's runtime and its code, so the press itself only writes the address; a link rendered since is quieted first.
+	// Intent starts the page's runtime and its code, so the press itself only writes the address.
 	const warm = (event: Event) => {
 		const link = inPlace(event);
-		if (!link) return;
-		link.anchor.setAttribute(prefetchAttribute, 'none');
-		void writerOf(link.page);
+		if (link) void writerOf(link.page);
 	};
 	for (const type of ['pointerover', 'pointerdown', 'touchstart', 'focusin'])
 		w.addEventListener(type, warm, { capture: true, passive: true });

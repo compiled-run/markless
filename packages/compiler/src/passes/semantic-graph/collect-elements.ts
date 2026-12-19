@@ -225,6 +225,7 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 		});
 	if (isHostElement && hostNodeId && hasWrittenAttribute(node, 'formmethod'))
 		state.formMethodHosts.push(hostNodeId);
+	if (isHostElement && hostNodeId && resetLeavesValue(node, tagName)) state.resetLeavesValueHosts.push(hostNodeId);
 	const componentScopeClass = state.currentStyleScopeClass;
 	if (tagName && !takesStyleScopeClass(tagName)) state.currentStyleScopeClass = null;
 	for (const attribute of getElementAttributes(node)) {
@@ -2144,6 +2145,22 @@ function submitsItsForm(node: AnyNode, tagName: string | null | undefined): bool
 		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
 	}
 	return type === 'submit' || (tagName === 'input' && type === 'image');
+}
+
+// A hidden input or a button carries its value attribute as its value, which a form reset never changes.
+function resetLeavesValue(node: AnyNode, tagName: string | null | undefined): boolean {
+	if (tagName === 'button') return true;
+	if (tagName !== 'input') return false;
+	let type: unknown;
+	for (const attribute of getElementAttributes(node)) {
+		if (isSpreadAttribute(attribute)) return false;
+		if (getIdentifierName(attribute.name as AnyNode | undefined) !== 'type') continue;
+		const value = attribute.value as AnyNode | undefined;
+		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
+		if (literal?.type !== 'Literal') return false;
+		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
+	}
+	return type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'image';
 }
 
 function authoredAttributeName(attribute: AnyNode, source: string): string {

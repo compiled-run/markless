@@ -350,7 +350,11 @@ across all three cases:
   sends the page elsewhere ends its round at once and silently (the write
   watch's `'left'` outcome): for a form sent in place, an answer that names
   another page of the site, or a redirect `fetch` followed to one; a
-  handler's own request that `fetch` redirected stays on the page. A quiet refresh (a timer, a poll) marks nothing
+  handler's own request that `fetch` redirected stays on the page. A
+  redirect that changes only the query of a page updated in place (routing,
+  "A navigation updated in place") stays on the page too: the outcome is read
+  after the form has followed the redirect, so the page's values load again
+  and the form clears as for an answer that names the page shown. A quiet refresh (a timer, a poll) marks nothing
   on its own. Announcements ride the value marks, one pair per continuous
   busy span: "Updating…" once they have held for the settle deadline (250
   ms), then one closing line a reveal cadence (300 ms) after the last

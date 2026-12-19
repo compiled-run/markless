@@ -295,6 +295,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			edgeHosts: state.edgeHosts,
 			semantic: state.semantic,
 			formMethodHosts: state.formMethodHosts,
+			resetLeavesValueHosts: new Set(state.resetLeavesValueHosts),
 		},
 		state.forms,
 		() => state.nextEventId++,
