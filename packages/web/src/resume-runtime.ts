@@ -120,6 +120,7 @@ export function createResumeRuntime(
 	const registerComputedRefreshes = async (
 		records: ProtocolStatePayload['computed'],
 		sharedSeeds?: ProtocolStatePayload['sharedSeeds'],
+		built?: true,
 	) => {
 		const fresh = records.filter(
 			(record) =>
@@ -143,6 +144,7 @@ export function createResumeRuntime(
 			loadSymbol: input.loadSymbol,
 			elementHandles,
 			storeContainerSubscription,
+			...(built && { built }),
 		});
 	};
 	onRegisterComputedRefreshes?.(registerComputedRefreshes);

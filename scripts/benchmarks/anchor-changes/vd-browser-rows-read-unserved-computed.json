@@ -1,0 +1,14 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-computed"
+			],
+			"delta": 120,
+			"reason": "a component a press shows loads its own unserved derives when wired, so its rows' first read has the value (#1749)",
+			"date": "2026-12-19"
+		}
+	]
+}
