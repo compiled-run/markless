@@ -169,6 +169,16 @@ const buildOrder: PackUserConfig[] = [
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
 		},
+		// The markup types behind `./jsx-runtime`; @markless/typescript-plugin finds them beside `type-service`.
+		copy: [
+			{
+				from: [
+					'./src/markless-tsrx.d.ts',
+					'./src/element-attribute-names.generated.d.ts',
+					'./src/global-event-types.generated.d.ts',
+				],
+			},
+		],
 	}),
 	marklessPack({
 		packageName: 'bundler',
@@ -328,8 +338,8 @@ export default defineConfig({
 			// Editor-completion probes and deliberately unparsable inputs, not source.
 			'packages/typescript-plugin/test/fixtures/**',
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
-			'packages/typescript-plugin/src/element-attribute-names.generated.d.ts',
-			'packages/typescript-plugin/src/global-event-types.generated.d.ts',
+			'packages/compiler/src/element-attribute-names.generated.d.ts',
+			'packages/compiler/src/global-event-types.generated.d.ts',
 			'packages/compiler/src/ast/global-event-types.generated.ts',
 			// Written by packages/mobile/test/write-conformance.ts: the phone engine's text, which native-script.ts holds as strings.
 			'packages/mobile/conformance/engine/**',

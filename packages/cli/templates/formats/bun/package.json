@@ -21,7 +21,6 @@
 	},
 	"devDependencies": {
 		"@markless/compiler": "{{marklessVersion}}",
-		"@markless/typescript-plugin": "{{marklessVersion}}",
 		"@tsrx/content-mapper": "0.1.2",
 		"@tsrx/oxc": "0.25.0",
 		"typescript": "7.1.1-rc",

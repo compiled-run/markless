@@ -7,7 +7,8 @@ import type { CodeMapping, LanguagePlugin, VirtualCode } from '@volar/language-c
 // field the TS program reads, and without it that field is an unknown property.
 import type {} from '@volar/typescript';
 import type * as ts from 'typescript';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import {
 	MARKLESS_TSRX_COMPILER_WARNING_CODE,
 	MARKLESS_TSRX_EXTENSIONS,
@@ -18,13 +19,14 @@ import {
 import { compileToVolarMappingsWithoutRecovery } from '@markless/compiler/editor';
 
 /**
- * The JSX contract that types Markless markup - intrinsic tags, their attributes, the
- * element handle. In an editor the plugin hands tsserver this file through
+ * The JSX contract `@markless/compiler` ships, which types Markless markup - intrinsic
+ * tags, their attributes, the element handle. In an editor the plugin hands tsserver this file through
  * `getExternalFiles`; a command line has no such hook, so `markless-tsc` puts it in the
  * program itself and a project keeps its tsconfig free of a path into node_modules.
  */
-export const MARKLESS_JSX_CONTRACT_FILE = fileURLToPath(
-	new URL('./markless-tsrx.d.ts', import.meta.url),
+export const MARKLESS_JSX_CONTRACT_FILE = join(
+	dirname(createRequire(import.meta.url).resolve('@markless/compiler/type-service')),
+	'markless-tsrx.d.ts',
 );
 
 /**

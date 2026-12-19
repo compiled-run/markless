@@ -446,7 +446,6 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(packageJson.dependencies).not.toHaveProperty('nitro');
 	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
 		'@markless/compiler',
-		'@markless/typescript-plugin',
 		'@tsrx/content-mapper',
 		'@tsrx/oxc',
 		'typescript',
@@ -690,7 +689,7 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 			expect(appManifest.dependencies['@markless/router']).toBe(expectedRange);
 			expect(appManifest.devDependencies['@markless/analyzer']).toBeUndefined();
 			expect(appManifest.devDependencies['@markless/compiler']).toBe(expectedRange);
-			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBe(expectedRange);
+			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBeUndefined();
 			for (const [name, range] of [
 				...Object.entries(appManifest.dependencies),
 				...Object.entries(appManifest.devDependencies),

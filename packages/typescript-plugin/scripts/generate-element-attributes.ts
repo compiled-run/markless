@@ -1,4 +1,4 @@
-// Writes src/element-attribute-names.generated.d.ts, the content attribute names of every standard
+// Writes packages/compiler/src/element-attribute-names.generated.d.ts, the content attribute names of every standard
 // HTML and SVG element, from the html-element-attributes and svg-element-attributes lists, and the
 // camelCase spellings of those names, from react-dom's possibleStandardNames, into the d.ts and
 // @markless/web. Run after upgrading either package or re-vendoring the React table:
@@ -13,7 +13,7 @@ import { possibleStandardNames } from './vendor/react-possible-standard-names.ts
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ELEMENT_ATTRIBUTE_NAMES_FILE = resolve(
 	packageDirectory,
-	'src/element-attribute-names.generated.d.ts',
+	'../compiler/src/element-attribute-names.generated.d.ts',
 );
 export const CAMEL_CASE_ATTRIBUTE_NAMES_FILE = resolve(
 	packageDirectory,

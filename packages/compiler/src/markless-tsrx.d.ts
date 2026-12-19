@@ -72,10 +72,7 @@ declare namespace Markless {
 	 * Why the overlay primitive dismissed the topmost enlisted element: a person
 	 * pressed Escape, or pressed outside it. `@markless/web` owns the strings -
 	 * `OverlayDismissReason` in `src/fns/overlay.ts` is what builds the event - and
-	 * this file restates rather than imports them because it is handed to a
-	 * consumer's program as a root file, so every module it names must resolve from
-	 * the plugin's own declared dependencies, which the runtime is not. The two
-	 * spellings change together.
+	 * this file restates them. The two spellings change together.
 	 */
 	type OverlayDismissReason = 'escape' | 'outside-press' | 'superseded';
 
@@ -720,7 +717,7 @@ declare namespace Markless {
 	type ElementType = IntrinsicTagName | ((props: never) => unknown);
 }
 
-declare module '@markless/typescript-plugin/jsx-runtime' {
+declare module '@markless/compiler/jsx-runtime' {
 	export namespace JSX {
 		type Element = Markless.Element;
 		type ElementClass = Markless.ElementClass;
@@ -732,7 +729,7 @@ declare module '@markless/typescript-plugin/jsx-runtime' {
 	}
 }
 
-declare module '@markless/typescript-plugin/jsx-dev-runtime' {
+declare module '@markless/compiler/jsx-dev-runtime' {
 	export namespace JSX {
 		type Element = Markless.Element;
 		type ElementClass = Markless.ElementClass;
