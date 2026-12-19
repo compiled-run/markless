@@ -1146,11 +1146,6 @@ async function streamAppends(
 	end: Node,
 	signal: AbortSignal,
 	arrived: boolean,
-	left: (
-		read: string,
-		next: Promise<ReadableStreamReadResult<Uint8Array>>,
-		decoder: TextDecoder,
-	) => void,
 ): Promise<string | undefined> {
 	const marker = state.config.appendMarker;
 	const decoder = new TextDecoder();
@@ -1170,20 +1165,18 @@ async function streamAppends(
 	};
 	if (fetched.rest) {
 		flush(false);
-		let next: Promise<ReadableStreamReadResult<Uint8Array>> | undefined;
-		// Leaving hands over the read still waiting, at once: a slow arm may be seconds away.
-		const leave = () => next && left(all, next, decoder);
-		signal.addEventListener('abort', leave, { once: true });
 		for (;;) {
-			next = fetched.rest.read();
-			const chunk = await next;
-			if (signal.aborted || chunk.done) break;
+			const chunk = await fetched.rest.read();
+			if (signal.aborted) {
+				void fetched.rest.cancel().catch(() => {});
+				break;
+			}
+			if (chunk.done) break;
 			const decoded = decoder.decode(chunk.value, { stream: true });
 			text += decoded;
 			all += decoded;
 			flush(false);
 		}
-		signal.removeEventListener('abort', leave);
 	}
 	flush(true);
 	// Arms that all arrived before the swap commit in its task, so @pending never paints.
@@ -1248,27 +1241,20 @@ export async function navigate(
 			: undefined;
 	keptSwapping?.catch(() => {});
 	const abandon = () => taken.abort();
-	// A later click won before this page swapped in: its answer waits for the next link to it, parsed again from its
-	// text since the swap may have taken nodes from its document, with the rest of its stream still arriving.
+	// A later click won before this page swapped in: its answer, parsed again from its text, waits for the next link to it.
 	const shelve = (copy: FragmentFetched) => {
 		const key = pageKey(url);
 		const other = state.prefetches.get(key);
-		// A copy that already arrived stays; one still on its way is behind this answer, which is here.
-		if ((other && other.phase >= 2) || !state.fresh(taken, w.performance.now())) return abandon();
+		if ((other && other.phase > 1) || !state.fresh(taken, w.performance.now())) return abandon();
 		other?.abort();
-		let result: Promise<FragmentFetched> | undefined;
 		state.prefetches.set(key, {
-			at: taken.at,
-			writes: taken.writes,
-			expires: taken.expires,
+			...taken,
 			phase: 2,
-			get result() {
-				return (result ??= Promise.resolve({
-					...state.parse(copy.url, `${copy.prefix}${state.config.regionEndMarker}${copy.tail}`),
-					...(copy.rest && { rest: copy.rest }),
-				}));
-			},
-			want: () => {},
+			result: Promise.resolve().then(() => ({
+				...state.parse(copy.url, copy.prefix + state.config.regionEndMarker + copy.tail),
+				rest: copy.rest,
+			})),
+			want() {},
 			abort: () => void copy.rest?.cancel().catch(() => {}),
 		});
 	};
@@ -1518,7 +1504,7 @@ export async function navigate(
 		if (placed && boxKind(placed) === refocus.kind) placed.focus({ preventScroll: true });
 	};
 	const committed = commit();
-	if (!committed) return shelve(fetched);
+	if (!committed) return;
 	if (restored)
 		for (const container of [region, ...region.querySelectorAll(`[${containerAttribute}]`)])
 			if (isContainer(container))
@@ -1567,79 +1553,26 @@ export async function navigate(
 		if (arms?.idle) arms.idle(focusBack);
 		else focusBack();
 	};
-	const writes = state.writes;
-	const keep = (rest: string) => {
-		// A write since the swap may have changed this page: a copy read across it is not the page as left.
-		if (state.writes !== writes) return;
-		state.visited.delete(key);
-		const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;
-		state.visited.set(key, text);
-		while (state.visited.size > 8) state.visited.delete(state.visited.keys().next().value!);
-		const parsed = parsedVisits.get(state) ?? new Map<string, FragmentFetched>();
-		parsedVisits.set(state, parsed);
-		// Parsing runs no page code; done at idle, a Back to this page only swaps.
-		const idle = () => {
-			if (state.visited.get(key) === text) parsed.set(key, state.parse(fetched.url, text));
-			for (const other of parsed.keys()) if (!state.visited.has(other)) parsed.delete(other);
-		};
-		if (w.requestIdleCallback) w.requestIdleCallback(idle, { timeout: 2000 });
-		else w.setTimeout(idle, 200);
-	};
-	// Left before its stream ended: the rest keeps arriving as this page's own fetched copy, so a link back shows it at
-	// once with its arms streaming in, and once the response ends the page is kept like one read to the end.
-	const leftEarly = (
-		read: string,
-		next: Promise<ReadableStreamReadResult<Uint8Array>>,
-		decoder: TextDecoder,
-	) => {
-		const reader = fetched.rest!;
-		const chunks: Uint8Array[] = [];
-		let done = false;
-		let wake = () => {};
-		let all = read;
-		const replay = {
-			read: async () => {
-				while (!chunks.length && !done) await new Promise<void>((resolve) => (wake = resolve));
-				return chunks.length
-					? { done: false, value: chunks.shift()! }
-					: { done: true, value: undefined };
-			},
-			cancel: (reason?: unknown) => reader.cancel(reason),
-		} as ReadableStreamDefaultReader<Uint8Array>;
-		let result: Promise<FragmentFetched> | undefined;
-		state.prefetches.get(key)?.abort();
-		state.prefetches.set(key, {
-			at: w.performance.now(),
-			writes,
-			phase: 2,
-			get result() {
-				return (result ??= Promise.resolve({
-					...state.parse(fetched.url, `${fetched.prefix}${state.config.regionEndMarker}${read}`),
-					rest: replay,
-				}));
-			},
-			want: () => {},
-			abort: () => void reader.cancel().catch(() => {}),
-		});
-		void (async () => {
-			try {
-				for (let chunk = await next; !chunk.done; chunk = await reader.read()) {
-					chunks.push(chunk.value);
-					all += decoder.decode(chunk.value, { stream: true });
-					wake();
-				}
-				// A response cut off mid-piece is not the whole page.
-				if (all.split(state.config.appendMarker).pop()!.trim() === '') keep(all);
-			} catch {}
-			done = true;
-			wake();
-		})();
-	};
-	void streamAppends(d, state, fetched, end, controller.signal, arrived, leftEarly).then(
+	void streamAppends(d, state, fetched, end, controller.signal, arrived).then(
 		(rest) => {
 			ended();
 			if (refocus) armsShown();
-			if (rest !== undefined) keep(rest);
+			if (rest === undefined) return;
+			state.visited.delete(key);
+			const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;
+			state.visited.set(key, text);
+			while (state.visited.size > 8) state.visited.delete(state.visited.keys().next().value!);
+			const parsed = parsedVisits.get(state) ?? new Map<string, FragmentFetched>();
+			parsedVisits.set(state, parsed);
+			// Parsing runs no page code; done at idle, a Back to this page only swaps.
+			const idle = () => {
+				if (state.visited.get(key) === text)
+					parsed.set(key, state.parse(fetched.url, text));
+				for (const other of parsed.keys())
+					if (!state.visited.has(other)) parsed.delete(other);
+			};
+			if (w.requestIdleCallback) w.requestIdleCallback(idle, { timeout: 2000 });
+			else w.setTimeout(idle, 200);
 		},
 		(error: unknown) => {
 			ended();

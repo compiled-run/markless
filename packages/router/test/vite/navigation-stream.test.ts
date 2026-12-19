@@ -448,57 +448,6 @@ for (const [name, browserType] of [
 				await page.close();
 			});
 
-		test('Back to a page left while its @try still streamed restores the copy this tab finished reading, fetching nothing', async () => {
-			const { page, errors, logs } = await open(browser, '/');
-			await page.locator('[data-to-recipe]').click();
-			await landedOn(page, 'recipe');
-			await page.locator('[data-pending]').waitFor();
-			await page.locator('[data-leave]').click();
-			await landedOn(page, 'quick');
-			await page.waitForTimeout(900);
-			const fetched: string[] = [];
-			page.on('request', (request) => {
-				const target = fragmentPageUrl(new URL(request.url()));
-				if (target?.pathname === '/recipe') fetched.push(target.search);
-			});
-
-			await page.goBack();
-			await landedOn(page, 'recipe');
-			expect(await page.locator('[data-answer]').textContent({ timeout: 300 })).toBe(
-				'loaded u=2 (server)',
-			);
-			expect(fetched).toEqual([]);
-			expect(logs.filter((line) => line.startsWith('slow() browser'))).toEqual([]);
-			expect(errors).toEqual([]);
-			await page.close();
-		});
-
-		test('Back to a page left while its @try still streams shows it at once from that response, whose arm then streams in', async () => {
-			const { page, errors, logs } = await open(browser, '/');
-			await page.locator('[data-to-recipe]').click();
-			await landedOn(page, 'recipe');
-			await page.locator('[data-pending]').waitFor();
-			await page.locator('[data-leave]').click();
-			await landedOn(page, 'quick');
-			const fetched: string[] = [];
-			page.on('request', (request) => {
-				const target = fragmentPageUrl(new URL(request.url()));
-				if (target?.pathname === '/recipe') fetched.push(target.search);
-			});
-
-			const pressed = Date.now();
-			await page.goBack();
-			await landedOn(page, 'recipe');
-			expect(Date.now() - pressed).toBeLessThan(300);
-			expect(await page.locator('[data-answer]').textContent({ timeout: 2_000 })).toBe(
-				'loaded u=2 (server)',
-			);
-			expect(fetched).toEqual([]);
-			expect(logs.filter((line) => line.startsWith('slow() browser'))).toEqual([]);
-			expect(errors).toEqual([]);
-			await page.close();
-		});
-
 		for (const arrival of ['landing', 'in-place arrival'] as const)
 			test(`after a click woke the page before its data streamed in (${arrival}), the streamed link still runs its handler`, async () => {
 				const { page, errors } = await open(
