@@ -11,7 +11,7 @@ import ts from 'typescript';
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const GLOBAL_EVENT_TYPES_DTS_FILE = resolve(
 	packageDirectory,
-	'src/global-event-types.generated.d.ts',
+	'../compiler/src/global-event-types.generated.d.ts',
 );
 export const GLOBAL_EVENT_TYPES_COMPILER_FILE = resolve(
 	packageDirectory,

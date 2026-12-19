@@ -214,10 +214,7 @@ test('package CommonJS entry is generated into dist instead of maintained in src
 	expect(packageJson.main).toBe('./dist/index.cjs');
 	expect(packageJson.exports['.'].require).toBe('./dist/index.cjs');
 	expect(packageJson.scripts?.['build:cjs']).toContain('vp pack src/index.ts');
-	expect(packageJson.publishConfig.exports['./jsx-runtime'].types).toBe(
-		'./dist/markless-tsrx.d.ts',
-	);
-	expect(existsSync('packages/typescript-plugin/dist/markless-tsrx.d.ts')).toBe(true);
+	expect(packageJson.publishConfig.exports['./jsx-runtime']).toBeUndefined();
 	expect(existsSync('packages/typescript-plugin/src/index.cjs')).toBe(false);
 });
 

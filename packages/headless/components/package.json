@@ -146,15 +146,11 @@
 	},
 	"peerDependencies": {
 		"@markless/compiler": "workspace:^",
-		"@markless/typescript-plugin": "workspace:^",
 		"@tsrx/content-mapper": "0.1.2",
 		"vite": "^8.2.2"
 	},
 	"peerDependenciesMeta": {
 		"@markless/compiler": {
-			"optional": true
-		},
-		"@markless/typescript-plugin": {
 			"optional": true
 		},
 		"@tsrx/content-mapper": {
@@ -167,7 +163,6 @@
 	"devDependencies": {
 		"@iconify/types": "^2.0.0",
 		"@markless/compiler": "workspace:*",
-		"@markless/typescript-plugin": "workspace:*",
 		"@markless/vitest-browser": "workspace:*",
 		"@tsrx/content-mapper": "0.1.2",
 		"axe-core": "4.13.0",

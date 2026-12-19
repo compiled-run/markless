@@ -1,7 +1,7 @@
 import type { Children, PropsOf } from '@markless/core';
 
 type ButtonIntrinsic =
-	import('@markless/typescript-plugin/jsx-runtime').JSX.IntrinsicElements['button'];
+	import('@markless/compiler/jsx-runtime').JSX.IntrinsicElements['button'];
 type MutuallyAssignable<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 // PropsOf<'button'> is the intrinsic <button> props: no more, no less.

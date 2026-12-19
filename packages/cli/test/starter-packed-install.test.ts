@@ -1,4 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
@@ -143,6 +144,8 @@ async function createAndInstall(starter: Starter): Promise<{ app: string; instal
 
 async function expectCleanInstall(starter: Starter, app: string, install: Run): Promise<void> {
 	expect(install.output, `${starter} install`).not.toMatch(/\bWARN\b/);
+	// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
+	expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin')), starter).toBe(false);
 
 	const peers = run(pnpm12, ['peers', 'check', '--json'], app);
 	const issues = Object.values(
