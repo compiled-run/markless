@@ -9,6 +9,42 @@
 			"delta": 501,
 			"reason": "a navigation a later click superseded puts its fetched answer back, so pressing that link again does not fetch the page again (#1752)",
 			"date": "2026-12-19"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 127,
+			"reason": "the swap module carries the superseded-answer shelve (#1752); measured by CI on 16cdab066",
+			"date": "2026-12-19"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 127,
+			"reason": "the swap module carries the superseded-answer shelve (#1752); measured by CI on 16cdab066",
+			"date": "2026-12-19"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 127,
+			"reason": "the swap module carries the superseded-answer shelve (#1752); measured by CI on 16cdab066",
+			"date": "2026-12-19"
 		}
 	]
 }
