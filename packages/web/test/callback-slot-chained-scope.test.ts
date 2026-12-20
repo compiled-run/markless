@@ -2,7 +2,11 @@ import { expect, test } from 'vitest';
 import type { RuntimeGraph } from '@markless/runtime';
 import { protocolInstanceSegment } from '../../serializer/src/protocol.ts';
 import { marklessInvokeCallbackSlot } from '../src/fns/callback-slot.ts';
-import { marklessInstanceScopedGraph } from '../src/fns/instance-scope.ts';
+import {
+	marklessGraphWidgetRegistry,
+	marklessInstanceScopedGraph,
+	marklessNoteWidgetRoot,
+} from '../src/fns/instance-scope.ts';
 
 // A widget composed inside another widget is reached through chained scope
 // adapters: the innermost adapter's own instance path is a partial answer, and
@@ -40,4 +44,11 @@ test('a slot whose composed id still names no rendered widget is refused', () =>
 	expect(() => marklessInvokeCallbackSlot({ graph }, SLOT_NODE_ID, [true])).toThrow(
 		/MARKLESS_CALLBACK_SLOT_UNRESOLVED/,
 	);
+});
+
+// An `@if` arm the browser renders files the widget it rooted in the registry, not in the served definitions.
+test('a slot on a widget an arm rooted after load resolves its rendered widget', () => {
+	const page = pageGraphOf([`${c1}shared:src/other.tsrx#otherState`]);
+	marklessNoteWidgetRoot(marklessGraphWidgetRegistry(page), c0 + c0 + BOX_DEFINITION, c0 + c0);
+	expect(marklessInvokeCallbackSlot({ graph: chainedScope(page) }, SLOT_NODE_ID, [true])).toBeUndefined();
 });

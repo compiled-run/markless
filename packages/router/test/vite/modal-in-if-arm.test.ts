@@ -129,6 +129,44 @@ export default function Nested() @{
 	</main>
 }
 `,
+	'drawer.tsrx': `import { state } from '@markless/core';
+import { collapsible, modal } from '@markless/ui';
+
+function SheetBody() @{
+	<collapsible.root>
+		<collapsible.trigger data-testid="details">Details</collapsible.trigger>
+		<collapsible.content data-testid="facts">Facts</collapsible.content>
+	</collapsible.root>
+}
+
+function Row({ person }: { readonly person: { readonly name: string } }) @{
+	let isOpen = state(false);
+
+	<modal.root open={isOpen} onChange={(open: boolean) => (isOpen = open)}>
+		<modal.trigger data-testid="row">{person.name}</modal.trigger>
+		<modal.backdrop>
+			<modal.content>
+				<modal.title>{person.name}</modal.title>
+				@if (isOpen) {
+					<SheetBody />
+				}
+			</modal.content>
+		</modal.backdrop>
+	</modal.root>
+}
+
+export default function Drawer() @{
+	const people = [{ name: 'Aang' }, { name: 'Katara' }];
+
+	<ul>
+		@for (const person of people; key person.name) {
+			<li>
+				<Row person={person} />
+			</li>
+		}
+	</ul>
+}
+`,
 };
 
 beforeAll(async () => {
@@ -255,5 +293,16 @@ test('a modal in an @if a component of the page holds opens each time the @if sh
 			await page.getByTestId('ask').click();
 			await expect.poll(() => page.getByTestId('nested-root').count()).toBe(0);
 		}
+	});
+});
+
+test('a collapsible in a drawer body an @if builds on open answers its trigger', async () => {
+	await visit('/drawer', async (page) => {
+		await page.getByTestId('row').first().click();
+		const details = page.getByTestId('details');
+		await expect.poll(() => details.count()).toBe(1);
+		await details.click();
+		await expect.poll(() => details.getAttribute('aria-expanded')).toBe('true');
+		await expect.poll(() => page.getByTestId('facts').isVisible()).toBe(true);
 	});
 });
