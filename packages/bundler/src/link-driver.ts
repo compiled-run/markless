@@ -157,7 +157,8 @@ async function resolveModuleLinkRequests(
 				moduleLinkResolutionKey(request.specifier, request.parent),
 				id === undefined
 					? {
-							id: pathname(fallbackSource(request.parent, request.specifier)),
+							// Already query-free; pathname() would read a `#` subpath import as a URL hash and return "".
+							id: fallbackSource(request.parent, request.specifier),
 							external: false,
 							kind: 'fallback' as const,
 						}
