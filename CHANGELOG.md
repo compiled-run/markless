@@ -10,6 +10,14 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.25.0
+
+### @markless/web
+
+- **Fixed:** A widget an @if arm renders in the browser no longer throws MARKLESS_CALLBACK_SLOT_UNRESOLVED.
+
+[All 2 commits since v0.24.0](https://github.com/compiled-run/markless/compare/741278dbd0ad84d8079c4a1293ac98c493184910...v0.25.0)
+
 ## 0.24.0
 
 No user-facing changes in the released packages.
