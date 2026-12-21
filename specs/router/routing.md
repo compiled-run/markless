@@ -140,6 +140,9 @@ render of a `#/` route.
 - The next page's head changes in the swap as well: before it, only its
   stylesheets (not applied) and preloads are added, so a cancelled navigation
   leaves the head of the page shown.
+- After a reload the document holds the page it was loaded with, and Back or
+  Forward from it shows the page of the entry it lands on, whether or not the
+  router's code had arrived when the visitor pressed it.
 - Back to a page restores the scroll offset it had when it was swapped out, not
   the one at the click. A navigation whose fetch or code fails to load loads the
   page as a document, adding its entry as a link would (`replace` replaces it),

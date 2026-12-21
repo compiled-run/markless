@@ -43,6 +43,7 @@ function bridge() {
 			reload: () => {},
 		},
 		navigator: {},
+		history: { state: null },
 		performance: { now: () => 0, getEntriesByName: () => [], getEntriesByType: () => [] },
 		addEventListener: (type: string, listener: Listener) =>
 			void listeners.set(type, [...(listeners.get(type) ?? []), listener]),

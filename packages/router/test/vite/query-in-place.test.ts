@@ -5,7 +5,9 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../../serializer/src/page-url-follow.ts';
 import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
+import { isLinkBridgeModulePath } from '../../src/vite/runtime/link-bridge-module.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 
@@ -18,6 +20,7 @@ const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root = '';
 let browser: Browser | undefined;
 let server: BuiltServer | undefined;
+let dev: FixtureDevServer | undefined;
 
 beforeAll(async () => {
 	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-query-in-place-')));
@@ -37,12 +40,12 @@ beforeAll(async () => {
 	server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
-	browser = await launchBrowser(chromium);
+	[browser, dev] = await Promise.all([launchBrowser(chromium), startFixtureDev(root)]);
 }, 240_000);
 
 afterAll(async () => {
 	await browser?.close();
-	await server?.close();
+	await Promise.all([server?.close(), dev?.close()]);
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
@@ -255,6 +258,97 @@ test('a post whose redirect changes only the query updates the page in place and
 	expect(await page.evaluate(() => location.search)).toBe('?status=open');
 	await expect.poll(() => page.locator('[data-query-title]').inputValue()).toBe('');
 	expect(fragments.filter((path) => path.startsWith('/tickets'))).toEqual([]);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+// Holds the router's own script files a page asks for from now on, until released.
+async function holdRouterCode(page: Page, held: (asked: number) => boolean) {
+	let asked = 0;
+	let release!: () => void;
+	const released = new Promise<void>((done) => (release = done));
+	await page.route(
+		(url) => isLinkBridgeModulePath(url.pathname),
+		async (route) => {
+			if (held(asked++)) await released;
+			await route.continue().catch(() => {});
+		},
+	);
+	return { release, asked: () => asked };
+}
+
+// Three pages in one document's history, the last two differing only in their query and holding no link.
+async function openReceipts(origin: string) {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto(origin);
+	await page.getByRole('link', { name: 'Receipt' }).click();
+	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 1');
+	await page.locator('[data-next]').click();
+	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 2');
+	return { page, errors };
+}
+
+const heading = (page: Page) => page.evaluate(() => [location.pathname + location.search, document.querySelector('h1')?.textContent]);
+
+for (const served of ['built', 'dev'] as const)
+	test(`Back and Forward right after a reload show the page the address names (${served})`, async () => {
+		const { page, errors } = await openReceipts((served === 'dev' ? dev! : server!).origin);
+		await page.reload();
+		await page.goBack();
+		await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 1']);
+		await page.reload();
+		await page.goBack();
+		await expect.poll(() => heading(page)).toEqual(['/', 'Home']);
+		await page.goForward();
+		await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 1']);
+		await page.reload();
+		await page.goForward();
+		await expect.poll(() => heading(page)).toEqual(['/receipt?step=2', 'Receipt 2']);
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+test('Back after a reload shows the page the address names when the navigation code arrives after it', async () => {
+	const { page, errors } = await openReceipts(server!.origin);
+	const code = await holdRouterCode(page, (asked) => asked > 0);
+	await page.reload();
+	await page.goBack();
+	await expect.poll(code.asked).toBe(2);
+	expect(await heading(page)).toEqual(['/receipt?step=1', 'Receipt 2']);
+	code.release();
+	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 1']);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('Back after a reload shows the page the address names when no router code had arrived yet', async () => {
+	const { page, errors } = await openReceipts(server!.origin);
+	const code = await holdRouterCode(page, () => true);
+	await page.reload({ waitUntil: 'commit' });
+	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 2');
+	await page.evaluate(() => history.back());
+	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 2']);
+	code.release();
+	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 1']);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a query-only Back taken in place before the navigation code arrives fetches no page', async () => {
+	const { page, errors, fragments } = await open('/jobs');
+	const code = await holdRouterCode(page, (asked) => asked > 0);
+	await page.reload();
+	await clickAndReadNextFrame(page, 'Plumbing');
+	await clickAndReadNextFrame(page, 'Electric');
+	await expect.poll(() => page.locator('[data-trade]').textContent()).toBe('electric');
+	await page.goBack();
+	await expect.poll(() => page.locator('[data-trade]').textContent()).toBe('plumbing');
+	code.release();
+	await page.waitForFunction(() => '__marklessFragmentNav' in document);
+	await page.waitForLoadState('networkidle');
+	expect(fragments).toEqual([]);
 	expect(errors).toEqual([]);
 	await page.close();
 });

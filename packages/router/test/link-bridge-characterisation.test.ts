@@ -52,6 +52,7 @@ function bridge(options: BridgeOptions = {}) {
 	const w: Record<string, unknown> = {
 		location,
 		navigator: options.connection ? { connection: options.connection } : {},
+		history: { state: null },
 		performance: {
 			now: () => clock,
 			getEntriesByName: () => [],

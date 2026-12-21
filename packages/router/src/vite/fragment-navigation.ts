@@ -213,7 +213,7 @@ export function startFragmentNavigation(
 		if (!starting) {
 			move(phase | STARTING);
 			starting = loadRun().then((run) => {
-				const api = run(d, routes, importModule, scrolled, arriving, pressed);
+				const api = run(d, routes, importModule, scrolled, arriving, pressed, shown);
 				pressed = undefined;
 				move(RUNNING);
 				return api;
@@ -237,7 +237,17 @@ export function startFragmentNavigation(
 		w.clearTimeout(leaving);
 		leaving = w.setTimeout(load, leaveDeadlineMs);
 	};
-	const shown = new URL(w.location.href);
+	// A Back to an entry the router wrote may beat this code: the page is then still the one the document was loaded with.
+	const shown = new URL(
+		(w.history.state?.__marklessFragment &&
+			w.performance.getEntriesByType('navigation')[0]?.name) ||
+			w.location.href,
+	);
+	const traverse = (event: Pick<PopStateEvent, 'state'>) =>
+		void wake().then(
+			(api) => api.traverse(event),
+			() => here(shown) || fall(() => w.location.reload()),
+		);
 	let rest = 0;
 	let at = '';
 	const listen = (event: Event) => {
@@ -253,10 +263,7 @@ export function startFragmentNavigation(
 			if (target !== (d as Node)) scrolled.add(target);
 		} else if (event.type === 'popstate') {
 			w.clearTimeout(leaving);
-			wake().then(
-				(api) => api.traverse(event as PopStateEvent),
-				() => here(shown) || fall(() => w.location.reload()),
-			);
+			traverse(event as PopStateEvent);
 		} else if (phase < RUNNING) {
 			const anchor = anchorOf(event);
 			if (!anchor) return;
@@ -288,6 +295,7 @@ export function startFragmentNavigation(
 		w.addEventListener(type, listen, { capture: true, passive: true });
 	// Not passive: a click this code holds must be able to cancel the browser's own navigation.
 	w.addEventListener('click', listen, true);
+	if (!here(shown)) traverse(w.history);
 	// A click that beats the woken code holds the link until it can swap, or follows it as the browser would.
 	const early = (event: Event) => {
 		const mouse = event as MouseEvent;
@@ -338,7 +346,7 @@ export type FragmentEarly = {
 };
 
 export type FragmentNavigationApi = {
-	readonly traverse: (event: PopStateEvent) => void;
+	readonly traverse: (event: Pick<PopStateEvent, 'state'>) => void;
 	readonly replay: (event: Event | undefined) => void;
 	readonly go: (anchor: Element, askedAt?: number) => boolean;
 };
@@ -351,6 +359,7 @@ export type FragmentNavigationRun = (
 	scrolled: Set<Element>,
 	arriving: Map<string, Promise<unknown>>,
 	early: FragmentEarly | undefined,
+	loadedWith: URL,
 ) => FragmentNavigationApi;
 
 // Serialized into its own static bridge file, loaded on the first link intent or at idle: everything that happens before the swap.
@@ -362,6 +371,8 @@ export function runFragmentNavigation(
 	scrolled: Set<Element>,
 	arriving: Map<string, Promise<unknown>>,
 	early: FragmentEarly | undefined,
+	// The address of the page shown when the page half started, which a Back may have left since.
+	loadedWith: URL,
 	// Loads the viewport tier's code; the build passes it only to apps that may fetch links in view.
 	loadViewport?: () => Promise<typeof watchViewport>,
 ): FragmentNavigationApi {
@@ -369,6 +380,7 @@ export function runFragmentNavigation(
 	const host = d as Document & {
 		__marklessFragmentNav?: FragmentNavigationState;
 		__marklessFragmentIdle?: Promise<boolean>;
+		__mQ?: { readonly path: string };
 	};
 	const location = w.location;
 	const connection = (
@@ -1035,7 +1047,8 @@ export function runFragmentNavigation(
 		visited: new Map(),
 		writes: 0,
 		fresh,
-		shown: pageKey(new URL(location.href)),
+		// A page that updates its query in place already shows the address it was moved to.
+		shown: pageKey(host.__mQ?.path === location.pathname ? new URL(location.href) : loadedWith),
 		eligible,
 		preloadCode,
 		request,
@@ -1228,7 +1241,7 @@ export function runFragmentNavigation(
 	d.addEventListener('click', follow(true), true);
 	d.addEventListener('click', follow(false));
 	rescan();
-	const traverse = (event: PopStateEvent) => {
+	const traverse = (event: Pick<PopStateEvent, 'state'>) => {
 		state.stops = (state.stops ?? 0) + 1;
 		const url = new URL(location.href);
 		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
