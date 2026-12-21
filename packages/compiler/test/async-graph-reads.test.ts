@@ -71,3 +71,50 @@ export default function Reads() @{
 		result.payloadArena.view.domUpdates.map((update) => [update.graphNodeId, update.path]),
 	).toEqual([['state:cart', ['count']]]);
 });
+
+test('an @if testing an optional member chain reads its value through the render state like a plain member test', async () => {
+	const result = await compile(`
+import { computed } from '@markless/core';
+export default function Reads() @{
+	const item = computed(async () => ({ data: { picture: '/y.png' } as { picture: string } | null }));
+	@try {
+		<div>
+			@if (item.data?.picture) {
+				<img src={item.data.picture} alt="" />
+			}
+		</div>
+	} @catch (error) {
+		<p>{error.message}</p>
+	}
+}`);
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	const ssr = result.publicRenderModule?.ssrModuleSource ?? '';
+	expect(ssr).toContain(
+		'marklessSsrArm=((marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("computed:item"),["data","picture"]))?0:1);',
+	);
+	expect(ssr).not.toContain('item.data?.picture');
+	expect(result.renderData.branches[0]?.testReads).toEqual([
+		{ graphNodeId: 'computed:item', path: ['data', 'picture'] },
+	]);
+});
+
+test('an @if testing an optional member chain of a state cell flips on that cell', async () => {
+	const result = await compile(`
+import { state } from '@markless/core';
+export default function Reads() @{
+	let errors = state({ title: '' as string | undefined });
+	<div>
+		<button onClick={() => (errors = { title: 'x' })}>go</button>
+		@if (errors.title?.length) {
+			<p>bad</p>
+		}
+	</div>
+}`);
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	expect(result.publicRenderModule?.ssrModuleSource ?? '').toContain(
+		'marklessSsrArm=((marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("state:errors"),["title","length"]))?0:1);',
+	);
+	expect(result.protocolView.branches[0]?.testReads).toEqual([
+		{ source: 'errors.title?.length', graphNodeId: 'state:errors', path: ['title', 'length'] },
+	]);
+});

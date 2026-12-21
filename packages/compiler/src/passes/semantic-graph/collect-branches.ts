@@ -10,6 +10,7 @@ import {
 	type CompositeReadOptions,
 	collectCompositeTemplateExpression,
 	freeReadSources,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
 	type GraphReadSource,
@@ -64,6 +65,7 @@ function branchTest(
 ): {
 	readonly testSource: string;
 	readonly testComputedGraphNodeId?: string;
+	readonly testPathSource?: string;
 	readonly testReadsRowItem?: true;
 } {
 	if (!test) return { testSource: '' };
@@ -76,7 +78,10 @@ function branchTest(
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
 	refuseUnreadableFunctionCondition([test], state);
-	return { testSource };
+	const testPathSource = memberReadPath(test);
+	return testPathSource && testPathSource !== testSource
+		? { testSource, testPathSource }
+		: { testSource };
 }
 
 function presenceTestOf(

@@ -359,7 +359,7 @@ export function rowBranchMints(
 		site.testComputedGraphNodeId !== undefined ||
 		(site.armIndexSource === undefined &&
 			resolveGraphPath(
-				site.testSource,
+				site.testPathSource ?? site.testSource,
 				graphBindingMap(graph, null, componentName),
 				semanticAliasMap(graph, null, componentName),
 			) !== null) ||

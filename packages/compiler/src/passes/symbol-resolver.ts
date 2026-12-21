@@ -430,7 +430,7 @@ export function branchSiteTestRead(
 	if (site.testReadsRowItem || site.armIndexSource !== undefined) return null;
 	// Resolve equal local names within the component that owns the branch.
 	const resolved = resolveBranchTestRead(
-		site.testSource,
+		site.testPathSource ?? site.testSource,
 		semanticGraph,
 		graphBindingMap(semanticGraph, undefined, site.componentName),
 		semanticAliasMap(semanticGraph, undefined, site.componentName),

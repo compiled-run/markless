@@ -1210,6 +1210,8 @@ export type SemanticBranchSite = {
 	// site tests THAT node; `testSource` stays the authored text so a diagnostic
 	// quotes what the file says rather than a generated name.
 	readonly testComputedGraphNodeId?: string;
+	// The graph path a bare member test names when its text is not that path: `a?.b` and `a!.b` read `a.b`.
+	readonly testPathSource?: string;
 	/** A plain `@if` test as a tree; absent for chains and `@switch`. */
 	readonly testExpression?: SemanticExpression;
 	/**
