@@ -88,7 +88,7 @@ export default function Page() @{
 	);
 });
 
-test.fails('the refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
+test('the refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
 	await expect(
 		buildPage('advice', {
 			'page.tsrx': `

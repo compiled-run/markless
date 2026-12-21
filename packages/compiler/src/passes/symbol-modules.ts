@@ -1902,7 +1902,7 @@ function branchArmUnsupportedDiagnostic(
 		source: branch.testSource,
 		suggestions: [
 			{
-				message: `Render the component outside the ${label} and hide it with the \`hidden\` attribute instead of the ${label}; or declare what it keeps in the component that owns the ${label} and read it inside the ${label}; or keep the ${label} content to plain elements, text, and state reads. Moving the ${label} into the component does not help: there it tests a prop, and a prop that changes is refused the same way.`,
+				message: `Keep the state that decides this ${label} in the component that holds the ${label}, not in a prop passed to it: the browser can then render the content each time it shows. If the component inside takes children or a function, also import it from its own file. Or keep the ${label} content to plain elements, text, and state reads. As a last resort, render the component outside the ${label} and hide it with the \`hidden\` attribute; hidden content stays in the page, with its elements and state.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',

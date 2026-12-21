@@ -21,7 +21,7 @@ function Ledger({ account }: { account: number }) @{
 }
 `;
 
-test.fails('the arm refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
+test('the arm refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/accounts.tsrx',
 		source: source + UNLINKED_RENDER,

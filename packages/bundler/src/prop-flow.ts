@@ -598,7 +598,7 @@ function refusalMessage(
 	const at = `${where}: <${decided.componentName}>: ${decided.message}`;
 	switch (decided.code) {
 		case 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED':
-			return `MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: ${at} Its test reads the prop \`${prop}\`, and ${reason} Pass \`${prop}\` a value that does not change, or show the content outside the @if and hide it with an attribute.`;
+			return `MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: ${at} Its test reads the prop \`${prop}\`, and ${reason} Keep that state in <${decided.componentName}>, which holds the @if, instead of passing it as \`${prop}\`: the browser can then render the content each time it shows. Or pass \`${prop}\` a value that does not change. As a last resort, render the content outside the @if and hide it with the \`hidden\` attribute; hidden content stays in the page.`;
 		case 'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED':
 			return `MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED: ${at} The list comes from the prop \`${prop}\`, and ${reason} Pass \`${prop}\` a value that does not change, or keep the row to markup the browser can build.`;
 		case 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED':
