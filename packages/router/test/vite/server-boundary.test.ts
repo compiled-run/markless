@@ -22,6 +22,7 @@ import {
 } from '../../../bundler/src/build/byte-attribution.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
+import { PAGE_VALUES_HEADER } from '../../../web/src/fns/page-values-protocol.ts';
 
 // server/ reads the vendor key; pages/index.tsrx reaches it only through lib/quotes.ts's import.meta.env.SSR half.
 // Each cases/ page reaches a server env read at top level, as an author might by mistake, or code that may ship.
@@ -540,5 +541,186 @@ describe('a handler anywhere on the page makes a no-input server read browser co
 		expect(await servedHtml(root, '/split-read-no-handler')).toContain(
 			`<p data-total="">asked 1 with a ${RUN_KEY.length} character key</p>`,
 		);
+	});
+});
+
+async function publicJs(root: string): Promise<string[]> {
+	const files = (await filesUnder(join(root, '.output/public'))).filter((file) => file.endsWith('.js'));
+	return Promise.all(files.map((file) => readFile(file, 'utf8')));
+}
+
+// A built page in Chromium, with the server's env key, the same-origin requests it sends after load, and its page errors.
+async function openBuilt(root: string, page: string) {
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+	});
+	const browser = await launchBrowser(chromium);
+	const tab = await browser.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(error.message));
+	await tab.goto(`${server.origin}/${page}`);
+	await tab.waitForLoadState('networkidle');
+	const requests: { method: string; path: string; values: string | undefined }[] = [];
+	tab.on('request', (request) => {
+		if (!['fetch', 'xhr', 'document'].includes(request.resourceType())) return;
+		const url = new URL(request.url());
+		if (url.origin !== server.origin) return;
+		requests.push({
+			method: request.method(),
+			path: url.pathname + url.search,
+			values: request.headers()[PAGE_VALUES_HEADER],
+		});
+	});
+	return {
+		tab,
+		errors,
+		requests,
+		async close() {
+			await browser.close();
+			await server.close();
+		},
+	};
+}
+
+// After a handler saves, a no-input async value that reads a server module asks the page's own address for its new answer.
+describe('after a save, a server read reloads from the page, never running in the browser', () => {
+	test.fails('an async server read on a page with a counter builds, and neither the server module nor the read ships to the browser', async () => {
+		const root = await app('split-read-counting-same-file');
+		await buildWithKey(root);
+		const shipped = await shippedModules(root);
+		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual([]);
+		for (const bytes of await publicJs(root)) expect(bytes).not.toContain('quoteTotal');
+		const page = await openBuilt(root, 'split-read-counting-same-file');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-total]')).toBe(String(200 + RUN_KEY.length));
+			await page.tab.click('[data-count]');
+			await page.tab.click('[data-count]');
+			await expect.poll(() => page.tab.textContent('[data-presses]')).toBe('2');
+			expect(page.requests).toEqual([]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a save shows the new row, with exactly the save and one values-only GET of the page address', async () => {
+		const root = await app('server-read-with-save');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		const page = await openBuilt(root, 'server-read-with-save');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('0');
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('1');
+			await expect.poll(() => page.tab.textContent('[data-rows] li')).toBe(`row 1 (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(page.requests.map(({ method, path, values }) => [method, path, values !== undefined])).toEqual([
+				['POST', '/api/rows', false],
+				['GET', '/server-read-with-save', true],
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('typed text, an open details element, the scroll position and the same DOM nodes survive the reload', async () => {
+		const root = await app('server-read-save-keeps-input');
+		await buildWithKey(root);
+		const page = await openBuilt(root, 'server-read-save-keeps-input');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('0');
+			await page.tab.fill('[data-note]', 'kept words');
+			await page.tab.click('[data-more] summary');
+			await page.tab.evaluate(() => {
+				const held = globalThis as unknown as { heldNodes: Element[] };
+				held.heldNodes = ['[data-note]', '[data-more]', '[data-count]', '[data-save]'].map(
+					(selector) => document.querySelector(selector)!,
+				);
+			});
+			await page.tab.evaluate(() => window.scrollTo(0, 700));
+			await page.tab.evaluate(() => (document.querySelector('[data-save]') as HTMLButtonElement).click());
+			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('1');
+			expect(await page.tab.inputValue('[data-note]')).toBe('kept words');
+			expect(await page.tab.evaluate(() => (document.querySelector('[data-more]') as HTMLDetailsElement).open)).toBe(true);
+			expect(await page.tab.evaluate(() => window.scrollY)).toBe(700);
+			expect(
+				await page.tab.evaluate(() =>
+					(globalThis as unknown as { heldNodes: Element[] }).heldNodes.every(
+						(node, at) =>
+							node.isConnected &&
+							node === document.querySelector(['[data-note]', '[data-more]', '[data-count]', '[data-save]'][at]!),
+					),
+				),
+			).toBe(true);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails.each([
+		['a child in another file holds the saving handler', 'split-read-saving-child'],
+		['a sibling in another file holds the saving handler', 'split-read-saving-sibling'],
+		['the page holds the saving handler and a child file reads', 'split-read-in-child'],
+	])('%s: the page builds and a save shows the server\'s new answer', async (_, name) => {
+		const root = await app(name);
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		for (const bytes of await publicJs(root)) expect(bytes).not.toContain('askedTimes');
+		const page = await openBuilt(root, name);
+		try {
+			await expect.poll(() => page.tab.textContent('[data-total]')).toBe(`asked 1 with a ${RUN_KEY.length} character key`);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-total]')).toBe(`asked 2 with a ${RUN_KEY.length} character key`);
+			await expect.poll(() => page.tab.textContent('[data-status]')).toBe('saved');
+			expect(page.requests.filter((request) => request.values !== undefined)).toHaveLength(1);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a second save during the reload: only the final answer shows, and the answer asked before it never does', async () => {
+		const root = await app('server-read-two-saves');
+		await buildWithKey(root);
+		const page = await openBuilt(root, 'server-read-two-saves');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-count]')).toBe(`0 rows (${RUN_KEY.length})`);
+			await page.tab.evaluate(() => {
+				const shown = ((globalThis as unknown as { shown: string[] }).shown = [] as string[]);
+				const target = document.querySelector('main')!;
+				new MutationObserver(() => {
+					const text = document.querySelector('[data-count]')?.textContent;
+					if (text && text !== shown.at(-1)) shown.push(text);
+				}).observe(target, { subtree: true, childList: true, characterData: true });
+			});
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.requests.some((request) => request.values !== undefined)).toBe(true);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-count]'), { timeout: 10_000 }).toBe(`2 rows (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(await page.tab.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).not.toContain(
+				`1 rows (${RUN_KEY.length})`,
+			);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a page with an async value and a handler but no server import ships none of the page reload code', async () => {
+		const root = await app('async-read-with-handler');
+		await buildWithKey(root);
+		const shipped = await shippedModules(root);
+		expect(shipped.some((key) => key.startsWith('web/fns/'))).toBe(true);
+		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
+	});
+
+	test('a server read with an input the browser changes stays refused with today\'s words', async () => {
+		const message = await buildError(await app('server-import'));
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(message).toContain('the async computed "total"');
+		expect(message).toContain('it runs again in the browser when `jobs` changes');
 	});
 });
