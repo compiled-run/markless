@@ -135,8 +135,8 @@ function createBranchRegistration(
 		const paintArm = (arm: number) => {
 			const left = currentArmByBranchId.get(branch.id);
 			currentArmByBranchId.set(branch.id, arm);
-			// The components an arm holds run their values only while it shows.
-			if (branch.armComponents)
+			// The components an arm holds run only while it shows; the gate finds them under the update symbol's instance.
+			if (branch.armComponents && branch.symbolId)
 				void import('./fns/arm-gate.ts').then((gate) =>
 					gate.gateBranchArms(input.graph, branch, left, currentArmByBranchId, wired, readBranchArm, releasedWithArm),
 				);
