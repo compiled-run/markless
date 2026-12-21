@@ -1,4 +1,6 @@
-/** The request header a page sends with a GET of its own address to receive only the named loaded values, never HTML. */
+/** Where a page asks for its own loaded values, so no cache holds them under the page's address: this path, the names, the page's path. */
+export const PAGE_VALUES_PATH_PREFIX = '/_markless/values';
+/** Sent with that request. No link, form, address bar or other site can send it, so without it the visitor gets the page. */
 export const PAGE_VALUES_HEADER = 'x-markless-values';
 
 /**
@@ -12,3 +14,9 @@ export type PageValues = {
 		readonly snapshot: { readonly status: 'fulfilled' | 'rejected'; readonly value?: unknown; readonly error?: unknown };
 	}>;
 };
+
+/** The path that asks the page at `pathname` for the named values. `~` stands for `%`, which some proxies decode in a path. */
+export function pageValuesPath(graphNodeIds: Iterable<string>, pathname: string): string {
+	const names = [...graphNodeIds].map((id) => encodeURIComponent(id).replace(/~/g, '%7E').replace(/%/g, '~'));
+	return `${PAGE_VALUES_PATH_PREFIX}/${names.join(',')}${pathname}`;
+}

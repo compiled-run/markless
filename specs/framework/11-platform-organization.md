@@ -220,18 +220,34 @@ references:
   page's own address (`emitPageReloadRunnerModule`, calling
   `@markless/web/fns/ask-page`), so neither its code nor the server module
   reaches the browser. When it re-asks (the refresh after a save, a page
-  shown again, a `@catch` reset), the page sends one `GET` of its own path
-  and query with the `x-markless-values` header naming the values; the
-  router renders the page as a whole-page load of that address with the same
+  shown again, a `@catch` reset), the page sends one `GET` naming the values
+  and its own path and query, at an address of its own under
+  `/_markless/values`; the router renders the page as a whole-page load of that address with the same
   request would, and answers with only those values, as the page's payload
-  carries them, with `cache-control: no-store` and `Vary:
-  x-markless-values`, and no HTML. The answer exposes nothing a load of the
+  carries them, with `cache-control: no-store`, and no HTML. The answer exposes nothing a load of the
   same address with the same cookies would not, and a render that redirects
   answers only where it points. The page applies only an answer from the
   address it asked; when that address now redirects, the visitor goes there
   instead (`specs/router/routing.md`, "Navigation"). The request code lives
   in its own chunk that only pages with such a value load; a page without one
   builds byte for byte as before.
+  - Shown only in a branch the browser opens: refused at build with
+    `MARKLESS_SERVER_READ_IN_BROWSER_BRANCH`, naming the read and the branch
+    (`packages/bundler/src/server-read-branches.ts`). The server runs an
+    async value only where a load of the page renders the `@try` that shows
+    it, so in an `@if`, `@switch` or `@for` that starts closed and opens in
+    the browser there is no answer to give. The gates are followed across
+    files: a read in the page, in a child always rendered, in a child only
+    the branch renders, and a branch whose test is a prop the browser
+    changes. The page builds when the `@try` is around the branch, when the
+    branch starts open, or when the server alone decides it: a cookie, the
+    request, `storage()`, the page address or a loaded value.
+  - The server never looks past a closed branch to answer. Showing that the
+    browser alone opens it is not showing that this visitor can: the button
+    that opens it may itself be in a branch only some visitors are served. A
+    value asked for by hand behind such a branch is left out of the answer
+    and its read does not run.
+  - Development logs one console error naming a value that an answer left out.
 - Follows the page address (decided 2026-12-21): an async
   computed whose every input is the page address, as the router hands it to
   the page: `url` (its query, `search`, `pathname`, any member), `params`, or

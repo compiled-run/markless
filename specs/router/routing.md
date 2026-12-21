@@ -302,24 +302,45 @@ URL itself answers the whole document.
   before the page is shown"). A navigation that would draw it there, such as a
   `#/` route, replaces the history entry with the page's own address and loads
   it from the server as a document; a `#/x` route loads `/x`.
-- A `GET` of a page's address with the `x-markless-values` header
-  (decided 2026-12-21) is a page asking for its own
-  loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
-  "Server reads before the page is shown"). The router renders the page as
+- A `GET` of `/_markless/values/<names>/<page path>` with the page's query and
+  the `x-markless-values` header (decided 2026-12-21) is a page asking for its
+  own loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
+  "Server reads before the page is shown"): `/docs?tab=a` asks for `computed:rows`
+  at `/_markless/values/computed~3Arows/docs?tab=a`. The names are one path
+  segment, separated by commas and percent-encoded with `~` in place of `%`,
+  which some proxies decode in a path (`pageValuesPath` in
+  `packages/web/src/fns/page-values-protocol.ts`). The router renders the page as
   it renders that address for a whole-page load, with the same request and
   middleware, and answers JSON holding only the named values that render
   settled, as the page's payload carries them, with the path and query it
   rendered: no HTML, no document, no stream. The answer has `cache-control:
   no-store` and `Vary: x-markless-values`, set after every header a page,
   middleware or route rule sets and with any CDN-only cache header removed,
-  so no shared cache keeps it under the page's address. A malformed header is
-  answered `400`. It is a read: it never drops pages fetched ahead, and the
+  so no shared cache keeps one visitor's values for another. A malformed name
+  is answered `400`. It is a read: it never drops pages fetched ahead, and the
   router never fetches it ahead or serves it from pages fetched ahead.
+  - The address is not the page's, so a cache that keys on the address alone
+    never answers the page with its values or the values with the page. The
+    page's own address answers the page whatever headers it is sent.
+  - Without the header the request is a visit to that address, typed, shared
+    or crawled, and is answered `303` with the page's address. No link, form
+    or other site can send the header, so none can read the values either.
+  - Route rules, middleware and request files see the page path, as they do
+    for a fragment, and `http.request.url` keeps the values path. A route
+    rule that caches the page is skipped for the request: Nitro keys that
+    cache on the page path and would answer the cached page. The router's
+    Nitro plugin adds a `range` header, which that cache never holds.
+  - On Vercel, when any route rule caches, the router adds
+    `/_markless/values/**: { isr: false }`, so a `/**` ISR rule does not
+    answer for it without its cookies and header.
+  - A prerendered page has no server render to ask. Where a static file
+    answers its page path, as on the Node server, the value fails in its
+    `@catch`.
 - A page applies an answer to that request only when it came from the address
   the page asked, which is the page's own `url`, not the address bar (after
   Back, the bar already names the next page). Any other answer (an error
-  status such as `401`, `403`, `404` or `500`, a cached document from a
-  route-rule cache, JSON that names another address) fails the value in its
+  status such as `401`, `403`, `404` or `500`, a document from a
+  cache or a static file, JSON that names another address) fails the value in its
   `@catch` with an error naming the address and what it answered.
 - When that address now redirects, because the page's render or a
   `middleware/` file answers `301`, `302`, `303`, `307` or `308`, the visitor

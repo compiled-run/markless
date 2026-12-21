@@ -2,15 +2,21 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { serializeRuntimeAsyncSnapshots } from '@markless/serializer';
 import { marklessAskPage } from '../src/fns/ask-page.ts';
 import { IN_PLACE_LOCATION_HEADER } from '../src/fns/in-place-headers.ts';
-import { PAGE_VALUES_HEADER } from '../src/fns/page-values-protocol.ts';
+import { PAGE_VALUES_HEADER, PAGE_VALUES_PATH_PREFIX } from '../src/fns/page-values-protocol.ts';
 
 type Asked = {
 	readonly url: string;
+	readonly ids: readonly string[];
 	readonly headers: Headers;
 	readonly cache: RequestCache | undefined;
 	readonly redirect: RequestRedirect | undefined;
 };
 const shop = 'https://shop.example';
+// The page address and the names a values address holds.
+function askOf(href: string) {
+	const [, names, page] = new RegExp(`^${shop}${PAGE_VALUES_PATH_PREFIX}/([^/]+)(/.*)$`).exec(href)!;
+	return { page: page!, ids: names!.split(',').map((name) => decodeURIComponent(name.replaceAll('~', '%'))) };
+}
 const at = (pathname: string, search = '') => ({
 	origin: shop,
 	href: `${shop}${pathname}${search}`,
@@ -23,10 +29,9 @@ const at = (pathname: string, search = '') => ({
 function answering(values: Record<string, unknown>, asked: Asked[]) {
 	vi.stubGlobal('location', at('/orders', '?page=2'));
 	vi.stubGlobal('fetch', async (href: string, init: RequestInit) => {
-		const url = href.slice(shop.length);
+		const { page: url, ids } = askOf(href);
 		const headers = new Headers(init.headers);
-		asked.push({ url, headers, cache: init.cache, redirect: init.redirect });
-		const ids = (headers.get(PAGE_VALUES_HEADER) ?? '').split(',').map(decodeURIComponent);
+		asked.push({ url, ids, headers, cache: init.cache, redirect: init.redirect });
 		const records = serializeRuntimeAsyncSnapshots(
 			ids
 				.filter((id) => id in values)
@@ -65,7 +70,8 @@ test('values asked in one turn share one GET of the page address, each settling 
 	expect(asked[0]!.url).toBe('/orders?page=2');
 	expect(asked[0]!.cache).toBe('no-store');
 	expect(asked[0]!.redirect).toBe('manual');
-	expect(asked[0]!.headers.get(PAGE_VALUES_HEADER)).toBe('computed%3Arows,i%3A0%2Fcomputed%3Atotal');
+	expect(asked[0]!.ids).toEqual(['computed:rows', 'i:0/computed:total']);
+	expect(asked[0]!.headers.has(PAGE_VALUES_HEADER)).toBe(true);
 });
 
 test('an ask in a later turn sends its own request', async () => {
@@ -85,9 +91,13 @@ test('a run superseded while its answer is on the way rejects with its abort rea
 	await expect(answer).rejects.toThrow('superseded');
 });
 
-test('a value the page no longer shows rejects, naming it', async () => {
+test('a value the page no longer shows rejects, and development logs one error naming it', async () => {
 	answering({}, []);
+	const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 	await expect(marklessAskPage(running('computed:gone'), 'computed:gone')).rejects.toThrow('computed:gone');
+	expect(logged).toHaveBeenCalledOnce();
+	expect(logged.mock.calls[0]![0]).toContain('/orders?page=2 was asked for the loaded value "gone" (computed:gone)');
+	logged.mockRestore();
 });
 
 test('a cached document answered instead of the values rejects, naming the address and what it answered', async () => {
@@ -104,7 +114,7 @@ test('a page whose path starts with two slashes asks its own site', async () => 
 		return new Response(null, { status: 404 });
 	});
 	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('answered 404');
-	expect(asked).toEqual([`${shop}//other.example/orders`]);
+	expect(asked).toEqual([`${shop}${PAGE_VALUES_PATH_PREFIX}/computed~3Arows//other.example/orders`]);
 });
 
 test('the page asks the address its own url names, also while the address bar already names another page', async () => {
@@ -140,7 +150,7 @@ test('queries of the page that redirect to each other reject instead of going ro
 	const asked: string[] = [];
 	vi.stubGlobal('location', at('/orders', '?step=1'));
 	vi.stubGlobal('fetch', async (url: string) => {
-		asked.push(url.slice(shop.length));
+		asked.push(askOf(url).page);
 		return pointing(url.endsWith('1') ? '?step=2' : '/orders?step=1');
 	});
 	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('/orders?step=1 redirects back to itself');

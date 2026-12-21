@@ -3,7 +3,9 @@ import { REPLACE_ATTRIBUTE } from '../../../router/src/link-attributes.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { IN_PLACE_LOCATION_HEADER } from './in-place-headers.ts';
-import { PAGE_VALUES_HEADER, type PageValues } from './page-values-protocol.ts';
+import { PAGE_VALUES_HEADER, pageValuesPath, type PageValues } from './page-values-protocol.ts';
+
+declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 type AskContext = {
 	readonly graph?: {
@@ -47,8 +49,8 @@ export function marklessAskPage(context: AskContext, graphNodeId: string): Promi
 		const abort = () => reject(signal.reason);
 		signal.addEventListener('abort', abort, { once: true });
 		answers
-			// A page on its way out keeps what it shows: the run ends with the page.
-			.then((byId) => (byId ? answerOf(byId, id, address) : new Promise(() => {})))
+			// A page on its way out keeps what it shows: the run ends with the page. A superseded run already ended.
+			.then((byId) => (byId && !signal.aborted ? answerOf(byId, id, address) : new Promise(() => {})))
 			.finally(() => signal.removeEventListener('abort', abort))
 			.then(resolve, reject);
 	});
@@ -79,8 +81,8 @@ async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Pro
 		const address = pageKey(url);
 		if (asked.has(address)) throw new Error(`Markless: ${own} redirects back to itself when asked for its loaded values`);
 		asked.add(address);
-		const response = await fetch(location.origin + address, {
-			headers: { [PAGE_VALUES_HEADER]: [...runs.keys()].map(encodeURIComponent).join(',') },
+		const response = await fetch(location.origin + pageValuesPath(runs.keys(), url.pathname) + url.search, {
+			headers: { [PAGE_VALUES_HEADER]: '1' },
 			cache: 'no-store',
 			// Followed by fetch, the ask would reach the page the redirect names, which answers with its own values.
 			redirect: 'manual',
@@ -144,7 +146,15 @@ function follow(url: URL): void {
 
 async function answerOf(byId: ReadonlyMap<string, Snapshot>, graphNodeId: string, address: string): Promise<unknown> {
 	const snapshot = byId.get(graphNodeId);
-	if (!snapshot) throw new Error(`Markless: ${address} no longer shows the loaded value ${graphNodeId}`);
+	if (!snapshot) {
+		const missing = new Error(`Markless: ${address} no longer shows the loaded value ${graphNodeId}`);
+		if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+			console.error(
+				`Markless: ${address} was asked for the loaded value "${graphNodeId.slice(graphNodeId.lastIndexOf(':') + 1)}" (${graphNodeId}) and answered without it, ` +
+					'so its @catch shows. The server answers only the values a load of that address shows: check what decides whether its @try renders there.',
+			);
+		throw missing;
+	}
 	const { deserializeGraphValueForClient } = await import('../../../serializer/src/value-decode-client-lazy.ts');
 	if (snapshot.status === 'rejected') throw await deserializeGraphValueForClient(snapshot.error as SerializedGraphPayload);
 	return deserializeGraphValueForClient(snapshot.value as SerializedGraphPayload);

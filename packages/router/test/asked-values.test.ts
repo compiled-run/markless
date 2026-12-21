@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { IN_PLACE_LOCATION_HEADER } from '@markless/web/fns/in-place-headers';
-import { PAGE_VALUES_HEADER } from '@markless/web/fns/page-values-protocol';
-import { answerAskedValues, asksForValues } from '../src/vite/runtime/asked-values.ts';
+import { PAGE_VALUES_HEADER, pageValuesPath } from '@markless/web/fns/page-values-protocol';
+import { answerAskedValues, askedGraphNodeIds, asksForValues, valuesAddress, visitPage } from '../src/vite/runtime/asked-values.ts';
 
 const page = new URL('https://shop.example/orders');
 const redirect = (status: number, location: string) =>
@@ -27,10 +27,39 @@ test('any other answer, and a redirect that is not to a web address, is left as 
 		expect(answerAskedValues(page, answer)).toBe(answer);
 });
 
-test('only a GET that carries the header asks for values', () => {
-	const headers = { [PAGE_VALUES_HEADER]: 'computed%3Arows' };
-	expect(asksForValues(new Request(page, { headers }))).toBe(true);
-	expect(asksForValues(new Request(page, { method: 'POST', headers }))).toBe(false);
-	expect(asksForValues(new Request(page))).toBe(false);
+const asking = (graphNodeIds: readonly string[], page: URL) =>
+	new URL(page.origin + pageValuesPath(graphNodeIds, page.pathname) + page.search);
+
+test('only a GET of a values address that carries the header asks for values', () => {
+	const headers = { [PAGE_VALUES_HEADER]: '1' };
+	const address = asking(['computed:rows'], page);
+	expect(asksForValues(new Request(address, { headers }))).toBe(true);
+	expect(asksForValues(new Request(address, { method: 'POST', headers }))).toBe(false);
+	expect(asksForValues(new Request(address))).toBe(false);
+	expect(asksForValues(new Request(page, { headers }))).toBe(false);
 	expect(asksForValues(undefined)).toBe(false);
+});
+
+test.each([
+	[['computed:rows'], '/orders?page=2'],
+	[['i:0/computed:total', 'a,b', '50%', '~x', 'é'], '/'],
+	[['computed:rows'], '//other.example/orders'],
+])('a values address gives back its names %j and its page %s', (ids, path) => {
+	const url = asking(ids, new URL(`https://shop.example${path}`));
+	expect(url.pathname).not.toContain('%');
+	const { page: named, names } = valuesAddress(url)!;
+	expect(named.origin + named.pathname + named.search).toBe(`https://shop.example${path}`);
+	expect([...askedGraphNodeIds(names)!]).toEqual(ids);
+});
+
+test('a page address, and a fragment address, are not values addresses, and a malformed name is refused', () => {
+	expect(valuesAddress(page)).toBeUndefined();
+	expect(valuesAddress(new URL('https://shop.example/_markless/fragment/orders'))).toBeUndefined();
+	expect(valuesAddress(new URL('https://shop.example/_markless/values/a'))!.page.pathname).toBe('/');
+	expect(askedGraphNodeIds('~E0~A4~A')).toBeUndefined();
+});
+
+test('a visit to a values address goes to its page on the same site', () => {
+	expect(visitPage(new URL('https://shop.example/orders?page=2')).headers.get('location')).toBe('/orders?page=2');
+	expect(visitPage(new URL('https://shop.example//other.example/x')).headers.get('location')).toBe('/other.example/x');
 });

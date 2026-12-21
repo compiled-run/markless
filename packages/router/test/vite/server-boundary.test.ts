@@ -22,7 +22,9 @@ import {
 } from '../../../bundler/src/build/byte-attribution.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
-import { PAGE_VALUES_HEADER } from '../../../web/src/fns/page-values-protocol.ts';
+import { urlKeyedCache } from '../support/url-keyed-cache.ts';
+import { PAGE_VALUES_HEADER, pageValuesPath } from '../../../web/src/fns/page-values-protocol.ts';
+import { valuesAddress } from '../../src/vite/runtime/asked-values.ts';
 import { IN_PLACE_LOCATION_HEADER } from '../../../web/src/fns/in-place-headers.ts';
 
 // server/ reads the vendor key; pages/index.tsrx reaches it only through lib/quotes.ts's import.meta.env.SSR half.
@@ -509,37 +511,54 @@ async function publicJs(root: string): Promise<string[]> {
 }
 
 // A built page in Chromium, with the server's env key, the same-origin requests it sends after load, and its page errors.
-async function openBuilt(root: string, page: string) {
+async function openBuilt(root: string, page: string, inFront?: typeof urlKeyedCache) {
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
 	});
+	const cache = await inFront?.(server.origin);
+	const { origin } = cache ?? server;
 	const browser = await launchBrowser(chromium);
 	const tab = await browser.newPage();
 	const errors: string[] = [];
 	tab.on('pageerror', (error) => errors.push(error.message));
-	await tab.goto(`${server.origin}/${page}`);
+	await tab.goto(`${origin}/${page}`);
 	await tab.waitForLoadState('networkidle');
-	const requests: { method: string; path: string; values: string | undefined }[] = [];
+	// `path` is the page's own address, `address` the one on the wire.
+	const requests: { method: string; path: string; address: string; values: string | undefined }[] = [];
 	tab.on('request', (request) => {
 		if (!['fetch', 'xhr', 'document'].includes(request.resourceType())) return;
 		const url = new URL(request.url());
-		if (url.origin !== server.origin) return;
+		if (url.origin !== origin) return;
+		const asked = request.headers()[PAGE_VALUES_HEADER] === undefined ? undefined : valuesAddress(url);
+		const { pathname, search } = asked?.page ?? url;
 		requests.push({
 			method: request.method(),
-			path: url.pathname + url.search,
-			values: request.headers()[PAGE_VALUES_HEADER],
+			path: pathname + search,
+			address: url.pathname + url.search,
+			values: asked?.names,
 		});
 	});
 	return {
-		origin: server.origin,
+		origin,
 		tab,
 		errors,
 		requests,
 		async close() {
 			await browser.close();
+			await cache?.close();
 			await server.close();
 		},
 	};
+}
+
+// Asks a page for its values by hand, as the page's own code does.
+function askValues(page: string, graphNodeIds: readonly string[], cookie = ''): Promise<Response> {
+	const url = new URL(page);
+	url.pathname = pageValuesPath(graphNodeIds, url.pathname);
+	return fetch(url, {
+		headers: { [PAGE_VALUES_HEADER]: '1', cookie },
+		redirect: 'manual',
+	});
 }
 
 // One build serves every page that reloads from the page; each test starts its own server, so the server modules start empty.
@@ -558,6 +577,7 @@ const reloadApp = () =>
 		'server-read-address-slow',
 		'server-read-address-child-saves',
 		'server-read-branches',
+		'server-read-cached',
 		'items/[id]',
 		'server-read-account',
 		'server-read-sign-in',
@@ -569,7 +589,7 @@ const reloadApp = () =>
 		);
 		// Headers a site sets so its CDN keeps the page; the page's values must stay out of that cache.
 		const headers = { 'cache-control': 'public, s-maxage=600', 'cdn-cache-control': 'public, max-age=600' };
-		await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers } } });
+		await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers }, '/server-read-cached': { swr: 600 } } });
 		return root;
 	}));
 
@@ -608,18 +628,17 @@ describe('after a save, a server read reloads from the page, never running in th
 				['POST', '/api/rows', false],
 				['GET', '/server-read-with-save', true],
 			]);
+			expect(page.requests[1]!.address).toBe('/_markless/values/computed~3Arows/server-read-with-save');
 			expect(page.errors).toEqual([]);
-			const asked = await fetch(`${page.origin}/server-read-with-save`, {
-				headers: { [PAGE_VALUES_HEADER]: 'computed%3Arows,computed:not-shown' },
-			});
+			const asked = await askValues(`${page.origin}/server-read-with-save`, ['computed:rows', 'computed:not-shown']);
 			expect(asked.headers.get('cache-control')).toBe('no-store');
 			expect(asked.headers.get('cdn-cache-control')).toBeNull();
 			expect(asked.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
 			expect(asked.headers.get('content-type')).toContain('application/json');
 			const { values } = (await asked.json()) as { values: { graphNodeId: string }[] };
 			expect(values.map((value) => value.graphNodeId)).toEqual(['computed:rows']);
-			const malformed = await fetch(`${page.origin}/server-read-with-save`, {
-				headers: { [PAGE_VALUES_HEADER]: '%E0%A4%A' },
+			const malformed = await fetch(`${page.origin}/_markless/values/~E0~A4~A/server-read-with-save`, {
+				headers: { [PAGE_VALUES_HEADER]: '1' },
 			});
 			expect(malformed.status).toBe(400);
 		} finally {
@@ -636,7 +655,7 @@ describe('after a save, a server read reloads from the page, never running in th
 			tab.on('pageerror', (error) => errors.push(error.message));
 			const asked: string[] = [];
 			tab.on('request', (request) => {
-				if (request.headers()[PAGE_VALUES_HEADER] !== undefined) asked.push(new URL(request.url()).pathname);
+				if (request.headers()[PAGE_VALUES_HEADER] !== undefined) asked.push(valuesAddress(new URL(request.url()))!.page.pathname);
 			});
 			await tab.goto(`${server.origin}/server-read-with-save`);
 			await expect.poll(() => tab.textContent('[data-count]')).toBe('0');
@@ -891,11 +910,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	test('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-account');
 		try {
-			const ask = (path: string, cookies = '') =>
-				fetch(`${page.origin}${path}`, {
-					headers: { [PAGE_VALUES_HEADER]: 'computed%3Apage', cookie: cookies },
-					redirect: 'manual',
-				});
+			const ask = (path: string, cookies = '') => askValues(page.origin + path, ['computed:page'], cookies);
 			for (const by of ['page', 'guard']) {
 				const redirected = await ask('/server-read-account', `signed-out=${by}`);
 				expect(redirected.status).toBe(200);
@@ -1233,12 +1248,8 @@ describe('a server read inside a branch', () => {
 
 	test('a value behind a branch the server decides is neither answered nor run for a visitor the page does not show it to', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-branches');
-		const ask = async (cookie: string) => {
-			const answer = await fetch(`${page.origin}/server-read-branches`, {
-				headers: { cookie, [PAGE_VALUES_HEADER]: 'computed%3Asecret' },
-			});
-			return JSON.stringify(await answer.json());
-		};
+		const ask = async (cookie: string) =>
+			(await askValues(`${page.origin}/server-read-branches`, ['computed:secret'], cookie)).text();
 		try {
 			for (const cookie of ['', 'role=guest']) {
 				const answer = await ask(cookie);
@@ -1246,6 +1257,76 @@ describe('a server read inside a branch', () => {
 				expect(answer).not.toContain('secret: run');
 			}
 			expect(await ask('role=admin')).toContain('secret: run 1');
+		} finally {
+			await page.close();
+		}
+	});
+});
+
+describe('a cache that keeps answers by address alone never mixes a page with its values', () => {
+	test.each([
+		['a shared cache in front of the server', 'server-read-with-save', '[data-count]', ['0', '1', '2'], urlKeyedCache],
+		['a route rule that caches the page', 'server-read-cached', '[data-rows]', ['rows: 0 saved', 'rows: 1 saved', 'rows: 2 saved'], undefined],
+	] as const)('%s: each save shows its answer, and the address still loads as the page', async (_, path, shown, answers, inFront) => {
+		const page = await openBuilt(await reloadApp(), path, inFront);
+		try {
+			await expect.poll(() => page.tab.textContent(shown)).toBe(answers[0]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent(shown)).toBe(answers[1]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent(shown)).toBe(answers[2]);
+			const loaded = await fetch(`${page.origin}/${path}`);
+			expect(loaded.headers.get('content-type')).toContain('text/html');
+			expect(await loaded.text()).toContain('data-save');
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('values asked for before the page was ever loaded are not kept as the page', async () => {
+		for (const [path, inFront] of [['server-read-with-save', urlKeyedCache], ['server-read-cached', undefined]] as const) {
+			const page = await openBuilt(await reloadApp(), 'server-read-steps', inFront);
+			try {
+				const values = await askValues(`${page.origin}/${path}`, ['computed:rows']);
+				expect(values.headers.get('content-type')).toContain('application/json');
+				const loaded = await fetch(`${page.origin}/${path}`);
+				expect(loaded.headers.get('content-type')).toContain('text/html');
+			} finally {
+				await page.close();
+			}
+		}
+	});
+
+	test('a visit to a values address, typed or shared, lands on the page it names, and never on another site', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-with-save', urlKeyedCache);
+		try {
+			for (const path of ['/server-read-with-save', '/server-read-cached?from=mail']) {
+				const [pathname, search = ''] = path.split('?');
+				await page.tab.goto(page.origin + pageValuesPath(['computed:rows'], pathname!) + (search && `?${search}`));
+				expect(page.tab.url()).toBe(page.origin + path);
+				await expect.poll(() => page.tab.locator('[data-save]').count()).toBe(1);
+				expect((await fetch(page.origin + path, { redirect: 'manual' })).status).toBe(200);
+			}
+			const visit = await fetch(`${page.origin}/_markless/values/computed~3Arows//other.example/x`, { redirect: 'manual' });
+			expect([visit.status, visit.headers.get('location'), visit.headers.get('cache-control')]).toEqual([
+				303,
+				'/other.example/x',
+				'no-store',
+			]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('the header on a page address answers the page, so no cache can hold values under it', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-with-save');
+		try {
+			const answer = await fetch(`${page.origin}/server-read-with-save`, {
+				headers: { [PAGE_VALUES_HEADER]: 'computed%3Arows' },
+			});
+			expect(answer.headers.get('content-type')).toContain('text/html');
+			expect(await answer.text()).toContain('data-save');
 		} finally {
 			await page.close();
 		}

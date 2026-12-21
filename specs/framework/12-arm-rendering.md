@@ -412,8 +412,8 @@ across all three cases:
   before the page is shown"). An async value with no input the browser can
   change, whose code reaches a server module, is never run in the browser.
   Its re-ask (the refresh after a save, a page shown again, a `@catch`
-  reset) asks the page's own address instead: one `GET` of the current
-  path and query with the `x-markless-values` header naming the values,
+  reset) asks the page's own address instead: one `GET` under
+  `/_markless/values` naming the values and the current path and query,
   shared by every such value whose re-ask starts in the same turn. The
   answer holds only those values, in the form the page's payload carries
   them; each settles its value through the same run the browser would have
