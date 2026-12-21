@@ -37,7 +37,7 @@ const DOTENV_KEY = 'dotenv-vendor-key-7d3f';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 const roots: string[] = [];
 
-async function app(extraPage?: string): Promise<string> {
+async function app(...extraPages: string[]): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-server-boundary-')));
 	roots.push(root);
 	const fixture = resolve(import.meta.dirname, '../fixtures/server-boundary-app');
@@ -45,7 +45,7 @@ async function app(extraPage?: string): Promise<string> {
 		recursive: true,
 		filter: (source) => !source.startsWith(join(fixture, 'cases')),
 	});
-	if (extraPage)
+	for (const extraPage of extraPages)
 		await cp(
 			join(fixture, 'cases', `${extraPage}.tsrx`),
 			join(root, 'pages', `${extraPage}.tsrx`),
@@ -470,7 +470,7 @@ describe('a server module a page reaches only before the page is shown stays out
 });
 
 describe('browser-run code that reaches a server module', () => {
-	test('the build names the code and what makes it run in the browser', async () => {
+	test('the build names the code and what makes it run in the browser, also now that a no-input read reloads from the page', async () => {
 		const message = await buildError(await app('server-import'));
 		expect(message).toContain('the async computed "total"');
 		expect(message).toContain('it runs again in the browser when `jobs` changes');
@@ -536,9 +536,24 @@ async function openBuilt(root: string, page: string) {
 
 // After a handler saves, a no-input async value that reads a server module asks the page's own address for its new answer.
 describe('after a save, a server read reloads from the page, never running in the browser', () => {
+	// One build serves every page here; each test starts its own server, so the server modules start empty.
+	let built: Promise<string> | undefined;
+	const reloadApp = () =>
+		(built ??= app(
+			'split-read-counting-same-file',
+			'server-read-with-save',
+			'server-read-save-keeps-input',
+			'split-read-saving-child',
+			'split-read-saving-sibling',
+			'split-read-in-child',
+			'server-read-two-saves',
+		).then(async (root) => {
+			await buildWithKey(root);
+			return root;
+		}));
+
 	test('an async server read on a page with a counter builds, and neither the server module nor the read ships to the browser', async () => {
-		const root = await app('split-read-counting-same-file');
-		await buildWithKey(root);
+		const root = await reloadApp();
 		const shipped = await shippedModules(root);
 		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual([]);
 		for (const bytes of await publicJs(root)) expect(bytes).not.toContain('quoteTotal');
@@ -556,8 +571,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a save shows the new row, with exactly the save and one values-only GET of the page address', async () => {
-		const root = await app('server-read-with-save');
-		await buildWithKey(root);
+		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		const page = await openBuilt(root, 'server-read-with-save');
 		try {
@@ -613,8 +627,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('typed text, an open details element, the scroll position and the same DOM nodes survive the reload', async () => {
-		const root = await app('server-read-save-keeps-input');
-		await buildWithKey(root);
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-save-keeps-input');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('0');
@@ -652,8 +665,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		['a sibling in another file holds the saving handler', 'split-read-saving-sibling'],
 		['the page holds the saving handler and a child file reads', 'split-read-in-child'],
 	])('%s: the page builds and a save shows the server\'s new answer', async (_, name) => {
-		const root = await app(name);
-		await buildWithKey(root);
+		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		for (const bytes of await publicJs(root)) expect(bytes).not.toContain('askedTimes');
 		const page = await openBuilt(root, name);
@@ -670,8 +682,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a second save during the reload: only the final answer shows, and the answer asked before it never does', async () => {
-		const root = await app('server-read-two-saves');
-		await buildWithKey(root);
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-two-saves');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-count]')).toBe(`0 rows (${RUN_KEY.length})`);
@@ -703,12 +714,5 @@ describe('after a save, a server read reloads from the page, never running in th
 		const shipped = await shippedModules(root);
 		expect(shipped.some((key) => key.startsWith('web/fns/'))).toBe(true);
 		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
-	});
-
-	test('a server read with an input the browser changes stays refused with today\'s words', async () => {
-		const message = await buildError(await app('server-import'));
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expect(message).toContain('the async computed "total"');
-		expect(message).toContain('it runs again in the browser when `jobs` changes');
 	});
 });
