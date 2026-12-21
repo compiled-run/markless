@@ -32,11 +32,18 @@ test('a handler that awaits gets no lean plan', async () => {
 	).toEqual([null, null]);
 });
 
-test('a handler that returns a promise without awaiting it can be lean', async () => {
+// The closure path has no queue to let go of, so a returned call's promise would hold every later press there.
+test('a handler that returns a call it does not await gets no closure plan; one returning no call still does', async () => {
 	expect(
 		await plans(
 			'Returns',
 			`let held = state('idle'); <section><button onClick={() => { held = 'holding'; return fetch('/hold'); }}>Hold</button><span>{held}</span></section>`,
+		),
+	).not.toContain('closure');
+	expect(
+		await plans(
+			'ReturnsNoCall',
+			`let held = state('idle'); <section><button onClick={() => { held = 'holding'; return held.length; }}>Hold</button><span>{held}</span></section>`,
 		),
 	).toContain('closure');
 });

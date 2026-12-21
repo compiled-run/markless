@@ -113,6 +113,22 @@ test('a pending async handler does not hold later clicks', async () => {
 	await page.close();
 });
 
+for (const [where, path, button] of [
+	['on the page', '/async-handler', '[data-slow-return]'],
+	['on the page, after a write,', '/async-handler', '[data-slow-write-return]'],
+	['in a row', '/async-handler-rows', '[data-row-return="a"]'],
+	['in a row, after a write,', '/async-handler-rows', '[data-row-pick="a"]'],
+] as const)
+	test(`a handler ${where} that returns its pending promise, with no await of its own, does not hold later clicks`, async () => {
+		const { page, errors } = await open(path);
+		await page.click(button);
+		await page.click('[data-quick]');
+		await expect.poll(() => text(page, '[data-quick-count]')).toBe('1');
+		await page.evaluate(() => (globalThis as { __finishSlow?: () => void }).__finishSlow?.());
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
 test('@for over a computed list from a module function updates in the browser', async () => {
 	const { page, errors } = await open('/computed-list');
 	await expect.poll(() => page.locator('[data-plain] li').count()).toBe(3);

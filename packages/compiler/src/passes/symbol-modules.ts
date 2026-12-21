@@ -2588,7 +2588,7 @@ function emitSymbolModule(
 		];
 	}
 
-	const emitted = emitSymbolModuleNodes({
+	const emission = buildSymbolModuleEmission({
 		symbol,
 		moduleDeclarations,
 		moduleImports,
@@ -2601,14 +2601,15 @@ function emitSymbolModule(
 		usesArgumentVector,
 		quietTurnGlobals,
 	});
-	if (!emitted) return [];
+	if (!emission) return [];
 
 	return [
 		{
 			symbolId: symbol.id,
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
-			source: emitted.code,
+			source: printEmittedModule(emission).code,
+			...(emission.releasesQueue ? { releasesQueue: emission.releasesQueue } : {}),
 		},
 	];
 }
@@ -6535,6 +6536,9 @@ type EventElementHandleCall = NonNullable<
 	Extract<PlannedSymbol, { readonly kind: 'event-handler' }>['elementHandleCalls']
 >[number];
 
+export type SymbolModuleEmission = EmissionPrintInput &
+	Pick<GeneratedSymbolModule, 'releasesQueue'>;
+
 /**
  * Build the print input for one event-handler or callback-prop module.
  *
@@ -6546,7 +6550,7 @@ type EventElementHandleCall = NonNullable<
  */
 export function buildEventHandlerEmission(
 	input: EventHandlerEmissionInput,
-): EmissionPrintInput | null {
+): SymbolModuleEmission | null {
 	const { symbol } = input;
 	const exportName = symbolExportName(symbol.id);
 	const site: EmissionSite = {
@@ -6709,6 +6713,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(referenced.has(RELEASE_RETURNED_FN)
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: RELEASE_RETURNED_FN,
+							source: '@markless/web/fns/returned-release',
+						}),
+					]
+				: []),
 			...(catchRunner
 				? [
 						moduleImportNode({
@@ -6769,6 +6782,7 @@ export function buildEventHandlerEmission(
 		source: carried.source,
 		outputFileName: `${exportName}.js`,
 		site,
+		...(referenced.has(RELEASE_RETURNED_FN) ? { releasesQueue: true as const } : {}),
 	};
 }
 
@@ -7172,24 +7186,23 @@ function importedHandlerCallStatement(
 		(symbol.kind === 'callback-prop' && (input.usesArgumentVector || parameters.length > 1)) ||
 		isUpdateMoment(symbol);
 
-	return returnStatementNode(
-		callNode(
-			callee,
-			usesArguments
-				? [spreadNode(logicalNode('??', memberChainNode('context.args'), arrayNode([])))]
-				: symbol.kind === 'callback-prop'
-					? [
-							spreadNode(
-								logicalNode(
-									'??',
-									memberChainNode('context.args'),
-									arrayNode([memberChainNode('context.event')]),
-								),
+	const call = callNode(
+		callee,
+		usesArguments
+			? [spreadNode(logicalNode('??', memberChainNode('context.args'), arrayNode([])))]
+			: symbol.kind === 'callback-prop'
+				? [
+						spreadNode(
+							logicalNode(
+								'??',
+								memberChainNode('context.args'),
+								arrayNode([memberChainNode('context.event')]),
 							),
-						]
-					: [memberChainNode('context.event')],
-		),
+						),
+					]
+				: [memberChainNode('context.event')],
 	);
+	return returnStatementNode(releasesReturnedPromise(input) ? releaseReturnedNode(call) : call);
 }
 
 /**
@@ -7290,8 +7303,85 @@ function eventHandlerAuthoredStatements(
 
 	// Narrowed by the handler's own bindings before the first statement is walked:
 	// a parameter or declaration named like the row local is that binding.
-	const rewrite = scopedEventHandlerRewrite(fn, eventHandlerRewrite(input, source), true);
+	const scoped = scopedEventHandlerRewrite(fn, eventHandlerRewrite(input, source), true);
+	const releasedReturns = releasesReturnedPromise(input)
+		? new Set(statements.flatMap((statement) => ownReturnsOfCalls(statement, scoped)))
+		: undefined;
+	const rewrite = releasedReturns?.size ? { ...scoped, releasedReturns } : scoped;
 	return statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite));
+}
+
+// An event's handler or a callback it calls runs inside a dispatch; a behavior's attach and an update moment do not.
+function releasesReturnedPromise(input: EventHandlerEmissionInput): boolean {
+	return input.parametersFrom !== 'element' && !isUpdateMoment(input.symbol);
+}
+
+// The function's own `return <call>`s; a nested function's returns are its own.
+function ownReturnsOfCalls(node: AnyNode, rewrite: EventHandlerRewrite): AnyNode[] {
+	if (isFunctionLikeNode(node)) return [];
+	if (node.type === 'ReturnStatement')
+		return isNode(node.argument) && returnsOwnCallValue(node.argument, rewrite) ? [node] : [];
+	const found: AnyNode[] = [];
+	for (const [key, child] of Object.entries(node)) {
+		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
+		for (const item of Array.isArray(child) ? child : [child])
+			if (isNode(item)) found.push(...ownReturnsOfCalls(item, rewrite));
+	}
+	return found;
+}
+
+// Only a call can hand back a promise the handler did not await; an `await`, a state write or a literal cannot.
+// A prop's function is the parent's callback, whose promise may still be loading the parent's code.
+function returnsOwnCallValue(node: AnyNode, rewrite: EventHandlerRewrite): boolean {
+	const own = (child: unknown) => isNode(child) && returnsOwnCallValue(child, rewrite);
+	switch (node.type) {
+		case 'CallExpression':
+			return callMayReturnOwnPromise(node, rewrite);
+		case 'NewExpression':
+		case 'TaggedTemplateExpression':
+			return true;
+		case 'ChainExpression':
+		case 'ParenthesizedExpression':
+		case 'TSAsExpression':
+		case 'TSSatisfiesExpression':
+		case 'TSNonNullExpression':
+			return own(node.expression);
+		case 'ConditionalExpression':
+			return own(node.consequent) || own(node.alternate);
+		case 'LogicalExpression':
+			return own(node.left) || own(node.right);
+		case 'SequenceExpression':
+			return own(asNodes(node.expressions).at(-1));
+		default:
+			return false;
+	}
+}
+
+function callMayReturnOwnPromise(call: AnyNode, rewrite: EventHandlerRewrite): boolean {
+	const callee = call.callee as AnyNode;
+	// A local function the extraction inlined returns what its own body returns.
+	if (isFunctionLikeNode(callee))
+		return isNode(callee.body) && callee.body.type !== 'BlockStatement'
+			? returnsOwnCallValue(callee.body, rewrite)
+			: ownReturnsOfCalls(callee.body as AnyNode, rewrite).length > 0;
+	const text = valueNodeText(call, rewrite.source);
+	const calleeText = valueNodeText(callee, rewrite.source);
+	const objectText =
+		callee.type === 'MemberExpression' && isNode(callee.object)
+			? valueNodeText(callee.object, rewrite.source)
+			: undefined;
+	if (rewrite.elementHandleCalls.some((handleCall) => handleCall.source === text)) return false;
+	if (rewrite.elementHandleReads.some((read) => read.source === objectText)) return false;
+	const writes = rewrite.symbol.writes ?? [];
+	if (writes.some((write) => eventWriteNodeMatches(call, write, rewrite.source))) return false;
+	return !rewrite.reads.some(
+		(read) =>
+			read.source === calleeText && read.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX),
+	);
+}
+
+function releaseReturnedNode(argument: EmissionNode): EmissionNode {
+	return callNode(identifierNode(RELEASE_RETURNED_FN), [identifierNode('context'), argument]);
 }
 
 type EventHandlerRewrite = {
@@ -7315,6 +7405,8 @@ type EventHandlerRewrite = {
 	readonly boundHandleNames: ReadonlySet<string>;
 	readonly quietTurnGlobals: ReadonlySet<string>;
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
+	/** The handler's own `return`s of a call's value, which let the page's next event start if that value is a promise. */
+	readonly releasedReturns?: ReadonlySet<AnyNode>;
 };
 
 function eventHandlerRewrite(
@@ -7489,6 +7581,15 @@ function rewriteEventHandlerNode(
 		return rewriteEventHandlerProperty(node, (child, childParent) =>
 			rewriteEventHandlerNode(child, childParent, rewrite),
 		);
+	}
+
+	if (node.type === 'ReturnStatement' && rewrite.releasedReturns?.has(node)) {
+		const argument = rewriteEventHandlerNode(node.argument as AnyNode, node, rewrite);
+		// A callback call the compiler awaits hands back its settled value.
+		return {
+			...(node as unknown as EmissionNode),
+			argument: argument.type === 'AwaitExpression' ? argument : releaseReturnedNode(argument),
+		};
 	}
 
 	const text = valueNodeText(node, rewrite.source);
@@ -8478,6 +8579,7 @@ const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';
 const CATCH_RESET_FN = 'marklessCatchReset';
 const REPEATING_TIMER_FN = 'marklessRepeatingTimer';
 const MESSAGE_SOURCE_FN = 'marklessMessageSource';
+const RELEASE_RETURNED_FN = 'marklessReleaseReturned';
 // What the browser pushes without a person asking: what these sources' listeners write refreshes quietly, as a poll does.
 const MESSAGE_SOURCE_CONSTRUCTORS = ['EventSource', 'WebSocket'] as const;
 // The browser's `setInterval` and message sources, reached bare or through one of these globals.
@@ -9345,7 +9447,7 @@ export const SYMBOL_MODULE_UNMIGRATED_KINDS: ReadonlyMap<PlannedSymbol['kind'], 
  */
 export function buildSymbolModuleEmission(
 	input: SymbolModuleEmissionInput,
-): EmissionPrintInput | null {
+): SymbolModuleEmission | null {
 	const { symbol } = input;
 
 	if (symbol.kind === 'state-initializer') {
