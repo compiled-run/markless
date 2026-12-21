@@ -127,6 +127,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
+	freshSharedSeeds?: boolean;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 };
@@ -258,10 +259,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const collections =
 			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
+		const freshSeeds = !rolldownOptions.freshSharedSeeds && basePlugin.api.freshSharedSeeds();
+		if (!joined && !collections && !rowBehaviors && !freshSeeds) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
+		if (freshSeeds) rolldownOptions.freshSharedSeeds = true;
 		client.isBuilt = false;
 		await builder.build(client);
 	};

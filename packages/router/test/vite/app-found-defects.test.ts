@@ -238,6 +238,73 @@ export default function release({ url }: EndpointHttpContext) {
 				</accordion.item>
 			</accordion.root>`,
 	),
+	'components/picks.tsrx': `import { shared, state } from '@markless/core';
+
+export const picksState = shared(
+	() => {
+		const picks = state({ chosen: [] as string[] });
+
+		return {
+			...picks,
+			toggle(value: string) {
+				picks.chosen = picks.chosen.includes(value)
+					? picks.chosen.filter((chosen) => chosen !== value)
+					: [...picks.chosen, value];
+			},
+		};
+	},
+	{ scope: 'subtree' },
+);
+
+export function PicksRoot({ chosen = [], children }: { readonly chosen?: string[]; readonly children?: unknown }) @{
+	const picks = picksState();
+	picks.chosen = chosen;
+
+	<div>{children}</div>
+}
+
+export function PicksItem({ value, children }: { readonly value: string; readonly children?: unknown }) @{
+	const picks = picksState();
+
+	<button type="button" data-testid="trigger" aria-pressed={picks.chosen.includes(value)} onClick={() => picks.toggle(value)}>
+		{children}
+	</button>
+}
+`,
+	'pages/picks-in-arm.tsrx': `import { state } from '@markless/core';
+import { PicksItem, PicksRoot } from '../components/picks.tsrx';
+
+export default function PicksInArm() @{
+	let shown = state(false);
+
+	<main>
+		<button type="button" data-testid="show" onClick={() => (shown = true)}>Show</button>
+		@if (shown) {
+			<PicksRoot chosen={['one']}>
+				<PicksItem value="one">One</PicksItem>
+				<PicksItem value="two">Two</PicksItem>
+			</PicksRoot>
+		}
+	</main>
+}
+`,
+	'pages/picks-around-arm.tsrx': `import { state } from '@markless/core';
+import { PicksItem, PicksRoot } from '../components/picks.tsrx';
+
+export default function PicksAroundArm() @{
+	let shown = state(false);
+
+	<main>
+		<button type="button" data-testid="show" onClick={() => (shown = true)}>Show</button>
+		<PicksRoot chosen={['one']}>
+			<PicksItem value="one">One</PicksItem>
+			@if (shown) {
+				<PicksItem value="one">One again</PicksItem>
+			}
+		</PicksRoot>
+	</main>
+}
+`,
 	'pages/collapsible-in-arm.tsrx': inArm(
 		'collapsible',
 		`<collapsible.root>
@@ -551,8 +618,29 @@ test('a list that starts empty draws the component rows added after the page wak
 });
 
 // A part the arm creates with its widget reads the widget's shared() state from the live graph, which holds nothing for that widget yet.
-test.fails('an accordion inside an @if arm that first opens in the browser answers its trigger', async () => {
+test('an accordion inside an @if arm that first opens in the browser answers its trigger', async () => {
 	await visit('/accordion-in-arm', showAndToggle);
+});
+
+test('a part an @if arm opens under a shared() widget already on the page shows the live state, not the first seed', async () => {
+	await visit('/picks-around-arm', async (page) => {
+		const triggers = page.getByTestId('trigger');
+		await triggers.first().click();
+		await expect.poll(() => triggers.first().getAttribute('aria-pressed')).toBe('false');
+		await page.getByTestId('show').click();
+		await expect.poll(() => triggers.count()).toBe(2);
+		await expect.poll(() => triggers.nth(1).getAttribute('aria-pressed')).toBe('false');
+	});
+});
+
+test('a plain shared() widget inside an @if arm that first opens in the browser shows the state its root seeded', async () => {
+	await visit('/picks-in-arm', async (page) => {
+		await page.getByTestId('show').click();
+		const triggers = page.getByTestId('trigger');
+		await expect.poll(() => triggers.evaluateAll((all) => all.map((el) => el.getAttribute('aria-pressed')))).toEqual(['true', 'false']);
+		await triggers.nth(1).click();
+		await expect.poll(() => triggers.nth(1).getAttribute('aria-pressed')).toBe('true');
+	});
 });
 
 test('a collapsible inside an @if arm that first opens in the browser answers its trigger', async () => {

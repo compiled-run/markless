@@ -3486,6 +3486,10 @@ export type RuntimeDemandMapArtifact = {
 	readonly nestedRowCollections?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
+	/** A component of this module seeds a `shared()` instance, so a part the browser renders fresh beside that root must read the seed; absent otherwise. */
+	readonly sharedSeeds?: true;
+	/** A component edge of this module sits in an `@if`, `@switch` or `@try` arm, which the browser can render after load; absent otherwise. */
+	readonly armComponents?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

@@ -82,10 +82,14 @@ async function render(fresh: boolean, live: ReadonlyMap<string, unknown>) {
 	return rendered.html;
 }
 
-test.fails('a part rendered with its fresh widget reads the seed its root wrote in the same render', async () => {
+test('a part rendered with its fresh widget reads the seed its root wrote in the same render', async () => {
 	expect(await render(true, new Map())).toBe('<span>seeded</span>');
 });
 
 test('a part re-rendered under a live widget reads the live value', async () => {
 	expect(await render(false, new Map([[panel, { label: 'live' }]]))).toBe('<span>live</span>');
+});
+
+test('a part rendered fresh under a widget already on the page reads the live value, not the seed', async () => {
+	expect(await render(true, new Map([[panel, { label: 'live' }]]))).toBe('<span>live</span>');
 });

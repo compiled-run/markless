@@ -168,6 +168,17 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build seeds a shared() instance, and some component sits in an arm the browser can render.
+	function freshSharedSeeds() {
+		let seeds = false;
+		let arms = false;
+		for (const manifest of state.moduleMetadata.symbolClaimManifests()) {
+			seeds ||= manifest.runtimeDemandMap?.sharedSeeds === true;
+			arms ||= manifest.runtimeDemandMap?.armComponents === true;
+		}
+		return seeds && arms;
+	}
+
 	// Every compiled module of this build mounts through the direct-DOM renderer.
 	function directCsrOnly() {
 		let compiled = false;
@@ -236,6 +247,7 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowBehaviors,
+			freshSharedSeeds,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
@@ -332,6 +344,11 @@ export function createMarklessRolldownPlugin(input: {
 							internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
 								internalOptions.rowBehaviors === true,
+						),
+						__MARKLESS_FRESH_SHARED_SEEDS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.freshSharedSeeds === true,
 						),
 					},
 				},
