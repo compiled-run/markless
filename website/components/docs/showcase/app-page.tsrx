@@ -21,7 +21,7 @@ export default function AppPage({ slug }: { readonly slug: string }) @{
 				</p>
 				@if (app.links.preview) {
 					<p>
-						Try the Markless version: <a href={app.links.preview}>{view.previewHost}</a>.
+						<a href={app.links.preview}>Try the Markless version</a>.
 					</p>
 				}
 				<img class="shot" src={asset(app.shot)} alt={'The ' + app.name + ' port, served by Markless'} width="800" height="500" decoding="async" />

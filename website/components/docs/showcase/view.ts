@@ -16,9 +16,6 @@ export function progressLine(app: ShowcaseApp): string | null {
 	return app.pages ? `${app.pages.moved} of ${app.pages.total} pages moved` : null;
 }
 
-/** The deployment's host name, the text of a link to it. */
-export const hostOf = (url: string) => new URL(url).host;
-
 const marks: readonly (readonly [RegExp, Mark])[] = [
 	[/docusaurus/i, 'docusaurus'],
 	[/vitepress|vue/i, 'vue'],
@@ -41,14 +38,10 @@ export type Card = {
 	readonly before: string | null;
 	readonly after: string | null;
 	readonly preview: string | null;
-	readonly previewHost: string | null;
-	readonly tone: string;
 	readonly mark: Mark | null;
 	readonly sketch: string;
 	readonly placement: ReturnType<typeof shotPlacement>;
 };
-
-const tones = ['pink', 'yellow', 'purple', 'green'];
 
 export const cards: readonly Card[] = showcaseApps.map((app, at) => ({
 	slug: app.slug,
@@ -61,8 +54,6 @@ export const cards: readonly Card[] = showcaseApps.map((app, at) => ({
 	before: app.javascript?.before ?? null,
 	after: app.javascript?.after ?? null,
 	preview: app.links.preview,
-	previewHost: app.links.preview ? hostOf(app.links.preview) : null,
-	tone: tones[at % tones.length],
 	mark: markFor(app.builtWith),
 	sketch: sketchFile(app.slug),
 	placement: shotPlacement(at),
@@ -80,7 +71,6 @@ export function appView(app: ShowcaseApp): {
 	readonly facts: readonly Fact[];
 	readonly links: readonly PageLink[];
 	readonly left: string;
-	readonly previewHost: string | null;
 } {
 	const facts: Fact[] = [];
 	if (app.pages)
@@ -99,6 +89,5 @@ export function appView(app: ShowcaseApp): {
 		facts,
 		links,
 		left: `${app.left.text.replace(/\.$/, '')} (${dayName(app.left.on)}).`,
-		previewHost: app.links.preview ? hostOf(app.links.preview) : null,
 	};
 }
