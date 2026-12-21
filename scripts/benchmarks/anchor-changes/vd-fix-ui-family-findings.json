@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 50,
+			"reason": "a component's document or window prop reaches the relay: the renderer's import of the new global-event prop module (empty at load unless an app passes such a prop) regroups the combobox resolver between two chunks docs pages already load; no new code runs or ships at load (measured on CI, PR #1643)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 99,
+			"reason": "the playground's in-browser compiler and bundler carry the forwarded document and window prop fact, its build flag and its rebuild refusal (measured on CI, PR #1643)",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 57,
+			"reason": "a component's document or window prop reaches the relay: the renderer's import of the new global-event prop module (empty at load unless an app passes such a prop) regroups the combobox resolver between two chunks docs pages already load; no new code runs or ships at load (measured on CI, PR #1643)",
+			"date": "2026-12-17"
+		}
+	]
+}

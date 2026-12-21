@@ -756,6 +756,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a callback slot is invoked but no component fills it markless_callback_slot_unbound a callback slot is invoked but no component fills it: a markless build warning.',
 				},
 				{
+					code: 'MARKLESS_FORWARDED_GLOBAL_EVENTS_REBUILD_UNAVAILABLE',
+					title: 'A document or window prop passed to a component needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a document or window prop passed to a component needs vite’s app builder markless_forwarded_global_events_rebuild_unavailable a markless build tooling error from @markless/bundler.',
+				},
+				{
 					code: 'MARKLESS_CAPTURE_UNSUPPORTED_VALUE',
 					title: 'A handler captures a value the browser cannot rebuild',
 					chip: 'error',

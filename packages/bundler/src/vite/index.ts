@@ -127,6 +127,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
+	forwardedGlobalEvents?: boolean;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 };
@@ -258,10 +259,13 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const collections =
 			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
+		const forwardedGlobalEvents =
+			!rolldownOptions.forwardedGlobalEvents && basePlugin.api.forwardedGlobalEvents();
+		if (!joined && !collections && !rowBehaviors && !forwardedGlobalEvents) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
+		if (forwardedGlobalEvents) rolldownOptions.forwardedGlobalEvents = true;
 		client.isBuilt = false;
 		await builder.build(client);
 	};
@@ -372,6 +376,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			if (rebuildMissing && !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors())
 				this.error(
 					'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: an element in a @for row here has attach, which needs a second client build with the runtime that runs row behaviors, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
+			if (
+				rebuildMissing &&
+				!rolldownOptions.forwardedGlobalEvents &&
+				basePlugin.api.forwardedGlobalEvents()
+			)
+				this.error(
+					'MARKLESS_FORWARDED_GLOBAL_EVENTS_REBUILD_UNAVAILABLE: a component here is passed an onDocument or onWindow prop, which needs a second client build with the runtime that names it on the element the component spreads its props onto, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
 		},
 		configResolved(resolvedConfig) {

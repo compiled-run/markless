@@ -3484,6 +3484,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly nestedRowCollections?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
+	/** A component of this module is passed an `onDocument*` or `onWindow*` prop, so the app's browser runtime must name it on a spread element; absent otherwise. */
+	readonly forwardedGlobalEvents?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;
