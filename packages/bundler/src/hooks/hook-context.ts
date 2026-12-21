@@ -3,6 +3,7 @@
 // for its environment and root.
 import type { LinkedModuleChildResolution, SemanticGraphInput } from '@markless/compiler';
 import type { BuildResultsFor } from '../build-time-setup/plugin.ts';
+import type { serverModuleImports } from './server-module-imports.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -49,6 +50,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
+	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
+	serverModuleImports?: typeof serverModuleImports;
 };
 
 export type MarklessHookContext = {

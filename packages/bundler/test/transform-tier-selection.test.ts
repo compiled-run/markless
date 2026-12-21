@@ -61,7 +61,7 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 			symbolModules: { modules: [] },
 			// Required too: transform.ts reads which symbols run only before the page is shown.
 			serverModuleReach: {
-				passId: 'server-module-reach',
+				passId: 'server-only-props',
 				drawnInBrowser: true,
 				beforeShownSymbolIds: [],
 				browserRunSites: [],

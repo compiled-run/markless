@@ -225,7 +225,7 @@ export default function Report() @{
 		[],
 	);
 	expect(result).toEqual({
-		passId: 'server-module-reach',
+		passId: 'server-only-props',
 		drawnInBrowser: true,
 		beforeShownSymbolIds: [],
 		browserRunSites: [],

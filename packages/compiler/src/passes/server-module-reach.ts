@@ -14,8 +14,7 @@ import {
 	valueModuleImports,
 } from './semantic-graph/imports.ts';
 import { moduleSemantics } from './semantic-graph/shared-ast.ts';
-
-export const SERVER_MODULE_REACH_PASS_ID = 'server-module-reach' as const;
+import { SERVER_ONLY_PROPS_PASS_ID } from './server-only-props.ts';
 
 export type ServerModuleReachInput = {
 	readonly filename: string;
@@ -27,7 +26,7 @@ export type ServerModuleReachInput = {
 };
 
 const NONE: ServerModuleReachArtifact = {
-	passId: SERVER_MODULE_REACH_PASS_ID,
+	passId: SERVER_ONLY_PROPS_PASS_ID,
 	drawnInBrowser: true,
 	beforeShownSymbolIds: [],
 	browserRunSites: [],
@@ -166,7 +165,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 			});
 	}
 	return {
-		passId: SERVER_MODULE_REACH_PASS_ID,
+		passId: SERVER_ONLY_PROPS_PASS_ID,
 		drawnInBrowser,
 		beforeShownSymbolIds,
 		browserRunSites,

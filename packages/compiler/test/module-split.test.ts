@@ -28,7 +28,6 @@ test('compiler split modules expose their owning boundaries', () => {
 		'protocol-view',
 		'public-render-module',
 		'server-only-props',
-		'server-module-reach',
 		'payload-scripts',
 		'symbol-modules',
 		'runtime-demand-map',

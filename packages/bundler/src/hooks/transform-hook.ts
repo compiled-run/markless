@@ -9,7 +9,6 @@ import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
-import { serverModuleImports } from './server-module-imports.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
 	injectExecutionLogModuleHook,
@@ -418,7 +417,8 @@ function serverImportsOf(
 	).environment?.config;
 	const root = ctx.getRoot();
 	const envDir = config?.envDir === false ? undefined : normalize(config?.envDir ?? root ?? '');
-	return serverModuleImports(pluginContext, source, moduleImports, { root, envDir });
+	const walk = ctx.internalOptions.serverModuleImports;
+	return walk ? walk(pluginContext, source, moduleImports, { root, envDir }) : Promise.resolve([]);
 }
 
 // A constant module edited under an unchanged importer changes what its props send.

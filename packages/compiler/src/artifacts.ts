@@ -295,7 +295,7 @@ export type BrowserRunSite = {
  * never drawn in the browser, and its before-shown symbols ship in no browser chunk.
  */
 export type ServerModuleReachArtifact = {
-	readonly passId: 'server-module-reach';
+	readonly passId: 'server-only-props';
 	/** False when component code of this module reads a server module import before the page is shown. */
 	readonly drawnInBrowser: boolean;
 	/** Symbols that reach a server module import and never run after the page wakes. */

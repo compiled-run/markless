@@ -441,12 +441,23 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 				...pass,
 				run({ inputs }) {
 					const semanticGraph = inputs.semanticGraph as SemanticGraphArtifact;
+					const source = sourceInput(inputs.source);
+					const serverModuleReach = planServerModuleReach({
+						filename: source.filename,
+						source: source.source,
+						serverModuleImports: source.serverModuleImports,
+						additionalFrameworkApiSources: source.additionalFrameworkApiSources,
+						semanticGraph,
+						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+					});
 					if (hasUnserveableDiagnostic(semanticGraph)) {
 						return {
 							serverOnlyProps: { passId: 'server-only-props', diagnostics: [] },
+							serverModuleReach,
 						};
 					}
 					return {
+						serverModuleReach,
 						serverOnlyProps: checkServerOnlyProps({
 							source: sourceInput(inputs.source),
 							semanticGraph,
@@ -458,25 +469,6 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 								inputs.protocolState as CompileTsrxModuleResult['protocolState'],
 							protocolView:
 								inputs.protocolView as CompileTsrxModuleResult['protocolView'],
-						}),
-					};
-				},
-			};
-		}
-
-		if (pass.passId === 'server-module-reach') {
-			return {
-				...pass,
-				run({ inputs }) {
-					const source = sourceInput(inputs.source);
-					return {
-						serverModuleReach: planServerModuleReach({
-							filename: source.filename,
-							source: source.source,
-							serverModuleImports: source.serverModuleImports,
-							additionalFrameworkApiSources: source.additionalFrameworkApiSources,
-							semanticGraph: inputs.semanticGraph as SemanticGraphArtifact,
-							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 						}),
 					};
 				},

@@ -205,8 +205,8 @@ in `browser-node-guard.ts`). A dynamic `import()`, a package's own imports and
 another `.tsrx` module are not followed: those keep the verdicts above. A page
 that imports no such module builds exactly as it did without this step.
 
-For a marked import, the compiler pass `server-module-reach`
-(`packages/compiler/src/passes/server-module-reach.ts`) sorts the code that
+For a marked import, the compiler pass `server-only-props`, through
+`packages/compiler/src/passes/server-module-reach.ts`, sorts the code that
 reads it, through module-scope helpers, from the analyzer's bindings and
 references:
 
