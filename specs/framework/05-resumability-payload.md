@@ -80,8 +80,8 @@ the HTML:
    Sync `computed()` values are _not_ serialized by default; they re-derive
    lazily from their dependencies on first read. The exception is a sync
    computed whose value resume needs before any input changes: one an event
-   handler or callback prop reads, one a branch arm that flips after resume
-   reads, and one a keyed `@for` repeats. Resume keys the served rows off the
+   handler or callback prop reads, one an `attach` behavior's input reads, one
+   a branch arm that flips after resume reads, and one a keyed `@for` repeats. Resume keys the served rows off the
    collection, so without the value it would have to run the derive (and load
    its code) at startup. Such a computed carries the value the render already
    derived, encoded like a cell value, and resume starts from it; it re-derives

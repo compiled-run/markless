@@ -483,6 +483,28 @@ export function collectCompositeTemplateExpression(
 	);
 }
 
+/** An array or object literal built from graph reads (`chart([points, max])`), lifted like a composite expression. */
+export function collectLiteralTemplateExpression(
+	node: AnyNode,
+	state: WalkState,
+	options: CompositeReadOptions = {},
+): { readonly graphNodeId: string } | null {
+	if (node.type !== 'ArrayExpression' && node.type !== 'ObjectExpression') return null;
+	const readSources = callOperandReadSources(node, state, options);
+	if (!readSources) return null;
+	return mintTemplateExpressionComputed(
+		expressionSource(node, state.source),
+		readSources,
+		state,
+		undefined,
+		false,
+		memberRoots(node),
+		false,
+		options.readsIntoProps,
+		node,
+	);
+}
+
 function armRebuildsFromGraph(state: WalkState): boolean {
 	return !!state.currentArmScope && state.currentKeyedRepeatScopeIds.length === 0;
 }
