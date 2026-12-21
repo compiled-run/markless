@@ -353,6 +353,17 @@ test('a component handing its child a value under its own prop name keeps follow
 	await page.close();
 });
 
+test('a prop joined into a string beside a handed-on callback follows its own component', async () => {
+	const { page, errors } = await open('/joined-prop-callback');
+	await page.click('[data-rename]');
+	await expect.poll(() => text(page, '[data-choice]')).toBe('pear-c');
+	expect(await text(page, '[data-joined-tag]')).toBe('pear-label');
+	await page.click('[data-choice]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('pear-c;');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('nested @for rows in a component imported from a deeper folder fill both levels', async () => {
 	const { page, errors } = await open('/nested-forwarded');
 	await page.click('[data-fill]');
