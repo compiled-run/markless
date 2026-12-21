@@ -229,17 +229,36 @@ references:
   same address with the same cookies would not. The request code lives in
   its own chunk that only pages with such a value load; a page without one
   builds byte for byte as before.
+- Follows the page address (proposed, awaiting the owner's ruling): an async
+  computed whose every input is the page address, as the router hands it to
+  the page: `url` (its query, `search`, `pathname`, any member), `params`, or
+  a sync computed over nothing else. It reloads from the page as above, and
+  the browser never runs it. When the address changes in place (a link, a
+  `GET` form, `navigate()`, Back or Forward that changes only the query of a
+  page the router updates in place), the value re-asks the page's new
+  address with the same values request; asks started in one task share one
+  request, and only the last address's answer shows. A navigation that
+  fetches the next page brings the value with that page and asks nothing
+  more. The fact comes from the analyzer: a dependency on the page's props
+  node whose first path step is a prop the router declares as address-only
+  (`declarePageAddressProps`, `url` and `params`), for the module the router
+  renders as a page and nothing imports. Renaming the prop, reading it
+  through the props object or copying it into a computed first gives the
+  same dependency. The request prop (`http`, `http.url`) is never an address
+  input: the server-only prop rule still refuses any browser code that reads
+  it. A page with such a value starts every event from full resume, since
+  only full resume installs the watch a save refresh needs; pages without
+  one are unchanged.
 - Runs in the browser after the page wakes: a handler, an attach behavior, a
   callback prop, a computed with an input, and a computed or body value that
   markup the browser redraws reads (the browser works out a computed's value
   where it reads it). These ship as before, so the build still fails as
   above, and the error names the code and what makes it run in the browser
   (`it runs again in the browser when \`rows\` changes`). An async computed
-  whose input is plain `state()` stays refused: the page's address does not
-  carry that input, and sending it to the server would make an endpoint the
-  author never wrote. An input that is the route's search params or path
-  params is refused too for now: the build has no fact yet that names a
-  dependency as part of the page address.
+  whose input is plain `state()` stays refused, also beside an address
+  input, and the error names only the inputs that are not the address: the
+  page's address does not carry that input, and sending it to the server
+  would make an endpoint the author never wrote.
 
 A page whose component code reads a marked import is never drawn in the
 browser. Its route module does not draw it: a navigation that would draw it

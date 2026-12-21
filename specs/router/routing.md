@@ -316,6 +316,16 @@ URL itself answers the whole document.
   page answered from a route-rule cache answers its cached document
   instead; the page's value then fails in its `@catch` with an error naming
   the address and what it answered.
+- A value read from server code whose only inputs are the page's `url` or
+  `params` (proposed, awaiting the owner's ruling) asks the same request of
+  the address shown whenever that address changes in place: a query-only
+  link, `GET` form, `navigate()`, Back or Forward on a page updated in place
+  sends one values request for the new address and nothing else, and when
+  two changes come close together only the last answer shows. A navigation
+  that fetches the next page brings its values with it and sends no values
+  request. The router declares `url` and `params` as the page props derived
+  from the address alone, beside the server-only `http`
+  (`PAGE_ADDRESS_PROPS` in `packages/router/src/vite/index.ts`).
 - The prefix is root-relative; apps served under a non-root base path are not
   covered yet.
 - A `shared()` instance outlives the swap: the next page is served with its
