@@ -706,7 +706,9 @@ handle in a keyboard, paste or edit event, or state the field's `value` or
 as reading `value` and `checked`. A page with such a record carries a small
 inline listener that notes those properties as each event fires, and only those
 handlers are compiled to run with the note; every other page is served
-unchanged.
+unchanged. The packer keeps that runtime out of any file a page without such a
+handler loads, and a file holding only it is named by its path, so no other
+page's import map lists it.
 
 Not covered: the text of a `contenteditable` element, `selectedOptions`,
 another control's field read from a click, a keyboard handler or a component's
