@@ -1047,6 +1047,38 @@ export function stateFunctionValueUnsupportedDiagnostic(input: {
 	};
 }
 
+export function stateInitialAsyncValueDiagnostic(input: {
+	readonly stateName: string;
+	readonly asyncName: string;
+	readonly viaName?: string;
+	readonly source: string;
+	readonly sourceSpan?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	const through = input.viaName ? ` through the computed "${input.viaName}"` : '';
+	return {
+		code: 'MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A state cannot start from an async computed',
+		message: `state "${input.stateName}" starts from \`${input.source}\`, which reads the async computed "${input.asyncName}"${through}. An async value may still be loading when the state is created, and Markless does not define what the state would hold until it arrives.`,
+		why: 'An async computed is shown only inside @try, which waits for it. A state() initial value runs once when the component is created, outside any @try, so it has no settled value to start from.',
+		primarySpan: input.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		statePath: input.stateName,
+		source: input.source,
+		suggestions: [
+			{
+				message: `Derive the value instead: \`const ${input.stateName} = computed(() => ${input.source})\`, and read it inside the @try that shows "${input.asyncName}".`,
+			},
+			{
+				message: `If the user edits the value, keep only the edits in state (for example \`let edited = state<T | undefined>(undefined)\`), write them from the event handler, and show \`computed(() => edited ?? ${input.source})\` inside the @try.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+	};
+}
+
 export function stateClassMethodCallDiagnostic(input: {
 	readonly stateName: string;
 	readonly callSource: string;

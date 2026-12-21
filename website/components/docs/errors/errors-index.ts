@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 364,
+	total: 365,
 	guided: 68,
 	groups: [
 		{
@@ -362,6 +362,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a shared() value read through a namespace import markless_shared_namespace_reference a shared() value read through a namespace import: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+					title: 'A state cannot start from an async computed',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a state cannot start from an async computed markless_state_initial_async_value a state cannot start from an async computed: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_UNRESOLVED_WRITE',

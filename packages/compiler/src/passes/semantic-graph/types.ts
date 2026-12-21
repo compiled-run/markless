@@ -272,6 +272,12 @@ export type WalkState = {
 		readonly body: AnyNode | undefined;
 		readonly sharedDefinitionId: string | null;
 	}>;
+	/** The graph values each state()'s unfolded initial value reads, checked once async reach is known. */
+	stateInitializerReads: Array<{
+		readonly graphNodeId: string;
+		readonly initial: AnyNode;
+		readonly reads: ReadonlyArray<SemanticGraphDependency>;
+	}>;
 	componentLocalBindings: Map<
 		string,
 		{
@@ -440,6 +446,7 @@ export function createWalkState(input: {
 		styleConstResolver: null,
 		computedBodies: new Map(),
 		pendingComputedDependencies: [],
+		stateInitializerReads: [],
 		componentLocalBindings: new Map(),
 		resolvedComponentLocalBindingsBySpan: new Map(),
 		walk: null,

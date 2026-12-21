@@ -19,6 +19,7 @@ import {
 	collectComputedDependencyCycleDiagnostics,
 	finalizeComputedDependencies,
 	propagateAsyncComputedCapability,
+	refuseStatesStartingFromAsync,
 } from './collect-async.ts';
 import {
 	collectImportOrder,
@@ -288,6 +289,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
+	refuseStatesStartingFromAsync(state);
 	collectInPlaceForms(
 		graph,
 		{

@@ -3665,6 +3665,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_STATE_HELPER_RETURN_UNSUPPORTED.ts'),
 	},
+	MARKLESS_STATE_INITIAL_ASYNC_VALUE: {
+		description: 'A state cannot start from an async computed: a Markless build error.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_STATE_INITIAL_ASYNC_VALUE.ts'),
+	},
 	MARKLESS_STATE_LOCAL_WRITE_UNTRACKED: {
 		description:
 			'Write through a local changes state Markless cannot track: a Markless build error.',
