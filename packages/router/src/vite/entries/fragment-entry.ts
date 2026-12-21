@@ -163,6 +163,8 @@ export type FragmentHistoryState = {
 } | null;
 
 type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
+// The build replaces it with whether the app fetches pages ahead (vite/index.ts), so an app that never does ships none of that code.
+declare const __MARKLESS_ROUTER_LINK_INTENT__: boolean;
 type Session = {
 	navigation: number;
 	streaming?: AbortController;
@@ -245,6 +247,20 @@ function take(
 	}
 	existing?.abort();
 	return state.request(url, false);
+}
+
+// Module scope, so a page held again after it was shown keeps only its text, not the navigation that showed it.
+function holdShown(
+	state: FragmentNavigationState,
+	entry: FragmentPrefetch,
+	key: string,
+	href: string,
+	text: string,
+): void {
+	state.prefetches.set(
+		key,
+		Object.defineProperty(entry, 'result', { get: () => Promise.resolve(state.parse(href, text)) }),
+	);
 }
 
 function regionOf(state: FragmentNavigationState, doc: Document): Element | null {
@@ -1218,6 +1234,7 @@ export async function navigate(
 		return fallback(url.href);
 	const started = w.performance.now();
 	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
+	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
 	let taken = take(state, url, mode === 'traverse', askedAt ?? started);
 	// The next page is served with shared() defaults; once a runtime has bound an instance it takes the
 	// live values before it is shown. A document whose instances hold no values swaps in this task.
@@ -1563,6 +1580,8 @@ export async function navigate(
 			const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;
 			state.visited.set(key, text);
 			while (state.visited.size > 8) state.visited.delete(state.visited.keys().next().value!);
+			if (__MARKLESS_ROUTER_LINK_INTENT__ && taken === ahead && state.fresh(taken, w.performance.now()))
+				holdShown(state, taken, pageKey(url), fetched.url, text);
 			const parsed = parsedVisits.get(state) ?? new Map<string, FragmentFetched>();
 			parsedVisits.set(state, parsed);
 			// Parsing runs no page code; done at idle, a Back to this page only swaps.

@@ -368,7 +368,13 @@ own, loaded only when the config or a link on the page asks for links in view.
 A page cancelled before it arrived may be fetched ahead again. Pages fetched
 ahead are kept as text (a guess's document is parsed only when a click or
 intent wants it) for 30 s, and up to 8 Mi characters of text in all, the
-oldest to arrive dropped first (`FRAGMENT_HELD_CHARS`).
+oldest to arrive dropped first (`FRAGMENT_HELD_CHARS`). Showing one does not
+use it up: once its page has finished arriving, it stays kept for the rest of
+the 30 s counted from its fetch, so a later link to it within that time shows
+it again with no request. A submitted form, or a `fetch` to the page's own
+site that is not a read (as it starts and as it ends), drops every kept page,
+so a page fetched before the visitor's own save is never shown after it. Apps
+that fetch nothing ahead build without this code.
 
 Guessing (the viewport and idle triggers) has one state per tab: paused while
 a navigation is on its way, then for each page shown: shown, armed at the
