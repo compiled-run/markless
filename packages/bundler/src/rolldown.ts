@@ -168,6 +168,13 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build has a @for that can change but ships no way to build a new row.
+	function unbuiltRows() {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.unbuiltRows) return true;
+		return false;
+	}
+
 	// Every compiled module of this build mounts through the direct-DOM renderer.
 	function directCsrOnly() {
 		let compiled = false;
@@ -236,6 +243,7 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowBehaviors,
+			unbuiltRows,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
@@ -332,6 +340,11 @@ export function createMarklessRolldownPlugin(input: {
 							internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
 								internalOptions.rowBehaviors === true,
+						),
+						__MARKLESS_UNBUILT_ROWS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.unbuiltRows === true,
 						),
 					},
 				},

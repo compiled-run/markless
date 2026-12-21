@@ -2794,6 +2794,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ROW_ITEM_MISSING.ts'),
 	},
+	MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling warning from @markless/bundler.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED: {
 		description:
 			'A @for row value reads a component-body local the compiler cannot follow: a Markless build error.',

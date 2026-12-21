@@ -44,6 +44,7 @@ import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.t
 import { parseJavaScriptModule } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
+import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
@@ -325,12 +326,18 @@ export function createRuntimeDemandMap(
 		input.overlays ?? [],
 		fixedBranchSymbolIds(input.symbolModules),
 	);
+	const keyedRepeats = input.keyedRepeats ?? [];
 	const nestedRecords = nestedRecordDemand(
 		input.protocolView,
 		closedSymbolDemand,
 		renderRuntimeModuleIds,
 		dispatchCore,
 		fullTier,
+		new Set(
+			keyedRepeats
+				.filter((repeat) => rowsDecidedBy(repeat, { keyedRepeats, graphBindings: input.graphBindings ?? [] })?.length === 0)
+				.map((repeat) => repeat.id),
+		),
 	);
 	const scope: FirstUseScope = {
 		resolver: input.symbolResolver,
@@ -559,7 +566,8 @@ function nestedRecordDemand(
 	renderRuntimeModuleIds: ReadonlyArray<string>,
 	dispatchCore: ReadonlyArray<string>,
 	fullTier: ReadonlyArray<string>,
-): Pick<RuntimeDemandMapArtifact, 'nestedRecordModuleIds'> {
+	unchangingRepeatIds: ReadonlySet<string>,
+): Pick<RuntimeDemandMapArtifact, 'nestedRecordModuleIds' | 'unbuiltRows'> {
 	type Repeat = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
 	type Arm = ProtocolArmRecordSet | NonNullable<ProtocolArmBranchRecord['armRecords']>[number];
 	const nested = {
@@ -571,10 +579,18 @@ function nestedRecordDemand(
 		branches: [] as object[],
 		asyncBoundaries: [] as object[],
 	};
-	let rendersComponents = false;
+	let rendersComponents = false,
+		unbuiltRows = false;
 	const hostNodeId = 'nested';
 	const visitRepeat = (repeat: Repeat) => {
 		if (repeat.rowComponent) rendersComponents = true;
+		else if (
+			!repeat.rowTemplate &&
+			repeat.collectionGraphNodeId &&
+			!repeat.fixed &&
+			!unchangingRepeatIds.has(repeat.id)
+		)
+			unbuiltRows = true;
 		for (const event of repeat.rowEvents) nested.events.push({ ...event, hostNodeId });
 		for (const handle of repeat.rowElementHandles ?? [])
 			nested.elementHandles.push({ ...handle, hostNodeId });
@@ -619,7 +635,10 @@ function nestedRecordDemand(
 		fullTier,
 		[],
 	);
-	return { nestedRecordModuleIds: unique(records.flatMap((record) => record.runtimeModuleIds)) };
+	return {
+		nestedRecordModuleIds: unique(records.flatMap((record) => record.runtimeModuleIds)),
+		...(unbuiltRows ? { unbuiltRows: true as const } : {}),
+	};
 }
 
 function recordKindPhases(input: {

@@ -127,10 +127,13 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
+	unbuiltRows?: boolean;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
+const ROW_SKIP_REBUILD_WARNING =
+	'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: a @for here can change but cannot build a new row in the browser. Once a new item arrives, that list stops removing and reordering its other rows, unless a second client build adds the runtime that keeps them updating, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
 const TSRX_INPUT_FILE = /\.tsrx(?:[?#].*)?$/;
 
@@ -258,10 +261,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const collections =
 			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
+		const unbuiltRows = !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows();
+		if (!joined && !collections && !rowBehaviors && !unbuiltRows) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
+		if (unbuiltRows) rolldownOptions.unbuiltRows = true;
 		client.isBuilt = false;
 		await builder.build(client);
 	};
@@ -373,6 +378,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.error(
 					'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: an element in a @for row here has attach, which needs a second client build with the runtime that runs row behaviors, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
+				this.warn(ROW_SKIP_REBUILD_WARNING);
 		},
 		configResolved(resolvedConfig) {
 			if (options.experimentalNativePacking !== undefined)

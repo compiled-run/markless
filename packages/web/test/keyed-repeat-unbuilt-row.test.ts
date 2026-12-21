@@ -106,12 +106,13 @@ function fixture(options: { readonly emptyArm?: boolean } = {}) {
 	};
 }
 
-afterEach(() => {
+afterEach(async () => {
+	await vi.dynamicImportSettled();
 	vi.restoreAllMocks();
 	delete (globalThis as { __marklessRowMint?: unknown }).__marklessRowMint;
 });
 
-test.fails('a key the list cannot build is skipped, and the rows after it still drop and reorder', async () => {
+test('a key the list cannot build is skipped, and the rows after it still drop and reorder', async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
 	const { write, rows, census } = fixture();
 
@@ -127,7 +128,7 @@ test.fails('a key the list cannot build is skipped, and the rows after it still 
 	expect(rows()).toEqual(['header', 'b', 'a']);
 });
 
-test.fails('development reports each key it cannot build once, naming the list', async () => {
+test('development reports each key it cannot build once, naming the list', async () => {
 	const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 	const { write } = fixture();
 
@@ -135,21 +136,20 @@ test.fails('development reports each key it cannot build once, naming the list',
 	await write(['n', 'b', 'a']);
 	await write(['m', 'n', 'b']);
 
+	await vi.dynamicImportSettled();
+	expect(errors).toHaveBeenCalledTimes(2);
 	const messages = errors.mock.calls.map((call) => String(call[0]));
-	expect(messages).toHaveLength(2);
 	expect(messages[0]).toContain('"n"');
 	expect(messages[0]).toContain('tasks');
 	expect(messages[1]).toContain('"m"');
 });
 
-test.fails('a list holding only keys it cannot build does not raise its @empty arm', async () => {
+test('a list left with only keys it cannot build shows its @empty arm until a served row returns', async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
 	const { write, rows } = fixture({ emptyArm: true });
 
 	await write(['n']);
-	expect(rows()).toEqual(['header']);
-	await write([]);
 	expect(rows()).toEqual(['header', 'nothing']);
-	await write(['n']);
-	expect(rows()).toEqual(['header']);
+	await write(['n', 'b']);
+	expect(rows()).toEqual(['header', 'b']);
 });

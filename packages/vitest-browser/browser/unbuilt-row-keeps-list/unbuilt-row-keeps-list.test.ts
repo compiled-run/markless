@@ -15,7 +15,7 @@ afterEach(async () => {
 	await cleanup();
 });
 
-test.fails('after an item it cannot draw arrives, the list still drops its first row', async () => {
+test('after an item it cannot draw arrives, the list still drops its first row', async () => {
 	const { container } = await renderSSR(App);
 	expect(rows(container)).toEqual(['one', 'two']);
 
@@ -24,7 +24,7 @@ test.fails('after an item it cannot draw arrives, the list still drops its first
 	await expect.poll(() => rows(container)).toEqual(['two']);
 });
 
-test.fails('after an item it cannot draw arrives, the list still reorders and each row deletes its own item', async () => {
+test('after an item it cannot draw arrives, the list still reorders and each row deletes its own item', async () => {
 	const { container } = await renderSSR(App);
 
 	click(container, '[data-add]');
@@ -37,17 +37,18 @@ test.fails('after an item it cannot draw arrives, the list still reorders and ea
 	await expect.poll(() => rows(container)).toEqual([]);
 });
 
-test.fails('a development build names the list and the item it could not draw, once', async () => {
+test('a development build names the list and the item it could not draw, once', async () => {
 	const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 	const { container } = await renderSSR(App);
 
 	click(container, '[data-add]');
 	click(container, '[data-reverse]');
 	await expect.poll(() => rows(container)).toEqual(['two', 'one']);
-	const reports = errors.mock.calls.map((call) => String(call[0])).filter((text) => text.includes('"three"'));
-	expect(reports).toHaveLength(1);
-	expect(reports[0]).toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
-	expect(reports[0]).toContain('items');
+	const reports = () =>
+		errors.mock.calls.map((call) => String(call[0])).filter((text) => text.includes('"three"'));
+	await expect.poll(reports).toHaveLength(1);
+	expect(reports()[0]).toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
+	expect(reports()[0]).toContain('of items)');
 });
 
 test('a refetched list that gains an item after a save shows it and still removes a deleted row', async () => {

@@ -17,6 +17,8 @@ import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol-prop-prefix.ts';
 import { elementsOf, marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_UNBUILT_ROWS__: boolean;
+declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 // Nothing has moved yet, so deriving a computed collection reproduces the served rows.
 export async function primeKeyedRepeatCollections(input: {
@@ -486,6 +488,14 @@ function applyKeyedRepeatRowOrder(
 				: undefined;
 		if (focus) rowRoot = undefined;
 		if (!rowRoot) {
+			if (
+				(typeof __MARKLESS_UNBUILT_ROWS__ === 'undefined' || __MARKLESS_UNBUILT_ROWS__) &&
+				!(repeat.rowTemplate ?? repeat.rowComponent)
+			) {
+				if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+					void import('./fns/unbuilt-row.ts').then((m) => m.marklessReportUnbuiltRow(repeat, rowKey));
+				continue;
+			}
 			if (!(repeat.rowTemplate ?? repeat.rowComponent) || !mint || !values) return;
 			if (repeat.emptyArm && arm.mounted && arm.nodes.length === 0)
 				arm.nodes = mint.servedEmptyArm(parent, repeat, rangeEnd);

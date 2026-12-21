@@ -35,6 +35,10 @@ export const entry: ErrorEntry = {
 		},
 		{
 			id: 'f1',
+			file: 'packages/web/src/fns/unbuilt-row.ts',
+		},
+		{
+			id: 'f2',
 			file: 'packages/bundler/src/prop-flow.ts',
 		},
 	],

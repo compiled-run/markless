@@ -1029,6 +1029,31 @@ test.each([
 	}
 });
 
+test.each([
+	['two components and a handler in its row', '<Tag of={part.id} /><Dot of={part.id} />', 'parts', true],
+	['the same row inside an @if', '<Tag of={part.id} /><Dot of={part.id} />', 'parts', true, true],
+	['one component in its row', '<Tag of={part.id} />', 'parts', undefined],
+	['plain rows', '<b>{part.id}</b>', 'parts', undefined],
+	['rows nothing can change', '<Tag of={part.id} /><Dot of={part.id} />', "[{ id: 'x' }]", undefined],
+])('a list says it cannot build new rows only when it can change and has no way to: %s', async (_, row, list, expected, arm = false) => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const loop = `<ul>@for (const part of ${list}; key part.id) { <li>${row}<button onClick={() => (last = part.id)}>pick</button></li> }</ul>`;
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Parts.tsrx',
+		symbols: [],
+		source: `import { state } from '@markless/core';
+		function Tag({ of }) @{ <b>{of}</b> }
+		function Dot({ of }) @{ <i>{of}</i> }
+		export default function Parts() @{
+			let parts = state([{ id: 'a' }]);
+			let last = state('');
+			let open = state(true);
+			<main><button onClick={() => (parts = [...parts, { id: 'b' }])}>add</button><button onClick={() => (open = !open)}>{last}</button>${arm ? `@if (open) { <div>${loop}</div> }` : loop}</main>
+		}`,
+	});
+	for (const map of Object.values(result.runtimeDemandMaps)) expect(map.unbuiltRows).toBe(expected);
+});
+
 test('the arm gate is demanded only by a branch whose arm holds a component that owns a value, nested arms included', async () => {
 	const { compileTsrxModule } = await import('../src/index.ts');
 	const gate = 'web/fns/arm-gate';

@@ -31,6 +31,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	nestedRowCollections?: boolean;
 	// Set the same way once a client build compiled attach on an element in a @for row.
 	rowBehaviors?: boolean;
+	// Set the same way once a client build compiled a @for that can change but cannot build a new row.
+	unbuiltRows?: boolean;
 	// The build driver runs that second client build; a client build without it refuses such a @for instead.
 	joinedKeysRebuild?: boolean;
 	// Set per build: a page no file imports, so only the router renders it and its props never change.
