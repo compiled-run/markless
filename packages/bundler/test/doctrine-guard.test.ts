@@ -35,6 +35,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		"Only the browser parses render-data markup in a detached <template>, where a <noscript>'s content would become elements the served page never had; the server keeps the markup it serves.",
 	"packages/bundler/src/hooks/transform-emit.ts :: if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))":
 		'The behavior loader module is answered only to the resolved client request; the server compiles the query to the plain source module.',
+	"packages/bundler/src/hooks/transform-request.ts :: ...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),":
+		'Whether the browser can open the branch around a server read is judged once for each build, from the client graph that ships the branch.',
 	"packages/bundler/src/build/chunking.ts :: if (environment === 'server') {":
 		'Build output naming is selected once from the resolved bundler environment.',
 	"packages/bundler/src/dev-invalidation.ts :: currentEnvironment === 'client' ||":

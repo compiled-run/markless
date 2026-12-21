@@ -84,6 +84,7 @@ import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
+import { moduleServerReads } from '../server-read-branches.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
@@ -131,6 +132,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 	serverModuleImports?: typeof serverModuleImports;
+	serverReadFacts?: typeof moduleServerReads;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
@@ -306,6 +308,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			// The dev server runs every call as written: an edit is served at once, never a result from before it.
 			rolldownOptions.buildResults = devEnabled ? undefined : setupAtBuildTime.api.buildResultsFor;
 			rolldownOptions.serverModuleImports = serverModuleImports;
+			rolldownOptions.serverReadFacts = moduleServerReads;
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;

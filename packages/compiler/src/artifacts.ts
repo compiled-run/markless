@@ -1287,6 +1287,8 @@ export type SemanticBranchSite = {
 	readonly armTests?: ReadonlyArray<unknown>;
 	// Set when the test reads only props and literals, so each caller's props decide the arm.
 	readonly propTest?: SemanticPropTest;
+	/** `propTest` for a test that also reads state, each state written as its constant start; Node builds only. */
+	readonly startTest?: SemanticPropTest;
 	// The component body the condition was authored in. Without it the test text
 	// resolves module-wide and a bare instance local matches a same-named local
 	// declared in a sibling component (defect 46). Absent outside every component.

@@ -1067,7 +1067,12 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		stylesheetImports,
 		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),
-		propFlow: modulePropFlow(compiled, moduleDiagnostics(compiled), input.source),
+		propFlow: modulePropFlow(
+			compiled,
+			moduleDiagnostics(compiled),
+			input.source,
+			input.serverReadFacts?.(compiled, input.source),
+		),
 		importedConstantRequests: compiled.semanticGraph.componentEdges.flatMap((edge) =>
 			edge.props.flatMap((prop) =>
 				'importedConstants' in prop ? (prop.importedConstants ?? []) : [],

@@ -95,6 +95,8 @@ export interface TransformTsrxModuleInput {
 	pageAddressProps?: SemanticGraphInput['pageAddressProps'];
 	/** The page's imports that reach server-only code; the client build fills it. */
 	serverModuleImports?: SemanticGraphInput['serverModuleImports'];
+	/** Reads the branches around the module's server reads; the client build of the Vite plugin passes it. */
+	serverReadFacts?: typeof import('./server-read-branches.ts').moduleServerReads;
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];

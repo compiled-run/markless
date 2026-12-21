@@ -118,6 +118,7 @@ export function planTransformHookRequest(
 		source: code,
 		serverOnlyProps: internalOptions.serverOnlyProps?.(moduleIdFor(source, ctx.getRoot())),
 		pageAddressProps: internalOptions.pageAddressProps?.(moduleIdFor(source, ctx.getRoot())),
+		...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),
 		elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 		deviceTargetFacts: internalOptions.deviceTargetFacts,
 		routeRoot:

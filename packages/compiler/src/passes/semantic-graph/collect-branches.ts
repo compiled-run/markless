@@ -16,7 +16,7 @@ import {
 } from './composite-reads.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { ifChainOf, isElseIfLink } from './if-chain.ts';
-import { propTestOf } from './prop-test.ts';
+import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
 	templateExpressionUnsupportedDiagnostic,
@@ -207,6 +207,7 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 				? { testExpression: nativeCollectors(state.nativeFacts).expression(test as never) }
 				: {}),
 			...(ifPropTest ? { propTest: ifPropTest } : {}),
+			...(NATIVE_FACTS ? startTestOf(ifTest.testReadsRowItem ? undefined : test, state) : {}),
 			...(presenceTest ? { presenceTest } : {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
@@ -238,6 +239,9 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 			armCount: asNodes(node.cases).length,
 			...switchTest,
 			...(switchPropTest ? { propTest: switchPropTest } : {}),
+			...(NATIVE_FACTS
+				? startTestOf(switchTest.testReadsRowItem || !literalArmTests ? undefined : discriminant, state)
+				: {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			armTests: literalArmTests ?? asNodes(node.cases).map((_, index) => index),
