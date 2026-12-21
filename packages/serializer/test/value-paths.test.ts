@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { valueAlongPaths } from '../src/index.ts';
+import { PROTOCOL_EVERY_ITEM, valueAlongPaths } from '../src/index.ts';
 
 test('a plain object keeps only the fields the paths reach', () => {
 	expect(
@@ -29,4 +29,15 @@ test('a built-in whose fields are not own data is kept whole', () => {
 	};
 	expect(nested).toEqual({ entries });
 	expect(nested.entries.size).toBe(1);
+});
+
+test('the every-item segment keeps each item of an array along the rest of its path', () => {
+	const rows = [
+		{ id: 1, name: 'ada', secret: 'x' },
+		{ id: 2, name: 'bo', secret: 'y' },
+	];
+	expect(valueAlongPaths({ rows }, [['rows', 'length'], ['rows', PROTOCOL_EVERY_ITEM, 'name']])).toEqual({
+		rows: [{ name: 'ada' }, { name: 'bo' }],
+	});
+	expect(valueAlongPaths(rows, [[PROTOCOL_EVERY_ITEM]])).toEqual(rows);
 });

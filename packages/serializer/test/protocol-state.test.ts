@@ -6,8 +6,21 @@ import {
 	ProtocolStateSerializationError,
 	protocolStateVersion,
 	serializeRuntimeStateCells,
+	snapshotAlongReads,
 	STORAGE_PROTOCOL_VERSION,
 } from '../src/index.ts';
+
+test('a served snapshot keeps the value along its read paths, and an error message only where it is read', () => {
+	const fulfilled = { status: 'fulfilled', version: 1, key: null, value: { name: 'ada', hash: 'x' } };
+	expect(snapshotAlongReads(fulfilled, ['computed:user', [['name']], 0])).toEqual({
+		...fulfilled,
+		value: { name: 'ada' },
+	});
+	const rejected = { status: 'rejected', version: 1, key: null, error: new TypeError('pw=x') };
+	expect(snapshotAlongReads(rejected, ['computed:user', [[]], 0]).error).toEqual({ $type: 'error', name: 'TypeError' });
+	expect(snapshotAlongReads(rejected, ['computed:user', [[]], 1])).toBe(rejected);
+	expect(snapshotAlongReads({ ...rejected, error: { pw: 'x' } }, ['computed:user', [[]], 0]).error).toBeUndefined();
+});
 
 test('createProtocolStatePayload serializes async computed snapshot values', () => {
 	const state = createProtocolStatePayload({

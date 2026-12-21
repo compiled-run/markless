@@ -229,6 +229,7 @@
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
+		"packages/router/test/vite/served-reads.test.ts",
 		"packages/router/test/vite/server-boundary.test.ts",
 		"packages/router/test/vite/server-half-loader.test.ts",
 		"packages/router/test/vite/server-lifecycle.test.ts",
