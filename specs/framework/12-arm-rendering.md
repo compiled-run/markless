@@ -83,6 +83,21 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+An `@if` or `@switch` whose test reads only its component's props is the caller's
+to change, so what ships depends on the callers. While every caller passes those
+props values that never change, the component ships no flip and no warning. Once
+the build finds a caller that changes one, handed on through other components or
+not, content that cannot be rebuilt from compiled markup renders in the browser
+as it does under a test over state, with the same warning, for every instance of
+that component, in keyed rows too. The client builds a second time to learn
+this, because no module's own compile knows its callers; a dev server, which
+cannot know them either, always takes this path. A value a page derives from its
+own query counts as changing when a navigation can change that query in place.
+The build still refuses the
+caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the value comes off the
+caller's own `@for` row item, when the content starts a `shared()` widget, and
+when the content is one a test over state refuses.
+
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an
 `@if` in an `@try` from the same analysis the build uses. One case is

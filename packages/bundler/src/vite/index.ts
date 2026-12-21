@@ -1,3 +1,4 @@
+import type { ChangingProps } from '../prop-flow.ts';
 import type {
 	BuildEnvironment,
 	Environment,
@@ -127,6 +128,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
+	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 };
@@ -250,18 +252,24 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		);
 	};
 
-	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression) runs once more with it.
+	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression), or found a caller changing a prop that decides an @if only the browser can render, runs once more with it.
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
 		rolldownOptions.joinedKeysRebuild = true;
+		rolldownOptions.changingProps = undefined;
 		await builder.build(client);
 		const joined = !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys();
 		const collections =
 			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
+		const changingProps = basePlugin.api.changingProps();
+		if (!joined && !collections && !rowBehaviors && changingProps.size === 0) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
+		if (changingProps.size > 0) {
+			rolldownOptions.changingProps = changingProps;
+			await prepareClientBuild();
+		}
 		client.isBuilt = false;
 		await builder.build(client);
 	};

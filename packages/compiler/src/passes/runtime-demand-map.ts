@@ -447,9 +447,13 @@ function staticRepeatIds(repeats: ReadonlyArray<SemanticKeyedRepeat>): ReadonlyS
 	return new Set(repeats.filter(isStatic).map((repeat) => repeat.id));
 }
 
-// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs.
+// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs; one linked to render in the browser does.
 function fixedBranchSymbolIds(symbolModules: SymbolModulesArtifact): ReadonlySet<string> {
-	return new Set((symbolModules.propDecidedBranches ?? []).map((branch) => branch.symbolId));
+	return new Set(
+		(symbolModules.propDecidedBranches ?? []).flatMap((branch) =>
+			branch.browserRender === 'linked' ? [] : [branch.symbolId],
+		),
+	);
 }
 
 /** The scope a module's own first-use answers are computed in, for publishing on its interface. */

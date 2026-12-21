@@ -122,6 +122,7 @@ export function planTransformHookRequest(
 		routeRoot:
 			internalOptions.unimportedRouteModule?.(moduleIdFor(source, ctx.getRoot())) === true,
 		routeModule: internalOptions.routeModules?.(moduleIdFor(source, ctx.getRoot())) === true,
+		changingProps: changingPropsOf(ctx, source),
 		dev: plan.dev,
 		buildId: internalOptions.buildId,
 		executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
@@ -220,6 +221,11 @@ export function tracksSourcePublication(request: TransformRequest): boolean {
 	return !request.renderDataRequest && !request.clientRouteArtifact;
 }
 
+// A dev server compiles a module before it has seen every caller, so there any prop may change.
+function changingPropsOf({ internalOptions }: MarklessHookContext, source: string) {
+	return internalOptions.dev === true ? true : internalOptions.changingProps?.get(source);
+}
+
 /** What a module's own first transform compiles it with, for readers that need only its interface. */
 export function interfaceCompileInput(ctx: MarklessHookContext) {
 	const { internalOptions } = ctx;
@@ -234,6 +240,7 @@ export function interfaceCompileInput(ctx: MarklessHookContext) {
 			elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 			deviceTargetFacts: internalOptions.deviceTargetFacts,
 			routeRoot: internalOptions.unimportedRouteModule?.(moduleId) === true,
+			changingProps: changingPropsOf(ctx, filename),
 			executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
 		});
 	};

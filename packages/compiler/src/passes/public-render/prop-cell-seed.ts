@@ -4,6 +4,7 @@ import {
 } from '@markless/serializer';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
+import { callerOpenedBranches } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPropCellId } from './shared.ts';
@@ -105,6 +106,28 @@ function derivePropReads(
 					graphNodeId: dependency.graphNodeId,
 					path: dependency.path,
 				})),
+	);
+}
+
+// The props an arm rendered in the browser hands its components and lists, none of which that render is given again.
+function openedArmPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead> {
+	return callerOpenedBranches(input).armChunks.flatMap((chunk) =>
+		chunk.componentName !== componentName
+			? []
+			: chunk.slots.flatMap((slot): ReadonlyArray<PropRead> => {
+					if (slot.kind === 'repeat') {
+						const repeat = input.renderData.repeats.find((candidate) => candidate.repeatId === slot.repeatId);
+						return repeat?.collectionGraphNodeId
+							? [{ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }]
+							: [];
+					}
+					if (slot.kind !== 'child-component') return [];
+					const edge = input.semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+					return (edge?.props ?? []).flatMap((prop) => (prop.kind === 'graph-reference' ? [prop] : []));
+				}),
 	);
 }
 
@@ -237,6 +260,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 		add(componentName, [
 			...armRebuildPropReads(input, componentName),
 			...derivePropReads(input, componentName),
+			...openedArmPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {
@@ -434,6 +458,7 @@ function propCellKeys(
 	const deriveKeysByCell = new Map<string, Map<string, Array<ReadonlyArray<string>>>>();
 	for (const { graphNodeId, path } of [
 		...derivePropReads(input, componentName),
+		...openedArmPropReads(input, componentName),
 		...forwardedDerivePropReads(input, componentName),
 	]) {
 		const [key, ...rest] = path;

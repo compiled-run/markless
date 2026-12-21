@@ -41,7 +41,7 @@ import {
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
 import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
-import { armEscalationCandidateSiteIds } from './symbol-modules.ts';
+import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
@@ -404,6 +404,7 @@ function nestedEscalationsFirst<Branch extends { readonly id: string; readonly e
 function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 	const branchIds = supportedBranchIds(input);
 	const escalatingIds = escalatingBranchIds(input);
+	const callerOpened = callerOpenedBranches(input).symbolIds;
 	const branchSymbols = new Map(
 		input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'branch-update' ? [[symbol.branchSiteId, symbol] as const] : [],
@@ -443,7 +444,15 @@ function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 			...branchArmSeedsField(input, site.id),
 			...branchArmComponentsField(input, site.id),
 			...(escalatingIds.has(site.id)
-				? { escalates: true as const }
+				? {
+						escalates: true as const,
+						// An instance whose caller passes a constant never flips; resume wires what it served off a planned set, empty here.
+						...(callerOpened.has(branchSymbols.get(site.id)?.id ?? '') && {
+							armRecords: renderDataOf(input)
+								.branches.find((branch) => branch.branchSiteId === site.id)!
+								.armChunkIds.map(() => ({ events: [], domUpdates: [], behaviors: [], elementHandles: [] })),
+						}),
+					}
 				: { armRecords: branchArmRecords(input, site.id) }),
 		}));
 }

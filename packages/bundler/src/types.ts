@@ -1,4 +1,5 @@
 import type { PackOwnership } from './build/native-packing.ts';
+import type { ChangingProps } from './prop-flow.ts';
 import type {
 	ArtifactChildMaterialization,
 	CompilerDiagnostic,
@@ -92,6 +93,7 @@ export interface TransformTsrxModuleInput {
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];
+	changingProps?: SemanticGraphInput['changingProps'];
 	/** The router renders this module's default export as a page; a dev server cannot tell whether a module renders it too. */
 	routeModule?: boolean;
 	buildResults?: SemanticGraphInput['buildResults'];
@@ -305,6 +307,7 @@ export type MarklessRolldownPluginApi = {
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
 	rowBehaviors: () => boolean;
+	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
 		readonly map: RuntimeDemandMapManifest | undefined;
@@ -333,4 +336,5 @@ export type ClientBuildHandoff = {
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
+	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
 };

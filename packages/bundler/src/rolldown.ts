@@ -168,6 +168,11 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// The props some caller of this build changes that decide an @if only the browser can render, by file.
+	function changingProps() {
+		return state.moduleMetadata.propFlow.changingProps();
+	}
+
 	// Every compiled module of this build mounts through the direct-DOM renderer.
 	function directCsrOnly() {
 		let compiled = false;
@@ -236,6 +241,7 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowBehaviors,
+			changingProps,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
@@ -273,6 +279,7 @@ export function createMarklessRolldownPlugin(input: {
 				settleModuleUrls: [...(internalOptions.productionSettleModuleUrls ?? [])],
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
+				changingProps: [...(internalOptions.changingProps ?? [])],
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
 				const fill = (
@@ -299,6 +306,9 @@ export function createMarklessRolldownPlugin(input: {
 					state.prerenderWakeCapabilities.set(source, capable);
 				for (const [source, ids] of handoff.styleClosures)
 					state.styleClosures.set(source, new Set(ids));
+				// The server's records must say which arms the client renders in the browser.
+				if (handoff.changingProps.length)
+					internalOptions.changingProps = new Map(handoff.changingProps);
 			},
 		},
 		name,
