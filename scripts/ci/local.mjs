@@ -63,6 +63,7 @@ const JOB_POLICY = {
 		'website-boxes': { mode: 'full', needsBrowser: true },
 		'perf-guards': { mode: 'full', needsBrowser: true },
 		'demo-boxes': { mode: 'full', needsBrowser: true },
+		'vendor-dispatch': { mode: 'full', tools: ['initdb', 'pg_ctl'] },
 		'package-manager-matrix': { mode: 'full', tools: ['bun', 'corepack'] },
 		'build-scale': { mode: 'full' },
 		'build-warnings': { mode: 'full' },

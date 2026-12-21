@@ -219,6 +219,20 @@ runs:
               echo "key=$KEY" >> "$GITHUB_OUTPUT"
               { echo "paths<<MARKER_PATHS"; printf '%s' "$MARKER_PATHS"; echo MARKER_PATHS; } >> "$GITHUB_OUTPUT"
 
+        - name: Hash the vendor-dispatch lane
+          id: vendor_dispatch
+          if: inputs.lane == 'vendor-dispatch'
+          shell: bash
+          env:
+              MARKER_PATHS: |
+                  vendor-dispatch-completed.txt
+              KEY: >-
+                  vendor-dispatch-${{ hashFiles('ci-base-key.txt', 'demos/vendor-dispatch/**/*', '!**/node_modules/**',
+                  '!**/.output/**') }}
+          run: |
+              echo "key=$KEY" >> "$GITHUB_OUTPUT"
+              { echo "paths<<MARKER_PATHS"; printf '%s' "$MARKER_PATHS"; echo MARKER_PATHS; } >> "$GITHUB_OUTPUT"
+
         # The generated app is built through packages/*/src, which the base key already covers.
         - name: Hash the build-scale lane
           id: build_scale
@@ -252,8 +266,8 @@ runs:
           id: key
           shell: bash
           env:
-              KEY: ${{ steps.unit.outputs.key }}${{ steps.browser.outputs.key }}${{ steps.completion_matrix.outputs.key }}${{ steps.boxes_bundler.outputs.key }}${{ steps.boxes_router.outputs.key }}${{ steps.boxes_music_player.outputs.key }}${{ steps.boxes_music_player_ssr.outputs.key }}${{ steps.website_boxes.outputs.key }}${{ steps.perf_guards.outputs.key }}${{ steps.demo_boxes.outputs.key }}${{ steps.build_scale.outputs.key }}${{ steps.build_warnings.outputs.key }}
-              PATHS: ${{ steps.unit.outputs.paths }}${{ steps.browser.outputs.paths }}${{ steps.completion_matrix.outputs.paths }}${{ steps.boxes_bundler.outputs.paths }}${{ steps.boxes_router.outputs.paths }}${{ steps.boxes_music_player.outputs.paths }}${{ steps.boxes_music_player_ssr.outputs.paths }}${{ steps.website_boxes.outputs.paths }}${{ steps.perf_guards.outputs.paths }}${{ steps.demo_boxes.outputs.paths }}${{ steps.build_scale.outputs.paths }}${{ steps.build_warnings.outputs.paths }}
+              KEY: ${{ steps.unit.outputs.key }}${{ steps.browser.outputs.key }}${{ steps.completion_matrix.outputs.key }}${{ steps.boxes_bundler.outputs.key }}${{ steps.boxes_router.outputs.key }}${{ steps.boxes_music_player.outputs.key }}${{ steps.boxes_music_player_ssr.outputs.key }}${{ steps.website_boxes.outputs.key }}${{ steps.perf_guards.outputs.key }}${{ steps.demo_boxes.outputs.key }}${{ steps.vendor_dispatch.outputs.key }}${{ steps.build_scale.outputs.key }}${{ steps.build_warnings.outputs.key }}
+              PATHS: ${{ steps.unit.outputs.paths }}${{ steps.browser.outputs.paths }}${{ steps.completion_matrix.outputs.paths }}${{ steps.boxes_bundler.outputs.paths }}${{ steps.boxes_router.outputs.paths }}${{ steps.boxes_music_player.outputs.paths }}${{ steps.boxes_music_player_ssr.outputs.paths }}${{ steps.website_boxes.outputs.paths }}${{ steps.perf_guards.outputs.paths }}${{ steps.demo_boxes.outputs.paths }}${{ steps.vendor_dispatch.outputs.paths }}${{ steps.build_scale.outputs.paths }}${{ steps.build_warnings.outputs.paths }}
           run: |
               # The `lanes` job hashes the receipts key on top of the shared one; a lane deletes it before installing.
               if [ '${{ inputs.probe }}' = true ]; then rm -f ci-base-key.txt; fi
