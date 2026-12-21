@@ -168,6 +168,9 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
+	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+
 	// Some compiled module of this build seeds a shared() instance, and some component sits in an arm the browser can render.
 	function freshSharedSeeds() {
 		let seeds = false;
@@ -277,6 +280,7 @@ export function createMarklessRolldownPlugin(input: {
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
 			},
+			writtenClientOutput: () => writtenClientOutput,
 			clientBuildHandoff: () => ({
 				resumeModuleUrls: [...(internalOptions.productionResumeModuleUrls ?? [])],
 				prerenderWakeModuleUrls: [
@@ -466,6 +470,7 @@ export function createMarklessRolldownPlugin(input: {
 		},
 		async writeBundle(output, bundle) {
 			if (getEnvironment(this) !== 'client') return;
+			if (output.dir) writtenClientOutput = { dir: output.dir, files: Object.keys(bundle) };
 			const root = getRoot();
 			const leaks = root
 				? machinePathLeaks(bundle, machinePathRoots(root), this.getModuleIds())

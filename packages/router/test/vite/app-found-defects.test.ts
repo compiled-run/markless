@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -6,6 +6,8 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
+import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
 // still reproduces; its fix turns the test red until `.fails` is removed.
@@ -620,6 +622,19 @@ test('a list that starts empty draws the component rows added after the page wak
 // A part the arm creates with its widget reads the widget's shared() state from the live graph, which holds nothing for that widget yet.
 test('an accordion inside an @if arm that first opens in the browser answers its trigger', async () => {
 	await visit('/accordion-in-arm', showAndToggle);
+});
+
+test('a build whose client runs a second pass with the fresh seed read ships only the scripts that pass lists', async () => {
+	const publicDir = join(root, '.output/public');
+	const attribution = JSON.parse(
+		await readFile(marklessBuildManifestPath(publicDir, MARKLESS_BYTE_ATTRIBUTION), 'utf8'),
+	) as { readonly chunks: Readonly<Record<string, unknown>> };
+	// The router's link bridge files come from the server build, once; every other script is a client build chunk.
+	const scripts = (await readdir(publicDir, { recursive: true }))
+		.filter((file) => file.startsWith(MARKLESS_BUILD_PREFIX) && /\.js(?:\.gz|\.br)?$/.test(file))
+		.map((file) => file.slice(MARKLESS_BUILD_PREFIX.length).replace(/\.(?:gz|br)$/, ''));
+	expect(scripts.length).toBeGreaterThan(0);
+	expect(scripts.filter((file) => !(file in attribution.chunks))).toEqual([]);
 });
 
 test('a part an @if arm opens under a shared() widget already on the page shows the live state, not the first seed', async () => {
