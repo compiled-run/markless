@@ -12,16 +12,23 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED: Cannot emit lazy behavior symbol "<symbolId>" because it reads component-local "<name>", a local <bindingKindLabel> value that cannot cross a resume boundary.',
 		'Element behavior symbols run after browser resume. Behavior factories may use module functions, graph inputs, element handles, props/shared values, or serializable capture-plane inputs; unsupported body locals would otherwise become missing behavior code.',
+		'Write the behavior inline so the function travels with it: attach={(el) => <callSource>(el)}.',
 		'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED: Cannot emit lazy behavior symbol "<symbolId>" because the compiler could not read its source, so the values it captures across the resume boundary are unknown.',
 		'Element behavior symbols run after browser resume. Behavior factories may use module functions, graph inputs, element handles, props/shared values, or serializable capture-plane inputs; unsupported body locals would otherwise become missing behavior code.',
 		'https://markless.dev/errors/MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED',
 	],
 	structured: true,
 	why: 'Element behavior symbols run after browser resume. Behavior factories may use module functions, graph inputs, element handles, props/shared values, or serializable capture-plane inputs; unsupported body locals would otherwise become missing behavior code.',
+	suggestion:
+		'Write the behavior inline so the function travels with it: attach={(el) => <callSource>(el)}.',
 	sources: [
 		{
 			id: 'f0',
 			file: 'packages/compiler/src/passes/capture-analysis.ts',
+		},
+		{
+			id: 'f1',
+			file: 'packages/compiler/src/passes/semantic-graph/diagnostics.ts',
 		},
 	],
 	moreSources: 0,

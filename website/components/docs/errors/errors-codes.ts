@@ -271,7 +271,7 @@ export const errorCodes: Readonly<
 		before: false,
 		example: false,
 		why: true,
-		suggestion: false,
+		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED.ts'),
 	},

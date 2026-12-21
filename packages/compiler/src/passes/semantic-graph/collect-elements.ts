@@ -123,6 +123,7 @@ import {
 	handlerReadsRenderLocalDiagnostic,
 	stateClassMethodUnboundDiagnostic,
 	rowBehaviorInputUnsupportedDiagnostic,
+	behaviorFunctionInputDiagnostic,
 } from './diagnostics.ts';
 import { rowItemRead } from './row-item-read.ts';
 import type { ChildrenAlwaysFacts } from './children-always.ts';
@@ -2796,6 +2797,9 @@ function behaviorSourceParts(
 		: null;
 
 	const inputs = asNodes(node.arguments);
+	for (const argument of inputs)
+		if (isFunctionExpressionLike(argument))
+			state.graph.diagnostics.push(behaviorFunctionInputDiagnostic(argument, node, state));
 	const rowItemInputs = behaviorRowItemInputs(inputs, state);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
 		const constant = constantPropValue(argument, state).value;
@@ -2823,6 +2827,7 @@ function behaviorRowItemInputs(
 	const innermost = state.currentKeyedRepeatScopeIds.at(-1);
 	if (innermost === undefined) return [];
 	return inputs.flatMap((argument, inputIndex) => {
+		if (isFunctionExpressionLike(argument)) return [];
 		const read = rowItemRead(argument, state);
 		if (read && !read.index && read.repeatId === innermost) return [{ inputIndex, path: read.path }];
 		let readsRow = read !== null;

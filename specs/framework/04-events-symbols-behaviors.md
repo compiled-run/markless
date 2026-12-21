@@ -312,6 +312,15 @@ behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
 
+A function written as an argument of the outer call
+(`attach={clickOutside(() => (open = false))}`) is not a value the browser can
+read, so it is refused with the same `MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`,
+whose suggestion is the inline form
+(`attach={(el) => clickOutside(() => (open = false))(el)}`), where the function
+travels inside the behavior and its state writes lower. Validated by
+`packages/compiler/test/attach-function-input.test.ts` and
+`packages/vitest-browser/browser/attach-call-callback/attach-call-callback.test.ts`.
+
 ### `onVisible` — visibility as an event, not a lifecycle
 
 Visibility is modeled as an element event, parallel to `onClick`:

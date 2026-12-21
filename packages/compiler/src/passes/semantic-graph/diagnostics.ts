@@ -2345,6 +2345,33 @@ export function rowBehaviorInputUnsupportedDiagnostic(
 	};
 }
 
+export function behaviorFunctionInputDiagnostic(
+	argument: AnyNode,
+	call: AnyNode,
+	state: Pick<WalkState, 'filename' | 'source'>,
+): SemanticGraphDiagnostic {
+	const source = expressionSource(argument, state.source);
+	const callSource = expressionSource(call, state.source);
+	return {
+		code: 'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'This element behavior cannot run in the browser yet',
+		message: `${source} is a function passed as an argument in attach={${callSource}}. The browser passes an attach call only the values it can read (state, props, constants, row fields), and a function is not one, so the behavior would get undefined.`,
+		why: 'Element behaviors run in the browser after the page loads, where the component body that wrote the function never runs. An attach call reaches its behavior with arguments read from the page; code has to travel inside the behavior itself.',
+		primarySpan: sourceSpan(argument, state.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source,
+		suggestions: [
+			{
+				message: `Write the behavior inline so the function travels with it: attach={(el) => ${callSource}(el)}.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED',
+	};
+}
+
 /**
  * overlay marks structural elevation and carries no inputs, so its value has to
  * be readable at compile time. A non-literal is refused rather than lowered:
