@@ -39,3 +39,29 @@ export function Aside() @{
 function After() @{ <b>after</b> }`),
 	).toEqual([]);
 });
+
+test('the refusal names the tag, the file and the line, once per tag', async () => {
+	const source = `export function Aside({ open }: { open: boolean }) @{
+	<div>
+		@if (open) {
+			<MergeIcon />
+		}
+		<Map />
+	</div>
+}`;
+	const result = await compileTsrxModule({ filename: 'src/Aside.tsrx', source, symbols: [] });
+	const refused = result.semanticGraph.diagnostics.filter(
+		(diagnostic) => diagnostic.code === 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	);
+	expect(
+		refused.map(({ severity, message, primarySpan }) => ({
+			severity,
+			tag: message.split('`')[1],
+			filename: primarySpan?.filename,
+			line: source.slice(0, primarySpan?.start).split('\n').length,
+		})),
+	).toEqual([
+		{ severity: 'error', tag: '<MergeIcon />', filename: 'src/Aside.tsrx', line: 4 },
+		{ severity: 'error', tag: '<Map />', filename: 'src/Aside.tsrx', line: 6 },
+	]);
+});

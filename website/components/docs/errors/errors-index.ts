@@ -1237,11 +1237,11 @@ export const errorIndex: ErrorIndex = {
 				},
 				{
 					code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
-					title: 'A component tag like <ui.Tabs> is not imported',
+					title: 'A component tag is not imported or declared',
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'a component tag like <ui.tabs> is not imported markless_component_tag_unresolved member component tag must come from an import: a markless build error.',
+					words: 'a component tag is not imported or declared markless_component_tag_unresolved component tag must name an imported or declared component: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_COMPONENT_EXPORT_NAME_RESERVED',

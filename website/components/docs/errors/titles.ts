@@ -194,7 +194,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_CAPTURE_UNSUPPORTED_VALUE: 'A handler captures a value the browser cannot rebuild',
 	MARKLESS_COMPILER_PASS_GRAPH_INVALID: 'The compiler’s own passes are out of order',
 	MARKLESS_COMPONENT_BARREL_UNRESOLVED: 'A component re-export points nowhere',
-	MARKLESS_COMPONENT_TAG_UNRESOLVED: 'A component tag like <ui.Tabs> is not imported',
+	MARKLESS_COMPONENT_TAG_UNRESOLVED: 'A component tag is not imported or declared',
 	MARKLESS_DELEGATE_ARTIFACT_MISSING: 'A child produced nothing at build time',
 	MARKLESS_ELEMENT_GUARD_RETURN_UNSUPPORTED: 'A guard returns an element',
 	MARKLESS_IMPORTED_SYMBOL_CLAIMS_MISSING: 'An imported component was built by an older Markless',
