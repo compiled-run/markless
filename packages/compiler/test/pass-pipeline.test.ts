@@ -32,6 +32,7 @@ test('default compiler passes declare stable artifact boundaries', () => {
 		'protocol-view',
 		'public-render-module',
 		'server-only-props',
+		'server-module-reach',
 		'payload-scripts',
 		'symbol-modules',
 		'runtime-demand-map',
@@ -108,6 +109,12 @@ test('default compiler passes declare stable artifact boundaries', () => {
 					'protocolView',
 				],
 				produces: ['serverOnlyProps'],
+			}),
+			expect.objectContaining({
+				passId: 'server-module-reach',
+				description: expect.stringContaining('server module'),
+				consumes: ['source', 'semanticGraph', 'symbolResolver'],
+				produces: ['serverModuleReach'],
 			}),
 			expect.objectContaining({
 				passId: 'capture-analysis',

@@ -7,7 +7,9 @@ import {
 } from '@markless/compiler';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
+import { normalize } from 'pathe';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
+import { serverModuleImports } from './server-module-imports.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
 	injectExecutionLogModuleHook,
@@ -274,6 +276,9 @@ async function runFirstPassTransform(
 			cached.importedSymbolClaims === cachedLink.claimSignature &&
 			(await importedConstantsUnchanged(pluginContext, manifestSource, cached.input)) &&
 			(await importedFunctionWritesUnchanged(pluginContext, manifestSource, cached.input)) &&
+			(currentEnvironment !== 'client' ||
+				(await serverImportsOf(request, cached.result.moduleImports)).join('\n') ===
+					(cached.input.serverModuleImports ?? []).join('\n')) &&
 			childStyleModuleIds.join('\n') ===
 				[...cached.linkedStyleModuleIds].toSorted().join('\n')
 		) {
@@ -387,12 +392,33 @@ async function runFirstPassTransform(
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
 		}
+		if (currentEnvironment === 'client') {
+			const serverImports = await serverImportsOf(request, linkedTransformResult.moduleImports);
+			if (serverImports.length > 0) {
+				linkedTransformInput = { ...linkedTransformInput, serverModuleImports: serverImports };
+				linkedTransformResult = await transformTsrxModule(linkedTransformInput);
+			}
+		}
 	}
 	return {
 		result: linkedTransformResult,
 		input: linkedTransformInput,
 		reused: reusedLinkedTransform,
 	};
+}
+
+// The page's imports that reach server-only code, walked through the build's own resolver.
+function serverImportsOf(
+	request: ReturnType<typeof planTransformHookRequest>,
+	moduleImports: TransformTsrxModuleResult['moduleImports'],
+): Promise<string[]> {
+	const { ctx, pluginContext, source } = request;
+	const config = (
+		pluginContext as { readonly environment?: { readonly config?: { readonly envDir?: string | false } } }
+	).environment?.config;
+	const root = ctx.getRoot();
+	const envDir = config?.envDir === false ? undefined : normalize(config?.envDir ?? root ?? '');
+	return serverModuleImports(pluginContext, source, moduleImports, { root, envDir });
 }
 
 // A constant module edited under an unchanged importer changes what its props send.

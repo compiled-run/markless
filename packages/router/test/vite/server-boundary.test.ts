@@ -361,7 +361,7 @@ async function devVerdict(page: string): Promise<string> {
 }
 
 describe('a server module a page reaches only before the page is shown stays out of the browser', () => {
-	test.fails('a computed with no input the browser can change reads a server module, the build succeeds and the module ships in no browser chunk', async () => {
+	test('a computed with no input the browser can change reads a server module, the build succeeds and the module ships in no browser chunk', async () => {
 		const root = await app('server-read-before-shown');
 		await buildWithKey(root);
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
@@ -370,7 +370,7 @@ describe('a server module a page reaches only before the page is shown stays out
 		);
 	});
 
-	test.fails('a server read copied into state() builds and the module ships in no browser chunk', async () => {
+	test('a server read copied into state() builds and the module ships in no browser chunk', async () => {
 		const root = await app('server-read-into-state');
 		await buildWithKey(root);
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
@@ -379,7 +379,7 @@ describe('a server module a page reaches only before the page is shown stays out
 		);
 	});
 
-	test.fails('a server read in the component body builds and the module ships in no browser chunk', async () => {
+	test('a server read in the component body builds and the module ships in no browser chunk', async () => {
 		const root = await app('server-read-in-body');
 		await buildWithKey(root);
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
@@ -394,8 +394,89 @@ describe('a server module a page reaches only before the page is shown stays out
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 	});
 
-	test.fails('the dev server and the production build give the same verdict on a page that reads a server module only before it is shown', async () => {
+	test('the dev server and the production build give the same verdict on a page that reads a server module only before it is shown', async () => {
 		const page = 'server-read-before-shown';
+		expect(await devVerdict(page)).toBe(await buildVerdict(page));
+	});
+
+	test('a page with a server read before it is shown and a counter wakes: the value shows, the button counts, and the module ships in no browser chunk', async () => {
+		const root = await app('server-read-with-counter');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+		});
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			const errors: string[] = [];
+			tab.on('pageerror', (error) => errors.push(error.message));
+			await tab.goto(`${server.origin}/server-read-with-counter`);
+			await expect.poll(() => tab.textContent('[data-size]')).toBe(String(RUN_KEY.length));
+			await tab.click('button');
+			await tab.click('button');
+			await expect.poll(() => tab.textContent('[data-presses]')).toBe('2');
+			expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
+	test('a #/ visit to a page the browser never draws loads that page from the server', async () => {
+		const root = await app('server-read-with-counter');
+		await buildWithKey(root);
+		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+		});
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			await tab.goto(`${server.origin}/#/server-read-with-counter`);
+			await tab.waitForURL(`${server.origin}/server-read-with-counter`);
+			await expect.poll(() => tab.textContent('[data-size]')).toBe(String(RUN_KEY.length));
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
+	test('in dev, a #/ visit to a page the browser never draws loads that page from the server', async () => {
+		const server = await startFixtureDev(await app('server-read-with-counter'), {
+			env: { VENDOR_API_KEY: RUN_KEY },
+		});
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			await tab.goto(`${server.origin}/#/server-read-with-counter`);
+			await tab.waitForURL(`${server.origin}/server-read-with-counter`);
+			await expect.poll(() => tab.textContent('[data-size]')).toBe(String(RUN_KEY.length));
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
+	test('a helper shared by a computed shown before the page and a handler stops the build and names the handler', async () => {
+		const message = await buildError(await app('server-read-shared-helper'));
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expectChain(message, ['pages/server-read-shared-helper.tsrx', 'server/key-size.ts']);
+		expect(message).toContain('handler');
+		expect(message).toContain('it runs in the browser when the `click` event fires');
+	});
+});
+
+describe('browser-run code that reaches a server module', () => {
+	test('the build names the code and what makes it run in the browser', async () => {
+		const message = await buildError(await app('server-import'));
+		expect(message).toContain('the async computed "total"');
+		expect(message).toContain('it runs again in the browser when `jobs` changes');
+	});
+
+	// Dev does not tree-shake, so it reports a server read only when the browser performs it; a page load that changes
+	// no input never runs the computed, while the build refuses it from what the output keeps.
+	test.fails('the dev server reports it when the page loads, as the build does', async () => {
+		const page = 'server-import';
 		expect(await devVerdict(page)).toBe(await buildVerdict(page));
 	});
 });

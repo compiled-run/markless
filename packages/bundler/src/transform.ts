@@ -345,12 +345,26 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const classDemandMap =
 		compiledForAllClasses.runtimeDemandMaps?.[runtimeDemandClass] ??
 		compiledForAllClasses.runtimeDemandMap;
+	// Only the client build passes server module imports, so only its compile names before-shown symbols.
+	const beforeShown = new Set(compiledForAllClasses.serverModuleReach.beforeShownSymbolIds);
 	const compiled = {
 		...compiledForAllClasses,
 		runtimeDemandMap: servedScalarPlans
 			? withServedScalarDemand(classDemandMap, servedScalarPlans)
 			: classDemandMap,
+		// Code that runs only before the page is shown and reaches a server module ships in no browser chunk.
+		...(beforeShown.size > 0 && {
+			symbolModules: {
+				...compiledForAllClasses.symbolModules,
+				modules: compiledForAllClasses.symbolModules.modules.filter(
+					(module) => !beforeShown.has(module.symbolId),
+				),
+			},
+		}),
 	};
+	const browserRunSites = new Map(
+		compiled.serverModuleReach.browserRunSites.map((site) => [site.symbolId, site] as const),
+	);
 	const executionLogModuleHookMode =
 		input.executionLogModuleHooks === false ? 'never' : input.executionLog;
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
@@ -865,6 +879,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							symbolId: module.symbolId,
 							exportName: symbolExportNames[index]!,
 							source: symbolSources[index]!,
+							...(browserRunSites.has(module.symbolId) && {
+								browserRunSite: browserRunSites.get(module.symbolId),
+							}),
 						},
 					],
 		),
@@ -1037,6 +1054,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		moduleGraphInterface: compiled.moduleGraphInterface,
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
+		...(compiled.serverModuleReach.drawnInBrowser ? {} : { drawnInBrowser: false as const }),
 		stylesheetImports,
 		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),
@@ -1534,6 +1552,7 @@ type CompiledTransformInput = Pick<
 	| 'artifactChildMaterializations'
 	| 'executionLog'
 	| 'serverOnlyProps'
+	| 'serverModuleImports'
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
@@ -1549,6 +1568,9 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		moduleId: input.moduleId,
 		source: input.source,
 		...(input.serverOnlyProps?.length ? { serverOnlyProps: input.serverOnlyProps } : {}),
+		...(input.serverModuleImports?.length
+			? { serverModuleImports: input.serverModuleImports }
+			: {}),
 		...(input.elementOnlyAttributes?.length
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
 			: {}),

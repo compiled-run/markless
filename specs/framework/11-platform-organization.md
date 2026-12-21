@@ -192,6 +192,43 @@ source is served the way Vite serves it. A
 browser performs it; a read in an `import.meta.env.SSR` half never runs
 there.
 
+### Server reads before the page is shown
+
+Code that runs only before the page is shown may read a server module, and
+nothing of it reaches the browser. Before the client build writes a page's
+browser code, the build looks at each of the page's static imports through its
+own resolver and marks the ones whose module is server-only code as the rules
+above define it (a Node built-in, a global only Node has, a server env read in
+app code, an env file), followed through the app modules it statically imports
+(`packages/bundler/src/hooks/server-module-imports.ts`, using the definitions
+in `browser-node-guard.ts`). A dynamic `import()`, a package's own imports and
+another `.tsrx` module are not followed: those keep the verdicts above. A page
+that imports no such module builds exactly as it did without this step.
+
+For a marked import, the compiler pass `server-module-reach`
+(`packages/compiler/src/passes/server-module-reach.ts`) sorts the code that
+reads it, through module-scope helpers, from the analyzer's bindings and
+references:
+
+- Runs only before the page is shown: the component body, a `state()`
+  initial value, a computed with no input whose value is only copied into
+  `state()`, and an async computed with no input on a page with no handler
+  (an async value re-asks after a handler's save). These ship in no browser
+  chunk: no symbol module, no route module.
+- Runs in the browser after the page wakes: a handler, an attach behavior, a
+  callback prop, a computed with an input, and a computed or body value that
+  markup the browser redraws reads (the browser works out a computed's value
+  where it reads it). These ship as before, so the build still fails as
+  above, and the error names the code and what makes it run in the browser
+  (`it runs again in the browser when \`rows\` changes`).
+
+A page whose component code reads a marked import is never drawn in the
+browser. Its route module does not draw it: a navigation that would draw it
+in the browser, including a `#/` route, loads its address from the server as
+a document. The dev server builds the same route module. The dev server
+still reports a server read from browser-run code only when the browser
+performs it, while the build refuses it from what its output keeps.
+
 ## Future `@markless/core/ui`
 
 Do not create or export `@markless/core/ui` yet. The future UI layer should sit above

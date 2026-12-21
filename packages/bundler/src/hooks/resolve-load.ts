@@ -15,7 +15,11 @@ import {
 	isSharedInlineSourcesModuleId,
 	sharedInlineSourcesModuleSource,
 } from '../shared-inline-sources.ts';
-import { MARKLESS_VIRTUAL_PREFIX, symbolVirtualModuleSourceFile } from '../source-module.ts';
+import {
+	BROWSER_RUN_SITE_META,
+	MARKLESS_VIRTUAL_PREFIX,
+	symbolVirtualModuleSourceFile,
+} from '../source-module.ts';
 import { rewriteTemplateDynamicImports } from '../template-dynamic-imports.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import type { MarklessEnvironment } from '../types.ts';
@@ -185,9 +189,13 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			sourceForPrerenderWakeVirtualImporter(normalizedId) ??
 			sourceForTriggerGroupVirtualImporter(normalizedId);
 		const root = ctx.getRoot();
-		return authoringSource && root
-			? rewriteTemplateDynamicImports(code, authoringSource, root)
-			: code;
+		const loaded =
+			authoringSource && root
+				? rewriteTemplateDynamicImports(code, authoringSource, root)
+				: code;
+		return module.browserRunSite
+			? { code: loaded, meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } }
+			: loaded;
 	}
 	throwIfChildSymbolMissing(ctx.state.importedChildSources, normalizedId);
 	return null;

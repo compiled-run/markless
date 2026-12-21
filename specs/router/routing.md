@@ -297,6 +297,11 @@ URL itself answers the whole document.
   the same page with a `#anchor` is left to the browser, which scrolls to it.
 - A redirect off the fragment path answers with a whole document; the router
   then loads the destination as a document.
+- A page whose code before it is shown reads a server module is never drawn
+  in the browser (`specs/framework/11-platform-organization.md`, "Server reads
+  before the page is shown"). A navigation that would draw it there, such as a
+  `#/` route, replaces the history entry with the page's own address and loads
+  it from the server as a document; a `#/x` route loads `/x`.
 - The prefix is root-relative; apps served under a non-root base path are not
   covered yet.
 - A `shared()` instance outlives the swap: the next page is served with its

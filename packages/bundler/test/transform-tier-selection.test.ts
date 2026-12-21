@@ -59,6 +59,13 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 				prerender: runtimeDemandMap(false),
 			},
 			symbolModules: { modules: [] },
+			// Required too: transform.ts reads which symbols run only before the page is shown.
+			serverModuleReach: {
+				passId: 'server-module-reach',
+				drawnInBrowser: true,
+				beforeShownSymbolIds: [],
+				browserRunSites: [],
+			},
 			boundSymbolResolver: { rows: [] },
 			publicRenderPlan: { styleScopes: [], stylesheetImports: [] },
 			payloadScripts: { state: compiler.protocolState, view: compiler.protocolView },

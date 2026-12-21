@@ -42,6 +42,11 @@ export type SemanticGraphInput = {
 	 */
 	readonly serverOnlyProps?: readonly ServerOnlyProp[];
 	/**
+	 * Import specifiers of this module whose module reaches server-only code (a Node built-in, a global
+	 * only Node has, a server env value or an env file). The bundler fills it from the import graph.
+	 */
+	readonly serverModuleImports?: readonly string[];
+	/**
 	 * Attributes only one kind of element acts on. A component given one must pass
 	 * it, through the spread of its props, to such an element, or the build fails:
 	 * on any other element nothing would act on it and nothing would say so.
@@ -271,6 +276,31 @@ export type ServerOnlyPropsDiagnostic = CompilerDiagnostic & {
 export type ServerOnlyPropsArtifact = {
 	readonly passId: 'server-only-props';
 	readonly diagnostics: ReadonlyArray<ServerOnlyPropsDiagnostic>;
+};
+
+/** Code of this module that can run in the browser after the page wakes and reaches a server module import. */
+export type BrowserRunSite = {
+	readonly symbolId: string;
+	readonly kind: PlannedSymbol['kind'];
+	/** What the code is, in words: `the async computed "total"`. */
+	readonly what: string;
+	/** What makes it run in the browser after the page wakes, in words. */
+	readonly runsWhen: string;
+	/** The server module imports it reaches. */
+	readonly importSources: ReadonlyArray<string>;
+};
+
+/**
+ * Which code reaching a server module import runs only before the page is shown. Such a page is
+ * never drawn in the browser, and its before-shown symbols ship in no browser chunk.
+ */
+export type ServerModuleReachArtifact = {
+	readonly passId: 'server-module-reach';
+	/** False when component code of this module reads a server module import before the page is shown. */
+	readonly drawnInBrowser: boolean;
+	/** Symbols that reach a server module import and never run after the page wakes. */
+	readonly beforeShownSymbolIds: ReadonlyArray<string>;
+	readonly browserRunSites: ReadonlyArray<BrowserRunSite>;
 };
 
 /** What makes children written at a call site stop working when an arm redraws them from fixed HTML. */
@@ -4005,6 +4035,7 @@ export type CompileTsrxModuleResult = {
 	readonly publicRenderPlan: PublicRenderPlanArtifact;
 	readonly publicRenderModule: PublicRenderModuleArtifact;
 	readonly serverOnlyProps: ServerOnlyPropsArtifact;
+	readonly serverModuleReach: ServerModuleReachArtifact;
 	readonly projectionArms?: ProjectionArmsArtifact;
 	readonly symbolModules: SymbolModulesArtifact;
 	readonly runtimeDemandMap: RuntimeDemandMapArtifact;

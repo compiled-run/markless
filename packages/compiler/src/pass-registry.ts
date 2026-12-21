@@ -100,6 +100,12 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 		produces: ['serverOnlyProps'],
 	},
 	{
+		passId: 'server-module-reach',
+		description: 'Sort code that reaches a server module import into what runs before the page is shown and what runs in the browser.',
+		consumes: ['source', 'semanticGraph', 'symbolResolver'],
+		produces: ['serverModuleReach'],
+	},
+	{
 		passId: 'payload-scripts',
 		description: 'Render markless/state and markless/view data scripts.',
 		consumes: ['protocolState', 'protocolView'],

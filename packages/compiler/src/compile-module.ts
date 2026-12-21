@@ -16,6 +16,7 @@ import type {
 	SemanticGraphArtifact,
 	ProjectionArmsArtifact,
 	ServerOnlyPropsArtifact,
+	ServerModuleReachArtifact,
 	StateLoweringArtifact,
 	SymbolModulesArtifact,
 	SymbolResolverModuleInput,
@@ -53,6 +54,7 @@ import {
 } from './passes/runtime-demand-map.ts';
 import { planProjectionArms } from './passes/projection-arms.ts';
 import { checkServerOnlyProps } from './passes/server-only-props.ts';
+import { planServerModuleReach } from './passes/server-module-reach.ts';
 import { createTriggerGroups } from './passes/trigger-groups.ts';
 import { buildSemanticGraph } from './passes/semantic-graph/index.ts';
 import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagnostics.ts';
@@ -101,6 +103,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		readonly publicRenderPlan: PublicRenderPlanArtifact;
 		readonly publicRenderModule: PublicRenderModuleArtifact;
 		readonly serverOnlyProps: ServerOnlyPropsArtifact;
+		readonly serverModuleReach: ServerModuleReachArtifact;
 		readonly projectionArms: ProjectionArmsArtifact;
 		readonly symbolModules: SymbolModulesArtifact;
 		readonly runtimeDemandMap: RuntimeDemandMapArtifact;
@@ -199,6 +202,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		publicRenderPlan: artifacts.publicRenderPlan,
 		publicRenderModule: artifacts.publicRenderModule,
 		serverOnlyProps: artifacts.serverOnlyProps,
+		serverModuleReach: artifacts.serverModuleReach,
 		projectionArms: artifacts.projectionArms,
 		symbolModules: artifacts.symbolModules,
 		runtimeDemandMap: artifacts.runtimeDemandMap,
@@ -454,6 +458,25 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 								inputs.protocolState as CompileTsrxModuleResult['protocolState'],
 							protocolView:
 								inputs.protocolView as CompileTsrxModuleResult['protocolView'],
+						}),
+					};
+				},
+			};
+		}
+
+		if (pass.passId === 'server-module-reach') {
+			return {
+				...pass,
+				run({ inputs }) {
+					const source = sourceInput(inputs.source);
+					return {
+						serverModuleReach: planServerModuleReach({
+							filename: source.filename,
+							source: source.source,
+							serverModuleImports: source.serverModuleImports,
+							additionalFrameworkApiSources: source.additionalFrameworkApiSources,
+							semanticGraph: inputs.semanticGraph as SemanticGraphArtifact,
+							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 						}),
 					};
 				},
