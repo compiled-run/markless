@@ -10,7 +10,7 @@ import {
 	writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'pathe';
+import { dirname, join, resolve } from 'pathe';
 import { chromium } from '@playwright/test';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -45,11 +45,13 @@ async function app(...extraPages: string[]): Promise<string> {
 		recursive: true,
 		filter: (source) => !source.startsWith(join(fixture, 'cases')),
 	});
-	for (const extraPage of extraPages)
+	for (const extraPage of extraPages) {
+		await mkdir(dirname(join(root, 'pages', extraPage)), { recursive: true });
 		await cp(
 			join(fixture, 'cases', `${extraPage}.tsrx`),
 			join(root, 'pages', `${extraPage}.tsrx`),
 		);
+	}
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -713,6 +715,196 @@ describe('after a save, a server read reloads from the page, never running in th
 		await buildWithKey(root);
 		const shipped = await shippedModules(root);
 		expect(shipped.some((key) => key.startsWith('web/fns/'))).toBe(true);
+		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
+	});
+});
+
+// A server read whose only inputs are the page address (its query or path params) asks that address, never running in the browser.
+describe('a server read that follows the page address asks the page, never running in the browser', () => {
+	let built: Promise<string> | undefined;
+	const addressApp = () =>
+		(built ??= app(
+			'server-read-address-page',
+			'server-read-address-search',
+			'server-read-address-slow',
+			'items/[id]',
+		).then(async (root) => {
+			await buildWithKey(root);
+			return root;
+		}));
+	const asked = (requests: { method: string; path: string; values: string | undefined }[]) =>
+		requests.map(({ method, path, values }) => [method, path, values !== undefined]);
+
+	test.fails('a list keyed on ?page= follows next and previous with one values request each, and the server module ships in no browser chunk', async () => {
+		const root = await addressApp();
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		for (const bytes of await publicJs(root)) {
+			expect(bytes).not.toContain('listPage');
+			expect(bytes).not.toContain('findItem');
+		}
+		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
+			await page.tab.hover('[data-next]');
+			await page.tab.click('[data-next]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`c (${RUN_KEY.length})d (${RUN_KEY.length})`);
+			expect(page.tab.url()).toBe(`${page.origin}/server-read-address-page?page=2`);
+			await page.tab.click('[data-prev]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page.requests)).toEqual([
+				['GET', '/server-read-address-page?page=2', true],
+				['GET', '/server-read-address-page?page=1', true],
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('back and forward ask the page for the address they show', async () => {
+		const root = await addressApp();
+		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
+			await page.tab.click('[data-next]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`c (${RUN_KEY.length})d (${RUN_KEY.length})`);
+			await page.tab.goBack();
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
+			await page.tab.goForward();
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`c (${RUN_KEY.length})d (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page.requests)).toEqual([
+				['GET', '/server-read-address-page?page=2', true],
+				['GET', '/server-read-address-page?page=1', true],
+				['GET', '/server-read-address-page?page=2', true],
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a handler that changes the filter in the address shows the filtered rows from one values request', async () => {
+		const root = await addressApp();
+		const page = await openBuilt(root, 'server-read-address-search?q=a');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})`);
+			await page.tab.click('[data-filter]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`e (${RUN_KEY.length})`);
+			expect(page.tab.url()).toBe(`${page.origin}/server-read-address-search?q=e`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page.requests)).toEqual([['GET', '/server-read-address-search?q=e', true]]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a save and then a page change: each asks its address once and no stale rows show', async () => {
+		const root = await addressApp();
+		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`new6 (${RUN_KEY.length})a (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			await page.tab.click('[data-next]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`b (${RUN_KEY.length})c (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page.requests)).toEqual([
+				['POST', '/api/page-rows', false],
+				['GET', '/server-read-address-page?page=1', true],
+				['GET', '/server-read-address-page?page=2', true],
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('two address changes in quick succession: only the last answer shows', async () => {
+		const root = await addressApp();
+		const page = await openBuilt(root, 'server-read-address-slow?page=1');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-shown]')).toBe(`page 1 (${RUN_KEY.length})`);
+			await page.tab.evaluate(() => {
+				const shown = ((globalThis as unknown as { shown: string[] }).shown = [] as string[]);
+				new MutationObserver(() => {
+					const text = document.querySelector('[data-shown]')?.textContent;
+					if (text && text !== shown.at(-1)) shown.push(text);
+				}).observe(document.querySelector('main')!, { subtree: true, childList: true, characterData: true });
+			});
+			await page.tab.click('[data-two]');
+			await expect.poll(() => page.requests.length).toBe(1);
+			await page.tab.click('[data-three]');
+			await expect.poll(() => page.tab.textContent('[data-shown]'), { timeout: 10_000 }).toBe(`page 3 (${RUN_KEY.length})`);
+			await new Promise((resolve) => setTimeout(resolve, 1200));
+			expect(await page.tab.textContent('[data-shown]')).toBe(`page 3 (${RUN_KEY.length})`);
+			expect(await page.tab.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).not.toContain(
+				`page 2 (${RUN_KEY.length})`,
+			);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a path param page: a save asks its own path, and a link to another id brings the value with the page, asked once', async () => {
+		const root = await addressApp();
+		const page = await openBuilt(root, 'items/1');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-item]')).toBe(`item 1 seen 1 (${RUN_KEY.length})`);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-item]')).toBe(`item 1 seen 2 (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			await page.tab.click('[data-item-two]');
+			await expect.poll(() => page.tab.textContent('[data-item]')).toBe(`item 2 seen 1 (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page.requests)).toEqual([
+				['POST', '/api/page-rows', false],
+				['GET', '/items/1', true],
+				['GET', '/_markless/fragment/items/2', false],
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a values answer is never fetched ahead and never answers a navigation', async () => {
+		const root = await addressApp();
+		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
+			await page.tab.click('[data-next]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`c (${RUN_KEY.length})d (${RUN_KEY.length})`);
+			await page.tab.click('[data-other]');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})`);
+			await page.tab.goBack();
+			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('2');
+			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`c (${RUN_KEY.length})d (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			const values = page.requests.filter((request) => request.values !== undefined);
+			expect(values.map((request) => request.path)).toEqual(['/server-read-address-page?page=2']);
+			expect(page.requests.filter((request) => request.path.startsWith('/_markless/fragment/')).map((request) => request.values)).not.toContain(expect.anything());
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('an input from the address next to a plain state() input stays refused, naming the state', async () => {
+		const message = await buildError(await app('server-read-address-and-state'));
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(message).toContain('the async computed "rows"');
+		expect(message).toContain('it runs again in the browser when `size` changes');
+	});
+
+	test('a page whose async value reads the address but no server module ships none of the page reload code', async () => {
+		const root = await app('address-read-no-server');
+		await buildWithKey(root);
+		const shipped = await shippedModules(root);
 		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
 	});
 });
