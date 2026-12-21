@@ -1,6 +1,7 @@
 import { htmlRender, linkRender } from './component-renders.ts';
 import { PREFETCH_LINK_CHOICES, type PrefetchLinkChoice } from './link-attributes.ts';
-import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from '@markless/web/fns/in-place-headers';
+import { IN_PLACE_REQUEST_HEADER } from '@markless/web/fns/in-place-headers';
+import { locationInHeader } from './redirect-location.ts';
 import { rememberRequestLocals } from './request-locals.ts';
 
 export {
@@ -221,31 +222,10 @@ const REDIRECTS_TO_GET: ReadonlySet<number> = new Set([301, 302, 303]);
  */
 export function __marklessAnswerInPlace(event: RuntimeHttpEvent, answer: unknown): unknown {
 	const request = event.req;
-	// A Response, or an answer shaped like one (h3's redirect() returns its own HTTPResponse class).
-	const shaped = answer as {
-		readonly status?: unknown;
-		readonly headers?: unknown;
-		readonly body?: unknown;
-	} | null;
-	if (typeof shaped?.status !== 'number' || !(shaped.headers instanceof Headers)) return answer;
-	if (!REDIRECTS_TO_GET.has(shaped.status)) return answer;
 	if (request?.method !== 'POST' || !request.headers.get(IN_PLACE_REQUEST_HEADER)) return answer;
-	const location = shaped.headers.get('location');
-	if (location === null) return answer;
-	let landed: URL;
-	try {
-		landed = new URL(location, event.url ?? request.url);
-	} catch {
-		return answer;
-	}
-	if (landed.protocol !== 'http:' && landed.protocol !== 'https:') return answer;
-	if (shaped.body instanceof ReadableStream) void shaped.body.cancel().catch(() => {});
-	const headers = new Headers(shaped.headers);
-	for (const name of ['location', 'content-length', 'content-encoding']) headers.delete(name);
-	headers.set(IN_PLACE_LOCATION_HEADER, location);
-	headers.set('cache-control', 'no-store');
-	headers.append('vary', IN_PLACE_REQUEST_HEADER);
-	return new Response(null, { status: 200, headers });
+	const located = locationInHeader(answer, event.url ?? request.url, REDIRECTS_TO_GET);
+	located?.headers.append('vary', IN_PLACE_REQUEST_HEADER);
+	return located ?? answer;
 }
 
 const UNCACHED_STREAM_HEADER = 'x-markless-uncached-stream';

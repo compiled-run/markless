@@ -421,7 +421,11 @@ across all three cases:
   an answer to a request sent before the latest save is dropped because
   that save's refresh started a newer run. Nothing is redrawn but what
   reads the values: typed text, open widgets and the scroll position stay.
-  The request is a read, so it is never a save. Validated by
+  An answer from any other address, or an error status, fails the value in
+  its `@catch`. When the page's address now redirects (the session ended),
+  the values keep what they show and the visitor goes where it points
+  (`specs/router/routing.md`, "Navigation"). The request is a read, so it
+  is never a save. Validated by
   `packages/router/test/vite/server-boundary.test.ts` ("after a save, a
   server read reloads from the page").
 - Matched values during a re-settle (2026-11-04, async-error-states): the

@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
+import { PAGE_VALUES_HEADER } from '@markless/web/fns/page-values-protocol';
 import { FRAGMENT_PATH_PREFIX, FRAGMENT_RESPONSE_HEADER } from './fragment-navigation.ts';
 
 interface FragmentRequestNitro {
@@ -19,9 +20,11 @@ export function fragmentRequestModule() {
 				[
 					`const prefix = ${JSON.stringify(`${FRAGMENT_PATH_PREFIX}/`)};`,
 					`const marker = ${JSON.stringify(FRAGMENT_RESPONSE_HEADER)};`,
+					`const asked = ${JSON.stringify(PAGE_VALUES_HEADER)};`,
 					'const fragments = new WeakSet();',
 					'export default function fragmentRequests(nitroApp) {',
 					"\tnitroApp.hooks?.hook('request', (event) => {",
+					"\t\tif (event.req.headers.has(asked)) event.res?.headers?.set(asked, '1');",
 					'\t\tconst { pathname } = event.url;',
 					'\t\tif (!pathname.startsWith(prefix)) return;',
 					'\t\tconst page = new URL(event.url.href);',
@@ -30,6 +33,16 @@ export function fragmentRequestModule() {
 					'\t\tfragments.add(event);',
 					// A header of its own makes h3 rebuild a returned Response, so even Response.redirect's headers can be rewritten.
 					"\t\tevent.res?.headers?.set(marker, '1');",
+					'\t});',
+					// Last of all, so no header a page, middleware or route rule set lets a cache keep the values under the page's address.
+					"\tnitroApp.hooks?.hook('response', ({ headers }, event) => {",
+					'\t\tif (!event.req.headers.has(asked)) return;',
+					'\t\ttry {',
+					'\t\t\tfor (const name of [...headers.keys()])',
+					"\t\t\t\tif (name.endsWith('cdn-cache-control') || name === 'surrogate-control') headers.delete(name);",
+					"\t\t\theaders.set('cache-control', 'no-store');",
+					"\t\t\theaders.append('vary', asked);",
+					'\t\t} catch {}',
 					'\t});',
 					// A redirect to another page of this app stays a fragment, so the router lands on it in place.
 					"\tnitroApp.hooks?.hook('response', (response, event) => {",
