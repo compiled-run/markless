@@ -194,9 +194,37 @@ async function visit(mode: 'build' | 'dev', path: string, run: (page: Page) => P
 
 const rows = (page: Page) => page.getByTestId('row').allTextContents();
 
-describe.each(['build', 'dev'] as const)('chromium, %s', (mode) => {
+// A built page preloads the code a press runs; a dev page fetches about 120 modules after it, slower than the rows' time limit on a busy machine.
+async function preloadPress(page: Page, path: string): Promise<void> {
+	const pressed = new Set<string>();
+	await visit('dev', path, async (first) => {
+		first.on('request', (request) => request.resourceType() === 'script' && pressed.add(request.url()));
+		await first.getByTestId('open').click();
+		await first.getByTestId('row').first().waitFor({ timeout: 30_000 });
+		for (let known = 0; known < pressed.size; await first.waitForTimeout(500)) known = pressed.size;
+	});
+	expect(pressed.size).toBeGreaterThan(0);
+	await page.evaluate(
+		(urls) =>
+			Promise.all(
+				urls.map(
+					(href) =>
+						new Promise<void>((loaded, failed) => {
+							const link = Object.assign(document.createElement('link'), { rel: 'modulepreload', href });
+							link.onload = () => (link.remove(), loaded());
+							link.onerror = () => failed(new Error(`could not preload ${href}`));
+							document.head.append(link);
+						}),
+				),
+			),
+		[...pressed],
+	);
+}
+
+describe.each(['build', 'dev'] as const)('chromium, %s', { timeout: 60_000 }, (mode) => {
 	test('rows of a component built after a press read a computed over a shared() value', async () => {
 		await visit(mode, '/clock', async (page) => {
+			if (mode === 'dev') await preloadPress(page, '/clock');
 			await page.getByTestId('open').click();
 			await expect.poll(() => rows(page)).toEqual(['5 min', '30 min']);
 		});
@@ -204,6 +232,7 @@ describe.each(['build', 'dev'] as const)('chromium, %s', (mode) => {
 
 	test('rows of a component built after a press read a computed over its own state', async () => {
 		await visit(mode, '/state', async (page) => {
+			if (mode === 'dev') await preloadPress(page, '/state');
 			await page.getByTestId('open').click();
 			await expect.poll(() => rows(page)).toEqual(['Plum', 'Roof']);
 			expect(await page.getByTestId('row').first().getAttribute('title')).toBe('Plum');
