@@ -32,7 +32,83 @@ export function nextServed(): number {
 	return ++served;
 }
 `,
-	'pages/visible-page.tsrx': `import { computed } from '@markless/core';
+	'lib/task-list.ts': `let done: number[] = [];
+
+export type Task = { readonly id: number; readonly text: string; readonly done: boolean };
+
+// The caller passes the version it read, so a write to it loads the list again.
+export async function loadTasks(_version: number): Promise<Task[]> {
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	return [1, 2].map((id) => ({ id, text: \`task \${id}\`, done: done.includes(id) }));
+}
+
+export async function toggleTask(id: number): Promise<void> {
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	done = done.includes(id) ? done.filter((each) => each !== id) : [...done, id];
+}
+`,
+	'pages/child-rows-state.tsrx': `import { state } from '@markless/core';
+
+type Task = { readonly id: number; readonly text: string; readonly done: boolean };
+
+function TaskRow({ task, onToggle }: { readonly task: Task; readonly onToggle: (id: number) => void }) @{
+	<li data-task={task.id} role="checkbox" aria-checked={task.done ? 'true' : 'false'} onClick={() => onToggle(task.id)}>{task.text}</li>
+}
+
+function TaskList({ tasks, onToggle }: { readonly tasks: readonly Task[]; readonly onToggle: (id: number) => void }) @{
+	<ul>
+		@for (const task of tasks; key task.id) {
+			<TaskRow task={task} onToggle={onToggle} />
+		}
+	</ul>
+}
+
+export default function ChildRowsState() @{
+	let tasks = state([
+		{ id: 1, text: 'task 1', done: false },
+		{ id: 2, text: 'task 2', done: false },
+	]);
+
+	<main>
+		<TaskList tasks={tasks} onToggle={(id: number) => (tasks = tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)))} />
+	</main>
+}
+`,
+	'pages/child-rows-reload.tsrx': `import { computed, state } from '@markless/core';
+import { loadTasks, toggleTask, type Task } from '../lib/task-list.ts';
+
+function TaskRow({ task, onToggle }: { readonly task: Task; readonly onToggle: (id: number) => void }) @{
+	const checked = computed(() => (task.done ? 'true' : 'false'));
+
+	<li data-task={task.id} role="checkbox" aria-checked={checked} onClick={() => onToggle(task.id)}>{task.text}</li>
+}
+
+function TaskList({ tasks, onToggle }: { readonly tasks: readonly Task[]; readonly onToggle: (id: number) => void }) @{
+	<ul>
+		@for (const task of tasks; key task.id) {
+			<TaskRow task={task} onToggle={onToggle} />
+		}
+	</ul>
+}
+
+export default function ChildRowsReload() @{
+	let version = state(0);
+	const tasks = computed(async () => loadTasks(version));
+	const toggle = async (id: number) => {
+		await toggleTask(id);
+		version = version + 1;
+	};
+
+	<main>
+		@try {
+			<TaskList tasks={tasks} onToggle={toggle} />
+		} @pending {
+			<p>loading</p>
+		}
+	</main>
+}
+`,
+	'pages/visible-page.tsrx':`import { computed } from '@markless/core';
 
 export default function VisiblePage() @{
 	const rows = computed(async () => {
@@ -199,6 +275,24 @@ test("a child's sync computed over its async computed and a prop passed parent s
 		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
 		await page.getByRole('button', { name: 'Three' }).click();
 		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b', 'c']);
+	});
+});
+
+test("a child's keyed component row shows the item its parent replaced under the same key", async () => {
+	await visit('/child-rows-state', async (page) => {
+		await page.locator('[data-task="1"]').click();
+		await expect.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('true');
+		await page.locator('[data-task="1"]').click();
+		await expect.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('false');
+		expect(await page.locator('[data-task="2"]').getAttribute('aria-checked')).toBe('false');
+	});
+});
+
+test("a row component's computed over its prop follows the parent's async list when it loads again", async () => {
+	await visit('/child-rows-reload', async (page) => {
+		await page.locator('[data-task="2"]').click();
+		await expect.poll(() => page.locator('[data-task="2"]').getAttribute('aria-checked')).toBe('true');
+		expect(await page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('false');
 	});
 });
 
