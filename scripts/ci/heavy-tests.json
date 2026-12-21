@@ -123,6 +123,7 @@
 		"packages/mobile/test/harness-release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
 		"packages/router/test/vite/api-pages.test.ts",
+		"packages/router/test/vite/app-found-defects.test.ts",
 		"packages/router/test/vite/app-needs-no-nitro.test.ts",
 		"packages/router/test/vite/arm-close-async-run.test.ts",
 		"packages/router/test/vite/arm-flip-owner-renders.test.ts",
