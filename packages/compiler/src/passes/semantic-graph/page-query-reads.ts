@@ -1,6 +1,7 @@
 import type { ModuleSemantics } from './shared-ast.ts';
 import { keyName, unwrap, type Ast } from './call-reach-ast.ts';
 import type { FrameworkApiName } from './imports.ts';
+import type { SemanticGraphArtifact } from '../../artifacts.ts';
 
 /** The page prop that holds the address the page was rendered for. */
 const URL_PROP = 'url';
@@ -47,6 +48,22 @@ export function pageReadsQueryOnlyInComputedsAndMarkup(
 	return (
 		queryReads.length > 0 &&
 		queryReads.every((read) => readInComputedOrMarkup(module, read, page, input.frameworkApiImports))
+	);
+}
+
+/** Whether a component's prop read is of its page's address, on a page that follows a query-only navigation in place. */
+export function readsFollowedPageQuery(
+	propPath: ReadonlyArray<string>,
+	componentName: string | undefined,
+	graph: Pick<SemanticGraphArtifact, 'components' | 'pageQueryInPlace'>,
+): boolean {
+	return (
+		graph.pageQueryInPlace === true &&
+		propPath[0] === URL_PROP &&
+		!(propPath[1] !== undefined && PATH_STABLE_URL_MEMBERS.has(propPath[1])) &&
+		graph.components?.some(
+			(component) => component.name === componentName && component.exportName === 'default',
+		) === true
 	);
 }
 

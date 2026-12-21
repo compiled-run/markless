@@ -258,3 +258,42 @@ test('a post whose redirect changes only the query updates the page in place and
 	expect(errors).toEqual([]);
 	await page.close();
 });
+
+const EVERYONE = '<ul><li><a href="/people/ada">ada</a></li><li><a href="/people/grace">grace</a></li></ul>';
+const ADA = '<ul><li><a href="/people/ada">ada</a></li></ul>';
+const NO_ONE = '<p>No one found</p>';
+
+for (const [path, rows] of [
+	['/people', 'rows binding an attribute, from an async value'],
+	['/people-cards', 'rows holding a component'],
+] as const)
+	test(`a query-only press swaps an @if between a list (${rows}) and its @else, both ways, with Back and Forward`, async () => {
+		for (const startsEmpty of [false, true]) {
+			const { page, errors, later, fragments } = await open(startsEmpty ? `${path}?name=nobody` : path);
+			const shown = () =>
+				page.locator('[data-found]').evaluate((found) => found.innerHTML.replace(/<!--.*?-->/g, ''));
+			const follow = (name: string) => page.getByRole('link', { name, exact: true }).click();
+			expect(await shown()).toBe(startsEmpty ? NO_ONE : EVERYONE);
+			if (startsEmpty) await follow('Everyone');
+			await expect.poll(shown).toBe(EVERYONE);
+			await follow('Nobody');
+			await expect.poll(shown).toBe(NO_ONE);
+			await follow('Ada');
+			await expect.poll(shown).toBe(ADA);
+
+			await page.goBack();
+			await expect.poll(shown).toBe(NO_ONE);
+			await page.goBack();
+			await expect.poll(shown).toBe(EVERYONE);
+			await page.goForward();
+			await expect.poll(shown).toBe(NO_ONE);
+			await page.goForward();
+			await expect.poll(shown).toBe(ADA);
+
+			await page.waitForLoadState('networkidle');
+			expect(later.filter((request) => !request.endsWith('.js'))).toEqual([]);
+			expect(fragments).toEqual([]);
+			expect(errors).toEqual([]);
+			await page.close();
+		}
+	});

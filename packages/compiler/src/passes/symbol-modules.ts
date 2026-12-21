@@ -75,6 +75,7 @@ import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
+import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
 import {
 	buildResultImports,
 	buildResultReadNode,
@@ -1705,15 +1706,16 @@ function renderBranchArms(
 						)
 					: undefined;
 			if (symbol) {
+				const componentName = renderData.chunks.find(
+					(chunk) => chunk.id === branch.armChunkIds[0],
+				)?.componentName;
 				const refused = branchArmUnsupportedDiagnostic(
 					branch,
 					refusals[0],
 					symbol.id,
 					input.semanticGraph,
+					componentName,
 				);
-				const componentName = renderData.chunks.find(
-					(chunk) => chunk.id === branch.armChunkIds[0],
-				)?.componentName;
 				const props = [
 					...new Set([
 						...branch.testReads.flatMap((read) =>
@@ -1806,19 +1808,24 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 	return false;
 }
 
-// A computed counts as a prop when everything it derives from is one: `@if (from <= 0)` is decided by `from`.
-function readsOnlyProps(
-	graphNodeId: string,
+// A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
+function readsOnlyCallerProps(
+	read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
+	componentName: string | undefined,
 	semanticGraph: SemanticGraphArtifact | undefined,
 	seen = new Set<string>(),
 ): boolean {
-	if (graphNodeId.startsWith('prop:')) return true;
+	const { graphNodeId } = read;
+	if (graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)) {
+		const propPath = ownPropsPath(graphNodeId, read.path) ?? [];
+		return !semanticGraph || !readsFollowedPageQuery(propPath, componentName, semanticGraph);
+	}
 	if (seen.has(graphNodeId)) return false;
 	seen.add(graphNodeId);
 	const binding = semanticGraph?.graphBindings.find((candidate) => candidate.id === graphNodeId);
-	if (binding?.kind !== 'computed' || !binding.dependencies?.length) return false;
+	if (binding?.kind !== 'computed' || binding.async || !binding.dependencies?.length) return false;
 	return binding.dependencies.every((dependency) =>
-		readsOnlyProps(dependency.graphNodeId, semanticGraph, seen),
+		readsOnlyCallerProps(dependency, componentName, semanticGraph, seen),
 	);
 }
 
@@ -1880,13 +1887,14 @@ function branchArmUnsupportedDiagnostic(
 	refusal: ArmRefusal | undefined,
 	symbolId: string,
 	semanticGraph: SemanticGraphArtifact | undefined,
+	componentName: string | undefined,
 ): SymbolModulesDiagnostic {
 	const label = branch.kind === 'switch' ? '@switch' : '@if';
 	const detail = refusal?.detail ?? 'it holds content that has no compiled markup';
 	// A prop is the caller's to change, and a caller that never changes it ships
 	// correctly today, so only a test this file can write blocks the build.
 	const decidedByProp = branch.testReads.every((read) =>
-		readsOnlyProps(read.graphNodeId, semanticGraph),
+		readsOnlyCallerProps(read, componentName, semanticGraph),
 	);
 	return {
 		code: 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
