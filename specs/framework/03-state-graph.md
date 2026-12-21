@@ -324,6 +324,15 @@ const item = computed(() => items[picked.id]);
   Missing boundaries are compile-time diagnostics in v1. A future router may
   provide route-level implicit boundaries, but the v1 compiler should keep the
   rule explicit.
+- A `state()` whose initial value reads an async computed (`state(rows)`,
+  `state([...rows])`, `state(rows.length)`), directly or through a sync
+  computed over one, fails the compile with
+  `MARKLESS_STATE_INITIAL_ASYNC_VALUE`, naming the state and the async value.
+  The initial value runs once when the component is created, outside any
+  `@try`, and v1 does not define what the state holds before the value
+  arrives (open: start pending, or take the value when it lands). Derive with
+  `computed()` and read it inside the `@try`, or keep only the user's edits in
+  state and show `computed(() => edited ?? rows)`.
 - Initial render streams boundaries with authored `@pending` arms by default;
   blocking render is an explicit opt-out. Boundary flushing and deadline rules
   are owned by [12-arm-rendering.md](./12-arm-rendering.md); they do not change

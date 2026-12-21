@@ -5,9 +5,9 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildFixture } from '../support/fixture-build.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
+import { buildFixture, type FixtureBuildError } from '../support/fixture-build.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
 // still reproduces; its fix turns the test red until `.fails` is removed.
@@ -528,8 +528,29 @@ export default function HeldModals({ url }: PageProps) @{
 	'pages/painted-served.tsrx': paintedPage(false),
 };
 
-beforeAll(async () => {
-	root = await mkdtemp(join(tmpdir(), 'markless-app-found-defects-'));
+const asyncSeededPage = (seed: string, derived = '') => `import { computed, state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+
+export default function Seeded({ url }: PageProps) @{
+	const rows = computed(async () => {
+		const response = await fetch(\`\${url.origin}/api/rows\`);
+		return (await response.json()) as string[];
+	});
+	${derived}
+	let shown = state(${seed});
+
+	<main>
+		<button type="button" onClick={() => (shown = [] as never)}>Clear</button>
+		@try {
+			<p>{String(shown)}</p>
+		} @pending {
+			<p>Loading</p>
+		}
+	</main>
+}
+`;
+
+async function writeFixture(root: string, files: Readonly<Record<string, string>>) {
 	for (const [path, source] of Object.entries(files)) {
 		await mkdir(dirname(join(root, path)), { recursive: true });
 		await writeFile(join(root, path), source);
@@ -547,6 +568,9 @@ beforeAll(async () => {
 		join(root, 'node_modules/nitro'),
 		'dir',
 	);
+}
+
+async function buildProduction(root: string) {
 	const nodeEnv = process.env.NODE_ENV;
 	process.env.NODE_ENV = 'production';
 	try {
@@ -555,6 +579,12 @@ beforeAll(async () => {
 		if (nodeEnv === undefined) delete process.env.NODE_ENV;
 		else process.env.NODE_ENV = nodeEnv;
 	}
+}
+
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'markless-app-found-defects-'));
+	await writeFixture(root, files);
+	await buildProduction(root);
 	browser = await launchBrowser(chromium);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -888,3 +918,40 @@ test('a streamed answer keyed on url.searchParams follows the query in place as 
 		});
 	expect(unrelatedAsks.searched).toBe(unrelatedAsks['searched-plain']);
 });
+// The specs do not say what such a state holds before the value arrives, so the build refuses it by name.
+test.each([
+	['an async computed', '[...rows]', ''],
+	['a sync computed over an async computed', 'count', 'const count = computed(() => rows.length);'],
+])(
+	'a state() starting from %s fails the build by name, not with an internal error or a failing page',
+	async (_shape, seed, derived) => {
+		const seeded = await mkdtemp(join(tmpdir(), 'markless-async-seeded-'));
+		try {
+			await writeFixture(seeded, {
+				'package.json': files['package.json']!,
+				'vite.config.ts': files['vite.config.ts']!,
+				'document.tsrx': files['document.tsrx']!,
+				'pages/seeded.tsrx': asyncSeededPage(seed, derived),
+			});
+			const inOneProcess = process.env.MARKLESS_CLIENT_BUILD_PROCESS;
+			// One process puts the compiler's error in the thrown message.
+			process.env.MARKLESS_CLIENT_BUILD_PROCESS = '0';
+			const failed = await buildProduction(seeded)
+				.then(
+					() => undefined,
+					(error: FixtureBuildError) => error,
+				)
+				.finally(() => {
+					if (inOneProcess === undefined) delete process.env.MARKLESS_CLIENT_BUILD_PROCESS;
+					else process.env.MARKLESS_CLIENT_BUILD_PROCESS = inOneProcess;
+				});
+			const printed = [failed?.message, ...(failed?.errors ?? []).map((error) => error.message)].join('\n');
+			expect(printed).toContain('MARKLESS_STATE_INITIAL_ASYNC_VALUE');
+			expect(printed).toContain('state "shown"');
+			expect(printed).not.toContain('MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE');
+		} finally {
+			await rm(seeded, { recursive: true, force: true });
+		}
+	},
+	240_000,
+);
