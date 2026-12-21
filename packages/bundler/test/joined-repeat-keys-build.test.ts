@@ -49,6 +49,42 @@ export function App() @{
 }
 `;
 
+const panel = (arm: string) => `import { shared, state } from '@markless/core';
+
+const tally = shared(() => {
+	const own = state({ count: 0 });
+	return { ...own };
+}, { scope: 'subtree' });
+
+function TallyRoot({ children }) @{
+	const own = tally();
+	<div data-count={own.count}>{children}</div>
+}
+
+function TallyButton() @{
+	const own = tally();
+	<button onClick={() => (own.count = own.count + 1)}>{own.count}</button>
+}
+
+function Tally() @{
+	<TallyRoot><TallyButton /></TallyRoot>
+}
+
+function Plain() @{
+	let hits = state(0);
+	<button onClick={() => hits++}>{hits}</button>
+}
+
+export function App() @{
+	let open = state(false);
+	<main>
+		<button onClick={() => (open = !open)}>open</button>
+		<Tally />
+		@if (open) { <${arm} /> }
+	</main>
+}
+`;
+
 async function build(key: string, source = page(key), flag = '__MARKLESS_JOINED_KEYS__') {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
 	roots.push(root);
@@ -104,4 +140,12 @@ test('an app with no nested @for over an expression builds its client once, with
 
 test('an app with a nested @for over an expression of its enclosing rows builds its client again with that runtime', async () => {
 	expect(await build('', board, '__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false', 'true']);
+});
+
+test('an app whose @if holds a component with no shared() state builds its client once, even beside one that has some', async () => {
+	expect(await build('', panel('Plain'), '__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
+});
+
+test('an app whose @if holds a component with shared() state builds its client again with that state kept per instance', async () => {
+	expect(await build('', panel('Tally'), '__MARKLESS_ARM_WIDGETS__')).toEqual(['false', 'true']);
 });

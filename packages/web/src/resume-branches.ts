@@ -13,6 +13,9 @@ import type {
 	ResumeViewRecord,
 } from './resume-types.ts';
 
+// False when no @if the browser renders in this app holds a component with shared() state, so the page link folds away.
+declare const __MARKLESS_ARM_WIDGETS__: boolean;
+
 type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
@@ -321,6 +324,7 @@ function createBranchRegistration(
 }
 
 export type ComposedBranchGraph = RuntimeGraph & {
+	readonly marklessPageGraph?: RuntimeGraph;
 	readonly composedGraphProps?: ResumeBranchRecord['composedGraphProps'];
 };
 
@@ -331,6 +335,10 @@ export function composedBranchGraph(graph: RuntimeGraph, branch: ResumeBranchRec
 	const scope = branch.composedInstancePath ?? '';
 	return {
 		...graph,
+		// Widgets the arm roots are filed against the page's graph, where its handlers look them up.
+		...((typeof __MARKLESS_ARM_WIDGETS__ === 'undefined' || __MARKLESS_ARM_WIDGETS__) && {
+			marklessPageGraph: (graph as ComposedBranchGraph).marklessPageGraph ?? graph,
+		}),
 		composedGraphProps: routes,
 		read(id: string, path: ReadonlyArray<string> = []) {
 			// Resume scoped this symbol, so the id arrives carrying the instance

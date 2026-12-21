@@ -127,6 +127,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
+	armWidgets?: boolean;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 };
@@ -258,10 +259,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const collections =
 			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
+		const armWidgets = !rolldownOptions.armWidgets && basePlugin.api.armWidgets();
+		if (!joined && !collections && !rowBehaviors && !armWidgets) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
+		if (armWidgets) rolldownOptions.armWidgets = true;
 		client.isBuilt = false;
 		await builder.build(client);
 	};

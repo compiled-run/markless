@@ -355,6 +355,9 @@ export function createRuntimeDemandMap(
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
+		...((input.symbolModules.armEscalationCandidates ?? []).some((candidate) => candidate.rootsWidgets)
+			? { armWidgets: true as const }
+			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

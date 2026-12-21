@@ -168,6 +168,13 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some @if of this build that the browser renders holds a component with shared() state.
+	function armWidgets() {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.armWidgets) return true;
+		return false;
+	}
+
 	// Every compiled module of this build mounts through the direct-DOM renderer.
 	function directCsrOnly() {
 		let compiled = false;
@@ -236,6 +243,7 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowBehaviors,
+			armWidgets,
 			unreachableChildren,
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
@@ -332,6 +340,13 @@ export function createMarklessRolldownPlugin(input: {
 							internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
 								internalOptions.rowBehaviors === true,
+						),
+						// A build no driver can run twice keeps the code, since it cannot learn in time whether an arm needs it.
+						__MARKLESS_ARM_WIDGETS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.joinedKeysRebuild !== true ||
+								internalOptions.armWidgets === true,
 						),
 					},
 				},
