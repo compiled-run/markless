@@ -182,6 +182,7 @@
 		"packages/router/test/vite/kept-part-state.test.ts",
 		"packages/router/test/vite/landing-resume-size.test.ts",
 		"packages/router/test/vite/late-writes.test.ts",
+		"packages/router/test/vite/layout-children-attribute-updates.test.ts",
 		"packages/router/test/vite/link-bridge-static.test.ts",
 		"packages/router/test/vite/live-updates.test.ts",
 		"packages/router/test/vite/lookup-table-imports.test.ts",
