@@ -83,6 +83,15 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+A test that reads only props is the caller's to flip: the build ships no flip
+for it, and refuses a caller that passes a value that changes. Two reads of
+props do not count as that, so their `@if` escalates like one over `state()`:
+an async computed, whose value a save or a retry reads again, and the query in
+a page's `url` when a navigation updates that page in place (routing, "A
+navigation updated in place"). Validated by
+`packages/compiler/test/page-query-branch-arms.test.ts` and
+`packages/router/test/vite/query-in-place.test.ts`.
+
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an
 `@if` in an `@try` from the same analysis the build uses. One case is
