@@ -336,6 +336,22 @@ export function memberTagUnresolvedDiagnostic(input: {
 	});
 }
 
+export function componentTagUnresolvedDiagnostic(input: {
+	readonly tagName: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name an imported or declared component',
+		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.tagName}\` is neither imported nor declared in this file.`,
+		why: 'The compiler links a child component to the module it comes from at build time. A tag that names nothing has no component to render, and emitting it anyway fails only when the page renders on the server.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion: `Import \`${input.tagName}\` from the module that exports it, or declare it in this file.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
 export function componentPropTagDiagnostic(input: {
 	readonly tagName: string;
 	readonly componentName: string;

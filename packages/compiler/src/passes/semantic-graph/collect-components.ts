@@ -33,7 +33,7 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
-import { collectExpressionReads } from './collect-expressions.ts';
+import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { collectObjectPatternAliases } from './collect-aliases.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
@@ -60,6 +60,7 @@ import {
 	memberTagNestedPartDiagnostic,
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
+	componentTagUnresolvedDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
@@ -165,6 +166,13 @@ function bodyMaterializedReads(body: AnyNode | undefined, state: WalkState): Rea
 	});
 }
 
+// Whether the analyzer binds the tag's name to a declaration in this file (an import, a component, a prop).
+function tagNamesBinding(node: AnyNode, state: WalkState): boolean {
+	const tag = getElementTagNode(node);
+	if (typeof tag?.start !== 'number') return true;
+	return resolvedSymbolAt(state.semantic(), tag.start) !== null;
+}
+
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
 	node: AnyNode,
@@ -188,6 +196,10 @@ export function collectComponentEdge(
 				node,
 				filename: state.filename,
 			}),
+		);
+	} else if (!isMemberTagName(tagName) && !importSource.importSource && !tagNamesBinding(node, state)) {
+		state.graph.diagnostics.push(
+			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
 	} else if (isMemberTagName(tagName) && link.missingPart) {
 		state.graph.diagnostics.push(
