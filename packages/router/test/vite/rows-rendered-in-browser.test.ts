@@ -235,6 +235,48 @@ export async function loadItems(asks: number): Promise<ReadonlyArray<Item>> {
 `;
 
 const ownedPages: Record<string, string> = {
+	'pages/opened.tsrx': `import { state } from '@markless/core';
+import { Badge, Counter } from '../src/parts.tsrx';
+
+const FIXED = [{ id: 'x', t: 'X' }, { id: 'y', t: 'Y' }];
+
+export default function OpenedPage() @{
+	let items = state([{ id: 'a', t: 'A' }, { id: 'b', t: 'B' }]);
+	let openId = state('b');
+	let mark = state(0);
+
+	<main>
+		<button type="button" data-testid="add" onClick={() => (items = [...items, { id: 'c', t: 'C' }])}>Add</button>
+		<button type="button" data-testid="reverse" onClick={() => (items = [...items].reverse())}>Reverse</button>
+		<button type="button" data-testid="bump" onClick={() => mark++}>Mark</button>
+		<ul data-testid="fixed">
+			@for (const item of FIXED; key item.id) {
+				<li>
+					<button type="button" data-testid={'open-' + item.id} onClick={() => (openId = item.id)}>{item.t}</button>
+					@if (item.id === openId) { <Counter label={item.t} /> }
+				</li>
+			}
+		</ul>
+		<ul data-testid="opened">
+			@for (const item of items; key item.id) {
+				<li>
+					<button type="button" data-testid={'open-' + item.id} onClick={() => (openId = item.id)}>{item.t}</button>
+					@if (openId === item.id) {
+						<section><Counter label={item.t} /><u data-testid="mark">{mark}</u><button type="button" data-testid="close" onClick={() => (openId = '')}>close</button></section>
+					} @else {
+						<s>shut</s>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-testid="switched">
+			@for (const item of items; key item.id) {
+				<li>@switch (mark) { @case 0: { <b>{item.t}</b> } @default: { <><Badge on={true} /><Counter label={item.t} /></> } }</li>
+			}
+		</ul>
+	</main>
+}
+`,
 	'pages/composed.tsrx': `import { state } from '@markless/core';
 import { Board } from '../src/board.tsrx';
 
@@ -505,6 +547,44 @@ describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
 			(name) => journey(browserName, mode, name),
 		);
 
+		test('a row shows the component in the @if or @switch arm page state picks, and the rest of the row stays', async () => {
+			await visit(browserName, mode, '/opened', async (page) => {
+				const rows = (list: string) =>
+					page.getByTestId(list).evaluate((ul) => Array.from(ul.children, (li) => li.textContent!.trim()));
+				const count = page.getByTestId('opened').getByTestId('count');
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 00close']);
+				await count.click();
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 10close']);
+				await page.getByTestId('open-x').click();
+				await expect.poll(() => rows('fixed')).toEqual(['XX 0', 'Y']);
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
+				await page.getByTestId('fixed').getByTestId('count').click();
+				await expect.poll(() => rows('fixed')).toEqual(['XX 1', 'Y']);
+				await page.getByTestId('open-y').click();
+				await expect.poll(() => rows('fixed')).toEqual(['X', 'YY 0']);
+				const button = await page.getByTestId('open-a').elementHandle();
+				await page.getByTestId('open-a').click();
+				await expect.poll(() => rows('opened')).toEqual(['AA 00close', 'Bshut']);
+				await count.click();
+				await page.getByTestId('bump').click();
+				await expect.poll(() => rows('opened')).toEqual(['AA 11close', 'Bshut']);
+				await expect.poll(() => rows('switched')).toEqual(['onstill onA 0', 'onstill onB 0']);
+				await page.getByTestId('switched').getByTestId('count').first().click();
+				await expect.poll(() => rows('switched')).toEqual(['onstill onA 1', 'onstill onB 0']);
+				expect(await button!.evaluate((node) => node.isConnected)).toBe(true);
+				await page.getByTestId('close').click();
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
+				await page.getByTestId('open-a').click();
+				await expect.poll(() => rows('opened')).toEqual(['AA 01close', 'Bshut']);
+				await page.getByTestId('add').click();
+				await page.getByTestId('open-c').click();
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut', 'CC 01close']);
+				await count.click();
+				await page.getByTestId('reverse').click();
+				await expect.poll(() => rows('opened')).toEqual(['CC 11close', 'Bshut', 'Ashut']);
+			});
+		});
+
 		test.each(['composed', 'refetched'])(
 			'%s: a list its page or an async value feeds draws what it gains, and keeps every row live',
 			async (name) => {
@@ -551,4 +631,5 @@ describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
 
 test('the build warns about no row the browser renders', () => {
 	expect(buildOutput).not.toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
+	expect(buildOutput).not.toContain('MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED');
 });

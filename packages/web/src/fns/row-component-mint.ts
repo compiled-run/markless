@@ -376,7 +376,7 @@ export function marklessRowComponentMint(
  * modules in one document each resolve their own symbol ids.
  */
 const settledSymbols = new WeakMap<object, Map<string, unknown>>();
-function settledSymbol(load: (symbolId: string) => unknown): (symbolId: string) => unknown {
+export function settledSymbol(load: (symbolId: string) => unknown): (symbolId: string) => unknown {
 	let held = settledSymbols.get(load);
 	if (!held) settledSymbols.set(load, (held = new Map()));
 	const settled = held;
@@ -423,7 +423,7 @@ function loadInstanceScope(): Awaitable<InstanceScopeModule> {
 	);
 }
 
-function rowKeyOf(item: unknown, repeat: ResumeKeyedRepeatRecord): unknown {
+export function rowKeyOf(item: unknown, repeat: ResumeKeyedRepeatRecord): unknown {
 	if ((typeof __MARKLESS_JOINED_KEYS__ === 'undefined' || __MARKLESS_JOINED_KEYS__) && repeat.keyParts)
 		return repeat.keyParts
 			.map((p) => (typeof p == 'string' ? p : `${rowKeyOf(item, { keyPath: p } as ResumeKeyedRepeatRecord)}`))
@@ -516,7 +516,7 @@ type RenderedComponentRow = {
 	};
 };
 
-function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedComponentRow> {
+export function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedComponentRow> {
 	const rowComponent = input.repeat.rowComponent!;
 	return marklessThen(
 		loadEvaluator(),
@@ -1159,7 +1159,7 @@ type ReplaceableNode = ResumeDomNode & {
 
 // Registration reads the same seven record kinds a settled arm does, so it goes
 // through the one registrar rather than a second spelling of it.
-async function commitMintedRow(
+export async function commitMintedRow(
 	registration: RowRegistration,
 	rendered: { readonly state: ProtocolStatePayload; readonly view: ProtocolViewPayload },
 	elementsByHostId: ReadonlyMap<string, ResumeDomElement>,
@@ -1254,7 +1254,7 @@ function rowKeyInstancePath(
  * What the rows are KEYED by is a third question, answered by the record's own
  * `instancePath` rather than by anything here - see `rowKeyInstancePath`.
  */
-function enclosingWidgetsFor(
+export function enclosingWidgetsFor(
 	graph: RuntimeGraph,
 	repeat: ResumeKeyedRepeatRecord,
 	parent: ResumeDomElement,
@@ -1318,7 +1318,7 @@ function hostInstancePathsAround(
 // A subtree-scoped definition whose composed id still names no instance belongs
 // to neither a root the row is nor a live ancestor, so its nodes would be a
 // second instance nothing else reads.
-function assertRowWidgetsResolved(
+export function assertRowWidgetsResolved(
 	repeat: ResumeKeyedRepeatRecord,
 	state: ProtocolStatePayload,
 	enclosing: EnclosingWidgets,
@@ -1463,7 +1463,7 @@ function ownerIdPrefix(
 	return longest ? ownerHost.slice(0, -longest.length) : '';
 }
 
-function parseRowNodes(
+export function parseRowNodes(
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	html: string,
@@ -1485,7 +1485,7 @@ function parseRowNodes(
  * row's elements from its root - not the page's, which the row has not joined
  * yet when this runs.
  */
-function resolveRowHosts(
+export function resolveRowHosts(
 	repeat: ResumeKeyedRepeatRecord,
 	nodes: ReadonlyArray<ResumeDomNode>,
 	view: ProtocolViewPayload,
@@ -1527,7 +1527,7 @@ function resolveRowHosts(
  * hands the registrar live nodes, which is the one form it accepts from a caller
  * that owns its own census.
  */
-function resolveRowBranches(
+export function resolveRowBranches(
 	repeat: ResumeKeyedRepeatRecord,
 	comments: ReadonlyArray<ResumeDomComment>,
 	view: ProtocolViewPayload,
@@ -1555,7 +1555,7 @@ function resolveRowBranches(
 }
 
 // The row's comment census, which its branch and @try records count their anchors in.
-function rowComments(nodes: ReadonlyArray<ResumeDomNode>): ReadonlyArray<ResumeDomComment> {
+export function rowComments(nodes: ReadonlyArray<ResumeDomNode>): ReadonlyArray<ResumeDomComment> {
 	const comments: ResumeDomComment[] = [];
 	(function visit(list: ReadonlyArray<ResumeDomNode>): void {
 		for (const node of list) {

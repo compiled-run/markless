@@ -28,7 +28,7 @@ import type {
 } from '../artifacts.ts';
 import { armChildRead, armHostPaths, type ArmHostPlacement } from './arm-child-content.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import { planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
+import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -1512,13 +1512,11 @@ function rowChunkPlan(
 	const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === render.rowChunkId);
 	const branches = renderDataOf(input).branches;
 	if (!graph || !chunk?.componentName) return null;
-	// Nothing ever adds a row to a constant list.
-	if (semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
 	const rowNames = semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName];
 	const slotValue = (slot: SemanticMarkupSlot) =>
 		mintableSlotValue(slot) ??
 		expressionSlotValue(slot, graph, chunk.componentName, new Set(rowNames));
-	return planRowChunk({
+	const plan = planRowChunk({
 		...payloadRecordHosts(input.payloadArena.view),
 		semanticGraph: graph,
 		chunks: renderDataOf(input).chunks,
@@ -1543,6 +1541,9 @@ function rowChunkPlan(
 				: null;
 		},
 	});
+	// Nothing ever adds a row to a constant list, so only an arm its rows draw again needs the plan.
+	const constant = semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0;
+	return constant && !drawsRowArms(plan ?? {}) ? null : plan;
 }
 
 function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {

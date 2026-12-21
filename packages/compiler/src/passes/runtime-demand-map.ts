@@ -47,6 +47,7 @@ import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { drawsRowArms } from './row-chunk-plan.ts';
 import {
 	isSharedCallbackSlotGraphNodeId,
 	sharedCallbackSlotGraphNodeId,
@@ -150,6 +151,8 @@ const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
 // The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
 const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
+// Arms of a row's own @if that render a component, drawn when page state picks them.
+const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
 // A nested list worked out per enclosing row from an expression, folded only into a repeat that has one.
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
@@ -1149,6 +1152,7 @@ function payloadDemandRecords(
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
+				...(drawsRowArms(record) ? ROW_ARM_MINT : []),
 				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),
