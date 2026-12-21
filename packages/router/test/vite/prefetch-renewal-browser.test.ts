@@ -110,7 +110,7 @@ const navigate = async (_d, url) => {
 	state.rescan();
 };
 const run = (${runFragmentNavigation.toString()});
-run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)}, async () => ({ navigate }), new Set(), new Map(), undefined);
+run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)}, async () => ({ navigate }), new Set(), new Map(), undefined, new URL(location.href));
 </script></body></html>`;
 }
 

@@ -145,7 +145,7 @@ const navigate = async (_d, url) => {
 const watch = (${watchViewport.toString()});
 const run = (${runFragmentNavigation.toString()});
 window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)},
-	async () => ({ navigate }), new Set(), new Map(), undefined,
+	async () => ({ navigate }), new Set(), new Map(), undefined, new URL(location.href),
 	async () => (...a) => {
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };
