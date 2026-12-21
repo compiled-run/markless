@@ -19,6 +19,7 @@ beforeAll(async () => {
 	const build = await rolldown({
 		input: resolve(import.meta.dirname, '../../src/vite/entries/fragment-entry.ts'),
 		preserveEntrySignatures: 'strict',
+		transform: { define: { __MARKLESS_ROUTER_LINK_INTENT__: 'true' } },
 	});
 	const { output } = await build.generate({ format: 'es', codeSplitting: false });
 	await build.close();
@@ -431,5 +432,84 @@ describe('a write between the click and the swap', () => {
 		await waitLog(page, 'settled 0');
 		expect(await h(page, (h) => h.requests())).toEqual(['/about']);
 		expect((await viewOf(page)).page).toBe('about');
+	});
+});
+
+// Shows a page fetched ahead, then the home page, so the next link back to it can reuse what was fetched.
+async function showAheadThenHome(page: Page): Promise<void> {
+	await h(page, (h) => {
+		h.prefetch('/about');
+		h.go('/about');
+		h.respond(0, { name: 'about', pieces: [h.arm('one')], close: true });
+	});
+	await waitLog(page, 'settled 0');
+	await h(page, (h) => {
+		h.go('/');
+		h.respond(1, { name: 'home', rest: false });
+	});
+	await waitLog(page, 'settled 1');
+}
+
+describe('a page fetched ahead and shown', () => {
+	test('is shown again from that fetch, streamed parts included, on the next link to it', async () => {
+		const { page } = await open();
+		await showAheadThenHome(page);
+		await h(page, (h) => void h.go('/about'));
+		await page.waitForFunction(
+			() =>
+				(window as unknown as { __h: H }).__h.requests().length === 3 ||
+				(window as unknown as { __h: H }).__h.log.some((line) => line.startsWith('settled 2')),
+		);
+		expect(await h(page, (h) => h.requests())).toEqual(['/about', '/']);
+		await waitLog(page, 'settled 2');
+		expect(await viewOf(page)).toMatchObject({ address: '/about', page: 'about', arms: ['one'] });
+	});
+
+	test('is fetched again after a write the page sent', async () => {
+		const { page } = await open();
+		await showAheadThenHome(page);
+		await write(page);
+		await h(page, (h) => {
+			h.go('/about');
+			h.respond(2, { name: 'saved', rest: false });
+		});
+		await waitLog(page, 'settled 2');
+		expect(await h(page, (h) => h.requests())).toEqual(['/about', '/', '/about']);
+		expect((await viewOf(page)).page).toBe('saved');
+	});
+
+	test('is fetched again once the time a page fetched ahead is kept has passed since it was fetched', async () => {
+		const { page } = await open();
+		await showAheadThenHome(page);
+		await h(page, (h) => {
+			const held = (h.state as unknown as { prefetches: Map<string, { at: number }> }).prefetches;
+			const entry = held.get('/about');
+			if (entry) entry.at = performance.now() - 30_001;
+			h.go('/about');
+			h.respond(2, { name: 'later', rest: false });
+		});
+		await waitLog(page, 'settled 2');
+		expect(await h(page, (h) => h.requests())).toEqual(['/about', '/', '/about']);
+		expect((await viewOf(page)).page).toBe('later');
+	});
+
+	test('a page the click itself fetched is fetched again on the next link to it', async () => {
+		const { page } = await open();
+		await h(page, (h) => {
+			h.go('/about');
+			h.respond(0, { name: 'about', rest: false });
+		});
+		await waitLog(page, 'settled 0');
+		await h(page, (h) => {
+			h.go('/');
+			h.respond(1, { name: 'home', rest: false });
+		});
+		await waitLog(page, 'settled 1');
+		await h(page, (h) => {
+			h.go('/about');
+			h.respond(2, { name: 'again', rest: false });
+		});
+		await waitLog(page, 'settled 2');
+		expect(await h(page, (h) => h.requests())).toEqual(['/about', '/', '/about']);
 	});
 });
