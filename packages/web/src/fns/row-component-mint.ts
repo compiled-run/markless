@@ -531,22 +531,14 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 				surface: input.surface,
 				symbolPrefix: '',
 			};
-			// A repeat over its owner's own nodes names the instance it rendered in, deeper than the surface walk sees.
-			const instancePath = input.repeat.instancePath;
+			const { ownerPrefix, rowInstancePath } = rowOwnerPaths(
+				found.symbolPrefix,
+				input.repeat,
+				input.enclosing,
+				instanceScopeModule?.marklessRowFreeSymbolId,
+			);
 			const owner =
-				instancePath !== undefined &&
-				instancePath === input.enclosing.instancePath &&
-				instancePath.length > found.symbolPrefix.length &&
-				(instancePath.startsWith(found.symbolPrefix) ||
-					// An owner a row placed: its instance holds the row segments the edge walk cannot spell.
-					instanceScopeModule?.marklessRowFreeSymbolId(instancePath, instancePath) === found.symbolPrefix)
-					? { ...found, symbolPrefix: instancePath }
-					: found;
-			// The owner's prefix already names its own instance; the key carries only what it does not.
-			const fullPath = rowKeyInstancePath(input.repeat, input.enclosing),
-				rowInstancePath = fullPath.startsWith(owner.symbolPrefix)
-					? fullPath.slice(owner.symbolPrefix.length)
-					: fullPath;
+				ownerPrefix === found.symbolPrefix ? found : { ...found, symbolPrefix: ownerPrefix };
 			const rowSegment = rowSegmentOf({
 					rowKey: input.rowKey,
 					enclosingInstancePath: rowInstancePath,
@@ -589,6 +581,30 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 			);
 		},
 	);
+}
+
+// The server spells rows under the instance that authored the @for, whatever node the collection reads, so a rebuilt row lands on its served cells.
+export function rowOwnerPaths(
+	foundPrefix: string,
+	repeat: Pick<ResumeKeyedRepeatRecord, 'instancePath'>,
+	enclosing: Pick<EnclosingWidgets, 'instancePath'>,
+	rowFreeSymbolId?: (id: string, instancePath: string) => string,
+): { readonly ownerPrefix: string; readonly rowInstancePath: string } {
+	const instancePath = repeat.instancePath,
+		keyPath = rowKeyInstancePath(repeat, enclosing);
+	const ownerPrefix =
+		instancePath !== undefined &&
+		instancePath.length > foundPrefix.length &&
+		(instancePath.startsWith(foundPrefix) ||
+			// An owner a row placed: its instance holds the row segments the edge walk cannot spell.
+			rowFreeSymbolId?.(instancePath, instancePath) === foundPrefix)
+			? instancePath
+			: foundPrefix;
+	// The owner's prefix already names its own instance; the key carries only what it does not.
+	return {
+		ownerPrefix,
+		rowInstancePath: keyPath.startsWith(ownerPrefix) ? keyPath.slice(ownerPrefix.length) : keyPath,
+	};
 }
 
 // A kept row's child reads its props through its own prop cell, so what it renders below follows them there.
@@ -1232,8 +1248,8 @@ type EnclosingWidgets = {
  * collection's, which is the same answer it always gave.
  */
 function rowKeyInstancePath(
-	repeat: ResumeKeyedRepeatRecord,
-	enclosing: EnclosingWidgets,
+	repeat: Pick<ResumeKeyedRepeatRecord, 'instancePath'>,
+	enclosing: Pick<EnclosingWidgets, 'instancePath'>,
 ): string {
 	return repeat.instancePath ?? enclosing.instancePath;
 }
