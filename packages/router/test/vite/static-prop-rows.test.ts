@@ -82,3 +82,20 @@ test('buttons inside the fixed rows work after a client navigation to the page',
 	expect(errors).toEqual([]);
 	await tab.close();
 });
+
+test('a fixed list inside an @if that starts closed shows its rows each time the @if opens', async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/closed-menu`);
+	const rows = tab.locator('li');
+	expect(await rows.count()).toBe(0);
+	for (let opening = 0; opening < 2; opening++) {
+		await tab.click('[data-menu]');
+		await expect.poll(() => rows.allTextContents()).toEqual(['cut', 'copy', 'paste']);
+		await tab.click('[data-menu]');
+		await expect.poll(() => rows.count()).toBe(0);
+	}
+	expect(errors).toEqual([]);
+	await tab.close();
+});
