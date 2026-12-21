@@ -307,6 +307,11 @@ export type ComposedArmRecordQualifier = ((
 ) => ResumeArmRecordSet) & {
 	/** The graph a composed part's settle symbol reads, its routed props answered from the caller's nodes. */
 	readonly graph?: (graph: RuntimeGraph, boundary: ComposedBoundary) => RuntimeGraph;
+	/** A composed child's @if arm whose records are being wired: what its symbols read of the child's props follows the caller. */
+	readonly armProps?: (
+		branch: ComposedBoundary & { readonly symbolId?: string },
+		graph: RuntimeGraph | undefined,
+	) => void;
 	/** An escalated @if render of a composed child, re-spelled in page space. */
 	readonly branchUpdate?: <U extends { readonly armRecords: ResumeArmRecordSet }>(
 		branch: ComposedBoundary & { readonly symbolId?: string },

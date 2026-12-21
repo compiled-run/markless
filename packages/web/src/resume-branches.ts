@@ -423,6 +423,7 @@ function materializeBranchArmRecords(
 	const set = branch.armRecords?.[armIndex];
 	if (!set) return [];
 	const { elementHandles, graph } = input;
+	if (branch.composedGraphProps?.length) composedArmRecordQualifier()?.armProps?.(branch, graph);
 	const armNodes = nodesBetweenAnchors(branch.startAnchor, branch.endAnchor);
 	const claim = (hostPath: ReadonlyArray<number>) => {
 		const element = marklessElementAt({ childNodes: armNodes }, hostPath);

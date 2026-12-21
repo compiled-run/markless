@@ -1374,6 +1374,14 @@ function composedBranchUpdate<U extends ComposedUpdate>(
 	});
 }
 
+// An @if arm of a composed child wired from its records: its symbols read the child's props on the owner's routes.
+function composedArmProps(
+	branch: Parameters<ComposedArmRecordQualifier>[0] & { readonly symbolId?: string },
+	graph: RuntimeGraph | undefined,
+): void {
+	noteLiveProps(graph, marklessInstancePath(branch.symbolId), branch.composedGraphProps, branch.startAnchor);
+}
+
 // A settled @try arm of a composed child: its cells and computeds take the prefix its records take.
 function composedBoundaryUpdate<U extends ComposedUpdate>(
 	boundary: Parameters<ComposedArmRecordQualifier>[0],
@@ -1463,6 +1471,7 @@ export function installMarklessComposedArmRecords(): void {
 		Object.assign(composedBoundaryArmRecords, {
 			graph: composedBoundaryGraph,
 			branchUpdate: composedBranchUpdate,
+			armProps: composedArmProps,
 			boundaryUpdate: composedBoundaryUpdate,
 		}),
 	);
