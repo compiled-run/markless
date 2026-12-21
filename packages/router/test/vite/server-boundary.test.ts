@@ -541,23 +541,29 @@ async function openBuilt(root: string, page: string) {
 	};
 }
 
+// One build serves every page that reloads from the page; each test starts its own server, so the server modules start empty.
+let reloadBuild: Promise<string> | undefined;
+const reloadApp = () =>
+	(reloadBuild ??= app(
+		'split-read-counting-same-file',
+		'server-read-with-save',
+		'server-read-save-keeps-input',
+		'split-read-saving-child',
+		'split-read-saving-sibling',
+		'split-read-in-child',
+		'server-read-two-saves',
+		'server-read-address-page',
+		'server-read-address-search',
+		'server-read-address-slow',
+		'server-read-address-child-saves',
+		'items/[id]',
+	).then(async (root) => {
+		await buildWithKey(root);
+		return root;
+	}));
+
 // After a handler saves, a no-input async value that reads a server module asks the page's own address for its new answer.
 describe('after a save, a server read reloads from the page, never running in the browser', () => {
-	// One build serves every page here; each test starts its own server, so the server modules start empty.
-	let built: Promise<string> | undefined;
-	const reloadApp = () =>
-		(built ??= app(
-			'split-read-counting-same-file',
-			'server-read-with-save',
-			'server-read-save-keeps-input',
-			'split-read-saving-child',
-			'split-read-saving-sibling',
-			'split-read-in-child',
-			'server-read-two-saves',
-		).then(async (root) => {
-			await buildWithKey(root);
-			return root;
-		}));
 
 	test('an async server read on a page with a counter builds, and neither the server module nor the read ships to the browser', async () => {
 		const root = await reloadApp();
@@ -726,23 +732,11 @@ describe('after a save, a server read reloads from the page, never running in th
 
 // A server read whose only inputs are the page address (its query or path params) asks that address, never running in the browser.
 describe('a server read that follows the page address asks the page, never running in the browser', () => {
-	let built: Promise<string> | undefined;
-	const addressApp = () =>
-		(built ??= app(
-			'server-read-address-page',
-			'server-read-address-search',
-			'server-read-address-slow',
-			'items/[id]',
-			'server-read-address-child-saves',
-		).then(async (root) => {
-			await buildWithKey(root);
-			return root;
-		}));
 	const asked = (requests: { method: string; path: string; values: string | undefined }[]) =>
 		requests.map(({ method, path, values }) => [method, path, values !== undefined]);
 
 	test('a list keyed on ?page= follows next and previous with one values request each, and the server module ships in no browser chunk', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		for (const bytes of await publicJs(root)) {
 			expect(bytes).not.toContain('listPage');
@@ -769,7 +763,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('back and forward ask the page for the address they show', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
@@ -792,7 +786,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a handler that changes the filter in the address shows the filtered rows from one values request', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-search?q=a');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})`);
@@ -808,7 +802,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a save and then a page change: each asks its address once and no stale rows show', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
@@ -831,7 +825,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('two address changes in quick succession: only the last answer shows', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-slow?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-shown]')).toBe(`page 1 (${RUN_KEY.length})`);
@@ -858,7 +852,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a path param page: a save asks its own path, and a link to another id brings the value with the page, asked once', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'items/1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-item]')).toBe(`item 1 seen 1 (${RUN_KEY.length})`);
@@ -880,7 +874,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a save from a plain handler in a child file asks the page address once', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-child-saves?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
@@ -898,7 +892,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a values answer is never fetched ahead and never answers a navigation', async () => {
-		const root = await addressApp();
+		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
