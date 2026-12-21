@@ -351,7 +351,9 @@ function importedCaptureSymbols(
 								)
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
 									route.kind === 'graph-reference' ||
-									(republished && route.kind === 'compiler-known-constant')
+									(republished &&
+										(route.kind === 'compiler-known-constant' ||
+											route.kind === 'row-local'))
 										? edgePaths.map((path) => ({
 												...route,
 												...(route.kind === 'graph-reference' && republished

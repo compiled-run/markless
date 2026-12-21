@@ -436,6 +436,17 @@ test('a keyed list after another list in the same parent follows its collection'
 	await page.close();
 });
 
+test("a callback handed on into the rows of a file's second component is called, served and added", async () => {
+	const { page, errors } = await open('/callback-in-own-rows');
+	await page.click('[data-choice="b"]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('b;');
+	await page.click('[data-add]');
+	await page.click('[data-choice="c"]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('b;c;');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an @if arm holding imported components with constant props flips between them', async () => {
 	const { page, errors } = await open('/theme-icon');
 	const icon = (name: string) => page.getAttribute('[data-theme] svg', name);
