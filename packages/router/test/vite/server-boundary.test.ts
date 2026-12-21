@@ -121,9 +121,14 @@ afterAll(async () => {
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
+// One refused build serves every test that reads why browser-run code may not reach a server module.
+let refusedBrowserReads: Promise<string> | undefined;
+const browserReadRefusal = () =>
+	(refusedBrowserReads ??= app('server-import', 'server-read-address-and-state').then((root) => buildError(root)));
+
 describe('server-only code and server env values stay out of the browser', () => {
 	test('a page that imports a server/ module at top level stops the build with the import chain', async () => {
-		const message = await buildError(await app('server-import'));
+		const message = await browserReadRefusal();
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-import.tsrx', 'server/vendors.ts']);
 	});
@@ -473,7 +478,7 @@ describe('a server module a page reaches only before the page is shown stays out
 
 describe('browser-run code that reaches a server module', () => {
 	test('the build names the code and what makes it run in the browser, also now that a no-input read reloads from the page', async () => {
-		const message = await buildError(await app('server-import'));
+		const message = await browserReadRefusal();
 		expect(message).toContain('the async computed "total"');
 		expect(message).toContain('it runs again in the browser when `jobs` changes');
 	});
@@ -710,8 +715,8 @@ describe('after a save, a server read reloads from the page, never running in th
 		}
 	});
 
-	test('a page with an async value and a handler but no server import ships none of the page reload code', async () => {
-		const root = await app('async-read-with-handler');
+	test('pages with an async value, a handler or an address input, and no server import ship none of the page reload code', async () => {
+		const root = await app('async-read-with-handler', 'address-read-no-server');
 		await buildWithKey(root);
 		const shipped = await shippedModules(root);
 		expect(shipped.some((key) => key.startsWith('web/fns/'))).toBe(true);
@@ -915,16 +920,12 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('an input from the address next to a plain state() input stays refused, naming the state', async () => {
-		const message = await buildError(await app('server-read-address-and-state'));
+		const message = await browserReadRefusal();
+		expectChain(message, ['pages/server-read-address-and-state.tsrx', 'server/pages.ts']);
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expect(message).toContain('the async computed "rows"');
 		expect(message).toContain('it runs again in the browser when `size` changes');
 	});
 
-	test('a page whose async value reads the address but no server module ships none of the page reload code', async () => {
-		const root = await app('address-read-no-server');
-		await buildWithKey(root);
-		const shipped = await shippedModules(root);
-		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
-	});
+
 });
