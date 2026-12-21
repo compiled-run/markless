@@ -1183,8 +1183,9 @@ describe('server entry rendering', () => {
 // A compiled-module-shaped page whose @try boundary demands a delayed async
 // computed, threading the render context like emitted code does (alternate-
 // shaped: a tide chart, not a dashboard).
+// `settle` is a delay, or the signal a test releases once it has seen the first send.
 function tidePage(
-	delayMs: number,
+	settle: number | Promise<void>,
 	lifecycle?: {
 		readonly onSettleStarted?: () => void;
 		readonly onSettleFinished?: () => void;
@@ -1201,10 +1202,12 @@ function tidePage(
 				async ({ signal }: { readonly signal: AbortSignal }) => {
 					lifecycle?.onSettleStarted?.();
 					await new Promise<void>((resolve, reject) => {
-						const timer = setTimeout(() => {
+						const finish = () => {
 							lifecycle?.onSettleFinished?.();
 							resolve();
-						}, delayMs);
+						};
+						const timer = typeof settle === 'number' ? setTimeout(finish, settle) : undefined;
+						if (typeof settle !== 'number') void settle.then(finish);
 						signal.addEventListener(
 							'abort',
 							() => {
@@ -1291,26 +1294,35 @@ async function readChunks(response: Response): Promise<{ chunks: string[]; text:
 }
 
 describe('server entry streaming (default)', () => {
-	const entryOptions = (render?: 'streaming' | 'blocking', delayMs = 40) => ({
+	const entryOptions = (render?: 'streaming' | 'blocking', settle: number | Promise<void> = 40) => ({
 		...(render ? { render } : {}),
 		resumeEntryPath: '/build/tide-resume.js',
 		documentModuleLoader: undefined,
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({ default: tidePage(delayMs) }),
+			'pages/index.tsrx': async () => ({ default: tidePage(settle) }),
 		},
 		routeFileIds: ['/pages/index.tsrx'],
 	});
 
 	it('streams by default: pending shell first, settled template appended on the SAME response', async () => {
-		const entry = createServerEntry(entryOptions());
+		let release = () => {};
+		const released = new Promise<void>((done) => (release = done));
+		const entry = createServerEntry(entryOptions(undefined, released));
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
-		const { chunks, text } = await readChunks(response);
+		const reader = response.body!.getReader();
+		const decoder = new TextDecoder();
+		const first = decoder.decode((await reader.read()).value, { stream: true });
+		// The tide is still out when the first send's wait runs out, so the shell goes with the pending arm.
+		expect(first).toContain('data-surveying');
+		expect(first).not.toContain('High tide 14:02');
+		release();
+		const chunks = [first];
+		for (let read = await reader.read(); !read.done; read = await reader.read())
+			chunks.push(decoder.decode(read.value, { stream: true }));
+		const text = chunks.join('');
 
 		expect(response.status).toBe(200);
 		expect(chunks.length).toBeGreaterThanOrEqual(2);
-		// Shell flushed with the pending arm; settled content arrives later.
-		expect(chunks[0]).toContain('data-surveying');
-		expect(chunks[0]).not.toContain('High tide 14:02');
 		expect(text).toContain(
 			'<template m:arm="tide:0"><article data-crest>High tide 14:02</article></template>',
 		);
@@ -1376,6 +1388,16 @@ describe('server entry streaming (default)', () => {
 		expect(text).not.toContain('m:arm');
 		expect(text).not.toContain('state-patch');
 		expect(text).not.toContain('__mArm');
+	});
+
+	it('a value a database answers in 60 ms goes out in the first send, with no pending arm ever sent', async () => {
+		const entry = createServerEntry(entryOptions(undefined, 60));
+		const response = await entry.fetch(new Request('http://markless-router.test/'));
+		const { text } = await readChunks(response);
+
+		expect(text).toContain('High tide 14:02');
+		expect(text).not.toContain('data-surveying');
+		expect(text).not.toContain('m:arm');
 	});
 
 	it('render: "blocking" opts out — the whole document awaits the settle', async () => {

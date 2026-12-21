@@ -5,7 +5,7 @@ import { marklessSsrAttachSnapshots, marklessSsrRunAsyncComputed } from '@markle
 import { renderToStream } from '@markless/web/render-to-stream';
 
 // T107 out-of-order streaming proof (D5/D6): the harbor fixture's forecast
-// computed is deliberately slower (300ms) than the first-flush deadline, so
+// computed is deliberately 300ms slower than the first-flush deadline, so
 // the SAME document response must flush the @pending arm first, stay open,
 // and append the settled arm as an inert <template m:arm> + records +
 // state-patch + __mArm call. After the runtime wakes, the streamed arm's

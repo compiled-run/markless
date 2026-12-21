@@ -1,4 +1,5 @@
 import { computed, state } from '@markless/core';
+import { MARKLESS_PENDING_SETTLE_DEADLINE_MS } from '@markless/web/fns/pending-timing';
 
 // T107 streaming fixture (alternate-shaped: a harbor arrivals board). The
 // forecast computed is deliberately slower than the first-flush deadline, so
@@ -11,7 +12,7 @@ import { computed, state } from '@markless/core';
 export default function Harbor() @{
 	let logged = state(0);
 	const forecast = computed(async () => {
-		await new Promise((resolve) => setTimeout(resolve, 300));
+		await new Promise((resolve) => setTimeout(resolve, MARKLESS_PENDING_SETTLE_DEADLINE_MS + 300));
 		return {
 			vessel: 'Petrel',
 			berth: 7,

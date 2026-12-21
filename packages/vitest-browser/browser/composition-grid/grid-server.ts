@@ -106,9 +106,25 @@ export function installServer(): void {
 	globalThis.fetch = stub as typeof fetch;
 }
 
+type ServerHold = { armed: boolean; waiting: Array<() => void> };
+const serverHold: ServerHold = ((shared as { __gridHold?: ServerHold }).__gridHold ??= { armed: false, waiting: [] });
+
+/** From now until releaseServerLoads(), a server render's boards wait, so its first send goes out with their @pending arms. */
+export function holdServerLoads(): void {
+	serverHold.armed = true;
+}
+
+export function releaseServerLoads(): number {
+	serverHold.armed = false;
+	const waiting = serverHold.waiting.splice(0);
+	for (const done of waiting) done();
+	return waiting.length;
+}
+
 export async function loadBoard(subject: string, round: number): Promise<Board> {
-	// The server render answers at once, after a turn, so a streamed render sends it in a later chunk.
+	// The server render answers after a turn, or once released while a test holds server loads.
 	if (typeof window === 'undefined') {
+		if (serverHold.armed) await new Promise<void>((done) => serverHold.waiting.push(done));
 		await new Promise((resolve) => setTimeout(resolve, 30));
 		return boardFor(subject, round);
 	}

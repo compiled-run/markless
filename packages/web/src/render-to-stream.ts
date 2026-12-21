@@ -20,7 +20,10 @@ import {
 } from '@markless/serializer/protocol';
 import {
 	MARKLESS_PENDING_MIN_VISIBLE_MS,
+	MARKLESS_PENDING_SETTLE_DEADLINE_MS,
 	MARKLESS_REVEAL_TRAIN_CADENCE_MS,
+	type PendingTimingClock,
+	waitMs,
 } from './pending-timing.ts';
 import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resumer.ts';
 import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
@@ -56,17 +59,15 @@ import { boundariesInside } from './prerender/records.ts';
 // which makes the settled content INTERACTIVE. A runtime that woke first
 // adopts each later arm through `__mArm` handing it over (fns/streamed-arms).
 
-// Per-request first-flush deadline: computeds that settle within it render
-// inline with zero streaming bytes; only still-pending boundaries stream.
-// Implementation-defined and deliberately not user-configurable (owner
-// ruling 2026-07-07). One shared timer bounds the whole first flush.
-export const MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS = 10;
 
 // A navigation that swaps the page out clears this global, retiring the old executor and its queue.
 export const STREAM_ARM_EXECUTOR_GLOBAL = '__mArm';
 export const STREAMED_ARM_SELECTOR = `template[m\\:arm],script[type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}"],script[type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}"]`;
 
-export type RenderToStreamOptions = RenderToStringOptions;
+export type RenderToStreamOptions = RenderToStringOptions & {
+	/** Tests stand in for the timer the first send waits on. */
+	readonly clock?: PendingTimingClock;
+};
 
 export type MarklessSsrStream = {
 	// The complete container shell (pending arms in place). Hosts flush this
@@ -121,9 +122,8 @@ export async function renderToStream(
 ): Promise<MarklessSsrStream> {
 	const runs = new Map<string, StreamRunEntry>();
 	const settleController = new AbortController();
-	const deadline = new Promise<void>((resolve) =>
-		setTimeout(resolve, MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS),
-	);
+	// The first send waits for the values, as long as a navigation would: a server value is a database or service round trip too.
+	const deadline = (options.clock?.wait ?? waitMs)(MARKLESS_PENDING_SETTLE_DEADLINE_MS);
 	// C1 parallel runner starts: a discovery pass starts EVERY boundary runner
 	// at request start (compiler-known read sets mean no fetch-on-reach
 	// waterfall — the render-pure contract makes the extra body execution

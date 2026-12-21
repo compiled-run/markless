@@ -4,7 +4,10 @@ import { compileTsrxModule } from '../../compiler/src/index.ts';
 import { marklessSsrRunAsyncComputed } from '../src/fns/ssr.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 
-const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
+// Every value here is slower than the first send: its wait is already over when the page renders.
+const firstSendGone = { wait: async () => {} };
+
+const HELPERS =/from '@markless\/web\/fns\/([^']+)'/g;
 
 async function compiledPage(source: string) {
 	const compiled = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
@@ -79,7 +82,7 @@ export function Shelf() @{
 	</main>
 }
 `);
-		const stream = await renderToStream(page as never, {});
+		const stream = await renderToStream(page as never, { clock: firstSendGone });
 		expect(stream.shell).toContain('pending rows');
 		const settled = await drainWithin(stream.appends(), 2_000);
 		expect(settled).toContain('<li data-row="">one</li><li data-row="">two</li>');
@@ -134,7 +137,7 @@ test('a boundary whose value settled but whose re-render never takes its arm fai
 			} as never;
 		},
 	};
-	const stream = await renderToStream(stuck as never, {});
+	const stream = await renderToStream(stuck as never, { clock: firstSendGone });
 	expect(stream.pendingArmCount).toBe(1);
 	await expect(drainWithin(stream.appends(), 2_000)).rejects.toThrow(
 		'MARKLESS_STREAM_ARM_RENDER_MISSING',
