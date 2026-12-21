@@ -3,6 +3,8 @@ import type { TransformPluginContext } from 'rolldown';
 import { TSRX_SOURCE_FILE, pathname } from '../virtual-ids.ts';
 import { CALL_REACH_RESOLVE, moduleCallReachOf } from './call-reach.ts';
 
+export type ScriptRenderedExportsFor = typeof scriptRenderedExportsOf;
+
 /**
  * The exports of a `.tsrx` source that the plain script modules importing it use, read from their call-reach facts:
  * the components script code renders (`render(App, ...)`). A re-export renders nothing and is not counted.
