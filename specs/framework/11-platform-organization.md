@@ -232,7 +232,7 @@ references:
   instead (`specs/router/routing.md`, "Navigation"). The request code lives
   in its own chunk that only pages with such a value load; a page without one
   builds byte for byte as before.
-- Follows the page address (proposed, awaiting the owner's ruling): an async
+- Follows the page address (decided 2026-12-21): an async
   computed whose every input is the page address, as the router hands it to
   the page: `url` (its query, `search`, `pathname`, any member), `params`, or
   a sync computed over nothing else. It reloads from the page as above, and

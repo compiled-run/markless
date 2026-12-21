@@ -340,7 +340,7 @@ URL itself answers the whole document.
   - A redirect answered to a run that a newer one replaced, or after the
     visitor started leaving the page, is dropped.
 - A value read from server code whose only inputs are the page's `url` or
-  `params` (proposed, awaiting the owner's ruling) asks the same request of
+  `params` (decided 2026-12-21) asks the same request of
   the address shown whenever that address changes in place: a query-only
   link, `GET` form, `navigate()`, Back or Forward on a page updated in place
   sends one values request for the new address and nothing else, and when
