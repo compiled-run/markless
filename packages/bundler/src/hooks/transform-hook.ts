@@ -8,6 +8,7 @@ import {
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
+import { serverReadAfterSaveMessage } from '../vite/browser-node-guard.ts';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
@@ -158,6 +159,15 @@ async function runTransformSteps(request: TransformRequest) {
 		linked.linkedChildHasBrowserTriggers,
 	);
 	throwIfLinkPending(request.transformInput, transformed);
+	if (transformed.serverReadsAfterSave)
+		throw new Error(
+			serverReadAfterSaveMessage(
+				currentEnvironment,
+				request.source,
+				transformed.serverReadsAfterSave,
+				request.ctx.getRoot() ?? '',
+			),
+		);
 	registerFinalTransformArtifacts(request, transformed);
 	reportCompilerWarnings(request, transformed);
 	recordLinkedTransform(request, transformed, linkedTransformInput, linked);

@@ -1055,6 +1055,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
 		...(compiled.serverModuleReach.drawnInBrowser ? {} : { drawnInBrowser: false as const }),
+		...(compiled.serverModuleReach.readsAfterSave?.length
+			? { serverReadsAfterSave: compiled.serverModuleReach.readsAfterSave }
+			: {}),
 		stylesheetImports,
 		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),

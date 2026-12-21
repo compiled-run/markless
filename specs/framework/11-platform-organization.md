@@ -222,6 +222,25 @@ references:
   above, and the error names the code and what makes it run in the browser
   (`it runs again in the browser when \`rows\` changes`).
 
+The refresh after a save re-asks every async value the page shows, whichever
+file wrote it, so "a page with no handler" means no handler, callback prop or
+attach behavior in any component the page renders, across files, and in no
+other component of the file that holds the read. Each compiled module
+publishes on its module interface, per component, the first component holding
+one (`pageHandler`), or, when it has none, the no-input server reads it or a
+component it renders left out of the browser (`serverReadsBeforeShown`). A
+module whose own read shares a page with a handler from a file it renders
+keeps that read as browser code, so the build fails as above and the reason
+names the component with the handler. When a module renders a read from one
+file and a handler (its own or from another file), its compile reports the
+read (`readsAfterSave`), and the client build stops at that module with
+`MARKLESS_SERVER_IN_BROWSER`: the chain from the module through the read's
+file to its server import, the read, why it runs again with the component
+holding the handler, and the fix (`serverReadAfterSaveMessage` in
+`browser-node-guard.ts`). The router's `document.tsrx` can hold no handler
+(`MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED`), so the page's own component
+tree is every component that can wake it.
+
 A page whose component code reads a marked import is never drawn in the
 browser. Its route module does not draw it: a navigation that would draw it
 in the browser, including a `#/` route, loads its address from the server as

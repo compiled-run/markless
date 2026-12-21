@@ -301,6 +301,21 @@ export type ServerModuleReachArtifact = {
 	/** Symbols that reach a server module import and never run after the page wakes. */
 	readonly beforeShownSymbolIds: ReadonlyArray<string>;
 	readonly browserRunSites: ReadonlyArray<BrowserRunSite>;
+	/** Server reads of components from other files this module renders that a handler on the same page re-runs in the browser. */
+	readonly readsAfterSave?: ReadonlyArray<ServerReadAfterSave>;
+	/** What each component of this module brings to a page that renders it, published on the module's interface. */
+	readonly components?: ReadonlyArray<{
+		readonly componentName: string;
+		readonly pageHandler?: ModuleGraphInterfaceComponentAt;
+		readonly serverReadsBeforeShown?: ReadonlyArray<ModuleGraphInterfaceServerRead>;
+	}>;
+};
+
+/** A server read of a rendered component's file that the refresh after a save would re-run in the browser. */
+export type ServerReadAfterSave = {
+	readonly read: ModuleGraphInterfaceServerRead;
+	/** Why it runs again in the browser, naming the component with the handler. */
+	readonly runsWhen: string;
 };
 
 /** What makes children written at a call site stop working when an arm redraws them from fixed HTML. */
@@ -733,6 +748,20 @@ export type ModuleGraphInterfaceSharedDefinition = {
 	readonly composedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 };
 
+/** A component, and the module that declares it as the build names it. */
+export type ModuleGraphInterfaceComponentAt = {
+	readonly componentName: string;
+	readonly file: string;
+};
+
+/** A no-input async value that reads a server module and ships in no browser chunk while no handler shares its page. */
+export type ModuleGraphInterfaceServerRead = ModuleGraphInterfaceComponentAt & {
+	/** What the code is, in words: `the async computed "total"`. */
+	readonly what: string;
+	/** The server module imports it reaches, as its module writes them. */
+	readonly importSources: ReadonlyArray<string>;
+};
+
 export type ModuleGraphInterfaceArtifact = {
 	readonly passId: 'module-graph-interface';
 	readonly filename: string;
@@ -793,6 +822,10 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** A component with a handler, a callback prop or an attach behavior: of this component's file, or one it renders. */
+			readonly pageHandler?: ModuleGraphInterfaceComponentAt;
+			/** Server reads this component or one it renders leaves out of the browser; a handler anywhere on its page makes them browser code. */
+			readonly serverReadsBeforeShown?: ReadonlyArray<ModuleGraphInterfaceServerRead>;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */

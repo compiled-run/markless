@@ -303,7 +303,9 @@ async function shippedModules(root: string): Promise<string[]> {
 			'utf8',
 		),
 	) as ByteAttribution;
-	return Object.values(attribution.chunks).flatMap((chunk) => chunk.modules.map(([, key]) => key));
+	return Object.values(attribution.chunks).flatMap((chunk) =>
+		chunk.modules.map(([, key]) => key),
+	);
 }
 
 async function buildWithKey(root: string): Promise<void> {
@@ -478,5 +480,65 @@ describe('browser-run code that reaches a server module', () => {
 	test.fails('the dev server reports it when the page loads, as the build does', async () => {
 		const page = 'server-import';
 		expect(await devVerdict(page)).toBe(await buildVerdict(page));
+	});
+});
+
+// A save re-asks every async value the page shows, whichever file wrote it (components/ holds the parts these pages render).
+describe('a handler anywhere on the page makes a no-input server read browser code', () => {
+	test.each([
+		[
+			'a child in another file holds the saving handler',
+			'split-read-saving-child',
+			'page',
+			'SavingButton',
+		],
+		[
+			'a sibling in another file holds the saving handler',
+			'split-read-saving-sibling',
+			'QuoteReader',
+			'SavingButton',
+		],
+		[
+			'the page holds the saving handler and a child file reads',
+			'split-read-in-child',
+			'QuoteReader',
+			'SavingParentOfReader',
+		],
+	])(
+		'%s: the build stops, naming the read, why it runs again and the component with the handler',
+		async (_, page, reader, holder) => {
+			const message = await buildError(await app(page));
+			expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+			expect(message).toContain('the async computed "total" (`async () => askedTimes()`)');
+			expect(message).toContain(
+				'it runs again in the browser after a handler on the page saves (refresh after a save)',
+			);
+			expect(message).toContain(`\`${holder}\``);
+			expectChain(
+				message,
+				reader === 'QuoteReader'
+					? [`pages/${page}.tsrx`, 'components/quote-reader.tsrx', '../server/asks.ts']
+					: [`pages/${page}.tsrx`, 'server/asks.ts'],
+			);
+			expect(message).toContain('Fix for the async computed "total"');
+		},
+	);
+
+	test('a child whose handler only changes state is refused as the same handler in the page file is', async () => {
+		expect(await buildVerdict('split-read-counting-same-file')).toBe(SERVER_IN_BROWSER_ERROR);
+		const message = await buildError(await app('split-read-counting-child'));
+		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(message).toContain(
+			'`CountingButton` (components/counting-button.tsrx) has a handler',
+		);
+	});
+
+	test('a page that renders a child file with a server read and has no handler anywhere builds and ships no server module', async () => {
+		const root = await app('split-read-no-handler');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect(await servedHtml(root, '/split-read-no-handler')).toContain(
+			`<p data-total="">asked 1 with a ${RUN_KEY.length} character key</p>`,
+		);
 	});
 });

@@ -19,6 +19,7 @@ import {
 	SERVER_IN_BROWSER_ERROR,
 	serverEnvReads,
 	serverInBrowserMessage,
+	serverReadAfterSaveMessage,
 	serverOnlyCodeIn,
 } from '../src/vite/browser-node-guard.ts';
 import { scanBrowserFile } from '../../../scripts/ci/browser-output-scan.mjs';
@@ -846,4 +847,36 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 						else expectFailure(message, rule, shape);
 					});
 		}
+});
+
+test('a server read another file renders is reported from the page with the chain, the reason and the fix', () => {
+	const message = serverReadAfterSaveMessage(
+		'client',
+		'/app/pages/report.tsrx',
+		[
+			{
+				read: {
+					componentName: 'TotalPanel',
+					file: 'components/total-panel.tsrx',
+					what: 'the async computed "total" (`async () => totalFor(2)`)',
+					importSources: ['../server/reads.ts'],
+				},
+				runsWhen:
+					'it runs again in the browser after a handler on the page saves (refresh after a save), and `SaveButton` (components/save-button.tsrx) has a handler',
+			},
+		],
+		'/app',
+	);
+	expect(message.split('\n')).toEqual([
+		'MARKLESS_SERVER_IN_BROWSER: server-only code is reachable from the browser build ("client").',
+		'',
+		'  pages/report.tsrx',
+		'  → components/total-panel.tsrx',
+		'      the async computed "total" (`async () => totalFor(2)`) is browser code: it runs again in the browser after a handler on the page saves (refresh after a save), and `SaveButton` (components/save-button.tsrx) has a handler',
+		'  → ../server/reads.ts',
+		'',
+		expect.stringMatching(
+			/^Fix for the async computed "total" .*: code that runs in the browser after the page wakes cannot read a server module\./,
+		),
+	]);
 });

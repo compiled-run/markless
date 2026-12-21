@@ -132,7 +132,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		passGraph: pipeline.passGraph,
 		allowScan: { filename: input.filename, source: input.source },
 		semanticGraph: artifacts.semanticGraph,
-		moduleGraphInterface: withFirstUseReach(
+		moduleGraphInterface: withServerModuleReach(artifacts.serverModuleReach, withFirstUseReach(
 			withClosureActionOwners(
 				withRosterDerivations(
 					withRowSlotReaders(
@@ -185,7 +185,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 				behaviors: artifacts.semanticGraph.behaviors,
 			},
 			artifacts.runtimeDemandMaps,
-		),
+		)),
 		stateLowering: artifacts.stateLowering,
 		payloadArena: artifacts.payloadArena,
 		symbolResolver: artifacts.symbolResolver,
@@ -210,6 +210,33 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		triggerGroups: artifacts.triggerGroups,
 		symbolResolverModule: artifacts.symbolResolverModule,
 		symbolResolverModuleManifest: artifacts.symbolResolverModuleManifest,
+	};
+}
+
+// What a page rendering this module's components learns from them: a handler, or server reads a handler would re-run.
+function withServerModuleReach(
+	reach: ServerModuleReachArtifact,
+	moduleGraphInterface: ModuleGraphInterfaceArtifact,
+): ModuleGraphInterfaceArtifact {
+	if (!reach.components?.length) return moduleGraphInterface;
+	const byName = new Map(reach.components.map((entry) => [entry.componentName, entry] as const));
+	return {
+		...moduleGraphInterface,
+		render: {
+			...moduleGraphInterface.render,
+			components: moduleGraphInterface.render.components.map((component) => {
+				const entry = byName.get(component.componentName);
+				return entry
+					? {
+							...component,
+							...(entry.pageHandler ? { pageHandler: entry.pageHandler } : {}),
+							...(entry.serverReadsBeforeShown
+								? { serverReadsBeforeShown: entry.serverReadsBeforeShown }
+								: {}),
+						}
+					: component;
+			}),
+		},
 	};
 }
 
@@ -447,6 +474,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						source: source.source,
 						serverModuleImports: source.serverModuleImports,
 						additionalFrameworkApiSources: source.additionalFrameworkApiSources,
+						importedModuleInterfaces: source.importedModuleInterfaces,
 						semanticGraph,
 						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 					});
