@@ -50,6 +50,7 @@ export function planTransformHookRequest(
 	id: string,
 	currentEnvironment: MarklessEnvironment,
 	buildResults?: TransformTsrxModuleInput['buildResults'],
+	scriptRenderedExports?: TransformTsrxModuleInput['scriptRenderedExports'],
 ): TransformRequest {
 	const { internalOptions } = ctx;
 	const {
@@ -122,6 +123,7 @@ export function planTransformHookRequest(
 		routeRoot:
 			internalOptions.unimportedRouteModule?.(moduleIdFor(source, ctx.getRoot())) === true,
 		routeModule: internalOptions.routeModules?.(moduleIdFor(source, ctx.getRoot())) === true,
+		...(scriptRenderedExports ? { scriptRenderedExports } : {}),
 		dev: plan.dev,
 		buildId: internalOptions.buildId,
 		executionLog: normalizeExecutionLogMode(internalOptions.executionLog),

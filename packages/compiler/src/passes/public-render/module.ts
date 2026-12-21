@@ -48,7 +48,7 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 			diagnostics: input.publicRenderPlan.diagnostics,
 		};
 	}
-	const rootSelection = selectPublicRenderRoot(ast);
+	const rootSelection = selectPublicRenderRoot(ast, input.source.scriptRenderedExports);
 	const rootComponentName = rootSelection?.componentName;
 	const componentCount = input.semanticGraph.components.length;
 	const root = rootSelection

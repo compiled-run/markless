@@ -42,6 +42,7 @@ import {
 	serverSharedSourceRequest,
 } from '../virtual-ids.ts';
 import type { MarklessHookContext } from './hook-context.ts';
+import { scriptRenderedExportsOf } from './script-rendered-exports.ts';
 import {
 	emitClientRouteArtifact,
 	emitTransformResult,
@@ -60,6 +61,18 @@ import {
 	planTransformHookRequest,
 	tracksSourcePublication,
 } from './transform-request.ts';
+
+function scriptRenderedExportsFor(
+	ctx: MarklessHookContext,
+	pluginContext: TransformPluginContext,
+	source: string,
+): Promise<readonly string[] | undefined> {
+	const known = ctx.state.scriptRenderedExports.get(source);
+	if (known) return known;
+	const reading = scriptRenderedExportsOf(pluginContext, source, ctx.state.scriptImports);
+	ctx.state.scriptRenderedExports.set(source, reading);
+	return reading;
+}
 
 export async function transformHook(
 	ctx: MarklessHookContext,
@@ -92,6 +105,10 @@ export async function transformHook(
 		id,
 		currentEnvironment,
 		buildResults,
+		// A dev server's module info does not list a module's imports.
+		ctx.internalOptions.dev === true
+			? undefined
+			: await scriptRenderedExportsFor(ctx, pluginContext, pathname(id)),
 	);
 	const { plan, source } = request;
 	const { manifestSource } = plan;

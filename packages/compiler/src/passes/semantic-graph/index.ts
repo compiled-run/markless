@@ -339,6 +339,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		foldedIfs: state.foldedIfs,
 		foldedTexts: state.foldedTexts,
 		absentComponents,
+		scriptRenderedExports: input.scriptRenderedExports,
 	});
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
