@@ -1,0 +1,175 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, expect, test, vi } from 'vitest';
+import { createBuilder, type Plugin } from 'vite';
+import { transformTsrxModule } from '../src/transform.ts';
+import { markless } from '../src/vite/index.ts';
+import { marklessSourceAliases } from './helpers.ts';
+
+// An @if a prop decides, holding content only running it can produce: the client builds again to render it in the
+// browser when some caller changes the prop, and builds once, with nothing added, when none does.
+
+// Two whole client builds per test: about 3 s alone, past 5 s under machine load.
+vi.setConfig({ testTimeout: 60_000 });
+
+const repoRoot = resolve(import.meta.dirname, '../../..');
+const roots: string[] = [];
+afterEach(async () => {
+	await Promise.all(roots.splice(0).map((path) => rm(path, { force: true, recursive: true })));
+});
+
+const files = {
+	'icon.tsrx': `export function Icon({ tone }: { readonly tone: string }) @{
+	<i class={tone}>icon</i>
+}
+`,
+	'panel.tsrx': `import { Icon } from './icon.tsrx';
+
+export function Panel({ open, tone }: { readonly open: boolean; readonly tone: string }) @{
+	<section>
+		@if (open) {
+			<Icon tone={tone} />
+		}
+	</section>
+}
+`,
+};
+
+const app = (body: string, extra = '') => `import { state } from '@markless/core';
+import { Panel } from './panel.tsrx';
+${extra}
+export function App() @{
+	let shown = state(false);
+	let people = state([{ id: 1, open: false }]);
+	<main>
+		<button onClick={() => { shown = !shown; people = people.map((person) => ({ ...person, open: !person.open })); }}>flip</button>
+		${body}
+	</main>
+}
+`;
+
+async function build(root: string, sources: Readonly<Record<string, string>> = {}) {
+	const directory = await realpath(await mkdtemp(join(tmpdir(), 'markless-prop-decided-build-')));
+	roots.push(directory);
+	await mkdir(join(directory, 'src'), { recursive: true });
+	await writeFile(
+		join(directory, 'index.html'),
+		'<html><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>',
+	);
+	await writeFile(
+		join(directory, 'src/main.ts'),
+		"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nawait render(App, { target: document.querySelector('#app')! });\n",
+	);
+	for (const [file, source] of Object.entries({ ...files, ...sources, 'root.tsrx': root }))
+		await writeFile(join(directory, 'src', file), source);
+	// Whether each client pass shipped the flip that renders a prop-decided arm.
+	const passes: boolean[] = [];
+	const watch: Plugin = {
+		name: 'client-passes',
+		enforce: 'post',
+		applyToEnvironment: (environment) => environment.config.consumer === 'client',
+		generateBundle: {
+			order: 'post',
+			handler(_options, bundle) {
+				passes.push(
+					Object.values(bundle).some(
+						(file) => file.type === 'chunk' && file.code.includes('marklessPlacedBranchArm('),
+					),
+				);
+			},
+		},
+	};
+	const builder = await createBuilder({
+		configFile: false,
+		root: directory,
+		logLevel: 'silent',
+		plugins: [markless({ executionLog: 'never' }), watch],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: { write: false, minify: false },
+	});
+	await builder.buildApp();
+	return passes;
+}
+
+test('a caller passing state builds the client again with the arm rendered in the browser', async () => {
+	const passes = await build(app('<Panel open={shown} tone="red" />'));
+	expect(passes).toEqual([false, true]);
+});
+
+test('a caller handing the prop on from one that passes state does too', async () => {
+	const passes = await build(app('<Middle open={shown} />', "import { Middle } from './middle.tsrx';"), {
+		'middle.tsrx': `import { Panel } from './panel.tsrx';
+
+export function Middle({ open }: { readonly open: boolean }) @{
+	<div><Panel open={open} tone="red" /></div>
+}
+`,
+	});
+	expect(passes).toEqual([false, true]);
+});
+
+test('a caller in a keyed row passing state from outside the row does too', async () => {
+	const passes = await build(
+		app('<ul>@for (const person of people; key person.id) { <li><Panel open={shown} tone="red" /></li> }</ul>'),
+	);
+	expect(passes).toEqual([false, true]);
+});
+
+test('callers passing only constants build the client once, with nothing of the browser render', async () => {
+	const passes = await build(app('<Panel open={true} tone="red" />\n\t\t<Panel open={false} tone="blue" />'));
+	expect(passes).toEqual([false]);
+});
+
+const rowItem = app('<ul>@for (const person of people; key person.id) { <li><Panel open={person.open} tone="red" /></li> }</ul>');
+
+test('a caller passing a value off its own row item is still refused, by name', async () => {
+	await expect(build(rowItem)).rejects.toThrow(
+		/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*panel\.tsrx[\d:]*: <Panel>: .*Its test reads the prop `open`, and <App> in .*root\.tsrx passes it `person\.open`, which changes\./,
+	);
+});
+
+// A changed item builds its row again, and a component in a row built again under the same key reads a prop handed on to it as undefined.
+test.fails('a caller passing a value off its own row item renders the arm in the browser', async () => {
+	await expect(build(rowItem)).resolves.toBeTruthy();
+});
+
+test('content projected into a component of the same file is still refused, as it is under a test over state', async () => {
+	const projected = {
+		'panel.tsrx': `import type { Children } from '@markless/core';
+
+function Frame({ children }: { readonly children?: Children }) @{
+	<div>{children}</div>
+}
+
+export function Panel({ open }: { readonly open: boolean; readonly tone: string }) @{
+	<section>
+		@if (open) {
+			<Frame><b>inside</b></Frame>
+		}
+	</section>
+}
+`,
+	};
+	await expect(build(app('<Panel open={shown} tone="red" />'), projected)).rejects.toThrow(
+		/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*<Panel>: .*<Frame>/,
+	);
+});
+
+test('a component none of whose changed props decide an @if compiles to the same client code', async () => {
+	const compile = (changingProps?: Readonly<Record<string, ReadonlyArray<string>>>) =>
+		transformTsrxModule({
+			filename: '/workspace/app/src/panel.tsrx',
+			source: files['panel.tsrx'].replace("import { Icon } from './icon.tsrx';", 'function Icon({ tone }) @{ let n = state(0); <i class={tone} onClick={() => n++}>{n}</i> }').replace(/^/, "import { state } from '@markless/core';\n"),
+			environment: 'client',
+			...(changingProps && { changingProps }),
+		});
+	const code = async (changingProps?: Readonly<Record<string, ReadonlyArray<string>>>) => {
+		const { code, virtualModules } = await compile(changingProps);
+		return JSON.stringify([code, virtualModules]);
+	};
+	const alone = await code();
+	expect(await code({ Other: ['open'] })).toBe(alone);
+	expect(await code({ Panel: ['tone'] })).toBe(alone);
+	expect(await code({ Panel: ['open'] })).not.toBe(alone);
+});

@@ -112,7 +112,7 @@ test('default compiler passes declare stable artifact boundaries', () => {
 			expect.objectContaining({
 				passId: 'capture-analysis',
 				description: expect.stringContaining('capture'),
-				consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols'],
+				consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols', 'renderData'],
 				produces: ['captureAnalysis'],
 			}),
 			expect.objectContaining({
