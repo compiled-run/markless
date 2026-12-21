@@ -303,7 +303,7 @@ URL itself answers the whole document.
   `#/` route, replaces the history entry with the page's own address and loads
   it from the server as a document; a `#/x` route loads `/x`.
 - A `GET` of a page's address with the `x-markless-values` header
-  (proposed, awaiting the owner's ruling) is a page asking for its own
+  (decided 2026-12-21) is a page asking for its own
   loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
   "Server reads before the page is shown"). The router renders the page as
   it renders that address for a whole-page load, with the same request and

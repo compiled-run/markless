@@ -214,7 +214,7 @@ references:
   initial value, and a computed with no input whose value is only copied
   into `state()`. These ship in no browser chunk: no symbol module, no route
   module.
-- Reloads from the page (proposed, awaiting the owner's ruling): an async
+- Reloads from the page (decided 2026-12-21): an async
   computed with no input. The browser never runs it, on any page, with or
   without handlers. Its runner ships as a request for its value from the
   page's own address (`emitPageReloadRunnerModule`, calling

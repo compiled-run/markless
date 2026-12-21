@@ -407,8 +407,8 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
-- Server reads reload from the page (proposed, awaiting the owner's
-  ruling; `specs/framework/11-platform-organization.md`, "Server reads
+- Server reads reload from the page (decided 2026-12-21;
+  `specs/framework/11-platform-organization.md`, "Server reads
   before the page is shown"). An async value with no input the browser can
   change, whose code reaches a server module, is never run in the browser.
   Its re-ask (the refresh after a save, a page shown again, a `@catch`
