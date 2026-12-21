@@ -359,6 +359,7 @@ const reloadApp = () =>
 		'server-read-address-page',
 		'server-read-address-search',
 		'server-read-address-slow',
+		'server-read-address-open',
 		'server-read-address-child-saves',
 		'items/[id]',
 		'server-read-account',
@@ -1005,6 +1006,26 @@ describe('a server read that follows the page address asks the page, never runni
 		}
 	});
 
+	// The value's key holds a URLSearchParams, which the page's payload cannot carry.
+	test('a read taking url.searchParams.get() directly is served, and an in-place query change asks for it once', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-address-open?open=a');
+		try {
+			const served = await fetch(`${page.origin}/server-read-address-open?open=a`);
+			expect(served.status).toBe(200);
+			expect(await served.text()).toContain(`a (${RUN_KEY.length})`);
+			expect(await page.tab.textContent('[data-entry]')).toBe(`a (${RUN_KEY.length})`);
+			await page.tab.evaluate(() => ((window as { stayed?: boolean }).stayed = true));
+			await page.tab.click('[data-open]');
+			await expect.poll(() => page.tab.textContent('[data-entry]')).toBe(`b (${RUN_KEY.length})`);
+			await page.tab.waitForLoadState('networkidle');
+			expect(await page.tab.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true);
+			expect(asked(page.requests)).toEqual([['GET', '/server-read-address-open?open=b', true]]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
 	test('back and forward ask the page for the address they show', async () => {
 		const root = await reloadApp();
 		const page = await openBuilt(root, 'server-read-address-page?page=1');
@@ -1261,8 +1282,7 @@ describe('a server read inside a branch', () => {
 		}
 	});
 
-	// A save asks again only for the async values on screen, whether or not they read a server module.
-	test.fails('a branch closed during a save shows that save\'s answer when it opens again', async () => {
+	test('a branch closed during a save shows that save\'s answer when it opens again', async () => {
 		const page = await openBranches();
 		try {
 			await page.toggle('starts');

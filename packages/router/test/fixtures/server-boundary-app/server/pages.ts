@@ -6,6 +6,10 @@ export async function listPage(page: number, filter = ''): Promise<string[]> {
 	return shown.slice((page - 1) * 2, page * 2).map((row) => `${row} (${apiKey.length})`);
 }
 
+export async function openEntry(open: string | null): Promise<string> {
+	return `${open ?? 'none'} (${apiKey.length})`;
+}
+
 export function addPageRow(): void {
 	rows.unshift(`new${rows.length}`);
 }
