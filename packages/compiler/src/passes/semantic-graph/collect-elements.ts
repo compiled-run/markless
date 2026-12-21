@@ -62,6 +62,7 @@ import { constantPropValue } from './constant-props.ts';
 import { overlayLiteralValue } from './overlay-attribute.ts';
 import {
 	collectCompositeTemplateExpression,
+	collectLiteralTemplateExpression,
 	type CompositeReadOptions,
 	isCompositeTemplateExpression,
 	isDottedPath,
@@ -174,6 +175,11 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * test/emit-byte-equality/template-method-call-bytes.test.ts.
  */
 const TEMPLATE_READ_OPTIONS: CompositeReadOptions = { methodCalls: true, unaryOperators: true };
+const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
+	...TEMPLATE_READ_OPTIONS,
+	literalBranches: true,
+	readsIntoProps: true,
+};
 
 export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGraphWalk): void {
 	const elementTagName = getElementTagName(node);
@@ -2803,12 +2809,21 @@ function behaviorSourceParts(
 			? [{ inputIndex, value: constant.value }]
 			: [];
 	});
+	const derivedInputs = inputs.flatMap((argument, inputIndex) => {
+		if (constantInputs.some((constant) => constant.inputIndex === inputIndex)) return [];
+		if (rowItemInputs.some((input) => input.inputIndex === inputIndex)) return [];
+		const lifted =
+			collectCompositeTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
+			collectLiteralTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS);
+		return lifted ? [{ inputIndex, graphNodeId: lifted.graphNodeId }] : [];
+	});
 	return {
 		source: behaviorSource,
 		functionSource:
 			carriedFactory?.source ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
+		...(derivedInputs.length > 0 ? { derivedInputs } : {}),
 		...(rowItemInputs.length > 0 ? { rowItemInputs } : {}),
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
 		callsFactory: true,

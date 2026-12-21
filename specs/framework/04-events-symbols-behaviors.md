@@ -243,7 +243,12 @@ type ElementBehavior<T extends Element> = (
 
 The behavior's inputs are the arguments of the outer call (`config` in
 `attach={chart(config)}`); they reach the behavior the first time through that
-call. What happens when an input changes depends on what the behavior returned:
+call. An argument may be state, a prop, a computed, or an expression or array
+or object literal over them (`label ?? ''`, `[points, max]`); the compiler
+derives such an expression as a computed, and the page carries each input's
+value, so a behavior that starts after resume receives what the server
+rendered. Validated by `packages/compiler/test/behavior-factory-inputs.test.ts`
+and `packages/router/test/vite/behaviour-factory-inputs.test.ts`. What happens when an input changes depends on what the behavior returned:
 
 - **An object with `update`:** the behavior is not torn down. Markless calls
   `update(...inputs)` with the new values in the same order as the outer call's

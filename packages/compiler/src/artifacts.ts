@@ -2023,6 +2023,11 @@ export type SemanticBehavior = {
 		readonly inputIndex: number;
 		readonly path: ReadonlyArray<string>;
 	}>;
+	/** Inputs written as an expression over graph values (`label ?? ''`), each derived by the computed the analyzer minted for it. */
+	readonly derivedInputs?: ReadonlyArray<{
+		readonly inputIndex: number;
+		readonly graphNodeId: string;
+	}>;
 	/** Set when the behavior is a function written inline, whose graph reads and writes lower like a handler's. */
 	readonly functionSpan?: SourceSpan;
 	readonly functionParameters?: ReadonlyArray<string>;

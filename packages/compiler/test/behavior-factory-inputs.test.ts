@@ -1,0 +1,71 @@
+import { expect, test } from 'vitest';
+import { compileTsrxModule } from '../src/index.ts';
+import {
+	componentDeriveGraphNodeIds,
+	payloadServedComputedGraphNodeIds,
+} from '../src/passes/public-render/derive-set.ts';
+
+// A behavior gets its factory's arguments when it starts after resume, before anything they read is written,
+// so each argument is a graph read whose value the page carries.
+
+async function compile(filename: string, source: string) {
+	const result = await compileTsrxModule({ filename, source, symbols: [] });
+	return { result, input: { ...result, source: { filename, source } } };
+}
+
+const page = `import { computed, state } from '@markless/core';
+import { mark } from './behave.ts';
+
+export default function Page() @{
+	let size = state(4);
+	const twice = computed(() => size * 2);
+	<main>
+		<span attach={mark(twice)}>a</span>
+		<span attach={mark(size + 1)}>b</span>
+		<span attach={mark([size, twice])}>c</span>
+	</main>
+}`;
+
+test('a computed, an expression or a literal built from graph values is a graph read the page serves', async () => {
+	const { result, input } = await compile('src/page.tsrx', page);
+	const reads = result.protocolView.behaviors.map((behavior) =>
+		(behavior.inputGraphReads ?? []).map((read) => read.graphNodeId),
+	);
+	expect(reads[0]).toEqual(['computed:twice']);
+	expect(reads[1]).toEqual([expect.stringMatching(/^computed:templateExpression:/)]);
+	expect(reads[2]).toEqual([expect.stringMatching(/^computed:templateExpression:/)]);
+	const served = payloadServedComputedGraphNodeIds(input, 'Page');
+	for (const [id] of reads) expect(served).toContain(id);
+});
+
+test("an expression over a component's props is derived by the component's own render", async () => {
+	const { result, input } = await compile(
+		'src/badge.tsrx',
+		`import { mark } from './behave.ts';
+
+export function Badge({ label }: { label?: string | null }) @{
+	<span attach={mark(label ?? 'none')}>x</span>
+}`,
+	);
+	const [read] = result.protocolView.behaviors[0]!.inputGraphReads ?? [];
+	expect(read?.graphNodeId).toMatch(/^computed:templateExpression:/);
+	expect(componentDeriveGraphNodeIds(input, 'Badge')).toContain(read!.graphNodeId);
+});
+
+test('a state or prop argument stays a plain read and a literal stays a served value', async () => {
+	const { result } = await compile(
+		'src/plain.tsrx',
+		`import { state } from '@markless/core';
+import { mark } from './behave.ts';
+
+export default function Plain() @{
+	let size = state(4);
+	<span attach={mark(size, 'teal')}>x</span>
+}`,
+	);
+	const [behavior] = result.protocolView.behaviors;
+	expect(behavior?.inputGraphReads).toEqual([
+		{ inputIndex: 0, source: 'size', graphNodeId: 'state:size', path: [] },
+	]);
+	expect(behavior?.inputValues).toEqual([4, 'teal']);
+});
