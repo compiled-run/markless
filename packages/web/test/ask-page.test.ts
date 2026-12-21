@@ -1,15 +1,31 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { serializeRuntimeAsyncSnapshots } from '@markless/serializer';
 import { marklessAskPage } from '../src/fns/ask-page.ts';
+import { IN_PLACE_LOCATION_HEADER } from '../src/fns/in-place-headers.ts';
 import { PAGE_VALUES_HEADER } from '../src/fns/page-values-protocol.ts';
 
-type Asked = { readonly url: string; readonly headers: Headers; readonly cache: RequestCache | undefined };
+type Asked = {
+	readonly url: string;
+	readonly headers: Headers;
+	readonly cache: RequestCache | undefined;
+	readonly redirect: RequestRedirect | undefined;
+};
+const shop = 'https://shop.example';
+const at = (pathname: string, search = '') => ({
+	origin: shop,
+	href: `${shop}${pathname}${search}`,
+	pathname,
+	search,
+	reload: vi.fn(),
+	replace: vi.fn(),
+});
 
 function answering(values: Record<string, unknown>, asked: Asked[]) {
-	vi.stubGlobal('location', { pathname: '/orders', search: '?page=2' });
-	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+	vi.stubGlobal('location', at('/orders', '?page=2'));
+	vi.stubGlobal('fetch', async (href: string, init: RequestInit) => {
+		const url = href.slice(shop.length);
 		const headers = new Headers(init.headers);
-		asked.push({ url, headers, cache: init.cache });
+		asked.push({ url, headers, cache: init.cache, redirect: init.redirect });
 		const ids = (headers.get(PAGE_VALUES_HEADER) ?? '').split(',').map(decodeURIComponent);
 		const records = serializeRuntimeAsyncSnapshots(
 			ids
@@ -20,14 +36,14 @@ function answering(values: Record<string, unknown>, asked: Asked[]) {
 					snapshot: { status: 'fulfilled', version: 1, key: undefined, value: values[graphNodeId] },
 				})) as never,
 		);
-		return Response.json({ values: records.map(({ graphNodeId, snapshot }) => ({ graphNodeId, snapshot })) });
+		return Response.json({ address: url, values: records.map(({ graphNodeId, snapshot }) => ({ graphNodeId, snapshot })) });
 	});
 }
 
 // The running node is the one whose run holds the signal, as the async plane sets it before calling the runner.
-function running(graphNodeId: string, controller = new AbortController()) {
+function running(graphNodeId: string, controller = new AbortController(), url?: URL) {
 	return {
-		graph: { asyncPlane: () => ({ nodes: new Map([[graphNodeId, { controller }]]) }) as never },
+		graph: { read: () => ({ url }), asyncPlane: () => ({ nodes: new Map([[graphNodeId, { controller }]]) }) as never },
 		signal: controller.signal,
 	};
 }
@@ -48,6 +64,7 @@ test('values asked in one turn share one GET of the page address, each settling 
 	expect(asked).toHaveLength(1);
 	expect(asked[0]!.url).toBe('/orders?page=2');
 	expect(asked[0]!.cache).toBe('no-store');
+	expect(asked[0]!.redirect).toBe('manual');
 	expect(asked[0]!.headers.get(PAGE_VALUES_HEADER)).toBe('computed%3Arows,i%3A0%2Fcomputed%3Atotal');
 });
 
@@ -74,7 +91,91 @@ test('a value the page no longer shows rejects, naming it', async () => {
 });
 
 test('a cached document answered instead of the values rejects, naming the address and what it answered', async () => {
-	vi.stubGlobal('location', { pathname: '/orders', search: '' });
+	vi.stubGlobal('location', at('/orders'));
 	vi.stubGlobal('fetch', async () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }));
 	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('/orders answered 200 text/html');
+});
+
+test('a page whose path starts with two slashes asks its own site', async () => {
+	const asked: string[] = [];
+	vi.stubGlobal('location', at('//other.example/orders'));
+	vi.stubGlobal('fetch', async (url: string) => {
+		asked.push(url);
+		return new Response(null, { status: 404 });
+	});
+	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('answered 404');
+	expect(asked).toEqual([`${shop}//other.example/orders`]);
+});
+
+test('the page asks the address its own url names, also while the address bar already names another page', async () => {
+	const asked: Asked[] = [];
+	answering({ 'computed:rows': 1 }, asked);
+	const shown = running('computed:rows', undefined, new URL('https://shop.example/basket?step=1'));
+	expect(await marklessAskPage(shown, 'computed:rows')).toBe(1);
+	expect(asked.map(({ url }) => url)).toEqual(['/basket?step=1']);
+});
+
+test.each([
+	['another page', { address: '/sign-in', values: [{ graphNodeId: 'computed:rows', snapshot: { status: 'fulfilled', value: 1 } }] }],
+	['another query of the page', { address: '/orders?page=1', values: [] }],
+	['no page', { message: 'maintenance' }],
+	['nothing', null],
+])('a JSON answer from %s rejects, though it may name the same value', async (_, body) => {
+	vi.stubGlobal('location', at('/orders'));
+	vi.stubGlobal('fetch', async () => Response.json(body));
+	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('/orders answered 200 application/json');
+});
+
+const pointing = (location: string) => new Response(null, { headers: { [IN_PLACE_LOCATION_HEADER]: location } });
+const settledWithin = (answer: Promise<unknown>) =>
+	Promise.race([
+		answer.then(
+			() => 'answered',
+			() => 'rejected',
+		),
+		new Promise((resolve) => setTimeout(resolve, 20, 'still running')),
+	]);
+
+test('queries of the page that redirect to each other reject instead of going round', async () => {
+	const asked: string[] = [];
+	vi.stubGlobal('location', at('/orders', '?step=1'));
+	vi.stubGlobal('fetch', async (url: string) => {
+		asked.push(url.slice(shop.length));
+		return pointing(url.endsWith('1') ? '?step=2' : '/orders?step=1');
+	});
+	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('/orders?step=1 redirects back to itself');
+	expect(asked).toEqual(['/orders?step=1', '/orders?step=2']);
+});
+
+test('a redirect to another site loads it in place of this page, and the value keeps what it shows', async () => {
+	const here = at('/orders');
+	vi.stubGlobal('location', here);
+	vi.stubGlobal('fetch', async () => pointing('https://login.example/start'));
+	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
+	expect(here.replace.mock.calls).toEqual([['https://login.example/start']]);
+});
+
+test('a redirect only the browser can read loads the page address as a document', async () => {
+	const here = at('/orders');
+	vi.stubGlobal('location', here);
+	vi.stubGlobal('fetch', async () => ({ type: 'opaqueredirect', headers: new Headers(), ok: false, status: 0 }));
+	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
+	expect(here.reload).toHaveBeenCalledOnce();
+});
+
+test('a redirect answered to a superseded run, or after the visitor left the page, takes them nowhere', async () => {
+	const here = at('/orders');
+	vi.stubGlobal('location', here);
+	const controller = new AbortController();
+	vi.stubGlobal('fetch', async () => {
+		controller.abort();
+		return pointing('https://login.example/start');
+	});
+	expect(await settledWithin(marklessAskPage(running('computed:rows', controller), 'computed:rows'))).toBe('rejected');
+	vi.stubGlobal('fetch', async () => {
+		here.pathname = '/basket';
+		return pointing('https://login.example/start');
+	});
+	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
+	expect(here.replace).not.toHaveBeenCalled();
 });

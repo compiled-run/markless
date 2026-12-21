@@ -9,7 +9,7 @@ import type { PageValues } from './fns/page-values-protocol.ts';
 export async function renderPageValues(
 	component: SsrRenderable,
 	options: { readonly props?: unknown; readonly cookie?: string | null; readonly graphNodeIds: ReadonlySet<string> },
-): Promise<PageValues> {
+): Promise<PageValues['values']> {
 	const runs = new Map<string, { readonly promise?: Promise<unknown> }>();
 	const storage = storageRenderContext(options.cookie);
 	let output = await renderSsrOutput(component, options.props, { ...storage, streaming: { runs, prestart: true } });
@@ -31,5 +31,5 @@ export async function renderPageValues(
 		)
 			values.push({ graphNodeId: record.graphNodeId, snapshot });
 	}
-	return { values };
+	return values;
 }

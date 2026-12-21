@@ -310,10 +310,10 @@ async function shippedModules(root: string): Promise<string[]> {
 	);
 }
 
-async function buildWithKey(root: string): Promise<void> {
+async function buildWithKey(root: string, nitro?: Record<string, unknown>): Promise<void> {
 	vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
 	try {
-		await buildFixture({ root });
+		await buildFixture({ root, ...(nitro && { nitro }) });
 	} finally {
 		vi.unstubAllEnvs();
 	}
@@ -556,7 +556,9 @@ describe('after a save, a server read reloads from the page, never running in th
 				resolve(import.meta.dirname, '../fixtures/server-boundary-app/cases/guard.ts'),
 				join(root, 'middleware/guard.ts'),
 			);
-			await buildWithKey(root);
+			// Headers a site sets so its CDN keeps the page; the page's values must stay out of that cache.
+			const headers = { 'cache-control': 'public, s-maxage=600', 'cdn-cache-control': 'public, max-age=600' };
+			await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers } } });
 			return root;
 		}));
 
@@ -597,6 +599,7 @@ describe('after a save, a server read reloads from the page, never running in th
 				headers: { [PAGE_VALUES_HEADER]: 'computed%3Arows,computed:not-shown' },
 			});
 			expect(asked.headers.get('cache-control')).toBe('no-store');
+			expect(asked.headers.get('cdn-cache-control')).toBeNull();
 			expect(asked.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
 			expect(asked.headers.get('content-type')).toContain('application/json');
 			const { values } = (await asked.json()) as { values: { graphNodeId: string }[] };
@@ -719,21 +722,23 @@ describe('after a save, a server read reloads from the page, never running in th
 	const cookie = (page: { readonly origin: string; readonly tab: Page }, name: string, value: string) =>
 		page.tab.context().addCookies([{ name, value, url: page.origin }]);
 
-	// Every text the page's own value has shown since this call, in order.
+	// Every different text the page's own value shows from this call on, starting with the one shown now.
 	const recordAccount = (tab: Page) =>
 		tab.evaluate(() => {
 			const shown = ((globalThis as unknown as { shownAccounts: string[] }).shownAccounts = [] as string[]);
-			new MutationObserver(() => {
+			const record = () => {
 				const text = document.querySelector('[data-account]')?.textContent;
-				if (text && text !== shown.at(-1)) shown.push(text);
-			}).observe(document, { subtree: true, childList: true, characterData: true });
+				if (text && !shown.includes(text)) shown.push(text);
+			};
+			record();
+			new MutationObserver(record).observe(document, { subtree: true, childList: true, characterData: true });
 		});
 	const shownAccounts = (tab: Page) =>
 		tab.evaluate(() => (globalThis as unknown as { shownAccounts?: string[] }).shownAccounts);
 	const account = (visit: number) => `account ${visit} (${RUN_KEY.length})`;
 	const signInShown = `sign-in (${RUN_KEY.length})`;
 
-	test.fails.each([
+	test.each([
 		['the page itself', 'page', '/server-read-sign-in?from=account'],
 		['middleware', 'guard', '/server-read-sign-in?from=guard'],
 	])('a save after the session ended, redirected by %s: the visitor lands on the target in place, and its value never shows on the page that asked', async (_, by, target) => {
@@ -748,7 +753,7 @@ describe('after a save, a server read reloads from the page, never running in th
 			const landed = new URL(page.tab.url());
 			expect(landed.pathname + landed.search).toBe(target);
 			// The same document still runs: its record survived, and holds nothing the target answered.
-			expect(await shownAccounts(page.tab)).toEqual([]);
+			expect(await shownAccounts(page.tab)).toEqual([account(1)]);
 			expect(await page.tab.evaluate(() => history.length)).toBe(entries);
 			expect(page.requests.filter(({ values }) => values !== undefined).map(({ path }) => path)).toEqual([
 				'/server-read-account',
@@ -759,7 +764,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		}
 	});
 
-	test.fails('a redirect no code of the app answered, such as a proxy in front of it, loads the page address as a document', async () => {
+	test('a redirect no code of the app answered, such as a proxy in front of it, loads the page address as a document', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-account');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
@@ -781,7 +786,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		}
 	});
 
-	test.fails('a redirect to another query of a page updated in place: the page stays, takes that address and shows its value', async () => {
+	test('a redirect to another query of a page updated in place: the page stays, takes that address and shows its value', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-steps');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
@@ -818,8 +823,7 @@ describe('after a save, a server read reloads from the page, never running in th
 			);
 			await page.tab.click('[data-save]');
 			await expect.poll(() => page.tab.textContent('[data-failed]')).toContain('answered 200 text/html');
-			// The value it had may show again beside the failure; no answer's own value ever does.
-			expect((await shownAccounts(page.tab))?.filter((text) => text !== account(1))).toEqual([]);
+			expect(await shownAccounts(page.tab)).toEqual([account(1)]);
 			expect(new URL(page.tab.url()).pathname).toBe('/server-read-account');
 			expect(page.errors).toEqual([]);
 		} finally {
@@ -827,7 +831,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		}
 	});
 
-	test.fails('a save answered while Back is on its way to another page: the page still shown asks its own address, not the one Back named', async () => {
+	test('a save answered while Back is on its way to another page: the page still shown asks its own address, not the one Back named', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-steps');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
@@ -841,6 +845,14 @@ describe('after a save, a server read reloads from the page, never running in th
 			// A reload forgets the page Back names, so its fetch is on the way while the save is answered.
 			await page.tab.reload();
 			await page.tab.waitForLoadState('networkidle');
+			// Back is the router's once its code runs, which a focus on any page link starts.
+			await page.tab.evaluate(() => {
+				const link = document.body.appendChild(document.createElement('a'));
+				link.href = '/server-read-sign-in';
+				link.focus();
+				link.remove();
+			});
+			await page.tab.waitForFunction(() => '__marklessFragmentNav' in document);
 			let release = () => {};
 			const held = new Promise<void>((resolve) => (release = resolve));
 			await page.tab.route('**/_markless/fragment/server-read-steps', async (route) => {
@@ -862,7 +874,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		}
 	});
 
-	test.fails('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
+	test('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-account');
 		try {
 			const ask = (path: string, cookies = '') =>

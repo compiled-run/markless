@@ -1,13 +1,25 @@
 import type { AsyncComputedPlane } from '@markless/runtime';
+import { REPLACE_ATTRIBUTE } from '../../../router/src/link-attributes.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
+import { IN_PLACE_LOCATION_HEADER } from './in-place-headers.ts';
 import { PAGE_VALUES_HEADER, type PageValues } from './page-values-protocol.ts';
 
 type AskContext = {
-	readonly graph?: { readonly asyncPlane?: () => AsyncComputedPlane | undefined };
+	readonly graph?: {
+		readonly asyncPlane?: () => AsyncComputedPlane | undefined;
+		readonly read?: (graphNodeId: string) => unknown;
+	};
 	readonly signal: AbortSignal;
 };
 type Snapshot = PageValues['values'][number]['snapshot'];
-type Asking = { readonly graphNodeIds: Set<string>; readonly answers: Promise<ReadonlyMap<string, Snapshot>> };
+/** What the page answered, or undefined when its address now leads elsewhere and the page is on its way out. */
+type Answers = ReadonlyMap<string, Snapshot> | undefined;
+type Asking = {
+	readonly address: string;
+	readonly runs: Map<string, AbortSignal>;
+	readonly answers: Promise<Answers>;
+};
 
 // Asks started before the next task share one request: a refresh starts every value it re-asks in one turn.
 let asking: Asking | undefined;
@@ -15,24 +27,28 @@ let asking: Asking | undefined;
 /** Runs an async value the browser never runs: the page's own address is asked for its current answer. */
 export function marklessAskPage(context: AskContext, graphNodeId: string): Promise<unknown> {
 	const id = runningNodeId(context) ?? graphNodeId;
-	if (!asking) {
-		const graphNodeIds = new Set<string>();
-		asking = {
-			graphNodeIds,
+	const address = pageAddress(context);
+	if (asking?.address !== address) {
+		const runs = new Map<string, AbortSignal>();
+		const started: Asking = {
+			address,
+			runs,
 			answers: new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => {
-				asking = undefined;
-				return askPage(graphNodeIds);
+				if (asking === started) asking = undefined;
+				return askPage(address, runs);
 			}),
 		};
+		asking = started;
 	}
-	asking.graphNodeIds.add(id);
-	const { answers } = asking;
 	const { signal } = context;
+	asking.runs.set(id, signal);
+	const { answers } = asking;
 	return new Promise((resolve, reject) => {
 		const abort = () => reject(signal.reason);
 		signal.addEventListener('abort', abort, { once: true });
 		answers
-			.then((byId) => answerOf(byId, id))
+			// A page on its way out keeps what it shows: the run ends with the page.
+			.then((byId) => (byId ? answerOf(byId, id, address) : new Promise(() => {})))
 			.finally(() => signal.removeEventListener('abort', abort))
 			.then(resolve, reject);
 	});
@@ -44,23 +60,91 @@ function runningNodeId(context: AskContext): string | undefined {
 		if (node.controller?.signal === context.signal) return id;
 }
 
-async function askPage(graphNodeIds: ReadonlySet<string>): Promise<ReadonlyMap<string, Snapshot>> {
-	const response = await fetch(location.pathname + location.search, {
-		headers: { [PAGE_VALUES_HEADER]: [...graphNodeIds].map(encodeURIComponent).join(',') },
-		cache: 'no-store',
-	});
-	// A shared cache in front of the page may answer with its stored document instead.
-	if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
-		throw new Error(
-			`Markless: ${location.pathname} answered ${response.status} ${response.headers.get('content-type') ?? ''} when asked for its loaded values`,
-		);
-	const { values } = (await response.json()) as PageValues;
-	return new Map(values.map((answer) => [answer.graphNodeId, answer.snapshot]));
+const pageKey = (url: URL | Location) => url.pathname + url.search;
+
+// The page's own url, not the address bar: Back names the next page while this one is still shown.
+function pageAddress(context: AskContext): string {
+	const props = context.graph?.read?.(PROTOCOL_PROPS_GRAPH_NODE_ID) as { readonly url?: unknown } | undefined;
+	return pageKey(props?.url instanceof URL ? props.url : location);
 }
 
-async function answerOf(byId: ReadonlyMap<string, Snapshot>, graphNodeId: string): Promise<unknown> {
+async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Promise<Answers> {
+	// The origin is spelled out: a path that starts with // would name another host.
+	let url = new URL(location.origin + own);
+	const { pathname } = url;
+	// A newer run asks again itself, and a page the visitor is already leaving takes them nowhere else.
+	const moot = () => location.pathname !== pathname || [...runs.values()].every((signal) => signal.aborted);
+	const asked = new Set<string>();
+	for (;;) {
+		const address = pageKey(url);
+		if (asked.has(address)) throw new Error(`Markless: ${own} redirects back to itself when asked for its loaded values`);
+		asked.add(address);
+		const response = await fetch(location.origin + address, {
+			headers: { [PAGE_VALUES_HEADER]: [...runs.keys()].map(encodeURIComponent).join(',') },
+			cache: 'no-store',
+			// Followed by fetch, the ask would reach the page the redirect names, which answers with its own values.
+			redirect: 'manual',
+		});
+		const pointed = response.headers.get(IN_PLACE_LOCATION_HEADER);
+		if (pointed === null && response.type !== 'opaqueredirect') {
+			if (address !== own) {
+				if (moot()) return undefined;
+				follow(url);
+				if (pageKey(location) !== address) return undefined;
+			}
+			return valuesOf(response, address);
+		}
+		if (moot()) return undefined;
+		// Only the browser can read where this one points, so it loads the page's address as a document.
+		if (pointed === null) {
+			location.reload();
+			return undefined;
+		}
+		url = new URL(pointed, url);
+		// Another query of this page is asked first: a page updated in place stays, and shows that answer.
+		if (url.origin === location.origin && url.pathname === pathname) continue;
+		follow(url);
+		return undefined;
+	}
+}
+
+async function valuesOf(response: Response, address: string): Promise<ReadonlyMap<string, Snapshot>> {
+	const type = response.headers.get('content-type') ?? '';
+	const answer =
+		response.ok && type.includes('application/json')
+			? ((await response.json().catch(() => undefined)) as Partial<PageValues> | null | undefined)
+			: undefined;
+	// A shared cache in front of the page may answer with its stored document, and middleware with another page's values.
+	if (answer?.address !== address || !answer.values)
+		throw new Error(`Markless: ${address} answered ${response.status} ${type} when asked for its loaded values`);
+	return new Map(answer.values.map((value) => [value.graphNodeId, value.snapshot]));
+}
+
+// A click on a link that replaces the history entry: the router takes it when the app has one, otherwise the browser loads it.
+function follow(url: URL): void {
+	if (url.origin !== location.origin) return location.replace(url.href);
+	const link = document.createElement('a');
+	link.href = url.href;
+	link.hidden = true;
+	link.setAttribute(REPLACE_ATTRIBUTE, '');
+	const untaken = (event: Event) => {
+		if (event.target !== link || event.defaultPrevented) return;
+		event.preventDefault();
+		location.replace(url.href);
+	};
+	addEventListener('click', untaken);
+	document.body.append(link);
+	try {
+		link.click();
+	} finally {
+		link.remove();
+		removeEventListener('click', untaken);
+	}
+}
+
+async function answerOf(byId: ReadonlyMap<string, Snapshot>, graphNodeId: string, address: string): Promise<unknown> {
 	const snapshot = byId.get(graphNodeId);
-	if (!snapshot) throw new Error(`Markless: ${location.pathname} no longer shows the loaded value ${graphNodeId}`);
+	if (!snapshot) throw new Error(`Markless: ${address} no longer shows the loaded value ${graphNodeId}`);
 	const { deserializeGraphValueForClient } = await import('../../../serializer/src/value-decode-client-lazy.ts');
 	if (snapshot.status === 'rejected') throw await deserializeGraphValueForClient(snapshot.error as SerializedGraphPayload);
 	return deserializeGraphValueForClient(snapshot.value as SerializedGraphPayload);
