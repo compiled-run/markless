@@ -56,3 +56,24 @@ export function Inline() @{
 		undefined,
 	]);
 });
+
+test('a module-level binding reassigned after its declaration is not carried with its first value', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Swapped.tsrx',
+		source: `
+import { tag } from './paint.ts';
+
+let tagged = tag('first');
+export function retag() {
+	tagged = tag('second');
+}
+
+export function Swapped() @{
+	<span attach={tagged}>tagged</span>
+}`,
+		symbols: [],
+	});
+	expect(result.semanticGraph.behaviors.map((behavior) => behavior.moduleScopeFactory)).toEqual([
+		undefined,
+	]);
+});

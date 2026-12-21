@@ -312,6 +312,14 @@ behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
 
+A behavior or a factory named by a module-scope value of the same file
+(`const draw = listOf(render)` then `attach={draw(items)}` or `attach={draw}`),
+declared once and never reassigned, carries that declaration and what it names
+into its symbol, so the browser builds its own copy of the value. Validated by
+`packages/compiler/test/attach-module-scope-factory.test.ts`,
+`packages/vitest-browser/browser/attach-module-const-factory.test.ts` and
+`packages/router/test/vite/behaviour-module-factory.test.ts`.
+
 ### `onVisible` — visibility as an event, not a lifecycle
 
 Visibility is modeled as an element event, parallel to `onClick`:

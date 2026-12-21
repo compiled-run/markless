@@ -2893,7 +2893,9 @@ function namesModuleScopeDeclaration(node: AnyNode | undefined, state: WalkState
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, node.start);
 	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
-	return !!binding && !binding.import && binding.scope.kind === 'module';
+	if (!binding || binding.import || binding.scope.kind !== 'module') return false;
+	// A reassigned binding's value at the attach is not its declaration.
+	return binding.declarations.length === 1 && !binding.references.some((reference) => reference.isWrite);
 }
 
 function namesGraphBinding(source: string, state: WalkState): boolean {

@@ -130,6 +130,7 @@
 		"packages/router/test/vite/async-graph.test.ts",
 		"packages/router/test/vite/attach-idle-start.test.ts",
 		"packages/router/test/vite/back-revalidate.test.ts",
+		"packages/router/test/vite/behaviour-module-factory.test.ts",
 		"packages/router/test/vite/branch-rows-after-navigation.test.ts",
 		"packages/router/test/vite/browser-built-rows-read-computed.test.ts",
 		"packages/router/test/vite/build-results.test.ts",
