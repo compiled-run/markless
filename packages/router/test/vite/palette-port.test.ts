@@ -102,7 +102,8 @@ async function openBeforeCode(path: string) {
 	});
 	await page.goto(`${server!.origin}${path}`, { waitUntil: 'commit' });
 	await page.locator('#shown').waitFor();
-	const words = async () => (await page.locator('#log').innerText()).trim().split(' ').filter(Boolean);
+	const words = async () =>
+		(await page.locator('#log').innerText()).trim().split(' ').filter(Boolean);
 	// Every value the field shows from here, so a rewrite that is put right again is still seen.
 	const watch = (id: string) =>
 		page.evaluate((field) => {
@@ -172,6 +173,31 @@ test('a handler that reads again after an await finds the field as it is by then
 	await page.close();
 });
 
+test('a focus handler that places the caret leaves it where later typing put it', async () => {
+	const { page, errors, release, words } = await openBeforeCode('/early-typing');
+	await page.locator('#caret').click();
+	await page.keyboard.type('xyz');
+	release();
+	await expect.poll(words).toEqual(['caret0']);
+	await page.keyboard.type('w');
+	expect(await page.locator('#caret').inputValue()).toBe('xyzw');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a press after typing sees what was typed, though both handlers arrive late', async () => {
+	const { page, errors, release, words } = await openBeforeCode('/early-typing');
+	await page.locator('#query').click();
+	await page.keyboard.press('End');
+	await page.keyboard.type('xyz');
+	await page.locator('#save').click();
+	release();
+	await expect.poll(words).toEqual(['save:firstxyz']);
+	expect(await page.locator('#query').inputValue()).toBe('firstxyz');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('Escape clears what was there before it and keeps what is typed after it', async () => {
 	const { page, errors, release, words, watch, seen } = await openBeforeCode('/early-typing');
 	await page.locator('#command').click();
@@ -216,7 +242,9 @@ test.each([
 	expect(await page.locator(`#${id}`).inputValue()).toBe(end);
 	expect((await seen()).filter((text) => text.toLowerCase() !== 'xyz')).toEqual([]);
 	await page.keyboard.type('w');
-	await expect.poll(() => page.locator(`#${id}`).inputValue()).toBe(id === 'upper' ? 'XYZW' : 'xyzw');
+	await expect
+		.poll(() => page.locator(`#${id}`).inputValue())
+		.toBe(id === 'upper' ? 'XYZW' : 'xyzw');
 	expect(errors).toEqual([]);
 	await page.close();
 });
@@ -253,7 +281,9 @@ test('every @try over one re-settled list keeps its rows, and each row runs its 
 	await page.locator('#more').click();
 	await page.locator('#more').click();
 	await expect.poll(() => picks.allInnerTexts()).toEqual(['row 0', 'row 1', 'row 2', 'row 3']);
-	await expect.poll(() => page.locator('#v5 li').allInnerTexts()).toEqual(['row 0', 'row 1', 'row 2', 'row 3']);
+	await expect
+		.poll(() => page.locator('#v5 li').allInnerTexts())
+		.toEqual(['row 0', 'row 1', 'row 2', 'row 3']);
 	expect(await page.locator('#v5 ul').isVisible()).toBe(true);
 	await expect.poll(() => page.locator('#v4').innerText()).toBe('4');
 	for (const index of [3, 0, 2, 1]) {

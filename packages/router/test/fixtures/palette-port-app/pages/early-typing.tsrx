@@ -48,7 +48,14 @@ export default function EarlyTyping() @{
 			await new Promise((resolve) => setTimeout(resolve, 30));
 			saved = value;
 		}} />
+		<input id="caret" onFocus={(event) => {
+			const field = event.currentTarget;
+			const end = field.value.length;
+			field.setSelectionRange(end, end);
+			log = `${log} caret${end}`;
+		}} />
 		<EarlyField id="child" onInput={(event) => { log = `${log} ${(event.target as HTMLInputElement).value}`; }} />
+		<button id="save" onClick={() => { log = `${log} save:${query}`; }}>save</button>
 		<p id="log">{log}</p>
 		<p id="shown">{query}</p>
 	</main>

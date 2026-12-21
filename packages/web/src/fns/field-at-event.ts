@@ -14,8 +14,6 @@ type EditedField = {
 };
 
 const edited = new WeakMap<FieldElement, EditedField>();
-// An `<input>` type that is not listed holds text the visitor types into.
-const PICKED_TYPE = /^(?:checkbox|color|date|datetime-local|month|radio|range|time|week)$/;
 
 /**
  * Runs a handler with its event's field as it was at the event, when the visitor has edited it since.
@@ -35,9 +33,7 @@ export function marklessFieldAtEvent<Context extends HandlerContext, Result>(
 	entry.handler = snapshot;
 	const leave = () => {
 		entry.running.splice(entry.running.indexOf(snapshot), 1);
-		if (entry.running.length) return;
-		entry.restore();
-		edited.delete(field);
+		if (!entry.running.length) entry.restore();
 	};
 	const flushed = () => context.graph?.pendingFlush?.();
 	let result: Result | undefined;
@@ -52,77 +48,58 @@ export function marklessFieldAtEvent<Context extends HandlerContext, Result>(
 
 function editField(field: FieldElement, first: FieldSnapshot): EditedField {
 	const native = Object.getPrototypeOf(field) as object;
-	const properties = Object.keys(first.at) as FieldProperty[];
-	const own = properties.map((property) => Object.getOwnPropertyDescriptor(field, property));
+	const shadowed: string[] = [];
+	const shadow = (name: string, descriptor: PropertyDescriptor) => {
+		shadowed.push(name);
+		Object.defineProperty(field, name, { configurable: true, ...descriptor });
+	};
 	const entry: EditedField = {
 		running: [],
 		restore() {
-			properties.forEach((property, index) => {
-				if (own[index]) Object.defineProperty(field, property, own[index]);
-				else delete (field as unknown as Record<string, unknown>)[property];
-			});
+			for (const name of shadowed) Reflect.deleteProperty(field, name);
+			edited.delete(field);
 		},
 	};
-	for (const property of properties)
-		Object.defineProperty(field, property, {
-			configurable: true,
-			enumerable: true,
-			get: () =>
-				entry.handler ? entry.handler.at[property] : Reflect.get(native, property, field),
+	for (const property of Object.keys(first.at) as FieldProperty[]) {
+		const read = () => Reflect.get(native, property, field) as unknown;
+		const write = (value: unknown) => void Reflect.set(native, property, value, field);
+		shadow(property, {
+			get: () => (entry.handler ? entry.handler.at[property] : read()),
 			set(value: unknown) {
-				const live = Reflect.get(native, property, field) as unknown;
+				const live = read();
 				const writer = entry.handler ?? entry.running.at(-1)!;
-				// Another control's handler means the field as it stands.
-				if (!entry.handler && currentDispatch())
-					return void Reflect.set(native, property, value, field);
-				// Which running handler this flush answers is unknown, so the visitor's text stays.
-				if (!entry.handler && entry.running.some((snapshot) => snapshot !== writer)) return;
+				if (!entry.handler) {
+					// Another control's handler means the field as it stands.
+					if (currentDispatch()) return write(value);
+					// Which running handler this flush answers is unknown, so the visitor's text stays.
+					if (entry.running.some((snapshot) => snapshot !== writer)) return;
+				}
 				const base = writer.at[property];
-				const written =
-					typeof live === 'string'
-						? String(value ?? '')
-						: typeof live === 'boolean'
-							? !!value
-							: value;
-				const over = (later: unknown) => editOver(field, property, base, later, written);
+				const written = typeof live === 'string' ? String(value ?? '') : value;
+				// Only a control with a caret holds typed text; any other keeps the visitor's later pick.
+				const typed =
+					property === 'value' && Reflect.get(native, 'selectionStart', field) != null;
+				const over = (later: unknown) =>
+					later === base
+						? written
+						: typed && (later as string).startsWith(base as string)
+							? written + (later as string).slice((base as string).length)
+							: later;
 				for (let later = writer.next; later; later = later.next)
 					later.at[property] = over(later.at[property]);
 				writer.at[property] = written;
 				const next = over(live);
-				if (next !== live) Reflect.set(native, property, next, field);
+				if (next !== live) write(next);
+			},
+		});
+	}
+	for (const name of ['select', 'setSelectionRange'])
+		shadow(name, {
+			value(...range: unknown[]) {
+				// The caret stays where the visitor's later edits put it.
+				if (!entry.handler?.next) Reflect.get(native, name, field).apply(field, range);
 			},
 		});
 	edited.set(field, entry);
 	return entry;
-}
-
-/** `later` is `base` after the visitor's edits: the same edits made to `written` instead. */
-function editOver(
-	field: FieldElement,
-	property: FieldProperty,
-	base: unknown,
-	later: unknown,
-	written: unknown,
-): unknown {
-	if (later === base) return written;
-	if (
-		property !== 'value' ||
-		typeof base !== 'string' ||
-		typeof later !== 'string' ||
-		typeof written !== 'string' ||
-		field.localName === 'select' ||
-		PICKED_TYPE.test((field as Partial<HTMLInputElement>).type ?? '')
-	)
-		return later;
-	const shorter = Math.min(base.length, later.length);
-	let head = 0;
-	while (head < shorter && base[head] === later[head]) head++;
-	let tail = 0;
-	while (tail < shorter - head && base.at(-1 - tail) === later.at(-1 - tail)) tail++;
-	const typed = later.slice(head, later.length - tail);
-	const removed = base.length - tail - head;
-	// An edit at the end stays at the end, whatever length the written text has.
-	return tail
-		? written.slice(0, head) + typed + written.slice(head + removed)
-		: written.slice(0, Math.max(0, written.length - removed)) + typed;
 }

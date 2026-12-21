@@ -691,8 +691,11 @@ finds the field as it stands, as any DOM handler does.
 What such a handler writes to its field, itself or by setting the state the
 field shows, lands under what was typed since: Escape that clears the field,
 followed by typing before its code arrived, clears the old text and keeps the
-new. A write to a checkbox, a select or a picked value (a date, a color) keeps
-the visitor's later choice.
+new. That holds for later typing added at the end of a field with a caret. After
+any other later edit (in the middle of the text, in an `email` or `number`
+field, a checkbox, a select, a picked date) the visitor's version stays as it is
+and the write is dropped. A caret the handler places with `setSelectionRange` or
+`select` stays where later typing put it.
 
 The semantic graph pass records on each event record which properties its
 handlers read or write (`fieldReads`: `value`, `checked`, `selectedIndex`,
