@@ -2266,8 +2266,6 @@ export type SemanticMarkupChunk = {
 		readonly name: string;
 		readonly value: string;
 	}>;
-	/** The text slots of a row that are all the text their element holds, by path; compile-time only, absent when none. */
-	readonly loneTextPaths?: ReadonlyArray<ReadonlyArray<number>>;
 	/** Where each `<noscript>`'s content sits in `statics`, which a served page parses as one text node; absent when none. */
 	readonly noscriptContents?: ReadonlyArray<NoscriptContent>;
 };
@@ -2281,6 +2279,8 @@ export type NoscriptContent = {
 export type SemanticMarkupArtifact = {
 	readonly root: { readonly componentName: string; readonly templateId: string } | null;
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
+	/** By chunk id, the text slots in rows that are all their element holds; beside the chunks, which a build serves as they are. */
+	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 };
 
 export type SemanticGraphArtifact = {

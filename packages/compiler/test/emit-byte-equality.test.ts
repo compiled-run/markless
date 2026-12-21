@@ -127,6 +127,8 @@ async function compileFixture(
 
 function emittedSnapshot(result: CompileTsrxModuleResult): Record<string, string> {
 	return {
+		// The bundler serializes render data itself, so the artifact is as shipped as the module.
+		renderData: stableJson(result.renderData),
 		renderDataModuleSource: result.publicRenderModule.renderDataModuleSource,
 		ssrModuleSource: result.publicRenderModule.ssrModuleSource,
 		symbolModules: result.symbolModules.modules

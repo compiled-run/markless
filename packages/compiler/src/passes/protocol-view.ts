@@ -27,6 +27,7 @@ import type {
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
 import { armChildRead, armHostPaths, type ArmHostPlacement } from './arm-child-content.ts';
+import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
@@ -1511,6 +1512,8 @@ function rowChunkPlan(
 	const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === render.rowChunkId);
 	const branches = renderDataOf(input).branches;
 	if (!graph || !chunk?.componentName) return null;
+	// Nothing ever adds a row to a constant list.
+	if (semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
 	const rowNames = semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName];
 	const slotValue = (slot: SemanticMarkupSlot) =>
 		mintableSlotValue(slot) ??
@@ -1524,6 +1527,9 @@ function rowChunkPlan(
 		componentNames: graph.components.map((component) => component.name),
 		...(input.source?.importedModuleInterfaces
 			? { importedModuleInterfaces: input.source.importedModuleInterfaces }
+			: {}),
+		...(input.source?.routeRoot === true && renderDataOf(input).root
+			? { pageComponentName: renderDataOf(input).root!.componentName }
 			: {}),
 		rowChunkId: render.rowChunkId,
 		rowNames,

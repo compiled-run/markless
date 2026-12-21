@@ -224,7 +224,9 @@ export function rowArmIsMintable(
 	seen.add(chunkId);
 	const chunk = input.chunks.find((candidate) => candidate.id === chunkId);
 	if (!chunk?.componentName || !input.semanticGraph || !input.wiredHostIds) return false;
-	if (chunk.hosts.some((host) => input.wiredHostIds!.has(host.hostNodeId))) return false;
+	// A row built in a composed child cannot follow the child's own async value, so only a page's row may show one.
+	const refused = chunk.componentName === input.pageComponentName ? input.wiredHostIds : input.recordHostIds;
+	if (chunk.hosts.some((host) => refused?.has(host.hostNodeId) ?? true)) return false;
 	return chunk.slots.every(
 		(slot) =>
 			(slot.kind === 'text' || slot.kind === 'attribute') &&
@@ -283,6 +285,8 @@ export type RowMintInput = ConstructReachInput & {
 	readonly recordHostIds?: ReadonlySet<string>;
 	/** Hosts carrying an event, a behavior or an element handle: what a new row has to wire, a DOM update aside. */
 	readonly wiredHostIds?: ReadonlySet<string>;
+	/** The component the router renders as the page, which no other component places; absent in any other module. */
+	readonly pageComponentName?: string;
 	/** Hosts carrying a behavior or an element handle, which a row cannot register again on a flip. */
 	readonly unregistrableHostIds?: ReadonlySet<string>;
 	/** Hosts a DOM update keeps current. */

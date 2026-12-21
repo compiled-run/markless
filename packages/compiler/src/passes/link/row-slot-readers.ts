@@ -42,9 +42,8 @@ export function rowComponentMintComponents(
 		const placing = input.componentEdges.find(
 			(edge) => edge.id === repeat.rowComponent?.componentEdgeId,
 		);
-		// A record naming no edge is still this module's, so every component composing a child may own it.
-		for (const edge of placing ? [placing] : input.componentEdges)
-			minting.add(edge.parentComponentName);
+		// A row drawn whole names its owner, which may place no component at all.
+		minting.add(placing?.parentComponentName ?? repeat.rowComponent.componentName);
 	}
 	return withComposingComponents(minting, input, 'rowComponentMint');
 }

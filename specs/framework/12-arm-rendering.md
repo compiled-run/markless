@@ -124,7 +124,8 @@ start fresh. From then on it is an ordinary row. Page state it shows, and a plai
 lists keep building their own rows. A row the browser could not keep current once
 drawn is refused with `MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED`; today that is
 an `@if` or `@switch` over page state whose arm renders a component, a nested
-`@for` with an `@empty` block beside a component, and a page value that shares its
+`@for` with an `@empty` block beside a component, a `@try` showing an async value
+its component owns when that component is not the page itself, and a page value that shares its
 element with another node or follows a component whose element count is unknown.
 
 ## D4. Author vocabulary in diagnostics

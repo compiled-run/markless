@@ -302,7 +302,7 @@ function unplacedCause(
 	const text = slot.kind === 'text';
 	const element = text ? slot.coordinate.path.slice(0, -1) : slot.coordinate.path;
 	if (!addressOf(input, chunk.id, element)?.every((step) => step >= 0)) return 'uncounted';
-	return text && !isLoneText(chunk, slot.coordinate.path) ? 'beside-text' : null;
+	return text && !isLoneText(input, chunk, slot.coordinate.path) ? 'beside-text' : null;
 }
 
 /** The first page value in a row's markup, or in an arm of its branches, that no live row could keep current. */
@@ -384,8 +384,12 @@ function readsExpressions(row: LiveSlots, branches: ReadonlyArray<BranchSlot>): 
 }
 
 // A write replaces the whole text of its element, so the value must be all the text there is.
-function isLoneText(chunk: SemanticMarkupChunk, path: ReadonlyArray<number>): boolean {
-	return (chunk.loneTextPaths ?? []).some(
+function isLoneText(
+	input: AddressInput,
+	chunk: SemanticMarkupChunk,
+	path: ReadonlyArray<number>,
+): boolean {
+	return (input.semanticGraph.markup.loneTextPaths?.[chunk.id] ?? []).some(
 		(lone) => lone.length === path.length && lone.every((step, at) => step === path[at]),
 	);
 }
