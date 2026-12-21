@@ -29,9 +29,9 @@ export function shotPlacement(at: number) {
 	};
 }
 
-/** Pages still on the old app and pages moved; `null` before a coverage run. */
+/** Pages still on the old app and pages moved; `null` when the log has no page count. */
 export function pileCounts(app: ShowcaseApp): { readonly old: number; readonly moved: number } | null {
-	return app.coverage ? { old: app.coverage.total - app.coverage.ported, moved: app.coverage.ported } : null;
+	return app.pages ? { old: app.pages.total - app.pages.moved, moved: app.pages.moved } : null;
 }
 
 /** A pile's drawn height: in proportion to every page of the app, at least one sheet when it holds any. */

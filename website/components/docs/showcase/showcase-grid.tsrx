@@ -10,7 +10,7 @@ const movedLabel = PILES.moved + PILES.w / 2;
 const labelY = PILES.base + 17;
 
 export default function ShowcaseGrid() @{
-	<ul class="showcase" aria-label="Apps being moved with Markless Migrate">
+	<ul class="showcase" aria-label="Apps moved with Markless Migrate">
 		@for (const card of cards; key card.slug) {
 			<li class={'card tone-' + card.tone}>
 				<Link href="/start/migrate/[app]" params={{ app: card.slug }} class="hit">
@@ -19,8 +19,12 @@ export default function ShowcaseGrid() @{
 							@for (const layer of DESK_LAYERS; key layer) {
 								<use href={asset(card.sketch) + '#' + layer} class={'l-' + layer} />
 							}
-							<text class="pile-label" x={oldLabel} y={labelY} text-anchor="middle">old pages</text>
-							<text class="pile-label" x={movedLabel} y={labelY} text-anchor="middle">moved</text>
+							@if (card.progress) {
+								<>
+									<text class="pile-label" x={oldLabel} y={labelY} text-anchor="middle">old pages</text>
+									<text class="pile-label" x={movedLabel} y={labelY} text-anchor="middle">moved</text>
+								</>
+							}
 						</g>
 						<g class="cast">
 							@for (const layer of CAST_LAYERS; key layer) {
@@ -45,7 +49,9 @@ export default function ShowcaseGrid() @{
 						</g>
 					</svg>
 					<span class="name">{card.name}</span>
-					<span class="progress">{card.progress}</span>
+					@if (card.progress) {
+						<span class="progress">{card.progress}</span>
+					}
 					<span class="quiet">
 						Was built with
 						@if (card.mark) {
@@ -53,7 +59,9 @@ export default function ShowcaseGrid() @{
 						}
 						{card.builtWith}
 					</span>
-					<span class="quiet">Checks passed: {card.checksPassed}</span>
+					@if (card.check) {
+						<span class="quiet">{card.check}</span>
+					}
 					@if (card.before && card.after) {
 						<span class="quiet">
 							JavaScript at load: {card.before}
@@ -63,6 +71,11 @@ export default function ShowcaseGrid() @{
 						</span>
 					}
 				</Link>
+				@if (card.preview) {
+					<p class="quiet try">
+						Try it: <a href={card.preview}>{card.previewHost}</a>
+					</p>
+				}
 			</li>
 		}
 		<style>
@@ -227,6 +240,11 @@ export default function ShowcaseGrid() @{
 				color: color-mix(in oklch, var(--ink) 66%, var(--paper));
 				font-size: var(--step--1);
 				line-height: 1.35;
+			}
+
+			.try {
+				margin: 0.1em 0 0;
+				overflow-wrap: anywhere;
 			}
 
 			.logo {

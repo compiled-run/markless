@@ -18,6 +18,36 @@
 			"source": "/start/existing-site",
 			"destination": "/start/migrate",
 			"permanent": true
+		},
+		{
+			"source": "/start/migrate/next-dashboard",
+			"destination": "/start/migrate#apps-moved-so-far",
+			"permanent": false
+		},
+		{
+			"source": "/start/migrate/remix-notes",
+			"destination": "/start/migrate#apps-moved-so-far",
+			"permanent": false
+		},
+		{
+			"source": "/start/migrate/conduit",
+			"destination": "/start/migrate#apps-moved-so-far",
+			"permanent": false
+		},
+		{
+			"source": "/start/migrate/htmx-org",
+			"destination": "/start/migrate#apps-moved-so-far",
+			"permanent": false
+		},
+		{
+			"source": "/start/migrate/alpinejs-dev",
+			"destination": "/start/migrate#apps-moved-so-far",
+			"permanent": false
+		},
+		{
+			"source": "/start/migrate/shadcn-admin",
+			"destination": "/start/migrate#apps-moved-so-far",
+			"permanent": false
 		}
 	]
 }
