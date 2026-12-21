@@ -312,6 +312,7 @@ export function emitSourceModule(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -758,12 +759,22 @@ function nestedRepeatsLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedCollections = false,
+	linkedPartRows = false,
 ): string | null {
 	if (!linked && !demandsKeyedRepeatModule(runtimeDemandMap, NESTED_REPEATS_RUNTIME_MODULE_ID))
 		return null;
 	return [
-		'globalThis.__marklessNestedRepeats ??= (...input) =>',
-		"\timport('@markless/web/fns/nested-repeats').then((nested) => nested.wireNestedRepeats(...input));",
+		// This wiring covers every nested list the plain one does, so it takes the place of one an earlier page installed.
+		...(linkedPartRows ||
+		demandsKeyedRepeatModule(runtimeDemandMap, NESTED_PART_ROWS_RUNTIME_MODULE_ID)
+			? [
+					'globalThis.__marklessNestedRepeats = (...input) =>',
+					"\timport('@markless/web/fns/nested-part-rows').then((nested) => nested.wireNestedPartRows(...input));",
+				]
+			: [
+					'globalThis.__marklessNestedRepeats ??= (...input) =>',
+					"\timport('@markless/web/fns/nested-repeats').then((nested) => nested.wireNestedRepeats(...input));",
+				]),
 		// A nested list worked out from an expression per enclosing row loads its own module, so other nested lists do not.
 		...(linkedCollections ||
 		demandsKeyedRepeatModule(runtimeDemandMap, NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID)
@@ -849,6 +860,7 @@ function componentRowLoader(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -897,6 +909,7 @@ function clientRowMintLoader(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -915,6 +928,7 @@ function clientRowMintLoader(input: {
 			input.runtimeDemandMap,
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
+			input.linkedNestedPartRows,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
 		rowBehaviorsLoader(input.runtimeDemandMap),
@@ -960,6 +974,7 @@ function demandsKeyedRepeatModule(runtimeDemandMap: unknown, moduleId: string): 
 
 const ROW_MINT_RUNTIME_MODULE_ID = 'web/fns/row-mint';
 const NESTED_REPEATS_RUNTIME_MODULE_ID = 'web/fns/nested-repeats';
+const NESTED_PART_ROWS_RUNTIME_MODULE_ID = 'web/fns/nested-part-rows';
 const NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID = 'web/fns/nested-row-collection';
 const UPDATE_MOMENTS_RUNTIME_MODULE_ID = 'web/fns/update-moments';
 const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
@@ -1036,6 +1051,7 @@ export function emitResumeModule(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -1184,6 +1200,7 @@ export function emitResumeModule(input: {
 			input.runtimeDemandMap,
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
+			input.linkedNestedPartRows,
 		),
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true),
 		rowBehaviorsLoader(input.runtimeDemandMap),

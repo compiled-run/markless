@@ -174,9 +174,21 @@ test('a wrapper holding an item-only branch beside a component renders its whole
 	expect(rowRecord(compiled)?.rowTemplate).toBeUndefined();
 });
 
-test('a wrapper holding a page-state branch beside a component warns, naming the branch', async () => {
+test('a wrapper holding a page-state branch beside a component flips that branch in its rendered row', async () => {
 	const compiled = await compilePage(
 		`<ul>@for (const row of rows; key row.id) { <li>@if (chosen === 'a') { <em>on</em> }<Cell label={row.label} /></li> }</ul>`,
+	);
+
+	expect(rowMintWarnings(compiled)).toEqual([]);
+	expect(rowRecord(compiled)?.rowComponent?.rowChunkId).toBeDefined();
+	expect(rowRecord(compiled)?.rowTemplate?.branchSlots).toEqual([
+		expect.objectContaining({ arms: [{ html: '<em>on</em>' }, { html: '' }] }),
+	]);
+});
+
+test('a page-state branch whose arm renders a component warns, naming the branch', async () => {
+	const compiled = await compilePage(
+		`<ul>@for (const row of rows; key row.id) { <li>@if (chosen === 'a') { <Cell label={row.label} /> }</li> }</ul>`,
 	);
 
 	expect(rowMintWarnings(compiled)).toEqual([

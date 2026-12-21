@@ -819,9 +819,14 @@ export type ProtocolViewPayload = {
 		 * whose child is declared in the same module; anything else is refused, so
 		 * the served behaviour stands and the record is byte-identical.
 		 *
-		 * `rowChunkId` replaces `componentEdgeId` for a row whose markup an @if or
-		 * @switch over the row item picks: the client renders that owner chunk
-		 * whole, the way the server did, instead of one edge.
+		 * `rowChunkId` replaces `componentEdgeId` for a row neither its markup nor
+		 * one component can finish: the client renders that owner chunk whole, the
+		 * way the server did, instead of one edge. Lists nested in the row are left
+		 * out of the chunk named here, since their own records build their rows.
+		 * When the page can change something the row shows, `rowTemplate` rides
+		 * along to patch it in place: its html holds one empty `<template>` for each
+		 * element or block a component renders at that spot, so counting elements in
+		 * it reaches the same place it does in a live row. Nothing is built from it.
 		 */
 		readonly rowComponent?: {
 			readonly componentEdgeId?: string;

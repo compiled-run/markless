@@ -26,10 +26,10 @@ test('default compiler passes declare stable artifact boundaries', () => {
 		'symbol-resolver',
 		'render-data',
 		'projection-arms',
-		'public-render-plan',
 		'capture-analysis',
 		'protocol-state',
 		'protocol-view',
+		'public-render-plan',
 		'public-render-module',
 		'server-only-props',
 		'payload-scripts',
@@ -76,7 +76,7 @@ test('default compiler passes declare stable artifact boundaries', () => {
 			expect.objectContaining({
 				passId: 'public-render-plan',
 				description: expect.stringContaining('public render'),
-				consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver'],
+				consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver', 'protocolView'],
 				produces: ['publicRenderPlan'],
 			}),
 			expect.objectContaining({

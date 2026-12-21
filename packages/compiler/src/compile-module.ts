@@ -44,6 +44,7 @@ import { emitPublicRenderModule } from './passes/public-render/module.ts';
 import { planPublicRender } from './passes/public-render/plan.ts';
 import { createProtocolStatePayloadFromArena } from './passes/protocol-state.ts';
 import { createProtocolViewPayload } from './passes/protocol-view.ts';
+import { withListlessRowChunks } from './passes/row-chunk-plan.ts';
 import { createRenderData } from './passes/render-data/index.ts';
 import {
 	componentFirstUseReach,
@@ -400,6 +401,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 							semanticGraph,
 							payloadArena: inputs.payloadArena as PayloadArenaArtifact,
 							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+							protocolView: inputs.protocolView as CompileTsrxModuleResult['protocolView'],
 						}),
 					};
 				},
@@ -418,7 +420,10 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						publicRenderModule: emitPublicRenderModule({
 							source: sourceInput(inputs.source),
 							semanticGraph,
-							renderData: inputs.renderData as RenderDataArtifact,
+							renderData: withListlessRowChunks(
+								inputs.renderData as RenderDataArtifact,
+								inputs.protocolView as CompileTsrxModuleResult['protocolView'],
+							),
 							publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
 							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 							captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,

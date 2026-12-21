@@ -109,6 +109,13 @@ export type KeyedRepeatRowMintRefusal =
 	| { readonly kind: 'attribute'; readonly attributeName: string }
 	| { readonly kind: 'style-object' }
 	| { readonly kind: 'between-lists' }
+	/** A value the page changes that a live row gives the browser no way to find again. */
+	| {
+			readonly kind: 'unplaced-value';
+			readonly read: string;
+			readonly attributeName?: string;
+			readonly cause: 'beside-text' | 'uncounted';
+	  }
 	| {
 			readonly kind: 'unfillable-read';
 			/** The read in the author's own words, so the clause names it, not its category. */
@@ -128,8 +135,8 @@ export function keyedRepeatRowMintUnsupportedDiagnostic(input: {
 		severity: KEYED_REPEAT_ROW_MINT_UNSUPPORTED_SEVERITY,
 		phase: PUBLIC_RENDER_PHASE,
 		title: 'This list can never grow in the browser',
-		message: `${cause.message} The browser has no renderer, so a row that arrives after the page loads has no markup to be built from: this list will render the rows the server sent, reorder them and remove them, and silently ignore every new one.`,
-		why: 'The payload carries one row of finished markup so the browser can build a row the server never rendered. It can fill text and attributes read off the row item or off a state cell the page holds, and nothing else, so a row needing anything more ships no template at all.',
+		message: `${cause.message} The browser cannot build a row like this for an item that arrives after the page loads: this list will render the rows the server sent, reorder them and remove them, and silently ignore every new one.`,
+		why: 'The browser builds a new row from its markup, or by running the components in it, and then has to find every element in the row that handles an event or shows a value the page can change. A row it cannot draw, or cannot keep current once drawn, ships nothing to build from.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: PUBLIC_RENDER_PLAN_PASS_ID,
 		artifactKeys: ['publicRenderPlan'],
@@ -339,6 +346,21 @@ function refusalCause(
 				suggestion:
 					'Wrap one of the two nested @for lists in its own element, so the element holding the value has nested rows on one side only.',
 			};
+		case 'unplaced-value': {
+			const value = refusal.attributeName
+				? `sets ${refusal.attributeName} from \`${refusal.read}\``
+				: `shows \`${refusal.read}\``;
+			return refusal.cause === 'beside-text'
+				? {
+						message: `This @for row over ${itemName} ${value}, which reads page state, beside something else in the same element, so the browser cannot tell which part of that element to change.`,
+						suggestion: `Give the value an element of its own, such as <span>{${refusal.read}}</span>.`,
+					}
+				: {
+						message: `This @for row over ${itemName} ${value}, which reads page state, after a component or list whose number of elements is only known when it renders, so the browser cannot count to that element.`,
+						suggestion:
+							'Put the element in front of that component or list, or wrap the component or list in an element of its own.',
+					};
+		}
 		case 'unfillable-read':
 			return {
 				message: `This @for row over ${itemName} ${refusal.attributeName ? `sets ${refusal.attributeName} from` : 'renders'} ${refusal.read}, which only rendering produces - the browser fills a row from ${itemName} and from state the page holds, and this is neither.`,

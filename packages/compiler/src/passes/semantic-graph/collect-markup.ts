@@ -124,6 +124,7 @@ type ChunkBuilder = {
 	readonly texts?: NonNullable<SemanticMarkupChunk['texts']>[number][] | null;
 	readonly attributes?: NonNullable<SemanticMarkupChunk['attributes']>[number][] | null;
 	noscriptContents?: NonNullable<SemanticMarkupChunk['noscriptContents']>[number][];
+	loneTextPaths?: ReadonlyArray<number>[];
 };
 
 type WithoutStaticIndex<Slot> = Slot extends unknown ? Omit<Slot, 'staticIndex'> : never;
@@ -751,7 +752,10 @@ function emitNode(
 		if (detachedContentMode(tag)) context.inDetachedContent = true;
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
-		emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		const slotCount = builder.slots.length;
+		const childCount = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		if (repeat && childCount === 1 && builder.slots[slotCount]?.kind === 'text')
+			(builder.loneTextPaths ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;
 		const end = builder.statics[staticIndex]!.length;
 		if (tag === 'noscript' && end > start && builder.statics.length - 1 === staticIndex)

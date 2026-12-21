@@ -1,0 +1,463 @@
+import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
+import type {
+	RenderDataArtifact,
+	SemanticGraphArtifact,
+	SemanticMarkupChunk,
+	SemanticMarkupSlot,
+} from '../artifacts.ts';
+import {
+	childPartMints,
+	constantInBrowser,
+	expressionSlotValue,
+	mintableSlotValue,
+	rowArmIsMintable,
+	rowOnlyContentIsMintable,
+	type RowMintInput,
+} from './row-mint.ts';
+import { elementAddress } from './semantic-graph/projection-placement.ts';
+
+type RowTemplate = NonNullable<
+	NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['rowTemplate']
+>;
+type BranchSlot = NonNullable<RowTemplate['branchSlots']>[number];
+type RowBranch = Extract<SemanticMarkupSlot, { readonly kind: 'branch' }>;
+
+/** What building a row from its whole chunk takes: the chunk to render, and what keeps a live row current. */
+export type RowChunkPlan = {
+	readonly componentName: string;
+	readonly rowChunkId: string;
+	/** Absent when nothing outside the row item changes what the row's own markup shows. */
+	readonly rowTemplate?: RowTemplate;
+};
+
+export type RowChunkPlanInput = RowMintInput & {
+	readonly semanticGraph: SemanticGraphArtifact;
+	readonly branches: RenderDataArtifact['branches'];
+	readonly rowChunkId: string;
+	readonly rowNames: ReadonlyArray<string>;
+	/** Whether a nested list builds its own rows inside a row the browser built. */
+	readonly nestedListMints: (repeatId: string, armChunkId?: string) => boolean;
+	/** A branch every arm of which the row template rebuilds by itself. */
+	readonly plainBranch: (slot: RowBranch) => BranchSlot | null;
+	readonly branchTest: (slot: RowBranch) => ProtocolRowTemplateSlotValue | null;
+};
+
+/** The row chunk without its nested lists, whose own records build their rows once the row is wired. */
+const LISTLESS = ':own';
+
+/** A row the browser renders whole, refused when something wired or live in it has no place a live row can be counted to. */
+export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
+	const chunk = input.chunks.find((candidate) => candidate.id === input.rowChunkId);
+	if (!chunk?.componentName) return null;
+	if (
+		!chunk.slots.some(
+			(slot) =>
+				slot.kind === 'branch' || slot.kind === 'async' || slot.kind === 'child-component',
+		)
+	)
+		return null;
+	// One row element holds everything, so the row's root is that element whichever arm renders.
+	if (chunk.hosts.filter((host) => host.coordinate.path.length === 1).length !== 1) return null;
+	if (
+		!chunk.slots.every(
+			(slot) =>
+				slot.coordinate.path[0] === 0 &&
+				(slot.kind === 'attribute' || slot.coordinate.path.length > 1),
+		)
+	)
+		return null;
+	const row = liveContent(input, chunk);
+	if (!row) return null;
+	const branchSlots: BranchSlot[] = [];
+	let live = row.live;
+	for (const slot of chunk.slots) {
+		if (slot.kind !== 'branch') continue;
+		const branch = rowBranch(input, chunk, slot, row.markup);
+		if (!branch) return null;
+		live ||= branch.live;
+		branchSlots.push(branch.slot);
+	}
+	return {
+		componentName: chunk.componentName,
+		rowChunkId: holdsList(input.chunks, chunk) ? chunk.id + LISTLESS : chunk.id,
+		...(live
+			? {
+					rowTemplate: {
+						html: row.markup.html,
+						...(readsExpressions(row.slots, branchSlots)
+							? { componentName: chunk.componentName }
+							: {}),
+						...row.slots,
+						// Present even when empty: a part that opens with an @if takes one step however many elements it shows.
+						branchSlots,
+					},
+				}
+			: {}),
+	};
+}
+
+function rowBranch(
+	input: RowChunkPlanInput,
+	rowChunk: SemanticMarkupChunk,
+	slot: RowBranch,
+	markup: CountedMarkup,
+): { readonly slot: BranchSlot; readonly live: boolean } | null {
+	const parent = addressOf(input, rowChunk.id, slot.coordinate.path);
+	const place = { path: markup.at(slot.coordinate.path) };
+	const plain = input.plainBranch(slot);
+	const armIsWired = slot.armTemplateIds.some((id) =>
+		input.chunks
+			.find((candidate) => candidate.id === id)
+			?.hosts.some((host) => input.wiredHostIds?.has(host.hostNodeId)),
+	);
+	if (
+		plain &&
+		(readsPage(input, rowChunk, plain) || armIsWired || armHoldsLive(input, rowChunk, plain))
+	)
+		return parent && parent.every((step) => step >= 0)
+			? { slot: { ...plain, ...place }, live: true }
+			: null;
+	// An arm that renders a component is drawn with its row, so only the row item may pick it.
+	const site = input.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
+	const test = input.branchTest(slot);
+	if (!site || site.asyncBoundaryId || !test || readsPage(input, rowChunk, test)) return null;
+	const arms: Array<BranchSlot['arms'][number]> = [];
+	let live = false;
+	for (const armChunkId of slot.armTemplateIds) {
+		const arm = input.chunks.find((candidate) => candidate.id === armChunkId);
+		if (!arm || arm.hosts.some((host) => input.unregistrableHostIds?.has(host.hostNodeId)))
+			return null;
+		const content = liveContent(input, arm, armChunkId);
+		if (!content) return null;
+		live ||= content.live;
+		arms.push({ html: content.markup.html, ...content.slots });
+	}
+	if (live && !parent?.every((step) => step >= 0)) return null;
+	return {
+		slot: {
+			...place,
+			branchId: slot.branchSiteId,
+			...(site.armTests ? { armTests: site.armTests } : {}),
+			arms,
+			...test,
+		},
+		live,
+	};
+}
+
+type LiveSlots = Pick<RowTemplate, 'textSlots' | 'attributeSlots'>;
+type CountedMarkup = {
+	readonly html: string;
+	/** Where a node path of the chunk stands in `html`. */
+	readonly at: (path: ReadonlyArray<number>) => ReadonlyArray<number>;
+};
+
+// The chunk's own markup with what the page can change in it, or null when something in it could not follow the page.
+function liveContent(
+	input: RowChunkPlanInput,
+	chunk: SemanticMarkupChunk,
+	armChunkId?: string,
+): { readonly markup: CountedMarkup; readonly slots: LiveSlots; readonly live: boolean } | null {
+	const wired = chunk.hosts.filter((host) => input.wiredHostIds?.has(host.hostNodeId) ?? true);
+	if (wired.some((host) => !addressOf(input, chunk.id, host.coordinate.path))) return null;
+	const markup = countedMarkup(input, chunk, armChunkId !== undefined);
+	const textSlots: Array<NonNullable<LiveSlots['textSlots']>[number]> = [];
+	const attributeSlots: Array<NonNullable<LiveSlots['attributeSlots']>[number]> = [];
+	let holdsNestedList = false;
+	for (const slot of chunk.slots) {
+		if (slot.kind === 'text' || slot.kind === 'attribute') {
+			if (slot.kind === 'attribute' && slot.selectedOption) continue;
+			const value =
+				mintableSlotValue(slot) ??
+				expressionSlotValue(
+					slot,
+					input.semanticGraph,
+					chunk.componentName,
+					new Set(input.rowNames),
+				);
+			if (!value) return null;
+			if (!readsPage(input, chunk, value)) continue;
+			if (unplacedCause(input, chunk, slot)) return null;
+			const path = markup.at(slot.coordinate.path);
+			if (slot.kind === 'text') textSlots.push({ path, ...value });
+			else attributeSlots.push({ path, name: slot.name, ...value });
+			continue;
+		}
+		if (slot.kind === 'repeat') {
+			// A list redrawn with its row starts empty, so an @empty arm in it would be taken for one already on screen.
+			if (slot.emptyTemplateId || !input.nestedListMints(slot.repeatId, armChunkId))
+				return null;
+			holdsNestedList = true;
+			continue;
+		}
+		if (slot.kind === 'branch') {
+			// The row's own branches are planned by the caller; one inside an arm is drawn with that arm.
+			if (
+				armChunkId &&
+				!rowOnlyContentIsMintable(input, slot, chunk.componentName, input.rowNames)
+			)
+				return null;
+			continue;
+		}
+		if (slot.kind === 'async') {
+			if (
+				!Object.values(slot.armTemplateIds).every(
+					(id) => !id || rowArmIsMintable(input, id, new Set(), input.rowNames),
+				)
+			)
+				return null;
+			continue;
+		}
+		if (slot.kind !== 'child-component') return null;
+		if (!childPartMints(input, chunk, slot, input.rowNames)) return null;
+	}
+	return {
+		markup,
+		slots: {
+			...(textSlots.length > 0 ? { textSlots } : {}),
+			...(attributeSlots.length > 0 ? { attributeSlots } : {}),
+		},
+		live:
+			textSlots.length > 0 ||
+			attributeSlots.length > 0 ||
+			// The row's own events count from its root; an arm's need the arm the row shows.
+			(armChunkId !== undefined && (wired.length > 0 || holdsNestedList)),
+	};
+}
+
+/** The chunk's markup with an inert element for each step a part takes, so elements count as they do in a live row. */
+function countedMarkup(
+	input: RowChunkPlanInput,
+	chunk: SemanticMarkupChunk,
+	arm: boolean,
+): CountedMarkup {
+	const steps = chunk.slots.flatMap((slot) => {
+		// The runtime counts the row's own branches itself.
+		if (
+			slot.kind === 'branch' ? !arm : slot.kind !== 'child-component' && slot.kind !== 'async'
+		)
+			return [];
+		const path = slot.coordinate.path;
+		const before = addressOf(input, chunk.id, path)?.at(-1);
+		const after = addressOf(input, chunk.id, [...path.slice(0, -1), path.at(-1)! + 1])?.at(-1);
+		if (before === undefined || after === undefined || before < 0 || after < 0) return [];
+		return [{ slot, path, count: after - before }];
+	});
+	return {
+		html: chunk.statics
+			.map(
+				(text, staticIndex) =>
+					text +
+					// Inert, and the one element every parent keeps where it was written, a table row included.
+					'<template></template>'.repeat(
+						steps.find((step) => step.slot.staticIndex === staticIndex)?.count ?? 0,
+					),
+			)
+			.join(''),
+		at: (path) =>
+			path.map((step, depth) =>
+				steps.reduce(
+					(at, { path: part, count }) =>
+						part.length === depth + 1 &&
+						part[depth]! < step &&
+						part.slice(0, depth).every((own, level) => own === path[level])
+							? at + count
+							: at,
+					step,
+				),
+			),
+	};
+}
+
+type AddressInput = Pick<
+	RowChunkPlanInput,
+	'chunks' | 'semanticGraph' | 'componentEdges' | 'importedModuleInterfaces'
+>;
+
+function addressOf(
+	input: AddressInput,
+	chunkId: string,
+	path: ReadonlyArray<number>,
+): ReadonlyArray<number> | null {
+	return elementAddress({
+		chunks: input.semanticGraph.markup.chunks,
+		branchSites: input.semanticGraph.branchSites,
+		...(input.importedModuleInterfaces
+			? {
+					componentEdges: input.componentEdges,
+					importedModuleInterfaces: input.importedModuleInterfaces,
+				}
+			: {}),
+		chunkId,
+		path,
+	});
+}
+
+// Why the browser could not find this value's element again in a live row, or null when it can.
+function unplacedCause(
+	input: AddressInput,
+	chunk: SemanticMarkupChunk,
+	slot: SemanticMarkupSlot,
+): 'beside-text' | 'uncounted' | null {
+	const text = slot.kind === 'text';
+	const element = text ? slot.coordinate.path.slice(0, -1) : slot.coordinate.path;
+	if (!addressOf(input, chunk.id, element)?.every((step) => step >= 0)) return 'uncounted';
+	return text && !isLoneText(chunk, slot.coordinate.path) ? 'beside-text' : null;
+}
+
+/** The first page value in a row's markup, or in an arm of its branches, that no live row could keep current. */
+export function unplacedRowValue(
+	input: AddressInput & { readonly rowNames: ReadonlySet<string> },
+	chunkId: string,
+): {
+	readonly read: string;
+	readonly attributeName?: string;
+	readonly cause: 'beside-text' | 'uncounted';
+} | null {
+	const chunk = input.chunks.find((candidate) => candidate.id === chunkId);
+	for (const slot of chunk?.slots ?? []) {
+		if (slot.kind === 'branch') {
+			for (const armChunkId of slot.armTemplateIds) {
+				const found = unplacedRowValue(input, armChunkId);
+				if (found) return found;
+			}
+			continue;
+		}
+		if (slot.kind !== 'text' && slot.kind !== 'attribute') continue;
+		const graph = input.semanticGraph;
+		const value =
+			mintableSlotValue(slot) ??
+			expressionSlotValue(slot, graph, chunk!.componentName, input.rowNames);
+		if (!value || !readsPage(input, chunk!, value)) continue;
+		const cause = unplacedCause(input, chunk!, slot);
+		if (!cause) continue;
+		return {
+			read:
+				'source' in value
+					? value.source
+					: 'graphNodeId' in value
+						? [
+								graph.graphBindings.find(
+									(binding) => binding.id === value.graphNodeId,
+								)?.name ?? value.graphNodeId,
+								...value.graphPath,
+							].join('.')
+						: '',
+			...(slot.kind === 'attribute' ? { attributeName: slot.name } : {}),
+			cause,
+		};
+	}
+	return null;
+}
+
+function readsPage(
+	input: AddressInput,
+	chunk: SemanticMarkupChunk,
+	value: ProtocolRowTemplateSlotValue,
+): boolean {
+	const reads =
+		'graphNodeId' in value
+			? [value.graphNodeId]
+			: 'reads' in value
+				? (value.reads ?? []).map((read) => read.graphNodeId)
+				: [];
+	return reads.some((id) => !constantInBrowser(input.semanticGraph, chunk.componentName, id));
+}
+
+function armHoldsLive(
+	input: RowChunkPlanInput,
+	chunk: SemanticMarkupChunk,
+	branch: BranchSlot,
+): boolean {
+	return branch.arms.some((arm) =>
+		[...(arm.textSlots ?? []), ...(arm.attributeSlots ?? [])].some((slot) =>
+			readsPage(input, chunk, slot),
+		),
+	);
+}
+
+function readsExpressions(row: LiveSlots, branches: ReadonlyArray<BranchSlot>): boolean {
+	return [row, ...branches.flatMap((branch) => branch.arms)]
+		.flatMap((owner) => [...(owner.textSlots ?? []), ...(owner.attributeSlots ?? [])])
+		.concat(branches as never)
+		.some((slot) => 'source' in slot);
+}
+
+// A write replaces the whole text of its element, so the value must be all the text there is.
+function isLoneText(chunk: SemanticMarkupChunk, path: ReadonlyArray<number>): boolean {
+	return (chunk.loneTextPaths ?? []).some(
+		(lone) => lone.length === path.length && lone.every((step, at) => step === path[at]),
+	);
+}
+
+function holdsList(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	chunk: SemanticMarkupChunk,
+): boolean {
+	return chunk.slots.some(
+		(slot) =>
+			slot.kind === 'repeat' ||
+			(slot.kind === 'branch' &&
+				slot.armTemplateIds.some((id) => {
+					const arm = chunks.find((candidate) => candidate.id === id);
+					return arm !== undefined && holdsList(chunks, arm);
+				})),
+	);
+}
+
+/** Render data with the listless copy of every row chunk a record names, for the browser's row render. */
+export function withListlessRowChunks(
+	renderData: RenderDataArtifact,
+	protocolView: ProtocolViewPayload,
+): RenderDataArtifact {
+	const copies: SemanticMarkupChunk[] = [];
+	const copy = (chunkId: string): string => {
+		const chunk = renderData.chunks.find((candidate) => candidate.id === chunkId);
+		if (!chunk || !holdsList(renderData.chunks, chunk)) return chunkId;
+		const id = chunkId + LISTLESS;
+		if (!copies.some((made) => made.id === id))
+			copies.push({
+				...chunk,
+				id,
+				slots: chunk.slots.flatMap((slot): SemanticMarkupSlot[] =>
+					slot.kind === 'repeat'
+						? []
+						: slot.kind === 'branch'
+							? [{ ...slot, armTemplateIds: slot.armTemplateIds.map(copy) }]
+							: [slot],
+				),
+			});
+		return id;
+	};
+	for (const repeat of protocolView.keyedRepeats ?? []) {
+		const named = repeat.rowComponent?.rowChunkId;
+		if (named?.endsWith(LISTLESS)) copy(named.slice(0, -LISTLESS.length));
+	}
+	return copies.length > 0
+		? { ...renderData, chunks: [...renderData.chunks, ...copies] }
+		: renderData;
+}
+
+/** The branches of every row the browser draws whole, arms included. */
+export function rowDrawnBranchIds(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	protocolView: ProtocolViewPayload,
+): ReadonlySet<string> {
+	const drawn = new Set<string>();
+	const visit = (chunkId: string): void => {
+		for (const slot of chunks.find((candidate) => candidate.id === chunkId)?.slots ?? []) {
+			if (slot.kind !== 'branch') continue;
+			drawn.add(slot.branchSiteId);
+			slot.armTemplateIds.forEach(visit);
+		}
+	};
+	for (const repeat of protocolView.keyedRepeats ?? [])
+		if (repeat.rowComponent?.rowChunkId) visit(repeat.rowComponent.rowChunkId);
+	return drawn;
+}
+
+/** The chunks a browser-rendered row chunk may be drawn from: itself and its listless copy. */
+export const rowRenderChunkIds = (chunkId: string): ReadonlyArray<string> => [
+	chunkId,
+	chunkId + LISTLESS,
+];

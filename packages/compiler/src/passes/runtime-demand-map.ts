@@ -148,6 +148,8 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
+// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
 // A nested list worked out per enclosing row from an expression, folded only into a repeat that has one.
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
@@ -163,6 +165,20 @@ const ARM_LISTS = ['web/resume-arm-lists'];
 export const emptyArmShowsValues = (record: {
 	readonly emptyArm?: { readonly textSlots?: unknown; readonly attributeSlots?: unknown };
 }): boolean => !!(record.emptyArm?.textSlots ?? record.emptyArm?.attributeSlots);
+type NestingRecord = {
+	readonly id: string;
+	readonly enclosingRow?: { readonly repeatId: string };
+	readonly rowComponent?: { readonly rowChunkId?: string };
+};
+/** Whether a repeat's component rows stand in rows the browser renders whole. */
+export const nestsPartRows = (
+	record: NestingRecord,
+	records: ReadonlyArray<NestingRecord>,
+): boolean =>
+	!!record.rowComponent &&
+	records.some(
+		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));
 const FULL_RESUME_CORE = ['web/resume-locators'];
@@ -1132,6 +1148,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
+				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),

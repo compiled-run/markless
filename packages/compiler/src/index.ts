@@ -154,6 +154,7 @@ export { planSymbolResolver } from './passes/symbol-resolver.ts';
 
 export { componentExportPath, linkedComponentTarget } from './passes/link/component-target.ts';
 export {
+	importedNestedPartRows,
 	importedNestedRepeats,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,

@@ -27,12 +27,12 @@ import type {
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
 import { armChildRead, armHostPaths, type ArmHostPlacement } from './arm-child-content.ts';
+import { planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
 	mintableSlotValue,
 	payloadRecordHosts,
-	resolveRowChunkMint,
 	resolveRowComponentMint,
 	rowComponentReadsIndex,
 	slotReadsRow,
@@ -706,8 +706,10 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 			);
 			return (site?.armChunkIds ?? []).flatMap((chunkId, arm) => {
 				const hosts = branchArmHostPaths(input, chunkId);
+				// A component in an arm the browser rendered brings its own events with it.
+				const own = 'rowComponent' in built && built.rowComponent?.rowChunkId ? hostIdsOfChunk(input, chunkId) : undefined;
 				return events.flatMap((event) => {
-					const path = hosts.get(event.hostNodeId)?.path;
+					const path = own?.has(event.hostNodeId) === false ? undefined : hosts.get(event.hostNodeId)?.path;
 					return path ? [{ ...rowEvent(event, path), arm: { slot, arm } }] : [];
 				});
 			});
@@ -934,8 +936,10 @@ function rowArmRerenderReadsField(
 	);
 	const settledBy = new Set(asyncReads.map((read) => read.graphNodeId));
 	const reads = new Map<string, { readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>();
+	let readsSettled = false;
 	const add = (read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> }) => {
-		if (!settledBy.has(read.graphNodeId)) reads.set(`${read.graphNodeId}:${read.path.join('.')}`, read);
+		if (settledBy.has(read.graphNodeId)) readsSettled = true;
+		else reads.set(`${read.graphNodeId}:${read.path.join('.')}`, read);
 	};
 	let readsRow = false;
 	for (const chunkId of chunkIdsForChunkTree(input, tryChunkId, new Set(), false)) {
@@ -963,8 +967,8 @@ function rowArmRerenderReadsField(
 			add({ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath });
 	return {
 		...(reads.size > 0 && { rerenderReads: [...reads.values()] }),
-		// Text reading the row has no record to update in place, so a refresh redraws the arm.
-		...(readsRow && { rerendersOnRefresh: true as const }),
+		// A row's text has no record to update in place, so a refresh redraws the arm.
+		...((readsRow || readsSettled) && { rerendersOnRefresh: true as const }),
 	};
 }
 
@@ -1018,8 +1022,10 @@ function rowArmParent(
 	enclosing: RenderDataArtifact['repeats'][number],
 	hostNodeId: string,
 ): { readonly slot: number; readonly arm: number; readonly path: ReadonlyArray<number> } | undefined {
-	const branchSlots = mintableRowTemplate(input, enclosing, null).rowTemplate?.branchSlots ?? [];
-	for (const [slot, branch] of branchSlots.entries()) {
+	const template =
+		mintableRowTemplate(input, enclosing, null).rowTemplate ??
+		rowChunkPlan(input, enclosing)?.rowTemplate;
+	for (const [slot, branch] of (template?.branchSlots ?? []).entries()) {
 		const site = renderDataOf(input).branches.find(
 			(candidate) => candidate.branchSiteId === branch.branchId,
 		);
@@ -1140,8 +1146,12 @@ function mintableRowTemplate(
 	const chunk = renderDataOf(input).chunks.find(
 		(candidate) => candidate.id === render.rowChunkId,
 	);
-	// A row rendered whole from its chunk carries no markup of its own.
-	if (!chunk || mint?.rowChunkId) return {};
+	if (!chunk) return {};
+	// A row rendered whole from its chunk carries markup only to keep its live values current.
+	if (mint?.rowChunkId) {
+		const rowTemplate = rowChunkPlan(input, render)?.rowTemplate;
+		return rowTemplate ? { rowTemplate } : {};
+	}
 	// A child component has a graph, not a template - one instance per rendered
 	// row - so markup could never finish it. It is named by identity instead, in
 	// `rowComponent`; markup carries only the row element that wraps it, and a row
@@ -1488,10 +1498,53 @@ function rowComponentMint(
 	if (componentRow) return componentRow;
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
-	return resolveRowChunkMint({
-		...rowMintInput,
-		rowNames: semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName],
+	const plan = rowChunkPlan(input, render);
+	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
+}
+
+function rowChunkPlan(
+	input: ProtocolViewPayloadInput,
+	render: RenderDataArtifact['repeats'][number],
+): RowChunkPlan | null {
+	const graph = input.semanticGraph;
+	const semanticRepeat = graph?.keyedRepeats.find((candidate) => candidate.id === render.repeatId);
+	const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === render.rowChunkId);
+	const branches = renderDataOf(input).branches;
+	if (!graph || !chunk?.componentName) return null;
+	const rowNames = semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName];
+	const slotValue = (slot: SemanticMarkupSlot) =>
+		mintableSlotValue(slot) ??
+		expressionSlotValue(slot, graph, chunk.componentName, new Set(rowNames));
+	return planRowChunk({
+		...payloadRecordHosts(input.payloadArena.view),
+		semanticGraph: graph,
+		chunks: renderDataOf(input).chunks,
+		branches,
+		componentEdges: graph.componentEdges,
+		componentNames: graph.components.map((component) => component.name),
+		...(input.source?.importedModuleInterfaces
+			? { importedModuleInterfaces: input.source.importedModuleInterfaces }
+			: {}),
+		rowChunkId: render.rowChunkId,
+		rowNames,
+		nestedListMints: (repeatId, armChunkId) =>
+			nestedRepeatMints(input, render, repeatId, armChunkId),
+		plainBranch: (slot) => rowBranchSlot(input, render, chunk, slot, slotValue),
+		branchTest: (slot) => {
+			const branch = branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
+			return branch
+				? branchTestValue(input, branch, branchTestSlot(branch, slot.coordinate), slotValue)
+				: null;
+		},
 	});
+}
+
+function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {
+	return new Set(
+		renderDataOf(input)
+			.chunks.find((candidate) => candidate.id === chunkId)
+			?.hosts.map((host) => host.hostNodeId),
+	);
 }
 
 function componentSlotAt(
