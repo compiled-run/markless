@@ -138,3 +138,53 @@ test('an arm the update could not resolve still fails loudly', async () => {
 	});
 	expect(journal).toEqual([]);
 });
+
+test('a test value no arm matches shows no arm instead of throwing', async () => {
+	const start = { nodeType: 8, data: 'markless:branch:branch-site:0' };
+	const end = { nodeType: 8, data: '/markless:branch:branch-site:0' };
+	// An `@else if` chain nested in an @if: its test reads undefined once the outer test stops holding.
+	const graph = createRuntimeGraph({ cells: [{ graphNodeId: 'computed:pick', value: 0 }] });
+	const journal: Journal = [];
+	const resume = createResumeRuntime({
+		root: element('DIV', [start, end]),
+		graph,
+		view: {
+			locators: [{ hostNodeId: 'h0', strategy: 'dom-order', index: 0, tagName: 'div' }],
+			events: [],
+			domUpdates: [],
+			behaviors: [],
+			elementHandles: [],
+			asyncBoundaries: [],
+			branches: [
+				{
+					id: 'branch-site:0',
+					startAnchor: { strategy: 'dom-order-comment', index: 0 },
+					endAnchor: { strategy: 'dom-order-comment', index: 1 },
+					symbolId: 'symbol:branch',
+					testReads: [{ source: 'pick', graphNodeId: 'computed:pick', path: [] }],
+					armTests: [0, 1, 2],
+					declaredEmptyArms: [2],
+					takenArm: 0,
+				},
+			],
+		},
+		loadSymbol: () => (context: { arm: number }) => ({
+			arm: context.arm,
+			html: ['<b>one</b>', '<i>two</i>', ''][context.arm] ?? '',
+			resolved: context.arm >= 0 && context.arm <= 2,
+		}),
+		renderBranchHtml: (html: string) => (html ? [{ nodeType: 3, data: html }] : []),
+		applyDomJournal(entries: Journal) {
+			journal.push(...entries);
+		},
+	} as never);
+	await resume.start();
+
+	await graph.write({ graphNodeId: 'computed:pick', value: undefined });
+	await settled();
+
+	expect(journal).toEqual([
+		{ type: 'removeRange', locator: 'branch:branch-site:0' },
+		{ type: 'insertRange', locator: 'branch:branch-site:0:start', fragment: [] },
+	]);
+});

@@ -206,9 +206,10 @@ function createBranchRegistration(
 						(branch.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
 					)
 				: html;
-			// `resolved` means the module found this arm's parts, so empty text is a value.
+			// `resolved` means the module found this arm's parts, so empty text is a value; arm -1 is no arm matching.
 			if (
 				branchFragmentEmpty(fragment) &&
+				update.arm >= 0 &&
 				update.resolved !== true &&
 				!branch.declaredEmptyArms?.includes(update.arm)
 			)
