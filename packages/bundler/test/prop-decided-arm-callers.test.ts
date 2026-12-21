@@ -88,6 +88,57 @@ export default function Page() @{
 	);
 });
 
+test.fails('the refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
+	await expect(
+		buildPage('advice', {
+			'page.tsrx': `
+import { state } from '@markless/core';
+import { Panel } from './panel.tsrx';
+
+export default function Page() @{
+	let shown = state(false);
+	<main>
+		<button type="button" onClick={() => (shown = !shown)}>toggle</button>
+		<Panel open={shown} />
+	</main>
+}
+`,
+		}),
+	).rejects.toThrow(
+		/Keep that state in <Panel>, which holds the @if, instead of passing it as `open`.* Or pass `open` a value that does not change\. As a last resort, .*`hidden`.*hidden content stays in the page\./,
+	);
+});
+
+const kept = (own: string, shown: string) => `
+import { state } from '@markless/core';
+${own}
+export default function Page() @{
+	let open = state(false);
+	<main>
+		<button type="button" onClick={() => (open = !open)}>toggle</button>
+		${shown}
+	</main>
+}
+`;
+const frame = 'function Frame({ children }) @{ <section>{children}</section> }';
+const framed = '@if (open) { <Frame><b>text</b></Frame> }';
+
+test.each([
+	['state beside the @if', 'function Counter() @{ let count = state(0); <button onClick={() => count++}>{count}</button> }', '@if (open) { <Counter /> }'],
+	['a component with children imported from its own file', "import { Frame } from './frame.tsrx';", framed],
+	['a component with children hidden instead', frame, '<div hidden={!open}><Frame><b>text</b></Frame></div>'],
+])('what the refusal offers builds: %s', async (_, own, shown) => {
+	await expect(
+		buildPage('offered', { 'frame.tsrx': `export ${frame}`, 'page.tsrx': kept(own, shown) }),
+	).resolves.toBeUndefined();
+});
+
+test('a component with children declared beside the @if is the shape that needs its own file', async () => {
+	await expect(buildPage('same-file', { 'page.tsrx': kept(frame, framed) })).rejects.toThrow(
+		'<Frame> has to run to produce its content',
+	);
+});
+
 test('the build follows a prop handed through another component to the caller that passes state', async () => {
 	await expect(
 		buildPage('forwarded', {
