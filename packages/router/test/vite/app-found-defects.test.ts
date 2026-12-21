@@ -164,6 +164,7 @@ export default function Painted() @{
 // The page keys its data on whatever `gate` reads from the url, so each spelling puts a different value in the key.
 const searchedPage = (gate: string) => `import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
+import { Link } from '@markless/router';
 
 export default function Searched({ url }: PageProps) @{
 	const items = computed(async () => {
@@ -173,8 +174,8 @@ export default function Searched({ url }: PageProps) @{
 	});
 
 	<main>
-		<a data-testid="next" href={url.pathname + '?gate=' + url.pathname.slice(1) + '-next'}>Next</a>
-		<a data-testid="unrelated" href={url.pathname + '?gate=' + url.pathname.slice(1) + '-next&sort=new'}>Sort</a>
+		<Link data-testid="next" href={url.pathname + '?gate=' + url.pathname.slice(1) + '-next'} prefetch={false}>Next</Link>
+		<Link data-testid="unrelated" href={url.pathname + '?gate=' + url.pathname.slice(1) + '-next&sort=new'} prefetch={false}>Sort</Link>
 		@try {
 			<ul>
 				@for (const item of items; key item) {
@@ -762,8 +763,8 @@ test('streamed data keyed on the url read by iterating its query, on the whole u
 
 const askedFor = async (gate: string) => (await fetch(`${app.origin}/api/held-count?gate=${gate}`)).json();
 
-// An in-place navigation asks the server for the new page, which runs the data again whatever the key holds, so a
-// query param the data does not read asks once more for a URLSearchParams in the key just as for a string.
+// With no page fetched ahead, an in-place navigation asks the server for the new page, which runs the data again whatever
+// the key holds, so a query param the data does not read asks once more for a URLSearchParams in the key as for a string.
 test('a streamed answer keyed on url.searchParams follows the query in place as one keyed on a string does', async () => {
 	const unrelatedAsks: Record<string, number> = {};
 	for (const name of ['searched', 'searched-plain'])
