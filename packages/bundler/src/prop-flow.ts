@@ -18,6 +18,8 @@ import {
 	type GateVerdict,
 	type BrowserInputs,
 	type ModuleServerReads,
+	type GateFound,
+	type OpenedGate,
 } from './server-read-branches.ts';
 
 type PassedProp =
@@ -246,15 +248,6 @@ export type PropFlowRefusal = {
 
 export type ServerReadRefusal = PropFlowRefusal & { readonly docsUrl: string };
 
-type GateFound = {
-	readonly gate: BranchGate;
-	readonly changes: string;
-	readonly gateSource: string;
-	readonly gateComponent: string;
-	/** The component the branch holds. */
-	readonly renders?: string;
-};
-
 type Recorded = {
 	readonly flow: ModulePropFlow;
 	// A component edge's id to the file its child component lives in.
@@ -396,41 +389,46 @@ export class PropFlowRegistry {
 			for (const read of flow.serverReads?.reads ?? []) {
 				const sources = new Set([source]);
 				const own = read.shownIn.map((gates) => this.#gates(source, read.componentName, gates, sources));
-				const refused = own.some((shown) => shown.verdict === 'starts-open')
-					? undefined
-					: own.find((shown) => shown.verdict === 'browser-opens');
-				const found = refused?.gate
-					? { gate: refused.gate, changes: refused.changes!, gateSource: source, gateComponent: read.componentName }
-					: this.#rendersBehindBranch(source, read.componentName, new Set(), sources);
-				if (found)
-					refusals.push({
-						code: SERVER_READ_IN_BROWSER_BRANCH,
-						docsUrl: `https://markless.dev/errors/${SERVER_READ_IN_BROWSER_BRANCH}`,
-						source: found.gateSource,
-						...(found.gate.position ? { position: found.gate.position } : {}),
-						message: serverReadBranchMessage({ source, componentName: read.componentName, name: read.name, ...found }),
-						sources,
-					});
+				const inside = own.some((shown) => shown.verdict === 'starts-open')
+					? []
+					: own.flatMap((shown) =>
+							shown.opened.map((opened): GateFound => ({ ...opened, gateSource: source, gateComponent: read.componentName })),
+						);
+				const found = [...inside, ...this.#rendersBehindBranches(source, read.componentName, new Set(), sources)];
+				if (found.length === 0) continue;
+				const places = [...new Map(found.map((each) => [JSON.stringify([each.gateSource, each.gate.position, each.gate.construct, each.renders]), each])).values()];
+				const [{ gate, gateSource }] = places as [GateFound];
+				refusals.push({
+					code: SERVER_READ_IN_BROWSER_BRANCH,
+					docsUrl: `https://markless.dev/errors/${SERVER_READ_IN_BROWSER_BRANCH}`,
+					source: gateSource,
+					...(gate.position ? { position: gate.position } : {}),
+					message: serverReadBranchMessage({ source, componentName: read.componentName, name: read.name, places }),
+					sources,
+				});
 			}
 		return refusals;
 	}
 
-	// The first branch above a component, up to the page, that only the browser opens.
-	#rendersBehindBranch(source: string, componentName: string, seen: Set<string>, sources: Set<string>): GateFound | undefined {
+	// Every branch above a component, up to the page, that only the browser opens.
+	#rendersBehindBranches(source: string, componentName: string, seen: Set<string>, sources: Set<string>): GateFound[] {
 		const key = `${source}\0${componentName}`;
-		if (seen.has(key)) return undefined;
+		if (seen.has(key)) return [];
 		seen.add(key);
-		for (const caller of this.#callerSites(source, componentName)) {
+		return this.#callerSites(source, componentName).flatMap((caller) => {
 			const parent = caller.edge.parentComponentName;
 			sources.add(caller.source);
 			const gates = this.#modules.get(caller.source)?.flow.serverReads?.edgeGates[caller.edge.id] ?? [];
-			const { gate, changes } = this.#gates(caller.source, parent, gates, sources);
-			if (gate && changes)
-				return { gate, changes, gateSource: caller.source, gateComponent: parent, renders: componentName };
-			const above = this.#rendersBehindBranch(caller.source, parent, seen, sources);
-			if (above) return above;
-		}
-		return undefined;
+			return [
+				...this.#gates(caller.source, parent, gates, sources).opened.map((opened) => ({
+					...opened,
+					gateSource: caller.source,
+					gateComponent: parent,
+					renders: componentName,
+				})),
+				...this.#rendersBehindBranches(caller.source, parent, seen, sources),
+			];
+		});
 	}
 
 	// How a load of the page treats a place behind these gates, for every caller of the component that holds them.
@@ -439,8 +437,9 @@ export class PropFlowRegistry {
 		componentName: string,
 		gates: ReadonlyArray<BranchGate>,
 		sources: Set<string>,
-	): { readonly verdict: GateVerdict; readonly gate?: BranchGate; readonly changes?: string } {
+	): { readonly verdict: GateVerdict; readonly opened: ReadonlyArray<OpenedGate> } {
 		let verdict: GateVerdict = 'starts-open';
+		const opened: OpenedGate[] = [];
 		for (const gate of gates) {
 			const callers = gate.props.length > 0 ? this.#callerSites(source, componentName) : [];
 			for (const caller of callers.length > 0 ? callers : [undefined]) {
@@ -450,11 +449,14 @@ export class PropFlowRegistry {
 				const shown = gateVerdict(gate, changes !== undefined, (path) =>
 					caller ? this.#startOf(caller, path) : { known: false },
 				);
-				if (shown === 'browser-opens') return { verdict: shown, gate, changes };
+				if (shown === 'browser-opens' && changes !== undefined) {
+					opened.push({ gate, changes });
+					break;
+				}
 				if (shown === 'server-decides') verdict = shown;
 			}
 		}
-		return { verdict };
+		return { verdict: opened.length > 0 ? 'browser-opens' : verdict, opened };
 	}
 
 	#ownChanges(inputs: BrowserInputs): string | undefined {

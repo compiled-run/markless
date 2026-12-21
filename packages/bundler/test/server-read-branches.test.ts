@@ -168,3 +168,28 @@ test('the dev server refuses it as the build does, for the file being compiled',
 	expect(() => throwDevPropFlowRefusals(registry, '/app/page.tsrx')).toThrow('MARKLESS_SERVER_READ_IN_BROWSER_BRANCH');
 	expect(() => throwDevPropFlowRefusals(registry, '/app/other.tsrx')).not.toThrow();
 });
+
+test('a read shown in two closed branches is refused once, naming both', async () => {
+	const source = page(`${OPEN}\n\tlet wide = state(false);`, `${toggle} <button onClick={() => (wide = !wide)}>Wide</button> @if (open) { ${SHOWN} } @if (wide) { ${SHOWN} }`);
+	const found = await messages({ 'page.tsrx': source });
+	expect(found).toHaveLength(1);
+	expect(found[0]).toContain('behind 2 branches that only the browser opens');
+	expect(found[0]).toContain('@if (open)');
+	expect(found[0]).toContain('@if (wide)');
+});
+
+test('a read inside a closed branch of a closed branch is refused naming both', async () => {
+	const source = page(`${OPEN}\n\tlet wide = state(false);`, `${toggle} <button onClick={() => (wide = !wide)}>Wide</button> @if (open) { @if (wide) { ${SHOWN} } }`);
+	const found = await messages({ 'page.tsrx': source });
+	expect(found).toHaveLength(1);
+	expect(found[0]).toContain('@if (open)');
+	expect(found[0]).toContain('@if (wide)');
+});
+
+test('a component that reads server code, rendered in two closed branches, is refused naming both', async () => {
+	const source = placed(`${toggle} <button onClick={() => (wide = !wide)}>Wide</button> @if (open) { <Shelf /> } @if (wide) { <Shelf /> }`, 'let open = state(false);\n\tlet wide = state(false);');
+	const found = await messages({ 'shelf.tsrx': shelf, 'page.tsrx': source });
+	expect(found).toHaveLength(1);
+	expect(found[0]).toContain('@if (open)');
+	expect(found[0]).toContain('@if (wide)');
+});

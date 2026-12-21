@@ -181,6 +181,10 @@ decide):
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
+4. A page that wakes while a boundary still streams takes that boundary's
+   answers from the stream, one per value it reads, and asks for none of them
+   again. Only a value's first run may take it: a later run has a new input or
+   a save behind it, so it runs for real.
 
 ## D7. Navigation
 

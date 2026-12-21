@@ -366,6 +366,7 @@ const reloadApp = () =>
 		'server-read-steps',
 		'server-read-branches',
 		'server-read-cached',
+		'server-read-streaming',
 	).then(async (root) => {
 		await cp(
 			resolve(import.meta.dirname, '../fixtures/server-boundary-app/cases/guard.ts'),
@@ -553,7 +554,13 @@ async function publicJs(root: string): Promise<string[]> {
 }
 
 // A built page in Chromium, with the server's env key, the same-origin requests it sends after load, and its page errors.
-async function openBuilt(root: string, page: string, inFront?: typeof urlKeyedCache) {
+async function openBuilt(
+	root: string,
+	page: string,
+	inFront?: typeof urlKeyedCache,
+	// `commit` hands the page over while the server still streams it, with every request of that load recorded.
+	until: 'networkidle' | 'commit' = 'networkidle',
+) {
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
 	});
@@ -563,8 +570,6 @@ async function openBuilt(root: string, page: string, inFront?: typeof urlKeyedCa
 	const tab = await browser.newPage();
 	const errors: string[] = [];
 	tab.on('pageerror', (error) => errors.push(error.message));
-	await tab.goto(`${origin}/${page}`);
-	await tab.waitForLoadState('networkidle');
 	// `path` is the page's own address, `address` the one on the wire.
 	const requests: { method: string; path: string; address: string; values: string | undefined }[] = [];
 	tab.on('request', (request) => {
@@ -580,6 +585,12 @@ async function openBuilt(root: string, page: string, inFront?: typeof urlKeyedCa
 			values: asked?.names,
 		});
 	});
+	if (until === 'commit') await tab.goto(`${origin}/${page}`, { waitUntil: until });
+	else {
+		await tab.goto(`${origin}/${page}`);
+		await tab.waitForLoadState(until);
+		requests.length = 0;
+	}
 	return {
 		origin,
 		tab,
@@ -1348,6 +1359,40 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 			expect(await answer.text()).toContain('data-save');
 		} finally {
 			await server.close();
+		}
+	});
+});
+
+describe('a server read still streaming when the page wakes', () => {
+	test('values on their way with the page are not asked for again, one or two to a @try', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
+			expect(await page.tab.locator('[data-pair-loading]').count()).toBe(1);
+			await page.tab.waitForSelector('[data-pair]');
+			await page.tab.waitForSelector('[data-alone]');
+			await page.tab.waitForLoadState('networkidle');
+			expect(await page.tab.textContent('[data-alone]')).toBe('alone: run 1, 0 saved');
+			expect(await page.tab.textContent('[data-pair]')).toBe('left: run 1, 0 saved and right: run 1, 0 saved');
+			expect(page.requests.filter(({ values }) => values !== undefined)).toEqual([]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a save made while they stream still asks for them again, so its answer shows', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
+			await page.tab.click('[data-save]');
+			await page.tab.waitForFunction(() => document.querySelector('[data-saved]')?.textContent === '1');
+			await page.tab.waitForLoadState('networkidle');
+			await expect.poll(() => page.tab.textContent('[data-alone]')).toContain('1 saved');
+			await expect.poll(() => page.tab.textContent('[data-pair]')).toMatch(/left: run \d, 1 saved and right: run \d, 1 saved/);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
 		}
 	});
 });
