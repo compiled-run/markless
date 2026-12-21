@@ -355,6 +355,15 @@ export function createRuntimeDemandMap(
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
+		...(input.symbolResolver.symbols.some((symbol) => symbol.kind === 'shared-seed')
+			? { sharedSeeds: true as const }
+			: {}),
+		...(Array.isArray(input.componentEdges) &&
+		(input.componentEdges as ReadonlyArray<SemanticComponentEdge>).some(
+			(edge) => (edge.branchSiteIds?.length ?? 0) > 0 || edge.asyncBoundaryId !== undefined,
+		)
+			? { armComponents: true as const }
+			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

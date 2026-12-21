@@ -57,6 +57,8 @@ import {
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
+
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
 // protocol types arm record sets coarsely (opaque bags), so the two shapes do
@@ -1117,6 +1119,14 @@ export function evaluatePrerenderDataComponent(input: {
 				: input.symbolPrefix && graphNodeId.startsWith('shared:')
 					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
 					: graphNodeId;
+			// The live graph has no node yet for a widget this render roots, so its parts read the seed its root just wrote.
+			if (
+				(typeof __MARKLESS_FRESH_SHARED_SEEDS__ === 'undefined' || __MARKLESS_FRESH_SHARED_SEEDS__) &&
+				input.freshInstance &&
+				input.sharedSeeds?.has(graphNodeId) &&
+				graph.read(id) === undefined
+			)
+				return readPath(input.sharedSeeds.get(graphNodeId), path);
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
 			const hold = graph.paintHold?.();
 			return hold ? hold.asShown(() => graph.read(id, graphPath)) : graph.read(id, graphPath);

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -6,6 +6,8 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
+import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
 // still reproduces; its fix turns the test red until `.fails` is removed.
@@ -238,6 +240,73 @@ export default function release({ url }: EndpointHttpContext) {
 				</accordion.item>
 			</accordion.root>`,
 	),
+	'components/picks.tsrx': `import { shared, state } from '@markless/core';
+
+export const picksState = shared(
+	() => {
+		const picks = state({ chosen: [] as string[] });
+
+		return {
+			...picks,
+			toggle(value: string) {
+				picks.chosen = picks.chosen.includes(value)
+					? picks.chosen.filter((chosen) => chosen !== value)
+					: [...picks.chosen, value];
+			},
+		};
+	},
+	{ scope: 'subtree' },
+);
+
+export function PicksRoot({ chosen = [], children }: { readonly chosen?: string[]; readonly children?: unknown }) @{
+	const picks = picksState();
+	picks.chosen = chosen;
+
+	<div>{children}</div>
+}
+
+export function PicksItem({ value, children }: { readonly value: string; readonly children?: unknown }) @{
+	const picks = picksState();
+
+	<button type="button" data-testid="trigger" aria-pressed={picks.chosen.includes(value)} onClick={() => picks.toggle(value)}>
+		{children}
+	</button>
+}
+`,
+	'pages/picks-in-arm.tsrx': `import { state } from '@markless/core';
+import { PicksItem, PicksRoot } from '../components/picks.tsrx';
+
+export default function PicksInArm() @{
+	let shown = state(false);
+
+	<main>
+		<button type="button" data-testid="show" onClick={() => (shown = true)}>Show</button>
+		@if (shown) {
+			<PicksRoot chosen={['one']}>
+				<PicksItem value="one">One</PicksItem>
+				<PicksItem value="two">Two</PicksItem>
+			</PicksRoot>
+		}
+	</main>
+}
+`,
+	'pages/picks-around-arm.tsrx': `import { state } from '@markless/core';
+import { PicksItem, PicksRoot } from '../components/picks.tsrx';
+
+export default function PicksAroundArm() @{
+	let shown = state(false);
+
+	<main>
+		<button type="button" data-testid="show" onClick={() => (shown = true)}>Show</button>
+		<PicksRoot chosen={['one']}>
+			<PicksItem value="one">One</PicksItem>
+			@if (shown) {
+				<PicksItem value="one">One again</PicksItem>
+			}
+		</PicksRoot>
+	</main>
+}
+`,
 	'pages/collapsible-in-arm.tsrx': inArm(
 		'collapsible',
 		`<collapsible.root>
@@ -551,8 +620,42 @@ test('a list that starts empty draws the component rows added after the page wak
 });
 
 // A part the arm creates with its widget reads the widget's shared() state from the live graph, which holds nothing for that widget yet.
-test.fails('an accordion inside an @if arm that first opens in the browser answers its trigger', async () => {
+test('an accordion inside an @if arm that first opens in the browser answers its trigger', async () => {
 	await visit('/accordion-in-arm', showAndToggle);
+});
+
+test('a build whose client runs a second pass with the fresh seed read ships only the scripts that pass lists', async () => {
+	const publicDir = join(root, '.output/public');
+	const attribution = JSON.parse(
+		await readFile(marklessBuildManifestPath(publicDir, MARKLESS_BYTE_ATTRIBUTION), 'utf8'),
+	) as { readonly chunks: Readonly<Record<string, unknown>> };
+	// The router's link bridge files come from the server build, once; every other script is a client build chunk.
+	const scripts = (await readdir(publicDir, { recursive: true }))
+		.filter((file) => file.startsWith(MARKLESS_BUILD_PREFIX) && /\.js(?:\.gz|\.br)?$/.test(file))
+		.map((file) => file.slice(MARKLESS_BUILD_PREFIX.length).replace(/\.(?:gz|br)$/, ''));
+	expect(scripts.length).toBeGreaterThan(0);
+	expect(scripts.filter((file) => !(file in attribution.chunks))).toEqual([]);
+});
+
+test('a part an @if arm opens under a shared() widget already on the page shows the live state, not the first seed', async () => {
+	await visit('/picks-around-arm', async (page) => {
+		const triggers = page.getByTestId('trigger');
+		await triggers.first().click();
+		await expect.poll(() => triggers.first().getAttribute('aria-pressed')).toBe('false');
+		await page.getByTestId('show').click();
+		await expect.poll(() => triggers.count()).toBe(2);
+		await expect.poll(() => triggers.nth(1).getAttribute('aria-pressed')).toBe('false');
+	});
+});
+
+test('a plain shared() widget inside an @if arm that first opens in the browser shows the state its root seeded', async () => {
+	await visit('/picks-in-arm', async (page) => {
+		await page.getByTestId('show').click();
+		const triggers = page.getByTestId('trigger');
+		await expect.poll(() => triggers.evaluateAll((all) => all.map((el) => el.getAttribute('aria-pressed')))).toEqual(['true', 'false']);
+		await triggers.nth(1).click();
+		await expect.poll(() => triggers.nth(1).getAttribute('aria-pressed')).toBe('true');
+	});
 });
 
 test('a collapsible inside an @if arm that first opens in the browser answers its trigger', async () => {
