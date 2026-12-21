@@ -214,7 +214,7 @@ references:
   initial value, and a computed with no input whose value is only copied
   into `state()`. These ship in no browser chunk: no symbol module, no route
   module.
-- Reloads from the page (proposed, awaiting the owner's ruling): an async
+- Reloads from the page (decided 2026-12-21): an async
   computed with no input. The browser never runs it, on any page, with or
   without handlers. Its runner ships as a request for its value from the
   page's own address (`emitPageReloadRunnerModule`, calling
@@ -226,10 +226,13 @@ references:
   request would, and answers with only those values, as the page's payload
   carries them, with `cache-control: no-store` and `Vary:
   x-markless-values`, and no HTML. The answer exposes nothing a load of the
-  same address with the same cookies would not. The request code lives in
-  its own chunk that only pages with such a value load; a page without one
+  same address with the same cookies would not, and a render that redirects
+  answers only where it points. The page applies only an answer from the
+  address it asked; when that address now redirects, the visitor goes there
+  instead (`specs/router/routing.md`, "Navigation"). The request code lives
+  in its own chunk that only pages with such a value load; a page without one
   builds byte for byte as before.
-- Follows the page address (proposed, awaiting the owner's ruling): an async
+- Follows the page address (decided 2026-12-21): an async
   computed whose every input is the page address, as the router hands it to
   the page: `url` (its query, `search`, `pathname`, any member), `params`, or
   a sync computed over nothing else. It reloads from the page as above, and

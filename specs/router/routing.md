@@ -303,25 +303,50 @@ URL itself answers the whole document.
   `#/` route, replaces the history entry with the page's own address and loads
   it from the server as a document; a `#/x` route loads `/x`.
 - A `GET` of a page's address with the `x-markless-values` header
-  (proposed, awaiting the owner's ruling) is a page asking for its own
+  (decided 2026-12-21) is a page asking for its own
   loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
   "Server reads before the page is shown"). The router renders the page as
   it renders that address for a whole-page load, with the same request and
   middleware, and answers JSON holding only the named values that render
-  settled, as the page's payload carries them: no HTML, no document, no
-  stream. The answer has `cache-control: no-store` and `Vary:
-  x-markless-values`, so no shared cache keeps it, and a malformed header is
+  settled, as the page's payload carries them, with the path and query it
+  rendered: no HTML, no document, no stream. The answer has `cache-control:
+  no-store` and `Vary: x-markless-values`, set after every header a page,
+  middleware or route rule sets and with any CDN-only cache header removed,
+  so no shared cache keeps it under the page's address. A malformed header is
   answered `400`. It is a read: it never drops pages fetched ahead, and the
-  router never fetches it ahead or serves it from pages fetched ahead. A
-  page answered from a route-rule cache answers its cached document
-  instead; the page's value then fails in its `@catch` with an error naming
-  the address and what it answered.
+  router never fetches it ahead or serves it from pages fetched ahead.
+- A page applies an answer to that request only when it came from the address
+  the page asked, which is the page's own `url`, not the address bar (after
+  Back, the bar already names the next page). Any other answer (an error
+  status such as `401`, `403`, `404` or `500`, a cached document from a
+  route-rule cache, JSON that names another address) fails the value in its
+  `@catch` with an error naming the address and what it answered.
+- When that address now redirects, because the page's render or a
+  `middleware/` file answers `301`, `302`, `303`, `307` or `308`, the visitor
+  ends up where a load of the address would take them, and no value of the
+  target is ever applied to the page that asked. The server answers with the
+  location in a header, no body, no values, and the redirect's other headers
+  (cookies included), so the target is not rendered for the request. The page
+  then goes there as a click on a link would, replacing its history entry, as
+  a load does; its values keep what they show until it is swapped out.
+  - Another query of the same page is asked for the values first. A page
+    updated in place ("A navigation updated in place") then takes that
+    address, stays, and shows that answer; any other page is swapped. Queries
+    that redirect to each other fail the value in its `@catch`.
+  - Another site is loaded as a document.
+  - A redirect the router does not answer itself, such as one from a route
+    rule or a proxy in front of the app, cannot be read by the page, so the
+    page's address is loaded as a document and the browser follows it.
+  - A redirect answered to a run that a newer one replaced, or after the
+    visitor started leaving the page, is dropped.
 - A value read from server code whose only inputs are the page's `url` or
-  `params` (proposed, awaiting the owner's ruling) asks the same request of
+  `params` (decided 2026-12-21) asks the same request of
   the address shown whenever that address changes in place: a query-only
   link, `GET` form, `navigate()`, Back or Forward on a page updated in place
   sends one values request for the new address and nothing else, and when
-  two changes come close together only the last answer shows. A navigation
+  two changes come close together only the last answer shows. When the new
+  address redirects, the rules above apply and the entry the change added
+  takes the address the visitor lands on. A navigation
   that fetches the next page brings its values with it and sends no values
   request. The router declares `url` and `params` as the page props derived
   from the address alone, beside the server-only `http`

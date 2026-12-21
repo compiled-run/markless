@@ -59,7 +59,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
-import { PAGE_VALUES_HEADER } from '@markless/web/fns/page-values-protocol';
+import { PAGE_VALUES_HEADER, type PageValues } from '@markless/web/fns/page-values-protocol';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -68,6 +68,7 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
+import { answerAskedValues, asksForValues } from './asked-values.ts';
 import { createPageHttp, pageReadsVisitor } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
@@ -432,20 +433,19 @@ export function createServerEntry(options: ServerEntryOptions) {
 			url: new URL(url),
 			status,
 		};
-		const askedValues = fragment ? null : request.headers.get(PAGE_VALUES_HEADER);
-		if (askedValues !== null) {
+		if (!fragment && asksForValues(request)) {
 			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
-			const graphNodeIds = askedGraphNodeIds(askedValues);
+			const graphNodeIds = askedGraphNodeIds(request.headers.get(PAGE_VALUES_HEADER)!);
 			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
 			// The page's own load with the same request: it answers only what that load would put in the payload.
 			const values = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
-			return new Response(
-				JSON.stringify(values),
-				http.commit(status, {
-					'content-type': 'application/json;charset=utf-8',
-					'cache-control': 'no-store',
-					vary: PAGE_VALUES_HEADER,
-				}),
+			const answer: PageValues = { address: pageProps.url.pathname + pageProps.url.search, values };
+			return answerAskedValues(
+				url,
+				new Response(
+					JSON.stringify(answer),
+					http.commit(status, { 'content-type': 'application/json;charset=utf-8' }),
+				),
 			);
 		}
 		const documentModule = options.documentModuleLoader

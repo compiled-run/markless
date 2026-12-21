@@ -407,8 +407,8 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
-- Server reads reload from the page (proposed, awaiting the owner's
-  ruling; `specs/framework/11-platform-organization.md`, "Server reads
+- Server reads reload from the page (decided 2026-12-21;
+  `specs/framework/11-platform-organization.md`, "Server reads
   before the page is shown"). An async value with no input the browser can
   change, whose code reaches a server module, is never run in the browser.
   Its re-ask (the refresh after a save, a page shown again, a `@catch`
@@ -421,7 +421,11 @@ across all three cases:
   an answer to a request sent before the latest save is dropped because
   that save's refresh started a newer run. Nothing is redrawn but what
   reads the values: typed text, open widgets and the scroll position stay.
-  The request is a read, so it is never a save. Validated by
+  An answer from any other address, or an error status, fails the value in
+  its `@catch`. When the page's address now redirects (the session ended),
+  the values keep what they show and the visitor goes where it points
+  (`specs/router/routing.md`, "Navigation"). The request is a read, so it
+  is never a save. Validated by
   `packages/router/test/vite/server-boundary.test.ts` ("after a save, a
   server read reloads from the page").
 - Matched values during a re-settle (2026-11-04, async-error-states): the
