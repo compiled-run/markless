@@ -89,6 +89,7 @@
 		"packages/bundler/test/prop-decided-row-callers.test.ts",
 		"packages/bundler/test/render-data-capabilities.test.ts",
 		"packages/bundler/test/rolldown.test.ts",
+		"packages/bundler/test/same-file-shared-seed-text.test.ts",
 		"packages/bundler/test/separate-client-build.test.ts",
 		"packages/bundler/test/server-chunk-order.test.ts",
 		"packages/bundler/test/server-chunk-size.test.ts",
