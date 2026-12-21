@@ -1,3 +1,4 @@
+import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
 import {
 	isStaticTextNode,
@@ -22,7 +23,10 @@ import {
 	resolveRowChunkMint,
 	resolveRowComponentMint,
 	rowBranchMints,
+	rowValueDecidedBy,
 	stepsAfterNestedRows,
+	textRunOf,
+	textRunValue,
 } from '../row-mint.ts';
 import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { rowRangeRefusal } from '../row-range.ts';
@@ -183,7 +187,19 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			graph: input.semanticGraph,
 			rowNames: new Set(rowBoundNames(repeat)),
 		});
-		if (!refusal) return;
+		if (!refusal) {
+			for (const { decidedByProps, ...value } of textBesideNodes(repeat, input.semanticGraph))
+				diagnostics.push({
+					...keyedRepeatRowValueUnpaintedDiagnostic({
+						itemName: rowItemLabel(repeat),
+						...value,
+						node,
+						filename: input.filename,
+					}),
+					...(decidedByProps ? { decidedByProps } : {}),
+				});
+			return;
+		}
 		const rowChunk = input.semanticGraph.markup.chunks.find(
 			(chunk) => chunk.id === `repeat:${repeat.id}:row`,
 		);
@@ -245,11 +261,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
 
-// Mirrors the protocol view's two row-template refusals that leave a page-state read with nothing to repaint it.
-function unpaintedRowValues(
-	repeat: Repeat,
-	graph: SemanticGraphArtifact,
-): Array<{
+type UnpaintedRowValue = {
 	readonly source: string;
 	readonly attributeName?: string;
 	readonly cause: KeyedRepeatRowValueUnpaintedCause;
@@ -257,7 +269,49 @@ function unpaintedRowValues(
 		readonly componentName: string;
 		readonly props: ReadonlyArray<string>;
 	};
-}> {
+};
+
+// A row that wraps a component is patched by writing an element's whole text, so text beside other nodes keeps its old value.
+function textBesideNodes(repeat: Repeat, graph: SemanticGraphArtifact): UnpaintedRowValue[] {
+	const chunk = graph.markup.chunks.find(
+		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
+	);
+	if (!chunk?.componentName || !chunk.slots.some((slot) => slot.kind === 'child-component'))
+		return [];
+	const rowNames = new Set(rowBoundNames(repeat));
+	return chunk.slots.flatMap((slot): UnpaintedRowValue[] => {
+		if (slot.kind !== 'text') return [];
+		const value =
+			mintableSlotValue(slot) ??
+			expressionSlotValue(slot, graph, chunk.componentName, rowNames);
+		if (!value) return [];
+		const run = textRunOf(graph, chunk, slot);
+		if (run && (run.nodes === 1 || textRunValue(graph, chunk, repeat, run))) return [];
+		const props = rowValueDecidedBy(graph, repeat, value);
+		if (props?.length === 0) return [];
+		return [
+			{
+				source: rowValueLabel(repeat, graph, value),
+				cause: { kind: 'beside-nodes' },
+				...(props ? { decidedByProps: { componentName: chunk.componentName, props } } : {}),
+			},
+		];
+	});
+}
+
+function rowValueLabel(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	value: ProtocolRowTemplateSlotValue,
+): string {
+	if ('source' in value) return value.source;
+	if ('itemPath' in value) return [rowItemLabel(repeat), ...value.itemPath].join('.');
+	const binding = graph.graphBindings.find((candidate) => candidate.id === value.graphNodeId);
+	return [binding?.name ?? value.graphNodeId, ...value.graphPath].join('.');
+}
+
+// Mirrors the protocol view's two row-template refusals that leave a page-state read with nothing to repaint it.
+function unpaintedRowValues(repeat: Repeat, graph: SemanticGraphArtifact): UnpaintedRowValue[] {
 	const chunk = graph.markup.chunks.find(
 		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
 	);

@@ -4,12 +4,18 @@ import type {
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SemanticTextRun,
 } from '../artifacts.ts';
 import {
 	graphBindingMap,
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../artifact-helpers/graph-paths.ts';
+import {
+	joinDeciders,
+	propsDeciding,
+	rowsDecidedBy,
+} from '../artifact-helpers/prop-deciders.ts';
 import {
 	childConstructReach,
 	childRootBoundary,
@@ -667,6 +673,75 @@ export function stepsAfterNestedRows(
 		if (before) fromEnd.push(depth);
 	}
 	return fromEnd;
+}
+
+type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
+
+/** The props a row value follows once its row is on screen: [] when it never changes, null when state can change it. */
+export function rowValueDecidedBy(
+	graph: SemanticGraphArtifact,
+	repeat: Repeat,
+	value: ProtocolRowTemplateSlotValue,
+): ReadonlyArray<string> | null {
+	if ('itemPath' in value) return rowsDecidedBy(repeat, graph);
+	if ('graphNodeId' in value) return propsDeciding(value.graphNodeId, value.graphPath, graph);
+	const names = readResidueNames(value.source, 'expression');
+	return (value.reads ?? []).reduce<ReadonlyArray<string> | null>(
+		(props, read) => joinDeciders(props, propsDeciding(read.graphNodeId, read.path, graph)),
+		rowBoundNames(repeat).some((name) => residueReferences(names, name))
+			? rowsDecidedBy(repeat, graph)
+			: [],
+	);
+}
+
+/** The run of text holding this slot, when its element holds nothing else. */
+export function textRunOf(
+	graph: SemanticGraphArtifact,
+	chunk: SemanticMarkupChunk,
+	slot: SemanticMarkupSlot,
+): SemanticTextRun | undefined {
+	const parent = slot.coordinate.path.slice(0, -1);
+	return graph.markup.rowTextRuns?.[chunk.id]?.find(
+		(run) =>
+			run.path.length === parent.length && run.path.every((step, at) => step === parent[at]),
+	);
+}
+
+/** One value for an element's whole text, which is all a live row can write without touching the nodes beside it. */
+export function textRunValue(
+	graph: SemanticGraphArtifact,
+	chunk: SemanticMarkupChunk,
+	repeat: Repeat,
+	run: SemanticTextRun,
+): ProtocolRowTemplateSlotValue | null {
+	return expressionSlotValue(
+		{
+			kind: 'text',
+			residue: { kind: 'authored-expression', source: run.source },
+		} as SemanticMarkupSlot,
+		graph,
+		chunk.componentName,
+		new Set(rowBoundNames(repeat)),
+	);
+}
+
+/** The chunk's markup with one marker where each of these runs stood. */
+export function markupWithTextRuns(
+	chunk: SemanticMarkupChunk,
+	runs: ReadonlyArray<SemanticTextRun>,
+): string {
+	return chunk.statics
+		.map((text, index) => {
+			let kept = '';
+			let from = 0;
+			for (const { start, end } of runs) {
+				if (end.staticIndex < index || start.staticIndex > index) continue;
+				if (start.staticIndex === index) kept += text.slice(from, start.offset) + '<!---->';
+				from = end.staticIndex === index ? end.offset : text.length;
+			}
+			return kept + text.slice(from);
+		})
+		.join('');
 }
 
 // A computed over computeds only, with no storage, async or shared() node, never changes in the browser.

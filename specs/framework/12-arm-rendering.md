@@ -115,6 +115,12 @@ registers each `@try` block its component renders the same way a settled arm
 registers the blocks nested in it: the block's anchors index the row's own
 comments, and the block settles and re-settles on its own like a served one.
 
+A row that wraps a component is never rebuilt for a value it shows, since that
+would reset the component. It is patched instead, one whole element's text at a
+time, so an element that holds only text ships all of it as one value. A value
+beside an element or a component keeps its old text, and the build warns with
+`MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED`.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics

@@ -143,7 +143,9 @@ export const KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE =
 
 export type KeyedRepeatRowValueUnpaintedCause =
 	| { readonly kind: 'between-lists' }
-	| { readonly kind: 'served-only-list'; readonly listSource: string };
+	| { readonly kind: 'served-only-list'; readonly listSource: string }
+	/** Text beside an element or a component, which a write to the element would replace. */
+	| { readonly kind: 'beside-nodes' };
 
 // A row value reading page state with no row markup to patch it would keep the served value forever.
 export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
@@ -157,6 +159,7 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 	const value = input.attributeName
 		? `sets ${input.attributeName} from \`${input.source}\``
 		: `renders \`${input.source}\``;
+	if (input.cause.kind === 'beside-nodes') return textBesideNodesDiagnostic({ ...input, value });
 	const between = input.cause.kind === 'between-lists';
 	return {
 		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
@@ -177,6 +180,27 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 					: `Build the inner list from ${input.itemName} or from a computed, for example put the list on each item before the @for, so the browser holds it; or move the value that reads page state out of the row.`,
 			},
 		],
+		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,
+	};
+}
+
+function textBesideNodesDiagnostic(input: {
+	readonly itemName: string;
+	readonly value: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): CompilerDiagnostic {
+	return {
+		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
+		severity: 'warning',
+		phase: PUBLIC_RENDER_PHASE,
+		title: 'This value in a @for row never updates in the browser',
+		message: `This @for row over ${input.itemName} ${input.value} beside an element or a component. The row renders a component, so after the page loads the browser changes the row in place, by replacing all the text of the element that holds the value. This element holds more than text, so when the value changes the row keeps the old one.`,
+		why: 'The browser updates a @for row that renders a component without building it again, so the component keeps its state. It can replace the text of an element that holds only text, and nothing else in that element.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: PUBLIC_RENDER_PLAN_PASS_ID,
+		artifactKeys: ['publicRenderPlan'],
+		suggestions: [{ message: 'Put the text in an element of its own, such as a <span>.' }],
 		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,
 	};
 }

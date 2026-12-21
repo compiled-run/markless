@@ -2277,6 +2277,21 @@ export type NoscriptContent = {
 export type SemanticMarkupArtifact = {
 	readonly root: { readonly componentName: string; readonly templateId: string } | null;
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
+	/** Each element of a row that holds nothing but text, by row chunk; absent when none. */
+	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+};
+
+/** The whole text of one row element, with at least one value in it. */
+export type SemanticTextRun = {
+	/** The element holding the text. */
+	readonly path: ReadonlyArray<number>;
+	/** How many text nodes the author wrote in it. */
+	readonly nodes: number;
+	/** One expression for all of the element's text. */
+	readonly source: string;
+	/** Where the content sits in the chunk's statics. */
+	readonly start: { readonly staticIndex: number; readonly offset: number };
+	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
 
 export type SemanticGraphArtifact = {

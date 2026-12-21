@@ -25,18 +25,23 @@ import type {
 	SemanticKeyedRepeat,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SemanticTextRun,
 } from '../artifacts.ts';
 import { armChildRead, armHostPaths, type ArmHostPlacement } from './arm-child-content.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
+	markupWithTextRuns,
 	mintableSlotValue,
 	payloadRecordHosts,
 	resolveRowChunkMint,
 	resolveRowComponentMint,
 	rowComponentReadsIndex,
+	rowValueDecidedBy,
 	slotReadsRow,
 	stepsAfterNestedRows,
+	textRunOf,
+	textRunValue,
 	type RowComponentMint,
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
@@ -104,6 +109,7 @@ export function createProtocolViewPayload(
 			),
 		),
 	);
+	const rowWrittenHostIds = wholeTextHostIds(input, keyedRepeats);
 	return withAddressedLocators({
 		version: ASYNC_PROTOCOL_VERSION,
 		...optionalAsyncRunnerRegistry(input, asyncRunnerSymbols),
@@ -127,7 +133,11 @@ export function createProtocolViewPayload(
 		),
 		domUpdates: [
 			...input.payloadArena.view.domUpdates
-				.filter((domUpdate) => !flipArmHostIds.has(domUpdate.hostNodeId))
+				.filter(
+					(domUpdate) =>
+						!flipArmHostIds.has(domUpdate.hostNodeId) &&
+						!(domUpdate.target.kind === 'text' && rowWrittenHostIds.has(domUpdate.hostNodeId)),
+				)
 				.map((domUpdate) => ({
 					...domUpdate,
 					symbolId: domUpdateSymbols.get(
@@ -1176,6 +1186,20 @@ function mintableRowTemplate(
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
+	// A component row is only ever patched, and a patch writes an element's whole text.
+	const textRuns = new Map<SemanticTextRun, ProtocolRowTemplateSlotValue>();
+	const wholeTextOf = (slot: SemanticMarkupSlot): SemanticTextRun | undefined => {
+		if (!wrappedComponentSlot || !expressionScope || !semanticRepeat || slot.kind !== 'text')
+			return undefined;
+		const graph = expressionScope.graph;
+		const run = textRunOf(graph, chunk, slot);
+		if (!run || run.nodes < 2) return undefined;
+		if (textRuns.has(run)) return run;
+		const value = textRunValue(graph, chunk, semanticRepeat, run);
+		if (!value || rowValueDecidedBy(graph, semanticRepeat, value)?.length === 0) return undefined;
+		textRuns.set(run, value);
+		return run;
+	};
 	let holdsServedOnlyRows = false;
 	for (const slot of chunk.slots) {
 		if (slot === wrappedComponentSlot) continue;
@@ -1202,6 +1226,17 @@ function mintableRowTemplate(
 		if (!value) return {};
 		const fromEnd = stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text');
 		if (!fromEnd) return {};
+		const known = textRuns.size;
+		const run = wholeTextOf(slot);
+		if (run) {
+			if (textRuns.size > known)
+				textSlots.push({
+					path: [...run.path, 0],
+					...(fromEnd.length > 0 ? { fromEnd } : {}),
+					...textRuns.get(run)!,
+				});
+			continue;
+		}
 		const at = { path: slot.coordinate.path, ...(fromEnd.length > 0 ? { fromEnd } : {}) };
 		if (slot.kind === 'text') textSlots.push({ ...at, ...value });
 		else attributeSlots.push({ ...at, name: slot.name, ...value });
@@ -1212,7 +1247,7 @@ function mintableRowTemplate(
 		(branchSlots.length > 0 || textSlots.some((slot) => !('itemPath' in slot)))
 	)
 		return {};
-	const html = chunk.statics.join('');
+	const html = markupWithTextRuns(chunk, [...textRuns.keys()]);
 	if (!html) return {};
 	const readsExpressions = [
 		...textSlots,
@@ -1231,6 +1266,32 @@ function mintableRowTemplate(
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
 		},
 	};
+}
+
+// Elements whose whole text the row record writes: a page update for one would overwrite it in the last served row.
+function wholeTextHostIds(
+	input: ProtocolViewPayloadInput,
+	keyedRepeats: ReturnType<typeof resumableKeyedRepeats>,
+): ReadonlySet<string> {
+	const runs = input.semanticGraph?.markup.rowTextRuns ?? {};
+	return new Set(
+		keyedRepeats.flatMap((repeat) => {
+			const chunkId = `repeat:${repeat.id}:row`;
+			const sources = new Set(
+				('rowTemplate' in repeat ? (repeat.rowTemplate?.textSlots ?? []) : []).flatMap(
+					(slot) => ('source' in slot ? [slot.source] : []),
+				),
+			);
+			const paths = (runs[chunkId] ?? []).flatMap((run) =>
+				run.nodes > 1 && sources.has(run.source) ? [run.path.join()] : [],
+			);
+			if (paths.length === 0) return [];
+			const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
+			return (chunk?.hosts ?? []).flatMap((host) =>
+				paths.includes(host.coordinate.path.join()) ? [host.hostNodeId] : [],
+			);
+		}),
+	);
 }
 
 type RowTemplateBranchSlot = NonNullable<MintableRowTemplate['branchSlots']>[number];

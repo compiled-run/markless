@@ -999,7 +999,7 @@ export const errorIndex: ErrorIndex = {
 					code: 'MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED',
 					title: 'This value in a @for row never updates in the browser',
 					chip: 'error',
-					kind: 'compile error',
+					kind: 'compile error or warning',
 					guided: false,
 					words: 'this value in a @for row never updates in the browser markless_keyed_repeat_row_value_unpainted this value in a @for row never updates in the browser: a markless build error.',
 				},
