@@ -328,6 +328,14 @@ async function buildWithKey(root: string, nitro?: Record<string, unknown>): Prom
 	}
 }
 
+// Pages that wake but load nothing again from the server; one build serves every test that opens or inspects them.
+let counterBuild: Promise<string> | undefined;
+const counterApp = () =>
+	(counterBuild ??= app('server-read-with-counter', 'async-read-with-handler', 'address-read-no-server').then(async (root) => {
+		await buildWithKey(root);
+		return root;
+	}));
+
 async function servedHtml(root: string, path: string): Promise<string> {
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
@@ -413,8 +421,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a page with a server read before it is shown and a counter wakes: the value shows, the button counts, and the module ships in no browser chunk', async () => {
-		const root = await app('server-read-with-counter');
-		await buildWithKey(root);
+		const root = await counterApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
@@ -437,8 +444,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a #/ visit to a page the browser never draws loads that page from the server', async () => {
-		const root = await app('server-read-with-counter');
-		await buildWithKey(root);
+		const root = await counterApp();
 		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
 		});
@@ -592,6 +598,12 @@ const reloadApp = () =>
 		await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers }, '/server-read-cached': { swr: 600 } } });
 		return root;
 	}));
+
+// The same build with no browser, for tests that only send requests.
+const serveReloadApp = async () =>
+	startBuiltServer(join(await reloadApp(), '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+	});
 
 // After a handler saves, a no-input async value that reads a server module asks the page's own address for its new answer.
 describe('after a save, a server read reloads from the page, never running in the browser', () => {
@@ -908,9 +920,9 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		const server = await serveReloadApp();
 		try {
-			const ask = (path: string, cookies = '') => askValues(page.origin + path, ['computed:page'], cookies);
+			const ask = (path: string, cookies = '') => askValues(server.origin + path, ['computed:page'], cookies);
 			for (const by of ['page', 'guard']) {
 				const redirected = await ask('/server-read-account', `signed-out=${by}`);
 				expect(redirected.status).toBe(200);
@@ -924,20 +936,19 @@ describe('after a save, a server read reloads from the page, never running in th
 			const values = await ask('/server-read-account');
 			expect(values.headers.get('cache-control')).toBe('no-store');
 			expect(values.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
-			const loaded = await fetch(`${page.origin}/server-read-account`, {
+			const loaded = await fetch(`${server.origin}/server-read-account`, {
 				headers: { cookie: 'signed-out=page' },
 				redirect: 'manual',
 			});
 			expect(loaded.status).toBe(302);
 			expect(loaded.headers.get('location')).toBe('/server-read-sign-in?from=account');
 		} finally {
-			await page.close();
+			await server.close();
 		}
 	});
 
 	test('pages with an async value, a handler or an address input, and no server import ship none of the page reload code', async () => {
-		const root = await app('async-read-with-handler', 'address-read-no-server');
-		await buildWithKey(root);
+		const root = await counterApp();
 		const shipped = await shippedModules(root);
 		expect(shipped.some((key) => key.startsWith('web/fns/'))).toBe(true);
 		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
@@ -1247,9 +1258,9 @@ describe('a server read inside a branch', () => {
 	});
 
 	test('a value behind a branch the server decides is neither answered nor run for a visitor the page does not show it to', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-branches');
+		const server = await serveReloadApp();
 		const ask = async (cookie: string) =>
-			(await askValues(`${page.origin}/server-read-branches`, ['computed:secret'], cookie)).text();
+			(await askValues(`${server.origin}/server-read-branches`, ['computed:secret'], cookie)).text();
 		try {
 			for (const cookie of ['', 'role=guest']) {
 				const answer = await ask(cookie);
@@ -1258,7 +1269,7 @@ describe('a server read inside a branch', () => {
 			}
 			expect(await ask('role=admin')).toContain('secret: run 1');
 		} finally {
-			await page.close();
+			await server.close();
 		}
 	});
 });
@@ -1285,16 +1296,17 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 	});
 
 	test('values asked for before the page was ever loaded are not kept as the page', async () => {
-		for (const [path, inFront] of [['server-read-with-save', urlKeyedCache], ['server-read-cached', undefined]] as const) {
-			const page = await openBuilt(await reloadApp(), 'server-read-steps', inFront);
-			try {
-				const values = await askValues(`${page.origin}/${path}`, ['computed:rows']);
+		const server = await serveReloadApp();
+		const cache = await urlKeyedCache(server.origin);
+		try {
+			for (const page of [`${cache.origin}/server-read-with-save`, `${server.origin}/server-read-cached`]) {
+				const values = await askValues(page, ['computed:rows']);
 				expect(values.headers.get('content-type')).toContain('application/json');
-				const loaded = await fetch(`${page.origin}/${path}`);
-				expect(loaded.headers.get('content-type')).toContain('text/html');
-			} finally {
-				await page.close();
+				expect((await fetch(page)).headers.get('content-type')).toContain('text/html');
 			}
+		} finally {
+			await cache.close();
+			await server.close();
 		}
 	});
 
@@ -1320,15 +1332,15 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 	});
 
 	test('the header on a page address answers the page, so no cache can hold values under it', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-with-save');
+		const server = await serveReloadApp();
 		try {
-			const answer = await fetch(`${page.origin}/server-read-with-save`, {
+			const answer = await fetch(`${server.origin}/server-read-with-save`, {
 				headers: { [PAGE_VALUES_HEADER]: 'computed%3Arows' },
 			});
 			expect(answer.headers.get('content-type')).toContain('text/html');
 			expect(await answer.text()).toContain('data-save');
 		} finally {
-			await page.close();
+			await server.close();
 		}
 	});
 });
