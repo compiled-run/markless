@@ -70,13 +70,10 @@ export function marklessForwardedSymbol(
 		if (boundId === undefined) return symbol;
 		const outer: OuterPath = (instancePath) => {
 			const above = childOuter(instancePath);
-			if (above === undefined) return undefined;
-			let path = above;
-			for (const segment of marklessInstanceSegments(above).reverse()) {
-				if (!segment.startsWith('r:') || !path.endsWith(segment)) break;
-				path = path.slice(0, path.length - segment.length);
-			}
-			return withoutSuffix(path, prefix);
+			const placed =
+				above === undefined ? undefined : withoutSuffix(withoutRows(above), prefix);
+			// The rows left are this module's own `@for`, which its row reads through locals, never graph scope.
+			return placed && withoutRows(placed);
 		};
 		return Promise.resolve(loadLocal(boundId)).then(
 			(bound) => reboundAt(bound, outer, () => symbol, boundId),
@@ -87,6 +84,15 @@ export function marklessForwardedSymbol(
 			},
 		);
 	});
+}
+
+function withoutRows(path: string): string {
+	let end = path.length;
+	for (const segment of marklessInstanceSegments(path).reverse()) {
+		if (!segment.startsWith('r:')) break;
+		end -= segment.length;
+	}
+	return path.slice(0, end);
 }
 
 function withoutSuffix(path: string, suffix: string): string | undefined {
