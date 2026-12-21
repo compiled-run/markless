@@ -3005,6 +3005,8 @@ export type BoundSymbolResolverRow = {
 	// The rendered instance the base symbol's own graph nodes were composed
 	// under: one segment per imported component edge in the ancestry.
 	readonly instancePath?: string;
+	// The host-id path of that instance, for a component that binds an element() handle: its handles are filed under host ids, which number edges per parent, not per module.
+	readonly hostPath?: string;
 	// Per ancestry edge when one sits in a keyed repeat: the host-id segment, the instance segment, and how many row segments precede it.
 	readonly rowPieces?: ReadonlyArray<
 		readonly [hostSegment: string, instanceSegment: string, rows: number]

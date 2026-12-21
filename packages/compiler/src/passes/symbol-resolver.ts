@@ -564,6 +564,10 @@ export function planBoundSymbolResolver(
 					componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 					(symbol.innerInstancePath ?? '');
 				const rowPieces = boundRowPieces(path, input.semanticGraph.componentEdges);
+				const hostPath =
+					instancePath && !rowPieces && symbol.innerInstancePath === undefined
+						? handleOwnerHostPath(path, input.semanticGraph)
+						: undefined;
 				rows.push({
 					id: boundSymbolId(symbol.symbolId, ancestry),
 					// Imported symbols keep the child-local ID in the bound record ID,
@@ -574,6 +578,7 @@ export function planBoundSymbolResolver(
 					...(symbol.loaderSymbolId ? { loaderSymbolId: symbol.loaderSymbolId } : {}),
 					...(instancePath ? { instancePath } : {}),
 					...(rowPieces ? { rowPieces } : {}),
+					...(hostPath ? { hostPath } : {}),
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
@@ -652,6 +657,17 @@ function qualifiedRoute(
 		: rest;
 }
 
+
+// Only a component that binds an element() handle has handles a reader must find by host id.
+function handleOwnerHostPath(
+	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
+	semanticGraph: SymbolResolverInput['semanticGraph'],
+): string | undefined {
+	const owner = path.at(-1)?.childComponentName;
+	if (!semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner))
+		return undefined;
+	return path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)).join('');
+}
 
 // A row inside a keyed repeat is one instance per rendered row, and only the dispatching record's host id names the row.
 function boundRowPieces(

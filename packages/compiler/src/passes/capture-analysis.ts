@@ -848,6 +848,15 @@ function propReadForLazySymbol(
 	const semanticRead = semanticReadForSymbol(symbol, read.source, input);
 	// Only state reads name the authored prop binding; template reads are host-scoped.
 	const stateRead = semanticRead && !isTemplateRead(semanticRead) ? semanticRead : undefined;
+	const defaulted = defaultedPropDeclaration(symbol, input);
+	if (defaulted)
+		return [
+			{
+				...read,
+				componentName: defaulted.componentName,
+				...(samePath(read.path, defaulted.propPath) ? { bindingId: defaulted.bindingId } : {}),
+			},
+		];
 	const declaration =
 		templateComputedPropDeclaration(symbol, read.source, input) ??
 		componentPropDeclarationForSymbol(
@@ -868,6 +877,21 @@ function propReadForLazySymbol(
 					: {}),
 		},
 	];
+}
+
+// The computed that applies a destructured prop's default reads the props of the component that declared it.
+function defaultedPropDeclaration(
+	symbol: PlannedSymbol,
+	input: CaptureAnalysisInput,
+): SemanticComponentPropDeclaration | undefined {
+	if (symbol.kind !== 'sync-computed-derive') return undefined;
+	return input.semanticGraph.componentPropBindings.find(
+		(declaration) => declaration.defaultedGraphNodeId === symbol.graphNodeId,
+	);
+}
+
+function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
+	return left.length === right.length && left.every((part, index) => part === right[index]);
 }
 
 // A computed minted for one markup expression or branch condition reads the props of the component that wrote it.
