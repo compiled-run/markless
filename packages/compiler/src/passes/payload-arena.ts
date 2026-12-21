@@ -463,6 +463,7 @@ function payloadBehavior(
 		carriesBodyFunctions: _carriesBodyFunctions,
 		callsFactory: _callsFactory,
 		derivedInputs,
+		moduleScopeFactory: _moduleScopeFactory,
 		...record
 	} = behavior;
 	const inputGraphReads = behaviorInputGraphReads(

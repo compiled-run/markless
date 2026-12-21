@@ -2044,6 +2044,8 @@ export type SemanticBehavior = {
 	readonly carriesBodyFunctions?: true;
 	/** Set when the author called a factory (`attach={setup()}`), so the module calls it, with no arguments too, to get the behavior. */
 	readonly callsFactory?: true;
+	/** Set when `functionSource` names a binding the file declares at module scope, which the behavior module carries. */
+	readonly moduleScopeFactory?: true;
 };
 
 /**
@@ -2887,6 +2889,7 @@ export type PlannedSymbol =
 			readonly order: number;
 			readonly carriesBodyFunctions?: true;
 			readonly callsFactory?: true;
+			readonly moduleScopeFactory?: true;
 			// Present for an inline function that reads or writes its component's graph.
 			readonly graphAccess?: {
 				readonly sourceSpan: SourceSpan;
