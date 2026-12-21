@@ -259,3 +259,56 @@ export function Board() @{
 	expect(repeat?.rowTemplate).toBeUndefined();
 	expect(rowMintCodes).toEqual([]);
 });
+
+test.fails.each([
+	[
+		'two components beside a delete button',
+		`<li><Icon name={item.t} /><Count label={item.t} /><span>{mark}</span><button onClick={() => (items = items.filter((x) => x !== item))}>x</button></li>`,
+	],
+	[
+		'a component beside a nested @for',
+		`<li><Icon name={item.t} /><ol>@for (const tag of item.tags; key tag) { <li>{tag}</li> }</ol><button onClick={() => (mark = mark + 1)}>+</button></li>`,
+	],
+	[
+		'nested rows holding a component',
+		`<li><b>{item.t}</b><ol>@for (const tag of item.tags; key tag) { <Icon name={tag} /> }</ol></li>`,
+	],
+	[
+		'a @switch whose component arms read page state',
+		`<li>@switch (item.kind) { @case 'icon': { <><Icon name={item.t} /><span>{items.length}</span></> } @default: { <><Count label={item.t} /><span>{mark}</span></> } }<button onClick={() => (items = items.filter((x) => x !== item))}>x</button></li>`,
+	],
+])('a row holding %s renders in the browser, so the list warns about nothing', async (_shape, row) => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { state } from '@markless/core';
+
+function Icon({ name }) @{
+	<i>{name}</i>
+}
+
+function Count({ label }) @{
+	let seen = state(0);
+	<em onClick={() => seen++}>{label}{seen}</em>
+}
+
+export function Board() @{
+	let items = state([{ id: 'a', t: 'A', kind: 'icon', tags: ['x'] }]);
+	let mark = state(0);
+	<ul>
+		<button onClick={() => (items = [...items, { id: 'b', t: 'B', kind: 'count', tags: ['y'] }])}>add</button>
+		@for (const item of items; key item.id) {
+			${row}
+		}
+	</ul>
+}
+`,
+		symbols: [],
+	});
+	const outer = result.protocolView.keyedRepeats?.[0];
+	expect(outer?.rowComponent ?? outer?.rowTemplate).toBeDefined();
+	expect(
+		result.publicRenderPlan.diagnostics.filter((diagnostic) =>
+			[ROW_MINT_UNSUPPORTED, 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED'].includes(diagnostic.code),
+		),
+	).toEqual([]);
+});
