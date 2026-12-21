@@ -43,6 +43,7 @@ import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.t
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
+import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
 
 // Capture analysis owns these diagnostic contract values. Tests and any other
 // reader import them from here rather than restating the strings, so the
@@ -170,6 +171,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
+		...unaskedAsyncValueDiagnostics(input),
 	];
 
 	return {

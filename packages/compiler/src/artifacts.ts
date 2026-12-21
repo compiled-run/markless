@@ -3055,6 +3055,7 @@ export type CaptureAnalysisInput = {
 
 export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
 	readonly code:
+		| 'MARKLESS_ASYNC_BOUNDARY_REQUIRED'
 		| 'MARKLESS_CAPTURE_UNSUPPORTED_VALUE'
 		| 'MARKLESS_CAPTURE_OPAQUE_PROP'
 		| 'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED'
