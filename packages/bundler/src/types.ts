@@ -92,6 +92,7 @@ export interface TransformTsrxModuleInput {
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
 	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'];
 	serverOnlyProps?: SemanticGraphInput['serverOnlyProps'];
+	pageAddressProps?: SemanticGraphInput['pageAddressProps'];
 	/** The page's imports that reach server-only code; the client build fills it. */
 	serverModuleImports?: SemanticGraphInput['serverModuleImports'];
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
@@ -294,6 +295,10 @@ export type MarklessRolldownPluginApi = {
 	/** A host plugin names, per root-relative module id, the props browser code must never read. */
 	declareServerOnlyProps: (
 		resolve: (moduleId: string) => SemanticGraphInput['serverOnlyProps'],
+	) => void;
+	/** A host plugin names, per root-relative module id, the props it derives from the page address alone. */
+	declarePageAddressProps: (
+		resolve: (moduleId: string) => SemanticGraphInput['pageAddressProps'],
 	) => void;
 	/** A host plugin names the attributes only one kind of element acts on; a component given one must spread it onto such an element. */
 	declareElementOnlyAttributes: (attributes: SemanticGraphInput['elementOnlyAttributes']) => void;

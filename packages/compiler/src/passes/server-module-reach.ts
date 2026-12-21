@@ -1,8 +1,14 @@
+import {
+	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
+	PROTOCOL_PROPS_GRAPH_NODE_ID,
+} from '@markless/serializer';
 import type {
 	BrowserRunSite,
+	PageAddressProp,
 	PageReload,
 	PlannedSymbol,
 	SemanticGraphArtifact,
+	SemanticGraphDependency,
 	ServerModuleReachArtifact,
 	SymbolResolverPlan,
 } from '../artifacts.ts';
@@ -22,6 +28,8 @@ export type ServerModuleReachInput = {
 	readonly source: string;
 	readonly serverModuleImports?: readonly string[];
 	readonly additionalFrameworkApiSources?: readonly string[];
+	/** The host's props that hold the page address; passed only for a module the host renders as a page and nothing imports. */
+	readonly pageAddressProps?: readonly PageAddressProp[];
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly symbolResolver: SymbolResolverPlan;
 };
@@ -137,6 +145,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 			)
 		);
 	};
+	const followsAddress = pageAddressReader(input);
 	const beforeShownSymbolIds: string[] = [];
 	const pageReloads: PageReload[] = [];
 	const browserRunSites: BrowserRunSite[] = [];
@@ -152,7 +161,11 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 			!(symbol.dependencies?.length ?? 0) &&
 			!onlyCopiedIntoState(symbol.name)
 				? 'the browser works out its value again wherever code that runs after the page wakes reads it (markup it redraws, a handler, another computed)'
-				: browserRunCause(symbol, nameOf);
+				: browserRunCause(
+						symbol,
+						nameOf,
+						symbol.kind === 'async-computed-runner' ? followsAddress : undefined,
+					);
 		// After a save the page asks its own address for this value, so the browser never runs it (refresh after a save).
 		if (runsWhen === undefined && symbol.kind === 'async-computed-runner')
 			pageReloads.push({ symbolId: symbol.id, graphNodeId: symbol.graphNodeId });
@@ -182,12 +195,16 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 function browserRunCause(
 	symbol: PlannedSymbol,
 	nameOf: ReadonlyMap<string, string>,
+	// An async value whose input is the page address asks that address again, so the input never runs it in the browser.
+	followsAddress?: (dependency: SemanticGraphDependency) => boolean,
 ): string | undefined {
 	if (symbol.kind === 'state-initializer') return undefined;
 	if (symbol.kind === 'sync-computed-derive' || symbol.kind === 'async-computed-runner') {
 		const inputs = [
 			...new Set(
-				(symbol.dependencies ?? []).map(
+				(symbol.dependencies ?? [])
+					.filter((dependency) => !followsAddress?.(dependency))
+					.map(
 					(dependency) => nameOf.get(dependency.graphNodeId) ?? dependency.source,
 				),
 			),
@@ -202,6 +219,41 @@ function browserRunCause(
 		return `it runs in the browser when a child calls its \`${symbol.propName}\` prop`;
 	if (symbol.kind === 'behavior') return 'it runs in the browser when its element is attached';
 	return 'it runs in the browser after the page wakes';
+}
+
+/**
+ * Whether a dependency of the page component holds only the page's address: one of the host's address props, or a
+ * sync computed over nothing else. Anything else the browser can change, so it is not.
+ */
+function pageAddressReader(
+	input: ServerModuleReachInput,
+): (dependency: SemanticGraphDependency) => boolean {
+	const graph = input.semanticGraph;
+	const addressPropsOf = new Map<string, Set<string>>();
+	for (const prop of input.pageAddressProps ?? [])
+		for (const component of graph.components)
+			if (component.exportName === prop.exportName)
+				addressPropsOf.set(component.name, (addressPropsOf.get(component.name) ?? new Set()).add(prop.propName));
+	if (addressPropsOf.size === 0) return () => false;
+	const bindingOf = new Map(graph.graphBindings.map((binding) => [binding.id, binding] as const));
+	const follows = (dependency: SemanticGraphDependency, seen: Set<string>): boolean => {
+		const binding = bindingOf.get(dependency.graphNodeId);
+		if (!binding || binding.sharedDefinitionId !== undefined) return false;
+		if (binding.kind === 'prop') {
+			const propName =
+				dependency.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
+					? dependency.path[0]
+					: dependency.graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length);
+			return propName !== undefined && addressPropsOf.get(binding.componentName ?? '')?.has(propName) === true;
+		}
+		if (binding.kind !== 'computed' || binding.async || binding.asyncCapable || binding.storage)
+			return false;
+		if (seen.has(binding.id)) return true;
+		seen.add(binding.id);
+		const inputs = binding.dependencies ?? [];
+		return inputs.length > 0 && inputs.every((next) => follows(next, seen));
+	};
+	return (dependency) => follows(dependency, new Set());
 }
 
 function shortSource(source: string): string {

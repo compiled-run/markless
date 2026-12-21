@@ -3,7 +3,8 @@ import type { PageProps } from '@markless/router';
 import { slowPage } from '../server/pages.ts';
 
 export default function AddressSlow({ url: address }: PageProps) @{
-	const shown = computed(async () => slowPage(Number(address.searchParams.get('page') ?? '1')));
+	const page = computed(() => Number(address.searchParams.get('page') ?? '1'));
+	const shown = computed(async () => slowPage(page));
 
 	<main>
 		@try {

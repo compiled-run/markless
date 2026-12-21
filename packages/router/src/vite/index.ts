@@ -133,6 +133,7 @@ import {
 	type LinkBridgeModule,
 } from './runtime/create-server-entry.ts';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
+import type { PageProps } from '../index.ts';
 import { PAGE_HTTP_PROP } from './runtime/page-http.ts';
 
 export {
@@ -157,6 +158,12 @@ const PAGE_SERVER_ONLY_PROPS = [
 			'the request with its cookies and headers, the locals middleware set, and the response being written',
 	},
 ] as const;
+
+// The page props the router derives from the page address alone, so a load of that address gives the same values.
+const PAGE_ADDRESS_PROPS = [
+	{ exportName: 'default', propName: 'url' },
+	{ exportName: 'default', propName: 'params' },
+] as const satisfies ReadonlyArray<{ readonly exportName: string; readonly propName: keyof PageProps }>;
 
 const ROUTE_DISCOVERY_ID = 'virtual:markless-router/routes';
 const CLIENT_ENTRY_ID = 'virtual:markless-router/client-entry';
@@ -314,6 +321,9 @@ function pageServerOnlyPropsPlugin(): Plugin {
 									moduleId: string,
 								) => typeof PAGE_SERVER_ONLY_PROPS | undefined,
 							): void;
+							declarePageAddressProps?(
+								resolve: (moduleId: string) => typeof PAGE_ADDRESS_PROPS | undefined,
+							): void;
 							declareRouteModules?(isRoute: (moduleId: string) => boolean): void;
 							declareElementOnlyAttributes?(
 								attributes: ReadonlyArray<{
@@ -329,6 +339,9 @@ function pageServerOnlyPropsPlugin(): Plugin {
 				isPageModuleFile(normalizeRouteFileId(moduleId))
 					? PAGE_SERVER_ONLY_PROPS
 					: undefined,
+			);
+			markless?.api.declarePageAddressProps?.((moduleId) =>
+				isPageModuleFile(normalizeRouteFileId(moduleId)) ? PAGE_ADDRESS_PROPS : undefined,
 			);
 			markless?.api.declareRouteModules?.((moduleId) =>
 				isPageModuleFile(normalizeRouteFileId(moduleId)),

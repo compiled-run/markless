@@ -1561,6 +1561,7 @@ type CompiledTransformInput = Pick<
 	| 'artifactChildMaterializations'
 	| 'executionLog'
 	| 'serverOnlyProps'
+	| 'pageAddressProps'
 	| 'serverModuleImports'
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
@@ -1577,6 +1578,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		moduleId: input.moduleId,
 		source: input.source,
 		...(input.serverOnlyProps?.length ? { serverOnlyProps: input.serverOnlyProps } : {}),
+		...(input.pageAddressProps?.length ? { pageAddressProps: input.pageAddressProps } : {}),
 		...(input.serverModuleImports?.length
 			? { serverModuleImports: input.serverModuleImports }
 			: {}),

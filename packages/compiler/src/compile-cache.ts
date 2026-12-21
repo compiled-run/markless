@@ -50,6 +50,7 @@ export function compileCacheKey(input: CompileTsrxModuleInput): string | null {
 			input.omitAuthoredSource === true,
 			input.additionalFrameworkApiSources ?? null,
 			input.serverOnlyProps ?? null,
+			input.pageAddressProps ?? null,
 			input.serverModuleImports ?? null,
 			input.elementOnlyAttributes ?? null,
 			input.routeRoot === true,

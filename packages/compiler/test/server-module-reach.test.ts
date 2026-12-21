@@ -269,3 +269,112 @@ export default function Report() @{
 		browserRunSites: [],
 	});
 });
+
+const ADDRESS_PROPS = [
+	{ exportName: 'default', propName: 'url' },
+	{ exportName: 'default', propName: 'params' },
+];
+
+async function pageReach(source: string, options: { routeRoot?: boolean } = {}) {
+	const compiled = await compileTsrxModule({
+		filename: 'pages/report.tsrx',
+		source,
+		symbols: [],
+		serverModuleImports: [SERVER],
+		serverOnlyProps: [{ exportName: 'default', propName: 'http', description: 'the request' }],
+		pageAddressProps: ADDRESS_PROPS,
+		routeRoot: options.routeRoot ?? true,
+	});
+	return { reach: compiled.serverModuleReach, diagnostics: compiled.serverOnlyProps.diagnostics };
+}
+
+const addressPage = (signature: string, body: string) => `
+import { computed, state } from '@markless/core';
+import { listPage } from '${SERVER}';
+
+export default function Report(${signature}) @{
+${body}
+	<main>
+		@try { <p>{rows}</p> } @pending { <p>Loading</p> }
+		<button onClick={() => {}}>Press</button>
+	</main>
+}
+`;
+
+test.each([
+	['url.searchParams.get(...)', '{ url }', `const rows = computed(async () => listPage(url.searchParams.get('page')));`],
+	['url.search', '{ url }', 'const rows = computed(async () => listPage(url.search));'],
+	['url.pathname', '{ url }', 'const rows = computed(async () => listPage(url.pathname));'],
+	['params.x', '{ params }', 'const rows = computed(async () => listPage(params.id));'],
+	['a renamed prop', '{ url: address }', 'const rows = computed(async () => listPage(address.search));'],
+	['the props object', 'props', 'const rows = computed(async () => listPage(props.params.id));'],
+	[
+		'a plain computed over the address',
+		'{ url }',
+		`const page = computed(() => Number(url.searchParams.get('page') ?? 1));\n\tconst rows = computed(async () => listPage(page));`,
+	],
+])('a server read whose input is %s asks the page address and never runs in the browser', async (_, signature, body) => {
+	const { reach: result } = await pageReach(addressPage(signature, body));
+	expect(result.pageReloads).toEqual([{ symbolId: expect.any(String), graphNodeId: 'computed:rows' }]);
+	expect(result.browserRunSites).toEqual([]);
+});
+
+test('an address input next to a plain state() input stays refused and names only the state', async () => {
+	const { reach: result } = await pageReach(
+		addressPage('{ url }', 'let size = state(1);\n\tconst rows = computed(async () => listPage(url.search, size));'),
+	);
+	expect(result.pageReloads).toEqual([]);
+	expect(result.browserRunSites).toEqual([
+		expect.objectContaining({
+			kind: 'async-computed-runner',
+			runsWhen: 'it runs again in the browser when `size` changes',
+		}),
+	]);
+});
+
+test('a computed that mixes the address with state is not an address input', async () => {
+	const { reach: result } = await pageReach(
+		addressPage(
+			'{ url }',
+			'let size = state(1);\n\tconst key = computed(() => url.search + size);\n\tconst rows = computed(async () => listPage(key));',
+		),
+	);
+	expect(result.pageReloads).toEqual([]);
+	expect(result.browserRunSites.map((site) => site.runsWhen)).toEqual([
+		'it runs again in the browser when `key` changes',
+	]);
+});
+
+test('a page that something else renders as a child has no address props', async () => {
+	const { reach: result } = await pageReach(
+		addressPage('{ url }', 'const rows = computed(async () => listPage(url.search));'),
+		{ routeRoot: false },
+	);
+	expect(result.pageReloads).toEqual([]);
+	expect(result.browserRunSites).toHaveLength(1);
+});
+
+test('a prop named like an address prop on a component that is not the page is browser input', async () => {
+	const { reach: result } = await pageReach(`
+import { computed } from '@markless/core';
+import { listPage } from '${SERVER}';
+
+function Rows({ url }) @{
+	const rows = computed(async () => listPage(url.search));
+	<p>@try { <span>{rows}</span> } @pending { <span>Loading</span> }</p>
+}
+
+export default function Report() @{
+	<main><Rows url={new URL('https://example.com/?page=2')} /></main>
+}
+`);
+	expect(result.pageReloads).toEqual([]);
+	expect(result.browserRunSites).toHaveLength(1);
+});
+
+test('a server read of the request prop still breaks the server-only prop rule', async () => {
+	const { diagnostics } = await pageReach(
+		addressPage('{ http }', 'const rows = computed(async () => listPage(http.url.search));'),
+	);
+	expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain('MARKLESS_SERVER_ONLY_PROP_BROWSER_READ');
+});

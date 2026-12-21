@@ -132,6 +132,7 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 			'publicRenderModule',
 			'protocolState',
 			'protocolView',
+			'serverModuleReach',
 		],
 		produces: ['runtimeDemandMap', 'runtimeDemandMaps'],
 	},

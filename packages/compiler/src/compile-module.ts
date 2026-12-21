@@ -447,6 +447,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						source: source.source,
 						serverModuleImports: source.serverModuleImports,
 						additionalFrameworkApiSources: source.additionalFrameworkApiSources,
+						pageAddressProps: source.routeRoot ? source.pageAddressProps : undefined,
 						semanticGraph,
 						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 					});
@@ -586,6 +587,8 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						rendersUpdateMoments:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.updateMoments === true,
+						asksPageAfterSave:
+							(inputs.serverModuleReach as ServerModuleReachArtifact).pageReloads.length > 0,
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),

@@ -22,6 +22,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	// The host's documents carry every stylesheet their pages' code can load.
 	documentStylesheets?: boolean;
 	serverOnlyProps?: (moduleId: string) => SemanticGraphInput['serverOnlyProps'];
+	pageAddressProps?: (moduleId: string) => SemanticGraphInput['pageAddressProps'];
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	/** The target-constant analysis for `@markless/device`; set by the build plugin, left out by the docs pages' compiler. */
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];

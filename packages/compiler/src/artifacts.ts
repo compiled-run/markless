@@ -42,6 +42,11 @@ export type SemanticGraphInput = {
 	 */
 	readonly serverOnlyProps?: readonly ServerOnlyProp[];
 	/**
+	 * Props that hold the page's address (its query and path params) as the host hands them to a page. A server read
+	 * whose only browser inputs are these asks the page's own address for its value, since a load of it gives the same.
+	 */
+	readonly pageAddressProps?: readonly PageAddressProp[];
+	/**
 	 * Import specifiers of this module whose module reaches server-only code (a Node built-in, a global
 	 * only Node has, a server env value or an env file). The bundler fills it from the import graph.
 	 */
@@ -256,6 +261,13 @@ export type ElementOnlyAttribute = {
 	readonly tagName: string;
 	/** How an author writes it, which is what the diagnostic quotes. */
 	readonly authored: string;
+};
+
+/** A page prop a host derives from the page's address alone. */
+export type PageAddressProp = {
+	/** How the module exports the component: `default` or the export name. */
+	readonly exportName: string;
+	readonly propName: string;
 };
 
 export type ServerOnlyProp = {
