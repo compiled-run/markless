@@ -85,7 +85,7 @@ export function App() @{
 }
 `;
 
-async function build(key: string, source = page(key), flag = '__MARKLESS_JOINED_KEYS__') {
+async function build(key: string, source = page(key), flag = '__MARKLESS_JOINED_KEYS__', oneBuild = false) {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
 	roots.push(root);
 	await mkdir(join(root, 'src'), { recursive: true });
@@ -122,7 +122,7 @@ async function build(key: string, source = page(key), flag = '__MARKLESS_JOINED_
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write: false },
 	});
-	await builder.buildApp();
+	await (oneBuild ? builder.build(builder.environments.client!) : builder.buildApp());
 	return builds;
 }
 
@@ -148,4 +148,10 @@ test('an app whose @if holds a component with no shared() state builds its clien
 
 test('an app whose @if holds a component with shared() state builds its client again with that state kept per instance', async () => {
 	expect(await build('', panel('Tally'), '__MARKLESS_ARM_WIDGETS__')).toEqual(['false', 'true']);
+});
+
+test('a single client build refuses an @if holding a component with shared() state, and takes any other', async () => {
+	const flag = '__MARKLESS_ARM_WIDGETS__';
+	await expect(build('', panel('Tally'), flag, true)).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
+	expect(await build('', panel('Plain'), flag, true)).toEqual(['false']);
 });

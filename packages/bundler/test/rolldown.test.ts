@@ -145,6 +145,7 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_JOINED_KEYS__: 'false',
 					__MARKLESS_ROW_COLLECTIONS__: 'false',
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
+					__MARKLESS_ARM_WIDGETS__: 'false',
 				},
 			},
 		});

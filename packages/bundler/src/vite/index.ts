@@ -372,6 +372,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.error(
 					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.armWidgets && basePlugin.api.armWidgets())
+				this.error(
+					'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: an @if here that opens in the browser holds a component with shared() state, which needs a second client build with the runtime that gives each opened component its own state, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
 			if (rebuildMissing && !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors())
 				this.error(
 					'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: an element in a @for row here has attach, which needs a second client build with the runtime that runs row behaviors, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',

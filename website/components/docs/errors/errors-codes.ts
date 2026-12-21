@@ -73,6 +73,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ARM_COMMIT_RENDERER_MISSING.ts'),
 	},
+	MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN: {
 		description: 'Delegate child prop is not build-known: a Markless build error.',
 		internal: true,

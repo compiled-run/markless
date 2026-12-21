@@ -341,11 +341,9 @@ export function createMarklessRolldownPlugin(input: {
 								getEnvironment(this) !== 'client' ||
 								internalOptions.rowBehaviors === true,
 						),
-						// A build no driver can run twice keeps the code, since it cannot learn in time whether an arm needs it.
 						__MARKLESS_ARM_WIDGETS__: String(
 							internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
-								internalOptions.joinedKeysRebuild !== true ||
 								internalOptions.armWidgets === true,
 						),
 					},
