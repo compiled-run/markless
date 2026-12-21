@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 366,
+	total: 367,
 	guided: 68,
 	groups: [
 		{
@@ -882,6 +882,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a component in a position-keyed row has its own state markless_row_component_interactive a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE',
+					title: 'A list that cannot build new rows needs Vite’s app builder to keep updating',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a list that cannot build new rows needs vite’s app builder to keep updating markless_row_skip_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',

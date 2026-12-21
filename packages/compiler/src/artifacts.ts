@@ -3560,6 +3560,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly sharedSeeds?: true;
 	/** A component edge of this module sits in an `@if`, `@switch` or `@try` arm, which the browser can render after load; absent otherwise. */
 	readonly armComponents?: true;
+	/** A `@for` of this module can change but ships no way to build a new row, so the app's browser runtime must skip such rows and still place the rest; absent otherwise. */
+	readonly unbuiltRows?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

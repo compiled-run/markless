@@ -37,6 +37,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	rowBehaviors?: boolean;
 	// Set the same way once a client build compiled a shared() seed and a component in an arm the browser can render.
 	freshSharedSeeds?: boolean;
+	// Set the same way once a client build compiled a @for that can change but cannot build a new row.
+	unbuiltRows?: boolean;
 	// The build driver runs that second client build; a client build without it refuses such a @for instead.
 	joinedKeysRebuild?: boolean;
 	// Set per build: a page no file imports, so only the router renders it and its props never change.

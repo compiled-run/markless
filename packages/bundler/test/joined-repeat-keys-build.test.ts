@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createBuilder, type Plugin } from 'vite';
+import { parseSync } from 'rolldown/experimental';
+import { build as viteBuild, createBuilder, createLogger, type Plugin } from 'vite';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../src/build/chunking.ts';
@@ -98,14 +99,64 @@ export function App() @{
 }
 `;
 
+// A component beside a nested list with an @empty block in one row: the browser can move and drop these rows, never build one.
+const unbuildable = `import { state } from '@markless/core';
+
+function Seat({ row }) @{ <b>{row}</b> }
+
+export function App() @{
+	let seats = state([{ row: 'b', meals: ['tea'] }, { row: 'a', meals: [] }]);
+	<main>
+		<button onClick={() => (seats = [...seats, { row: 'c', meals: [] }])}>add</button>
+		<ol>
+			@for (const seat of seats; key seat.row) {
+				<li><Seat row={seat.row} /><p>@for (const meal of seat.meals; key meal) { <i>{meal}</i> } @empty { <i>no meal</i> }</p><button onClick={() => (seats = seats.filter((each) => each.row !== seat.row))}>drop</button></li>
+			}
+		</ol>
+	</main>
+}
+`;
+
+// The runtime as it reads with every branch on the skip flag cut out of the source.
+const withoutRowSkip = (cuts: string[]): Plugin => ({
+	name: 'without-row-skip',
+	enforce: 'pre',
+	transform(code, id) {
+		if (!id.endsWith('/resume-keyed-repeats.ts')) return;
+		const spans: [number, number][] = [];
+		const names = (node: unknown): boolean =>
+			!!node &&
+			typeof node === 'object' &&
+			((node as { name?: unknown }).name === '__MARKLESS_UNBUILT_ROWS__' || Object.values(node).some(names));
+		const visit = (node: unknown): void => {
+			if (!node || typeof node !== 'object') return;
+			const syntax = node as { type?: string; test?: unknown; start: number; end: number };
+			if (syntax.type === 'IfStatement' && names(syntax.test)) spans.push([syntax.start, syntax.end]);
+			else Object.values(node).forEach(visit);
+		};
+		visit(parseSync(id, code).program);
+		for (const [start, end] of spans.reverse()) {
+			cuts.push(code.slice(start, end));
+			code = code.slice(0, start) + code.slice(end);
+		}
+		return { code, map: null };
+	},
+});
+
+async function appRoot(): Promise<string> {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
+	roots.push(root);
+	return root;
+}
+
 async function build(
 	key: string,
 	source = page(key),
 	flag = '__MARKLESS_JOINED_KEYS__',
-	write = false,
+	shipped = new Map<string, string>(),
+	{ root, plugins = [], write = false }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean } = {},
 ) {
-	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
-	roots.push(root);
+	root ??= await appRoot();
 	await mkdir(join(root, 'src'), { recursive: true });
 	await writeFile(
 		join(root, 'index.html'),
@@ -132,12 +183,16 @@ async function build(
 				);
 			},
 		},
+		generateBundle(_, bundle) {
+			shipped.clear();
+			for (const file of Object.values(bundle)) if (file.type === 'chunk') shipped.set(file.fileName, file.code);
+		},
 	};
 	const builder = await createBuilder({
 		configFile: false,
 		root,
 		logLevel: 'silent',
-		plugins: [markless({ executionLog: 'never' }), watch],
+		plugins: [...plugins, markless({ executionLog: 'never' }), watch],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write },
 	});
@@ -181,13 +236,47 @@ test('an app with a shared() seed and a component in an arm builds its client ag
 });
 
 test('a client built twice writes only the scripts the final build lists', async () => {
-	expect(await build('', picks, '__MARKLESS_FRESH_SHARED_SEEDS__', true)).toEqual({
+	expect(await build('', picks, '__MARKLESS_FRESH_SHARED_SEEDS__', undefined, { write: true })).toEqual({
 		builds: ['false', 'true'],
 		unaccounted: [],
 	});
-	expect(await build('`${seat.row}${seat.n}`', undefined, undefined, true)).toEqual({
+	expect(await build('`${seat.row}${seat.n}`', undefined, undefined, undefined, { write: true })).toEqual({
 		builds: ['false', 'true'],
 		unaccounted: [],
 	});
 });
 
+test('an app whose lists can all build their rows ships the same bytes as a runtime without the row skip', async () => {
+	const shipped = new Map<string, string>(),
+		without = new Map<string, string>(),
+		cuts: string[] = [];
+	// One folder for both builds: the names chunks export to each other come from file paths.
+	const root = await appRoot();
+	expect(await build('seat.row', undefined, '__MARKLESS_UNBUILT_ROWS__', shipped, { root })).toEqual(['false']);
+	await build('seat.row', undefined, undefined, without, { root, plugins: [withoutRowSkip(cuts)] });
+	expect(cuts).not.toEqual([]);
+	expect(shipped).toEqual(without);
+});
+
+test('an app with a list that cannot build a new row builds its client again with the row skip, and no development message', async () => {
+	const shipped = new Map<string, string>();
+	expect(await build('', unbuildable, '__MARKLESS_UNBUILT_ROWS__', shipped)).toEqual(['false', 'true']);
+	expect([...shipped.values()].join('\n')).not.toContain('is not on the page');
+});
+
+test('a build that cannot run its client again warns about such a list and still finishes', async () => {
+	const root = await appRoot();
+	await build('', unbuildable, undefined, undefined, { root });
+	const warnings: string[] = [];
+	const customLogger = createLogger('silent');
+	customLogger.warn = (message) => void warnings.push(message);
+	await viteBuild({
+		configFile: false,
+		root,
+		customLogger,
+		plugins: [markless({ executionLog: 'never' })],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: { write: false },
+	});
+	expect(warnings.join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+});

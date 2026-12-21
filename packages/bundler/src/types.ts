@@ -322,6 +322,7 @@ export type MarklessRolldownPluginApi = {
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: () => boolean;
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	unbuiltRows: () => boolean;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
 		readonly map: RuntimeDemandMapManifest | undefined;
