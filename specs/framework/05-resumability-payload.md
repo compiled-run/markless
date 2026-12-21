@@ -97,7 +97,12 @@ the HTML:
 2. **Async snapshots** — demanded async computed IDs, dependency keys, request
    versions, status (`pending`, `resolved`, `rejected`), and settled value/error
    data when available. This prevents resume from refetching data the initial
-   render already resolved.
+   render already resolved. The dependency key only tells the browser it
+   already holds the answer for these inputs, so a key the payload cannot carry
+   (a dependency value such as a `URLSearchParams` or a class instance) is
+   served as `null`, and the browser works the key out from the inputs the page
+   was served with, as for any answer served without one. The value is author
+   data: a value the payload cannot carry still fails the render.
 3. **Shared instances** — shared definition IDs, request/container/page scope,
    version counters, and the plain state snapshot for each touched shared
    instance. Methods/actions are never serialized.
