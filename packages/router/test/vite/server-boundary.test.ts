@@ -556,6 +556,7 @@ const reloadApp = () =>
 		'server-read-address-search',
 		'server-read-address-slow',
 		'server-read-address-child-saves',
+		'server-read-branches',
 		'items/[id]',
 	).then(async (root) => {
 		await buildWithKey(root);
@@ -922,4 +923,95 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 
+});
+
+// The server answers a value only where a load of the page renders the @try that shows it.
+describe('a server read inside a branch', () => {
+	test('a read shown only in a branch the browser opens stops the build: in the page, in a child, and in a child only the branch renders', async () => {
+		const message = await buildError(await app('server-read-opened-branches'));
+		expect(message).toContain('MARKLESS_SERVER_READ_IN_BROWSER_BRANCH');
+		for (const [read, branch] of [
+			['total', '@if (open)'],
+			['inPanel', '@if (shown)'],
+			['inTab', '@switch (tab)'],
+		])
+			expect(message).toMatch(new RegExp(`"${read}"[^]*?${branch!.replace(/[()]/g, '\\$&')}`));
+	});
+
+	const openBranches = async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-branches');
+		let saved = 0;
+		return {
+			...page,
+			shows: (name: string, rows: number) =>
+				expect.poll(() => page.tab.textContent(`[data-${name}]`)).toBe(`${name}: ${rows} saved`),
+			hides: (...names: string[]) =>
+				expect.poll(() => page.tab.locator(names.map((name) => `[data-${name}]`).join()).count()).toBe(0),
+			toggle: (name: string) => page.tab.click(`[data-toggle-${name}]`),
+			async save() {
+				await page.tab.click('[data-save]');
+				await expect.poll(() => page.tab.textContent('[data-saved]')).toBe(String(++saved));
+				await page.tab.waitForLoadState('networkidle');
+			},
+		};
+	};
+
+	test('a branch that starts open and a @try around the branch show the answer of a save made while they are open', async () => {
+		const page = await openBranches();
+		try {
+			await page.shows('starts', 0);
+			await page.hides('around', 'secret');
+			await page.toggle('around');
+			await page.shows('around', 0);
+			await page.save();
+			await page.shows('starts', 1);
+			await page.shows('around', 1);
+			await page.toggle('starts');
+			await page.toggle('around');
+			await page.hides('starts', 'around');
+			await page.save();
+			await page.toggle('starts');
+			await page.toggle('around');
+			await page.save();
+			await page.shows('starts', 3);
+			await page.shows('around', 3);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	// A save asks again only for the async values on screen, whether or not they read a server module.
+	test.fails('a branch closed during a save shows that save\'s answer when it opens again', async () => {
+		const page = await openBranches();
+		try {
+			await page.toggle('starts');
+			await page.hides('starts');
+			await page.save();
+			await page.toggle('starts');
+			await page.shows('starts', 1);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a value behind a branch the server decides is neither answered nor run for a visitor the page does not show it to', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-branches');
+		const ask = async (cookie: string) => {
+			const answer = await fetch(`${page.origin}/server-read-branches`, {
+				headers: { cookie, [PAGE_VALUES_HEADER]: 'computed%3Asecret' },
+			});
+			return JSON.stringify(await answer.json());
+		};
+		try {
+			for (const cookie of ['', 'role=guest']) {
+				const answer = await ask(cookie);
+				expect(answer).toContain('"values":[]');
+				expect(answer).not.toContain('secret: run');
+			}
+			expect(await ask('role=admin')).toContain('secret: run 1');
+		} finally {
+			await page.close();
+		}
+	});
 });

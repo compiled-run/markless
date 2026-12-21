@@ -378,3 +378,25 @@ test('a server read of the request prop still breaks the server-only prop rule',
 	);
 	expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain('MARKLESS_SERVER_ONLY_PROP_BROWSER_READ');
 });
+
+test.each([
+	['props', 'props.jobs', 'jobs'],
+	['{ jobs }', 'jobs', 'jobs'],
+	['{ jobs: list }', 'list', 'jobs'],
+	['{ filter: { size } }', 'size', 'filter'],
+	['{ jobs, ...rest }', 'rest.size', 'size'],
+	['props', 'props', 'props'],
+])('a refused read of a prop taken as %s and read as %s names `%s`', async (parameter, read, prop) => {
+	const { reach: result } = await reach(`
+import { computed } from '@markless/core';
+import { totalFor } from '${SERVER}';
+
+export function Report(${parameter}) @{
+	const total = computed(async () => totalFor(${read}));
+	<main>@try { <p>{total}</p> } @pending { <p>Loading</p> }</main>
+}
+`);
+	expect(result.browserRunSites.map((site) => site.runsWhen)).toEqual([
+		`it runs again in the browser when \`${prop}\` changes`,
+	]);
+});

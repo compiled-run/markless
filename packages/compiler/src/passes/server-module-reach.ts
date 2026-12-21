@@ -205,8 +205,13 @@ function browserRunCause(
 				(symbol.dependencies ?? [])
 					.filter((dependency) => !followsAddress?.(dependency))
 					.map(
-					(dependency) => nameOf.get(dependency.graphNodeId) ?? dependency.source,
-				),
+						(dependency) =>
+							(dependency.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
+								? dependency.path[0]
+								: undefined) ??
+							nameOf.get(dependency.graphNodeId) ??
+							dependency.source,
+					),
 			),
 		];
 		if (inputs.length > 0)
