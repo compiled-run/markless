@@ -163,7 +163,6 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 	const w = {
 		location,
 		navigator: {},
-		history: { state: null },
 		performance: { now: () => ++now, getEntriesByName: () => [], getEntriesByType: () => [] },
 		addEventListener: (type: string, listener: Listener) => {
 			const set = listeners.get(type) ?? new Set();

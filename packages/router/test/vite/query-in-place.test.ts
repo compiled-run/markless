@@ -328,10 +328,11 @@ test('Back after a reload shows the page the address names when no router code h
 	const code = await holdRouterCode(page, () => true);
 	await page.reload({ waitUntil: 'commit' });
 	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 2');
-	await page.evaluate(() => history.back());
-	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 2']);
+	// The page the visit began on, whose history entry the router never wrote to.
+	await page.evaluate(() => history.go(-2));
+	await expect.poll(() => heading(page)).toEqual(['/', 'Receipt 2']);
 	code.release();
-	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 1']);
+	await expect.poll(() => heading(page)).toEqual(['/', 'Home']);
 	expect(errors).toEqual([]);
 	await page.close();
 });
@@ -346,7 +347,11 @@ test('a query-only Back taken in place before the navigation code arrives fetche
 	await page.goBack();
 	await expect.poll(() => page.locator('[data-trade]').textContent()).toBe('plumbing');
 	code.release();
-	await page.waitForFunction(() => '__marklessFragmentNav' in document);
+	await page.waitForFunction(
+		() =>
+			'prefetches' in
+			((document as { __marklessFragmentNav?: object }).__marklessFragmentNav ?? {}),
+	);
 	await page.waitForLoadState('networkidle');
 	expect(fragments).toEqual([]);
 	expect(errors).toEqual([]);

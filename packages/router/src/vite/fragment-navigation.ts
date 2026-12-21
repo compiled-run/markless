@@ -237,15 +237,12 @@ export function startFragmentNavigation(
 		w.clearTimeout(leaving);
 		leaving = w.setTimeout(load, leaveDeadlineMs);
 	};
-	// A Back to an entry the router wrote may beat this code: the page is then still the one the document was loaded with.
-	const shown = new URL(
-		(w.history.state?.__marklessFragment &&
-			w.performance.getEntriesByType('navigation')[0]?.name) ||
-			w.location.href,
-	);
-	const traverse = (event: Pick<PopStateEvent, 'state'>) =>
+	// A Back may have moved a reloaded document's address before this code ran; its page is still the one it was loaded with.
+	const [loaded] = w.performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+	const shown = new URL(loaded && loaded.type !== 'navigate' ? loaded.name : w.location.href);
+	const traverse = () =>
 		void wake().then(
-			(api) => api.traverse(event),
+			(api) => api.traverse(),
 			() => here(shown) || fall(() => w.location.reload()),
 		);
 	let rest = 0;
@@ -263,7 +260,7 @@ export function startFragmentNavigation(
 			if (target !== (d as Node)) scrolled.add(target);
 		} else if (event.type === 'popstate') {
 			w.clearTimeout(leaving);
-			traverse(event as PopStateEvent);
+			traverse();
 		} else if (phase < RUNNING) {
 			const anchor = anchorOf(event);
 			if (!anchor) return;
@@ -295,7 +292,7 @@ export function startFragmentNavigation(
 		w.addEventListener(type, listen, { capture: true, passive: true });
 	// Not passive: a click this code holds must be able to cancel the browser's own navigation.
 	w.addEventListener('click', listen, true);
-	if (!here(shown)) traverse(w.history);
+	if (!here(shown)) traverse();
 	// A click that beats the woken code holds the link until it can swap, or follows it as the browser would.
 	const early = (event: Event) => {
 		const mouse = event as MouseEvent;
@@ -346,7 +343,7 @@ export type FragmentEarly = {
 };
 
 export type FragmentNavigationApi = {
-	readonly traverse: (event: Pick<PopStateEvent, 'state'>) => void;
+	readonly traverse: () => void;
 	readonly replay: (event: Event | undefined) => void;
 	readonly go: (anchor: Element, askedAt?: number) => boolean;
 };
@@ -380,7 +377,6 @@ export function runFragmentNavigation(
 	const host = d as Document & {
 		__marklessFragmentNav?: FragmentNavigationState;
 		__marklessFragmentIdle?: Promise<boolean>;
-		__mQ?: { readonly path: string };
 	};
 	const location = w.location;
 	const connection = (
@@ -1047,8 +1043,8 @@ export function runFragmentNavigation(
 		visited: new Map(),
 		writes: 0,
 		fresh,
-		// A page that updates its query in place already shows the address it was moved to.
-		shown: pageKey(host.__mQ?.path === location.pathname ? new URL(location.href) : loadedWith),
+		// A page that updated its query in place before this code ran recorded the address it shows.
+		shown: host.__marklessFragmentNav?.shown ?? pageKey(loadedWith),
 		eligible,
 		preloadCode,
 		request,
@@ -1241,13 +1237,13 @@ export function runFragmentNavigation(
 	d.addEventListener('click', follow(true), true);
 	d.addEventListener('click', follow(false));
 	rescan();
-	const traverse = (event: Pick<PopStateEvent, 'state'>) => {
+	const traverse = () => {
 		state.stops = (state.stops ?? 0) + 1;
 		const url = new URL(location.href);
 		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
 		settle(pageKey(url));
 		const saved = (
-			event.state as { __marklessFragment?: { x: number; y: number; id?: string } } | null
+			w.history.state as { __marklessFragment?: { x: number; y: number; id?: string } } | null
 		)?.__marklessFragment;
 		load().then(
 			(entry) => entry.navigate(d, url, 'traverse', saved ?? { x: 0, y: 0 }).catch(failed),
