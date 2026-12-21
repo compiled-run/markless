@@ -475,7 +475,7 @@ function applyKeyedRepeatRowOrder(
 		const focus =
 			rowRoot &&
 			mint &&
-			(!repeat.rowComponent || repeat.rowComponent.slotPath) &&
+			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
 			(rowRoot.nodeType !== 1 ||
 				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>

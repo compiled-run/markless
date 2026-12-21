@@ -876,6 +876,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rowTemplateMint?: true;
 			/** Present when this component's tree holds a keyed repeat inside another repeat's rows. */
 			readonly nestedRepeats?: true;
+			/** Its tree holds a nested list of component rows inside a row the browser renders whole. */
+			readonly nestedPartRows?: true;
 			/** Present when this component's tree holds a nested repeat whose collection is an expression over the enclosing rows. */
 			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
@@ -2342,6 +2344,8 @@ export type NoscriptContent = {
 export type SemanticMarkupArtifact = {
 	readonly root: { readonly componentName: string; readonly templateId: string } | null;
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
+	/** By chunk id, the text slots in rows that are all their element holds; beside the chunks, which a build serves as they are. */
+	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 };
 
 export type SemanticGraphArtifact = {
@@ -3683,6 +3687,7 @@ export type PublicRenderPlanInput = {
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly payloadArena: PayloadArenaArtifact;
 	readonly symbolResolver: SymbolResolverPlan;
+	readonly protocolView?: ProtocolViewPayload;
 };
 
 export type PublicRenderPlanTextWrite = {

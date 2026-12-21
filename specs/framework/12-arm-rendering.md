@@ -124,6 +124,19 @@ registers each `@try` block its component renders the same way a settled arm
 registers the blocks nested in it: the block's anchors index the row's own
 comments, and the block settles and re-settles on its own like a served one.
 
+A row the browser cannot finish from its markup or from one component (several
+components, a component beside a nested `@for`, an `@if` or `@switch` over the row
+item whose arm renders a component) is rendered whole, once, when its key first
+appears: that is new content, so running its components is allowed, and they
+start fresh. From then on it is an ordinary row. Page state it shows, and a plain
+`@if` over page state, change in place in served and added rows alike, and nested
+lists keep building their own rows. A row the browser could not keep current once
+drawn is refused with `MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED`; today that is
+an `@if` or `@switch` over page state whose arm renders a component, a nested
+`@for` with an `@empty` block beside a component, a `@try` showing an async value
+its component owns when that component is not the page itself, and a page value that shares its
+element with another node or follows a component whose element count is unknown.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics

@@ -38,12 +38,6 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 		produces: ['projectionArms'],
 	},
 	{
-		passId: 'public-render-plan',
-		description: 'Plan compiler-proven direct DOM artifacts for public render().',
-		consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver'],
-		produces: ['publicRenderPlan'],
-	},
-	{
 		passId: 'capture-analysis',
 		description: 'Analyze extracted symbol sources for resumable capture eligibility.',
 		consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols'],
@@ -67,6 +61,12 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 			'captureAnalysis',
 		],
 		produces: ['protocolView'],
+	},
+	{
+		passId: 'public-render-plan',
+		description: 'Plan compiler-proven direct DOM artifacts for public render().',
+		consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver', 'protocolView'],
+		produces: ['publicRenderPlan'],
 	},
 	{
 		passId: 'public-render-module',

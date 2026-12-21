@@ -1,0 +1,554 @@
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'pathe';
+import { chromium, webkit, type Browser, type Page } from '@playwright/test';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { buildFixtureOutput } from '../support/fixture-build.ts';
+import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
+
+// A keyed row that no row template or single-component build covers is rendered in the browser whole when the list gains it: it lands in place, wires its handlers and bindings, and its nested rows grow.
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+
+const document = `import type { Children } from '@markless/core';
+import { Html } from '@markless/router';
+
+export default function Document({ children }: { readonly children?: Children }) @{
+	<Html>
+		<head>
+			<meta charset="utf-8" />
+		</head>
+		<body>{children}</body>
+	</Html>
+}
+`;
+
+const parts = `import { state } from '@markless/core';
+
+export function Icon({ name }: { readonly name: string }) @{
+	<i data-testid="title">{name}</i>
+}
+
+export function Counter({ label }: { readonly label: string }) @{
+	let presses = state(0);
+
+	<button type="button" data-testid="count" onClick={() => presses++}>{label + ' ' + presses}</button>
+}
+
+export function Tag({ name }: { readonly name: string }) @{
+	<li data-testid="tag">{name}</li>
+}
+
+export function Chip({ name }: { readonly name: string }) @{
+	<span data-testid="tag">{name}</span>
+}
+
+export function Cell({ name }: { readonly name: string }) @{
+	<td data-testid="title">{name}</td>
+}
+
+export function Badge({ on }: { readonly on: boolean }) @{
+	@if (on) { <><i>on</i><i>still on</i></> } @else { <i>off</i> }
+}
+`;
+
+const notes = `export async function loadNote(ask: number): Promise<string> {
+	await new Promise((done) => setTimeout(done, 20));
+	return 'note ' + ask;
+}
+`;
+
+type Feature = 'counter' | 'mark' | 'grow' | 'del' | 'board' | 'note' | 'open' | 'pick';
+
+type Shape = {
+	readonly row: string;
+	readonly features: ReadonlyArray<Feature>;
+	readonly head?: string;
+	readonly above?: string;
+	readonly empty?: true;
+	readonly table?: true;
+	readonly module?: string;
+	/** What a row's mark text reads once the page's mark counter is at `mark`. */
+	readonly markText?: (mark: number, title: string) => string;
+	readonly afterReverse?: (page: Page) => Promise<void>;
+};
+
+const del = `<button type="button" data-testid="del" onClick={() => (items = items.filter((x) => x.id !== item.id))}>x</button>`;
+const grow = `<button type="button" data-testid="grow" onClick={() => (items = items.map((x) => (x.id === item.id ? { ...x, tags: [...x.tags, x.id + '-' + (x.tags.length + 1)] } : x)))}>+</button>`;
+
+const shapes: Record<string, Shape> = {
+	pair: {
+		row: `<li data-testid="row"><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark" data-mark={item.id + mark}>{item.t + ':' + mark}</span>${del}</li>`,
+		features: ['counter', 'mark', 'del'],
+		markText: (mark, t) => t + ':' + mark,
+	},
+	nested: {
+		row: `<li data-testid="row"><Icon name={item.t} /><ol>@for (const tag of item.tags; key tag) { <li data-testid="tag">{tag}</li> }</ol>${grow}${del}</li>`,
+		features: ['grow', 'del'],
+	},
+	'nested-parts': {
+		row: `<li data-testid="row"><b data-testid="title">{item.t}</b><ol>@for (const tag of item.tags; key tag) { <Tag name={tag} /> }</ol>${grow}</li>`,
+		features: ['grow'],
+	},
+	switch: {
+		row: `<li data-testid="row">@switch (item.kind) { @case 'icon': { <><Icon name={item.t} /><Counter label={item.t} /><span data-testid="size">{'#' + (items.indexOf(item) + 1)}</span></> } @default: { <><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark">{mark}</span></> } }${del}</li>`,
+		features: ['counter', 'mark', 'del'],
+		afterReverse: async (page) => {
+			await expect.poll(() => row(page, 'N3').getByTestId('size').textContent()).toBe('#1');
+		},
+	},
+	board: {
+		module: `const board = shared(() => {
+	const box = state({ label: 'board' });
+	return {
+		...box,
+		rename() {
+			box.label = 'renamed';
+		},
+	};
+}, { scope: 'subtree' });
+
+function BoardTag() @{
+	const b = board();
+
+	<em data-testid="board-tag">{b.label}</em>
+}`,
+		head: '	const b = board();',
+		above: `<button type="button" data-testid="rename" onClick={() => b.rename()}>Rename</button><p data-testid="board">{b.label}</p>`,
+		row: `<li data-testid="row"><Icon name={item.t} /><BoardTag />${del}</li>`,
+		features: ['board', 'del'],
+	},
+	flip: {
+		row: `<li data-testid="row"><Icon name={item.t} /><Counter label={item.t} />@if (mark > 0) { <button type="button" data-testid="open" onClick={() => (items = items.filter((x) => x.id === item.id))}>{'only ' + item.t}</button> } @else { <em>shut</em> }<span data-testid="mark">{mark}</span>${del}</li>`,
+		features: ['counter', 'mark', 'open', 'del'],
+	},
+	pick: {
+		row: `<li data-testid="row"><Badge on={item.kind === 'count'} /><b data-testid="title">{item.t}</b>@if (item.kind === 'count') { <><Counter label={item.t} /><button type="button" data-testid="pick" onClick={() => (picked = item.t)}>pick</button><u data-testid="picked">{picked}</u></> } @else { <Icon name="" /> }${del}</li>`,
+		head: "	let picked = state('none');",
+		features: ['counter', 'pick', 'del'],
+	},
+	table: {
+		row: `<tr data-testid="row"><Cell name={item.t} /><td data-testid="mark" class={mark > 0 ? 'on' : 'off'}>{mark}</td><td><Counter label={item.t} /></td><td>${del}</td></tr>`,
+		features: ['counter', 'mark', 'del'],
+		table: true,
+	},
+	groups: {
+		row: `<li data-testid="row"><Icon name={item.t} /><ol>@for (const tag of item.tags; key tag) { <li><Chip name={tag} /><Counter label={tag} /><u data-testid="mark">{mark}</u><button type="button" data-testid="drop-tag" onClick={() => (items = items.map((x) => (x.id === item.id ? { ...x, tags: x.tags.filter((one) => one !== tag) } : x)))}>-</button></li> }</ol>${grow}${del}</li>`,
+		features: ['counter', 'mark', 'grow', 'del'],
+		afterReverse: async (page) => {
+			const added = row(page, 'N2');
+			await added.getByTestId('drop-tag').last().click();
+			await expect
+				.poll(() => added.getByTestId('tag').allTextContents())
+				.toEqual(['n2-1', 'n2-2']);
+			expect(await added.getByTestId('mark').allTextContents()).toEqual(['1', '1']);
+		},
+	},
+	unserved: {
+		head: '	const doubled = computed(() => mark * 2);',
+		row: `<li data-testid="row"><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark">{doubled}</span>${del}</li>`,
+		features: ['counter', 'mark', 'del'],
+		empty: true,
+		markText: (mark) => String(mark * 2),
+	},
+	try: {
+		head: `	let asks = state(0);
+	const note = computed(async () => await loadNote(asks));`,
+		above: `<button type="button" data-testid="ask" onClick={() => asks++}>Ask</button>`,
+		row: `<li data-testid="row"><Icon name={item.t} />@try { <span data-testid="note">{note}</span> } @pending { <span data-testid="note">…</span> }${del}</li>`,
+		features: ['note', 'del'],
+	},
+};
+
+type Item = {
+	readonly id: string;
+	readonly t: string;
+	readonly kind: string;
+	readonly tags: ReadonlyArray<string>;
+};
+const seed: Item = { id: 'a', t: 'A', kind: 'count', tags: ['a-1'] };
+
+const pageSource = (
+	name: string,
+	shape: Shape,
+) => `import { computed, shared, state } from '@markless/core';
+import { Badge, Cell, Chip, Counter, Icon, Tag } from '../src/parts.tsrx';
+import { loadNote } from '../src/notes.ts';
+
+type Item = { readonly id: string; readonly t: string; readonly kind: string; readonly tags: ReadonlyArray<string> };
+
+${shape.module ?? ''}
+
+export default function ${name}() @{
+	let items = state<ReadonlyArray<Item>>(${shape.empty ? '[]' : JSON.stringify([seed])});
+	let mark = state(0);
+	let made = state(1);
+${shape.head ?? ''}
+
+	<main>
+		${shape.above ?? ''}
+		<button type="button" data-testid="add" onClick={() => {
+			made++;
+			items = [...items, { id: 'n' + made, t: 'N' + made, kind: made % 2 === 0 ? 'count' : 'icon', tags: ['n' + made + '-1'] }];
+		}}>Add</button>
+		<button type="button" data-testid="drop" onClick={() => (items = items.slice(1))}>Drop</button>
+		<button type="button" data-testid="reverse" onClick={() => (items = [...items].reverse())}>Reverse</button>
+		<button type="button" data-testid="bump" onClick={() => mark++}>Mark</button>
+		<button type="button" data-testid="edit" onClick={() => (items = items.map((x) => ({ ...x, t: x.t + '!' })))}>Edit</button>
+		${shape.table ? '<table><tbody data-testid="list">' : '<ul data-testid="list">'}
+			@for (const item of items; key item.id) {
+				${shape.row}
+			}
+			${shape.table ? '<tr data-testid="tail"><td>tail</td></tr>' : '<li data-testid="tail">tail</li>'}
+		${shape.table ? '</tbody></table>' : '</ul>'}
+	</main>
+}
+`;
+
+const board = `import { state } from '@markless/core';
+import { Counter, Icon } from './parts.tsrx';
+
+type Item = { readonly id: string; readonly t: string; readonly tags: ReadonlyArray<string> };
+
+export function Board({ items, onDrop, tone }: { readonly items: ReadonlyArray<Item>; readonly onDrop: (id: string) => void; readonly tone: string }) @{
+	let mark = state(0);
+
+	<section>
+		<button type="button" data-testid="bump" onClick={() => mark++}>Mark</button>
+		<ul data-testid="list">
+			@for (const item of items; key item.id) {
+				<li data-testid="row"><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark">{mark}</span><u data-testid="tone">{tone}</u>@if (mark > 0) { <em data-testid="open">{item.t}</em> }<ol>@for (const tag of item.tags; key tag) { <li data-testid="tag"><Counter label={tag} /></li> }</ol><button type="button" data-testid="del" onClick={() => onDrop(item.id)}>x</button></li>
+			}
+			<li data-testid="tail">tail</li>
+		</ul>
+	</section>
+}
+`;
+
+const items = `export type Item = { readonly id: string; readonly t: string; readonly tags: ReadonlyArray<string> };
+
+export async function loadItems(asks: number): Promise<ReadonlyArray<Item>> {
+	await new Promise((done) => setTimeout(done, 20));
+	return Array.from({ length: asks + 1 }, (_, at) => ({ id: 'i' + at, t: 'I' + at, tags: ['i' + at + '-1'] }));
+}
+`;
+
+const ownedPages: Record<string, string> = {
+	'pages/composed.tsrx': `import { state } from '@markless/core';
+import { Board } from '../src/board.tsrx';
+
+export default function ComposedPage() @{
+	let items = state([{ id: 'i0', t: 'I0', tags: ['i0-1'] }]);
+	let tone = state('calm');
+
+	<main>
+		<button type="button" data-testid="add" onClick={() => (items = [...items, { id: 'i' + items.length, t: 'I' + items.length, tags: ['i' + items.length + '-1'] }])}>Add</button>
+		<button type="button" data-testid="tone-up" onClick={() => (tone = 'loud')}>Tone</button>
+		<Board items={items} tone={tone} onDrop={(id) => (items = items.filter((x) => x.id !== id))} />
+	</main>
+}
+`,
+	'pages/refetched.tsrx': `import { computed, state } from '@markless/core';
+import { Counter, Icon } from '../src/parts.tsrx';
+import { loadItems } from '../src/items.ts';
+
+export default function RefetchedPage() @{
+	let asks = state(0);
+	let mark = state(0);
+	let tone = state('calm');
+	const items = computed(async () => await loadItems(asks));
+
+	<main>
+		<button type="button" data-testid="add" onClick={() => asks++}>Refetch</button>
+		<button type="button" data-testid="bump" onClick={() => mark++}>Mark</button>
+		<button type="button" data-testid="tone-up" onClick={() => (tone = 'loud')}>Tone</button>
+		@try {
+			<ul data-testid="list">
+				@for (const item of items; key item.id) {
+					<li data-testid="row"><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark">{mark}</span><u data-testid="tone">{tone}</u>@if (mark > 0) { <em data-testid="open">{item.t}</em> }<ol>@for (const tag of item.tags; key tag) { <li data-testid="tag"><Counter label={tag} /></li> }</ol><button type="button" data-testid="del" onClick={() => (tone = item.id)}>x</button></li>
+				}
+				<li data-testid="tail">tail</li>
+			</ul>
+		} @pending {
+			<p>Loading</p>
+		}
+	</main>
+}
+`,
+};
+
+const pageName = (key: string) =>
+	key
+		.split('-')
+		.map((part) => part[0]!.toUpperCase() + part.slice(1))
+		.join('') + 'Page';
+
+async function writeApp(): Promise<string> {
+	const root = await realpath(
+		await mkdtemp(join(tmpdir(), 'markless-rows-rendered-in-browser-')),
+	);
+	const files: Record<string, string> = {
+		'package.json': '{ "type": "module" }\n',
+		'vite.config.ts': `import { markless } from '@markless/core/vite';
+import { router } from '@markless/router/vite';
+
+export default { plugins: [markless(), router()] };
+`,
+		'document.tsrx': document,
+		'src/parts.tsrx': parts,
+		'src/notes.ts': notes,
+		'src/board.tsrx': board,
+		'src/items.ts': items,
+		...ownedPages,
+	};
+	for (const [name, shape] of Object.entries(shapes))
+		files[`pages/${name}.tsrx`] = pageSource(pageName(name), shape);
+	for (const [path, source] of Object.entries(files)) {
+		await mkdir(dirname(join(root, path)), { recursive: true });
+		await writeFile(join(root, path), source);
+	}
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(
+		join(packagesRoot, 'router/node_modules/nitro'),
+		join(root, 'node_modules/nitro'),
+		'dir',
+	);
+	return root;
+}
+
+let buildRoot: string;
+let devRoot: string;
+let built: BuiltServer;
+let dev: FixtureDevServer;
+let buildOutput = '';
+const browsers: Partial<Record<'chromium' | 'webkit', Browser>> = {};
+
+beforeAll(async () => {
+	[buildRoot, devRoot] = await Promise.all([writeApp(), writeApp()]);
+	const nodeEnv = process.env.NODE_ENV;
+	process.env.NODE_ENV = 'production';
+	try {
+		buildOutput = await buildFixtureOutput({
+			root: buildRoot,
+			configFile: join(buildRoot, 'vite.config.ts'),
+			logLevel: 'warn',
+		});
+	} finally {
+		if (nodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = nodeEnv;
+	}
+	built = await startBuiltServer(join(buildRoot, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	dev = await startFixtureDev(devRoot);
+	browsers.chromium = await launchBrowser(chromium);
+	browsers.webkit = await launchBrowser(webkit);
+}, 300_000);
+
+afterAll(async () => {
+	await built?.close();
+	await dev?.close();
+	await browsers.chromium?.close();
+	await browsers.webkit?.close();
+	if (buildRoot) await rm(buildRoot, { recursive: true, force: true });
+	if (devRoot) await rm(devRoot, { recursive: true, force: true });
+}, 60_000);
+
+async function visit(
+	browserName: 'chromium' | 'webkit',
+	mode: 'build' | 'dev',
+	path: string,
+	run: (page: Page) => Promise<void>,
+) {
+	const context = await browsers[browserName]!.newContext({
+		baseURL: mode === 'build' ? built.origin : dev.origin,
+	});
+	try {
+		const page = await context.newPage();
+		page.setDefaultTimeout(2_000);
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('console', (message) => {
+			if (message.type() === 'error') errors.push(message.text());
+		});
+		const response = await page.goto(path);
+		expect(response?.status(), mode === 'dev' ? dev.output() : '').toBe(200);
+		await page.waitForLoadState('networkidle');
+		try {
+			await run(page);
+		} catch (error) {
+			throw new Error(`${String(error)}\npage errors: ${errors.join('\n')}`);
+		}
+		expect(errors).toEqual([]);
+	} finally {
+		await context.close();
+	}
+}
+
+const titles = (page: Page) => page.getByTestId('title').allTextContents();
+const row = (page: Page, t: string) =>
+	page
+		.getByTestId('row')
+		.filter({ has: page.getByTestId('title').getByText(t, { exact: true }) });
+// Every row sits before the list's trailing element, in collection order.
+const listOrder = (page: Page) =>
+	page
+		.getByTestId('list')
+		.evaluate((list) =>
+			Array.from(list.children, (child) =>
+				child.getAttribute('data-testid') === 'tail'
+					? 'tail'
+					: (child.querySelector('[data-testid="title"]')?.textContent ?? '?'),
+			),
+		);
+
+async function journey(browserName: 'chromium' | 'webkit', mode: 'build' | 'dev', name: string) {
+	const shape = shapes[name]!;
+	const has = (feature: Feature) => shape.features.includes(feature);
+	const before = shape.empty ? [] : ['A'];
+	await visit(browserName, mode, `/${name}`, async (page) => {
+		expect(await titles(page)).toEqual(before);
+		await page.getByTestId('add').click();
+		await expect.poll(() => listOrder(page)).toEqual([...before, 'N2', 'tail']);
+		const added = row(page, 'N2');
+		if (has('counter')) {
+			await added.getByTestId('count').first().click();
+			await expect
+				.poll(() => added.getByTestId('count').first().textContent())
+				.toMatch(/ 1$/);
+			if (!shape.empty)
+				expect(await row(page, 'A').getByTestId('count').textContent()).toMatch(/ 0$/);
+		}
+		if (has('mark')) {
+			await page.getByTestId('bump').click();
+			await expect
+				.poll(() => added.getByTestId('mark').textContent())
+				.toBe((shape.markText ?? String)(1, 'N2'));
+			if (!shape.empty)
+				expect(await row(page, 'A').getByTestId('mark').textContent()).toBe(
+					(shape.markText ?? String)(1, 'A'),
+				);
+		}
+		if (has('open')) {
+			await expect
+				.poll(() => page.getByTestId('open').allTextContents())
+				.toEqual(['only A', 'only N2']);
+			expect(await added.getByTestId('count').textContent()).toMatch(/ 1$/);
+		}
+		if (has('pick')) {
+			await added.getByTestId('pick').click();
+			await expect
+				.poll(() => page.getByTestId('picked').allTextContents())
+				.toEqual(['N2', 'N2']);
+			expect(await added.getByTestId('count').textContent()).toMatch(/ 1$/);
+		}
+		if (has('grow')) {
+			await added.getByTestId('grow').click();
+			await expect
+				.poll(() => added.getByTestId('tag').allTextContents())
+				.toEqual(['n2-1', 'n2-2']);
+			await added.getByTestId('grow').click();
+			await expect
+				.poll(() => added.getByTestId('tag').allTextContents())
+				.toEqual(['n2-1', 'n2-2', 'n2-3']);
+		}
+		if (has('board')) {
+			await expect.poll(() => added.getByTestId('board-tag').textContent()).toBe('board');
+			await page.getByTestId('rename').click();
+			await expect.poll(() => added.getByTestId('board-tag').textContent()).toBe('renamed');
+		}
+		if (has('note')) {
+			await expect.poll(() => added.getByTestId('note').textContent()).toBe('note 0');
+			await page.getByTestId('ask').click();
+			await expect
+				.poll(() => page.getByTestId('note').allTextContents())
+				.toEqual(['note 1', 'note 1']);
+		}
+		await page.getByTestId('add').click();
+		await expect.poll(() => listOrder(page)).toEqual([...before, 'N2', 'N3', 'tail']);
+		await page.getByTestId('reverse').click();
+		await expect.poll(() => listOrder(page)).toEqual(['N3', 'N2', ...before, 'tail']);
+		if (has('counter'))
+			expect(await row(page, 'N2').getByTestId('count').first().textContent()).toMatch(/ 1$/);
+		await shape.afterReverse?.(page);
+		await page.getByTestId('drop').click();
+		await expect.poll(() => listOrder(page)).toEqual(['N2', ...before, 'tail']);
+		await page.getByTestId('edit').click();
+		await expect
+			.poll(() => listOrder(page))
+			.toEqual(['N2!', ...before.map((title) => title + '!'), 'tail']);
+		if (has('grow')) {
+			const tags = row(page, 'N2!').getByTestId('tag');
+			const count = await tags.count();
+			await row(page, 'N2!').getByTestId('grow').click();
+			await expect.poll(() => tags.count()).toBe(count + 1);
+		}
+		if (has('open')) {
+			await row(page, 'N2!').getByTestId('open').click();
+			await expect.poll(() => listOrder(page)).toEqual(['N2!', 'tail']);
+		} else if (has('del')) {
+			await row(page, 'N2!').getByTestId('del').click();
+			await expect
+				.poll(() => listOrder(page))
+				.toEqual([...before.map((title) => title + '!'), 'tail']);
+		}
+	});
+}
+
+describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
+	describe.each(['build', 'dev'] as const)('%s', (mode) => {
+		test.each(Object.keys(shapes))(
+			'%s: a row the list gains renders in place, wires its handlers and bindings, and later writes still apply',
+			(name) => journey(browserName, mode, name),
+		);
+
+		test.each(['composed', 'refetched'])(
+			'%s: a list its page or an async value feeds draws what it gains, and keeps every row live',
+			async (name) => {
+				await visit(browserName, mode, `/${name}`, async (page) => {
+					await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
+					await row(page, 'I0').getByTestId('count').first().click();
+					await page.getByTestId('add').click();
+					await expect.poll(() => listOrder(page)).toEqual(['I0', 'I1', 'tail']);
+					expect(await row(page, 'I0').getByTestId('count').first().textContent()).toBe(
+						'I0 1',
+					);
+					const added = row(page, 'I1');
+					await added.getByTestId('tag').getByTestId('count').click();
+					await expect
+						.poll(() => added.getByTestId('count').allTextContents())
+						.toEqual(['I1 0', 'i1-1 1']);
+					await page.getByTestId('bump').click();
+					await page.getByTestId('tone-up').click();
+					await expect
+						.poll(() => page.getByTestId('mark').allTextContents())
+						.toEqual(['1', '1']);
+					await expect
+						.poll(() => page.getByTestId('tone').allTextContents())
+						.toEqual(['loud', 'loud']);
+					await expect
+						.poll(() => page.getByTestId('open').allTextContents())
+						.toEqual(['I0', 'I1']);
+					expect(await added.getByTestId('count').allTextContents()).toEqual([
+						'I1 0',
+						'i1-1 1',
+					]);
+					await added.getByTestId('del').click();
+					if (name === 'composed')
+						await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
+					else
+						await expect
+							.poll(() => page.getByTestId('tone').allTextContents())
+							.toEqual(['i1', 'i1']);
+				});
+			},
+		);
+	});
+});
+
+test('the build warns about no row the browser renders', () => {
+	expect(buildOutput).not.toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
+});

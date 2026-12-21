@@ -93,6 +93,7 @@ type CollectionContext = {
 	readonly hostIds: WeakMap<object, string>;
 	readonly chunks: SemanticMarkupChunk[];
 	readonly usedRepeatIds: Set<string>;
+	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -163,6 +164,7 @@ export function collectSemanticMarkup(input: {
 		hostIds: input.hostIds,
 		chunks,
 		usedRepeatIds: new Set(),
+		loneTextPaths: {},
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -234,6 +236,9 @@ export function collectSemanticMarkup(input: {
 			? { componentName: selected.name, templateId: `template:${selected.name}` }
 			: null,
 		chunks,
+		...(Object.keys(context.loneTextPaths).length > 0
+			? { loneTextPaths: context.loneTextPaths }
+			: {}),
 	};
 }
 
@@ -758,7 +763,10 @@ function emitNode(
 		if (detachedContentMode(tag)) context.inDetachedContent = true;
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
-		emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		const slotCount = builder.slots.length;
+		const childCount = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		if (repeat && childCount === 1 && builder.slots[slotCount]?.kind === 'text')
+			(context.loneTextPaths[builder.id] ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;
 		const end = builder.statics[staticIndex]!.length;
 		if (tag === 'noscript' && end > start && builder.statics.length - 1 === staticIndex)

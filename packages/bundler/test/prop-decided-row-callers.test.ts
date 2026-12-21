@@ -24,7 +24,7 @@ export default function Chip({ label }) @{
 }
 `;
 
-// A row holding a component beside an @if over the list's own state is one the browser cannot build after load.
+// A row whose @if over the list's own state renders a component is one the browser cannot build after load.
 const list = `
 import { state } from '@markless/core';
 import Chip from './chip.tsrx';
@@ -35,9 +35,8 @@ export function List({ marks }) @{
 		@for (const mark of marks; key mark.key) {
 			<li>
 				@if (open) {
-					<b>on</b>
+					<Chip label={mark.key} />
 				}
-				<Chip label={mark.key} />
 			</li>
 		}
 	</ul>
@@ -49,9 +48,8 @@ export function Tree({ nodes }) @{
 		@for (const node of nodes; key node.key) {
 			<li>
 				@if (open) {
-					<b>on</b>
+					<Chip label={node.key} />
 				}
-				<Chip label={node.key} />
 				<Tree nodes={node.children} />
 			</li>
 		}
@@ -364,7 +362,10 @@ for (const [name, imports, tag] of [
 	test(`a row component imported ${name} builds in rows fed by a changing prop, and a row that cannot grow names its real cause`, async () => {
 		await expect(buildPage(`pill-${tag}`, files('<li><TAG label={row.label} /></li>'))).resolves.toBeUndefined();
 		await expect(
-			buildPage(`pill-${tag}-if`, files('<li>@if (open) { <b>on</b> }<TAG label={row.label} /></li>')),
+			buildPage(`pill-${tag}-beside-if`, files('<li>@if (open) { <b>on</b> }<TAG label={row.label} /></li>')),
+		).resolves.toBeUndefined();
+		await expect(
+			buildPage(`pill-${tag}-if`, files('<li>@if (open) { <TAG label={row.label} /> }</li>')),
 		).rejects.toThrow(/<PillTable>: This @for row holds @if/);
 	});
 }

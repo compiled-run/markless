@@ -35,8 +35,8 @@ export type RowComponentMint = {
 	 */
 	readonly slotPath?: ReadonlyArray<number>;
 	/**
-	 * The owner's row chunk, rendered whole for each new row: set for a row that
-	 * picks its markup with an @if or @switch over the row item.
+	 * The owner's row chunk, rendered whole for each new row: set for a row
+	 * neither its markup alone nor one component can finish.
 	 */
 	readonly rowChunkId?: string;
 };
@@ -142,44 +142,46 @@ export function slotReadsRow(slot: SemanticMarkupSlot, rowNames: ReadonlySet<str
 	return [...rowNames].some((name) => residueReferences(names, name));
 }
 
-/**
- * A row whose markup an @if or @switch picks from the row item, rendered whole
- * by the client the way the server rendered it.
- *
- * The record names the owner's row chunk, and the mint runs the same chunk
- * render the server ran - arm choice, child components and projections included -
- * in the row's own identity. Admitted only when everything the row renders is
- * decided by the row itself: a branch test over the row's names, text and
- * attribute values that stay current with the row, owner elements carrying no
- * record a minted row would have to register, and child components the reach
- * question clears. A test that reads page state would have to flip inside a
- * minted row, which nothing registers, so it is refused.
- */
-export function resolveRowChunkMint(
-	input: RowMintInput & {
-		readonly rowChunkId: string;
-		readonly rowElementCount: number;
-		readonly rowNames: ReadonlyArray<string>;
-	},
-): RowComponentMint | null {
-	const chunk = input.chunks.find((candidate) => candidate.id === input.rowChunkId);
-	if (!chunk?.componentName || !input.semanticGraph || input.rowElementCount < 1) return null;
-	// Rows with one component and no branch take the component mint or the row template instead.
-	if (
-		!chunk.slots.some((slot) => slot.kind === 'branch' || slot.kind === 'async') &&
-		chunk.slots.filter((slot) => slot.kind === 'child-component').length < 2
-	)
-		return null;
-	// One row element holds everything, so the row's root is that element whichever arm renders.
-	if (chunk.hosts.filter((host) => host.coordinate.path.length === 1).length !== 1) return null;
-	const onRowElement = chunk.slots.every(
-		(slot) =>
-			slot.coordinate.path[0] === 0 &&
-			(slot.kind === 'attribute' || slot.coordinate.path.length > 1),
+/** Whether a branch the row item alone picks draws only what the row item decides, with no element to wire. */
+export function rowOnlyContentIsMintable(
+	input: RowMintInput,
+	slot: Extract<SemanticMarkupSlot, { readonly kind: 'branch' }>,
+	componentName: string,
+	rowNames: ReadonlyArray<string>,
+	seen = new Set<string>(),
+): boolean {
+	const site = input.semanticGraph?.branchSites.find(
+		(candidate) => candidate.id === slot.branchSiteId,
 	);
-	if (!onRowElement) return null;
-	if (!rowContentIsMintable(input, chunk.id, new Set(), input.rowNames)) return null;
-	return { componentName: chunk.componentName, rowChunkId: chunk.id };
+	return (
+		!!site &&
+		!site.asyncBoundaryId &&
+		!site.testComputedGraphNodeId &&
+		readsOnlyTheRow(input, componentName, site.armIndexSource ?? site.testSource, rowNames) &&
+		slot.armTemplateIds.every((armChunkId) =>
+			rowContentIsMintable(input, armChunkId, seen, rowNames),
+		)
+	);
+}
+
+/** Whether a component placed in a row's own markup, projection included, starts fresh in a row the browser built. */
+export function childPartMints(
+	input: RowMintInput,
+	chunk: SemanticMarkupChunk,
+	slot: Extract<SemanticMarkupSlot, { readonly kind: 'child-component' }>,
+	rowNames: ReadonlyArray<string>,
+	seen = new Set<string>(),
+): boolean {
+	if (
+		slot.projectionChunkId !== undefined &&
+		(!projectionIsMintable(input, slot.projectionChunkId, seen, rowNames) ||
+			!projectionCarriesNoRecords(input, slot.projectionChunkId, new Set()))
+	)
+		return false;
+	const edge = input.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+	if (!edge || edge.parentComponentName !== chunk.componentName) return false;
+	if (edge.children.childCount > 0 && slot.projectionChunkId === undefined) return false;
+	return childIsMintable(input, edge, slot.childTemplateId, new Set());
 }
 
 function rowContentIsMintable(
@@ -201,44 +203,18 @@ function rowContentIsMintable(
 				readsOnlyTheRow(input, chunk.componentName, slot.residue.source, rowNames)
 			);
 		}
-		if (slot.kind === 'branch') {
-			const site = input.semanticGraph?.branchSites.find(
-				(candidate) => candidate.id === slot.branchSiteId,
-			);
-			if (!site || site.asyncBoundaryId || site.testComputedGraphNodeId) return false;
-			if (
-				!readsOnlyTheRow(
-					input,
-					chunk.componentName,
-					site.armIndexSource ?? site.testSource,
-					rowNames,
-				)
-			)
-				return false;
-			return slot.armTemplateIds.every((armChunkId) =>
-				rowContentIsMintable(input, armChunkId, seen, rowNames),
-			);
-		}
+		if (slot.kind === 'branch')
+			return rowOnlyContentIsMintable(input, slot, chunk.componentName, rowNames, seen);
 		if (slot.kind === 'async')
 			return Object.values(slot.armTemplateIds).every(
 				(armChunkId) => !armChunkId || rowArmIsMintable(input, armChunkId, seen, rowNames),
 			);
-		if (slot.kind !== 'child-component') return false;
-		if (
-			slot.projectionChunkId !== undefined &&
-			(!projectionIsMintable(input, slot.projectionChunkId, seen, rowNames) ||
-				!projectionCarriesNoRecords(input, slot.projectionChunkId, new Set()))
-		)
-			return false;
-		const edge = input.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-		if (!edge || edge.parentComponentName !== chunk.componentName) return false;
-		if (edge.children.childCount > 0 && slot.projectionChunkId === undefined) return false;
-		return childIsMintable(input, edge, slot.childTemplateId, new Set());
+		return slot.kind === 'child-component' && childPartMints(input, chunk, slot, rowNames, seen);
 	});
 }
 
 // A row @try's arm is drawn again whenever a value it reads is written, so its text may read the page beside the row.
-function rowArmIsMintable(
+export function rowArmIsMintable(
 	input: RowMintInput,
 	chunkId: string,
 	seen: Set<string>,
@@ -247,12 +223,14 @@ function rowArmIsMintable(
 	if (seen.has(chunkId)) return false;
 	seen.add(chunkId);
 	const chunk = input.chunks.find((candidate) => candidate.id === chunkId);
-	if (!chunk?.componentName || !input.semanticGraph || !input.recordHostIds) return false;
-	if (chunk.hosts.some((host) => input.recordHostIds!.has(host.hostNodeId))) return false;
+	if (!chunk?.componentName || !input.semanticGraph || !input.wiredHostIds) return false;
+	// A row built in a composed child cannot follow the child's own async value, so only a page's row may show one.
+	const refused = chunk.componentName === input.pageComponentName ? input.wiredHostIds : input.recordHostIds;
+	if (chunk.hosts.some((host) => refused?.has(host.hostNodeId) ?? true)) return false;
 	return chunk.slots.every(
 		(slot) =>
 			(slot.kind === 'text' || slot.kind === 'attribute') &&
-			(slot.residue.kind === 'repeat-item' ||
+			(mintableSlotValue(slot) !== null ||
 				expressionSlotValue(slot, input.semanticGraph!, chunk.componentName!, new Set(rowNames)) !==
 					null),
 	);
@@ -305,6 +283,10 @@ function readsOnlyTheRow(
 export type RowMintInput = ConstructReachInput & {
 	/** Hosts a record names; absent, every host in a projection's nested row is refused. */
 	readonly recordHostIds?: ReadonlySet<string>;
+	/** Hosts carrying an event, a behavior or an element handle: what a new row has to wire, a DOM update aside. */
+	readonly wiredHostIds?: ReadonlySet<string>;
+	/** The component the router renders as the page, which no other component places; absent in any other module. */
+	readonly pageComponentName?: string;
 	/** Hosts carrying a behavior or an element handle, which a row cannot register again on a flip. */
 	readonly unregistrableHostIds?: ReadonlySet<string>;
 	/** Hosts a DOM update keeps current. */
@@ -323,8 +305,13 @@ type PayloadRecordView = {
 /** The record facts `RowMintInput` reads, off the module's payload. */
 export function payloadRecordHosts(
 	view: PayloadRecordView,
-): Pick<RowMintInput, 'recordHostIds' | 'liveHostIds' | 'unregistrableHostIds'> {
+): Pick<RowMintInput, 'recordHostIds' | 'wiredHostIds' | 'liveHostIds' | 'unregistrableHostIds'> {
 	return {
+		wiredHostIds: new Set(
+			[...view.events, ...view.behaviors, ...view.elementHandles].map(
+				(record) => record.hostNodeId,
+			),
+		),
 		unregistrableHostIds: new Set(
 			[...view.behaviors, ...view.elementHandles].map((record) => record.hostNodeId),
 		),

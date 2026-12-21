@@ -1,3 +1,4 @@
+import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
@@ -118,10 +119,12 @@ export function renderDecisionSources(
 	if (withInitializers)
 		for (const source of Object.values(componentInitializerResidues(input, componentName)))
 			sources.add(source);
+	// A row the browser draws whole asks for its test by source even where a flip reads the one node behind it.
+	const drawnWithRow = rowDrawnBranchIds(input.renderData.chunks, input.protocolView);
 	for (const branch of input.renderData.branches)
 		if (
 			branchIds.has(branch.branchSiteId) &&
-			branch.testReads.length !== 1 &&
+			(branch.testReads.length !== 1 || drawnWithRow.has(branch.branchSiteId)) &&
 			branch.testSource
 		)
 			sources.add(branch.armIndexSource ?? branch.testSource);
