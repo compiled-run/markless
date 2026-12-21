@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 365,
+	total: 366,
 	guided: 68,
 	groups: [
 		{
@@ -2178,6 +2178,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a scoped style is missing from the build markless_render_data_style_unlinked render data links a scoped style module the link does not carry: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SERVER_READ_IN_BROWSER_BRANCH',
+					title: 'A server read shows only in a branch the browser opens',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a server read shows only in a branch the browser opens markless_server_read_in_browser_branch a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_SSR_DATA_ANCHOR_MISSING',

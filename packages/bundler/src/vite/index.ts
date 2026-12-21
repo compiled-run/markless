@@ -87,6 +87,8 @@ import {
 	type ScriptRenderedExportsFor,
 } from '../hooks/script-rendered-exports.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
+import { serverModuleImports } from '../hooks/server-module-imports.ts';
+import { moduleServerReads } from '../server-read-branches.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
@@ -135,6 +137,8 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 	scriptRenderedExports?: ScriptRenderedExportsFor;
+	serverModuleImports?: typeof serverModuleImports;
+	serverReadFacts?: typeof moduleServerReads;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
@@ -319,6 +323,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			rolldownOptions.buildResults = devEnabled ? undefined : setupAtBuildTime.api.buildResultsFor;
 			// A dev server's module info does not list a module's imports.
 			rolldownOptions.scriptRenderedExports = devEnabled ? undefined : scriptRenderedExportsOf;
+			rolldownOptions.serverModuleImports = serverModuleImports;
+			rolldownOptions.serverReadFacts = moduleServerReads;
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;

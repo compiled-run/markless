@@ -10,6 +10,17 @@ import type {
 	SemanticComponentPropBinding,
 } from '@markless/compiler';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '@markless/serializer';
+import {
+	SERVER_READ_IN_BROWSER_BRANCH,
+	gateVerdict,
+	serverReadBranchMessage,
+	type BranchGate,
+	type GateVerdict,
+	type BrowserInputs,
+	type ModuleServerReads,
+	type GateFound,
+	type OpenedGate,
+} from './server-read-branches.ts';
 
 type PassedProp =
 	// `value` is set when the build knows what the caller passes.
@@ -55,6 +66,8 @@ export type ModulePropFlow = {
 			readonly componentName: string;
 		}
 	>;
+	/** Which branches stand around the module's server reads and components; client builds with the Vite plugin only. */
+	readonly serverReads?: ModuleServerReads;
 };
 
 /** A component a non-TSRX page renders with literal props, as an MDX page does. */
@@ -68,6 +81,7 @@ export function modulePropFlow(
 	compiled: CompileTsrxModuleResult,
 	diagnostics: ReadonlyArray<CompilerDiagnostic>,
 	source?: string,
+	serverReads?: ModuleServerReads,
 ): ModulePropFlow {
 	const graph = compiled.semanticGraph;
 	const flipless = new Set((compiled.symbolModules.propDecidedBranches ?? []).map((branch) => branch.symbolId));
@@ -83,6 +97,7 @@ export function modulePropFlow(
 			: [],
 	);
 	return {
+		...(serverReads ? { serverReads } : {}),
 		...(projectionArms.length ? { projectionArms } : {}),
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
@@ -231,6 +246,8 @@ export type PropFlowRefusal = {
 	readonly sources: ReadonlySet<string>;
 };
 
+export type ServerReadRefusal = PropFlowRefusal & { readonly docsUrl: string };
+
 type Recorded = {
 	readonly flow: ModulePropFlow;
 	// A component edge's id to the file its child component lives in.
@@ -249,7 +266,7 @@ export class PropFlowRegistry {
 		const recorded = this.#modules.get(source);
 		if (!recorded) return;
 		const live = new Map(flow.edges.map((edge) => [edge.id, edge.liveChildren]));
-		const { projectionArms: _arms, liveComponents: _live, ...rest } = recorded.flow;
+		const { projectionArms: _arms, liveComponents: _live, serverReads: _reads, ...rest } = recorded.flow;
 		this.#modules.set(source, {
 			...recorded,
 			flow: {
@@ -257,6 +274,7 @@ export class PropFlowRegistry {
 				decided: flow.decided,
 				...(flow.projectionArms ? { projectionArms: flow.projectionArms } : {}),
 				...(flow.liveComponents ? { liveComponents: flow.liveComponents } : {}),
+				...(flow.serverReads ? { serverReads: flow.serverReads } : {}),
 				edges: recorded.flow.edges.map(({ liveChildren: _children, ...edge }) => {
 					const liveChildren = live.get(edge.id);
 					return liveChildren ? { ...edge, liveChildren } : edge;
@@ -359,7 +377,136 @@ export class PropFlowRegistry {
 
 	/** One message per prop-decided @if some caller can change, or whose caller the build cannot see. */
 	refusals(): ReadonlyArray<string> {
-		return [...this.decidedRefusals(), ...this.projectionRefusals()].map((refusal) => refusal.message);
+		return [...this.decidedRefusals(), ...this.projectionRefusals(), ...this.serverReadRefusals()].map(
+			(refusal) => refusal.message,
+		);
+	}
+
+	/** Server reads the browser can only show by opening a branch no load of the page shows, each with every file its verdict reads. */
+	serverReadRefusals(): ReadonlyArray<ServerReadRefusal> {
+		const refusals: ServerReadRefusal[] = [];
+		for (const [source, { flow }] of this.#modules)
+			for (const read of flow.serverReads?.reads ?? []) {
+				const sources = new Set([source]);
+				const own = read.shownIn.map((gates) => this.#gates(source, read.componentName, gates, sources));
+				const inside = own.some((shown) => shown.verdict === 'starts-open')
+					? []
+					: own.flatMap((shown) =>
+							shown.opened.map((opened): GateFound => ({ ...opened, gateSource: source, gateComponent: read.componentName })),
+						);
+				const found = [...inside, ...this.#rendersBehindBranches(source, read.componentName, new Set(), sources)];
+				if (found.length === 0) continue;
+				const places = [...new Map(found.map((each) => [JSON.stringify([each.gateSource, each.gate.position, each.gate.construct, each.renders]), each])).values()];
+				const [{ gate, gateSource }] = places as [GateFound];
+				refusals.push({
+					code: SERVER_READ_IN_BROWSER_BRANCH,
+					docsUrl: `https://markless.dev/errors/${SERVER_READ_IN_BROWSER_BRANCH}`,
+					source: gateSource,
+					...(gate.position ? { position: gate.position } : {}),
+					message: serverReadBranchMessage({ source, componentName: read.componentName, name: read.name, places }),
+					sources,
+				});
+			}
+		return refusals;
+	}
+
+	// Every branch above a component, up to the page, that only the browser opens.
+	#rendersBehindBranches(source: string, componentName: string, seen: Set<string>, sources: Set<string>): GateFound[] {
+		const key = `${source}\0${componentName}`;
+		if (seen.has(key)) return [];
+		seen.add(key);
+		return this.#callerSites(source, componentName).flatMap((caller) => {
+			const parent = caller.edge.parentComponentName;
+			sources.add(caller.source);
+			const gates = this.#modules.get(caller.source)?.flow.serverReads?.edgeGates[caller.edge.id] ?? [];
+			return [
+				...this.#gates(caller.source, parent, gates, sources).opened.map((opened) => ({
+					...opened,
+					gateSource: caller.source,
+					gateComponent: parent,
+					renders: componentName,
+				})),
+				...this.#rendersBehindBranches(caller.source, parent, seen, sources),
+			];
+		});
+	}
+
+	// How a load of the page treats a place behind these gates, for every caller of the component that holds them.
+	#gates(
+		source: string,
+		componentName: string,
+		gates: ReadonlyArray<BranchGate>,
+		sources: Set<string>,
+	): { readonly verdict: GateVerdict; readonly opened: ReadonlyArray<OpenedGate> } {
+		let verdict: GateVerdict = 'starts-open';
+		const opened: OpenedGate[] = [];
+		for (const gate of gates) {
+			const callers = gate.props.length > 0 ? this.#callerSites(source, componentName) : [];
+			for (const caller of callers.length > 0 ? callers : [undefined]) {
+				const changes =
+					this.#ownChanges(gate) ??
+					(caller && this.#propsBrowserChanges(caller.source, caller.edge, gate.props, new Set(), sources));
+				const shown = gateVerdict(gate, changes !== undefined, (path) =>
+					caller ? this.#startOf(caller, path) : { known: false },
+				);
+				if (shown === 'browser-opens' && changes !== undefined) {
+					opened.push({ gate, changes });
+					break;
+				}
+				if (shown === 'server-decides') verdict = shown;
+			}
+		}
+		return { verdict: opened.length > 0 ? 'browser-opens' : verdict, opened };
+	}
+
+	#ownChanges(inputs: BrowserInputs): string | undefined {
+		const name =
+			inputs.states[0] ??
+			inputs.shared.find(({ definitionId }) =>
+				[...this.#modules.values()].some(({ flow }) => flow.serverReads?.sharedWrites.includes(definitionId)),
+			)?.name;
+		return name === undefined ? undefined : `the browser changes \`${name}\``;
+	}
+
+	#propsBrowserChanges(
+		callerSource: string,
+		edge: FlowEdge,
+		props: ReadonlyArray<string>,
+		seen: Set<string>,
+		sources: Set<string>,
+	): string | undefined {
+		const passed = this.#modules.get(callerSource)?.flow.serverReads?.passed[edge.id];
+		for (const prop of props) {
+			const inputs = prop === '*' ? Object.values(passed ?? {}) : [passed?.[prop] ?? passed?.['*']];
+			for (const input of inputs) {
+				if (!input) continue;
+				const own = this.#ownChanges(input);
+				if (own) {
+					sources.add(callerSource);
+					return `${own} in <${edge.parentComponentName}>`;
+				}
+				const forwarded = input.props.map((name) => (name === '*' ? prop : name));
+				const key = `${callerSource}\0${edge.id}\0${forwarded.join()}`;
+				if (forwarded.length === 0 || seen.has(key)) continue;
+				seen.add(key);
+				for (const above of this.#callerSites(callerSource, edge.parentComponentName)) {
+					const reason = this.#propsBrowserChanges(above.source, above.edge, forwarded, seen, sources);
+					if (reason) return reason;
+				}
+			}
+		}
+		return undefined;
+	}
+
+	// What one caller passes at a prop path in every load of the page.
+	#startOf(
+		caller: { readonly source: string; readonly edge: FlowEdge },
+		path: ReadonlyArray<string>,
+	): KnownPropValue {
+		const passed = this.#modules.get(caller.source)?.flow.serverReads?.passed[caller.edge.id];
+		const changing = passed?.[path[0] ?? '*'] ?? passed?.['*'];
+		if (!changing) return passedValue(caller.edge, path);
+		return changing.start && path.length === 1 ? { known: true, value: changing.start.value } : { known: false };
 	}
 
 	/** Prop-decided verdicts some caller breaks, each with every file its verdict reads. */
@@ -635,6 +782,19 @@ export function throwDevPropFlowRefusals(registry: PropFlowRegistry, source: str
 							filename: refusal.source,
 							...(refusal.position ? refusal.position : {}),
 							...(refusal.docsUrl ? { docsUrl: refusal.docsUrl } : {}),
+						},
+					]
+				: [],
+		),
+		...registry.serverReadRefusals().flatMap((refusal) =>
+			refusal.sources.has(source)
+				? [
+						{
+							code: refusal.code,
+							message: refusal.message,
+							filename: refusal.source,
+							...refusal.position,
+							docsUrl: refusal.docsUrl,
 						},
 					]
 				: [],

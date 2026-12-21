@@ -107,7 +107,7 @@ test('default compiler passes declare stable artifact boundaries', () => {
 					'protocolState',
 					'protocolView',
 				],
-				produces: ['serverOnlyProps'],
+				produces: ['serverOnlyProps', 'serverModuleReach'],
 			}),
 			expect.objectContaining({
 				passId: 'capture-analysis',
@@ -151,6 +151,8 @@ test('default compiler passes declare stable artifact boundaries', () => {
 					'publicRenderModule',
 					'protocolState',
 					'protocolView',
+					// A page that asks its own address for a value starts every event from full resume, where the save watch installs.
+					'serverModuleReach',
 				],
 				produces: ['runtimeDemandMap', 'runtimeDemandMaps'],
 			}),

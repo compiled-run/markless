@@ -58,6 +58,8 @@ import {
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
+import { renderPageValues } from '../../../../web/src/render-page-values.ts';
+import type { PageValues } from '@markless/web/fns/page-values-protocol';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -66,6 +68,13 @@ import {
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
+import {
+	answerAskedValues,
+	askedGraphNodeIds,
+	asksForValues,
+	valuesAddress,
+	visitPage,
+} from './asked-values.ts';
 import { createPageHttp, pageReadsVisitor } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
@@ -322,7 +331,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const requestUrl = new URL(request.url);
 		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
 		const fragment = fragmentUrl !== undefined;
-		const url = fragmentUrl ?? requestUrl;
+		const values = valuesAddress(requestUrl);
+		if (values && !asksForValues(request)) return visitPage(values.page);
+		const url = values?.page ?? fragmentUrl ?? requestUrl;
 		const match = matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
@@ -430,6 +441,19 @@ export function createServerEntry(options: ServerEntryOptions) {
 			url: new URL(url),
 			status,
 		};
+		const values = valuesAddress(new URL(request.url));
+		if (values) {
+			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
+			const graphNodeIds = askedGraphNodeIds(values.names);
+			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
+			// The page's own load with the same request: it answers only what that load would put in the payload.
+			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
+			const answer: PageValues = { address: pageProps.url.pathname + pageProps.url.search, values: settled };
+			const committed = http.commit(status, {});
+			// Whatever type the page names is its document's.
+			committed.headers.set('content-type', 'application/json;charset=utf-8');
+			return answerAskedValues(url, new Response(JSON.stringify(answer), committed));
+		}
 		const documentModule = options.documentModuleLoader
 			? ((await options.documentModuleLoader()) as DocumentModule)
 			: undefined;

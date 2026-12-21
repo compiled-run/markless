@@ -269,6 +269,11 @@ export function createMarklessRolldownPlugin(input: {
 			) => {
 				internalOptions.serverOnlyProps = resolve;
 			},
+			declarePageAddressProps: (
+				resolve: InternalMarklessRolldownOptions['pageAddressProps'],
+			) => {
+				internalOptions.pageAddressProps = resolve;
+			},
 			declareElementOnlyAttributes: (
 				attributes: InternalMarklessRolldownOptions['elementOnlyAttributes'],
 			) => {

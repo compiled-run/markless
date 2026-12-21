@@ -238,6 +238,8 @@ export function createRuntimeDemandMap(
 		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
 		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
 		readonly rendersUpdateMoments?: boolean;
+		/** This module has async values the page asks its own address for after a save (`serverModuleReach.pageReloads`). */
+		readonly asksPageAfterSave?: boolean;
 	},
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
@@ -286,25 +288,25 @@ export function createRuntimeDemandMap(
 		input.captureAnalysis,
 	);
 	const classRouting = RUNTIME_DEMAND_CLASSIFIER[demandClass];
-	// Update moments install only from full resume's start, which a closure or scalar dispatch never reaches; a rendered child's count.
-	const callsUpdateMoments = input.rendersUpdateMoments === true;
+	// Update moments and the save watch install only from full resume's start, which a closure or scalar dispatch never reaches.
+	const startsFromFullResume = input.rendersUpdateMoments === true || input.asksPageAfterSave === true;
 	// The overlay behaviour installs only from full resume's start, which a closure never reaches.
 	const closurePlans =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
-		!callsUpdateMoments &&
+		!startsFromFullResume &&
 		(input.overlays ?? []).length === 0
 			? closureEventPlans(input, scalarEventKeys, emittedModules)
 			: new Map<string, RuntimeDemandMapClosurePlan>();
 	const scalarEvents =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
-		!callsUpdateMoments &&
+		!startsFromFullResume &&
 		(scalarEventKeys.size > 0 || closurePlans.size > 0);
 	const scalarRows =
 		classRouting.scalarRows &&
 		!storageRequiresFullResume &&
-		!callsUpdateMoments &&
+		!startsFromFullResume &&
 		isScalarOnlyKeyedRepeatModule(
 			input.symbolResolver,
 			input.protocolView,

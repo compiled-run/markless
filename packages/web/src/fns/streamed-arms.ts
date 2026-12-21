@@ -78,7 +78,8 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 	const view = JSON.parse(viewText) as ProtocolViewPayload;
 	const open = Reflect.get(document, PROTOCOL_STREAM_OPEN_PROPERTY) as Promise<void> | undefined;
 	const streaming = !!open || document.readyState === 'loading';
-	const byRunner = new Map<string, StreamedState>();
+	// Per async value's runner, the boundary whose stream brings its answer; only its first run may take that answer.
+	const byRunner = new Map<string, { readonly graphNodeId: string; readonly state: StreamedState }>();
 	const byUpdate = new Map<string, StreamedState>();
 	const byBoundary = new Map<string, StreamedState>();
 	for (const boundary of view.asyncBoundaries) {
@@ -87,11 +88,17 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 			boundary.asyncReads.find((read) => read.graphNodeId === runnerGraphNodeId)
 				?.runnerSymbolId ??
 			(runnerGraphNodeId ? view.asyncRunners?.[runnerGraphNodeId] : undefined);
+		// A boundary that joins several values waits on a gate with no runner: each value it reads has its own.
+		const runners = runnerSymbolId
+			? [[runnerSymbolId, runnerGraphNodeId!] as const]
+			: boundary.asyncReads.flatMap((read) =>
+					read.runnerSymbolId ? [[read.runnerSymbolId, read.graphNodeId] as const] : [],
+				);
 		if (
 			boundary.initiallyServedArm !== ASYNC_BOUNDARY_ARM.pending ||
 			!boundary.updateSymbolId ||
 			!runnerGraphNodeId ||
-			!runnerSymbolId ||
+			!runners.length ||
 			(!streaming && !template(boundary.id))
 		)
 			continue;
@@ -102,7 +109,7 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 			arrived: new Promise((done) => (resolve = done)),
 		};
 		state.resolve = resolve;
-		byRunner.set(runnerSymbolId, state);
+		for (const [symbolId, graphNodeId] of runners) byRunner.set(symbolId, { graphNodeId, state });
 		byUpdate.set(boundary.updateSymbolId, state);
 		byBoundary.set(boundary.id, state);
 	}
@@ -220,17 +227,19 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		const runner = byRunner.get(symbolId);
 		if (runner)
 			return async (context: unknown) => {
-				if (!runner.runnerAnswered) {
-					const snapshot = (await runner.arrived)?.state?.computed.find(
-						(computed) => computed.graphNodeId === runner.runnerGraphNodeId,
+				// A later run has a new input or a save behind it, which the streamed answer predates.
+				if (byRunner.delete(symbolId)) {
+					const { graphNodeId, state } = runner;
+					const snapshot = (await state.arrived)?.state?.computed.find(
+						(computed) => computed.graphNodeId === graphNodeId,
 					)?.snapshot;
 					if (snapshot?.status === 'fulfilled') {
 						const value = await deserialize(snapshot.value as SerializedGraphPayload);
-						runner.runnerAnswered = { value };
+						if (graphNodeId === state.runnerGraphNodeId) state.runnerAnswered = { value };
 						return value;
 					}
 					if (snapshot?.status === 'rejected') {
-						runner.runnerAnswered = { rejected: true };
+						if (graphNodeId === state.runnerGraphNodeId) state.runnerAnswered = { rejected: true };
 						throw await deserialize(snapshot.error as SerializedGraphPayload);
 					}
 				}

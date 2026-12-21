@@ -4,6 +4,8 @@
 import type { LinkedModuleChildResolution, SemanticGraphInput } from '@markless/compiler';
 import type { BuildResultsFor } from '../build-time-setup/plugin.ts';
 import type { ScriptRenderedExportsFor } from './script-rendered-exports.ts';
+import type { serverModuleImports } from './server-module-imports.ts';
+import type { moduleServerReads } from '../server-read-branches.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -22,6 +24,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	// The host's documents carry every stylesheet their pages' code can load.
 	documentStylesheets?: boolean;
 	serverOnlyProps?: (moduleId: string) => SemanticGraphInput['serverOnlyProps'];
+	pageAddressProps?: (moduleId: string) => SemanticGraphInput['pageAddressProps'];
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	/** The target-constant analysis for `@markless/device`; set by the build plugin, left out by the docs pages' compiler. */
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
@@ -54,6 +57,9 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	buildResults?: BuildResultsFor;
 	/** Builds only: the exports of a `.tsrx` source that the plain scripts importing it render. */
 	scriptRenderedExports?: ScriptRenderedExportsFor;
+	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
+	serverModuleImports?: typeof serverModuleImports;
+	serverReadFacts?: typeof moduleServerReads;
 };
 
 export type MarklessHookContext = {

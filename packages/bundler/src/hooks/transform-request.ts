@@ -118,6 +118,8 @@ export function planTransformHookRequest(
 		moduleId: moduleIdFor(source, ctx.getRoot()),
 		source: code,
 		serverOnlyProps: internalOptions.serverOnlyProps?.(moduleIdFor(source, ctx.getRoot())),
+		pageAddressProps: internalOptions.pageAddressProps?.(moduleIdFor(source, ctx.getRoot())),
+		...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),
 		elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 		deviceTargetFacts: internalOptions.deviceTargetFacts,
 		routeRoot:
@@ -233,6 +235,7 @@ export function interfaceCompileInput(ctx: MarklessHookContext) {
 			source,
 			buildId: internalOptions.buildId,
 			serverOnlyProps: internalOptions.serverOnlyProps?.(moduleId),
+			pageAddressProps: internalOptions.pageAddressProps?.(moduleId),
 			elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 			deviceTargetFacts: internalOptions.deviceTargetFacts,
 			routeRoot: internalOptions.unimportedRouteModule?.(moduleId) === true,

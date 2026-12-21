@@ -42,6 +42,16 @@ export type SemanticGraphInput = {
 	 */
 	readonly serverOnlyProps?: readonly ServerOnlyProp[];
 	/**
+	 * Props that hold the page's address (its query and path params) as the host hands them to a page. A server read
+	 * whose only browser inputs are these asks the page's own address for its value, since a load of it gives the same.
+	 */
+	readonly pageAddressProps?: readonly PageAddressProp[];
+	/**
+	 * Import specifiers of this module whose module reaches server-only code (a Node built-in, a global
+	 * only Node has, a server env value or an env file). The bundler fills it from the import graph.
+	 */
+	readonly serverModuleImports?: readonly string[];
+	/**
 	 * Attributes only one kind of element acts on. A component given one must pass
 	 * it, through the spread of its props, to such an element, or the build fails:
 	 * on any other element nothing would act on it and nothing would say so.
@@ -258,6 +268,13 @@ export type ElementOnlyAttribute = {
 	readonly authored: string;
 };
 
+/** A page prop a host derives from the page's address alone. */
+export type PageAddressProp = {
+	/** How the module exports the component: `default` or the export name. */
+	readonly exportName: string;
+	readonly propName: string;
+};
+
 export type ServerOnlyProp = {
 	/** How the module exports the component: `default` or the export name. */
 	readonly exportName: string;
@@ -276,6 +293,39 @@ export type ServerOnlyPropsDiagnostic = CompilerDiagnostic & {
 export type ServerOnlyPropsArtifact = {
 	readonly passId: 'server-only-props';
 	readonly diagnostics: ReadonlyArray<ServerOnlyPropsDiagnostic>;
+};
+
+/** Code of this module that can run in the browser after the page wakes and reaches a server module import. */
+export type BrowserRunSite = {
+	readonly symbolId: string;
+	readonly kind: PlannedSymbol['kind'];
+	/** What the code is, in words: `the async computed "total"`. */
+	readonly what: string;
+	/** What makes it run in the browser after the page wakes, in words. */
+	readonly runsWhen: string;
+	/** The server module imports it reaches. */
+	readonly importSources: ReadonlyArray<string>;
+};
+
+/**
+ * Which code reaching a server module import runs only before the page is shown. Such a page is
+ * never drawn in the browser, and its before-shown symbols ship in no browser chunk.
+ */
+export type ServerModuleReachArtifact = {
+	readonly passId: 'server-only-props';
+	/** False when component code of this module reads a server module import before the page is shown. */
+	readonly drawnInBrowser: boolean;
+	/** Symbols that reach a server module import and never run after the page wakes. */
+	readonly beforeShownSymbolIds: ReadonlyArray<string>;
+	/** Async values with no browser input that reach a server module import: the page asks its own address for them after a save. */
+	readonly pageReloads: ReadonlyArray<PageReload>;
+	readonly browserRunSites: ReadonlyArray<BrowserRunSite>;
+};
+
+/** An async value the browser never runs: its runner ships as a request for the value from the page's own address. */
+export type PageReload = {
+	readonly symbolId: string;
+	readonly graphNodeId: string;
 };
 
 /** What makes children written at a call site stop working when an arm redraws them from fixed HTML. */
@@ -1242,6 +1292,8 @@ export type SemanticBranchSite = {
 	readonly armTests?: ReadonlyArray<unknown>;
 	// Set when the test reads only props and literals, so each caller's props decide the arm.
 	readonly propTest?: SemanticPropTest;
+	/** `propTest` for a test that also reads state, each state written as its constant start; Node builds only. */
+	readonly startTest?: SemanticPropTest;
 	// The component body the condition was authored in. Without it the test text
 	// resolves module-wide and a bare instance local matches a same-named local
 	// declared in a sibling component (defect 46). Absent outside every component.
@@ -4025,6 +4077,7 @@ export type CompileTsrxModuleResult = {
 	readonly publicRenderPlan: PublicRenderPlanArtifact;
 	readonly publicRenderModule: PublicRenderModuleArtifact;
 	readonly serverOnlyProps: ServerOnlyPropsArtifact;
+	readonly serverModuleReach: ServerModuleReachArtifact;
 	readonly projectionArms?: ProjectionArmsArtifact;
 	readonly symbolModules: SymbolModulesArtifact;
 	readonly runtimeDemandMap: RuntimeDemandMapArtifact;

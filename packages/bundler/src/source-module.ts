@@ -23,6 +23,9 @@ export const MARKLESS_VIRTUAL_PREFIX = 'virtual:markless:';
 
 export const PLAIN_EXPORT_IMPORTS_META = 'marklessPlainExportImports';
 
+/** On a symbol module that runs in the browser and reaches a server module import: what it is and what runs it. */
+export const BROWSER_RUN_SITE_META = 'marklessBrowserRunSite';
+
 // At or below this count the loader spells one literal `import()` per symbol, so
 // those symbol modules are dynamic-import roots and cannot be coalesced.
 export const SMALL_SYMBOL_DIRECT_LOAD_LIMIT = 8;

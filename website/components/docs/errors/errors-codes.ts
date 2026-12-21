@@ -2963,6 +2963,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_SERVER_ONLY_PROP_BROWSER_READ.ts'),
 	},
+	MARKLESS_SERVER_READ_IN_BROWSER_BRANCH: {
+		description: 'A Markless build tooling error from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SERVER_READ_IN_BROWSER_BRANCH.ts'),
+	},
 	MARKLESS_SETTLE_KERNEL_UNSUPPORTED: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

@@ -18,6 +18,7 @@ import {
 	importedRowTemplateMints,
 	importedSymbolRoutes,
 	linkedRenderDataBoundarySymbols,
+	emitPageReloadRunnerModule,
 	moduleInterfaceHash,
 	prerenderInterfacesComplete,
 	type BoundSymbolResolverRow,
@@ -345,12 +346,34 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const classDemandMap =
 		compiledForAllClasses.runtimeDemandMaps?.[runtimeDemandClass] ??
 		compiledForAllClasses.runtimeDemandMap;
+	// Only the client build passes server module imports, so only its compile names before-shown symbols.
+	const beforeShown = new Set(compiledForAllClasses.serverModuleReach.beforeShownSymbolIds);
+	const pageReloads = new Map(
+		compiledForAllClasses.serverModuleReach.pageReloads.map((reload) => [reload.symbolId, reload] as const),
+	);
 	const compiled = {
 		...compiledForAllClasses,
 		runtimeDemandMap: servedScalarPlans
 			? withServedScalarDemand(classDemandMap, servedScalarPlans)
 			: classDemandMap,
+		// Code that runs only before the page is shown and reaches a server module ships in no browser chunk; an async
+		// value's runner ships as a request for its value from the page's own address.
+		...((beforeShown.size > 0 || pageReloads.size > 0) && {
+			symbolModules: {
+				...compiledForAllClasses.symbolModules,
+				modules: compiledForAllClasses.symbolModules.modules.flatMap((module) => {
+					if (beforeShown.has(module.symbolId)) return [];
+					const reload = pageReloads.get(module.symbolId);
+					return reload
+						? [{ ...module, source: emitPageReloadRunnerModule(reload.symbolId, reload.graphNodeId) }]
+						: [module];
+				}),
+			},
+		}),
 	};
+	const browserRunSites = new Map(
+		compiled.serverModuleReach.browserRunSites.map((site) => [site.symbolId, site] as const),
+	);
 	const executionLogModuleHookMode =
 		input.executionLogModuleHooks === false ? 'never' : input.executionLog;
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
@@ -865,6 +888,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							symbolId: module.symbolId,
 							exportName: symbolExportNames[index]!,
 							source: symbolSources[index]!,
+							...(browserRunSites.has(module.symbolId) && {
+								browserRunSite: browserRunSites.get(module.symbolId),
+							}),
 						},
 					],
 		),
@@ -1037,10 +1063,16 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		moduleGraphInterface: compiled.moduleGraphInterface,
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
+		...(compiled.serverModuleReach.drawnInBrowser ? {} : { drawnInBrowser: false as const }),
 		stylesheetImports,
 		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),
-		propFlow: modulePropFlow(compiled, moduleDiagnostics(compiled), input.source),
+		propFlow: modulePropFlow(
+			compiled,
+			moduleDiagnostics(compiled),
+			input.source,
+			input.serverReadFacts?.(compiled, input.source),
+		),
 		importedConstantRequests: compiled.semanticGraph.componentEdges.flatMap((edge) =>
 			edge.props.flatMap((prop) =>
 				'importedConstants' in prop ? (prop.importedConstants ?? []) : [],
@@ -1534,6 +1566,8 @@ type CompiledTransformInput = Pick<
 	| 'artifactChildMaterializations'
 	| 'executionLog'
 	| 'serverOnlyProps'
+	| 'pageAddressProps'
+	| 'serverModuleImports'
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
@@ -1550,6 +1584,10 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		moduleId: input.moduleId,
 		source: input.source,
 		...(input.serverOnlyProps?.length ? { serverOnlyProps: input.serverOnlyProps } : {}),
+		...(input.pageAddressProps?.length ? { pageAddressProps: input.pageAddressProps } : {}),
+		...(input.serverModuleImports?.length
+			? { serverModuleImports: input.serverModuleImports }
+			: {}),
 		...(input.elementOnlyAttributes?.length
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
 			: {}),

@@ -1,6 +1,7 @@
 import type { PackOwnership } from './build/native-packing.ts';
 import type {
 	ArtifactChildMaterialization,
+	BrowserRunSite,
 	CompilerDiagnostic,
 	ModuleGraphInterfaceArtifact,
 	SemanticGraphArtifact,
@@ -76,6 +77,8 @@ export interface MarklessVirtualModule {
 	provisional?: boolean;
 	/** Registered by a first pass: it fills an empty slot but never replaces a final publication. */
 	firstPass?: boolean;
+	/** A symbol that runs in the browser after the page wakes and reaches a server module import. */
+	browserRunSite?: BrowserRunSite;
 }
 
 export interface TransformTsrxModuleInput {
@@ -89,6 +92,11 @@ export interface TransformTsrxModuleInput {
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
 	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'];
 	serverOnlyProps?: SemanticGraphInput['serverOnlyProps'];
+	pageAddressProps?: SemanticGraphInput['pageAddressProps'];
+	/** The page's imports that reach server-only code; the client build fills it. */
+	serverModuleImports?: SemanticGraphInput['serverModuleImports'];
+	/** Reads the branches around the module's server reads; the client build of the Vite plugin passes it. */
+	serverReadFacts?: typeof import('./server-read-branches.ts').moduleServerReads;
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];
@@ -142,6 +150,8 @@ export interface TransformTsrxModuleResult {
 	moduleGraphInterface: ModuleGraphInterfaceArtifact;
 	interfaceHash: string;
 	moduleImports: SemanticGraphArtifact['moduleImports'];
+	/** False when code that runs before the page is shown reads a server module: the browser never draws this page. */
+	drawnInBrowser?: false;
 	/** The resolved ids of the stylesheets the module imports for their effect, in source order. */
 	stylesheetImports: ReadonlyArray<string>;
 	/** Each import but `import type`, in source order: a stylesheet by its resolved id, any other by its specifier. */
@@ -288,6 +298,10 @@ export type MarklessRolldownPluginApi = {
 	/** A host plugin names, per root-relative module id, the props browser code must never read. */
 	declareServerOnlyProps: (
 		resolve: (moduleId: string) => SemanticGraphInput['serverOnlyProps'],
+	) => void;
+	/** A host plugin names, per root-relative module id, the props it derives from the page address alone. */
+	declarePageAddressProps: (
+		resolve: (moduleId: string) => SemanticGraphInput['pageAddressProps'],
 	) => void;
 	/** A host plugin names the attributes only one kind of element acts on; a component given one must spread it onto such an element. */
 	declareElementOnlyAttributes: (attributes: SemanticGraphInput['elementOnlyAttributes']) => void;

@@ -24,6 +24,7 @@ import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
 import {
 	clientRouteArtifactReference,
+	clientRouteLoadsFromServer,
 	isClientPrimarySourceRequest,
 	isBehaviorsSourceRequest,
 	isResumeSourceRequest,
@@ -54,7 +55,10 @@ export async function emitClientRouteArtifact(
 	}
 	registerClientRouteArtifactSource(ctx, source);
 	return {
-		code: clientRouteArtifactReference(source),
+		code:
+			transformed.drawnInBrowser === false
+				? clientRouteLoadsFromServer()
+				: clientRouteArtifactReference(source),
 		map: null,
 	};
 }

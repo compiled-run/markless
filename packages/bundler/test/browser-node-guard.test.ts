@@ -14,9 +14,12 @@ import {
 	browserNodeGuard,
 	importChain,
 	isNodeBuiltinSpecifier,
+	isEnvFileIn,
 	nodeGlobalUses,
 	SERVER_IN_BROWSER_ERROR,
 	serverEnvReads,
+	serverInBrowserMessage,
+	serverOnlyCodeIn,
 } from '../src/vite/browser-node-guard.ts';
 import { scanBrowserFile } from '../../../scripts/ci/browser-output-scan.mjs';
 
@@ -478,6 +481,58 @@ test('the chain is the shortest path from an entry, with each dynamic step marke
 		{ id: 'barrel', dynamic: true },
 		{ id: 'leaf', dynamic: false },
 	]);
+});
+
+test('a chain through browser-run code names that code, what runs it, and how to fix it', () => {
+	const site = {
+		symbolId: 'symbol:2',
+		kind: 'async-computed-runner' as const,
+		what: 'the async computed "total" (`async () => totalFor(rows)`)',
+		runsWhen: 'it runs again in the browser when `rows` changes',
+		importSources: ['../server/reads.ts'],
+	};
+	const message = serverInBrowserMessage(
+		'client',
+		[{ kind: 'server-env', importer: '/app/server/reads.ts', names: ['API_KEY'] }],
+		() => [
+			{ id: '/app/pages/report.tsrx', dynamic: false },
+			{
+				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsrx:symbol%3A2',
+				dynamic: true,
+			},
+			{ id: '/app/server/reads.ts', dynamic: false },
+		],
+		'/app',
+		undefined,
+		(id) => (id.includes('symbol%3A2') ? site : undefined),
+	);
+	const lines = message.split('\n');
+	const at = lines.findIndex((line) => line.includes('(Markless symbol module)'));
+	expect(lines[at + 1]).toBe(`      ${site.what} is browser code: ${site.runsWhen}`);
+	expect(message).toContain(
+		`Fix for ${site.what}: code that runs in the browser after the page wakes`,
+	);
+});
+
+test('server-only code is defined once: Node-only globals anywhere, server env reads in app code, env files in envDir', () => {
+	expect(
+		serverOnlyCodeIn('/app/lib/a.ts', 'export const key = process.env.API_KEY;', '/app'),
+	).toBe('reads process.env.API_KEY');
+	expect(
+		serverOnlyCodeIn(
+			'/app/node_modules/pkg/a.js',
+			'export const key = process.env.API_KEY;',
+			'/app',
+		),
+	).toBeUndefined();
+	expect(serverOnlyCodeIn('/app/lib/b.ts', 'export const dir = __dirname;', '/app')).toContain(
+		'__dirname',
+	);
+	expect(
+		serverOnlyCodeIn('/app/lib/c.ts', 'export const mode = process.env.NODE_ENV;', '/app'),
+	).toBeUndefined();
+	expect(isEnvFileIn('/app', '/app/.env.local')).toBe(true);
+	expect(isEnvFileIn('/app', '/app/lib/.env')).toBe(false);
 });
 
 test('built-in specifiers come from Node, so a package that shares a prefix is not one', () => {

@@ -190,6 +190,10 @@ decide):
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
+4. A page that wakes while a boundary still streams takes that boundary's
+   answers from the stream, one per value it reads, and asks for none of them
+   again. Only a value's first run may take it: a later run has a new input or
+   a save behind it, so it runs for real.
 
 ## D7. Navigation
 
@@ -416,6 +420,27 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
+- Server reads reload from the page (decided 2026-12-21;
+  `specs/framework/11-platform-organization.md`, "Server reads
+  before the page is shown"). An async value with no input the browser can
+  change, whose code reaches a server module, is never run in the browser.
+  Its re-ask (the refresh after a save, a page shown again, a `@catch`
+  reset) asks the page's own address instead: one `GET` under
+  `/_markless/values` naming the values and the current path and query,
+  shared by every such value whose re-ask starts in the same turn. The
+  answer holds only those values, in the form the page's payload carries
+  them; each settles its value through the same run the browser would have
+  made, so the marks, the holds and latest-wins above apply unchanged, and
+  an answer to a request sent before the latest save is dropped because
+  that save's refresh started a newer run. Nothing is redrawn but what
+  reads the values: typed text, open widgets and the scroll position stay.
+  An answer from any other address, or an error status, fails the value in
+  its `@catch`. When the page's address now redirects (the session ended),
+  the values keep what they show and the visitor goes where it points
+  (`specs/router/routing.md`, "Navigation"). The request is a read, so it
+  is never a save. Validated by
+  `packages/router/test/vite/server-boundary.test.ts` ("after a save, a
+  server read reloads from the page").
 - Matched values during a re-settle (2026-11-04, async-error-states): the
   held content keeps showing pairs that belong together. A binding in the
   arm that reads the refreshing value beside an input of its key shows that
