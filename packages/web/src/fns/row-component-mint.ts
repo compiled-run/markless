@@ -2,7 +2,7 @@ import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
-import type { PrerenderDataSurface, PrerenderRenderData } from '../prerender/evaluator.ts';
+import type { PrerenderDataSurface, PrerenderRead, PrerenderRenderData } from '../prerender/evaluator.ts';
 import {
 	marklessIsThenable,
 	marklessThen,
@@ -12,10 +12,17 @@ import {
 import type { ArmRegistrationDeps } from '../resume-commit-arm.ts';
 import { isUncountedComment } from '../resume-anchor-census.ts';
 import { spliceCensus } from '../resume-census.ts';
-import { marklessOwningSurface } from '../prerender/owning-surface.ts';
+import {
+	ownerComposer,
+	ownerPlacedBy,
+	ownerProp,
+	ownerReboundSymbolId,
+	withOwnerComputeds,
+	type OwnerPlacedBy,
+} from '../prerender/owner-props.ts';
+import { marklessOwningSurface, type OwningSurfaceReach } from '../prerender/owning-surface.ts';
 import { marklessSsrRowQualifiedView } from './row-qualified-view.ts';
 import {
-	marklessBoundSymbolId,
 	marklessDomUpdateSymbolId,
 	marklessReboundSymbolId,
 } from './bound-symbol.ts';
@@ -42,6 +49,7 @@ import {
 } from '../../../serializer/src/protocol-constants.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol-prop-prefix.ts';
 import type {
+	ElementHandleRegistry,
 	ResumeArmRegistration,
 	ResumeArmBranchRecord,
 	ResumeArmRecordSet,
@@ -52,6 +60,7 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRenderDataThunk,
 	ResumeRowRoot,
+	ResumeRuntimeInput,
 } from '../resume-types.ts';
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
@@ -80,6 +89,7 @@ declare const __MARKLESS_JOINED_KEYS__: boolean;
 export type RowComponentMintHost = {
 	readonly runtimeInput: {
 		readonly loadSymbol: (symbolId: string) => unknown;
+		readonly state?: ProtocolStatePayload;
 		readonly root?: ResumeDomElement & { __marklessArmRegistering?: Set<ResumeArmRegistration> };
 	};
 	readonly armRegistrationDeps: (records: ResumeArmRecordSet) => Promise<ArmRegistrationDeps>;
@@ -523,12 +533,13 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 		({ renderRepeatRowComponent, rowSegmentOf }) => {
 			// A composed page declares no child's components itself: the owner sits
 			// an import down, under the prefix its symbols must be spelled in.
-			const found = marklessOwningSurface(
+			const found: OwningSurfaceReach = marklessOwningSurface(
 				input.surface,
 				rowComponent.componentName,
 				input.repeat.ownerHostNodeId ?? input.repeat.parentHostNodeId,
 			) ?? {
 				surface: input.surface,
+				hostPrefix: '',
 				symbolPrefix: '',
 			};
 			const { ownerPrefix, rowInstancePath } = rowOwnerPaths(
@@ -537,8 +548,25 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 				input.enclosing,
 				instanceScopeModule?.marklessRowFreeSymbolId,
 			);
-			const owner =
-				ownerPrefix === found.symbolPrefix ? found : { ...found, symbolPrefix: ownerPrefix };
+			const segmentsOf = instanceScopeModule?.marklessInstanceSegments;
+			const owner = {
+				...found,
+				symbolPrefix: ownerPrefix,
+				placed:
+					(segmentsOf &&
+						ownerPlacedBy(input.surface, rowComponent.componentName, segmentsOf(ownerPrefix), segmentsOf)) ??
+					(found.edge && {
+						edge: found.edge,
+						holder: found.edgePrefix ?? '',
+						path: ownerPrefix,
+						holderRoot: found.edgePrefix ?? '',
+						root: found.symbolPrefix,
+					}),
+			};
+			const composerOver = (graphRead: PrerenderRead) =>
+				ownerComposer(owner.placed, ownerPrefix, (path, placed) =>
+					ownerSpaceRead(input.graph, graphRead, { symbolPrefix: path, placed }, instanceScopeModule),
+				);
 			const rowSegment = rowSegmentOf({
 					rowKey: input.rowKey,
 					enclosingInstancePath: rowInstancePath,
@@ -546,7 +574,9 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 				hostPrefix = ownerIdPrefix(owner.surface, rowComponent.componentName, input.repeat);
 			return marklessThen(
 				oneRowRenderAtATime(() =>
-					renderRepeatRowComponent({
+					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
+						const composer = composerOver(graphRead);
+						return renderRepeatRowComponent({
 						projectedView: (view, chunks, projectionChunkId, structure, idPrefix) =>
 							marklessSsrRowQualifiedView(
 								structure,
@@ -563,7 +593,8 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 						rowKey: input.rowKey,
 						rowIndex: input.rowIndex,
 						loadSymbol: input.loadSymbol,
-						read: ownerSpaceRead(input.graph, owner, instanceScopeModule),
+						read: composer.read,
+						...(owner.placed && { composer }),
 						idPrefix: hostPrefix,
 						...(input.surface.elementIdScope
 							? { elementIdScope: input.surface.elementIdScope }
@@ -571,6 +602,7 @@ function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedCompone
 						symbolPrefix: owner.symbolPrefix,
 						enclosingWidgetRoots: input.enclosing.roots,
 						enclosingInstancePath: rowInstancePath,
+						});
 					}),
 				),
 				(rendered) => ({
@@ -885,7 +917,7 @@ function ownerProjectionView(
 // A minted row has no render above it to qualify ids spelled in its owner's module, so they take its prefix here.
 function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayload; readonly view: ProtocolViewPayload }>(
 	rendered: R,
-	owner: { readonly symbolPrefix: string; readonly edge?: OwningSurfaceEdge; readonly edgePrefix?: string },
+	owner: RowOwner,
 	modulePrefix: string,
 	ownerHostPrefix: string,
 	instanceScope: InstanceScopeModule | undefined,
@@ -908,7 +940,10 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 	const moduleBound = (symbolId: string) =>
 		!!protocolBoundSymbolBase(symbolId) && !marklessReboundSymbolId(edge.boundSymbols, symbolId);
 	const symbol = (symbolId: string) =>
-		!own(symbolId) ? symbolId : moduleBound(symbolId) ? modulePrefix + symbolId : marklessBoundSymbolId(edge, symbolId);
+		!own(symbolId)
+			? symbolId
+			: (ownerReboundSymbolId(owner.placed, symbolId) ??
+				(moduleBound(symbolId) ? modulePrefix : ownerSymbolPrefix) + symbolId);
 	const updateSymbol = (symbolId: string) =>
 		!own(symbolId)
 			? symbolId
@@ -924,20 +959,16 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 			? instanceScope.marklessComposedGraphNodeId(graphNodeId, ownerSymbolPrefix, registry)
 			: graphNodeId;
 	};
+	const pageNode = (graphNodeId: string, prefix: string) =>
+		own(graphNodeId) ? instanceScope.marklessComposedGraphNodeId(graphNodeId, prefix, registry) : graphNodeId;
 	// The row forwards an owner's prop: it lives where the owner's own edge took it from.
 	const route = <T extends { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>(read: T): T => {
 		if (!own(read.graphNodeId)) return read;
 		if (!read.graphNodeId.startsWith(PROP)) return { ...read, graphNodeId: graphNode(read.graphNodeId) };
 		const [name, ...rest] =
 			read.graphNodeId === PROPS ? (read.path ?? []) : [read.graphNodeId.slice(PROP.length), ...(read.path ?? [])];
-		const prop = owner.edge?.props.find((candidate) => candidate.name === name);
-		return prop?.kind === 'graph-reference' && prop.graphNodeId
-			? {
-					...read,
-					graphNodeId: (owner.edgePrefix ?? '') + prop.graphNodeId,
-					path: [...(prop.path ?? []), ...rest],
-				}
-			: { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId };
+		const from = ownerProp(owner.placed, ownerSymbolPrefix, name, rest, pageNode);
+		return 'graphNodeId' in from ? { ...read, ...from } : { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId };
 	};
 	return {
 		...rendered,
@@ -1003,10 +1034,30 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 				branches: view.branches.map((branch) => ({
 					...branch,
 					id: ownerHostPrefix + branch.id,
+					...(branch.symbolId && { symbolId: symbol(branch.symbolId) }),
+					testReads: branch.testReads?.map(route),
+					...(branch.contentReads && { contentReads: branch.contentReads.map(route) }),
+					...(branch.composedGraphProps && { composedGraphProps: branch.composedGraphProps.map(route) }),
 					...(branch.armRecords && {
 						armRecords: branch.armRecords.map((arm) => ({
 							...arm,
 							...instanceScope.marklessPrefixedRepeatParents(arm, ownerHostPrefix),
+							...(arm.events && {
+								events: arm.events.map((event) => ({ ...event, symbolIds: (event.symbolIds ?? []).map(symbol) })),
+							}),
+							...(arm.domUpdates && {
+								domUpdates: arm.domUpdates.map((update) => ({
+									...(update.graphNodeId ? route(update as { readonly graphNodeId: string }) : update),
+									...(update.symbolId ? { symbolId: updateSymbol(String(update.symbolId)) } : {}),
+								})),
+							}),
+							...(arm.behaviors && {
+								behaviors: arm.behaviors.map((behavior) => ({
+									...behavior,
+									...(behavior.symbolId ? { symbolId: symbol(String(behavior.symbolId)) } : {}),
+									...(behavior.inputGraphReads ? { inputGraphReads: (behavior.inputGraphReads as { readonly graphNodeId: string }[]).map(route) } : {}),
+								})),
+							}),
 						})),
 					}),
 				})),
@@ -1018,31 +1069,49 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 // An owner composed under a prefix reads its own nodes, and the props its edge passed, in page space.
 function ownerSpaceRead(
 	graph: RuntimeGraph,
-	owner: { readonly symbolPrefix: string; readonly edge?: OwningSurfaceEdge; readonly edgePrefix?: string },
+	graphRead: PrerenderRead,
+	owner: Pick<RowOwner, 'symbolPrefix' | 'placed'>,
 	instanceScope: InstanceScopeModule | undefined,
-): (graphNodeId: string, path?: ReadonlyArray<string>) => unknown {
-	if (!owner.symbolPrefix || !instanceScope) return (graphNodeId, path = []) => graph.read(graphNodeId, path);
+): PrerenderRead {
+	if (!owner.symbolPrefix || !instanceScope) return graphRead;
 	const registry = instanceScope.marklessGraphWidgetRegistry(graph);
-	const read = (graphNodeId: string, path: ReadonlyArray<string> = []): unknown => {
-		if (!graphNodeId.startsWith('prop:'))
-			return graph.read(
-				instanceScope.marklessInstancePath(graphNodeId)
-					? graphNodeId
-					: instanceScope.marklessComposedGraphNodeId(graphNodeId, owner.symbolPrefix, registry),
-				path,
-			);
+	const pageNode = (graphNodeId: string, prefix: string) =>
+		instanceScope.marklessInstancePath(graphNodeId)
+			? graphNodeId
+			: instanceScope.marklessComposedGraphNodeId(graphNodeId, prefix, registry);
+	return (graphNodeId, path = []) => {
+		if (!graphNodeId.startsWith('prop:')) return graphRead(pageNode(graphNodeId, owner.symbolPrefix), path);
 		const [name, ...rest] = graphNodeId === 'prop:props' ? path : [graphNodeId.slice(5), ...path];
-		const prop = owner.edge?.props.find((candidate) => candidate.name === name);
-		if (prop?.kind === 'graph-reference' && prop.graphNodeId)
-			return graph.read((owner.edgePrefix ?? '') + prop.graphNodeId, [...(prop.path ?? []), ...rest]);
-		let value = prop && 'value' in prop ? prop.value : undefined;
-		for (const key of rest) value = (value as Record<string, unknown> | undefined)?.[key];
-		return value;
+		const from = ownerProp(owner.placed, owner.symbolPrefix, name, rest, pageNode);
+		return 'graphNodeId' in from ? graphRead(from.graphNodeId, from.path) : from.value;
 	};
-	return read;
 }
 
-type OwningSurfaceEdge = NonNullable<PrerenderDataSurface['components'][string]['edges']>[number];
+// A sync computed read only through a prop sends no value; the row reading it needs one before any write.
+function deriveUnsent(input: ComponentRowInput): Parameters<typeof withOwnerComputeds>[2] {
+	return async (computed) => {
+		const { runtimeInput, armRegistrationDeps } = input.registration;
+		const [{ refreshSyncComputed }, { getElementHandle }] = await Promise.all([
+			import('../resume-sync-computed.ts'),
+			armRegistrationDeps({ locators: [], elementHandles: [], events: [], behaviors: [] }),
+		]);
+		await refreshSyncComputed({
+			computed,
+			records: runtimeInput.state!.computed,
+			graph: input.graph,
+			root: runtimeInput.root!,
+			loadSymbol: runtimeInput.loadSymbol as ResumeRuntimeInput['loadSymbol'],
+			elementHandles: { get: getElementHandle } as ElementHandleRegistry,
+		});
+	};
+}
+
+type RowOwner = {
+	readonly symbolPrefix: string;
+	readonly edge?: OwnerPlacedBy['edge'];
+	readonly edgePrefix?: string;
+	readonly placed?: OwnerPlacedBy;
+};
 
 function placeMintedRow(input: ComponentRowInput, render: RenderedComponentRow): MintedRow {
 	const rowComponent = input.repeat.rowComponent!;

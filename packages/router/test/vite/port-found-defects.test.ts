@@ -74,6 +74,74 @@ export default function ChildRowsState() @{
 	</main>
 }
 `,
+	'pages/rebuilt-row-if.tsrx': `import { state } from '@markless/core';
+import { Crowd } from '../lib/crowd.tsrx';
+
+type Person = { readonly id: string; readonly name: string };
+
+function Line({ open, label, onPick }: { readonly open: boolean; readonly label: string; readonly onPick: () => void }) @{
+	<span title={open ? 'open' : 'shut'}>
+		@if (open) {
+			<b onClick={onPick}>open {label}</b>
+		} @else {
+			<i onClick={onPick}>shut {label}</i>
+		}
+	</span>
+}
+
+function People({ open, people, onPick }: { readonly open: boolean; readonly people: readonly Person[]; readonly onPick: () => void }) @{
+	<ul>
+		@for (const person of people; key person.id) {
+			<li><Line open={open} label={person.name} onPick={onPick} /></li>
+		}
+	</ul>
+}
+
+function Shell({ shown, folk, onPick }: { readonly shown: boolean; readonly folk: readonly Person[]; readonly onPick: () => void }) @{
+	<section data-list="handed on"><People open={shown} people={folk} onPick={onPick} /></section>
+}
+
+export default function RebuiltRowIf() @{
+	let open = state(false);
+	let picked = state('');
+	let people = state([
+		{ id: 'a', name: 'Ann' },
+		{ id: 'b', name: 'Bob' },
+	]);
+
+	<main>
+		<button type="button" onClick={() => (people = people.filter((person) => person.id !== 'b'))}>Drop</button>
+		<button type="button" onClick={() => (people = [...people, { id: 'b', name: 'Bea' }])}>Add</button>
+		<button type="button" onClick={() => (open = !open)}>Flip</button>
+		<button type="button" onClick={() => (people = people.map((person) => ({ ...person, name: person.name + '!' })))}>Rename</button>
+		<output>{picked}</output>
+		<section data-list="same"><People open={open} people={people} onPick={() => (picked = 'same')} /></section>
+		<section data-list="opposite"><People open={!open} people={people} onPick={() => (picked = 'opposite')} /></section>
+		<Shell shown={open} folk={people} onPick={() => (picked = 'handed on')} />
+		<section data-list="imported"><Crowd open={!open} people={people} onPick={() => (picked = 'imported')} /></section>
+	</main>
+}
+`,
+	'lib/crowd.tsrx': `type Person = { readonly id: string; readonly name: string };
+
+function Entry({ open, label, onPick }: { readonly open: boolean; readonly label: string; readonly onPick: () => void }) @{
+	<span title={open ? 'open' : 'shut'}>
+		@if (open) {
+			<b onClick={onPick}>open {label}</b>
+		} @else {
+			<i onClick={onPick}>shut {label}</i>
+		}
+	</span>
+}
+
+export function Crowd({ open, people, onPick }: { readonly open: boolean; readonly people: readonly Person[]; readonly onPick: () => void }) @{
+	<ul>
+		@for (const person of people; key person.id) {
+			<li><Entry open={open} label={person.name} onPick={onPick} /></li>
+		}
+	</ul>
+}
+`,
 	'pages/child-rows-reload.tsrx': `import { computed, state } from '@markless/core';
 import { loadTasks, toggleTask, type Task } from '../lib/task-list.ts';
 
@@ -285,6 +353,36 @@ test("a child's keyed component row shows the item its parent replaced under the
 		await page.locator('[data-task="1"]').click();
 		await expect.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('false');
 		expect(await page.locator('[data-task="2"]').getAttribute('aria-checked')).toBe('false');
+	});
+});
+
+test("a row built again follows the props its own component's list was given", async () => {
+	await visit('/rebuilt-row-if', async (page) => {
+		const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+		// Opposite lists prove each row follows its own list's prop.
+		const showsRows = async (open: boolean, names: readonly string[]) => {
+			for (const [list, shown] of [['same', open], ['opposite', !open], ['handed on', open], ['imported', !open]] as const) {
+				const state = shown ? 'open' : 'shut';
+				const lines = page.locator(`[data-list="${list}"] li span`);
+				await expect
+					.poll(() => lines.evaluateAll((all) => all.map((line) => `${line.getAttribute('title')}: ${line.textContent}`)), { message: list })
+					.toEqual(names.map((name) => `${state}: ${state} ${name}`));
+			}
+		};
+		await showsRows(false, ['Ann', 'Bob']);
+		await press('Drop');
+		await press('Add');
+		await showsRows(false, ['Ann', 'Bea']);
+		await press('Flip');
+		await showsRows(true, ['Ann', 'Bea']);
+		for (const list of ['same', 'opposite', 'handed on', 'imported']) {
+			await page.locator(`[data-list="${list}"] li`).last().locator('b, i').click();
+			await expect.poll(() => page.locator('output').textContent()).toBe(list);
+		}
+		await press('Rename');
+		await showsRows(true, ['Ann!', 'Bea!']);
+		await press('Flip');
+		await showsRows(false, ['Ann!', 'Bea!']);
 	});
 });
 
