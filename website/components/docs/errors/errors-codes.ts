@@ -1538,7 +1538,7 @@ export const errorCodes: Readonly<
 		example: false,
 		why: true,
 		suggestion: true,
-		allow: false,
+		allow: true,
 		load: () => import('./entries/MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED.ts'),
 	},
 	MARKLESS_KEYED_REPEAT_ROWS_UNPLACED: {

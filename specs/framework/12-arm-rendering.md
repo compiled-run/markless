@@ -128,6 +128,11 @@ an `@if` or `@switch` over page state whose arm renders a component, a nested
 its component owns when that component is not the page itself, and a page value that shares its
 element with another node or follows a component whose element count is unknown.
 
+A list that can never change draws no row, but its served rows still follow the
+page state they show. It ships the row markup that patches them, without the row
+component, and warns with `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED` when a value
+in the row cannot be reached.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics

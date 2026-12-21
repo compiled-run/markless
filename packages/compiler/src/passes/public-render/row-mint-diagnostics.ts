@@ -208,9 +208,23 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 				}),
 				...decidedByProps,
 			});
+		const constant =
+			deciding?.length === 0 && unpainted.length === 0
+				? constantListValues(repeat, input.semanticGraph, input.importedModuleInterfaces)
+				: [];
+		for (const { decidedByProps, ...value } of constant)
+			diagnostics.push({
+				...keyedRepeatRowValueUnpaintedDiagnostic({
+					itemName: rowItemLabel(repeat),
+					...value,
+					node,
+					filename: input.filename,
+				}),
+				...(decidedByProps ? { decidedByProps } : {}),
+			});
 		for (const read of input.semanticGraph.templateReads) {
 			if (read.keyedRepeatId !== repeat.id) continue;
-			if (unpainted.some((value) => value.source === read.source)) continue;
+			if ([...unpainted, ...constant].some((value) => value.source === read.source)) continue;
 			const stale = staticTemplateReadDiagnostic(input.semanticGraph, read);
 			if (stale) diagnostics.push(stale);
 		}
@@ -250,11 +264,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
 
-// Mirrors the protocol view's two row-template refusals that leave a page-state read with nothing to repaint it.
-function unpaintedRowValues(
-	repeat: Repeat,
-	graph: SemanticGraphArtifact,
-): Array<{
+type UnpaintedRowValue = {
 	readonly source: string;
 	readonly attributeName?: string;
 	readonly cause: KeyedRepeatRowValueUnpaintedCause;
@@ -262,7 +272,40 @@ function unpaintedRowValues(
 		readonly componentName: string;
 		readonly props: ReadonlyArray<string>;
 	};
-}> {
+};
+
+// The page values a constant list's row shows itself, once the row has shipped nothing to patch them with.
+function constantListValues(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): UnpaintedRowValue[] {
+	const chunk = graph.markup.chunks.find(
+		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
+	);
+	if (!chunk?.componentName) return [];
+	const rowNames = new Set(rowBoundNames(repeat));
+	const unplaced = unplacedRowValue(
+		{
+			chunks: graph.markup.chunks,
+			semanticGraph: graph,
+			componentEdges: graph.componentEdges,
+			...(importedModuleInterfaces ? { importedModuleInterfaces } : {}),
+			rowNames,
+		},
+		chunk.id,
+	);
+	return livePageValues(chunk, graph, chunk.componentName, rowNames).map((value) => ({
+		...value,
+		cause: { kind: 'constant-list' as const, unplaced },
+	}));
+}
+
+// Mirrors the protocol view's two row-template refusals that leave a page-state read with nothing to repaint it.
+function unpaintedRowValues(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+): UnpaintedRowValue[] {
 	const chunk = graph.markup.chunks.find(
 		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
 	);
@@ -294,6 +337,22 @@ function unpaintedRowValues(
 			(slot.kind === 'text' || slot.kind === 'attribute') &&
 			stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text') === null,
 	);
+	const cause: KeyedRepeatRowValueUnpaintedCause | null = betweenLists
+		? { kind: 'between-lists' }
+		: servedOnlyRefused
+			? { kind: 'served-only-list', listSource: servedOnly[0]!.collectionSource }
+			: null;
+	return cause
+		? livePageValues(chunk, graph, component, rowNames).map((value) => ({ ...value, cause }))
+		: [];
+}
+
+function livePageValues(
+	chunk: SemanticMarkupArtifact['chunks'][number],
+	graph: SemanticGraphArtifact,
+	component: string,
+	rowNames: ReadonlySet<string>,
+): Array<Omit<UnpaintedRowValue, 'cause'>> {
 	const values = [];
 	for (const slot of chunk.slots) {
 		if (slot.kind !== 'text' && slot.kind !== 'attribute') continue;
@@ -312,12 +371,6 @@ function unpaintedRowValues(
 			[],
 		);
 		if (deciding?.length === 0) continue;
-		const cause: KeyedRepeatRowValueUnpaintedCause | null = betweenLists
-			? { kind: 'between-lists' }
-			: servedOnlyRefused
-				? { kind: 'served-only-list', listSource: servedOnly[0]!.collectionSource }
-				: null;
-		if (!cause) continue;
 		values.push({
 			source:
 				'source' in value
@@ -325,7 +378,6 @@ function unpaintedRowValues(
 					: (graph.graphBindings.find((binding) => binding.id === value.graphNodeId)
 							?.name ?? value.graphNodeId),
 			...(slot.kind === 'attribute' ? { attributeName: slot.name } : {}),
-			cause,
 			...(deciding ? { decidedByProps: { componentName: component, props: deciding } } : {}),
 		});
 	}

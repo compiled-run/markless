@@ -150,7 +150,12 @@ export const KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE =
 
 export type KeyedRepeatRowValueUnpaintedCause =
 	| { readonly kind: 'between-lists' }
-	| { readonly kind: 'served-only-list'; readonly listSource: string };
+	| { readonly kind: 'served-only-list'; readonly listSource: string }
+	/** A constant list, whose served rows the browser only patches. */
+	| {
+			readonly kind: 'constant-list';
+			readonly unplaced: { readonly read: string; readonly cause: 'beside-text' | 'uncounted' } | null;
+	  };
 
 // A row value reading page state with no row markup to patch it would keep the served value forever.
 export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
@@ -164,6 +169,8 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 	const value = input.attributeName
 		? `sets ${input.attributeName} from \`${input.source}\``
 		: `renders \`${input.source}\``;
+	if (input.cause.kind === 'constant-list')
+		return constantListValueDiagnostic({ ...input, value, unplaced: input.cause.unplaced });
 	const between = input.cause.kind === 'between-lists';
 	return {
 		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
@@ -182,6 +189,44 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 				message: between
 					? 'Wrap one of the two nested @for lists in its own element, so every element with a value in the row has nested rows on one side only.'
 					: `Build the inner list from ${input.itemName} or from a computed, for example put the list on each item before the @for, so the browser holds it; or move the value that reads page state out of the row.`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,
+	};
+}
+
+function constantListValueDiagnostic(input: {
+	readonly itemName: string;
+	readonly value: string;
+	readonly unplaced: { readonly read: string; readonly cause: 'beside-text' | 'uncounted' } | null;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): CompilerDiagnostic {
+	const { unplaced } = input;
+	return {
+		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
+		severity: 'warning',
+		phase: PUBLIC_RENDER_PHASE,
+		title: 'This value in a @for row never updates in the browser',
+		message: `This @for row over ${input.itemName} ${input.value}, which reads page state. The browser has to find every value like that in a row it did not draw, and ${
+			unplaced?.cause === 'beside-text'
+				? `\`${unplaced.read}\` stands beside something else in the same element`
+				: unplaced
+					? `\`${unplaced.read}\` comes after a component or list whose number of elements is only known when it renders`
+					: 'an @if, @switch or value in this row leaves it no way to'
+		}, so the row can keep the value the server rendered.`,
+		why: 'The browser updates a @for row from one row of markup the payload carries. A row this cannot address or rebuild ships no markup, so every value in it stays as the server rendered it.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: PUBLIC_RENDER_PLAN_PASS_ID,
+		artifactKeys: ['publicRenderPlan'],
+		suggestions: [
+			{
+				message:
+					unplaced?.cause === 'beside-text'
+						? `Give the value an element of its own, such as <span>{${unplaced.read}}</span>.`
+						: unplaced
+							? 'Put the element in front of that component or list, or wrap the component or list in an element of its own.'
+							: 'Move the row into a component of its own and pass it the value as a prop.',
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,

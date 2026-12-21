@@ -40,6 +40,8 @@ export type RowChunkPlanInput = RowMintInput & {
 	/** A branch every arm of which the row template rebuilds by itself. */
 	readonly plainBranch: (slot: RowBranch) => BranchSlot | null;
 	readonly branchTest: (slot: RowBranch) => ProtocolRowTemplateSlotValue | null;
+	/** The list never gains a row, so only what changes in a served row has to be reached. */
+	readonly servedRowsOnly?: true;
 };
 
 /** The row chunk without its nested lists, whose own records build their rows once the row is wired. */
@@ -159,7 +161,7 @@ function liveContent(
 	armChunkId?: string,
 ): { readonly markup: CountedMarkup; readonly slots: LiveSlots; readonly live: boolean } | null {
 	const wired = chunk.hosts.filter((host) => input.wiredHostIds?.has(host.hostNodeId) ?? true);
-	if (wired.some((host) => !addressOf(input, chunk.id, host.coordinate.path))) return null;
+	if (!input.servedRowsOnly && wired.some((host) => !addressOf(input, chunk.id, host.coordinate.path))) return null;
 	const markup = countedMarkup(input, chunk, armChunkId !== undefined);
 	const textSlots: Array<NonNullable<LiveSlots['textSlots']>[number]> = [];
 	const attributeSlots: Array<NonNullable<LiveSlots['attributeSlots']>[number]> = [];
@@ -183,6 +185,8 @@ function liveContent(
 			else attributeSlots.push({ path, name: slot.name, ...value });
 			continue;
 		}
+		// Served content that keeps itself current and is never drawn again.
+		if (input.servedRowsOnly && !armChunkId && slot.kind !== 'branch') continue;
 		if (slot.kind === 'repeat') {
 			// A list redrawn with its row starts empty, so an @empty arm in it would be taken for one already on screen.
 			if (slot.emptyTemplateId || !input.nestedListMints(slot.repeatId, armChunkId))

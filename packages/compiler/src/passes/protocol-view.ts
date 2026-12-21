@@ -670,16 +670,14 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					]
 				: [];
 		});
+		const mint = liveRowComponentMint(input, repeat, render);
 		const built = fixedRows(input, repeat, render)
 			? { fixed: true as const }
 			: {
 					...mintableEmptyArm(input, render),
-					...mintableRowTemplate(
-						input,
-						render,
-						liveRowComponentMint(input, repeat, render),
-					),
-					...mintableRowComponent(liveRowComponentMint(input, repeat, render)),
+					...(mint ? {} : servedRowTemplate(input, repeat, render)),
+					...mintableRowTemplate(input, render, mint),
+					...mintableRowComponent(mint),
 				};
 		const rowEvent = (
 			event: ProtocolViewPayloadInput['payloadArena']['view']['events'][number],
@@ -1503,9 +1501,24 @@ function rowComponentMint(
 	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
 }
 
+// Nothing adds a row to a constant list, but its rows may still show values the page changes.
+function servedRowTemplate(
+	input: ProtocolViewPayloadInput,
+	repeat: PayloadKeyedRepeat,
+	render: RenderDataArtifact['repeats'][number],
+): { readonly rowTemplate?: MintableRowTemplate } {
+	const graph = input.semanticGraph;
+	const semantic = graph?.keyedRepeats.find((candidate) => candidate.id === render.repeatId);
+	if (!graph || !semantic || !repeat.collectionGraphNodeId) return {};
+	if (rowsDecidedBy(semantic, graph)?.length !== 0) return {};
+	const rowTemplate = rowChunkPlan(input, render, true)?.rowTemplate;
+	return rowTemplate ? { rowTemplate } : {};
+}
+
 function rowChunkPlan(
 	input: ProtocolViewPayloadInput,
 	render: RenderDataArtifact['repeats'][number],
+	servedRowsOnly?: true,
 ): RowChunkPlan | null {
 	const graph = input.semanticGraph;
 	const semanticRepeat = graph?.keyedRepeats.find((candidate) => candidate.id === render.repeatId);
@@ -1513,7 +1526,7 @@ function rowChunkPlan(
 	const branches = renderDataOf(input).branches;
 	if (!graph || !chunk?.componentName) return null;
 	// Nothing ever adds a row to a constant list.
-	if (semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
+	if (!servedRowsOnly && semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
 	const rowNames = semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName];
 	const slotValue = (slot: SemanticMarkupSlot) =>
 		mintableSlotValue(slot) ??
@@ -1533,6 +1546,7 @@ function rowChunkPlan(
 			: {}),
 		rowChunkId: render.rowChunkId,
 		rowNames,
+		...(servedRowsOnly ? { servedRowsOnly } : {}),
 		nestedListMints: (repeatId, armChunkId) =>
 			nestedRepeatMints(input, render, repeatId, armChunkId),
 		plainBranch: (slot) => rowBranchSlot(input, render, chunk, slot, slotValue),
