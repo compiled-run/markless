@@ -329,8 +329,47 @@ async function buildWithKey(root: string, nitro?: Record<string, unknown>): Prom
 // Pages that wake but load nothing again from the server; one build serves every test that opens or inspects them.
 let counterBuild: Promise<string> | undefined;
 const counterApp = () =>
-	(counterBuild ??= app('server-read-with-counter', 'async-read-with-handler', 'address-read-no-server').then(async (root) => {
+	(counterBuild ??= app(
+		'server-read-with-counter',
+		'async-read-with-handler',
+		'address-read-no-server',
+		'server-read-into-state',
+		'server-read-in-body',
+		'server-side-effect-import',
+	).then(async (root) => {
 		await buildWithKey(root);
+		return root;
+	}));
+
+// One build serves every page that reloads from the page; each test starts its own server, so the server modules start empty.
+let reloadBuild: Promise<string> | undefined;
+const reloadApp = () =>
+	(reloadBuild ??= app(
+		'server-read-before-shown',
+		'split-read-no-handler',
+		'split-read-counting-same-file',
+		'server-read-with-save',
+		'server-read-save-keeps-input',
+		'split-read-saving-child',
+		'split-read-saving-sibling',
+		'split-read-in-child',
+		'server-read-two-saves',
+		'server-read-address-page',
+		'server-read-address-search',
+		'server-read-address-slow',
+		'server-read-address-child-saves',
+		'items/[id]',
+		'server-read-account',
+		'server-read-sign-in',
+		'server-read-steps',
+	).then(async (root) => {
+		await cp(
+			resolve(import.meta.dirname, '../fixtures/server-boundary-app/cases/guard.ts'),
+			join(root, 'middleware/guard.ts'),
+		);
+		// Headers a site sets so its CDN keeps the page; the page's values must stay out of that cache.
+		const headers = { 'cache-control': 'public, s-maxage=600', 'cdn-cache-control': 'public, max-age=600' };
+		await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers } } });
 		return root;
 	}));
 
@@ -381,8 +420,7 @@ async function devVerdict(page: string): Promise<string> {
 
 describe('a server module a page reaches only before the page is shown stays out of the browser', () => {
 	test('a computed with no input the browser can change reads a server module, the build succeeds and the module ships in no browser chunk', async () => {
-		const root = await app('server-read-before-shown');
-		await buildWithKey(root);
+		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		expect(await servedHtml(root, '/server-read-before-shown')).toContain(
 			`<p data-total="">${200 + RUN_KEY.length}</p>`,
@@ -390,8 +428,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a server read copied into state() builds and the module ships in no browser chunk', async () => {
-		const root = await app('server-read-into-state');
-		await buildWithKey(root);
+		const root = await counterApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		expect(await servedHtml(root, '/server-read-into-state')).toContain(
 			`<p data-size="">${RUN_KEY.length}</p>`,
@@ -399,8 +436,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a server read in the component body builds and the module ships in no browser chunk', async () => {
-		const root = await app('server-read-in-body');
-		await buildWithKey(root);
+		const root = await counterApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		expect(await servedHtml(root, '/server-read-in-body')).toContain(
 			`<p data-size="">${RUN_KEY.length}</p>`,
@@ -408,8 +444,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a bare side-effect import of a server module in a page builds and the module ships in no browser chunk', async () => {
-		const root = await app('server-side-effect-import');
-		await buildWithKey(root);
+		const root = await counterApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 	});
 
@@ -500,8 +535,7 @@ describe('browser-run code that reaches a server module', () => {
 
 describe('a page that renders a server read from another file', () => {
 	test('a page that renders a child file with a server read and has no handler anywhere builds and ships no server module', async () => {
-		const root = await app('split-read-no-handler');
-		await buildWithKey(root);
+		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		expect(await servedHtml(root, '/split-read-no-handler')).toContain(
 			`<p data-total="">asked 1 with a ${RUN_KEY.length} character key</p>`,
@@ -547,36 +581,6 @@ async function openBuilt(root: string, page: string) {
 		},
 	};
 }
-
-// One build serves every page that reloads from the page; each test starts its own server, so the server modules start empty.
-let reloadBuild: Promise<string> | undefined;
-const reloadApp = () =>
-	(reloadBuild ??= app(
-		'split-read-counting-same-file',
-		'server-read-with-save',
-		'server-read-save-keeps-input',
-		'split-read-saving-child',
-		'split-read-saving-sibling',
-		'split-read-in-child',
-		'server-read-two-saves',
-		'server-read-address-page',
-		'server-read-address-search',
-		'server-read-address-slow',
-		'server-read-address-child-saves',
-		'items/[id]',
-		'server-read-account',
-		'server-read-sign-in',
-		'server-read-steps',
-	).then(async (root) => {
-		await cp(
-			resolve(import.meta.dirname, '../fixtures/server-boundary-app/cases/guard.ts'),
-			join(root, 'middleware/guard.ts'),
-		);
-		// Headers a site sets so its CDN keeps the page; the page's values must stay out of that cache.
-		const headers = { 'cache-control': 'public, s-maxage=600', 'cdn-cache-control': 'public, max-age=600' };
-		await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers } } });
-		return root;
-	}));
 
 // After a handler saves, a no-input async value that reads a server module asks the page's own address for its new answer.
 describe('after a save, a server read reloads from the page, never running in the browser', () => {
