@@ -23,7 +23,10 @@ their prerequisites exist:
   [13-resume-cache.md](./13-resume-cache.md), parked 2026-11-07; manual
   refresh/invalidation stays deferred there as `revalidate(computed)`
   (void-returning, no status reads), with the bump-a-state alias idiom as the
-  documented interim.
+  documented interim. Following other people's changes no longer needs that
+  idiom once [17-values-stay-current.md](./17-values-stay-current.md) (draft)
+  lands; the counter stays for a Reload button and for data the app's server
+  never hears about.
 - Writable `computed()` (optimistic state).
 - Handing the update itself to `onBeforeUpdate` (an `applyUpdate` second
   argument, for wrapping APIs and view transitions). Built as research and
