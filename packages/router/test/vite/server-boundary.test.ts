@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -23,6 +23,7 @@ import {
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
 import { PAGE_VALUES_HEADER } from '../../../web/src/fns/page-values-protocol.ts';
+import { IN_PLACE_LOCATION_HEADER } from '../../../web/src/fns/in-place-headers.ts';
 
 // server/ reads the vendor key; pages/index.tsrx reaches it only through lib/quotes.ts's import.meta.env.SSR half.
 // Each cases/ page reaches a server env read at top level, as an author might by mistake, or code that may ship.
@@ -547,7 +548,14 @@ describe('after a save, a server read reloads from the page, never running in th
 			'split-read-saving-sibling',
 			'split-read-in-child',
 			'server-read-two-saves',
+			'server-read-account',
+			'server-read-sign-in',
+			'server-read-steps',
 		).then(async (root) => {
+			await cp(
+				resolve(import.meta.dirname, '../fixtures/server-boundary-app/cases/guard.ts'),
+				join(root, 'middleware/guard.ts'),
+			);
 			await buildWithKey(root);
 			return root;
 		}));
@@ -703,6 +711,184 @@ describe('after a save, a server read reloads from the page, never running in th
 				`1 rows (${RUN_KEY.length})`,
 			);
 			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	const cookie = (page: { readonly origin: string; readonly tab: Page }, name: string, value: string) =>
+		page.tab.context().addCookies([{ name, value, url: page.origin }]);
+
+	// Every text the page's own value has shown since this call, in order.
+	const recordAccount = (tab: Page) =>
+		tab.evaluate(() => {
+			const shown = ((globalThis as unknown as { shownAccounts: string[] }).shownAccounts = [] as string[]);
+			new MutationObserver(() => {
+				const text = document.querySelector('[data-account]')?.textContent;
+				if (text && text !== shown.at(-1)) shown.push(text);
+			}).observe(document, { subtree: true, childList: true, characterData: true });
+		});
+	const shownAccounts = (tab: Page) =>
+		tab.evaluate(() => (globalThis as unknown as { shownAccounts?: string[] }).shownAccounts);
+	const account = (visit: number) => `account ${visit} (${RUN_KEY.length})`;
+	const signInShown = `sign-in (${RUN_KEY.length})`;
+
+	test.fails.each([
+		['the page itself', 'page', '/server-read-sign-in?from=account'],
+		['middleware', 'guard', '/server-read-sign-in?from=guard'],
+	])('a save after the session ended, redirected by %s: the visitor lands on the target in place, and its value never shows on the page that asked', async (_, by, target) => {
+		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
+			await recordAccount(page.tab);
+			await cookie(page, 'signed-out', by);
+			const entries = await page.tab.evaluate(() => history.length);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-sign-in]')).toBe(signInShown);
+			const landed = new URL(page.tab.url());
+			expect(landed.pathname + landed.search).toBe(target);
+			// The same document still runs: its record survived, and holds nothing the target answered.
+			expect(await shownAccounts(page.tab)).toEqual([]);
+			expect(await page.tab.evaluate(() => history.length)).toBe(entries);
+			expect(page.requests.filter(({ values }) => values !== undefined).map(({ path }) => path)).toEqual([
+				'/server-read-account',
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a redirect no code of the app answered, such as a proxy in front of it, loads the page address as a document', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
+			await page.tab.route('**/server-read-account', (route) =>
+				route.fulfill({ status: 302, headers: { location: '/server-read-sign-in?from=proxy' } }),
+			);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-sign-in]')).toBe(signInShown);
+			expect(new URL(page.tab.url()).search).toBe('?from=proxy');
+			expect(page.requests.map(({ path, values }) => [path, values !== undefined])).toEqual([
+				['/api/save', false],
+				['/server-read-account', true],
+				['/server-read-account', false],
+				['/server-read-sign-in?from=proxy', false],
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a redirect to another query of a page updated in place: the page stays, takes that address and shows its value', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-steps');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
+			await page.tab.fill('[data-note]', 'kept words');
+			await cookie(page, 'step-done', '1');
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-step]')).toBe('2');
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(2));
+			expect(new URL(page.tab.url()).search).toBe('?step=2');
+			expect(await page.tab.inputValue('[data-note]')).toBe('kept words');
+			expect(page.requests.filter(({ values }) => values !== undefined).map(({ path }) => path)).toEqual([
+				'/server-read-steps',
+				'/server-read-steps?step=2',
+			]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a 401, 403, 404 or 500 answer, or a cached document, fails the value in its @catch and never shows what was answered', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
+			await recordAccount(page.tab);
+			for (const status of [401, 403, 404, 500]) {
+				await cookie(page, 'answer', String(status));
+				await page.tab.click('[data-save]');
+				await expect.poll(() => page.tab.textContent('[data-failed]')).toContain(`answered ${status} `);
+			}
+			await page.tab.context().clearCookies();
+			await page.tab.route('**/server-read-account', (route) =>
+				route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><p data-account>cached</p>' }),
+			);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.tab.textContent('[data-failed]')).toContain('answered 200 text/html');
+			// The value it had may show again beside the failure; no answer's own value ever does.
+			expect((await shownAccounts(page.tab))?.filter((text) => text !== account(1))).toEqual([]);
+			expect(new URL(page.tab.url()).pathname).toBe('/server-read-account');
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a save answered while Back is on its way to another page: the page still shown asks its own address, not the one Back named', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-steps');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
+			await page.tab.evaluate(() => {
+				const link = document.body.appendChild(document.createElement('a'));
+				link.href = '/server-read-account';
+				link.click();
+			});
+			await expect.poll(() => new URL(page.tab.url()).pathname).toBe('/server-read-account');
+			await expect.poll(() => page.tab.textContent('[data-account]')).toContain('account');
+			// A reload forgets the page Back names, so its fetch is on the way while the save is answered.
+			await page.tab.reload();
+			await page.tab.waitForLoadState('networkidle');
+			let release = () => {};
+			const held = new Promise<void>((resolve) => (release = resolve));
+			await page.tab.route('**/_markless/fragment/server-read-steps', async (route) => {
+				await held;
+				await route.continue();
+			});
+			page.requests.length = 0;
+			await page.tab.evaluate(() => history.back());
+			await expect.poll(() => new URL(page.tab.url()).pathname).toBe('/server-read-steps');
+			await page.tab.locator('[data-save]').dispatchEvent('click');
+			await expect
+				.poll(() => page.requests.filter(({ values }) => values !== undefined).map(({ path }) => path))
+				.toEqual(['/server-read-account']);
+			release();
+			await expect.poll(() => page.tab.textContent('[data-step]')).toBe('1');
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test.fails('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
+		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		try {
+			const ask = (path: string, cookies = '') =>
+				fetch(`${page.origin}${path}`, {
+					headers: { [PAGE_VALUES_HEADER]: 'computed%3Apage', cookie: cookies },
+					redirect: 'manual',
+				});
+			for (const by of ['page', 'guard']) {
+				const redirected = await ask('/server-read-account', `signed-out=${by}`);
+				expect(redirected.status).toBe(200);
+				expect(redirected.headers.get('location')).toBeNull();
+				expect(redirected.headers.get(IN_PLACE_LOCATION_HEADER)).toContain('/server-read-sign-in?from=');
+				expect(redirected.headers.get('cache-control')).toBe('no-store');
+				expect(redirected.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
+				expect(await redirected.text()).toBe('');
+			}
+			// The page sets a public Cache-Control and a Vary of its own; neither may let a shared cache keep the values.
+			const values = await ask('/server-read-account');
+			expect(values.headers.get('cache-control')).toBe('no-store');
+			expect(values.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
+			const loaded = await fetch(`${page.origin}/server-read-account`, {
+				headers: { cookie: 'signed-out=page' },
+				redirect: 'manual',
+			});
+			expect(loaded.status).toBe(302);
+			expect(loaded.headers.get('location')).toBe('/server-read-sign-in?from=account');
 		} finally {
 			await page.close();
 		}
