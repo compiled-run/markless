@@ -26,7 +26,12 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
-import { armChildRead, armHostPaths, type ArmHostPlacement } from './arm-child-content.ts';
+import {
+	armChildBehaviorInputs,
+	armChildRead,
+	armHostPaths,
+	type ArmHostPlacement,
+} from './arm-child-content.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -1902,10 +1907,10 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 				input.payloadArena.view.behaviors.filter((behavior) =>
 					hostIds.has(behavior.hostNodeId),
 				),
-			).map((behavior) => ({
-				...behavior,
-				hostPath: hostIds.get(behavior.hostNodeId)!.path,
-			})),
+			).map((behavior) => {
+				const placement = hostIds.get(behavior.hostNodeId)!;
+				return { ...armChildBehaviorInputs(placement.props, behavior), hostPath: placement.path };
+			}),
 			elementHandles: input.payloadArena.view.elementHandles
 				.filter((handle) => hostIds.has(handle.hostNodeId))
 				.map((handle) => ({

@@ -413,6 +413,29 @@ export default function HeldModals({ url }: PageProps) @{
 	</main>
 }
 `,
+	'pages/searched.tsrx': `import { computed } from '@markless/core';
+import type { PageProps } from '@markless/router';
+
+export default function Searched({ url }: PageProps) @{
+	const items = computed(async () => {
+		const gate = url.searchParams.get('gate') ?? '';
+		const response = await fetch(\`\${url.origin}/api/held?gate=\${gate}\`);
+		return (await response.json()) as string[];
+	});
+
+	<main>
+		@try {
+			<ul>
+				@for (const item of items; key item) {
+					<li data-testid="item">{item}</li>
+				}
+			</ul>
+		} @pending {
+			<p data-testid="pending">Loading</p>
+		}
+	</main>
+}
+`,
 	'pages/painted.tsrx': paintedPage(true),
 	'pages/painted-served.tsrx': paintedPage(false),
 };
@@ -527,6 +550,7 @@ test('a list that starts empty draws the component rows added after the page wak
 	});
 });
 
+// A part the arm creates with its widget reads the widget's shared() state from the live graph, which holds nothing for that widget yet.
 test.fails('an accordion inside an @if arm that first opens in the browser answers its trigger', async () => {
 	await visit('/accordion-in-arm', showAndToggle);
 });
@@ -643,28 +667,30 @@ test('a select passed through a stateful component as children keeps the value i
 	await visit('/choice-wrapped', expectChoiceKept);
 });
 
-test.fails('a select whose component hands its own onChange prop straight to the select keeps the chosen value', async () => {
+test('a select whose component hands its own onChange prop straight to the select keeps the chosen value', async () => {
 	await visit('/choice-forwarded', expectChoiceKept);
 });
 
-test.fails('two instances of a component holding a modal and an element handle each reach their own', async () => {
+test('two instances of a component holding a modal and an element handle each reach their own', async () => {
 	await visit('/two-modals', async (page) => {
 		await page.getByTestId('open-two').click();
 		await expect.poll(() => page.getByTestId('heading-two').getAttribute('data-opened')).toBe('two');
 		expect(await page.getByTestId('heading-one').getAttribute('data-opened')).toBeNull();
-		await expect.poll(() => page.getByTestId('content-two').isVisible()).toBe(true);
-		expect(await page.getByTestId('content-one').isVisible()).toBe(false);
+		// With no backdrop the family leaves showing a closed dialog to the page's CSS, so its open mark is what says it opened.
+		await expect.poll(() => page.getByTestId('content-two').getAttribute('ui-open')).toBe('');
+		expect(await page.getByTestId('content-one').getAttribute('ui-open')).toBeNull();
+		expect(await page.getByTestId('content-one').getAttribute('ui-closed')).toBe('');
 	});
 });
 
-test.fails('a prop with a default value follows the parent state it is given', async () => {
+test('a prop with a default value follows the parent state it is given', async () => {
 	await visit('/defaults', async (page) => {
 		await page.getByRole('button', { name: 'Busy' }).click();
 		await expect.poll(() => page.getByTestId('label').textContent()).toBe('a');
 	});
 });
 
-test.fails('a prop with a default value in a list row follows the parent state it is given', async () => {
+test('a prop with a default value in a list row follows the parent state it is given', async () => {
 	await visit('/defaults', async (page) => {
 		await page.getByRole('button', { name: 'Busy' }).click();
 		await expect.poll(() => page.getByTestId('line').allTextContents()).toEqual(['busy', 'idle']);
@@ -689,9 +715,18 @@ test('an attach that loads its code on demand runs with its prop on a served pag
 	});
 });
 
-test.fails('an attach that loads its code on demand runs with its prop inside an @if arm that first opens in the browser', async () => {
+test('an attach that loads its code on demand runs with its prop inside an @if arm that first opens in the browser', async () => {
 	await visit('/painted', async (page) => {
 		await page.getByTestId('open').click();
 		await expect.poll(() => page.getByTestId('canvas').textContent()).toBe('painted blue');
+	});
+});
+
+// The snapshot's key holds what the computed read, here a URLSearchParams, which the state serializer refuses.
+test.fails('streamed data whose async computed reads url.searchParams arrives', async () => {
+	await openHeld('/searched?gate=searched', async (page, release) => {
+		await page.getByTestId('pending').waitFor();
+		await release();
+		await expect.poll(() => page.getByTestId('item').allTextContents()).toEqual(['first', 'second']);
 	});
 });

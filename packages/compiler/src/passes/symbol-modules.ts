@@ -7327,6 +7327,9 @@ function eventHandlerRewrite(
 		symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
 			? (symbol.elementHandleReads ?? [])
 			: [];
+	// A callback prop's parameters are its arguments, not a DOM event to read fields off.
+	const eventParameters =
+		takesArgumentVector(symbol) || input.parametersFrom === 'element' ? [] : parameters;
 
 	return {
 		source,
@@ -7335,15 +7338,10 @@ function eventHandlerRewrite(
 		valueSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
 		callbackSlots: input.captureSlots.filter(callbackCaptureSlot),
 		unfilledCallbackSlotSources: input.unfilledCallbackSlotSources ?? new Set(),
-		eventParameters: parameters,
+		eventParameters,
 		writeValueInput: {
 			valueSource: undefined,
-			// `spliceEventHandlerBody` blanks the parameters for a callback prop's
-			// writes, because a callback prop has no DOM event to read fields off.
-			eventParameters:
-				takesArgumentVector(symbol) || input.parametersFrom === 'element'
-					? []
-					: parameters,
+			eventParameters,
 			graphReads: symbol.reads ?? [],
 			elementHandleReads: handleReads,
 			captureSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
