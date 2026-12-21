@@ -272,8 +272,11 @@ const item = computed(() => items[picked.id]);
   - An async value whose own key moved while an async input refreshes (an
     input that the refreshing value's key does not read) runs at once on the
     held inputs, publishes its answer while still pending, and runs again for
-    the new inputs when its async input lands. If its key did not move, it
-    waits as before.
+    the new inputs when its async input lands, in whichever order the two
+    land. If its key did not move, it waits as before; a served value's key
+    is compared over the page's own objects, not the copy in the payload.
+    When the async input's refresh fails instead, the value settles on its
+    last answer and runs again once that input answers.
   - An event handler reads the inputs it pairs with an async-backed value the
     same way, except an input the handler writes: that stays live, so two
     clicks count as two. This pairing is separate from a save's hold, below.
