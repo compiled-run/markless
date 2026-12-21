@@ -152,7 +152,8 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 		}),
 		(symbolId: string) => `local ${symbolId}`,
 		(...args: unknown[]) => ({ rebound: args.filter((arg) => typeof arg === 'string') }),
-		async (loaded: unknown, forwarded: unknown, prefix: string) => ({
+		async (loaded: unknown, forwarded: unknown, prefix: string, _local: unknown, asked: string) => ({
+			asked,
 			forwarded,
 			prefix,
 			child: await loaded,
@@ -161,6 +162,7 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 	) as (symbolId: string) => unknown;
 
 	expect(await route('c0:c0:symbol:0')).toEqual({
+		asked: 'c0:symbol:0',
 		forwarded: '0',
 		prefix: 'c0:',
 		child: '/list.tsrx c0:symbol:0',

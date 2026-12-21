@@ -392,6 +392,22 @@ test('a callback a row passes its child reads that row, served and added', async
 	await page.close();
 });
 
+test('a callback handed on into an @if arm the browser renders is called', async () => {
+	const { page, errors } = await open('/callback-in-arm');
+	for (const [name, logged] of [
+		['one', 'one arm;'],
+		['deep', 'panel arm;'],
+		['b', 'row b arm;'],
+	]) {
+		const before = await text(page, '[data-picked]');
+		await page.click(`[data-arm="${name}"] [data-open]`);
+		await page.click(`[data-arm="${name}"] [data-choice]`);
+		await expect.poll(() => text(page, '[data-picked]')).toBe(before + logged!);
+	}
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('a same-module child given a state prop writes it into page-scope shared state', async () => {
 	const { page, errors } = await open('/child-writes');
 	await page.click('[data-count-button]');

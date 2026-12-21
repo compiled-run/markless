@@ -67,7 +67,7 @@ export function emitSymbolRouteTable(input: {
 		`\t\tconst unbound = () => at < 0 ? (prefix ? ${functionName}(rest${rebinds ? ', consumed + prefix' : ''}) : ${fallbackName}(rest)) : ${functionName}WhenLoaded(${functionName}Imports[at](), (mod) => mod.loadSymbol ? mod.loadSymbol(rest) : Promise.reject(new Error(\`Unknown child async symbol \${symbolId}\`)));`,
 		// The child's row for a callback this module handed it to forward gives way to this module's row, which binds that callback.
 		forwards
-			? `\t\tconst answer = forwarded ? () => ${reboundName}Forwarded(unbound(), forwarded, consumed + prefix, ${fallbackName}) : unbound;`
+			? `\t\tconst answer = forwarded ? () => ${reboundName}Forwarded(unbound(), forwarded, consumed + prefix, ${fallbackName}, rest) : unbound;`
 			: '',
 		// A child symbol its edge binds goes through the edge's bound row, or a callback the
 		// child's own child invokes by instance path never sees the captures this edge supplies.

@@ -732,6 +732,12 @@ passed, and an instance whose parent passed none runs nothing. Validated by
 `packages/vitest-browser/browser/callback-spread.test.ts` (CSR and SSR resume) and
 `packages/compiler/test/callback-spread.test.ts`.
 
+A component that hands a received callback to a child (`<Choice onPick={onPick} />`)
+does so wherever it places that child, an `@if` arm the browser renders included.
+Each call runs the callback the consumer of that instance passed. Validated by
+`packages/router/test/vite/migration-defects.test.ts` (production build) and
+`packages/web/test/forwarded-rebound-symbol.test.ts`.
+
 ### Components in nested keyed rows
 
 A component placed inside keyed `@for` loops is one instance per row of every
