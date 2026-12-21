@@ -31,6 +31,9 @@ import {
 	type RuntimeDemandMapRecordKind,
 	type SemanticModuleImport,
 	type ServedRenderDataArtifact,
+	isEventAttribute,
+	normalizeEventName,
+	type SemanticGraphArtifact,
 } from '@markless/compiler';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -1019,6 +1022,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					storageCells,
 					hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
 					globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
+					fieldReads: moduleFieldReads(compiled.semanticGraph),
 					runtimeDemandMap: compiled.runtimeDemandMap,
 					resumeModuleUrl: input.resumeModuleUrl,
 					scalarActions: input.includeScalarActionPlans
@@ -1934,6 +1938,26 @@ function componentEdgesReachableFrom(
 		}
 	}
 	return edges;
+}
+
+// A callback prop named like an event may be spread onto the child's element, where it is that event's handler.
+function moduleFieldReads(graph: SemanticGraphArtifact) {
+	const reading = [
+		...graph.events,
+		...graph.componentEdges.flatMap((edge) =>
+			edge.props.flatMap((prop) =>
+				prop.kind === 'callback' && isEventAttribute(prop.name)
+					? [{ eventName: normalizeEventName(prop.name), fieldReads: prop.fieldReads }]
+					: [],
+			),
+		),
+	].filter((event) => event.fieldReads?.length);
+	return reading.length
+		? {
+				eventNames: [...new Set(reading.map((event) => event.eventName))],
+				properties: [...new Set(reading.flatMap((event) => event.fieldReads!))].sort(),
+			}
+		: undefined;
 }
 
 // A client-rendered mount wakes its runtime at idle from the module whose own records, arms and rows included, name idle.

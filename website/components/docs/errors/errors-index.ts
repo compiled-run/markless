@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 367,
+	total: 368,
 	guided: 68,
 	groups: [
 		{
@@ -1015,7 +1015,7 @@ export const errorIndex: ErrorIndex = {
 					code: 'MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED',
 					title: 'This value in a @for row never updates in the browser',
 					chip: 'error',
-					kind: 'compile error',
+					kind: 'compile error or warning',
 					guided: false,
 					words: 'this value in a @for row never updates in the browser markless_keyed_repeat_row_value_unpainted this value in a @for row never updates in the browser: a markless build error.',
 				},
@@ -1818,6 +1818,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a component passed its checks but has no render plan markless_public_render_gate_plan_disagreement <label> passed render support checks but has no usable render plan: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE',
+					title: 'A component with shared state in an @if needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a component with shared state in an @if needs vite’s app builder markless_arm_widgets_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_SSR_DATA_CHILD_STRUCTURE_MISSING',

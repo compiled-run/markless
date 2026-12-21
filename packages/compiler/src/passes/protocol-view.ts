@@ -6,6 +6,7 @@ import {
 	type ProtocolSubmitEventFacts,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
+import type { FieldReads } from '@markless/web/fns/field-properties';
 import {
 	asyncComputedGraphNodeIds,
 	browserGraphReads,
@@ -26,6 +27,7 @@ import type {
 	SemanticKeyedRepeat,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SemanticTextRun,
 } from '../artifacts.ts';
 import {
 	armChildBehaviorInputs,
@@ -38,12 +40,16 @@ import { planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
+	markupWithTextRuns,
 	mintableSlotValue,
 	payloadRecordHosts,
 	resolveRowComponentMint,
 	rowComponentReadsIndex,
+	rowValueDecidedBy,
 	slotReadsRow,
 	stepsAfterNestedRows,
+	textRunOf,
+	textRunValue,
 	type RowComponentMint,
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
@@ -111,6 +117,7 @@ export function createProtocolViewPayload(
 			),
 		),
 	);
+	const rowWrittenHostIds = wholeTextHostIds(input, keyedRepeats);
 	return withAddressedLocators({
 		version: ASYNC_PROTOCOL_VERSION,
 		...optionalAsyncRunnerRegistry(input, asyncRunnerSymbols),
@@ -134,7 +141,11 @@ export function createProtocolViewPayload(
 		),
 		domUpdates: [
 			...input.payloadArena.view.domUpdates
-				.filter((domUpdate) => !flipArmHostIds.has(domUpdate.hostNodeId))
+				.filter(
+					(domUpdate) =>
+						!flipArmHostIds.has(domUpdate.hostNodeId) &&
+						!(domUpdate.target.kind === 'text' && rowWrittenHostIds.has(domUpdate.hostNodeId)),
+				)
 				.map((domUpdate) => ({
 					...domUpdate,
 					symbolId: domUpdateSymbols.get(
@@ -678,16 +689,14 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					]
 				: [];
 		});
+		const mint = liveRowComponentMint(input, repeat, render);
 		const built = fixedRows(input, repeat, render)
 			? { fixed: true as const }
 			: {
 					...mintableEmptyArm(input, render),
-					...mintableRowTemplate(
-						input,
-						render,
-						liveRowComponentMint(input, repeat, render),
-					),
-					...mintableRowComponent(liveRowComponentMint(input, repeat, render)),
+					...(mint ? {} : servedRowTemplate(input, repeat, render)),
+					...mintableRowTemplate(input, render, mint),
+					...mintableRowComponent(mint),
 				};
 		const rowEvent = (
 			event: ProtocolViewPayloadInput['payloadArena']['view']['events'][number],
@@ -1195,6 +1204,20 @@ function mintableRowTemplate(
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
+	// A component row is only ever patched, and a patch writes an element's whole text.
+	const textRuns = new Map<SemanticTextRun, ProtocolRowTemplateSlotValue>();
+	const wholeTextOf = (slot: SemanticMarkupSlot): SemanticTextRun | undefined => {
+		if (!wrappedComponentSlot || !expressionScope || !semanticRepeat || slot.kind !== 'text')
+			return undefined;
+		const graph = expressionScope.graph;
+		const run = textRunOf(graph, chunk, slot);
+		if (!run || run.nodes < 2) return undefined;
+		if (textRuns.has(run)) return run;
+		const value = textRunValue(graph, chunk, semanticRepeat, run);
+		if (!value || rowValueDecidedBy(graph, semanticRepeat, value)?.length === 0) return undefined;
+		textRuns.set(run, value);
+		return run;
+	};
 	let holdsServedOnlyRows = false;
 	for (const slot of chunk.slots) {
 		if (slot === wrappedComponentSlot) continue;
@@ -1221,6 +1244,17 @@ function mintableRowTemplate(
 		if (!value) return {};
 		const fromEnd = stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text');
 		if (!fromEnd) return {};
+		const known = textRuns.size;
+		const run = wholeTextOf(slot);
+		if (run) {
+			if (textRuns.size > known)
+				textSlots.push({
+					path: [...run.path, 0],
+					...(fromEnd.length > 0 ? { fromEnd } : {}),
+					...textRuns.get(run)!,
+				});
+			continue;
+		}
 		const at = { path: slot.coordinate.path, ...(fromEnd.length > 0 ? { fromEnd } : {}) };
 		if (slot.kind === 'text') textSlots.push({ ...at, ...value });
 		else attributeSlots.push({ ...at, name: slot.name, ...value });
@@ -1231,7 +1265,7 @@ function mintableRowTemplate(
 		(branchSlots.length > 0 || textSlots.some((slot) => !('itemPath' in slot)))
 	)
 		return {};
-	const html = chunk.statics.join('');
+	const html = markupWithTextRuns(chunk, [...textRuns.keys()]);
 	if (!html) return {};
 	const readsExpressions = [
 		...textSlots,
@@ -1250,6 +1284,32 @@ function mintableRowTemplate(
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
 		},
 	};
+}
+
+// Elements whose whole text the row record writes: a page update for one would overwrite it in the last served row.
+function wholeTextHostIds(
+	input: ProtocolViewPayloadInput,
+	keyedRepeats: ReturnType<typeof resumableKeyedRepeats>,
+): ReadonlySet<string> {
+	const runs = input.semanticGraph?.markup.rowTextRuns ?? {};
+	return new Set(
+		keyedRepeats.flatMap((repeat) => {
+			const chunkId = `repeat:${repeat.id}:row`;
+			const sources = new Set(
+				('rowTemplate' in repeat ? (repeat.rowTemplate?.textSlots ?? []) : []).flatMap(
+					(slot) => ('source' in slot ? [slot.source] : []),
+				),
+			);
+			const paths = (runs[chunkId] ?? []).flatMap((run) =>
+				run.nodes > 1 && sources.has(run.source) ? [run.path.join()] : [],
+			);
+			if (paths.length === 0) return [];
+			const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
+			return (chunk?.hosts ?? []).flatMap((host) =>
+				paths.includes(host.coordinate.path.join()) ? [host.hostNodeId] : [],
+			);
+		}),
+	);
 }
 
 type RowTemplateBranchSlot = NonNullable<MintableRowTemplate['branchSlots']>[number];
@@ -1511,9 +1571,24 @@ function rowComponentMint(
 	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
 }
 
+// Nothing adds a row to a constant list, but its rows may still show values the page changes.
+function servedRowTemplate(
+	input: ProtocolViewPayloadInput,
+	repeat: PayloadKeyedRepeat,
+	render: RenderDataArtifact['repeats'][number],
+): { readonly rowTemplate?: MintableRowTemplate } {
+	const graph = input.semanticGraph;
+	const semantic = graph?.keyedRepeats.find((candidate) => candidate.id === render.repeatId);
+	if (!graph || !semantic || !repeat.collectionGraphNodeId) return {};
+	if (rowsDecidedBy(semantic, graph)?.length !== 0) return {};
+	const rowTemplate = rowChunkPlan(input, render, true)?.rowTemplate;
+	return rowTemplate ? { rowTemplate } : {};
+}
+
 function rowChunkPlan(
 	input: ProtocolViewPayloadInput,
 	render: RenderDataArtifact['repeats'][number],
+	servedRowsOnly?: true,
 ): RowChunkPlan | null {
 	const graph = input.semanticGraph;
 	const semanticRepeat = graph?.keyedRepeats.find((candidate) => candidate.id === render.repeatId);
@@ -1521,7 +1596,7 @@ function rowChunkPlan(
 	const branches = renderDataOf(input).branches;
 	if (!graph || !chunk?.componentName) return null;
 	// Nothing ever adds a row to a constant list.
-	if (semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
+	if (!servedRowsOnly && semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
 	const rowNames = semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName];
 	const slotValue = (slot: SemanticMarkupSlot) =>
 		mintableSlotValue(slot) ??
@@ -1541,6 +1616,7 @@ function rowChunkPlan(
 			: {}),
 		rowChunkId: render.rowChunkId,
 		rowNames,
+		...(servedRowsOnly ? { servedRowsOnly } : {}),
 		nestedListMints: (repeatId, armChunkId) =>
 			nestedRepeatMints(input, render, repeatId, armChunkId),
 		plainBranch: (slot) => rowBranchSlot(input, render, chunk, slot, slotValue),
@@ -2017,11 +2093,13 @@ function mergeForwardedEvents<
 		readonly hostNodeId: string;
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
+		readonly fieldReads?: FieldReads['fieldReads'];
 	},
 	F extends {
 		readonly hostNodeId: string;
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
+		readonly fieldReads?: FieldReads['fieldReads'];
 	},
 >(own: ReadonlyArray<T>, forwarded: ReadonlyArray<F>): ReadonlyArray<T | F> {
 	if (forwarded.length === 0) return own;
@@ -2040,6 +2118,7 @@ function mergeForwardedEvents<
 		merged[at] = {
 			...merged[at]!,
 			symbolIds: [...merged[at]!.symbolIds, ...event.symbolIds],
+			...protocolFieldReads([merged[at]!.fieldReads, event.fieldReads]),
 		};
 	}
 	return [...merged, ...appended];
@@ -2132,12 +2211,19 @@ function withBehaviorSymbols<Behavior extends { readonly hostNodeId: string }>(
 	});
 }
 
+function protocolFieldReads(
+	lists: ReadonlyArray<FieldReads['fieldReads']> = [],
+): FieldReads {
+	const fieldReads = [...new Set(lists.flatMap((list) => list ?? []))].sort();
+	return fieldReads.length ? { fieldReads } : {};
+}
+
 // The analyzer's submit facts for this event's host, carried on its record so the runtime reads no DOM to learn them.
 // `relayedProp`: the handler is the component's own prop handed over as is, so composition gives the record the cancel its parent passed in that prop.
 function submitEventFacts(
 	input: Pick<ProtocolViewPayloadInput, 'semanticGraph'>,
 	event: { readonly hostNodeId: string; readonly eventName: string },
-): ProtocolSubmitEventFacts & { readonly relayedProp?: string } {
+): ProtocolSubmitEventFacts & FieldReads & { readonly relayedProp?: string } {
 	const same = input.semanticGraph?.events.filter(
 		(candidate) =>
 			candidate.hostNodeId === event.hostNodeId && candidate.eventName === event.eventName,
@@ -2150,5 +2236,6 @@ function submitEventFacts(
 			authoredSubmitAriaDisabled: true,
 		}),
 		...(inPlace && { inPlaceSubmit: inPlace }),
+		...protocolFieldReads(same?.map((candidate) => candidate.fieldReads)),
 	};
 }

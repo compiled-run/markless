@@ -367,10 +367,11 @@ test('Back after a reload shows the page the address names when no router code h
 	const code = await holdRouterCode(page, () => true);
 	await page.reload({ waitUntil: 'commit' });
 	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 2');
-	await page.evaluate(() => history.back());
-	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 2']);
+	// The page the visit began on, whose history entry the router never wrote to.
+	await page.evaluate(() => history.go(-2));
+	await expect.poll(() => heading(page)).toEqual(['/', 'Receipt 2']);
 	code.release();
-	await expect.poll(() => heading(page)).toEqual(['/receipt?step=1', 'Receipt 1']);
+	await expect.poll(() => heading(page)).toEqual(['/', 'Home']);
 	expect(errors).toEqual([]);
 	await page.close();
 });
@@ -385,9 +386,59 @@ test('a query-only Back taken in place before the navigation code arrives fetche
 	await page.goBack();
 	await expect.poll(() => page.locator('[data-trade]').textContent()).toBe('plumbing');
 	code.release();
-	await page.waitForFunction(() => '__marklessFragmentNav' in document);
+	await page.waitForFunction(
+		() =>
+			'prefetches' in
+			((document as { __marklessFragmentNav?: object }).__marklessFragmentNav ?? {}),
+	);
 	await page.waitForLoadState('networkidle');
 	expect(fragments).toEqual([]);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('an async value whose @if was closed during a save is asked again when the @if opens, and not before', async () => {
+	const { page, errors, later } = await open('/reopened');
+	const asked = () => later.filter((path) => path.startsWith('/api/visits')).length;
+	const shows = (...lines: string[]) =>
+		expect.poll(() => page.locator('main p').allTextContents()).toEqual(lines);
+	const flipAll = async () => {
+		for (const name of ['toggle', 'late', 'tab', 'panel']) await page.locator(`[data-${name}]`).click();
+	};
+	await shows('starts 1', 'own 1');
+	await flipAll();
+	await shows('late 2', 'tab 1', 'panel 1');
+	await flipAll();
+	await shows('starts 1', 'own 1');
+	await page.waitForLoadState('networkidle');
+
+	let before = asked();
+	await page.locator('[data-save]').click();
+	await shows('starts 2', 'own 2');
+	await page.waitForLoadState('networkidle');
+	// The save itself, and the two values on screen.
+	expect(asked() - before).toBe(3);
+
+	before = asked();
+	await flipAll();
+	await shows('late 4', 'tab 2', 'panel 2');
+	await page.waitForLoadState('networkidle');
+	expect(asked() - before).toBe(3);
+
+	await page.locator('[data-save]').click();
+	await shows('late 6', 'tab 3', 'panel 3');
+	await flipAll();
+	await shows('starts 3', 'own 3');
+	await page.waitForLoadState('networkidle');
+
+	// With no save in between, opening asks only for the value the component in the @switch keeps.
+	before = asked();
+	await flipAll();
+	await shows('late 6', 'tab 3', 'panel 3');
+	await flipAll();
+	await shows('starts 3', 'own 3');
+	await page.waitForLoadState('networkidle');
+	expect(asked() - before).toBe(1);
 	expect(errors).toEqual([]);
 	await page.close();
 });

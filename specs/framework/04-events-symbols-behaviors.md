@@ -694,6 +694,42 @@ mistakes here, they are unrepresentable. (Prior art: Ryan Carniato's
 derived-first direction for Solid 2.0 — "you don't need effects; computed is
 your effect.")
 
+### What a handler sees of its form field
+
+A handler's code can arrive after the visitor has typed again. Until its first
+`await`, a handler still finds the field as it was at its own event: three
+`onInput` handlers for `x`, `y`, `z` read `x`, `xy`, `xyz`. After an `await` it
+finds the field as it stands, as any DOM handler does.
+
+What such a handler writes to its field, itself or by setting the state the
+field shows, lands under what was typed since: Escape that clears the field,
+followed by typing before its code arrived, clears the old text and keeps the
+new. That holds for later typing added at the end of a field with a caret. After
+any other later edit (in the middle of the text, in an `email` or `number`
+field, a checkbox, a select, a picked date) the visitor's version stays as it is
+and the write is dropped. A caret the handler places with `setSelectionRange` or
+`select` stays where later typing put it.
+
+The semantic graph pass records on each event record which properties its
+handlers read or write (`fieldReads`: `value`, `checked`, `selectedIndex`,
+`selectionStart`, `selectionEnd`, `valueAsDate`, `valueAsNumber`), through
+`event.target`, `event.currentTarget`, a local that holds one, an `element()`
+handle in a keyboard, paste or edit event, or state the field's `value` or
+`checked` shows. An `input` or `change` handler that passes the event on counts
+as reading `value` and `checked`. A page with such a record carries a small
+inline listener that notes those properties as each event fires, and only those
+handlers are compiled to run with the note; every other page is served
+unchanged.
+
+Not covered: the text of a `contenteditable` element, `selectedOptions`,
+another control's field read from a click, a keyboard handler or a component's
+callback that passes the event to a function, a handler passed through a
+component to an element that has its own handler for the same event, unless that
+one reads the field too, and `onDocument*` and `onWindow*` handlers. These read
+the field as it stands. Validated by `packages/compiler/test/event-field-reads.test.ts`,
+`packages/bundler/test/field-capture.test.ts` and
+`packages/router/test/vite/palette-port.test.ts`.
+
 ### A received callback as the handler
 
 A component may hand a callback prop it received straight to an event prop, on
@@ -744,6 +780,12 @@ module knows to lower them. Each instance then runs the callback its own parent
 passed, and an instance whose parent passed none runs nothing. Validated by
 `packages/vitest-browser/browser/callback-spread.test.ts` (CSR and SSR resume) and
 `packages/compiler/test/callback-spread.test.ts`.
+
+A component that hands a received callback to a child (`<Choice onPick={onPick} />`)
+does so wherever it places that child, an `@if` arm the browser renders included.
+Each call runs the callback the consumer of that instance passed. Validated by
+`packages/router/test/vite/migration-defects.test.ts` (production build) and
+`packages/web/test/forwarded-rebound-symbol.test.ts`.
 
 ### Components in nested keyed rows
 

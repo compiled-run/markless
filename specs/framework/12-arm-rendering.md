@@ -137,6 +137,17 @@ an `@if` or `@switch` over page state whose arm renders a component, a nested
 its component owns when that component is not the page itself, and a page value that shares its
 element with another node or follows a component whose element count is unknown.
 
+A list that can never change draws no row, but its served rows still follow the
+page state they show. It ships the row markup that patches them, without the row
+component, and warns with `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED` when a value
+in the row cannot be reached.
+
+A row that wraps a component is never rebuilt for a value it shows, since that
+would reset the component. It is patched instead, one whole element's text at a
+time, so an element that holds only text ships all of it as one value. A value
+beside an element or a component keeps its old text, and the build warns with
+`MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED`.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics
@@ -396,6 +407,16 @@ across all three cases:
   dispatch ended (the draft-row recipe) marks and reloads nothing; and on a
   server-rendered page, a reader blocked behind an input a failed save
   marked asks its unchanged key once when the input is given back.
+  A value no `@try` on the page shows when the
+  writes settle, because the `@if` or `@switch` around it is closed, sends
+  nothing then: it runs again, on its current key, the next time something
+  shows it. The arm opens on `@pending` until that answer lands, never on the
+  answer from before the save. Only a value that outlives the arm can owe
+  this (one the component around the `@if` keeps, or a `shared()` one): a
+  component inside the arm starts fresh each time it opens. The compiler
+  knows those arms (`showsKeptAsync`), and only their flip code carries the
+  rule (`fns/ask-when-shown.ts`), so other pages pay nothing. A hidden run
+  already in flight when the writes settle starts over, as a shown one does.
   Inputs re-ask before
   their readers, so a value keyed by another async value waits for that
   input's answer and runs once. A value that started a run after the writes

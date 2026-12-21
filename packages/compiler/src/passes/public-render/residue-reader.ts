@@ -162,9 +162,21 @@ export function clientResidueSources(
 	const chunks = input.renderData.chunks.filter(
 		(chunk) => chunk.componentName === componentName && (!scope || scope.inChunk(chunk.id)),
 	);
+	const wholeTexts = new Set(
+		(input.protocolView.keyedRepeats ?? []).flatMap((repeat) =>
+			(repeat.rowTemplate?.textSlots ?? []).flatMap((slot) =>
+				'source' in slot ? [slot.source] : [],
+			),
+		),
+	);
 	return [
 		...new Set([
 			...authoredResidueSources(chunks),
+			...chunks.flatMap((chunk) =>
+				(input.semanticGraph.markup.rowTextRuns?.[chunk.id] ?? []).flatMap((run) =>
+					wholeTexts.has(run.source) ? [run.source] : [],
+				),
+			),
 			...renderDecisionSources(
 				input,
 				componentName,

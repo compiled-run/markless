@@ -145,6 +145,8 @@ export type InlineResumerSourceVariants = {
 	readonly wakes?: InlineWakeSources;
 	/** The document and window relay function, minified. */
 	readonly globalRelay?: string;
+	/** The form field capture, minified. */
+	readonly fieldCapture?: string;
 	/** The in-place POST submit check, minified. */
 	readonly inPlaceCheck?: string;
 	/** The in-place GET submit check, minified. */

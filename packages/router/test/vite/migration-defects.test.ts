@@ -353,6 +353,17 @@ test('a component handing its child a value under its own prop name keeps follow
 	await page.close();
 });
 
+test('a prop joined into a string beside a handed-on callback follows its own component', async () => {
+	const { page, errors } = await open('/joined-prop-callback');
+	await page.click('[data-rename]');
+	await expect.poll(() => text(page, '[data-choice]')).toBe('pear-c');
+	expect(await text(page, '[data-joined-tag]')).toBe('pear-label');
+	await page.click('[data-choice]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('pear-c;');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('nested @for rows in a component imported from a deeper folder fill both levels', async () => {
 	const { page, errors } = await open('/nested-forwarded');
 	await page.click('[data-fill]');
@@ -388,6 +399,22 @@ test('a callback a row passes its child reads that row, served and added', async
 	await page.click('[data-add-col]');
 	await page.click('[data-sort-text="Args"]');
 	await expect.poll(() => text(page, '[data-sort]')).toBe('args');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a callback handed on into an @if arm the browser renders is called', async () => {
+	const { page, errors } = await open('/callback-in-arm');
+	for (const [name, logged] of [
+		['one', 'one arm;'],
+		['deep', 'panel arm;'],
+		['b', 'row b arm;'],
+	]) {
+		const before = await text(page, '[data-picked]');
+		await page.click(`[data-arm="${name}"] [data-open]`);
+		await page.click(`[data-arm="${name}"] [data-choice]`);
+		await expect.poll(() => text(page, '[data-picked]')).toBe(before + logged!);
+	}
 	expect(errors).toEqual([]);
 	await page.close();
 });
@@ -432,6 +459,17 @@ test('a keyed list after another list in the same parent follows its collection'
 	await expect.poll(() => rows('[data-inline-row]')).toEqual(['robj', 'sval']);
 	await expect.poll(() => rows('[data-tag]')).toEqual(['r', 's']);
 	await expect.poll(() => rows('[data-imported-row]')).toEqual(['robj', 'sval']);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test("a callback handed on into the rows of a file's second component is called, served and added", async () => {
+	const { page, errors } = await open('/callback-in-own-rows');
+	await page.click('[data-choice="b"]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('b;');
+	await page.click('[data-add]');
+	await page.click('[data-choice="c"]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('b;c;');
 	expect(errors).toEqual([]);
 	await page.close();
 });

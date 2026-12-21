@@ -77,6 +77,8 @@ import {
 } from './fns/roster-position.ts';
 import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
+import type { FieldReads } from './fns/field-properties.ts';
+import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
 import { createEarlyEventCaptureSource } from './inline/early-events.ts';
 import { INLINE_RESUMER_ATTRIBUTE, STORAGE_PAINTED_PROPERTY } from './inline/storage-paint.ts';
 import {
@@ -303,6 +305,8 @@ export async function assembleSsrContainer(
 					syncPolicy,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
+	const fieldCapture = createInlineFieldCaptureSource(browserEvents(view), artifactSources?.fieldCapture);
+	const capturesInHead = selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource;
 	// `painted`: the head script filled the page in on load, so only a page a navigation brings in still needs the wake.
 	const resumerFor = (storageWake: boolean | 'unpainted') =>
 		hasPayload && browserTriggers
@@ -340,7 +344,8 @@ export async function assembleSsrContainer(
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
-						inPlaceFormChecksSource(view, artifactSources),
+						inPlaceFormChecksSource(view, artifactSources) +
+						(capturesInHead ? '' : fieldCapture),
 					artifactSources?.defer,
 					artifactSources?.wakes,
 				)
@@ -413,8 +418,8 @@ export async function assembleSsrContainer(
 	const storageSeedScript = renderStorageSeedScript(storageSeeds, options.nonce);
 
 	return [
-		resumerScript && selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource
-			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)))}</script>`
+		resumerScript && capturesInHead
+			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)) + fieldCapture)}</script>`
 			: '',
 		storageSeedScript,
 		painted?.head,
@@ -499,7 +504,11 @@ export async function assemblePrerenderPageParts(
 						) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
-						returnWakeSource(view, resumeModuleUrl, wakes),
+						returnWakeSource(view, resumeModuleUrl, wakes) +
+						createInlineFieldCaptureSource(
+							browserEvents(view),
+							artifactInlineResumerSources(component)?.fieldCapture,
+						),
 					artifactInlineResumerSources(component)?.defer,
 					wakes,
 				)
@@ -918,7 +927,7 @@ function hasUnsettledAsyncBoundaryRunner(
 	return false;
 }
 
-type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'>;
+type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads;
 type ArmEvents = { readonly events: ArmEvent[]; readonly rowEvents: ArmEvent[] };
 
 // Every event an arm can paint: its own, its rows', and those of each @if and @try block inside it.
@@ -963,6 +972,23 @@ export function armGlobalRelaySource(
 	sources: InlineResumerSourceVariants | undefined,
 ): string {
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
+}
+
+// A streamed arm can bring the page's first handler that reads its field.
+export function armFieldCaptureSource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	const { events, rowEvents } = armEvents(armRecords);
+	return createInlineFieldCaptureSource([...events, ...rowEvents], sources?.fieldCapture);
+}
+
+function browserEvents(view: ProtocolViewPayload): ReadonlyArray<ArmEvent> {
+	const found: ArmEvents = { events: [...view.events], rowEvents: [] };
+	for (const repeat of view.keyedRepeats ?? []) found.rowEvents.push(...repeat.rowEvents);
+	for (const branch of view.branches ?? []) branchEvents(branch, found);
+	for (const boundary of view.asyncBoundaries) armEvents(boundary.armRecords, found);
+	return [...found.events, ...found.rowEvents];
 }
 
 // A child's @if in a @try arm is filed under that arm; its painted arm is on the page as much as the arm's own events are.

@@ -235,7 +235,7 @@ export function assertWriteMove(from: WritePhase, to: WritePhase): void {
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const containers = new Set<Container>();
 // Values whose latest run sent a write itself: a refresh would send it again.
-const writerRuns = new WeakSet<RuntimeAsyncComputedNode>();
+export const writerRuns = new WeakSet<RuntimeAsyncComputedNode>();
 // Development only: per container, the runs the last refresh started and their versions.
 const refreshed = new Map<Container, Map<RuntimeAsyncComputedNode, number>>();
 let state: WriteState = { phase: WRITE_IDLE };

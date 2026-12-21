@@ -336,6 +336,12 @@ const item = computed(() => items[picked.id]);
   arrives (open: start pending, or take the value when it lands). Derive with
   `computed()` and read it inside the `@try`, or keep only the user's edits in
   state and show `computed(() => edited ?? rows)`.
+- An async computed that no `@try` in its file shows, directly or through
+  another computed, never runs. Handing it to a child component outside
+  `@try`, or reading it in an event handler, is therefore the same
+  compile-time error (`MARKLESS_ASYNC_BOUNDARY_REQUIRED`). A `@try` inside
+  the child does not wait for a value it is handed. Values from `shared()`
+  are left out, because another file may show them.
 - Initial render streams boundaries with authored `@pending` arms by default;
   blocking render is an explicit opt-out. Boundary flushing and deadline rules
   are owned by [12-arm-rendering.md](./12-arm-rendering.md); they do not change

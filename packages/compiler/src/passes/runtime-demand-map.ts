@@ -389,6 +389,9 @@ export function createRuntimeDemandMap(
 		)
 			? { armComponents: true as const }
 			: {}),
+		...((input.symbolModules.armEscalationCandidates ?? []).some((candidate) => candidate.rootsWidgets)
+			? { armWidgets: true as const }
+			: {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

@@ -99,6 +99,42 @@ export function App() @{
 }
 `;
 
+const panel = (arm: string) => `import { shared, state } from '@markless/core';
+
+const tally = shared(() => {
+	const own = state({ count: 0 });
+	return { ...own };
+}, { scope: 'subtree' });
+
+function TallyRoot({ children }) @{
+	const own = tally();
+	<div data-count={own.count}>{children}</div>
+}
+
+function TallyButton() @{
+	const own = tally();
+	<button onClick={() => (own.count = own.count + 1)}>{own.count}</button>
+}
+
+function Tally() @{
+	<TallyRoot><TallyButton /></TallyRoot>
+}
+
+function Plain() @{
+	let hits = state(0);
+	<button onClick={() => hits++}>{hits}</button>
+}
+
+export function App() @{
+	let open = state(false);
+	<main>
+		<button onClick={() => (open = !open)}>open</button>
+		<Tally />
+		@if (open) { <${arm} /> }
+	</main>
+}
+`;
+
 // A component beside a nested list with an @empty block in one row: the browser can move and drop these rows, never build one.
 const unbuildable = `import { state } from '@markless/core';
 
@@ -154,7 +190,7 @@ async function build(
 	source = page(key),
 	flag = '__MARKLESS_JOINED_KEYS__',
 	shipped = new Map<string, string>(),
-	{ root, plugins = [], write = false }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean } = {},
+	{ root, plugins = [], write = false, oneBuild = false }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean } = {},
 ) {
 	root ??= await appRoot();
 	await mkdir(join(root, 'src'), { recursive: true });
@@ -196,7 +232,7 @@ async function build(
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write },
 	});
-	await builder.buildApp();
+	await (oneBuild ? builder.build(builder.environments.client!) : builder.buildApp());
 	return write ? { builds, unaccounted: await unaccountedScripts(join(root, 'dist')) } : builds;
 }
 
@@ -279,4 +315,18 @@ test('a build that cannot run its client again warns about such a list and still
 		build: { write: false },
 	});
 	expect(warnings.join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+});
+
+test('an app whose @if holds a component with no shared() state builds its client once, even beside one that has some', async () => {
+	expect(await build('', panel('Plain'), '__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
+});
+
+test('an app whose @if holds a component with shared() state builds its client again with that state kept per instance', async () => {
+	expect(await build('', panel('Tally'), '__MARKLESS_ARM_WIDGETS__')).toEqual(['false', 'true']);
+});
+
+test('a single client build refuses an @if holding a component with shared() state, and takes any other', async () => {
+	const flag = '__MARKLESS_ARM_WIDGETS__';
+	await expect(build('', panel('Tally'), flag, undefined, { oneBuild: true })).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
+	expect(await build('', panel('Plain'), flag, undefined, { oneBuild: true })).toEqual(['false']);
 });

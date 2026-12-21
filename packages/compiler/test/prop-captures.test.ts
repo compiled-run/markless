@@ -53,3 +53,25 @@ test('a component its module does not compose carries no prop captures', async (
 	for (const definition of await definitions(results))
 		expect(definition.propCaptures, definition.name).toBeUndefined();
 });
+
+test('a component prop computed from a prop two components share a name for reads its own component', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/tags.tsrx',
+		source: `
+function Tag({ id }: { id: string }) @{ <b title={id}>{id}</b> }
+function First({ name }: { name: string }) @{ <i><Tag id={name + '-a'} /></i> }
+function Second({ name }: { name: string }) @{ <i><Tag id={name + '-b'} /></i> }
+export function Tags() @{ <p><First name="one" /><Second name="two" /></p> }
+`,
+		symbols: [],
+	});
+	const slots = result.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+		symbol.kind === 'sync-computed-derive'
+			? symbol.captureSlots.map((slot) => [symbol.source.includes("'-a'") ? 'First' : 'Second', slot.id])
+			: [],
+	);
+	expect(slots).toEqual([
+		['First', 'capture-slot:prop:First:name#0'],
+		['Second', 'capture-slot:prop:Second:name#0'],
+	]);
+});

@@ -4,6 +4,7 @@ import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
+	CaptureAnalysisDiagnostic,
 	SemanticElementHandleBinding,
 	SemanticGraphDiagnostic,
 	SemanticGraphBinding,
@@ -976,6 +977,30 @@ export function asyncBodyStatementReadDiagnostic(
 				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
 			},
 		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+	};
+}
+
+export function unaskedAsyncValueDiagnostic(input: {
+	readonly message: string;
+	readonly fix: string;
+	readonly source: string;
+	readonly sourceSpan?: SourceSpan | undefined;
+	readonly symbolId?: string;
+}): CaptureAnalysisDiagnostic {
+	return {
+		code: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+		severity: 'error',
+		phase: 'capture-analysis',
+		title: 'Async computed reads need an async boundary',
+		message: input.message,
+		why: 'An async computed runs only when a @try in the markup shows it, directly or through another computed.',
+		...(input.sourceSpan ? { primarySpan: input.sourceSpan } : {}),
+		passId: 'capture-analysis',
+		artifactKeys: ['captureAnalysis'],
+		...(input.symbolId ? { symbolId: input.symbolId } : {}),
+		source: input.source,
+		suggestions: [{ message: input.fix }],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	};
 }

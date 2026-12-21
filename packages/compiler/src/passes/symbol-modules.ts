@@ -71,7 +71,7 @@ import {
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
@@ -1665,6 +1665,7 @@ function renderBranchArms(
 				escalationCandidates.push({
 					branchSiteId: branch.branchSiteId,
 					symbolId: symbol.id,
+					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 				});
 				const site = input.semanticGraph?.branchSites.find(
 					(candidate) => candidate.id === branch.branchSiteId,
@@ -1748,6 +1749,7 @@ function renderBranchArms(
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
 						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 					});
 					const site = input.semanticGraph?.branchSites.find(
@@ -1780,10 +1782,44 @@ function renderBranchArms(
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
 function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
 	const semanticGraph = input.semanticGraph;
-	const chunks = input.renderData?.chunks ?? [];
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, widgets, (component) => component.widgets === true);
+}
+
+// Whether any arm holds a @try, whose values the arm's own component keeps, or a component that resolves shared() ones.
+function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph?.moduleGraphInterface.asyncPlanes?.async) return false;
+	const live = componentsWithLiveShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		armSlots(input, branch).some((slot) => slot.kind === 'async') ||
+		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+function armRenders(
+	input: SymbolModulesInput,
+	branch: RenderDataBranch,
+	local: ReadonlySet<string>,
+	imported: (component: NonNullable<ReturnType<typeof importedEdgeComponent>>) => boolean,
+): boolean {
 	const interfaces = input.source?.importedModuleInterfaces;
+	return armSlots(input, branch).some((slot) => {
+		if (slot.kind !== 'child-component') return false;
+		const edge = input.semanticGraph?.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+		if (!edge?.importSource) return edge !== undefined && local.has(edge.childComponentName);
+		const component = importedEdgeComponent(edge, interfaces?.[edge.importSource]);
+		return component !== undefined && imported(component);
+	});
+}
+
+type RenderDataSlot = NonNullable<SymbolModulesInput['renderData']>['chunks'][number]['slots'][number];
+
+// Every slot the arms hold in this component's markup, what they hand a component included.
+function armSlots(input: SymbolModulesInput, branch: RenderDataBranch): ReadonlyArray<RenderDataSlot> {
+	const chunks = input.renderData?.chunks ?? [];
+	const found: RenderDataSlot[] = [];
 	const seen = new Set<string>();
 	const pending = [...branch.armChunkIds];
 	while (pending.length > 0) {
@@ -1791,13 +1827,8 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 		if (seen.has(id)) continue;
 		seen.add(id);
 		for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
+			found.push(slot);
 			if (slot.kind === 'child-component') {
-				const edge = semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-				const imported = edge?.importSource
-					? importedEdgeComponent(edge, interfaces?.[edge.importSource])
-					: undefined;
-				if (edge && (edge.importSource ? imported?.widgets === true : widgets.has(edge.childComponentName)))
-					return true;
 				if (slot.projectionChunkId) pending.push(slot.projectionChunkId);
 			} else if (slot.kind === 'branch') pending.push(...slot.armTemplateIds);
 			else if (slot.kind === 'repeat') pending.push(slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : []));
@@ -1805,7 +1836,7 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 			else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
 		}
 	}
-	return false;
+	return found;
 }
 
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
@@ -6496,6 +6527,8 @@ export type EventHandlerEmissionInput = {
 /** The body of the `/* scalar leaf marker: ... *\/` comment, delimiters excluded. */
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
+const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
 	kind: 'named',
@@ -6769,8 +6802,17 @@ export function buildEventHandlerEmission(
 				}),
 			),
 			...declarationStatements,
+			...(symbol.seesFieldAtEvent
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_AT_EVENT_FN,
+							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
 			exportNamedDeclarationNode(
-				eventHandlerFunctionNode(exportName, isAsync, [
+				fieldAtEventNode(symbol, eventHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
 					...(importedReference ? [] : eventHandlerParameterStatements(input)),
@@ -6782,7 +6824,7 @@ export function buildEventHandlerEmission(
 								]),
 							]
 						: bodyStatements),
-				], symbol),
+				], symbol)),
 			),
 		]),
 		source: carried.source,
@@ -6993,6 +7035,31 @@ function eventHandlerFunctionNode(
 			],
 		},
 	};
+}
+
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
+function fieldAtEventNode(symbol: EventHandlerSymbol, handler: EmissionNode): EmissionNode {
+	if (!symbol.seesFieldAtEvent) return handler;
+	return {
+		...handler,
+		async: false,
+		body: {
+			type: 'BlockStatement',
+			body: [
+				returnStatementNode(
+					callNode(identifierNode(FIELD_AT_EVENT_FN), [
+						identifierNode('context'),
+						{
+							...handler,
+							type: 'ArrowFunctionExpression',
+							id: null,
+							expression: false,
+						} as EmissionNode,
+					]),
+				),
+			],
+		},
+	} as EmissionNode;
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.

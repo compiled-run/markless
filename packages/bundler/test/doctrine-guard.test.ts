@@ -149,6 +149,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the app module with an idle record hands the mount its idle wake or the handlers never run.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0":
 		'Same reason for onDocument*/onWindow*: a page the browser renders has no inline relay, so the app module whose elements own such a record starts the relay for its names or they never listen.',
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.fieldReads ? emitFieldCaptureInstall(input.fieldReads) : null,":
+		'Same reason for a handler that reads its form field: a page the browser renders has no inline capture, so the app module starts it or a late handler reads what was typed after its event.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' ? clientRowMintLoader(input) : null,":
 		'Same reason again for the row mints: a CSR mount reaches the resume runtime through client output and never evaluates a resume module, so the mint loader is installed there or its rows never build or rebuild.',
 	"packages/bundler/src/transform.ts :: const linkedClientRenderData = input.environment === 'client' && !input.prerenderRecords;":

@@ -4,6 +4,7 @@ import type {
 	ProtocolStatePayload,
 	ProtocolViewPayload,
 } from '@markless/serializer';
+import type { FieldProperty } from '@markless/web/fns/field-properties';
 import type {
 	ProtocolRepeatKeyParts,
 	ProtocolSharedScope,
@@ -470,6 +471,8 @@ export type SemanticComponentPropBinding =
 			// to cross the edge with it or the default action wins.
 			readonly hasSyncPolicyCandidate?: boolean;
 			readonly syncPolicy?: SemanticSyncPolicy;
+			/** The properties of the event's form field this callback reads or writes. */
+			readonly fieldReads?: ReadonlyArray<FieldProperty>;
 	  }
 	// An element() handle written into an IDREF attribute on a CHILD COMPONENT
 	// tag. The value that crosses the edge is the id minted for the referenced
@@ -1389,6 +1392,8 @@ export type SemanticEvent = {
 	 * field in it is bound. `navigate`: any other form a GET submit may leave, whose GET submits are followed in place.
 	 */
 	readonly inPlaceSubmit?: 'reset' | 'keep' | 'navigate';
+	/** The properties of the event's form field this handler reads or writes. */
+	readonly fieldReads?: ReadonlyArray<FieldProperty>;
 };
 
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
@@ -2346,6 +2351,21 @@ export type SemanticMarkupArtifact = {
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
 	/** By chunk id, the text slots in rows that are all their element holds; beside the chunks, which a build serves as they are. */
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
+	/** Each element of a row that holds nothing but text, by row chunk; absent when none. */
+	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+};
+
+/** The whole text of one row element, with at least one value in it. */
+export type SemanticTextRun = {
+	/** The element holding the text. */
+	readonly path: ReadonlyArray<number>;
+	/** How many text nodes the author wrote in it. */
+	readonly nodes: number;
+	/** One expression for all of the element's text. */
+	readonly source: string;
+	/** Where the content sits in the chunk's statics. */
+	readonly start: { readonly staticIndex: number; readonly offset: number };
+	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
 
 export type SemanticGraphArtifact = {
@@ -2908,6 +2928,8 @@ export type PlannedSymbol =
 			}>;
 			// A rejection from this handler publishes the runner of its nearest `@catch` boundary as failed.
 			readonly catchRunnerGraphNodeId?: string;
+			/** The handler sees its event's form field as it was at the event. */
+			readonly seesFieldAtEvent?: true;
 	  }
 	| {
 			readonly id: string;
@@ -2930,6 +2952,8 @@ export type PlannedSymbol =
 				readonly resets: ReadonlyArray<ReadonlyArray<string>>;
 			}>;
 			readonly catchRunnerGraphNodeId?: string;
+			/** The handler sees its event's form field as it was at the event. */
+			readonly seesFieldAtEvent?: true;
 	  }
 	| {
 			readonly id: string;
@@ -3127,6 +3151,7 @@ export type CaptureAnalysisInput = {
 
 export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
 	readonly code:
+		| 'MARKLESS_ASYNC_BOUNDARY_REQUIRED'
 		| 'MARKLESS_CAPTURE_UNSUPPORTED_VALUE'
 		| 'MARKLESS_CAPTURE_OPAQUE_PROP'
 		| 'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED'
@@ -3362,6 +3387,8 @@ export type ArmEscalationCandidate = {
 	readonly symbolId: string;
 	/** An arm content can render a widget in, which the flip files before its records register. */
 	readonly rootsWidgets?: true;
+	/** An arm shows an async value that outlives it, which a save made while the arm is closed leaves to ask again when it opens. */
+	readonly showsKeptAsync?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
 };
@@ -3562,6 +3589,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly armComponents?: true;
 	/** A `@for` of this module can change but ships no way to build a new row, so the app's browser runtime must skip such rows and still place the rest; absent otherwise. */
 	readonly unbuiltRows?: true;
+	/** An `@if` arm of this module that the browser renders can root a component with `shared()` state, so its flip must reach the page's graph; absent otherwise. */
+	readonly armWidgets?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

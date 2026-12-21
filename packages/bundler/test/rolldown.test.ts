@@ -132,6 +132,7 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_ROW_BEHAVIORS__: 'true',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
+					__MARKLESS_ARM_WIDGETS__: 'true',
 				},
 			},
 		};
@@ -148,6 +149,7 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',
+					__MARKLESS_ARM_WIDGETS__: 'false',
 				},
 			},
 		});

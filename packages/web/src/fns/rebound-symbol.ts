@@ -3,7 +3,7 @@ import {
 	type MarklessRescopingSymbol,
 	type MarklessScopedGraph,
 } from './instance-scope.ts';
-import { protocolBoundSymbolPrefix } from '@markless/serializer';
+import { protocolBoundSymbolBase, protocolBoundSymbolPrefix } from '@markless/serializer';
 import { marklessThen } from '../ssr-data/awaitable.ts';
 import { MARKLESS_SYMBOL_UNKNOWN } from './symbol-unknown.ts';
 import type { ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
@@ -52,11 +52,15 @@ export function marklessForwardedSymbol(
 	forwarded: string | Readonly<Record<string, string>>,
 	prefix: string,
 	loadLocal: (symbolId: string) => LoadedSymbol,
+	asked = '',
 ): LoadedSymbol {
 	return marklessThen(loaded, (symbol): LoadedSymbol => {
-		const { marklessBoundId: childId, marklessBoundOuter: childOuter } =
-			symbol as ReboundSymbol;
-		if (childId === undefined || !childOuter) return symbol;
+		// An arm the browser rendered asks for the child's row by its own id, spelled from the child's root.
+		const {
+			marklessBoundId: childId = protocolBoundSymbolBase(asked) ? asked : undefined,
+			marklessBoundOuter: childOuter = (instancePath: string) => instancePath,
+		} = symbol as ReboundSymbol;
+		if (childId === undefined) return symbol;
 		const boundId =
 			typeof forwarded === 'string'
 				? `${protocolBoundSymbolPrefix(childId)}:${forwarded}`

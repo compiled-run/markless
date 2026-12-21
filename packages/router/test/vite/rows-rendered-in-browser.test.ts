@@ -276,6 +276,33 @@ export default function RefetchedPage() @{
 	</main>
 }
 `,
+	'pages/constant.tsrx': `import { computed, state } from '@markless/core';
+import { Counter, Icon } from '../src/parts.tsrx';
+
+const groups = [
+	{ id: 'a', t: 'A', tags: ['a-1', 'a-2'] },
+	{ id: 'b', t: 'B', tags: ['b-1'] },
+];
+
+export default function ConstantPage() @{
+	let mark = state(0);
+	const shown = computed(() => groups.slice());
+
+	<main>
+		<button type="button" data-testid="bump" onClick={() => mark++}>Mark</button>
+		<ul data-testid="list">
+			@for (const item of groups; key item.id) {
+				<li data-testid="row"><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark" data-mark={item.id + mark}>{item.t + ':' + mark}</span>@if (mark > 0) { <em data-testid="open">{item.t}</em> }</li>
+			}
+		</ul>
+		<ul>
+			@for (const item of shown; key item.id) {
+				<li><Icon name={item.t} /><Counter label={item.t} /><u data-testid="plain">{mark}</u><ol>@for (const tag of item.tags; key tag) { <li><Icon name={tag} /><Counter label={tag} /><u data-testid="nested">{mark}</u></li> }</ol></li>
+			}
+		</ul>
+	</main>
+}
+`,
 };
 
 const pageName = (key: string) =>
@@ -546,6 +573,29 @@ describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
 				});
 			},
 		);
+
+		test('constant: every row of a list that never changes follows the page, and keeps its components', async () => {
+			await visit(browserName, mode, '/constant', async (page) => {
+				const texts = (id: string) => page.getByTestId(id).allTextContents();
+				const counter = page.getByTestId('row').first().getByTestId('count');
+				await counter.click();
+				await expect.poll(() => counter.textContent()).toBe('A 1');
+				for (const mark of ['1', '2']) {
+					await page.getByTestId('bump').click();
+					await expect.poll(() => texts('mark')).toEqual(['A:' + mark, 'B:' + mark]);
+					await expect.poll(() => texts('plain')).toEqual([mark, mark]);
+					await expect.poll(() => texts('nested')).toEqual([mark, mark, mark]);
+					await expect.poll(() => texts('open')).toEqual(['A', 'B']);
+				}
+				expect(
+					await page
+						.getByTestId('mark')
+						.evaluateAll((marks) => marks.map((each) => each.getAttribute('data-mark'))),
+				).toEqual(['a2', 'b2']);
+				await counter.click();
+				await expect.poll(() => counter.textContent()).toBe('A 2');
+			});
+		});
 	});
 });
 

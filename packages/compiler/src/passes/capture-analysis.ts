@@ -43,6 +43,7 @@ import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.t
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
+import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
 
 // Capture analysis owns these diagnostic contract values. Tests and any other
 // reader import them from here rather than restating the strings, so the
@@ -170,6 +171,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
+		...unaskedAsyncValueDiagnostics(input),
 	];
 
 	return {
@@ -351,7 +353,9 @@ function importedCaptureSymbols(
 								)
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
 									route.kind === 'graph-reference' ||
-									(republished && route.kind === 'compiler-known-constant')
+									(republished &&
+										(route.kind === 'compiler-known-constant' ||
+											route.kind === 'row-local'))
 										? edgePaths.map((path) => ({
 												...route,
 												...(route.kind === 'graph-reference' && republished
@@ -894,20 +898,16 @@ function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): bo
 	return left.length === right.length && left.every((part, index) => part === right[index]);
 }
 
-// A computed minted for one markup expression or branch condition reads the props of the component that wrote it.
+// A computed minted for one markup expression, component prop or branch condition reads the props of the component that wrote it.
 function templateComputedPropDeclaration(
 	symbol: PlannedSymbol,
 	source: string,
 	input: CaptureAnalysisInput,
 ): SemanticComponentPropDeclaration | undefined {
 	if (symbol.kind !== 'sync-computed-derive') return undefined;
-	const componentName =
-		input.semanticGraph.templateReads.find(
-			(read) => read.computedGraphNodeId === symbol.graphNodeId,
-		)?.componentName ??
-		input.semanticGraph.branchSites.find(
-			(site) => site.testComputedGraphNodeId === symbol.graphNodeId,
-		)?.componentName;
+	const componentName = input.semanticGraph.graphBindings.find(
+		(binding) => binding.id === symbol.graphNodeId,
+	)?.componentName;
 	const name = rootIdentifierName(source);
 	if (!componentName || !name) return undefined;
 	return input.semanticGraph.componentPropBindings.find(

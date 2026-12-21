@@ -35,6 +35,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupResidue,
 	SemanticMarkupSlot,
+	SemanticTextRun,
 	SourceSpan,
 } from '../../artifacts.ts';
 import { resolveSharedInstanceGraphPath, sharedInstanceVisibleFrom } from './collect-shared.ts';
@@ -94,6 +95,9 @@ type CollectionContext = {
 	readonly chunks: SemanticMarkupChunk[];
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
+	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
+	/** The text written so far in the element being emitted, as expressions. */
+	textPieces: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -165,6 +169,8 @@ export function collectSemanticMarkup(input: {
 		chunks,
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
+		rowTextRuns: {},
+		textPieces: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -238,6 +244,9 @@ export function collectSemanticMarkup(input: {
 		chunks,
 		...(Object.keys(context.loneTextPaths).length > 0
 			? { loneTextPaths: context.loneTextPaths }
+			: {}),
+		...(Object.keys(context.rowTextRuns).length > 0
+			? { rowTextRuns: context.rowTextRuns }
 			: {}),
 	};
 }
@@ -319,6 +328,11 @@ function emitTextSlot(
 	const raw =
 		getIdentifierName(expression) === PROJECTION_PROP_NAME ||
 		readsOwnChildrenProp(residue, context, builder.componentName);
+	const source =
+		residue.kind === 'authored-expression'
+			? residue.source
+			: expressionSource(expression, context.source);
+	context.textPieces.push('`${(' + source + ")??''}`");
 	addAnchorSlot(
 		builder,
 		{
@@ -378,6 +392,7 @@ function emitNode(
 		const text = staticTextValue(node);
 		if (!text) return 0;
 		append(builder, escapeHtml(text));
+		context.textPieces.push(JSON.stringify(text));
 		if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text });
 		return 1;
 	}
@@ -386,6 +401,7 @@ function emitNode(
 	if (literal !== null) {
 		if (!literal) return 0;
 		append(builder, escapeHtml(literal));
+		context.textPieces.push(JSON.stringify(literal));
 		if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text: literal });
 		return 1;
 	}
@@ -764,8 +780,29 @@ function emitNode(
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
 		const slotCount = builder.slots.length;
-		const childCount = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
-		if (repeat && childCount === 1 && builder.slots[slotCount]?.kind === 'text')
+		const enclosingPieces = context.textPieces;
+		context.textPieces = [];
+		const nodes = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		const pieces = context.textPieces;
+		context.textPieces = enclosingPieces;
+		const added = builder.slots.slice(slotCount);
+		if (
+			builder.kind === 'repeat-row' &&
+			added.length > 0 &&
+			added.every((slot) => slot.kind === 'text' && !slot.raw) &&
+			pieces.length === nodes
+		)
+			(context.rowTextRuns[builder.id] ??= []).push({
+				path,
+				nodes,
+				source: pieces.join('+'),
+				start: { staticIndex, offset: start },
+				end: {
+					staticIndex: builder.statics.length - 1,
+					offset: builder.statics.at(-1)!.length,
+				},
+			});
+		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')
 			(context.loneTextPaths[builder.id] ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;
 		const end = builder.statics[staticIndex]!.length;

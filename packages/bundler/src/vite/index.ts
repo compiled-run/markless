@@ -135,6 +135,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
+	armWidgets?: boolean;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 	scriptRenderedExports?: ScriptRenderedExportsFor;
@@ -273,12 +274,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
 		const freshSeeds = !rolldownOptions.freshSharedSeeds && basePlugin.api.freshSharedSeeds();
 		const unbuiltRows = !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows();
-		if (!joined && !collections && !rowBehaviors && !freshSeeds && !unbuiltRows) return;
+		const armWidgets = !rolldownOptions.armWidgets && basePlugin.api.armWidgets();
+		if (!joined && !collections && !rowBehaviors && !freshSeeds && !unbuiltRows && !armWidgets) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
 		if (freshSeeds) rolldownOptions.freshSharedSeeds = true;
 		if (unbuiltRows) rolldownOptions.unbuiltRows = true;
+		if (armWidgets) rolldownOptions.armWidgets = true;
 		const first = basePlugin.api.writtenClientOutput();
 		client.isBuilt = false;
 		await builder.build(client);
@@ -395,6 +398,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			)
 				this.error(
 					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
+			if (rebuildMissing && !rolldownOptions.armWidgets && basePlugin.api.armWidgets())
+				this.error(
+					'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: an @if here that opens in the browser holds a component with shared() state, which needs a second client build with the runtime that gives each opened component its own state, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
 			if (rebuildMissing && !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors())
 				this.error(

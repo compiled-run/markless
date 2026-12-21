@@ -68,3 +68,15 @@ test('a child row the composer did not republish under the suffix stays with the
 	await click(load, 'c0:r:left:c0:symbol:0');
 	expect(ran).toEqual(['list row page graph']);
 });
+
+test("a child's row asked for by its own id, as an arm the browser rendered spells it, runs as the composer's row", async () => {
+	const ran: string[] = [];
+	const named = (name: string): ResumeSymbol => () => void ran.push(name);
+	const pageTable = (symbolId: string) => {
+		const asked = symbolId.slice('c0:'.length);
+		return marklessForwardedSymbol(named('list row'), '0', 'c0:', () => named('page row'), asked);
+	};
+	await click(marklessInstanceScopedLoadSymbol(pageTable), `c0:${childRow}`);
+	await click(marklessInstanceScopedLoadSymbol(pageTable), 'c0:symbol:4');
+	expect(ran).toEqual(['page row', 'list row']);
+});

@@ -99,3 +99,26 @@ test('a fixed list inside an @if that starts closed shows its rows each time the
 	expect(errors).toEqual([]);
 	await tab.close();
 });
+
+test('text around a value in a row that wraps a component follows the page and the item in every row', async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/counted`);
+	const sold = () => tab.locator('[data-sold]').allTextContents();
+	const lines = async () =>
+		(await tab.locator('[data-line]').allTextContents()).map((line) => line.replace(/\s+/g, ''));
+	await tab.click('[data-tally="c-1"]');
+	await tab.click('[data-sell]');
+	await expect.poll(sold).toEqual(['1 so far', '1 so far']);
+	await expect.poll(lines).toEqual(['First:few&1', 'Second:few&1']);
+	await tab.click('[data-add]');
+	await expect.poll(sold).toEqual(['1 so far', '1 so far', '1 so far']);
+	expect(await tab.textContent('[data-tally="c-1"] [data-taps]')).toBe('1');
+	await tab.click('[data-sell]');
+	await tab.click('[data-rename]');
+	await expect.poll(sold).toEqual(['2 so far', '2 so far', '2 so far']);
+	await expect.poll(lines).toEqual(['First!:many&2', 'Second!:many&2', 'Third!:many&2']);
+	expect(errors).toEqual([]);
+	await tab.close();
+});

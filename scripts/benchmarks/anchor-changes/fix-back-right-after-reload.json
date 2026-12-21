@@ -1,0 +1,112 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 59,
+			"reason": "Back or Forward right after a reload shows the page its address names: the router's page script checks which address the document was loaded for",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 59,
+			"reason": "Back or Forward right after a reload shows the page its address names: the router's page script checks which address the document was loaded for",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 59,
+			"reason": "Back or Forward right after a reload shows the page its address names: the router's page script checks which address the document was loaded for",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 57,
+			"reason": "Back or Forward right after a reload shows the page its address names: the router's page script checks which address the document was loaded for",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 57,
+			"reason": "Back or Forward right after a reload shows the page its address names: the router's page script checks which address the document was loaded for",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 57,
+			"reason": "Back or Forward right after a reload shows the page its address names: the router's page script checks which address the document was loaded for",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 157,
+			"reason": "the router's page script checks at load which address the document was loaded for; measured 28,893 chars on CI run 50918968163 over 28,736 on 6afd4174d's run 50635834506",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 157,
+			"reason": "the router's page script checks at load which address the document was loaded for; measured 28,934 chars on CI run 50918968163 over 28,777 on 6afd4174d's run 50635834506",
+			"date": "2026-12-21"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 157,
+			"reason": "the router's page script checks at load which address the document was loaded for; measured 28,038 chars on CI run 50918968163 over 27,881 on 6afd4174d's run 50635834506",
+			"date": "2026-12-21"
+		}
+	]
+}
