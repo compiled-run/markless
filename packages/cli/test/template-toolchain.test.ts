@@ -35,9 +35,12 @@ function unmetPeers(app: Manifest): string[] {
 	const pinned = { ...app.dependencies, ...app.devDependencies };
 	const unmet: string[] = [];
 	const seen = new Set<string>();
+	// The walk starts at every package the app pins, not only Markless's own: vite-plus reaches vitest and
+	// @vitejs/devtools, whose vite (the vite-plus-core alias) peers on typescript.
+	const appDir = join(repoRoot, 'packages/cli');
 	const pending = Object.keys(pinned)
-		.filter((name) => workspace.has(name))
-		.map((name) => workspace.get(name)!);
+		.map((name) => workspace.get(name) ?? installedPackageDir(name, appDir))
+		.filter((dir): dir is string => dir !== undefined);
 	while (pending.length > 0) {
 		const dir = pending.pop()!;
 		if (seen.has(dir)) continue;
@@ -48,7 +51,8 @@ function unmetPeers(app: Manifest): string[] {
 			// An optional peer is still checked when the app installs it.
 			if (!version || app.overrides?.[peer]) continue;
 			const range = declared === 'catalog:' ? catalog[peer]! : declared;
-			if (!satisfies(version, range, { includePrerelease: true }))
+			// npm matches peers without includePrerelease: 7.1.1-rc meets ^7.1.1-rc but not ^7.0.0.
+			if (!satisfies(version, range))
 				unmet.push(`${manifest.name} wants ${peer}@${range}, the app pins ${version}`);
 		}
 		for (const dependency of Object.keys(manifest.dependencies ?? {})) {

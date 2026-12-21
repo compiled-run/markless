@@ -718,8 +718,9 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 
 	// The alias installs under vite-plus-core's own version, outside the exact vite peer the router and bundler declare:
 	// npm refuses the install unless the override names it; pnpm's rule lives in pnpm-workspace.yaml.
+	// The same holds for the TypeScript release candidate, which npm does not count inside vite-plus-core's ^7.0.0 peer.
 	expect(manifest.devDependencies.vite).toMatch(/^npm:@voidzero-dev\/vite-plus-core@/);
-	expect(manifest.overrides).toEqual({ vite: '$vite' });
+	expect(manifest.overrides).toEqual({ typescript: '$typescript', vite: '$vite' });
 	// pnpm 12 ignores the `pnpm` field and warns about it on every command.
 	expect(manifest.pnpm).toBeUndefined();
 });
