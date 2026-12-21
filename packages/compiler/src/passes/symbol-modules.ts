@@ -2954,7 +2954,7 @@ function authoredSourceLines(source: string, omit: boolean): string[] {
 export function canEmitBehaviorModule(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>,
 ): boolean {
-	if (symbol.moduleImport) return true;
+	if (symbol.moduleImport || symbol.moduleScopeFactory) return true;
 
 	return isInlineFunctionSource(symbol.functionSource);
 }

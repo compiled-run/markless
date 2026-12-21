@@ -2776,11 +2776,14 @@ function behaviorSourceParts(
 		// Only an inline behavior lowers its own reads; a named one carries like a factory.
 		const carried = fn ? carriedBehaviorFunction(fn, state, fn === node) : null;
 		const span = fn === node ? sourceSpan(node, state.filename) : undefined;
+		const declared = carried?.source ?? localFunctionDeclarationSource(node, state);
 		return {
 			source: behaviorSource,
-			functionSource:
-				carried?.source ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
+			functionSource: declared ?? behaviorSource,
 			inputSources: [],
+			...(declared === null && namesModuleScopeDeclaration(node, state)
+				? { moduleScopeFactory: true as const }
+				: {}),
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
 			...(NATIVE_FACTS && span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
@@ -2803,11 +2806,14 @@ function behaviorSourceParts(
 			? [{ inputIndex, value: constant.value }]
 			: [];
 	});
+	const declaredFactory = carriedFactory?.source ?? localFunctionDeclarationSource(callee, state);
 	return {
 		source: behaviorSource,
-		functionSource:
-			carriedFactory?.source ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
+		functionSource: declaredFactory ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
+		...(declaredFactory === null && namesModuleScopeDeclaration(callee, state)
+			? { moduleScopeFactory: true as const }
+			: {}),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
 		...(rowItemInputs.length > 0 ? { rowItemInputs } : {}),
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
@@ -2879,6 +2885,15 @@ function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): An
 	if (!binding || binding.declarations.length !== 1) return undefined;
 	if (binding.references.some((reference) => reference.isWrite)) return undefined;
 	return localFunctionValueSource(node, state)?.node;
+}
+
+// A factory the file declares at module scope by a name, not imported: its declaration travels with the behavior module.
+function namesModuleScopeDeclaration(node: AnyNode | undefined, state: WalkState): boolean {
+	if (!node || node.type !== 'Identifier' || typeof node.start !== 'number') return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, node.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	return !!binding && !binding.import && binding.scope.kind === 'module';
 }
 
 function namesGraphBinding(source: string, state: WalkState): boolean {

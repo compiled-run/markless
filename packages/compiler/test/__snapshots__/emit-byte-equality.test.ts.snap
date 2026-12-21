@@ -569,6 +569,19 @@ import { marklessUpdateText } from "@markless/web/fns/update-text";
 /* text update leaf marker: type: "setText" */
 export function symbol_0(context) {
   return marklessUpdateText(context, "h0");
+}
+
+symbol:1
+const install = (label) => (host) => {
+  host.dataset.label = label;
+};
+export const authoredSource = "install(label)";
+export const behaviorFunctionSource = "install";
+export const behaviorInputSources = ["label"];
+export function symbol_1(context) {
+  const inputs = context.behaviorInputs ?? new Array(1).fill(undefined);
+  const behavior = install(...inputs);
+  return behavior(context.element);
 }",
     "symbolResolverModule": "export const symbolManifest = 
 [1,null,null,[],[],{}]
