@@ -3290,6 +3290,8 @@ export type ArmEscalationCandidate = {
 	readonly symbolId: string;
 	/** An arm content can render a widget in, which the flip files before its records register. */
 	readonly rootsWidgets?: true;
+	/** An arm shows an async value that outlives it, which a save made while the arm is closed leaves to ask again when it opens. */
+	readonly showsKeptAsync?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
 };

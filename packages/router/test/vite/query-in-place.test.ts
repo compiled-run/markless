@@ -258,3 +258,49 @@ test('a post whose redirect changes only the query updates the page in place and
 	expect(errors).toEqual([]);
 	await page.close();
 });
+
+test('an async value whose @if was closed during a save is asked again when the @if opens, and not before', async () => {
+	const { page, errors, later } = await open('/reopened');
+	const asked = () => later.filter((path) => path.startsWith('/api/visits')).length;
+	const shows = (...lines: string[]) =>
+		expect.poll(() => page.locator('main p').allTextContents()).toEqual(lines);
+	const flipAll = async () => {
+		for (const name of ['toggle', 'late', 'tab', 'panel']) await page.locator(`[data-${name}]`).click();
+	};
+	await shows('starts 1', 'own 1');
+	await flipAll();
+	await shows('late 2', 'tab 1', 'panel 1');
+	await flipAll();
+	await shows('starts 1', 'own 1');
+	await page.waitForLoadState('networkidle');
+
+	let before = asked();
+	await page.locator('[data-save]').click();
+	await shows('starts 2', 'own 2');
+	await page.waitForLoadState('networkidle');
+	// The save itself, and the two values on screen.
+	expect(asked() - before).toBe(3);
+
+	before = asked();
+	await flipAll();
+	await shows('late 4', 'tab 2', 'panel 2');
+	await page.waitForLoadState('networkidle');
+	expect(asked() - before).toBe(3);
+
+	await page.locator('[data-save]').click();
+	await shows('late 6', 'tab 3', 'panel 3');
+	await flipAll();
+	await shows('starts 3', 'own 3');
+	await page.waitForLoadState('networkidle');
+
+	// With no save in between, opening asks only for the value the component in the @switch keeps.
+	before = asked();
+	await flipAll();
+	await shows('late 6', 'tab 3', 'panel 3');
+	await flipAll();
+	await shows('starts 3', 'own 3');
+	await page.waitForLoadState('networkidle');
+	expect(asked() - before).toBe(1);
+	expect(errors).toEqual([]);
+	await page.close();
+});

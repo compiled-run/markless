@@ -71,7 +71,7 @@ import {
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
@@ -1664,6 +1664,7 @@ function renderBranchArms(
 				escalationCandidates.push({
 					branchSiteId: branch.branchSiteId,
 					symbolId: symbol.id,
+					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 				});
 				const site = input.semanticGraph?.branchSites.find(
 					(candidate) => candidate.id === branch.branchSiteId,
@@ -1746,6 +1747,7 @@ function renderBranchArms(
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
 						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 					});
 					const site = input.semanticGraph?.branchSites.find(
@@ -1778,10 +1780,44 @@ function renderBranchArms(
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
 function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
 	const semanticGraph = input.semanticGraph;
-	const chunks = input.renderData?.chunks ?? [];
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, widgets, (component) => component.widgets === true);
+}
+
+// Whether any arm holds a @try, whose values the arm's own component keeps, or a component that resolves shared() ones.
+function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph?.moduleGraphInterface.asyncPlanes?.async) return false;
+	const live = componentsWithLiveShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		armSlots(input, branch).some((slot) => slot.kind === 'async') ||
+		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+function armRenders(
+	input: SymbolModulesInput,
+	branch: RenderDataBranch,
+	local: ReadonlySet<string>,
+	imported: (component: NonNullable<ReturnType<typeof importedEdgeComponent>>) => boolean,
+): boolean {
 	const interfaces = input.source?.importedModuleInterfaces;
+	return armSlots(input, branch).some((slot) => {
+		if (slot.kind !== 'child-component') return false;
+		const edge = input.semanticGraph?.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+		if (!edge?.importSource) return edge !== undefined && local.has(edge.childComponentName);
+		const component = importedEdgeComponent(edge, interfaces?.[edge.importSource]);
+		return component !== undefined && imported(component);
+	});
+}
+
+type RenderDataSlot = NonNullable<SymbolModulesInput['renderData']>['chunks'][number]['slots'][number];
+
+// Every slot the arms hold in this component's markup, what they hand a component included.
+function armSlots(input: SymbolModulesInput, branch: RenderDataBranch): ReadonlyArray<RenderDataSlot> {
+	const chunks = input.renderData?.chunks ?? [];
+	const found: RenderDataSlot[] = [];
 	const seen = new Set<string>();
 	const pending = [...branch.armChunkIds];
 	while (pending.length > 0) {
@@ -1789,13 +1825,8 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 		if (seen.has(id)) continue;
 		seen.add(id);
 		for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
+			found.push(slot);
 			if (slot.kind === 'child-component') {
-				const edge = semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-				const imported = edge?.importSource
-					? importedEdgeComponent(edge, interfaces?.[edge.importSource])
-					: undefined;
-				if (edge && (edge.importSource ? imported?.widgets === true : widgets.has(edge.childComponentName)))
-					return true;
 				if (slot.projectionChunkId) pending.push(slot.projectionChunkId);
 			} else if (slot.kind === 'branch') pending.push(...slot.armTemplateIds);
 			else if (slot.kind === 'repeat') pending.push(slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : []));
@@ -1803,7 +1834,7 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 			else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
 		}
 	}
-	return false;
+	return found;
 }
 
 // A computed counts as a prop when everything it derives from is one: `@if (from <= 0)` is decided by `from`.

@@ -266,6 +266,7 @@ function linkedBranchEscalationSymbols(
 						source: linkedRenderDataBranchSymbolSource({
 							branchSiteId: candidate.branchSiteId,
 							rootsWidgets: candidate.rootsWidgets === true,
+							showsKeptAsync: candidate.showsKeptAsync === true,
 							emptyArms: candidate.emptyArms ?? [],
 							exportName,
 							renderDataId: input.renderDataId,
@@ -319,6 +320,7 @@ const branchWidgetFiling = [
 function linkedRenderDataBranchSymbolSource(input: {
 	readonly branchSiteId: string;
 	readonly rootsWidgets: boolean;
+	readonly showsKeptAsync: boolean;
 	readonly emptyArms: ReadonlyArray<number>;
 	readonly exportName: string;
 	readonly renderDataId: string;
@@ -330,7 +332,12 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.rootsWidgets
 			? ["import { marklessGraphWidgetRegistry, marklessInstancePath, marklessNoteWidgetRoot } from '@markless/web/fns/instance-scope';"]
 			: []),
+		...(input.showsKeptAsync
+			? ["import { marklessAskAgainWhenShown } from '@markless/web/fns/ask-when-shown';"]
+			: []),
 		`export async function ${input.exportName}(context) {`,
+		// Before the empty arm's return: closing is what hides the values a save then passes over.
+		...(input.showsKeptAsync ? ['\tmarklessAskAgainWhenShown(context.graph);'] : []),
 		...(input.emptyArms.length > 0
 			? [
 					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,

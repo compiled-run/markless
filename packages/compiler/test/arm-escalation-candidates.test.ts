@@ -552,3 +552,66 @@ test('a linked render loads a same-file symbol through nested component edge pre
 	for (const outer of prefixes) for (const inner of prefixes) load(`${outer}${inner}symbol:7`);
 	expect(new Set(loaded)).toEqual(new Set(['symbol:7']));
 });
+
+const visitsPage = (declared: string, arm: string) => `
+import { computed, shared, state } from '@markless/core';
+import { load } from './load.ts';
+
+const visits = shared(() => {
+	const count = computed(async () => await load());
+	return { count };
+}, { key: 'visits' });
+
+function SharedCount() @{
+	const seen = visits();
+	@try { <em>{seen.count}</em> } @pending { <em>Loading</em> }
+}
+
+function OwnCount() @{
+	const count = computed(async () => await load());
+	@try { <em>{count}</em> } @pending { <em>Loading</em> }
+}
+
+function Hits() @{
+	let hits = state(0);
+	<em onClick={() => hits = hits + 1}>{hits}</em>
+}
+
+export function App() @{
+	let open = state(false);
+	${declared}
+
+	<main>
+		<button type="button" onClick={() => open = !open}>Open</button>
+		@if (open) { ${arm} }
+	</main>
+}
+`;
+
+// A component starts over each time it opens, so only a value that outlives the arm can be left with an old answer.
+for (const [shape, declared, arm, asks] of [
+	[
+		'a @try over a value the page keeps',
+		'const total = computed(async () => await load());',
+		'@try { <p>{total}</p> } @pending { <p>Loading</p> }',
+		true,
+	],
+	[
+		'that @try inside a nested @if',
+		'let more = state(true); const total = computed(async () => await load());',
+		'<div>@if (more) { @try { <p>{total}</p> } @pending { <p>Loading</p> } }</div>',
+		true,
+	],
+	['a component that shows a shared value', '', '<SharedCount />', true],
+	['a component that keeps its own value', '', '<OwnCount />', false],
+	['a component with no async value', '', '<Hits />', false],
+] as const)
+	test(`a flip ${asks ? 'asks again after a save for' : 'carries no re-ask code for'} ${shape}`, async () => {
+		const compiled = await compilePage(visitsPage(declared, arm));
+		const flips = linkedRenderDataBoundarySymbols({
+			...linkInput(compiled),
+			branchExportName: (index: number) => `branchUpdate${String(index)}`,
+		} as never).filter((symbol) => symbol.manifest.kind === 'branch-update');
+		expect(flips.length).toBeGreaterThan(0);
+		for (const flip of flips) expect(flip.module.source.includes('fns/ask-when-shown')).toBe(asks);
+	});
