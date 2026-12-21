@@ -72,3 +72,9 @@ test('a value the page no longer shows rejects, naming it', async () => {
 	answering({}, []);
 	await expect(marklessAskPage(running('computed:gone'), 'computed:gone')).rejects.toThrow('computed:gone');
 });
+
+test('a cached document answered instead of the values rejects, naming the address and what it answered', async () => {
+	vi.stubGlobal('location', { pathname: '/orders', search: '' });
+	vi.stubGlobal('fetch', async () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }));
+	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('/orders answered 200 text/html');
+});

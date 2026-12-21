@@ -49,8 +49,11 @@ async function askPage(graphNodeIds: ReadonlySet<string>): Promise<ReadonlyMap<s
 		headers: { [PAGE_VALUES_HEADER]: [...graphNodeIds].map(encodeURIComponent).join(',') },
 		cache: 'no-store',
 	});
-	if (!response.ok)
-		throw new Error(`Markless: ${location.pathname} answered ${response.status} when asked for its loaded values`);
+	// A shared cache in front of the page may answer with its stored document instead.
+	if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
+		throw new Error(
+			`Markless: ${location.pathname} answered ${response.status} ${response.headers.get('content-type') ?? ''} when asked for its loaded values`,
+		);
 	const { values } = (await response.json()) as PageValues;
 	return new Map(values.map((answer) => [answer.graphNodeId, answer.snapshot]));
 }

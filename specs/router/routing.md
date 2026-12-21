@@ -302,6 +302,20 @@ URL itself answers the whole document.
   before the page is shown"). A navigation that would draw it there, such as a
   `#/` route, replaces the history entry with the page's own address and loads
   it from the server as a document; a `#/x` route loads `/x`.
+- A `GET` of a page's address with the `x-markless-values` header
+  (proposed, awaiting the owner's ruling) is a page asking for its own
+  loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
+  "Server reads before the page is shown"). The router renders the page as
+  it renders that address for a whole-page load, with the same request and
+  middleware, and answers JSON holding only the named values that render
+  settled, as the page's payload carries them: no HTML, no document, no
+  stream. The answer has `cache-control: no-store` and `Vary:
+  x-markless-values`, so no shared cache keeps it, and a malformed header is
+  answered `400`. It is a read: it never drops pages fetched ahead, and the
+  router never fetches it ahead or serves it from pages fetched ahead. A
+  page answered from a route-rule cache answers its cached document
+  instead; the page's value then fails in its `@catch` with an error naming
+  the address and what it answered.
 - The prefix is root-relative; apps served under a non-root base path are not
   covered yet.
 - A `shared()` instance outlives the swap: the next page is served with its

@@ -211,35 +211,35 @@ reads it, through module-scope helpers, from the analyzer's bindings and
 references:
 
 - Runs only before the page is shown: the component body, a `state()`
-  initial value, a computed with no input whose value is only copied into
-  `state()`, and an async computed with no input on a page with no handler
-  (an async value re-asks after a handler's save). These ship in no browser
-  chunk: no symbol module, no route module.
+  initial value, and a computed with no input whose value is only copied
+  into `state()`. These ship in no browser chunk: no symbol module, no route
+  module.
+- Reloads from the page (proposed, awaiting the owner's ruling): an async
+  computed with no input. The browser never runs it, on any page, with or
+  without handlers. Its runner ships as a request for its value from the
+  page's own address (`emitPageReloadRunnerModule`, calling
+  `@markless/web/fns/ask-page`), so neither its code nor the server module
+  reaches the browser. When it re-asks (the refresh after a save, a page
+  shown again, a `@catch` reset), the page sends one `GET` of its own path
+  and query with the `x-markless-values` header naming the values; the
+  router renders the page as a whole-page load of that address with the same
+  request would, and answers with only those values, as the page's payload
+  carries them, with `cache-control: no-store` and `Vary:
+  x-markless-values`, and no HTML. The answer exposes nothing a load of the
+  same address with the same cookies would not. The request code lives in
+  its own chunk that only pages with such a value load; a page without one
+  builds byte for byte as before.
 - Runs in the browser after the page wakes: a handler, an attach behavior, a
   callback prop, a computed with an input, and a computed or body value that
   markup the browser redraws reads (the browser works out a computed's value
   where it reads it). These ship as before, so the build still fails as
   above, and the error names the code and what makes it run in the browser
-  (`it runs again in the browser when \`rows\` changes`).
-
-The refresh after a save re-asks every async value the page shows, whichever
-file wrote it, so "a page with no handler" means no handler, callback prop or
-attach behavior in any component the page renders, across files, and in no
-other component of the file that holds the read. Each compiled module
-publishes on its module interface, per component, the first component holding
-one (`pageHandler`), or, when it has none, the no-input server reads it or a
-component it renders left out of the browser (`serverReadsBeforeShown`). A
-module whose own read shares a page with a handler from a file it renders
-keeps that read as browser code, so the build fails as above and the reason
-names the component with the handler. When a module renders a read from one
-file and a handler (its own or from another file), its compile reports the
-read (`readsAfterSave`), and the client build stops at that module with
-`MARKLESS_SERVER_IN_BROWSER`: the chain from the module through the read's
-file to its server import, the read, why it runs again with the component
-holding the handler, and the fix (`serverReadAfterSaveMessage` in
-`browser-node-guard.ts`). The router's `document.tsrx` can hold no handler
-(`MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED`), so the page's own component
-tree is every component that can wake it.
+  (`it runs again in the browser when \`rows\` changes`). An async computed
+  whose input is plain `state()` stays refused: the page's address does not
+  carry that input, and sending it to the server would make an endpoint the
+  author never wrote. An input that is the route's search params or path
+  params is refused too for now: the build has no fact yet that names a
+  dependency as part of the page address.
 
 A page whose component code reads a marked import is never drawn in the
 browser. Its route module does not draw it: a navigation that would draw it
