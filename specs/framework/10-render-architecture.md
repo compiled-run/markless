@@ -288,6 +288,12 @@ The artifact must provide renderer-consumable metadata for:
 - artifact preload metadata
 - imported child `.tsrx` component artifacts
 
+The selected root component is the module's default export, otherwise its first
+exported component. In a client build, when plain script code (`render(App,
+...)`) uses exports of the module and none of them is that component, the module
+roots at the first component exported under a name the script uses, so a page
+declared after other exported components in its own file renders as the page.
+
 The compiler may preserve named authored component exports for same-module
 composition, diagnostics, tests, or internal build wiring. App render code must
 still pass the compiled artifact to `render()` or `renderToString()`.

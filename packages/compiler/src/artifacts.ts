@@ -53,6 +53,11 @@ export type SemanticGraphInput = {
 	 */
 	readonly routeRoot?: boolean;
 	/**
+	 * The exports of this module that plain script code imports (`render(App, ...)`). When none of them is the
+	 * component the module would root at, the module roots at the first component exported under one of them.
+	 */
+	readonly scriptRenderedExports?: readonly string[];
+	/**
 	 * Collects the facts only native targets read (value expressions and handler bodies as trees). Passed by native
 	 * builds alone, so web and browser compiles neither run nor bundle it.
 	 */

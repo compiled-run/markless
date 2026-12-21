@@ -28,6 +28,7 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
+import { rootRenderedByScript } from './script-rendered-root.ts';
 import type {
 	SemanticExpression,
 	SemanticMarkupArtifact,
@@ -152,6 +153,7 @@ export function collectSemanticMarkup(input: {
 	readonly foldedTexts?: ReadonlyMap<AnyNode, string>;
 	/** Components the build's target never renders (named only by removed arms): not collected. */
 	readonly absentComponents?: ReadonlySet<string>;
+	readonly scriptRenderedExports?: readonly string[];
 }): SemanticMarkupArtifact {
 	const chunks: SemanticMarkupChunk[] = [];
 	const context: CollectionContext = {
@@ -218,10 +220,15 @@ export function collectSemanticMarkup(input: {
 	}
 
 	const rootCandidates = components.filter((component) => component.rootEligible);
-	const selected =
+	const selected = rootRenderedByScript(
 		rootCandidates.find((component) => component.defaultExport) ??
-		rootCandidates.find((component) => component.exported) ??
-		rootCandidates[0];
+			rootCandidates.find((component) => component.exported) ??
+			rootCandidates[0],
+		rootCandidates,
+		(component) =>
+			component.defaultExport ? 'default' : component.exported ? component.name : undefined,
+		input.scriptRenderedExports,
+	);
 	return {
 		root: selected
 			? { componentName: selected.name, templateId: `template:${selected.name}` }

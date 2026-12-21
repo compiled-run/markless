@@ -61,6 +61,20 @@ import {
 	tracksSourcePublication,
 } from './transform-request.ts';
 
+function scriptRenderedExportsFor(
+	ctx: MarklessHookContext,
+	pluginContext: TransformPluginContext,
+	source: string,
+): Promise<readonly string[] | undefined> | undefined {
+	const read = ctx.internalOptions.scriptRenderedExports;
+	if (!read) return undefined;
+	const known = ctx.state.scriptRenderedExports.get(source);
+	if (known) return known;
+	const reading = read(pluginContext, source, ctx.state.scriptImports);
+	ctx.state.scriptRenderedExports.set(source, reading);
+	return reading;
+}
+
 export async function transformHook(
 	ctx: MarklessHookContext,
 	pluginContext: TransformPluginContext,
@@ -92,6 +106,7 @@ export async function transformHook(
 		id,
 		currentEnvironment,
 		buildResults,
+		await scriptRenderedExportsFor(ctx, pluginContext, pathname(id)),
 	);
 	const { plan, source } = request;
 	const { manifestSource } = plan;

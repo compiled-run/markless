@@ -1537,6 +1537,7 @@ type CompiledTransformInput = Pick<
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
+	| 'scriptRenderedExports'
 	| 'routeModule'
 	| 'buildResults'
 	| 'dev'
@@ -1553,6 +1554,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
+		...(input.scriptRenderedExports ? { scriptRenderedExports: input.scriptRenderedExports } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 		...(input.buildResults ? { buildResults: input.buildResults } : {}),
 		buildId: input.buildId,

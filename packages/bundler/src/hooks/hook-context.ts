@@ -3,6 +3,7 @@
 // for its environment and root.
 import type { LinkedModuleChildResolution, SemanticGraphInput } from '@markless/compiler';
 import type { BuildResultsFor } from '../build-time-setup/plugin.ts';
+import type { ScriptRenderedExportsFor } from './script-rendered-exports.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -51,6 +52,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
+	/** Builds only: the exports of a `.tsrx` source that the plain scripts importing it render. */
+	scriptRenderedExports?: ScriptRenderedExportsFor;
 };
 
 export type MarklessHookContext = {
