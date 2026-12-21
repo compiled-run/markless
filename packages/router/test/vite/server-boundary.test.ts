@@ -11,7 +11,9 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
+import { chromium } from '@playwright/test';
 import { afterAll, describe, expect, test, vi } from 'vitest';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import {
@@ -291,5 +293,109 @@ describe('server-only code and server env values stay out of the browser', () =>
 		} finally {
 			await server.close();
 		}
+	});
+});
+
+async function shippedModules(root: string): Promise<string[]> {
+	const attribution = JSON.parse(
+		await readFile(
+			marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
+			'utf8',
+		),
+	) as ByteAttribution;
+	return Object.values(attribution.chunks).flatMap((chunk) => chunk.modules.map(([, key]) => key));
+}
+
+async function buildWithKey(root: string): Promise<void> {
+	vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
+	try {
+		await buildFixture({ root });
+	} finally {
+		vi.unstubAllEnvs();
+	}
+}
+
+async function servedHtml(root: string, path: string): Promise<string> {
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+	});
+	try {
+		return await (await fetch(`${server.origin}${path}`)).text();
+	} finally {
+		await server.close();
+	}
+}
+
+// A build's verdict on a page: 'ok', or the error code the build stopped with.
+async function buildVerdict(page: string): Promise<string> {
+	try {
+		await buildWithKey(await app(page));
+		return 'ok';
+	} catch (error) {
+		return /MARKLESS_[A-Z_]+/.exec((error as Error).message)?.[0] ?? (error as Error).message;
+	}
+}
+
+// The dev server's verdict on a page loaded in a browser: 'ok', or the first error code it reported.
+async function devVerdict(page: string): Promise<string> {
+	const server = await startFixtureDev(await app(page), { env: { VENDOR_API_KEY: RUN_KEY } });
+	const browser = await launchBrowser(chromium);
+	try {
+		const tab = await browser.newPage();
+		const errors: string[] = [];
+		tab.on('pageerror', (error) => errors.push(error.message));
+		tab.on('console', (message) => {
+			if (message.type() === 'error') errors.push(message.text());
+		});
+		const response = await tab.goto(`${server.origin}/${page}`);
+		await tab.waitForLoadState('networkidle');
+		const reported = [...errors, server.output()].join('\n');
+		const code = /MARKLESS_[A-Z_]+/.exec(reported)?.[0];
+		if (code) return code;
+		if (response?.status() !== 200) return `status ${response?.status()}`;
+		return errors[0] ?? 'ok';
+	} finally {
+		await browser.close();
+		await server.close();
+	}
+}
+
+describe('a server module a page reaches only before the page is shown stays out of the browser', () => {
+	test.fails('a computed with no input the browser can change reads a server module, the build succeeds and the module ships in no browser chunk', async () => {
+		const root = await app('server-read-before-shown');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect(await servedHtml(root, '/server-read-before-shown')).toContain(
+			`<p data-total="">${200 + RUN_KEY.length}</p>`,
+		);
+	});
+
+	test.fails('a server read copied into state() builds and the module ships in no browser chunk', async () => {
+		const root = await app('server-read-into-state');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect(await servedHtml(root, '/server-read-into-state')).toContain(
+			`<p data-size="">${RUN_KEY.length}</p>`,
+		);
+	});
+
+	test.fails('a server read in the component body builds and the module ships in no browser chunk', async () => {
+		const root = await app('server-read-in-body');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect(await servedHtml(root, '/server-read-in-body')).toContain(
+			`<p data-size="">${RUN_KEY.length}</p>`,
+		);
+	});
+
+	test('a bare side-effect import of a server module in a page builds and the module ships in no browser chunk', async () => {
+		const root = await app('server-side-effect-import');
+		await buildWithKey(root);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+	});
+
+	test.fails('the dev server and the production build give the same verdict on a page that reads a server module only before it is shown', async () => {
+		const page = 'server-read-before-shown';
+		expect(await devVerdict(page)).toBe(await buildVerdict(page));
 	});
 });
