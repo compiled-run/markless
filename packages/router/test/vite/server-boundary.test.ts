@@ -319,6 +319,14 @@ async function buildWithKey(root: string, nitro?: Record<string, unknown>): Prom
 	}
 }
 
+// Pages that wake but load nothing again from the server; one build serves every test that opens or inspects them.
+let counterBuild: Promise<string> | undefined;
+const counterApp = () =>
+	(counterBuild ??= app('server-read-with-counter', 'async-read-with-handler').then(async (root) => {
+		await buildWithKey(root);
+		return root;
+	}));
+
 async function servedHtml(root: string, path: string): Promise<string> {
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
@@ -404,8 +412,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a page with a server read before it is shown and a counter wakes: the value shows, the button counts, and the module ships in no browser chunk', async () => {
-		const root = await app('server-read-with-counter');
-		await buildWithKey(root);
+		const root = await counterApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
@@ -428,8 +435,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a #/ visit to a page the browser never draws loads that page from the server', async () => {
-		const root = await app('server-read-with-counter');
-		await buildWithKey(root);
+		const root = await counterApp();
 		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
 		});
@@ -875,10 +881,12 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		const server = await startBuiltServer(join(await reloadApp(), '.output/server/index.mjs'), {
+			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+		});
 		try {
 			const ask = (path: string, cookies = '') =>
-				fetch(`${page.origin}${path}`, {
+				fetch(`${server.origin}${path}`, {
 					headers: { [PAGE_VALUES_HEADER]: 'computed%3Apage', cookie: cookies },
 					redirect: 'manual',
 				});
@@ -895,20 +903,19 @@ describe('after a save, a server read reloads from the page, never running in th
 			const values = await ask('/server-read-account');
 			expect(values.headers.get('cache-control')).toBe('no-store');
 			expect(values.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
-			const loaded = await fetch(`${page.origin}/server-read-account`, {
+			const loaded = await fetch(`${server.origin}/server-read-account`, {
 				headers: { cookie: 'signed-out=page' },
 				redirect: 'manual',
 			});
 			expect(loaded.status).toBe(302);
 			expect(loaded.headers.get('location')).toBe('/server-read-sign-in?from=account');
 		} finally {
-			await page.close();
+			await server.close();
 		}
 	});
 
 	test('a page with an async value and a handler but no server import ships none of the page reload code', async () => {
-		const root = await app('async-read-with-handler');
-		await buildWithKey(root);
+		const root = await counterApp();
 		const shipped = await shippedModules(root);
 		expect(shipped.some((key) => key.startsWith('web/fns/'))).toBe(true);
 		expect(shipped.filter((key) => key.includes('page-values') || key.includes('ask-page'))).toEqual([]);
