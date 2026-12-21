@@ -681,7 +681,8 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_COMPONENT_SPREAD_UNSUPPORTED.ts'),
 	},
 	MARKLESS_COMPONENT_TAG_UNRESOLVED: {
-		description: 'Member component tag must come from an import: a Markless build error.',
+		description:
+			'Component tag must name an imported or declared component: a Markless build error.',
 		internal: false,
 		guide: false,
 		before: false,

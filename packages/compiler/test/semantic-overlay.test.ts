@@ -101,7 +101,8 @@ test('overlay on a component element is refused with MARKLESS_OVERLAY_HOST_ELEME
 	// by design. Accepting it on a component would be useless but silent.
 	const graph = await graphOf(
 		'ComponentOverlay',
-		`export function App() @{
+		`import { Dialog } from './dialog.tsrx';
+export function App() @{
 		<main><Dialog overlay>Menu</Dialog></main>
 	}`,
 	);
