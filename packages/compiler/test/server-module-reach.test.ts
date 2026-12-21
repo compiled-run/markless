@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { compileTsrxModule } from '../src/index.ts';
+import { compileTsrxModule, emitPageReloadRunnerModule } from '../src/index.ts';
 
 const SERVER = './server/reads.ts';
 
@@ -32,7 +32,10 @@ export default function Report() @{
 }
 `);
 	expect(result.drawnInBrowser).toBe(false);
-	expect(beforeShownKinds).toEqual(['async-computed-runner']);
+	expect(beforeShownKinds).toEqual([]);
+	expect(result.pageReloads).toEqual([
+		{ symbolId: expect.any(String), graphNodeId: 'computed:total' },
+	]);
 	expect(result.browserRunSites).toEqual([]);
 });
 
@@ -188,8 +191,10 @@ export default function Report() @{
 	]);
 });
 
-test('an async value with no input re-asks after a handler on the page saves, so it stays browser code', async () => {
-	const { reach: result } = await reach(`
+test('an async value with no input on a page with a handler reloads from the page, so its runner never ships', async () => {
+	const compiled = await compileTsrxModule({
+		filename: 'pages/report.tsrx',
+		source: `
 import { computed, state } from '@markless/core';
 import { totalFor } from '${SERVER}';
 
@@ -201,14 +206,46 @@ export default function Report() @{
 		<button onClick={() => sent++}>Send</button>
 	</main>
 }
-`);
+`,
+		symbols: [],
+		serverModuleImports: [SERVER],
+	});
+	const result = compiled.serverModuleReach;
+	const runner = compiled.symbolResolver.symbols.find((symbol) => symbol.kind === 'async-computed-runner');
 	expect(result.beforeShownSymbolIds).toEqual([]);
+	expect(result.browserRunSites).toEqual([]);
+	expect(result.pageReloads).toEqual([{ symbolId: runner?.id, graphNodeId: 'computed:total' }]);
+});
+
+test('an async value whose input the browser changes stays browser code, not a page reload', async () => {
+	const { reach: result } = await reach(`
+import { computed, state } from '@markless/core';
+import { totalFor } from '${SERVER}';
+
+export default function Report() @{
+	let jobs = state(1);
+	const total = computed(async () => totalFor(jobs));
+	<main>
+		@try { <p>{total}</p> } @pending { <p>Loading</p> }
+		<button onClick={() => jobs++}>More</button>
+	</main>
+}
+`);
+	expect(result.pageReloads).toEqual([]);
 	expect(result.browserRunSites).toEqual([
 		expect.objectContaining({
 			kind: 'async-computed-runner',
-			runsWhen: expect.stringContaining('after a handler on the page saves'),
+			runsWhen: 'it runs again in the browser when `jobs` changes',
 		}),
 	]);
+});
+
+test('a page reload runner asks the page for its own node and imports nothing of the authored read', async () => {
+	const source = emitPageReloadRunnerModule('symbol:3', 'computed:total');
+	expect(source).toContain('export function symbol_3(context)');
+	expect(source).toContain('marklessAskPage(context, "computed:total")');
+	expect(source).toContain('from "@markless/web/fns/ask-page"');
+	expect(source).not.toContain('server');
 });
 
 test('a module with no server module import gets the empty fact', async () => {
@@ -228,176 +265,7 @@ export default function Report() @{
 		passId: 'server-only-props',
 		drawnInBrowser: true,
 		beforeShownSymbolIds: [],
+		pageReloads: [],
 		browserRunSites: [],
 	});
-});
-
-const SAVING_CHILD = `
-import { state } from '@markless/core';
-
-export function SaveButton() @{
-	let status = state('idle');
-	<button onClick={async () => { await fetch('/api/save', { method: 'POST' }); status = 'saved'; }}>{status}</button>
-}
-`;
-
-const READING_CHILD = `
-import { computed } from '@markless/core';
-import { totalFor } from '../server/reads.ts';
-
-export function TotalPanel() @{
-	const total = computed(async () => totalFor(2));
-	<section>@try { <p>{total}</p> } @pending { <p>Loading</p> }</section>
-}
-`;
-
-async function compileFile(
-	filename: string,
-	source: string,
-	options: {
-		readonly serverModuleImports?: readonly string[];
-		readonly imports?: Readonly<Record<string, Awaited<ReturnType<typeof compileTsrxModule>>>>;
-	} = {},
-) {
-	return compileTsrxModule({
-		filename,
-		moduleId: filename,
-		source,
-		symbols: [],
-		...(options.serverModuleImports
-			? { serverModuleImports: options.serverModuleImports }
-			: {}),
-		...(options.imports
-			? {
-					importedModuleInterfaces: Object.fromEntries(
-						Object.entries(options.imports).map(([specifier, compiled]) => [
-							specifier,
-							compiled.moduleGraphInterface,
-						]),
-					),
-				}
-			: {}),
-	});
-}
-
-test('a handler in a component of another file the page renders makes a no-input server read browser code, and the reason names it', async () => {
-	const child = await compileFile('components/save-button.tsrx', SAVING_CHILD);
-	expect(child.moduleGraphInterface.render.components[0]?.pageHandler).toEqual({
-		componentName: 'SaveButton',
-		file: 'components/save-button.tsrx',
-	});
-	const page = await compileFile(
-		'pages/report.tsrx',
-		`
-import { computed } from '@markless/core';
-import { totalFor } from '${SERVER}';
-import { SaveButton } from '../components/save-button.tsrx';
-
-export default function Report() @{
-	const total = computed(async () => totalFor(2));
-	<main>@try { <p>{total}</p> } @pending { <p>Loading</p> }<SaveButton /></main>
-}
-`,
-		{ serverModuleImports: [SERVER], imports: { '../components/save-button.tsrx': child } },
-	);
-	expect(page.serverModuleReach.beforeShownSymbolIds).toEqual([]);
-	expect(page.serverModuleReach.browserRunSites).toEqual([
-		expect.objectContaining({
-			kind: 'async-computed-runner',
-			runsWhen:
-				'it runs again in the browser after a handler on the page saves (refresh after a save), and `SaveButton` (components/save-button.tsrx) has a handler',
-		}),
-	]);
-});
-
-test('a file whose no-input server read has no handler beside it publishes the read for the page that renders it', async () => {
-	const child = await compileFile('components/total-panel.tsrx', READING_CHILD, {
-		serverModuleImports: ['../server/reads.ts'],
-	});
-	expect(child.serverModuleReach.beforeShownSymbolIds).toHaveLength(1);
-	expect(child.moduleGraphInterface.render.components[0]?.serverReadsBeforeShown).toEqual([
-		{
-			componentName: 'TotalPanel',
-			file: 'components/total-panel.tsrx',
-			what: 'the async computed "total" (`async () => totalFor(2)`)',
-			importSources: ['../server/reads.ts'],
-		},
-	]);
-});
-
-test.each([
-	[
-		'its own handler',
-		`
-import { state } from '@markless/core';
-import { TotalPanel } from '../components/total-panel.tsrx';
-
-export default function Report() @{
-	let sent = state(0);
-	<main><TotalPanel /><button onClick={() => sent++}>Send</button></main>
-}
-`,
-		'`Report` (pages/report.tsrx) has a handler',
-	],
-	[
-		'a handler in a sibling from a third file',
-		`
-import { TotalPanel } from '../components/total-panel.tsrx';
-import { SaveButton } from '../components/save-button.tsrx';
-
-export default function Report() @{
-	<main><TotalPanel /><SaveButton /></main>
-}
-`,
-		'`SaveButton` (components/save-button.tsrx) has a handler',
-	],
-])(
-	'a page that renders a server read from another file and has %s reports the read as re-run after a save, naming the component with the handler',
-	async (_, source, holder) => {
-		const reader = await compileFile('components/total-panel.tsrx', READING_CHILD, {
-			serverModuleImports: ['../server/reads.ts'],
-		});
-		const saver = await compileFile('components/save-button.tsrx', SAVING_CHILD);
-		const page = await compileFile('pages/report.tsrx', source, {
-			imports: {
-				'../components/total-panel.tsrx': reader,
-				'../components/save-button.tsrx': saver,
-			},
-		});
-		expect(page.serverModuleReach.readsAfterSave).toEqual([
-			{
-				read: {
-					componentName: 'TotalPanel',
-					file: 'components/total-panel.tsrx',
-					what: 'the async computed "total" (`async () => totalFor(2)`)',
-					importSources: ['../server/reads.ts'],
-				},
-				runsWhen: `it runs again in the browser after a handler on the page saves (refresh after a save), and ${holder}`,
-			},
-		]);
-	},
-);
-
-test('a page that renders a server read from another file and no handler anywhere passes the read on and refuses nothing', async () => {
-	const reader = await compileFile('components/total-panel.tsrx', READING_CHILD, {
-		serverModuleImports: ['../server/reads.ts'],
-	});
-	const page = await compileFile(
-		'pages/report.tsrx',
-		`
-import { TotalPanel } from '../components/total-panel.tsrx';
-
-export default function Report() @{
-	<main><TotalPanel /></main>
-}
-`,
-		{ imports: { '../components/total-panel.tsrx': reader } },
-	);
-	expect(page.serverModuleReach.readsAfterSave).toBeUndefined();
-	expect(page.moduleGraphInterface.render.components[0]?.serverReadsBeforeShown).toEqual([
-		expect.objectContaining({
-			componentName: 'TotalPanel',
-			file: 'components/total-panel.tsrx',
-		}),
-	]);
 });

@@ -58,6 +58,8 @@ import {
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
+import { renderPageValues } from '../../../../web/src/render-page-values.ts';
+import { PAGE_VALUES_HEADER } from '@markless/web/fns/page-values-protocol';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -430,6 +432,22 @@ export function createServerEntry(options: ServerEntryOptions) {
 			url: new URL(url),
 			status,
 		};
+		const askedValues = fragment ? null : request.headers.get(PAGE_VALUES_HEADER);
+		if (askedValues !== null) {
+			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
+			const graphNodeIds = askedGraphNodeIds(askedValues);
+			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
+			// The page's own load with the same request: it answers only what that load would put in the payload.
+			const values = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
+			return new Response(
+				JSON.stringify(values),
+				http.commit(status, {
+					'content-type': 'application/json;charset=utf-8',
+					'cache-control': 'no-store',
+					vary: PAGE_VALUES_HEADER,
+				}),
+			);
+		}
 		const documentModule = options.documentModuleLoader
 			? ((await options.documentModuleLoader()) as DocumentModule)
 			: undefined;
@@ -625,6 +643,14 @@ export function createServerEntry(options: ServerEntryOptions) {
 	}
 
 	return { fetch, linkBridgeModules };
+}
+
+function askedGraphNodeIds(header: string): ReadonlySet<string> | undefined {
+	try {
+		return new Set(header.split(',').filter(Boolean).map(decodeURIComponent));
+	} catch {
+		return undefined;
+	}
 }
 
 function flattenError(error: unknown): string {

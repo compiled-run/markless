@@ -143,7 +143,7 @@ export type {
 	ModuleCallReach,
 } from './passes/semantic-graph/call-reach-types.ts';
 export { lowerStateAccess } from './passes/state-lowering.ts';
-export { emitSymbolModules } from './passes/symbol-modules.ts';
+export { emitPageReloadRunnerModule, emitSymbolModules } from './passes/symbol-modules.ts';
 export {
 	createSymbolResolverModuleManifest,
 	emitSymbolResolverHelpersModule,

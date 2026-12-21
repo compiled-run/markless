@@ -64,6 +64,7 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 				passId: 'server-only-props',
 				drawnInBrowser: true,
 				beforeShownSymbolIds: [],
+				pageReloads: [],
 				browserRunSites: [],
 			},
 			boundSymbolResolver: { rows: [] },

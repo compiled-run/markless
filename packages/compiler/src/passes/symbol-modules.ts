@@ -4897,6 +4897,17 @@ function asyncRunnerModuleScopeCarry(input: AsyncComputedRunnerEmissionInput): {
 	};
 }
 
+/** The runner of an async value the browser never runs: it asks the page's own address for the value instead. */
+export function emitPageReloadRunnerModule(symbolId: string, graphNodeId: string): string {
+	return [
+		'import { marklessAskPage } from "@markless/web/fns/ask-page";',
+		`export function ${symbolExportName(symbolId)}(context) {`,
+		`  return marklessAskPage(context, ${JSON.stringify(graphNodeId)});`,
+		'}',
+		'',
+	].join('\n');
+}
+
 function symbolExportName(symbolId: string): string {
 	const name = symbolId.replace(/[^$0-9A-Z_a-z]/g, '_');
 	if (/^[$A-Z_a-z]/.test(name)) return name;

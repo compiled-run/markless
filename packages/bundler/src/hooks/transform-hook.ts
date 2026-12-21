@@ -158,16 +158,6 @@ async function runTransformSteps(request: TransformRequest) {
 		linked.linkedChildHasBrowserTriggers,
 	);
 	throwIfLinkPending(request.transformInput, transformed);
-	const refuseReadsAfterSave = request.ctx.internalOptions.serverReadAfterSaveMessage;
-	if (transformed.serverReadsAfterSave && refuseReadsAfterSave)
-		throw new Error(
-			refuseReadsAfterSave(
-				currentEnvironment,
-				request.source,
-				transformed.serverReadsAfterSave,
-				request.ctx.getRoot() ?? '',
-			),
-		);
 	registerFinalTransformArtifacts(request, transformed);
 	reportCompilerWarnings(request, transformed);
 	recordLinkedTransform(request, transformed, linkedTransformInput, linked);

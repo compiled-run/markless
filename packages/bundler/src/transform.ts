@@ -18,6 +18,7 @@ import {
 	importedRowTemplateMints,
 	importedSymbolRoutes,
 	linkedRenderDataBoundarySymbols,
+	emitPageReloadRunnerModule,
 	moduleInterfaceHash,
 	prerenderInterfacesComplete,
 	type BoundSymbolResolverRow,
@@ -347,18 +348,26 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiledForAllClasses.runtimeDemandMap;
 	// Only the client build passes server module imports, so only its compile names before-shown symbols.
 	const beforeShown = new Set(compiledForAllClasses.serverModuleReach.beforeShownSymbolIds);
+	const pageReloads = new Map(
+		compiledForAllClasses.serverModuleReach.pageReloads.map((reload) => [reload.symbolId, reload] as const),
+	);
 	const compiled = {
 		...compiledForAllClasses,
 		runtimeDemandMap: servedScalarPlans
 			? withServedScalarDemand(classDemandMap, servedScalarPlans)
 			: classDemandMap,
-		// Code that runs only before the page is shown and reaches a server module ships in no browser chunk.
-		...(beforeShown.size > 0 && {
+		// Code that runs only before the page is shown and reaches a server module ships in no browser chunk; an async
+		// value's runner ships as a request for its value from the page's own address.
+		...((beforeShown.size > 0 || pageReloads.size > 0) && {
 			symbolModules: {
 				...compiledForAllClasses.symbolModules,
-				modules: compiledForAllClasses.symbolModules.modules.filter(
-					(module) => !beforeShown.has(module.symbolId),
-				),
+				modules: compiledForAllClasses.symbolModules.modules.flatMap((module) => {
+					if (beforeShown.has(module.symbolId)) return [];
+					const reload = pageReloads.get(module.symbolId);
+					return reload
+						? [{ ...module, source: emitPageReloadRunnerModule(reload.symbolId, reload.graphNodeId) }]
+						: [module];
+				}),
 			},
 		}),
 	};
@@ -1055,9 +1064,6 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
 		...(compiled.serverModuleReach.drawnInBrowser ? {} : { drawnInBrowser: false as const }),
-		...(compiled.serverModuleReach.readsAfterSave?.length
-			? { serverReadsAfterSave: compiled.serverModuleReach.readsAfterSave }
-			: {}),
 		stylesheetImports,
 		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),

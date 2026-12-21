@@ -16,6 +16,8 @@ export default function KeepsWhatIsOnScreen() @{
 			<p>Loading</p>
 		}
 		<div style="height: 3000px">{'Tall'}</div>
-		<button type="button" data-save onClick={() => fetch('/api/rows', { method: 'POST' })}>{'Add'}</button>
+		<button type="button" data-save onClick={async () => {
+			await fetch('/api/rows', { method: 'POST' });
+		}}>{'Add'}</button>
 	</main>
 }

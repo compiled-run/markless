@@ -6,7 +6,6 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	SemanticGraphArtifact,
 	SemanticGraphInput,
-	ServerReadAfterSave,
 } from '@markless/compiler';
 
 export type MarklessEnvironment = 'client' | 'server' | 'lib';
@@ -149,8 +148,6 @@ export interface TransformTsrxModuleResult {
 	moduleImports: SemanticGraphArtifact['moduleImports'];
 	/** False when code that runs before the page is shown reads a server module: the browser never draws this page. */
 	drawnInBrowser?: false;
-	/** Server reads of rendered components' files that a handler this module brings to the page re-runs after a save. */
-	serverReadsAfterSave?: ReadonlyArray<ServerReadAfterSave>;
 	/** The resolved ids of the stylesheets the module imports for their effect, in source order. */
 	stylesheetImports: ReadonlyArray<string>;
 	/** Each import but `import type`, in source order: a stylesheet by its resolved id, any other by its specifier. */

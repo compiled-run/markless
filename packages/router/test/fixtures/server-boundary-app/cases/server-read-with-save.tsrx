@@ -7,12 +7,14 @@ export default function RowsWithSave() @{
 
 	<main>
 		@try {
-			<ul data-rows>
-				@for (const row of rows; key row) {
-					<li>{row}</li>
-				}
-			</ul>
-			<p data-count>{rows.length}</p>
+			<>
+				<ul data-rows>
+					@for (const row of rows; key row) {
+						<li>{row}</li>
+					}
+				</ul>
+				<p data-count>{rows.length}</p>
+			</>
 		} @pending {
 			<p>Loading</p>
 		}

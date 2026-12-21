@@ -8,7 +8,6 @@ import {
 	testProvesGlobalPresent,
 	type BrowserRunSite,
 	type PlainExportsArtifact,
-	type ServerReadAfterSave,
 } from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
 import { CALL_REACH_RESOLVE } from '../hooks/call-reach.ts';
@@ -435,11 +434,9 @@ export type BrowserRunSites = (id: string) => BrowserRunSite | undefined;
 
 const noSites: BrowserRunSites = () => undefined;
 
-type SiteWords = Pick<BrowserRunSite, 'what' | 'runsWhen'>;
+const siteLine = (site: BrowserRunSite) => `      ${site.what} is browser code: ${site.runsWhen}`;
 
-const siteLine = (site: SiteWords) => `      ${site.what} is browser code: ${site.runsWhen}`;
-
-const browserRunFix = (sites: ReadonlySet<SiteWords>) =>
+const browserRunFix = (sites: Set<BrowserRunSite>) =>
 	sites.size === 0
 		? []
 		: [
@@ -550,31 +547,6 @@ export function serverInBrowserMessage(
 		'Fix: inside `if (import.meta.env.SSR)`, load the code that reads it with `await import(...)`; in the browser half, fetch an API route that calls it.',
 		...browserRunFix(named),
 		...plainExportFix(carried),
-	].join('\n');
-}
-
-/** Server reads the compile of `importer` found a handler on the same page re-runs in the browser after a save. */
-export function serverReadAfterSaveMessage(
-	environment: string,
-	importer: string,
-	reads: readonly ServerReadAfterSave[],
-	root: string,
-): string {
-	const sites = new Set(reads.map(({ read, runsWhen }) => ({ what: read.what, runsWhen })));
-	const sections = reads.map(({ read, runsWhen }) =>
-		[
-			`  ${displayId(importer, root)}`,
-			`  → ${read.file}`,
-			siteLine({ what: read.what, runsWhen }),
-			...read.importSources.map((source) => `  → ${source}`),
-		].join('\n'),
-	);
-	return [
-		`${SERVER_IN_BROWSER_ERROR}: server-only code is reachable from the browser build ("${environment}").`,
-		'',
-		...sections,
-		'',
-		...browserRunFix(sites),
 	].join('\n');
 }
 
