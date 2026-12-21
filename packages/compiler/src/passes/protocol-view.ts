@@ -5,6 +5,7 @@ import {
 	type ProtocolSubmitEventFacts,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
+import type { FieldReads } from '@markless/web/fns/field-properties';
 import {
 	asyncComputedGraphNodeIds,
 	browserGraphReads,
@@ -1950,11 +1951,13 @@ function mergeForwardedEvents<
 		readonly hostNodeId: string;
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
+		readonly fieldReads?: FieldReads['fieldReads'];
 	},
 	F extends {
 		readonly hostNodeId: string;
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
+		readonly fieldReads?: FieldReads['fieldReads'];
 	},
 >(own: ReadonlyArray<T>, forwarded: ReadonlyArray<F>): ReadonlyArray<T | F> {
 	if (forwarded.length === 0) return own;
@@ -1973,6 +1976,7 @@ function mergeForwardedEvents<
 		merged[at] = {
 			...merged[at]!,
 			symbolIds: [...merged[at]!.symbolIds, ...event.symbolIds],
+			...protocolFieldReads([merged[at]!.fieldReads, event.fieldReads]),
 		};
 	}
 	return [...merged, ...appended];
@@ -2065,12 +2069,19 @@ function withBehaviorSymbols<Behavior extends { readonly hostNodeId: string }>(
 	});
 }
 
+function protocolFieldReads(
+	lists: ReadonlyArray<FieldReads['fieldReads']> = [],
+): FieldReads {
+	const fieldReads = [...new Set(lists.flatMap((list) => list ?? []))].sort();
+	return fieldReads.length ? { fieldReads } : {};
+}
+
 // The analyzer's submit facts for this event's host, carried on its record so the runtime reads no DOM to learn them.
 // `relayedProp`: the handler is the component's own prop handed over as is, so composition gives the record the cancel its parent passed in that prop.
 function submitEventFacts(
 	input: Pick<ProtocolViewPayloadInput, 'semanticGraph'>,
 	event: { readonly hostNodeId: string; readonly eventName: string },
-): ProtocolSubmitEventFacts & { readonly relayedProp?: string } {
+): ProtocolSubmitEventFacts & FieldReads & { readonly relayedProp?: string } {
 	const same = input.semanticGraph?.events.filter(
 		(candidate) =>
 			candidate.hostNodeId === event.hostNodeId && candidate.eventName === event.eventName,
@@ -2083,5 +2094,6 @@ function submitEventFacts(
 			authoredSubmitAriaDisabled: true,
 		}),
 		...(inPlace && { inPlaceSubmit: inPlace }),
+		...protocolFieldReads(same?.map((candidate) => candidate.fieldReads)),
 	};
 }

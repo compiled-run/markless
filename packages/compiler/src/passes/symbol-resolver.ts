@@ -173,6 +173,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 					}
 				: {}),
 			...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+			...(event.fieldReads && !event.relayedPropName ? { seesFieldAtEvent: true as const } : {}),
 		});
 	}
 
@@ -239,6 +240,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 						}
 					: {}),
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+				...(prop.fieldReads ? { seesFieldAtEvent: true as const } : {}),
 			});
 		}
 	}

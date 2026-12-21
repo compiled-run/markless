@@ -4,6 +4,7 @@ import type {
 	ProtocolStatePayload,
 	ProtocolViewPayload,
 } from '@markless/serializer';
+import type { FieldProperty } from '@markless/web/fns/field-properties';
 import type {
 	ProtocolRepeatKeyParts,
 	ProtocolSharedScope,
@@ -415,6 +416,8 @@ export type SemanticComponentPropBinding =
 			// to cross the edge with it or the default action wins.
 			readonly hasSyncPolicyCandidate?: boolean;
 			readonly syncPolicy?: SemanticSyncPolicy;
+			/** The properties of the event's form field this callback reads or writes. */
+			readonly fieldReads?: ReadonlyArray<FieldProperty>;
 	  }
 	// An element() handle written into an IDREF attribute on a CHILD COMPONENT
 	// tag. The value that crosses the edge is the id minted for the referenced
@@ -1330,6 +1333,8 @@ export type SemanticEvent = {
 	 * field in it is bound. `navigate`: any other form a GET submit may leave, whose GET submits are followed in place.
 	 */
 	readonly inPlaceSubmit?: 'reset' | 'keep' | 'navigate';
+	/** The properties of the event's form field this handler reads or writes. */
+	readonly fieldReads?: ReadonlyArray<FieldProperty>;
 };
 
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
@@ -2839,6 +2844,8 @@ export type PlannedSymbol =
 			}>;
 			// A rejection from this handler publishes the runner of its nearest `@catch` boundary as failed.
 			readonly catchRunnerGraphNodeId?: string;
+			/** The handler sees its event's form field as it was at the event. */
+			readonly seesFieldAtEvent?: true;
 	  }
 	| {
 			readonly id: string;
@@ -2861,6 +2868,8 @@ export type PlannedSymbol =
 				readonly resets: ReadonlyArray<ReadonlyArray<string>>;
 			}>;
 			readonly catchRunnerGraphNodeId?: string;
+			/** The handler sees its event's form field as it was at the event. */
+			readonly seesFieldAtEvent?: true;
 	  }
 	| {
 			readonly id: string;

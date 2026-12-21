@@ -681,6 +681,39 @@ mistakes here, they are unrepresentable. (Prior art: Ryan Carniato's
 derived-first direction for Solid 2.0 — "you don't need effects; computed is
 your effect.")
 
+### What a handler sees of its form field
+
+A handler's code can arrive after the visitor has typed again. Until its first
+`await`, a handler still finds the field as it was at its own event: three
+`onInput` handlers for `x`, `y`, `z` read `x`, `xy`, `xyz`. After an `await` it
+finds the field as it stands, as any DOM handler does.
+
+What such a handler writes to its field, itself or by setting the state the
+field shows, lands under what was typed since: Escape that clears the field,
+followed by typing before its code arrived, clears the old text and keeps the
+new. A write to a checkbox, a select or a picked value (a date, a color) keeps
+the visitor's later choice.
+
+The semantic graph pass records on each event record which properties its
+handlers read or write (`fieldReads`: `value`, `checked`, `selectedIndex`,
+`selectionStart`, `selectionEnd`, `valueAsDate`, `valueAsNumber`), through
+`event.target`, `event.currentTarget`, a local that holds one, an `element()`
+handle in a keyboard, paste or edit event, or state the field's `value` or
+`checked` shows. An `input` or `change` handler that passes the event on counts
+as reading `value` and `checked`. A page with such a record carries a small
+inline listener that notes those properties as each event fires, and only those
+handlers are compiled to run with the note; every other page is served
+unchanged.
+
+Not covered: the text of a `contenteditable` element, `selectedOptions`,
+another control's field read from a click, a keyboard handler or a component's
+callback that passes the event to a function, a handler passed through a
+component to an element that has its own handler for the same event, unless that
+one reads the field too, and `onDocument*` and `onWindow*` handlers. These read
+the field as it stands. Validated by `packages/compiler/test/event-field-reads.test.ts`,
+`packages/bundler/test/field-capture.test.ts` and
+`packages/router/test/vite/palette-port.test.ts`.
+
 ### A received callback as the handler
 
 A component may hand a callback prop it received straight to an event prop, on

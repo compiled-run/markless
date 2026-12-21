@@ -13,6 +13,7 @@ import {
 	walkNode,
 	type AnyNode,
 } from '../../ast/nodes.ts';
+import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise, isFunctionNode } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
@@ -1684,6 +1685,7 @@ function collectAttribute(
 						: [],
 				hasSyncPolicyCandidate,
 				syncPolicy,
+				...eventFieldReadsField(handler?.node, normalizeEventName(attributeName), ownerTagName ?? undefined, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),

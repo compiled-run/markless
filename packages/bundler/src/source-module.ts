@@ -346,6 +346,8 @@ export function emitSourceModule(input: {
 	readonly hasIdleEvents?: boolean;
 	/** The document and window record names this module's own elements own (`document.keydown`). */
 	readonly globalEventNames?: ReadonlyArray<string>;
+	/** The events whose handlers read their form field, and the properties they read. */
+	readonly fieldReads?: { readonly eventNames: ReadonlyArray<string>; readonly properties: ReadonlyArray<string> };
 	readonly runtimeDemandMap?: unknown;
 	readonly scalarActions?: RuntimeDemandMapArtifact['actions'];
 	// Plain-SSR actions whose closure plans a composing page may route to.
@@ -451,6 +453,7 @@ export function emitSourceModule(input: {
 		input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0
 			? emitGlobalEventRelayInstall(input.globalEventNames!)
 			: null,
+		input.environment === 'client' && input.fieldReads ? emitFieldCaptureInstall(input.fieldReads) : null,
 		// And the same split again for the row mints. A CSR mount reaches
 		// the resume runtime through THIS module and never evaluates a resume
 		// module, so without the loader here its rows silently never build in
@@ -679,6 +682,17 @@ export function emitIdleTriggerInstall(): string {
 	return [
 		"import { installMarklessIdle } from '@markless/web/fns/idle-trigger';",
 		'installMarklessIdle();',
+	].join('\n');
+}
+
+/** A page rendered in the browser has no served capture; one that was served already hears these events. */
+export function emitFieldCaptureInstall(reads: {
+	readonly eventNames: ReadonlyArray<string>;
+	readonly properties: ReadonlyArray<string>;
+}): string {
+	return [
+		"import { captureEventFields } from '@markless/web/fns/field-capture';",
+		`captureEventFields(${JSON.stringify(reads.eventNames)}, ${JSON.stringify(reads.properties)});`,
 	].join('\n');
 }
 

@@ -1,4 +1,5 @@
 import type {
+	SemanticEvent,
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticGraphDiagnostic,
@@ -15,6 +16,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS } from './event-field-reads.ts';
 import type { AuthoredAriaBusy, MutableSemanticGraphArtifact } from './types.ts';
 
 type RefreshGraph = Pick<
@@ -331,19 +333,48 @@ function boundaryReads(
 
 // The graph nodes the element's own event handlers write.
 function hostWrites(graph: RefreshGraph, hostNodeId: string): ReadonlySet<string> {
-	const written = new Set<string>();
-	for (const event of graph.events) {
-		const span = event.handlerSpan;
-		if (event.hostNodeId !== hostNodeId || !span) continue;
-		for (const write of graph.stateWrites) {
-			const at = write.targetSpan?.start;
-			if (at === undefined || at < span.start || at > span.end) continue;
-			const [root] = splitStaticGraphPath(write.target);
-			const binding = root
-				? graphBindingMap(graph, null, write.componentName).get(root)
-				: undefined;
-			if (binding) written.add(binding.id);
-		}
-	}
-	return written;
+	return new Set(
+		graph.events.flatMap((event) => (event.hostNodeId === hostNodeId ? eventWrites(graph, event) : [])),
+	);
+}
+
+function eventWrites(graph: RefreshGraph, event: SemanticEvent): ReadonlyArray<string> {
+	const span = event.handlerSpan;
+	if (!span) return [];
+	return graph.stateWrites.flatMap((write) => {
+		const at = write.targetSpan?.start;
+		if (at === undefined || at < span.start || at > span.end) return [];
+		const [root] = splitStaticGraphPath(write.target);
+		const binding = root ? graphBindingMap(graph, null, write.componentName).get(root) : undefined;
+		return binding ? [binding.id] : [];
+	});
+}
+
+/** A handler that writes the state a field shows changes that field, as one that assigns to it does. */
+export function markBoundFieldWrites(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
+	hostParents: ReadonlyMap<string, string>,
+): void {
+	const shown = graph.templateReads.filter(
+		(read) => read.target.kind === 'property' && (read.target.name === 'value' || read.target.name === 'checked'),
+	);
+	if (shown.length === 0) return;
+	const { readNodes, inputsOf, hostsById } = refreshContext(graph);
+	const fields = shown.flatMap((read) => {
+		if (!FIELD_TAGS.has(hostsById.get(read.hostNodeId)?.tagName ?? '')) return [];
+		const around = new Set<string>();
+		for (let host: string | undefined = read.hostNodeId; host; host = hostParents.get(host)) around.add(host);
+		const nodes = readNodes(read).flatMap((node) => [node, ...inputsOf(node)]);
+		return [{ property: (read.target as { readonly name: 'value' | 'checked' }).name, around, nodes: new Set(nodes) }];
+	});
+	graph.events = graph.events.map((event) => {
+		if (!FOCUSED_FIELD_EVENTS.has(event.eventName)) return event;
+		const near = fields.filter((field) => field.around.has(event.hostNodeId));
+		if (near.length === 0) return event;
+		const writes = eventWrites(graph, event);
+		const written = near.flatMap((field) => (writes.some((node) => field.nodes.has(node)) ? [field.property] : []));
+		return written.length === 0
+			? event
+			: { ...event, fieldReads: [...new Set([...(event.fieldReads ?? []), ...written])].sort() };
+	});
 }

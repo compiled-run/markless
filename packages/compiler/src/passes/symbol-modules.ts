@@ -6477,6 +6477,8 @@ export type EventHandlerEmissionInput = {
 /** The body of the `/* scalar leaf marker: ... *\/` comment, delimiters excluded. */
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
+const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
 	kind: 'named',
@@ -6750,8 +6752,17 @@ export function buildEventHandlerEmission(
 				}),
 			),
 			...declarationStatements,
+			...(symbol.seesFieldAtEvent
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_AT_EVENT_FN,
+							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
 			exportNamedDeclarationNode(
-				eventHandlerFunctionNode(exportName, isAsync, [
+				fieldAtEventNode(symbol, eventHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
 					...(importedReference ? [] : eventHandlerParameterStatements(input)),
@@ -6763,7 +6774,7 @@ export function buildEventHandlerEmission(
 								]),
 							]
 						: bodyStatements),
-				], symbol),
+				], symbol)),
 			),
 		]),
 		source: carried.source,
@@ -6974,6 +6985,31 @@ function eventHandlerFunctionNode(
 			],
 		},
 	};
+}
+
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
+function fieldAtEventNode(symbol: EventHandlerSymbol, handler: EmissionNode): EmissionNode {
+	if (!symbol.seesFieldAtEvent) return handler;
+	return {
+		...handler,
+		async: false,
+		body: {
+			type: 'BlockStatement',
+			body: [
+				returnStatementNode(
+					callNode(identifierNode(FIELD_AT_EVENT_FN), [
+						identifierNode('context'),
+						{
+							...handler,
+							type: 'ArrowFunctionExpression',
+							id: null,
+							expression: false,
+						} as EmissionNode,
+					]),
+				),
+			],
+		},
+	} as EmissionNode;
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.

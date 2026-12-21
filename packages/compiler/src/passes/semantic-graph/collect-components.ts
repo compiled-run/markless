@@ -1,5 +1,5 @@
 import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
-import { isEventAttribute } from '../../ast/events.ts';
+import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
 import {
 	expressionSource,
@@ -66,6 +66,7 @@ import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import { namedHandler } from './named-handler.ts';
+import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
 	collectDefinitionReads,
@@ -424,6 +425,12 @@ function componentPropBindings(
 				sourceSpan: sourceSpan(factoryCall ?? callback, state.filename),
 				...(hasSyncPolicyCandidate ? { hasSyncPolicyCandidate } : {}),
 				...(syncPolicy ? { syncPolicy } : {}),
+				...eventFieldReadsField(
+					callback,
+					isEventAttribute(name) ? normalizeEventName(name) : '',
+					undefined,
+					state,
+				),
 				...(handlerMayReturnPromise(callback)
 					? {
 							returnsPromise: true as const,
