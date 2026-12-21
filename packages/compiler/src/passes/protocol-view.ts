@@ -1,6 +1,7 @@
 import {
 	ASYNC_BOUNDARY_ARM,
 	ASYNC_PROTOCOL_VERSION,
+	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	type ProtocolRowTemplateSlotValue,
 	type ProtocolSubmitEventFacts,
 	type ProtocolViewPayload,
@@ -223,6 +224,8 @@ function protocolAsyncBoundaryReads(
 			return;
 		}
 		for (const dependency of computed.dependencies ?? []) {
+			// The boundary follows the sync computed itself, which moves with the prop; a placement may pass that prop a literal.
+			if (dependency.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)) continue;
 			visit(dependency.graphNodeId, source, dependency.path);
 		}
 	};
