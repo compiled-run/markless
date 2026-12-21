@@ -4,6 +4,7 @@
 import type { LinkedModuleChildResolution, SemanticGraphInput } from '@markless/compiler';
 import type { BuildResultsFor } from '../build-time-setup/plugin.ts';
 import type { serverModuleImports } from './server-module-imports.ts';
+import type { serverReadAfterSaveMessage } from '../vite/browser-node-guard.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -52,6 +53,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	buildResults?: BuildResultsFor;
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
 	serverModuleImports?: typeof serverModuleImports;
+	// Set by the Vite plugin with the walk above: words the client build stops with when a save re-runs a server read.
+	serverReadAfterSaveMessage?: typeof serverReadAfterSaveMessage;
 };
 
 export type MarklessHookContext = {
