@@ -1,6 +1,6 @@
 import { state } from '@markless/core';
-import { Middle } from '../components/middle.tsrx';
-import { BasketPanel, ClassRowsPanel, CounterPanel, IconPanel, NestedPanel, TagRowsPanel } from '../components/panels.tsrx';
+import { Middle } from '../../components/middle.tsrx';
+import { BasketPanel, ClassRowsPanel, CounterPanel, IconPanel, NestedPanel, TagRowsPanel } from '../../components/panels.tsrx';
 
 const OWNER = { name: 'ada' };
 const BASKET = [{ id: 'f', name: 'fig', tone: 'blue' }];

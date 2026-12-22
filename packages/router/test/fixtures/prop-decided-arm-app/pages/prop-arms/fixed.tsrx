@@ -1,6 +1,6 @@
 import { state } from '@markless/core';
-import { FixedPanel } from '../components/fixed-panel.tsrx';
-import { CounterPanel, NestedPanel, PickPanel, TagRowsPanel, TallyPanel } from '../components/panels.tsrx';
+import { FixedPanel } from '../../components/fixed-panel.tsrx';
+import { CounterPanel, NestedPanel, PickPanel, TagRowsPanel, TallyPanel } from '../../components/panels.tsrx';
 
 const FRUITS = [{ id: 'f', name: 'fig', tone: 'blue' }];
 

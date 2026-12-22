@@ -1,6 +1,6 @@
 import { computed } from '@markless/core';
-import { IconPanel } from '../components/panels.tsrx';
-import { loadFlag } from '../src/flag.ts';
+import { IconPanel } from '../../components/panels.tsrx';
+import { loadFlag } from '../../src/flag.ts';
 
 export default function Saved() @{
 	const flag = computed(async () => loadFlag());

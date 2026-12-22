@@ -1,5 +1,5 @@
-import { OwnSave } from '../src/buttons.tsrx';
-import { addVisit } from '../src/visits.ts';
+import { OwnSave } from '../../src/saves-from/buttons.tsrx';
+import { addVisit } from '../../src/saves-from/visits.ts';
 
 export default function NothingLoaded() @{
 	<main>

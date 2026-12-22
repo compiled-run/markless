@@ -214,7 +214,6 @@
 		"packages/router/test/vite/prerender-stale-output.test.ts",
 		"packages/router/test/vite/preset-client-output.test.ts",
 		"packages/router/test/vite/production-error-page.test.ts",
-		"packages/router/test/vite/prop-decided-arm.test.ts",
 		"packages/router/test/vite/query-in-place.test.ts",
 		"packages/router/test/vite/repeat-key-from-fields.test.ts",
 		"packages/router/test/vite/request-context.test.ts",
@@ -227,7 +226,6 @@
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
-		"packages/router/test/vite/save-from-arrow.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
@@ -532,6 +530,12 @@
 				"peakMb": 1695,
 				"run": "44705540466",
 				"why": "runs `pnpm exec vp pack` on @markless/router through execFile, outside the build slot"
+			},
+			{
+				"test": "packages/router/test/vite/server-boundary.test.ts",
+				"peakMb": 1068,
+				"run": "50978844618",
+				"why": "keeps one dev server for the whole file, outside the build slot"
 			},
 			{
 				"test": "packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",

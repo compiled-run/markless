@@ -1,7 +1,7 @@
 import { state } from '@markless/core';
-import { CalledSave, HandedSave, OwnSave } from '../src/buttons.tsrx';
-import { Total } from '../src/total.tsrx';
-import { addVisit } from '../src/visits.ts';
+import { CalledSave, HandedSave, OwnSave } from '../../src/saves-from/buttons.tsrx';
+import { Total } from '../../src/saves-from/total.tsrx';
+import { addVisit } from '../../src/saves-from/visits.ts';
 
 export default function Beside() @{
 	let picked = state('none');

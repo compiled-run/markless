@@ -1,5 +1,5 @@
 import { state } from '@markless/core';
-import { TallyPanel } from '../components/panels.tsrx';
+import { TallyPanel } from '../../components/panels.tsrx';
 
 export default function Tallies() @{
 	let shown = state(false);

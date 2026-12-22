@@ -155,6 +155,52 @@
 			"delta": 20,
 			"reason": "a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes",
 			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/composition"
+			],
+			"delta": 199,
+			"reason": "A list row whose item changes under the same key keeps a component that has state; the shared composition and served-page code route the item to that component's own prop cell.",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A list row whose item changes under the same key keeps a component that has state, which adds code to the shared composition and served-page modules. CI run 50978844618 measured 99,090 B here against the 99,009 B already recorded; only that difference is recorded.",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A list row whose item changes under the same key keeps a component that has state, which adds code to the shared composition and served-page modules. CI run 50978844618 measured 99,090 B here against the 99,009 B already recorded; only that difference is recorded.",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A list row whose item changes under the same key keeps a component that has state, which adds code to the shared composition and served-page modules. CI run 50978844618 measured 99,090 B here against the 99,009 B already recorded; only that difference is recorded.",
+			"date": "2026-12-22"
 		}
 	]
 }

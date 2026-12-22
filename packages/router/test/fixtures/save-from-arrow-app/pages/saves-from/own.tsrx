@@ -1,6 +1,6 @@
 import { computed, state } from '@markless/core';
-import { CalledSave, HandedSave, OwnSave } from '../src/buttons.tsrx';
-import { addVisit, addVisitSoon, loadVisits } from '../src/visits.ts';
+import { CalledSave, HandedSave, OwnSave } from '../../src/saves-from/buttons.tsrx';
+import { addVisit, addVisitSoon, loadVisits } from '../../src/saves-from/visits.ts';
 
 function saveHere() {
 	void fetch('/api/visits?room=own', { method: 'POST' });

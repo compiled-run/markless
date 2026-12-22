@@ -1,7 +1,7 @@
 import { state } from '@markless/core';
-import { FarPickPanel } from '../components/far-panel.tsrx';
-import { Middle } from '../components/middle.tsrx';
-import { CounterPanel, IconPanel, NestedPanel, PickPanel } from '../components/panels.tsrx';
+import { FarPickPanel } from '../../components/far-panel.tsrx';
+import { Middle } from '../../components/middle.tsrx';
+import { CounterPanel, IconPanel, NestedPanel, PickPanel } from '../../components/panels.tsrx';
 
 export default function Rows() @{
 	let shown = state(false);

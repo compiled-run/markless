@@ -1,5 +1,5 @@
 import { computed, state } from '@markless/core';
-import { addVisit, loadVisits } from '../src/visits.ts';
+import { addVisit, loadVisits } from '../../src/saves-from/visits.ts';
 
 export default function Closed() @{
 	let open = state(false);

@@ -13,6 +13,8 @@ import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
+import { propDecidedArm } from './found-defects/prop-decided-arm.ts';
+import { saveFromArrow } from './found-defects/save-from-arrow.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
 import { widgetPerArm } from './found-defects/widget-per-arm.ts';
@@ -30,7 +32,9 @@ const alsoFound: readonly FoundDefects[] = [
 	layoutChildren,
 	modalInIfArm,
 	port,
+	propDecidedArm,
 	rowsRenderedInBrowser,
+	saveFromArrow,
 	saveReload,
 	widgetPerArm,
 ];

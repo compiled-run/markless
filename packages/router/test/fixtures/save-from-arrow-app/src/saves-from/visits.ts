@@ -13,7 +13,7 @@ export async function loadVisits(room: string): Promise<number> {
 }
 
 export async function addVisit(): Promise<void> {
-	const response = await fetch(`/api/visits?room=${location.pathname.slice(1)}`, { method: 'POST' });
+	const response = await fetch(`/api/visits?room=${location.pathname.split('/').at(-1)}`, { method: 'POST' });
 	await response.text();
 }
 
