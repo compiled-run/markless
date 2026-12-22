@@ -42,6 +42,7 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * an object or array prop (`opened.includes(post.id)`) too.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
+	throughTypeAssertions: true,
 	unaryOperators: true,
 	methodCalls: true,
 	readsIntoProps: true,
@@ -78,7 +79,7 @@ function branchTest(
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
 	refuseUnreadableFunctionCondition([test], state);
-	const testReadPath = memberReadPath(test);
+	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
 	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
 }
 

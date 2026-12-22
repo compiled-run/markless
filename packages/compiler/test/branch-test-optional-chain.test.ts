@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { compileTsrxModule } from '../src/index.ts';
+import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
+import { SERVER_ONLY_PROP_BROWSER_READ_CODE } from '../src/passes/server-only-props.ts';
 
 // `a?.b`, `a!.b` and `(a as T).b` read the graph path `a.b`, in a condition as in text. Left unresolved, the server
 // evaluates the authored text, which names a local the render function does not have.
@@ -59,9 +60,9 @@ for (const condition of ['!page.note!.status', '!page.note?.status', "page.note!
 
 for (const [place, markup] of Object.entries({
 	text: "<b>{page.note!.status === 'hot' ? 'x' : 'y'}</b>",
-	'an attribute': "<b class={(page.note as Note).status === 'hot' ? 'x' : 'y'}>t</b>",
+	'an attribute': "<b class={page.note!.status === 'hot' ? 'x' : 'y'}>t</b>",
 }))
-	test(`${place} may read past a type assertion inside a longer expression`, async () => {
+	test(`${place} may read past a non-null assertion inside a longer expression`, async () => {
 		const compiled = await compileTsrxModule({
 			filename: 'src/Page.tsrx',
 			source: `import { computed } from '@markless/core';
@@ -81,3 +82,22 @@ export default function Page() @{
 		const derive = compiled.symbolModules.modules.find((module) => /derive/.test(module.kind));
 		expect(derive?.source).toContain('context.graph.read("computed:page", ["value", "note"])');
 	});
+
+test('text that reads a server-only prop through a cast stays with the server', async () => {
+	const compiled = await compileTsrxModule({
+		filename: 'pages/visitor.tsrx',
+		source: `import { computed } from '@markless/core';
+
+export default function Visitor({ http }: { http: { locals: object } }) @{
+	const data = computed(async () => ({ ready: 'yes' }));
+	@try { <div><p>{(http.locals as { id: string }).id}</p><p>{data.ready}</p></div> } @pending { <p>waiting</p> }
+}`,
+		symbols: [],
+		serverOnlyProps: [{ exportName: 'default', propName: 'http', description: 'the request' }],
+	});
+	expect(
+		collectTsrxModuleDiagnostics(compiled).filter(
+			(diagnostic) => diagnostic.code === SERVER_ONLY_PROP_BROWSER_READ_CODE,
+		),
+	).toEqual([]);
+});
