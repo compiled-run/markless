@@ -813,12 +813,16 @@ function followedSites(
 	const sites = new Map<ResumeDomNode, Set<string | number>>();
 	const cell = keepsState(render) && rowPropCell(graph, render);
 	if (!cell) return sites;
-	const instance = cell.graphNodeId.slice(0, -PROPS.length);
 	const { domUpdates, locators } = render.rendered.view;
+	const computed = new Map(render.rendered.state.computed.map((node) => [node.graphNodeId, node]));
+	// Shared state only seeded from a prop does not follow it, so a site counts when what it reads derives from the cell.
+	const follows = (graphNodeId: string): boolean =>
+		graphNodeId === cell.graphNodeId ||
+		!!computed.get(graphNodeId)?.dependencies?.some((dependency) => follows(dependency.graphNodeId));
 	const hosts = new Map(locators.map((locator) => [locator.hostNodeId, elements[locator.index]]));
 	for (const { graphNodeId, hostNodeId, target } of domUpdates) {
 		const element = hosts.get(hostNodeId);
-		if (!element || !target || !graphNodeId.startsWith(instance)) continue;
+		if (!element || !target || !follows(graphNodeId)) continue;
 		if (target.kind === 'text' && target.sibling) continue;
 		const written = sites.get(element) ?? new Set();
 		sites.set(
