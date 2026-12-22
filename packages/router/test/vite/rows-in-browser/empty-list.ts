@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Page } from '@playwright/test';
-import type { RowSet } from './rows-app.ts';
+import { pollIn, type RowSet } from './rows-app.ts';
 
 type Shape = {
 	readonly imports: string;
@@ -151,16 +151,18 @@ const names = Object.keys(shapes);
 // A row component reading a widget rooted above its list (a page-level shared(), a family root), or beside a component reading a subtree shared() the page never renders, builds the rows the list gains after resume.
 export const emptyList: RowSet = {
 	files,
-	tests({ visit }) {
+	tests({ mode, visit }) {
+		const poll = pollIn(mode);
+
 		test.each(names)(
 			'%s: a list that starts empty builds its first row on a press, then the next',
 			async (name) => {
 				await visit(`/press-${name}`, async (page) => {
 					expect(await page.getByTestId('row').count()).toBe(0);
 					await page.getByTestId('add').click();
-					await expect.poll(() => titles(page)).toEqual(['Job 0']);
+					await poll(() => titles(page)).toEqual(['Job 0']);
 					await page.getByTestId('add').click();
-					await expect.poll(() => titles(page)).toEqual(['Job 0', 'Job 1']);
+					await poll(() => titles(page)).toEqual(['Job 0', 'Job 1']);
 				});
 			},
 		);
@@ -174,7 +176,7 @@ export const emptyList: RowSet = {
 						(globalThis as { __jobAdded?: true }).__jobAdded = true;
 					});
 					await page.getByTestId('refetch').click();
-					await expect.poll(() => titles(page)).toEqual(['Remote job']);
+					await poll(() => titles(page)).toEqual(['Remote job']);
 				});
 			},
 		);
@@ -185,7 +187,7 @@ export const emptyList: RowSet = {
 				await visit(`/seeded-${name}`, async (page) => {
 					expect(await titles(page)).toEqual(['Seed']);
 					await page.getByTestId('add').click();
-					await expect.poll(() => titles(page)).toEqual(['Seed', 'Job 1']);
+					await poll(() => titles(page)).toEqual(['Seed', 'Job 1']);
 				});
 			},
 		);

@@ -1,9 +1,16 @@
 import type { Page } from '@playwright/test';
+import { expect } from 'vitest';
 
 export type BrowserName = 'chromium' | 'webkit';
 export type Mode = 'build' | 'dev';
 
-/** The app `rows-rendered-in-browser.test.ts` serves built and in dev, opened by one browser from one of the two. */
+// A press on a dev page first fetches the code it runs, about 120 modules one after another; a built page has it preloaded.
+export const pollIn =
+	(mode: Mode) =>
+	<T>(read: () => T | Promise<T>) =>
+		expect.poll(read, { timeout: mode === 'dev' ? 20_000 : 1_000 });
+
+/** The app `rows-rendered-in-browser.ts` serves built and in dev, opened by one browser from one of the two. */
 export type RowsApp = {
 	readonly browserName: BrowserName;
 	readonly mode: Mode;
