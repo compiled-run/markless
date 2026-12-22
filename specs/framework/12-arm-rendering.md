@@ -156,7 +156,9 @@ When page state picks an arm of a row's `@if` or `@switch` that renders a compon
 (`@if (item.id === openId) { <Details /> }`), the browser draws that arm alone and
 puts it in place. The rest of the row, its elements and its components' state stay.
 The arm's own components start fresh each time it opens, as in any other `@if`.
-This holds for rows of a constant list too.
+This holds for rows of a constant list too. When only props decide both the rows and
+the arm, the build checks each caller instead: fixed values ship no drawing code, and
+a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
 
 ## D4. Author vocabulary in diagnostics
 

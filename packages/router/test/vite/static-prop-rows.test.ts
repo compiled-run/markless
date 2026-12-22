@@ -60,6 +60,28 @@ test('the fixed list serves its rows once, as HTML, and the live list keeps its 
 	expect(state).toContain('live-blurb-one');
 });
 
+test('a handler, a callback prop and an attach that destructure their parameter get their argument', async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/pressed`);
+	const said = () => tab.textContent('[data-said]');
+	for (const [press, expected] of [
+		['field', 'field field'],
+		['nested', 'click nested'],
+		['default', 'was click nested'],
+		['rest', '1 click'],
+		['named', 'named named'],
+		['callback', 'atlas 4'],
+	] as const) {
+		await tab.click(`[data-press="${press}"]`);
+		await expect.poll(said).toBe(expected);
+	}
+	await expect.poll(() => tab.textContent('[data-attached]')).toBe('spot');
+	expect(errors).toEqual([]);
+	await tab.close();
+});
+
 test('buttons inside the fixed rows work after resume', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];

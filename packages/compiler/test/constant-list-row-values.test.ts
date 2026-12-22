@@ -97,3 +97,13 @@ test('a row whose @if holds an event does not leave its row code unloaded', asyn
 	expect(record?.rowTemplate?.branchSlots).toHaveLength(1);
 	expect(record).not.toHaveProperty('lazy');
 });
+
+test('an @if that no page value reaches ships nothing, unless a live value stands after it', async () => {
+	const badge = '@if (item.t) { <b>{item.t}</b> }';
+	const before = await compile(`<li data-mark={mark}>${pair}${badge}</li>`);
+	expect(before.record?.rowTemplate).not.toHaveProperty('branchSlots');
+	expect(before.record?.rowTemplate?.attributeSlots).toHaveLength(1);
+	const after = await compile(`<li>${pair}${badge}<u>{mark}</u></li>`);
+	expect(after.record?.rowTemplate?.branchSlots).toHaveLength(1);
+	expect([...before.codes, ...after.codes]).toEqual([]);
+});

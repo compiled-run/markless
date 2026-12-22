@@ -510,6 +510,32 @@ export function readRegion(node: AnyNode | undefined): ReadRegion | null {
 		: null;
 }
 
+// What a binding pattern evaluates: its defaults and its computed keys.
+function collectPatternReads(
+	pattern: AnyNode | undefined,
+	state: WalkState,
+	region: ReadRegion | null,
+): void {
+	if (!pattern || pattern.type === 'Identifier') return;
+	if (pattern.type === 'AssignmentPattern') {
+		collectPatternReads(pattern.left as AnyNode | undefined, state, region);
+		collectReadsIn(pattern.right as AnyNode | undefined, state, region);
+	} else if (pattern.type === 'RestElement') {
+		collectPatternReads(pattern.argument as AnyNode | undefined, state, region);
+	} else if (pattern.type === 'ArrayPattern') {
+		for (const element of asNodes(pattern.elements)) collectPatternReads(element, state, region);
+	} else if (pattern.type === 'ObjectPattern') {
+		for (const property of asNodes(pattern.properties)) {
+			if (property.computed) collectReadsIn(property.key as AnyNode | undefined, state, region);
+			collectPatternReads(
+				(property.type === 'Property' ? property.value : property) as AnyNode | undefined,
+				state,
+				region,
+			);
+		}
+	}
+}
+
 function collectReadsIn(
 	node: AnyNode | undefined,
 	state: WalkState,
@@ -522,7 +548,8 @@ function collectReadsIn(
 		node.type === 'FunctionExpression' ||
 		node.type === 'FunctionDeclaration'
 	) {
-		// Parameters and the function's own name are declarations, not reads.
+		// Parameters and the function's own name are declarations; only a parameter's defaults read.
+		for (const parameter of asNodes(node.params)) collectPatternReads(parameter, state, region);
 		collectReadsIn(node.body as AnyNode | undefined, state, region);
 		return;
 	}

@@ -132,6 +132,7 @@ const browserReadRefusal = () =>
 		'server-pool-import',
 		'server-read-shared-helper',
 		'server-read-address-and-state',
+		'server-read-shared-helper',
 		'child-read-picked-literal',
 		'child-read-picked-state',
 	).then((root) => buildError(root)));
@@ -1456,7 +1457,10 @@ describe('a server read in a child whose props the server knows asks the page', 
 			await tab.goto(`${server.origin}/child-read-literals`);
 			await tab.waitForLoadState('networkidle');
 			await expect.poll(() => notes(tab)).toEqual([`left: 0 saved (${size})`, `right: 0 saved (${size})`]);
+			// The first save compiles the code that asks, so the answer has no useful time limit of its own.
+			const answered = tab.waitForResponse((response) => response.request().headers()[PAGE_VALUES_HEADER] !== undefined);
 			await tab.click('[data-save]');
+			await answered;
 			await expect.poll(() => notes(tab)).toEqual([`left: 1 saved (${size})`, `right: 1 saved (${size})`]);
 			expect(errors).toEqual([]);
 		} finally {

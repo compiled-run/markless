@@ -144,6 +144,52 @@ export default function Page() @{
 	).rejects.toThrow(/<Page> in .*page\.tsrx passes it `nodes`, which changes\./);
 });
 
+const shown = `
+import Chip from './chip.tsrx';
+
+const FIXED = [{ key: 'a' }, { key: 'b' }];
+
+export function Shown({ openKey }) @{
+	<ul>
+		@for (const mark of FIXED; key mark.key) {
+			<li>@if (openKey === mark.key) { <Chip label={mark.key} /> }</li>
+		}
+	</ul>
+}
+`;
+
+test('a component in an @if only a prop picks, in rows only props decide, ships while callers pass a fixed value, and fails when one passes state', async () => {
+	await expect(
+		buildPage('shown-fixed', {
+			'shown.tsrx': shown,
+			'page.tsrx': `
+import { Shown } from './shown.tsrx';
+
+export default function Page() @{
+	<Shown openKey="a" />
+}
+`,
+		}),
+	).resolves.toBeUndefined();
+	await expect(
+		buildPage('shown-changing', {
+			'shown.tsrx': shown,
+			'page.tsrx': `
+import { state } from '@markless/core';
+import { Shown } from './shown.tsrx';
+
+export default function Page() @{
+	let openKey = state('a');
+	<main>
+		<button type="button" onClick={() => (openKey = 'b')}>open b</button>
+		<Shown openKey={openKey} />
+	</main>
+}
+`,
+		}),
+	).rejects.toThrow(/MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED: .*<Page> in .*page\.tsrx passes it `openKey`, which changes\./);
+});
+
 const tag = (title: string) => `
 export function Tag({ item }) @{
 	<p title={${title}}>tag</p>
