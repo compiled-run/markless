@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir,readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -8,11 +8,15 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { buildFixture, type FixtureBuildError } from '../support/fixture-build.ts';
+import type { FoundDefects } from './found-defects/shared-app.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
-// still reproduces; its fix turns the test red until `.fails` is removed.
+// still reproduces; its fix turns the test red until `.fails` is removed. One build serves these pages and those of the
+// sets below, because a build costs more than the tests of most sets.
 
 vi.setConfig({ testTimeout: 60_000 });
+
+const alsoFound: readonly FoundDefects[] = [];
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root: string;
@@ -555,11 +559,15 @@ export default function Seeded({ url }: PageProps) @{
 }
 `;
 
-async function writeFixture(root: string, files: Readonly<Record<string, string>>) {
+// Two sets of defects that name one file would hide each other's, so writing a file twice fails.
+async function writeFiles(root: string, files: Readonly<Record<string, string>>) {
 	for (const [path, source] of Object.entries(files)) {
 		await mkdir(dirname(join(root, path)), { recursive: true });
-		await writeFile(join(root, path), source);
+		await writeFile(join(root, path), source, { flag: 'wx' });
 	}
+}
+
+async function linkPackages(root: string) {
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -588,7 +596,10 @@ async function buildProduction(root: string) {
 
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-app-found-defects-'));
-	await writeFixture(root, files);
+	for (const { fixture } of alsoFound)
+		if (fixture) await cp(resolve(import.meta.dirname, '../fixtures', fixture), root, { recursive: true });
+	for (const each of [files, ...alsoFound.map((found) => found.files ?? {})]) await writeFiles(root, each);
+	await linkPackages(root);
 	await buildProduction(root);
 	browser = await launchBrowser(chromium);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
@@ -597,7 +608,7 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
-	await app?.close();
+	await app?.close('SIGKILL');
 	await browser?.close();
 	if (root) await rm(root, { recursive: true, force: true });
 }, 60_000);
@@ -955,6 +966,9 @@ test('a streamed answer keyed on url.searchParams follows the query in place as 
 		});
 	expect(unrelatedAsks.searched).toBe(unrelatedAsks['searched-plain']);
 });
+
+for (const found of alsoFound) found.tests({ origin: () => app.origin, browser: () => browser, visit });
+
 // The specs do not say what such a state holds before the value arrives, so the build refuses it by name.
 test.each([
 	['an async computed', '[...rows]', ''],
@@ -964,7 +978,8 @@ test.each([
 	async (_shape, seed, derived) => {
 		const seeded = await mkdtemp(join(tmpdir(), 'markless-async-seeded-'));
 		try {
-			await writeFixture(seeded, {
+			await linkPackages(seeded);
+			await writeFiles(seeded, {
 				'package.json': files['package.json']!,
 				'vite.config.ts': files['vite.config.ts']!,
 				'document.tsrx': files['document.tsrx']!,
