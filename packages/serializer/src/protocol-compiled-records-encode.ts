@@ -50,7 +50,9 @@ export function compiledRecordSet(set: RecordSet): RecordSet {
 	]);
 	const listed = (from: RecordSet): RecordSet =>
 		Object.fromEntries(
-			Object.entries(from).filter(([name, value]) => lists.has(name) && Array.isArray(value) && value.length > 0),
+			Object.entries(from).filter(
+				([name, value]) => lists.has(name) && Array.isArray(value) && value.length > 0,
+			),
 		);
 	return JSON.parse(
 		JSON.stringify(listed(set), function (this: Fields, key, value: unknown) {
@@ -62,7 +64,9 @@ export function compiledRecordSet(set: RecordSet): RecordSet {
 	) as RecordSet;
 }
 
-export function createCompiledRecordTable(sources: ReadonlyArray<CompiledRecordSource>): CompiledRecordTable {
+export function createCompiledRecordTable(
+	sources: ReadonlyArray<CompiledRecordSource>,
+): CompiledRecordTable {
 	const known: Record<string, Map<string, Known[]>> = {};
 	const counts = sources.map(({ sets }, module) =>
 		Object.fromEntries(
@@ -104,13 +108,20 @@ function compiledIds(record: Fields): Known['ids'] {
 
 const prefixOf = (served: unknown, local: string): string | undefined => {
 	const value: unknown = Array.isArray(served) ? served[0] : served;
-	return typeof value === 'string' && value.endsWith(local) ? value.slice(0, value.length - local.length) : undefined;
+	return typeof value === 'string' && value.endsWith(local)
+		? value.slice(0, value.length - local.length)
+		: undefined;
 };
 
-const escaped = (path: string) => (/^[\w:.%=;[\]()-]*$/.test(path) ? path : JSON.stringify(path).slice(1, -1));
+const escaped = (path: string) =>
+	/^[\w:.%=;[\]()-]*$/.test(path) ? path : JSON.stringify(path).slice(1, -1);
 
 /** A served record with each field's JSON kept, since one record is held against several compiled ones. */
-type Served = { readonly record: Fields; readonly names: readonly string[]; readonly texts: Record<string, string> };
+type Served = {
+	readonly record: Fields;
+	readonly names: readonly string[];
+	readonly texts: Record<string, string>;
+};
 
 const textOf = ({ record, texts }: Served, field: string) =>
 	(texts[field] ??= JSON.stringify({ [field]: record[field] }));
@@ -183,7 +194,10 @@ export function encodeCompiledRecords<T extends object>(
 		return at;
 	};
 	// Entries keep the module and place apart until every module the page uses is known.
-	const streams: Array<{ readonly list: string; readonly entries: Array<CompiledRecordEntry | Match> }> = [];
+	const streams: Array<{
+		readonly list: string;
+		readonly entries: Array<CompiledRecordEntry | Match>;
+	}> = [];
 	const refer = (set: RecordSet, names: ReadonlyArray<string>, nested: boolean): RecordSet => {
 		const lists: Record<string, ReadonlyArray<CompiledRecordEntry>> = {};
 		const rest: Record<string, unknown> = { ...set };
@@ -195,20 +209,29 @@ export function encodeCompiledRecords<T extends object>(
 			let found = false;
 			const entries = records.map((served): CompiledRecordEntry | Match => {
 				const { strategy, ...unnamed } = served as Fields & { readonly strategy?: unknown };
-				const record = list === 'locators' && !nested && strategy === 'dom-order' ? unnamed : served;
+				const record =
+					list === 'locators' && !nested && strategy === 'dom-order' ? unnamed : served;
 				const held = { record, names: Object.keys(record), texts: {} };
 				const candidates = known.get(nameOf(record)) ?? [];
-				const next = last && candidates.find(({ module, at }) => module === last!.module && at === last!.at + 1);
+				const next =
+					last &&
+					candidates.find(
+						({ module, at }) => module === last!.module && at === last!.at + 1,
+					);
 				let best = next && matchKnown(held, next, Infinity);
 				for (const candidate of candidates) {
 					if (best?.size === 0) break;
-					if (candidate !== next) best = matchKnown(held, candidate, best?.size ?? Infinity) ?? best;
+					if (candidate !== next)
+						best = matchKnown(held, candidate, best?.size ?? Infinity) ?? best;
 				}
 				const arms = served.armRecords as RecordSet | ReadonlyArray<RecordSet> | undefined;
-				if (!best || (best.size > 40 && best.size >= JSON.stringify(record).length)) return [served];
+				if (!best || (best.size > 40 && best.size >= JSON.stringify(record).length))
+					return [served];
 				if (arms)
 					best.differs.armRecords = Array.isArray(arms)
-						? arms.map((arm: RecordSet) => refer(arm, PROTOCOL_COMPILED_ARM_LISTS, true))
+						? arms.map((arm: RecordSet) =>
+								refer(arm, PROTOCOL_COMPILED_ARM_LISTS, true),
+							)
 						: refer(arms as RecordSet, PROTOCOL_COMPILED_ARM_LISTS, true);
 				last = best.known;
 				used.add(last.module);
@@ -222,7 +245,11 @@ export function encodeCompiledRecords<T extends object>(
 		}
 		return Object.keys(lists).length ? { ...rest, compiled: { lists } } : set;
 	};
-	const encoded = refer(payload as RecordSet, PROTOCOL_COMPILED_LISTS[type], false) as RecordSet & {
+	const encoded = refer(
+		payload as RecordSet,
+		PROTOCOL_COMPILED_LISTS[type],
+		false,
+	) as RecordSet & {
 		compiled?: CompiledRecordRefs;
 	};
 	if (streams.length === 0) return payload;
@@ -272,12 +299,28 @@ function placed(
 			}
 		}
 		const fields = Object.keys(differs);
-		const more = fields.length === 0 ? undefined : fields.length === 1 && 'index' in differs ? (differs.index as number) : differs;
-		if (next === at + 1 && paths.host === host && paths.graph === graph && typeof more !== 'number') {
+		const more =
+			fields.length === 0
+				? undefined
+				: fields.length === 1 && 'index' in differs
+					? (differs.index as number)
+					: differs;
+		if (
+			next === at + 1 &&
+			paths.host === host &&
+			paths.graph === graph &&
+			typeof more !== 'number'
+		) {
 			if (more) out.push(more);
 			else if (typeof out.at(-1) === 'number') (out[out.length - 1] as number)++;
 			else out.push(1);
-		} else out.push([next - at, pathIndex(paths.host), pathIndex(paths.graph), ...(more === undefined ? [] : [more])] as unknown as CompiledRecordEntry);
+		} else
+			out.push([
+				next - at,
+				pathIndex(paths.host),
+				pathIndex(paths.graph),
+				...(more === undefined ? [] : [more]),
+			] as unknown as CompiledRecordEntry);
 		at = next;
 		({ host, graph } = paths);
 	}

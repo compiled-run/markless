@@ -34,7 +34,8 @@ export function compiledRecordsAsset(
 		if (!isResumeSourceRequest(id)) continue;
 		const route = moduleIdFor(pathname(id), root);
 		const info = graph.getModuleInfo(id);
-		if (!routeModules(route) || !info?.exports?.includes(FILL_COMPILED_RECORDS_EXPORT)) continue;
+		if (!routeModules(route) || !info?.exports?.includes(FILL_COMPILED_RECORDS_EXPORT))
+			continue;
 		const keys = new Set<string>();
 		const seen = new Set<string>();
 		const visit = (from: string) => {

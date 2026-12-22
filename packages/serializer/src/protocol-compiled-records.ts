@@ -18,13 +18,19 @@ export const PROTOCOL_COMPILED_LISTS = {
 	],
 } as const satisfies Record<RuntimePayloadType, ReadonlyArray<string>>;
 /** An arm's own record set, which nothing reads before the page's module. */
-export const PROTOCOL_COMPILED_ARM_LISTS = [...PROTOCOL_COMPILED_LISTS['markless/view'], 'events'] as const;
+export const PROTOCOL_COMPILED_ARM_LISTS = [
+	...PROTOCOL_COMPILED_LISTS['markless/view'],
+	'events',
+] as const;
 
 type Record_ = Readonly<Record<string, unknown>>;
 export type RecordSet = Readonly<Record<string, unknown>>;
 
 /** A module's compiled records, by the content hash the page names them under. */
-export type CompiledRecordSource = { readonly key: string; readonly sets: ReadonlyArray<RecordSet> };
+export type CompiledRecordSource = {
+	readonly key: string;
+	readonly sets: ReadonlyArray<RecordSet>;
+};
 
 /** Where a record stands: `[records after the last one, host path, graph path, element index or fields that differ]`. */
 export type CompiledRecordEntry =
@@ -38,28 +44,39 @@ export type CompiledRecordRefs = {
 	readonly lists: Readonly<Record<string, ReadonlyArray<CompiledRecordEntry>>>;
 };
 
-const HOST_IDS = new Set(['hostNodeId', 'parentHostNodeId', 'ownerHostNodeId']);
-const GRAPH_IDS = new Set([
-	'id',
-	'graphNodeId',
-	'graphNodeIds',
-	'collectionGraphNodeId',
-	'runnerGraphNodeId',
-	'handleId',
-	'symbolId',
-	'symbolIds',
-	'deriveSymbolId',
-	'updateSymbolId',
-	'runnerSymbolId',
-]);
 const HOST_MARK = '\u0001';
 const GRAPH_MARK = '\u0002';
+
+// Made on first use: a page imports this module before it knows whether its payload refers to anything.
+let marks: ReadonlyMap<string, string> | undefined;
+const idMarks = () =>
+	(marks ??= new Map([
+		...['hostNodeId', 'parentHostNodeId', 'ownerHostNodeId'].map(
+			(key) => [key, HOST_MARK] as const,
+		),
+		...[
+			'id',
+			'graphNodeId',
+			'graphNodeIds',
+			'collectionGraphNodeId',
+			'runnerGraphNodeId',
+			'handleId',
+			'symbolId',
+			'symbolIds',
+			'deriveSymbolId',
+			'updateSymbolId',
+			'runnerSymbolId',
+		].map((key) => [key, GRAPH_MARK] as const),
+	]));
 
 /** A module's records by list, each arm's own beside them, in the one order both sides count them in. */
 export function compiledRecordLists(sets: ReadonlyArray<RecordSet>): Record<string, Record_[]> {
 	const lists: Record<string, Record_[]> = {};
 	const take = (set: RecordSet) => {
-		for (const name of [...PROTOCOL_COMPILED_LISTS['markless/state'], ...PROTOCOL_COMPILED_ARM_LISTS])
+		for (const name of [
+			...PROTOCOL_COMPILED_LISTS['markless/state'],
+			...PROTOCOL_COMPILED_ARM_LISTS,
+		])
 			for (const record of (set[name] as ReadonlyArray<Record_> | undefined) ?? []) {
 				(lists[name] ??= []).push(record);
 				for (const arm of [record.armRecords].flat()) if (arm) take(arm as RecordSet);
@@ -76,10 +93,12 @@ export function compiledRecordParts(record: Record_): readonly string[] {
 		// A page serves no authored source text for a read, and no strategy for a locator.
 		if (key === 'source' && 'graphNodeId' in this && 'path' in this) return undefined;
 		if (key === 'strategy' && 'hostNodeId' in this) return undefined;
-		const mark = HOST_IDS.has(key) ? HOST_MARK : GRAPH_IDS.has(key) ? GRAPH_MARK : '';
+		const mark = idMarks().get(key);
 		if (!mark) return value as unknown;
 		if (typeof value === 'string') return mark + value;
-		return Array.isArray(value) ? value.map((id) => (typeof id === 'string' ? mark + id : id)) : value;
+		return Array.isArray(value)
+			? value.map((id) => (typeof id === 'string' ? mark + id : id))
+			: value;
 	}).split(/\\u000([12])/);
 }
 
@@ -91,7 +110,8 @@ export function compiledRecordText(
 	differs?: Record_,
 ): string {
 	let text = parts[0]!;
-	for (let at = 1; at < parts.length; at += 2) text += (parts[at] === '1' ? host : graph) + parts[at + 1]!;
+	for (let at = 1; at < parts.length; at += 2)
+		text += (parts[at] === '1' ? host : graph) + parts[at + 1]!;
 	const more = differs && JSON.stringify(differs);
 	return more && more !== '{}' ? `${text.slice(0, -1)},${more.slice(1)}` : text;
 }
@@ -100,7 +120,10 @@ export function compiledRecordText(
  * The full text of a payload script served with references. `find` answers a module's compiled records; without
  * them the page's code belongs to another build, which the thrown error names.
  */
-export function fillCompiledRecords(text: string, find: (key: string) => ReadonlyArray<RecordSet> | undefined): string {
+export function fillCompiledRecords(
+	text: string,
+	find: (key: string) => ReadonlyArray<RecordSet> | undefined,
+): string {
 	const payload = JSON.parse(text) as Record<string, unknown> & {
 		compiled?: CompiledRecordRefs;
 		instancePaths?: ProtocolInstancePaths;
@@ -123,7 +146,10 @@ export function fillCompiledRecords(text: string, find: (key: string) => Readonl
 		return (names[at] ??= typeof entry === 'string' ? entry : name(entry[0]) + entry[1]);
 	};
 	const path = (at: number) => (at < 0 ? '' : JSON.stringify(name(at)).slice(1, -1));
-	const fill = (set: RecordSet & { readonly compiled?: CompiledRecordRefs }, nested = false): string => {
+	const fill = (
+		set: RecordSet & { readonly compiled?: CompiledRecordRefs },
+		nested = false,
+	): string => {
 		const { compiled, ...rest } = set;
 		const text = JSON.stringify(rest);
 		if (!compiled) return text;
@@ -141,12 +167,18 @@ export function fillCompiledRecords(text: string, find: (key: string) => Readonl
 				const slot = known[at]!;
 				const own = slot[0].index as number;
 				let differs = typeof given === 'object' ? given : undefined;
-				const moved = typeof given === 'number' ? given : (given?.index as number | undefined);
+				const moved =
+					typeof given === 'number' ? given : (given?.index as number | undefined);
 				if (typeof own === 'number' && moved !== undefined) shift = moved - own;
 				if (typeof own === 'number' && shift) differs = { ...differs, index: own + shift };
 				if (list === 'locators' && !nested) differs = { ...differs, strategy: 'dom-order' };
 				const { armRecords, ...others } = differs ?? {};
-				const text = compiledRecordText((slot[1] ??= compiledRecordParts(slot[0])), host, graph, others);
+				const text = compiledRecordText(
+					(slot[1] ??= compiledRecordParts(slot[0])),
+					host,
+					graph,
+					others,
+				);
 				const arms = armRecords as RecordSet | ReadonlyArray<RecordSet> | undefined;
 				out.push(
 					arms

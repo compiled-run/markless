@@ -7,7 +7,9 @@ export type CompiledRecordsModule = {
 	imports(): ReadonlyArray<CompiledRecordsModule | undefined>;
 };
 
-function recordFinder(page: CompiledRecordsModule): (key: string) => ReadonlyArray<RecordSet> | undefined {
+function recordFinder(
+	page: CompiledRecordsModule,
+): (key: string) => ReadonlyArray<RecordSet> | undefined {
 	const byKey = new Map<string, CompiledRecordsModule>();
 	const seen = new Set<CompiledRecordsModule>();
 	const visit = (records: CompiledRecordsModule | undefined) => {
@@ -26,6 +28,7 @@ export function marklessWriteRecords(root: ParentNode, page: CompiledRecordsModu
 	for (const type of ['markless/state', 'markless/view']) {
 		const script = root.querySelector(`script[type="${type}"]`);
 		const text = script?.textContent;
-		if (text?.includes('"compiled":{')) script!.textContent = fillCompiledRecords(text, (find ??= recordFinder(page)));
+		if (text?.includes('"compiled":{'))
+			script!.textContent = fillCompiledRecords(text, (find ??= recordFinder(page)));
 	}
 }
