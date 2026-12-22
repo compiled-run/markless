@@ -1,17 +1,35 @@
-import { rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { launchBrowser } from '../../../../../scripts/test-utils/browser.ts';
-import { holdBuildSlot } from '../../support/build-slots.ts';
-import { startFixtureDev, type FixtureDevServer } from '../../support/fixture-dev.ts';
-import type { FoundDefects, SharedApp } from '../found-defects/shared-app.ts';
-import { emptyList } from './empty-list.ts';
-import { readComputed } from './read-computed.ts';
-import { pollIn, type BrowserName, type Mode, type RowSet } from './rows-app.ts';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { buildFixtureOutput } from '../support/fixture-build.ts';
+import { holdBuildSlot } from '../support/build-slots.ts';
+import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
+import { emptyList } from './rows-in-browser/empty-list.ts';
+import { readComputed } from './rows-in-browser/read-computed.ts';
+import { pollIn, type BrowserName, type Mode, type RowSet } from './rows-in-browser/rows-app.ts';
 
 const rowSets: readonly RowSet[] = [emptyList, readComputed];
 
 // A keyed row that no row template or single-component build covers is rendered in the browser whole when the list gains it: it lands in place, wires its handlers and bindings, and its nested rows grow.
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+
+const document = `import type { Children } from '@markless/core';
+import { Html } from '@markless/router';
+
+export default function Document({ children }: { readonly children?: Children }) @{
+	<Html>
+		<head>
+			<meta charset="utf-8" />
+		</head>
+		<body>{children}</body>
+	</Html>
+}
+`;
+
 const parts = `import { state } from '@markless/core';
 
 export function Icon({ name }: { readonly name: string }) @{
@@ -349,20 +367,52 @@ const pageName = (key: string) =>
 		.map((part) => part[0]!.toUpperCase() + part.slice(1))
 		.join('') + 'Page';
 
-const files: Record<string, string> = {
-	'src/parts.tsrx': parts,
-	'src/notes.ts': notes,
-	'src/board.tsrx': board,
-	'src/items.ts': items,
-	...ownedPages,
-	...Object.fromEntries(
-		Object.entries(shapes).map(([name, shape]) => [`pages/${name}.tsrx`, pageSource(pageName(name), shape)]),
-	),
-	...Object.assign({}, ...rowSets.map((set) => set.files)),
-};
+async function writeApp(): Promise<string> {
+	const root = await realpath(
+		await mkdtemp(join(tmpdir(), 'markless-rows-rendered-in-browser-')),
+	);
+	const files: Record<string, string> = {
+		'package.json': '{ "type": "module" }\n',
+		'vite.config.ts': `import { markless } from '@markless/core/vite';
+import { router } from '@markless/router/vite';
+import { ui } from '@markless/ui/vite';
 
-let builtOrigin: () => string;
+export default { plugins: [ui(), markless(), router()] };
+`,
+		'document.tsrx': document,
+		'src/parts.tsrx': parts,
+		'src/notes.ts': notes,
+		'src/board.tsrx': board,
+		'src/items.ts': items,
+		...ownedPages,
+		...Object.assign({}, ...rowSets.map((set) => set.files)),
+	};
+	for (const [name, shape] of Object.entries(shapes))
+		files[`pages/${name}.tsrx`] = pageSource(pageName(name), shape);
+	for (const [path, source] of Object.entries(files)) {
+		await mkdir(dirname(join(root, path)), { recursive: true });
+		await writeFile(join(root, path), source);
+	}
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(
+		join(packagesRoot, 'headless/components'),
+		join(root, 'node_modules/@markless/ui'),
+		'dir',
+	);
+	await symlink(
+		join(packagesRoot, 'router/node_modules/nitro'),
+		join(root, 'node_modules/nitro'),
+		'dir',
+	);
+	return root;
+}
+
+let buildRoot: string;
+let built: BuiltServer;
 let dev: FixtureDevServer;
+let buildOutput = '';
 const browsers: Partial<Record<BrowserName, Browser>> = {};
 
 async function visit(
@@ -372,7 +422,7 @@ async function visit(
 	run: (page: Page) => Promise<void>,
 ) {
 	const context = await browsers[browserName]!.newContext({
-		baseURL: mode === 'build' ? builtOrigin() : dev.origin,
+		baseURL: mode === 'build' ? built.origin : dev.origin,
 	});
 	try {
 		const page = await context.newPage();
@@ -494,13 +544,13 @@ async function journey(browserName: BrowserName, mode: Mode, name: string) {
 const everywhere = ['switch', 'groups'];
 
 // The dev server keeps about 500 MB for as long as it runs, so no build may run beside it.
-function serveDev(writeApp: SharedApp['writeApp']) {
+function serveDev() {
 	let root: string | undefined;
 	let release: (() => Promise<void>) | undefined;
 
 	beforeAll(async () => {
 		release = await holdBuildSlot();
-		root = await writeApp(files);
+		root = await writeApp();
 		dev = await startFixtureDev(root);
 	}, 240_000);
 
@@ -511,153 +561,162 @@ function serveDev(writeApp: SharedApp['writeApp']) {
 	}, 60_000);
 }
 
-function tests({ origin, buildOutput, writeApp }: SharedApp) {
-	builtOrigin = origin;
+beforeAll(async () => {
+	buildRoot = await writeApp();
+	const nodeEnv = process.env.NODE_ENV;
+	process.env.NODE_ENV = 'production';
+	try {
+		buildOutput = await buildFixtureOutput({
+			root: buildRoot,
+			configFile: join(buildRoot, 'vite.config.ts'),
+			logLevel: 'warn',
+		});
+	} finally {
+		if (nodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = nodeEnv;
+	}
+	built = await startBuiltServer(join(buildRoot, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	browsers.chromium = await launchBrowser(chromium);
+	browsers.webkit = await launchBrowser(webkit);
+}, 300_000);
 
-	beforeAll(async () => {
-		browsers.chromium = await launchBrowser(chromium);
-		browsers.webkit = await launchBrowser(webkit);
-	}, 120_000);
+afterAll(async () => {
+	await built?.close('SIGKILL');
+	await browsers.chromium?.close();
+	await browsers.webkit?.close();
+	if (buildRoot) await rm(buildRoot, { recursive: true, force: true });
+}, 60_000);
 
-	afterAll(async () => {
-		await browsers.chromium?.close();
-		await browsers.webkit?.close();
-	}, 60_000);
+describe.each(['build', 'dev'] as const)('%s', (mode) => {
+	if (mode === 'dev') serveDev();
 
-	describe.each(['build', 'dev'] as const)('%s', (mode) => {
-		if (mode === 'dev') serveDev(writeApp);
+	describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
+		const runsAll = browserName === 'chromium' && mode === 'build';
 
-		describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
-			const runsAll = browserName === 'chromium' && mode === 'build';
+		test.each(runsAll ? Object.keys(shapes) : everywhere)(
+			'%s: a row the list gains renders in place, wires its handlers and bindings, and later writes still apply',
+			(name) => journey(browserName, mode, name),
+		);
 
-			test.each(runsAll ? Object.keys(shapes) : everywhere)(
-				'%s: a row the list gains renders in place, wires its handlers and bindings, and later writes still apply',
-				(name) => journey(browserName, mode, name),
-			);
+		for (const set of rowSets)
+			set.tests({ browserName, mode, visit: (path, run) => visit(browserName, mode, path, run) });
 
-			for (const set of rowSets)
-				set.tests({ browserName, mode, visit: (path, run) => visit(browserName, mode, path, run) });
+		if (!runsAll) return;
 
-			if (!runsAll) return;
-
-			test('a row shows the component in the @if or @switch arm page state picks, and the rest of the row stays', async () => {
-				await visit(browserName, mode, '/opened', async (page) => {
-					const rows = (list: string) =>
-						page.getByTestId(list).evaluate((ul) => Array.from(ul.children, (li) => li.textContent!.trim()));
-					const count = page.getByTestId('opened').getByTestId('count');
-					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 00close']);
-					await count.click();
-					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 10close']);
-					await page.getByTestId('open-x').click();
-					await expect.poll(() => rows('fixed')).toEqual(['XX 0', 'Y']);
-					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
-					await page.getByTestId('fixed').getByTestId('count').click();
-					await expect.poll(() => rows('fixed')).toEqual(['XX 1', 'Y']);
-					await page.getByTestId('open-y').click();
-					await expect.poll(() => rows('fixed')).toEqual(['X', 'YY 0']);
-					const button = await page.getByTestId('open-a').elementHandle();
-					await page.getByTestId('open-a').click();
-					await expect.poll(() => rows('opened')).toEqual(['AA 00close', 'Bshut']);
-					await count.click();
-					await page.getByTestId('bump').click();
-					await expect.poll(() => rows('opened')).toEqual(['AA 11close', 'Bshut']);
-					await expect.poll(() => rows('switched')).toEqual(['onstill onA 0', 'onstill onB 0']);
-					await page.getByTestId('switched').getByTestId('count').first().click();
-					await expect.poll(() => rows('switched')).toEqual(['onstill onA 1', 'onstill onB 0']);
-					expect(await button!.evaluate((node) => node.isConnected)).toBe(true);
-					await page.getByTestId('close').click();
-					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
-					await page.getByTestId('open-a').click();
-					await expect.poll(() => rows('opened')).toEqual(['AA 01close', 'Bshut']);
-					await page.getByTestId('add').click();
-					await page.getByTestId('open-c').click();
-					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut', 'CC 01close']);
-					await count.click();
-					await page.getByTestId('reverse').click();
-					await expect.poll(() => rows('opened')).toEqual(['CC 11close', 'Bshut', 'Ashut']);
-				});
+		test('a row shows the component in the @if or @switch arm page state picks, and the rest of the row stays', async () => {
+			await visit(browserName, mode, '/opened', async (page) => {
+				const rows = (list: string) =>
+					page.getByTestId(list).evaluate((ul) => Array.from(ul.children, (li) => li.textContent!.trim()));
+				const count = page.getByTestId('opened').getByTestId('count');
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 00close']);
+				await count.click();
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 10close']);
+				await page.getByTestId('open-x').click();
+				await expect.poll(() => rows('fixed')).toEqual(['XX 0', 'Y']);
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
+				await page.getByTestId('fixed').getByTestId('count').click();
+				await expect.poll(() => rows('fixed')).toEqual(['XX 1', 'Y']);
+				await page.getByTestId('open-y').click();
+				await expect.poll(() => rows('fixed')).toEqual(['X', 'YY 0']);
+				const button = await page.getByTestId('open-a').elementHandle();
+				await page.getByTestId('open-a').click();
+				await expect.poll(() => rows('opened')).toEqual(['AA 00close', 'Bshut']);
+				await count.click();
+				await page.getByTestId('bump').click();
+				await expect.poll(() => rows('opened')).toEqual(['AA 11close', 'Bshut']);
+				await expect.poll(() => rows('switched')).toEqual(['onstill onA 0', 'onstill onB 0']);
+				await page.getByTestId('switched').getByTestId('count').first().click();
+				await expect.poll(() => rows('switched')).toEqual(['onstill onA 1', 'onstill onB 0']);
+				expect(await button!.evaluate((node) => node.isConnected)).toBe(true);
+				await page.getByTestId('close').click();
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
+				await page.getByTestId('open-a').click();
+				await expect.poll(() => rows('opened')).toEqual(['AA 01close', 'Bshut']);
+				await page.getByTestId('add').click();
+				await page.getByTestId('open-c').click();
+				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut', 'CC 01close']);
+				await count.click();
+				await page.getByTestId('reverse').click();
+				await expect.poll(() => rows('opened')).toEqual(['CC 11close', 'Bshut', 'Ashut']);
 			});
+		});
 
-			test.each(['composed', 'refetched'])(
-				'%s: a list its page or an async value feeds draws what it gains, and keeps every row live',
-				async (name) => {
-					await visit(browserName, mode, `/${name}`, async (page) => {
+		test.each(['composed', 'refetched'])(
+			'%s: a list its page or an async value feeds draws what it gains, and keeps every row live',
+			async (name) => {
+				await visit(browserName, mode, `/${name}`, async (page) => {
+					await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
+					await row(page, 'I0').getByTestId('count').first().click();
+					await page.getByTestId('add').click();
+					await expect.poll(() => listOrder(page)).toEqual(['I0', 'I1', 'tail']);
+					expect(await row(page, 'I0').getByTestId('count').first().textContent()).toBe(
+						'I0 1',
+					);
+					const added = row(page, 'I1');
+					await added.getByTestId('tag').getByTestId('count').click();
+					await expect
+						.poll(() => added.getByTestId('count').allTextContents())
+						.toEqual(['I1 0', 'i1-1 1']);
+					await page.getByTestId('bump').click();
+					await page.getByTestId('tone-up').click();
+					await expect
+						.poll(() => page.getByTestId('mark').allTextContents())
+						.toEqual(['1', '1']);
+					await expect
+						.poll(() => page.getByTestId('tone').allTextContents())
+						.toEqual(['loud', 'loud']);
+					await expect
+						.poll(() => page.getByTestId('open').allTextContents())
+						.toEqual(['I0', 'I1']);
+					expect(await added.getByTestId('count').allTextContents()).toEqual([
+						'I1 0',
+						'i1-1 1',
+					]);
+					await added.getByTestId('del').click();
+					if (name === 'composed')
 						await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
-						await row(page, 'I0').getByTestId('count').first().click();
-						await page.getByTestId('add').click();
-						await expect.poll(() => listOrder(page)).toEqual(['I0', 'I1', 'tail']);
-						expect(await row(page, 'I0').getByTestId('count').first().textContent()).toBe(
-							'I0 1',
-						);
-						const added = row(page, 'I1');
-						await added.getByTestId('tag').getByTestId('count').click();
-						await expect
-							.poll(() => added.getByTestId('count').allTextContents())
-							.toEqual(['I1 0', 'i1-1 1']);
-						await page.getByTestId('bump').click();
-						await page.getByTestId('tone-up').click();
-						await expect
-							.poll(() => page.getByTestId('mark').allTextContents())
-							.toEqual(['1', '1']);
+					else
 						await expect
 							.poll(() => page.getByTestId('tone').allTextContents())
-							.toEqual(['loud', 'loud']);
-						await expect
-							.poll(() => page.getByTestId('open').allTextContents())
-							.toEqual(['I0', 'I1']);
-						expect(await added.getByTestId('count').allTextContents()).toEqual([
-							'I1 0',
-							'i1-1 1',
-						]);
-						await added.getByTestId('del').click();
-						if (name === 'composed')
-							await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
-						else
-							await expect
-								.poll(() => page.getByTestId('tone').allTextContents())
-								.toEqual(['i1', 'i1']);
-					});
-				},
-			);
-
-			test('constant: every row of a list that never changes follows the page, and keeps its components', async () => {
-				await visit(browserName, mode, '/constant', async (page) => {
-					const texts = (id: string) => page.getByTestId(id).allTextContents();
-					const counter = page.getByTestId('row').first().getByTestId('count');
-					await counter.click();
-					await expect.poll(() => counter.textContent()).toBe('A 1');
-					for (const mark of ['1', '2']) {
-						await page.getByTestId('bump').click();
-						await expect.poll(() => texts('mark')).toEqual(['A:' + mark, 'B:' + mark]);
-						await expect.poll(() => texts('plain')).toEqual([mark, mark]);
-						await expect.poll(() => texts('nested')).toEqual([mark, mark, mark]);
-						await expect.poll(() => texts('beside')).toEqual([mark, mark]);
-						await expect.poll(() => texts('open')).toEqual(['A', 'B']);
-					}
-					expect(
-						await page
-							.getByTestId('mark')
-							.evaluateAll((marks) => marks.map((each) => each.getAttribute('data-mark'))),
-					).toEqual(['a2', 'b2']);
-					expect(
-						await page
-							.getByTestId('host')
-							.evaluateAll((rows) => rows.map((each) => each.getAttribute('data-mark') + each.querySelectorAll('em').length)),
-					).toEqual(['a21', 'b20']);
-					await counter.click();
-					await expect.poll(() => counter.textContent()).toBe('A 2');
+							.toEqual(['i1', 'i1']);
 				});
+			},
+		);
+
+		test('constant: every row of a list that never changes follows the page, and keeps its components', async () => {
+			await visit(browserName, mode, '/constant', async (page) => {
+				const texts = (id: string) => page.getByTestId(id).allTextContents();
+				const counter = page.getByTestId('row').first().getByTestId('count');
+				await counter.click();
+				await expect.poll(() => counter.textContent()).toBe('A 1');
+				for (const mark of ['1', '2']) {
+					await page.getByTestId('bump').click();
+					await expect.poll(() => texts('mark')).toEqual(['A:' + mark, 'B:' + mark]);
+					await expect.poll(() => texts('plain')).toEqual([mark, mark]);
+					await expect.poll(() => texts('nested')).toEqual([mark, mark, mark]);
+					await expect.poll(() => texts('beside')).toEqual([mark, mark]);
+					await expect.poll(() => texts('open')).toEqual(['A', 'B']);
+				}
+				expect(
+					await page
+						.getByTestId('mark')
+						.evaluateAll((marks) => marks.map((each) => each.getAttribute('data-mark'))),
+				).toEqual(['a2', 'b2']);
+				expect(
+					await page
+						.getByTestId('host')
+						.evaluateAll((rows) => rows.map((each) => each.getAttribute('data-mark') + each.querySelectorAll('em').length)),
+				).toEqual(['a21', 'b20']);
+				await counter.click();
+				await expect.poll(() => counter.textContent()).toBe('A 2');
 			});
 		});
 	});
+});
 
-	test('the build warns about no row the browser renders', () => {
-		expect(buildOutput()).not.toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
-		expect(buildOutput()).not.toContain('MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED');
-	});
-}
-
-export const rowsRenderedInBrowser: FoundDefects = {
-	files,
-	tests: (app) => describe('rows the browser renders', () => tests(app)),
-};
+test('the build warns about no row the browser renders', () => {
+	expect(buildOutput).not.toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
+	expect(buildOutput).not.toContain('MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED');
+});

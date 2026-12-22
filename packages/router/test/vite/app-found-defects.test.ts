@@ -1,24 +1,21 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'pathe';
+import { readdir, readFile, rm } from 'node:fs/promises';
+import { join } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
-import { buildFixtureOutput, type FixtureBuildError } from '../support/fixture-build.ts';
+import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
-import { propDecidedArm } from './found-defects/prop-decided-arm.ts';
-import { saveFromArrow } from './found-defects/save-from-arrow.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
+import { buildProduction, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
 import { widgetPerArm } from './found-defects/widget-per-arm.ts';
-import { rowsRenderedInBrowser } from './rows-in-browser/rows-rendered-in-browser.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
 // still reproduces; its fix turns the test red until `.fails` is removed. One build serves these pages and those of the
@@ -32,18 +29,13 @@ const alsoFound: readonly FoundDefects[] = [
 	layoutChildren,
 	modalInIfArm,
 	port,
-	propDecidedArm,
-	rowsRenderedInBrowser,
-	saveFromArrow,
 	saveReload,
 	widgetPerArm,
 ];
 
-const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root: string;
 let browser: Browser;
 let app: BuiltServer;
-let buildOutput = '';
 
 // A held page's data waits on api/held until the test opens its gate through api/release, so the shell always streams first.
 const heldPage = (extra: { readonly imports?: string; readonly state?: string; readonly body?: string } = {}) =>
@@ -218,25 +210,6 @@ export default function Searched({ url }: PageProps) @{
 `;
 
 const files: Record<string, string> = {
-	'package.json': '{ "type": "module" }\n',
-	'vite.config.ts': `import { markless } from '@markless/core/vite';
-import { router } from '@markless/router/vite';
-import { ui } from '@markless/ui/vite';
-
-export default { plugins: [ui(), markless(), router()] };
-`,
-	'document.tsrx': `import type { Children } from '@markless/core';
-import { Html } from '@markless/router';
-
-export default function Document({ children }: { readonly children?: Children }) @{
-	<Html>
-		<head>
-			<meta charset="utf-8" />
-		</head>
-		<body>{children}</body>
-	</Html>
-}
-`,
 	'lib/gate.ts': `type Gate = { readonly opened: Promise<void>; readonly open: () => void };
 const gates = new Map<string, Gate>();
 export const asked = new Map<string, number>();
@@ -581,61 +554,9 @@ export default function Seeded({ url }: PageProps) @{
 }
 `;
 
-// Two sets of defects that name one file would hide each other's, so writing a file twice fails.
-async function writeFiles(root: string, files: Readonly<Record<string, string>>) {
-	for (const [path, source] of Object.entries(files)) {
-		await mkdir(dirname(join(root, path)), { recursive: true });
-		await writeFile(join(root, path), source, { flag: 'wx' });
-	}
-}
-
-async function linkPackages(root: string) {
-	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
-	for (const pkg of ['core', 'router'])
-		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-	await symlink(
-		join(packagesRoot, 'headless/components'),
-		join(root, 'node_modules/@markless/ui'),
-		'dir',
-	);
-	await symlink(
-		join(packagesRoot, 'router/node_modules/nitro'),
-		join(root, 'node_modules/nitro'),
-		'dir',
-	);
-}
-
-// An app of its own from `extra`, with the document and config of the shared one.
-async function writeApp(extra: Readonly<Record<string, string>>): Promise<string> {
-	const own = await realpath(await mkdtemp(join(tmpdir(), 'markless-app-found-defects-own-')));
-	const base = ['package.json', 'vite.config.ts', 'document.tsrx'];
-	await writeFiles(own, { ...Object.fromEntries(base.map((name) => [name, files[name]!])), ...extra });
-	await linkPackages(own);
-	return own;
-}
-
-async function buildProduction(root: string) {
-	const nodeEnv = process.env.NODE_ENV;
-	process.env.NODE_ENV = 'production';
-	try {
-		return await buildFixtureOutput({
-			root,
-			configFile: join(root, 'vite.config.ts'),
-			logLevel: 'warn',
-		});
-	} finally {
-		if (nodeEnv === undefined) delete process.env.NODE_ENV;
-		else process.env.NODE_ENV = nodeEnv;
-	}
-}
-
 beforeAll(async () => {
-	root = await mkdtemp(join(tmpdir(), 'markless-app-found-defects-'));
-	for (const { fixture } of alsoFound)
-		if (fixture) await cp(resolve(import.meta.dirname, '../fixtures', fixture), root, { recursive: true });
-	for (const each of [files, ...alsoFound.map((found) => found.files ?? {})]) await writeFiles(root, each);
-	await linkPackages(root);
-	buildOutput = await buildProduction(root);
+	root = await writeSharedApp('markless-app-found-defects-', alsoFound, files);
+	await buildProduction(root);
 	browser = await launchBrowser(chromium);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -648,21 +569,7 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 }, 60_000);
 
-async function visit(path: string, run: (page: Page) => Promise<void>) {
-	const context = await browser.newContext({ baseURL: app.origin });
-	try {
-		const page = await context.newPage();
-		const errors: string[] = [];
-		page.on('pageerror', (error) => errors.push(error.message));
-		const response = await page.goto(path);
-		expect(response?.status()).toBe(200);
-		await page.waitForLoadState('networkidle');
-		await run(page);
-		expect(errors).toEqual([]);
-	} finally {
-		await context.close();
-	}
-}
+const visit = (path: string, run: (page: Page) => Promise<void>) => visitPage(browser, app.origin, path, run);
 
 // Starts loading a held page; `release` opens its gate, which `path`'s `gate` query names.
 async function openHeld(
@@ -1002,14 +909,7 @@ test('a streamed answer keyed on url.searchParams follows the query in place as 
 	expect(unrelatedAsks.searched).toBe(unrelatedAsks['searched-plain']);
 });
 
-for (const found of alsoFound)
-	found.tests({
-		origin: () => app.origin,
-		browser: () => browser,
-		buildOutput: () => buildOutput,
-		writeApp,
-		visit,
-	});
+for (const found of alsoFound) found.tests({ origin: () => app.origin, browser: () => browser, writeApp, visit });
 
 // The specs do not say what such a state holds before the value arrives, so the build refuses it by name.
 test.each([

@@ -1,12 +1,10 @@
 import type { Browser, Page } from '@playwright/test';
 
-/** The one production build that `app-found-defects.test.ts` serves every found defect's pages from. */
+/** One production build that a test file serves several found defects' pages from. */
 export type SharedApp = {
 	/** The address the app is served at; known once the tests run. */
 	origin(): string;
 	browser(): Browser;
-	/** Everything the build printed at warning level. */
-	buildOutput(): string;
 	/** Writes an app of its own from `files`, with this app's document and config, and returns its root for the caller to remove. */
 	writeApp(files: Readonly<Record<string, string>>): Promise<string>;
 	/** Opens `path` in a context of its own, runs `run` once the page is idle, and fails on any page error. */

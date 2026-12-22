@@ -1756,12 +1756,12 @@ function wiredArmRecordSet(
 	};
 }
 
-// An escalating arm renders whole on flip, so its page records stay in the flat streams that render emits.
+// An arm that holds a component renders whole, so its page records stay in the flat streams that render emits.
 function armHostIds(input: ProtocolViewPayloadInput): ReadonlySet<string> {
 	const escalatingIds = escalatingBranchIds(input);
 	return new Set(
 		renderDataOf(input).branches.flatMap((branch) =>
-			escalatingIds.has(branch.branchSiteId)
+			escalatingIds.has(branch.branchSiteId) || branch.update === 'boundary'
 				? []
 				: branch.armChunkIds.flatMap((chunkId) => [
 						...branchArmHostPaths(input, chunkId).keys(),

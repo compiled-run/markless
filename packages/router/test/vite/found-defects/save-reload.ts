@@ -139,6 +139,37 @@ function tests({ origin, browser }: SharedApp) {
 				await page.close();
 			});
 	}
+
+	for (const [role, arms] of [['admin', ['if', 'case']], ['guest', ['else', 'default']]] as const)
+		test(`what stands beside a component in a branch only the server decides follows a save, for ${role}`, async () => {
+			const page = await browser().newPage({ extraHTTPHeaders: { 'x-role': role } });
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(String(error)));
+			await page.goto(`${origin()}/saves/decided`);
+			await page.waitForSelector('output');
+			const shown = () =>
+				page.locator('[data-arm]').evaluateAll((sections) =>
+					sections.map((section) => {
+						const beside = section.querySelector('i')!;
+						const text = [beside.textContent, beside.dataset.done, section.querySelector('output')!.textContent];
+						return [section.getAttribute('data-arm'), ...text.map(Number)];
+					}),
+				);
+			const everywhere = (done: number) => arms.map((arm) => [arm, done, done, done]);
+			const done = async () =>
+				((await (await page.request.get(`${origin()}/api/count`)).json()) as { done: number }).done;
+
+			const before = await done();
+			expect(await shown()).toEqual(everywhere(before));
+			const saved = page.waitForResponse(/\/api\/toggle/);
+			await page.click('[data-save]');
+			await saved;
+			const after = await done();
+			expect(Math.abs(after - before)).toBe(1);
+			await expect.poll(shown).toEqual(everywhere(after));
+			expect(errors).toEqual([]);
+			await page.close();
+		});
 }
 
 // Pages whose child components each show a value fetched for the member the page itself loads. After a save every value
