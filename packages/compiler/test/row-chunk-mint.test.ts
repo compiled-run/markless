@@ -36,6 +36,51 @@ export function App() @{
 	expect(rowMintCodes).toEqual([]);
 });
 
+test.each([
+	['a list that changes', 'items'],
+	['a constant list', 'FIXED'],
+])('a row of %s names the arms the browser draws when page state picks a component', async (_name, list) => {
+	const compileRow = (row: string) =>
+		compileTsrxModule({
+			filename: 'src/Page.tsrx',
+			source: `import { state } from '@markless/core';
+
+const FIXED = [{ id: 'a', on: true }];
+
+function Icon({ name }) @{
+	<i>{name}</i>
+}
+
+export function Board() @{
+	let items = state([{ id: 'a', on: true }]);
+	let openId = state('');
+	<ul onClick={() => { items = [...items, { id: 'b', on: false }]; openId = 'a'; }}>
+		@for (const item of ${list}; key item.id) { ${row} }
+	</ul>
+}
+`,
+			symbols: [],
+		});
+	const drawsArms = (result: Awaited<ReturnType<typeof compileRow>>) =>
+		result.runtimeDemandMap.payloadRecords.some((record) =>
+			record.runtimeModuleIds.includes('web/fns/row-arm-mint'),
+		);
+	const drawnBranches = (result: Awaited<ReturnType<typeof compileRow>>) =>
+		(result.protocolView.keyedRepeats ?? [])
+			.flatMap((repeat) => repeat.rowTemplate?.branchSlots ?? [])
+			.filter((branch) => 'drawnArms' in branch);
+	const picked = await compileRow('<li>@if (item.id === openId) { <Icon name={item.id} /> } @else { <b>shut</b> }</li>');
+	expect(drawnBranches(picked)).toHaveLength(1);
+	expect(drawnBranches(picked)[0]).toHaveProperty('drawnArms.length', 2);
+	expect(drawsArms(picked)).toBe(true);
+	const plain = await compileRow('<li>@if (item.id === openId) { <i>{item.id}</i> } @else { <b>shut</b> }</li>');
+	expect(drawnBranches(plain)).toEqual([]);
+	expect(drawsArms(plain)).toBe(false);
+	const byItem = await compileRow('<li>@if (item.on) { <Icon name={item.id} /> } @else { <b>off</b> }</li>');
+	expect(drawnBranches(byItem)).toEqual([]);
+	expect(drawsArms(byItem)).toBe(false);
+});
+
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Page.tsrx',
@@ -335,8 +380,8 @@ test.each([
 		'after a component or list whose number of elements is only known when it renders',
 	],
 	[
-		'an @if over page state whose arm renders a component',
-		`<li><Icon name={item.t} />@if (mark > 0) { <Icon name={item.t} /> }</li>`,
+		'an @if over page state whose arm renders a component beside a nested @for',
+		`<li><Icon name={item.t} />@if (mark > 0) { <div><Icon name={item.t} />@for (const tag of item.tags; key tag) { <i>{tag}</i> }</div> }</li>`,
 		'This @for row holds @if',
 	],
 	[

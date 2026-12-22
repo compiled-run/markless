@@ -885,6 +885,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly nestedRepeats?: true;
 			/** Its tree holds a nested list of component rows inside a row the browser renders whole. */
 			readonly nestedPartRows?: true;
+			/** Its tree holds a keyed repeat whose rows show a component in an @if or @switch that page state picks. */
+			readonly rowArmMint?: true;
 			/** Present when this component's tree holds a nested repeat whose collection is an expression over the enclosing rows. */
 			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */

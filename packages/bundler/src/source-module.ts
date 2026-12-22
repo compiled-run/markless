@@ -317,6 +317,7 @@ export function emitSourceModule(input: {
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -871,7 +872,21 @@ function demandsRowMint(runtimeDemandMap: unknown): boolean {
  * whichever is evaluated last. The surface travels on the runtime input instead
  * and arrives as the loader's first argument.
  */
-function emitRowComponentMintLoaderInstall(): string {
+function emitRowComponentMintLoaderInstall(input: {
+	readonly runtimeDemandMap?: unknown;
+	readonly linkedRowArms?: boolean;
+}): string {
+	// This mint builds every row the others do, so the install of a page swapped in later leaves it in place.
+	if (
+		input.linkedRowArms ||
+		demandsKeyedRepeatModule(input.runtimeDemandMap, ROW_ARM_MINT_RUNTIME_MODULE_ID)
+	)
+		return [
+			'((mint) => Object.defineProperty(globalThis, "__marklessRowMint", { configurable: true, get: () => mint, set() {} }))(Object.assign(',
+			"\t(...input) => import('@markless/web/fns/row-arm-mint').then((mint) => mint.marklessRowArmMint(...input)),",
+			'\t{ components: true },',
+			'));',
+		].join('\n');
 	return [
 		'globalThis.__marklessRowMint = Object.assign(',
 		"\t(...input) => import('@markless/web/fns/row-component-mint').then((mint) => mint.marklessRowComponentMint(...input)),",
@@ -890,6 +905,7 @@ function componentRowLoader(input: {
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -900,7 +916,7 @@ function componentRowLoader(input: {
 		input.linkedRowComponents ||
 		demandsKeyedRepeatModule(input.runtimeDemandMap, ROW_COMPONENT_MINT_RUNTIME_MODULE_ID)
 	)
-		return emitRowComponentMintLoaderInstall();
+		return emitRowComponentMintLoaderInstall(input);
 	return input.linkedRowSlotReaders ||
 		demandsKeyedRepeatModule(input.runtimeDemandMap, ROW_SLOT_MINT_RUNTIME_MODULE_ID)
 		? emitRowSlotMintLoaderInstall()
@@ -939,6 +955,7 @@ function clientRowMintLoader(input: {
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
@@ -946,7 +963,7 @@ function clientRowMintLoader(input: {
 	readonly behaviorCallbacks?: boolean;
 }): string | null {
 	const mint = demandsRowComponentMint(input.runtimeDemandMap)
-		? emitRowComponentMintLoaderInstall()
+		? emitRowComponentMintLoaderInstall(input)
 		: (componentRowLoader(input) ??
 			(input.linkedRowTemplates || demandsRowMint(input.runtimeDemandMap)
 				? emitRowMintLoaderInstall()
@@ -1009,6 +1026,7 @@ const NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID = 'web/fns/nested-row-collection';
 const UPDATE_MOMENTS_RUNTIME_MODULE_ID = 'web/fns/update-moments';
 const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
 const ROW_SLOT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-slot-mint';
+const ROW_ARM_MINT_RUNTIME_MODULE_ID = 'web/fns/row-arm-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
 
@@ -1083,6 +1101,7 @@ export function emitResumeModule(input: {
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;

@@ -24,7 +24,7 @@ export default function Chip({ label }) @{
 }
 `;
 
-// A row whose @if over the list's own state renders a component is one the browser cannot build after load.
+// A row whose @if over the list's own state renders a component beside a nested list is one the browser cannot build after load.
 const list = `
 import { state } from '@markless/core';
 import Chip from './chip.tsrx';
@@ -35,7 +35,7 @@ export function List({ marks }) @{
 		@for (const mark of marks; key mark.key) {
 			<li>
 				@if (open) {
-					<Chip label={mark.key} />
+					<div><Chip label={mark.key} /><p>@for (const part of mark.parts; key part) { <i>{part}</i> }</p></div>
 				}
 			</li>
 		}
@@ -48,7 +48,7 @@ export function Tree({ nodes }) @{
 		@for (const node of nodes; key node.key) {
 			<li>
 				@if (open) {
-					<Chip label={node.key} />
+					<div><Chip label={node.key} /><p>@for (const part of node.parts; key part) { <i>{part}</i> }</p></div>
 				}
 				<Tree nodes={node.children} />
 			</li>
@@ -91,11 +91,11 @@ test('rows a browser cannot build ship when every caller passes a list that neve
 			'page.tsrx': `
 import { List, Tree } from './list.tsrx';
 
-const TREE = [{ key: 'a', children: [{ key: 'b', children: [] }] }];
+const TREE = [{ key: 'a', parts: ['p'], children: [{ key: 'b', parts: [], children: [] }] }];
 
 export default function Page() @{
 	<main>
-		<List marks={[{ key: 'x' }, { key: 'y' }]} />
+		<List marks={[{ key: 'x', parts: ['p'] }, { key: 'y', parts: [] }]} />
 		<Tree nodes={TREE} />
 	</main>
 }
@@ -112,9 +112,9 @@ import { state } from '@markless/core';
 import { List } from './list.tsrx';
 
 export default function Page() @{
-	let marks = state([{ key: 'x' }]);
+	let marks = state([{ key: 'x', parts: ['p'] }]);
 	<main>
-		<button type="button" onClick={() => marks.push({ key: 'z' })}>add</button>
+		<button type="button" onClick={() => marks.push({ key: 'z', parts: [] })}>add</button>
 		<List marks={marks} />
 	</main>
 }
@@ -133,9 +133,9 @@ import { state } from '@markless/core';
 import { Tree } from './list.tsrx';
 
 export default function Page() @{
-	let nodes = state([{ key: 'a', children: [] }]);
+	let nodes = state([{ key: 'a', parts: ['p'], children: [] }]);
 	<main>
-		<button type="button" onClick={() => nodes.push({ key: 'b', children: [] })}>add</button>
+		<button type="button" onClick={() => nodes.push({ key: 'b', parts: [], children: [] })}>add</button>
 		<Tree nodes={nodes} />
 	</main>
 }
@@ -340,9 +340,9 @@ import { state } from '@markless/core';
 import { PillTable } from './pill-table.tsrx';
 
 export default function Page() @{
-	let rows = state([{ id: 'a', label: 'A' }]);
+	let rows = state([{ id: 'a', label: 'A', parts: ['p'] }]);
 	<main>
-		<button type="button" onClick={() => rows.push({ id: 'b', label: 'B' })}>add</button>
+		<button type="button" onClick={() => rows.push({ id: 'b', label: 'B', parts: [] })}>add</button>
 		<PillTable rows={rows} />
 	</main>
 }
@@ -366,6 +366,12 @@ for (const [name, imports, tag] of [
 		).resolves.toBeUndefined();
 		await expect(
 			buildPage(`pill-${tag}-if`, files('<li>@if (open) { <TAG label={row.label} /> }</li>')),
+		).resolves.toBeUndefined();
+		await expect(
+			buildPage(
+				`pill-${tag}-if-list`,
+				files('<li>@if (open) { <div><TAG label={row.label} /><p>@for (const part of row.parts; key part) { <i>{part}</i> }</p></div> }</li>'),
+			),
 		).rejects.toThrow(/<PillTable>: This @for row holds @if/);
 	});
 }

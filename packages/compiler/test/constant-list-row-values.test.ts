@@ -73,9 +73,18 @@ test('a page value beside other text in such a row warns that it keeps the serve
 	});
 });
 
-test('a page value in a row whose @if over page state renders a component warns too', async () => {
-	const { unpainted } = await compile(
+test('a page value beside an @if over page state that renders a component is patched from the row markup', async () => {
+	const { record, codes } = await compile(
 		`<li>${pair}@if (mark > 0) { <Icon name="on" /> }<u>{mark}</u></li>`,
+	);
+	expect(record?.rowTemplate?.textSlots).toMatchObject([{ graphNodeId: 'state:mark' }]);
+	expect(record?.rowTemplate?.branchSlots).toHaveLength(1);
+	expect(codes).toEqual([]);
+});
+
+test('a page value in a row whose @if arm holds a list beside a component warns too', async () => {
+	const { unpainted } = await compile(
+		`<li>${pair}@if (mark > 0) { <div><Icon name="on" /><ol>@for (const tag of ROWS; key tag.id) { <li>{tag.t}</li> }</ol></div> }<u>{mark}</u></li>`,
 	);
 	expect(unpainted.map((entry) => entry.severity)).toEqual(['warning']);
 });

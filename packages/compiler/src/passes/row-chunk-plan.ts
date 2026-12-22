@@ -1,4 +1,5 @@
 import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
+import type { DrawnRowArms } from '@markless/web/fns/row-arm-mint';
 import type {
 	RenderDataArtifact,
 	SemanticGraphArtifact,
@@ -19,7 +20,7 @@ import { elementAddress } from './semantic-graph/projection-placement.ts';
 type RowTemplate = NonNullable<
 	NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['rowTemplate']
 >;
-type BranchSlot = NonNullable<RowTemplate['branchSlots']>[number];
+type BranchSlot = NonNullable<RowTemplate['branchSlots']>[number] & DrawnRowArms;
 type RowBranch = Extract<SemanticMarkupSlot, { readonly kind: 'branch' }>;
 
 /** What building a row from its whole chunk takes: the chunk to render, and what keeps a live row current. */
@@ -43,6 +44,10 @@ export type RowChunkPlanInput = RowMintInput & {
 	/** The list never gains a row, so only what changes in a served row has to be reached. */
 	readonly servedRowsOnly?: true;
 };
+
+/** Whether page state picks an arm in the row that the browser draws from its chunk. */
+export const drawsRowArms = (row: { readonly rowTemplate?: RowTemplate }): boolean =>
+	row.rowTemplate?.branchSlots?.some((branch: BranchSlot) => branch.drawnArms) === true;
 
 /** The row chunk without its nested lists, whose own records build their rows once the row is wired. */
 const LISTLESS = ':own';
@@ -119,15 +124,18 @@ function rowBranch(
 		return parent && parent.every((step) => step >= 0)
 			? { slot: { ...plain, ...place }, live: true }
 			: null;
-	// An arm that renders a component is drawn with its row, so only the row item may pick it.
+	// An arm that renders a component is drawn with its row, and again by itself when page state picks it.
 	const site = input.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
 	const test = input.branchTest(slot);
-	if (!site || site.asyncBoundaryId || !test || readsPage(input, rowChunk, test)) return null;
+	if (!site || site.asyncBoundaryId || !test) return null;
+	const pagePicks = readsPage(input, rowChunk, test);
 	const arms: Array<BranchSlot['arms'][number]> = [];
-	let live = false;
+	let live = pagePicks;
 	for (const armChunkId of slot.armTemplateIds) {
 		const arm = input.chunks.find((candidate) => candidate.id === armChunkId);
 		if (!arm || arm.hosts.some((host) => input.unregistrableHostIds?.has(host.hostNodeId)))
+			return null;
+		if (pagePicks && arm.slots.some((held) => held.kind === 'repeat' || held.kind === 'async'))
 			return null;
 		const content = liveContent(input, arm, armChunkId);
 		if (!content) return null;
@@ -141,6 +149,7 @@ function rowBranch(
 			branchId: slot.branchSiteId,
 			...(site.armTests ? { armTests: site.armTests } : {}),
 			arms,
+			...(pagePicks ? { drawnArms: slot.armTemplateIds } : {}),
 			...test,
 		},
 		live,

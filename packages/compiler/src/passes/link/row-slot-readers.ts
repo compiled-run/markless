@@ -3,6 +3,7 @@ import type {
 	ProtocolViewPayloadWithArmRecords,
 	SemanticComponentEdge,
 } from '../../artifacts.ts';
+import { drawsRowArms } from '../row-chunk-plan.ts';
 import { emptyArmShowsValues, nestsPartRows } from '../runtime-demand-map.ts';
 
 export type RowSlotReaderComponentsInput = {
@@ -19,6 +20,7 @@ type RowMintFlag =
 	| 'nestedPartRows'
 	| 'nestedRowCollection'
 	| 'rowBranchMint'
+	| 'rowArmMint'
 	| 'emptyArmSlots';
 
 /** Components whose tree rebuilds rows through a render-data reader, transitively through imports. */
@@ -58,6 +60,7 @@ export function rowTemplateMintComponents(
 		| 'nestedPartRows'
 		| 'nestedRowCollection'
 		| 'rowBranchMint'
+		| 'rowArmMint'
 		| 'emptyArmSlots' = 'rowTemplateMint',
 ): ReadonlySet<string> {
 	// A plain row record names no component, so every component of its module may own it.
@@ -70,6 +73,8 @@ export function rowTemplateMintComponents(
 				? repeat.enclosingRow?.collection !== undefined
 				: flag === 'rowBranchMint'
 				? repeat.rowTemplate?.branchSlots !== undefined
+				: flag === 'rowArmMint'
+				? drawsRowArms(repeat)
 				: flag === 'emptyArmSlots'
 					? emptyArmShowsValues(repeat)
 					: (repeat.rowTemplate ?? repeat.emptyArm) !== undefined,
@@ -118,6 +123,7 @@ export function withRowSlotReaders(
 	const nestingParts = rowTemplateMintComponents(input, componentNames, 'nestedPartRows');
 	const collecting = rowTemplateMintComponents(input, componentNames, 'nestedRowCollection');
 	const flipping = rowTemplateMintComponents(input, componentNames, 'rowBranchMint');
+	const drawingArms = rowTemplateMintComponents(input, componentNames, 'rowArmMint');
 	const emptyArms = rowTemplateMintComponents(input, componentNames, 'emptyArmSlots');
 	if (
 		reading.size === 0 &&
@@ -146,6 +152,7 @@ export function withRowSlotReaders(
 				...(nestingParts.has(component.componentName)
 					? { nestedPartRows: true as const }
 					: {}),
+				...(drawingArms.has(component.componentName) ? { rowArmMint: true as const } : {}),
 				...(collecting.has(component.componentName)
 					? { nestedRowCollection: true as const }
 					: {}),
@@ -198,6 +205,15 @@ export function importedNestedPartRows(
 ): boolean {
 	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
 		moduleInterface.render.components.some((component) => component.nestedPartRows === true),
+	);
+}
+
+/** Whether any component a module imports holds rows that show a component in an @if page state picks, in its tree. */
+export function importedRowArmMints(
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): boolean {
+	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
+		moduleInterface.render.components.some((component) => component.rowArmMint === true),
 	);
 }
 
