@@ -190,11 +190,16 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
-	// Some @if of this build that the browser renders holds a component with shared() state.
-	function armWidgets() {
+	// Some @if of this build that the browser renders, or with `linksNext` will in the next pass, holds a component with shared() state.
+	function armWidgets(linksNext = false) {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			if (manifest.runtimeDemandMap?.armWidgets) return true;
-		return false;
+		return linksNext && state.moduleMetadata.propFlow.changingPropsRootWidgets();
+	}
+
+	// The props some caller of this build changes that decide an @if only the browser can render, by file.
+	function changingProps() {
+		return state.moduleMetadata.propFlow.changingProps();
 	}
 
 	// Every compiled module of this build mounts through the direct-DOM renderer.
@@ -268,6 +273,7 @@ export function createMarklessRolldownPlugin(input: {
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
+			changingProps,
 			unreachableChildren,
 			refusedChildReads: (graph: ChildReadGraph) =>
 				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
@@ -313,6 +319,7 @@ export function createMarklessRolldownPlugin(input: {
 				settleModuleUrls: [...(internalOptions.productionSettleModuleUrls ?? [])],
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
+				changingProps: [...(internalOptions.changingProps ?? [])],
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
 				const fill = (
@@ -339,6 +346,9 @@ export function createMarklessRolldownPlugin(input: {
 					state.prerenderWakeCapabilities.set(source, capable);
 				for (const [source, ids] of handoff.styleClosures)
 					state.styleClosures.set(source, new Set(ids));
+				// The server's records must say which arms the client renders in the browser.
+				if (handoff.changingProps.length)
+					internalOptions.changingProps = new Map(handoff.changingProps);
 			},
 		},
 		name,

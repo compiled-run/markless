@@ -23,6 +23,8 @@ type ResumeSyncComputedRecord = {
 		};
 	}>;
 	readonly hostScope?: string;
+	readonly asyncFrom?: unknown;
+	readonly deriveOnRead?: true;
 };
 
 /**

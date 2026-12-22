@@ -76,6 +76,12 @@ export type SemanticGraphInput = {
 	 */
 	readonly scriptRenderedExports?: readonly string[];
 	/**
+	 * Props of this module's components that some caller passes a value that changes, by component name, as the
+	 * build found across every caller; `true` when the compile cannot know its callers (a dev server). An `@if` such
+	 * a prop decides, whose content only running it can produce, renders that content in the browser.
+	 */
+	readonly changingProps?: true | Readonly<Record<string, ReadonlyArray<string>>>;
+	/**
 	 * Collects the facts only native targets read (value expressions and handler bodies as trees). Passed by native
 	 * builds alone, so web and browser compiles neither run nor bundle it.
 	 */
@@ -907,13 +913,19 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
 			readonly rowBranchMint?: true;
+			/** Present when this component's tree holds a keyed repeat whose rows write text beside other nodes. */
+			readonly rowTextRuns?: true;
 			/** Present when this component's tree holds a keyed repeat whose `@empty` arm shows a live value. */
 			readonly emptyArmSlots?: true;
+			/** Present when this component's tree holds an @if or @switch that more than its props decides. */
+			readonly stateBranch?: true;
 			/**
 			 * Present when this component's tree holds an action compiled as a
 			 * closure plan, so a composing page routes plan lookups toward it.
 			 */
 			readonly closureActions?: true;
+			/** One of those actions can send a request, so a page that shows a loaded value looks up none of them. */
+			readonly sendingClosureActions?: true;
 			/**
 			 * Present when this component's tree holds a computed that reads an
 			 * element() roster, so a page placing it must install the live-roster
@@ -2373,22 +2385,34 @@ export type SemanticMarkupArtifact = {
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
 	/** By chunk id, the text slots in rows that are all their element holds; beside the chunks, which a build serves as they are. */
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
-	/** Each element of a row that holds nothing but text, by row chunk; absent when none. */
+	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
 };
 
-/** The whole text of one row element, with at least one value in it. */
+/** Text a row element holds between its other children, with at least one value in it. */
 export type SemanticTextRun = {
 	/** The element holding the text. */
 	readonly path: ReadonlyArray<number>;
-	/** How many text nodes the author wrote in it. */
+	/** How many text nodes the author wrote in the run. */
 	readonly nodes: number;
-	/** One expression for all of the element's text. */
+	/** One expression for all of the run's text. */
 	readonly source: string;
-	/** Where the content sits in the chunk's statics. */
+	/** What stands around the run; absent when the element holds only this text. */
+	readonly beside?: {
+		readonly index: number;
+		readonly before: ReadonlyArray<SemanticTextNeighbor>;
+		readonly after: ReadonlyArray<SemanticTextNeighbor>;
+	};
+	/** Where the run sits in the chunk's statics. */
 	readonly start: { readonly staticIndex: number; readonly offset: number };
 	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
+
+/** A child beside a run of text: an element, a component, or anything whose nodes are not one element. */
+export type SemanticTextNeighbor =
+	| 'element'
+	| 'other'
+	| { readonly componentEdgeId: string; readonly childTemplateId: string };
 
 export type SemanticGraphArtifact = {
 	readonly passId: 'tsrx-semantic-graph';
@@ -2910,6 +2934,15 @@ export type PlannedSymbolCrossModuleInline = {
 	readonly capturedImportNames: ReadonlyArray<string>;
 };
 
+export type ReadAfterWriteDerive = {
+	readonly graphNodeId: string;
+	readonly deriveSymbolId: string;
+	readonly dependencies: ReadonlyArray<{
+		readonly graphNodeId: string;
+		readonly path: ReadonlyArray<string>;
+	}>;
+};
+
 export type PlannedSymbol =
 	| {
 			readonly id: string;
@@ -2943,6 +2976,8 @@ export type PlannedSymbol =
 			}>;
 			// Async values whose key reads a symbol this handler writes, marked busy from its entry.
 			readonly entryMarks?: ReadonlyArray<string>;
+			// Sync computeds something may read after a write this symbol makes, each derived again at that read.
+			readonly readsAfterWrite?: ReadonlyArray<ReadAfterWriteDerive>;
 			// `@catch (error, reset)` handler calls, each with the async values its block reads, upstream first.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -2968,6 +3003,8 @@ export type PlannedSymbol =
 			readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
 			// Async values whose key reads a symbol this callback writes, marked busy from its entry.
 			readonly entryMarks?: ReadonlyArray<string>;
+			// Sync computeds something may read after a write this symbol makes, each derived again at that read.
+			readonly readsAfterWrite?: ReadonlyArray<ReadAfterWriteDerive>;
 			// This callback prop's `@catch (error, reset)` source calls, each with the async values its block reads, upstream first.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -3171,6 +3208,8 @@ export type CaptureAnalysisInput = {
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly symbolResolver: SymbolResolverPlan;
 	readonly symbols?: SymbolResolverModuleInput['symbols'];
+	/** The flips a caller's changing prop runs, which read props by their branch record's routes. */
+	readonly callerOpened?: ReadonlySet<string>;
 };
 
 export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
@@ -3310,6 +3349,8 @@ export type CaptureSlot = {
 	/** An attach behavior calls this prop, or passes it to a call that may. */
 	readonly mayCall?: true;
 	readonly path: ReadonlyArray<string>;
+	/** The slot belongs to this sync computed's derive, which the symbol runs after its writes. */
+	readonly deriveSymbolId?: string;
 	// Every field path of the prop this symbol reaches; a constant route keeps only these.
 	readonly fieldPaths?: ReadonlyArray<ReadonlyArray<string>>;
 	readonly routes: ReadonlyArray<CaptureSlotRoute>;
@@ -3382,6 +3423,11 @@ export type GeneratedSymbolModule = {
 	readonly kind: PlannedSymbol['kind'];
 	readonly exportName: string;
 	readonly source: string;
+	/** Exports of this module's other symbols the source names; the bundler imports each under `localName`. */
+	readonly symbolImports?: ReadonlyArray<{
+		readonly symbolId: string;
+		readonly localName: string;
+	}>;
 };
 
 // A branch flip whose module this pass refuses to emit, rather than let the payload name it.
@@ -3417,6 +3463,8 @@ export type ArmEscalationCandidate = {
 	readonly showsKeptAsync?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
+	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
+	readonly decidedByProps?: true;
 };
 
 /**
@@ -3429,6 +3477,13 @@ export type PropDecidedBranch = {
 	readonly props: ReadonlyArray<string>;
 	readonly symbolId: string;
 	readonly diagnostic: SymbolModulesDiagnostic;
+	/**
+	 * What the flip cannot rebuild, the browser can render instead: `available` once the build names a prop some
+	 * caller changes in `changingProps`, `linked` when this compile was given one.
+	 */
+	readonly browserRender?: 'available' | 'linked';
+	/** What the browser would render can root a widget, as on an escalation candidate. */
+	readonly rootsWidgets?: true;
 };
 
 export type SymbolModulesArtifact = {
@@ -3563,6 +3618,8 @@ export type RuntimeDemandMapClosurePlan = {
 	readonly version: 1;
 	readonly kind: 'closure';
 	readonly symbolId: string;
+	/** The handler can send a request, so a page that shows a loaded value runs it from full resume instead. */
+	readonly sends?: true;
 	readonly cells: ReadonlyArray<string>;
 	readonly computed: ReadonlyArray<{
 		readonly graphNodeId: string;
@@ -3683,7 +3740,7 @@ export type ProtocolViewPayloadInput = {
 	readonly renderData?: RenderDataArtifact;
 	readonly captureAnalysis?: CaptureAnalysisArtifact;
 	readonly semanticGraph?: SemanticGraphArtifact;
-	readonly source?: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces' | 'routeRoot'>;
+	readonly source?: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
 };
 
 // Wire shape of a boundary arm record set: the payload arena plan with lazy

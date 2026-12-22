@@ -15,6 +15,7 @@ import {
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
 	importedRowBranchMints,
+	importedRowTextRuns,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,
@@ -384,16 +385,26 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
 		scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 	);
+	const siblingSymbolImports = (module: (typeof compiled.symbolModules.modules)[number]) =>
+		(module.symbolImports ?? [])
+			.map(({ symbolId, localName }) => {
+				const index = compiled.symbolModules.modules.findIndex(
+					(candidate) => candidate.symbolId === symbolId,
+				);
+				return `import { ${symbolExportNames[index]} as ${localName} } from ${JSON.stringify(symbolVirtualModuleId(input.filename, symbolId))};\n`;
+			})
+			.join('');
 	const symbolModuleSource = async (module: (typeof compiled.symbolModules.modules)[number]) =>
 		injectExecutionLogModuleHook(
-			await stripEmittedTypes(
-				rewriteSymbolModuleExport(
-					module.source,
-					module.exportName,
-					scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
-				),
-				symbolVirtualModuleId(input.filename, module.symbolId),
-			),
+			siblingSymbolImports(module) +
+				(await stripEmittedTypes(
+					rewriteSymbolModuleExport(
+						module.source,
+						module.exportName,
+						scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
+					),
+					symbolVirtualModuleId(input.filename, module.symbolId),
+				)),
 			`symbol:${module.symbolId}`,
 			executionLogModuleHookMode,
 		);
@@ -417,6 +428,12 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		input.experimentalNativePacking &&
 		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never';
 	const handlerComponents = groupsSymbols ? componentsOfHandlers(compiled) : undefined;
+	// A symbol a sibling imports keeps a module of its own to import from.
+	const importedSiblings = new Set(
+		compiled.symbolModules.modules.flatMap((module) =>
+			(module.symbolImports ?? []).map(({ symbolId }) => symbolId),
+		),
+	);
 	const symbolGroups = groupsSymbols
 		? planSymbolGroups(
 				compiled.symbolModules.modules.map((module, index) => ({
@@ -425,7 +442,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					source: symbolSources[index]!,
 					component: handlerComponents?.get(module.symbolId),
 				})),
-				(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
+				(member) =>
+					importedSiblings.has(member.symbolId)
+						? undefined
+						: symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
 			)
 		: [];
 	const symbolModuleIds = new Map<string, string>();
@@ -483,6 +503,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				'selfRecursive' in route && route.selfRecursive
 					? compiled.moduleGraphInterface
 					: input.importedModuleInterfaces?.[route.importSource],
+				compiled.moduleGraphInterface.asyncPlanes?.async === true,
 			),
 	);
 	const symbolManifestEntries = [
@@ -792,6 +813,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+				linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
 				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 				rosterDerivation,
 				hasLiveSharedState,
@@ -836,6 +858,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 							linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 							linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+							linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
 							linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 							prerenderTriggerGroups: prerenderTriggerGroups.map((group, index) => ({
 								...group,
@@ -1012,6 +1035,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+				linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
 				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 					clientOutput: input.clientOutput ?? 'full',
 					executionLog: input.executionLog,
@@ -1292,6 +1316,13 @@ function renderDataModuleSourceFor(
 	return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;
 }
 
+// Each composes a component's keyed rows; only a component whose rows need one names it.
+const ROW_HOST_MODULES = {
+	marklessRowHosts: 'row-composition',
+	marklessRowValues: 'row-value-arms',
+	marklessRowValueHosts: 'row-value-hosts',
+} as const;
+
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
 	environment: TransformTsrxModuleInput['environment'],
@@ -1356,7 +1387,7 @@ async function prerenderDataModuleSource(
 			.map((module) => [module.symbolId, module]),
 	);
 	const componentEntries: Array<{ name: string; data: string; functions: string[] }> = [];
-	let qualifiesRows = false;
+	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1367,10 +1398,12 @@ async function prerenderDataModuleSource(
 			// gate adds no payload byte to the modules it turns the pass on for.
 			rootsWidget,
 			projectsIntoRows,
+			passesRowValues,
 			spreadsAttributes,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
+			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
@@ -1430,11 +1463,16 @@ async function prerenderDataModuleSource(
 					`${renderDataId}:reader:${String(definition.name)}`,
 				)
 			: undefined;
-		if (projectsIntoRows) qualifiesRows = true;
+		const rowHosts = passesRowValues
+			? projectsIntoRows
+				? 'marklessRowValueHosts'
+				: 'marklessRowValues'
+			: projectsIntoRows && 'marklessRowHosts';
+		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
 		const functions = [
 			...(reader ? [`readResidue:${reader}`] : []),
-			...(projectsIntoRows ? ['rowHosts:marklessRowHosts'] : []),
+			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
 			...(initializers.size
 				? [
@@ -1496,9 +1534,9 @@ async function prerenderDataModuleSource(
 			(entry) =>
 				`import { marklessPrerenderData as ${entry.local} } from ${JSON.stringify(entry.source)};`,
 		),
-		...(qualifiesRows
-			? ["import { marklessRowHosts } from '@markless/web/fns/row-qualified-view';"]
-			: []),
+		...[...rowHostImports].map(
+			(name) => `import { ${name} } from '@markless/web/fns/${ROW_HOST_MODULES[name]}';`,
+		),
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
@@ -1601,6 +1639,7 @@ type CompiledTransformInput = Pick<
 	| 'deviceTargetFacts'
 	| 'routeRoot'
 	| 'scriptRenderedExports'
+	| 'changingProps'
 	| 'routeModule'
 	| 'buildResults'
 	| 'dev'
@@ -1625,6 +1664,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
 		...(input.scriptRenderedExports ? { scriptRenderedExports: input.scriptRenderedExports } : {}),
+		...(input.changingProps ? { changingProps: input.changingProps } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 		...(input.buildResults ? { buildResults: input.buildResults } : {}),
 		buildId: input.buildId,
@@ -1650,7 +1690,10 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 				diagnostic.suppressed !== true &&
 				// A build fails at bundle time on a caller that can change these props, so what it ships is proven fixed.
 				!(diagnostic.decidedByProps &&
-					(routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
+					(compiled.symbolModules.propDecidedBranches?.some(
+						(branch) => branch.symbolId === diagnostic.symbolId && branch.browserRender === 'linked',
+					) ||
+						routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
 						(!diagnostic.decidedByProps.readsGlobals &&
 							(input.dev !== true || diagnostic.decidedByProps.props.length === 0)))),
 		),
@@ -1757,8 +1800,12 @@ function containerScopedResumeView(view: ProtocolViewPayload): ProtocolViewPaylo
 // Planned actions may run lean or fall back to full resume, so their records demand both.
 function answersClosurePlans(
 	moduleInterface: CompileTsrxModuleResult['moduleGraphInterface'] | undefined,
+	loadsValues: boolean,
 ): boolean {
-	return !!moduleInterface?.render.components.some((component) => component.closureActions);
+	const components = moduleInterface?.render.components ?? [];
+	// The save watch installs only from full resume's start, which a closure never reaches.
+	if (loadsValues && components.some((component) => component.sendingClosureActions)) return false;
+	return components.some((component) => component.closureActions);
 }
 
 function withServedScalarDemand(

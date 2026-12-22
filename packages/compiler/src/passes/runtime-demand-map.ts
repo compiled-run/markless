@@ -49,6 +49,7 @@ import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
 import { drawsRowArms } from './row-chunk-plan.ts';
+import { isTextBesideNodes } from './row-mint.ts';
 import {
 	isSharedCallbackSlotGraphNodeId,
 	sharedCallbackSlotGraphNodeId,
@@ -158,6 +159,12 @@ const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
+// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
+/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+export const rowsWriteTextRuns = (record: {
+	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
+}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
 // Rows that are comment ranges, and rows an @if arm renders, each wired only for a repeat that has them.
@@ -260,6 +267,10 @@ export function createRuntimeDemandMap(
 		readonly rendersUpdateMoments?: boolean;
 		/** This module or a component it renders has async values the page asks its own address for after a save. */
 		readonly asksPageAfterSave?: boolean;
+		/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
+		readonly loadsValues?: boolean;
+		/** Whether the handler that starts at this source offset can send a request. */
+		readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
 	},
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
@@ -487,9 +498,13 @@ function staticRepeatIds(repeats: ReadonlyArray<SemanticKeyedRepeat>): ReadonlyS
 	return new Set(repeats.filter(isStatic).map((repeat) => repeat.id));
 }
 
-// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs.
+// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs; one linked to render in the browser does.
 function fixedBranchSymbolIds(symbolModules: SymbolModulesArtifact): ReadonlySet<string> {
-	return new Set((symbolModules.propDecidedBranches ?? []).map((branch) => branch.symbolId));
+	return new Set(
+		(symbolModules.propDecidedBranches ?? []).flatMap((branch) =>
+			branch.browserRender === 'linked' ? [] : [branch.symbolId],
+		),
+	);
 }
 
 /** The scope a module's own first-use answers are computed in, for publishing on its interface. */
@@ -541,7 +556,13 @@ function closureEventPlans(
 			},
 			event,
 		);
-		if (plan) plans.set(key, plan);
+		if (!plan) continue;
+		const handler = input.symbolResolver.symbols.find((symbol) => symbol.id === plan.symbolId);
+		const sends =
+			handler?.kind === 'event-handler' && input.sendsRequest?.(handler.sourceSpan?.start) === true;
+		// The save watch installs only from full resume's start, which a closure never reaches.
+		if (sends && input.loadsValues) continue;
+		plans.set(key, sends ? { ...plan, sends: true } : plan);
 	}
 	return plans;
 }
@@ -1182,6 +1203,7 @@ function payloadDemandRecords(
 					? ROW_SLOT_MINT
 					: []),
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
+				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),

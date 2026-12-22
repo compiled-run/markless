@@ -41,6 +41,12 @@ export function Counter() @{
   async graph nodes with pending/error/value state, cancellation, and dependency
   keys. Computeds are not writable (no optimistic-write semantics in v1; revisit
   if real apps demand it).
+  A read after a write sees the write, in the same handler and in whatever that
+  handler calls: `count++; send(doubled)` sends the new value, through objects,
+  arrays, `shared()`, a computed over a computed, a prop, a loop, or after an
+  `await`. The compiler names, per handler, the sync computeds its writes reach
+  that something may read afterwards; only those handlers carry the derives.
+  Values paired with a refreshing async value keep the pairing rule below.
 
 ```tsrx
 import { state } from '@markless/core';
@@ -311,6 +317,12 @@ const item = computed(() => items[picked.id]);
   computeds; readers of the sync computed gate on its complete async ancestor
   closure and must still be dominated by an async boundary when an ancestor can
   be pending or rejected.
+  The server renders before an async value settles, so the page carries no
+  value for a sync computed over one that no markup shows. When something
+  reads that computed in its own turn (a handler, a behavior, a child's prop),
+  it derives as the page resumes, before the first handler runs, once its
+  async ancestors have settled. One that throws there is reported and the page
+  keeps working.
 - Async chains have the same graph semantics during blocking SSR, streaming
   SSR, browser resume, and CSR. Demand and settlement are independent of
   boundary document order. Each async computed runs at most once during a

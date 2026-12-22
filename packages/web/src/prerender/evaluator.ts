@@ -127,6 +127,8 @@ export type PrerenderDataDefinition = {
 			readonly symbolId?: string;
 			readonly source?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
+			/** The row's item under its key: the child's own prop cell follows it when it changes. */
+			readonly rowItem?: true;
 		}>;
 		readonly materialized?: SsrRenderOutput & {
 			// Render-data children carry the full ssr-data structure, not just anchors.
@@ -154,14 +156,11 @@ export type PrerenderDataDefinition = {
 		readonly eventName: string;
 		readonly propName: string;
 	}>;
-	// Attached only to a component whose keyed rows project elements.
+	// Attached only to a component whose keyed rows project elements or pass their values to a child.
 	readonly rowHosts?: {
-		readonly qualify: <V extends SsrComposableView>(
-			structure: SsrDataStructure,
-			view: V,
-			idPrefix?: string,
-		) => V;
-		readonly segment: NonNullable<RenderSsrDataInput['projectionSegment']>;
+		readonly compose: typeof marklessSsrComposeView;
+		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
+		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
 	// Compiled by the same producer as the server module's reader; the browser
 	// never parses or evaluates authored source itself.
@@ -1703,13 +1702,9 @@ export function evaluatePrerenderDataComponent(input: {
 					}),
 					(rendered) => {
 						const view = structuredClone(definition.view) as SsrComposableView;
-						const composition = marklessSsrComposeView(
+						const composition = (definition.rowHosts?.compose ?? marklessSsrComposeView)(
 							rendered.structure,
-							definition.rowHosts?.qualify(
-								rendered.structure,
-								view,
-								input.idPrefix,
-							) ?? view,
+							view,
 							children,
 							asyncSnapshots,
 							input.idPrefix,

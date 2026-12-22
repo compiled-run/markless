@@ -1,10 +1,11 @@
 // A warning that holds only while some props never change is safe only if no caller this build compiled can change them.
 import { MarklessCompileError } from './dev-error/index.ts';
-import { PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
+import { derivesFromPageQuery, PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
 import type {
 	CompileTsrxModuleResult,
 	CompilerDiagnostic,
 	ProjectionLiveness,
+	PropDecidedBranch,
 	SemanticBranchArm,
 	SemanticBranchSite,
 	SemanticComponentPropBinding,
@@ -25,10 +26,11 @@ import {
 } from './server-read-branches.ts';
 
 type PassedProp =
-	// `value` is set when the build knows what the caller passes.
+	// `value` is set when the build knows what the caller passes; `row` when it reads the item of the @for row the caller is in;
+	// `pageQuery` when it reads the query of a page that follows a query-only navigation in place.
 	| { readonly kind: 'fixed'; readonly value?: { readonly value: unknown } }
-	| { readonly kind: 'changing'; readonly source: string }
-	| { readonly kind: 'forwarded'; readonly props: ReadonlyArray<string>; readonly source: string }
+	| { readonly kind: 'changing'; readonly source: string; readonly row?: true }
+	| { readonly kind: 'forwarded'; readonly props: ReadonlyArray<string>; readonly source: string; readonly row?: true; readonly pageQuery?: true }
 	| { readonly kind: 'unknown'; readonly source: string };
 
 export type ModulePropFlow = {
@@ -41,6 +43,9 @@ export type ModulePropFlow = {
 		readonly docsUrl?: string;
 		/** The @if ships no code to change what it shows, so a caller that changes the prop leaves the browser asking for code nobody wrote. */
 		readonly shipsNoFlip?: true;
+		/** The browser can render what the @if shows: `linked` when the module was compiled to, for a caller that changes the prop. */
+		readonly browserRender?: PropDecidedBranch['browserRender'];
+		readonly rootsWidgets?: PropDecidedBranch['rootsWidgets'];
 		/** Where the read is written, in the source this module compiled. */
 		readonly position?: { readonly line: number; readonly column: number };
 	}>;
@@ -86,7 +91,7 @@ export function modulePropFlow(
 	serverReads?: ModuleServerReads,
 ): ModulePropFlow {
 	const graph = compiled.semanticGraph;
-	const flipless = new Set((compiled.symbolModules.propDecidedBranches ?? []).map((branch) => branch.symbolId));
+	const branches = new Map((compiled.symbolModules.propDecidedBranches ?? []).map((branch) => [branch.symbolId, branch]));
 	const liveChildren = new Map(
 		(compiled.projectionArms?.liveChildren ?? []).map(({ componentEdgeId, ...live }) => [
 			componentEdgeId,
@@ -108,8 +113,9 @@ export function modulePropFlow(
 			name: component.name,
 			...(component.exportName ? { exportName: component.exportName } : {}),
 		})),
-		decided: diagnostics.flatMap((diagnostic) =>
-			diagnostic.decidedByProps && !diagnostic.decidedByProps.readsGlobals && diagnostic.suppressed !== true
+		decided: diagnostics.flatMap((diagnostic) => {
+			const branch = typeof diagnostic.symbolId === 'string' ? branches.get(diagnostic.symbolId) : undefined;
+			return diagnostic.decidedByProps && !diagnostic.decidedByProps.readsGlobals && diagnostic.suppressed !== true
 				? [
 						{
 							code: diagnostic.code,
@@ -117,16 +123,16 @@ export function modulePropFlow(
 							props: diagnostic.decidedByProps.props,
 							message: diagnostic.message,
 							...(diagnostic.docsUrl ? { docsUrl: diagnostic.docsUrl } : {}),
-							...(typeof diagnostic.symbolId === 'string' && flipless.has(diagnostic.symbolId)
-								? { shipsNoFlip: true as const }
-								: {}),
+							...(branch ? { shipsNoFlip: true as const } : {}),
+							...(branch?.browserRender ? { browserRender: branch.browserRender } : {}),
+							...(branch?.rootsWidgets ? { rootsWidgets: true as const } : {}),
 							...(source !== undefined && diagnostic.primarySpan
 								? { position: sourcePosition(source, diagnostic.primarySpan.start) }
 								: {}),
 						},
 					]
-				: [],
-		),
+				: [];
+		}),
 		edges: (graph.componentEdges ?? []).map((edge) => {
 			const spread = edge.props.find((prop) => prop.kind === 'spread');
 			return {
@@ -137,10 +143,10 @@ export function modulePropFlow(
 				...(edge.importedName ? { importedName: edge.importedName } : {}),
 				props: Object.fromEntries(
 					edge.props.flatMap((prop) =>
-						prop.kind === 'spread' ? [] : [[prop.name, passedProp(prop, graph, edge.keyedRepeatScopeIds)]],
+						prop.kind === 'spread' ? [] : [[prop.name, passedProp(prop, graph, edge.parentComponentName, edge.keyedRepeatScopeIds)]],
 					),
 				),
-				...(spread ? { spread: passedProp(spread, graph, edge.keyedRepeatScopeIds) } : {}),
+				...(spread ? { spread: passedProp(spread, graph, edge.parentComponentName, edge.keyedRepeatScopeIds) } : {}),
 				childCount: edge.children.childCount,
 				...(edge.branchArms?.length ? { branchArms: edge.branchArms } : {}),
 				...(liveChildren.has(edge.id) ? { liveChildren: liveChildren.get(edge.id) } : {}),
@@ -166,15 +172,16 @@ export function modulePropFlow(
 function passedProp(
 	prop: SemanticComponentPropBinding,
 	graph: CompileTsrxModuleResult['semanticGraph'],
+	caller: string,
 	repeatIds: ReadonlyArray<string> = [],
 ): PassedProp {
 	const row = rowValue(prop, graph, repeatIds);
 	if (row !== undefined)
 		return !row
-			? { kind: 'changing', source: prop.source }
+			? { kind: 'changing', source: prop.source, row: true }
 			: row.length === 0
 				? { kind: 'fixed' }
-				: { kind: 'forwarded', props: row, source: prop.source };
+				: { kind: 'forwarded', props: row, source: prop.source, row: true };
 	switch (prop.kind) {
 		case 'serializable':
 			return 'value' in prop ? { kind: 'fixed', value: { value: prop.value } } : { kind: 'fixed' };
@@ -195,7 +202,12 @@ function passedProp(
 			if (!deciding) return { kind: 'changing', source: prop.source };
 			return deciding.length === 0
 				? { kind: 'fixed' }
-				: { kind: 'forwarded', props: deciding, source: prop.source };
+				: {
+						kind: 'forwarded',
+						props: deciding,
+						source: prop.source,
+						...(derivesFromPageQuery(prop.graphNodeId, prop.path, caller, graph) ? { pageQuery: true as const } : {}),
+					};
 		}
 		default:
 			return { kind: 'unknown', source: (prop as { source?: string }).source ?? '' };
@@ -225,6 +237,12 @@ function rowValue(
 }
 
 type FlowEdge = ModulePropFlow['edges'][number];
+
+/** Which changes count: `rowsOnly` those of a @for row's item, `flips` a page's query too, which only an @if that ships no flip breaks on. */
+type Counting = { readonly rowsOnly?: boolean; readonly flips?: boolean };
+
+/** The changed props of one file's components, by component name. */
+export type ChangingProps = Readonly<Record<string, ReadonlyArray<string>>>;
 
 export type ProjectionRefusal = {
 	readonly code: string;
@@ -397,8 +415,8 @@ export class PropFlowRegistry {
 	}
 
 	/** One message per prop-decided @if some caller can change, or whose caller the build cannot see. */
-	refusals(): ReadonlyArray<string> {
-		return [...this.decidedRefusals(), ...this.projectionRefusals(), ...this.serverReadRefusals()].map(
+	refusals(linksNext = false): ReadonlyArray<string> {
+		return [...this.decidedRefusals(linksNext), ...this.projectionRefusals(), ...this.serverReadRefusals()].map(
 			(refusal) => refusal.message,
 		);
 	}
@@ -628,14 +646,22 @@ export class PropFlowRegistry {
 		return changing.start && path.length === 1 ? { known: true, value: changing.start.value } : { known: false };
 	}
 
-	/** Prop-decided verdicts some caller breaks, each with every file its verdict reads. */
-	decidedRefusals(): ReadonlyArray<PropFlowRefusal> {
+	/**
+	 * Prop-decided verdicts some caller breaks, each with every file its verdict reads. `linksNext` says a compile that
+	 * renders the `changingProps` arms in the browser follows, so only what that render cannot answer is refused.
+	 */
+	decidedRefusals(linksNext = false): ReadonlyArray<PropFlowRefusal> {
 		const refusals: PropFlowRefusal[] = [];
 		for (const [source, { flow }] of this.#modules)
-			for (const decided of flow.decided)
+			for (const decided of flow.decided) {
+				// A changed row item builds its row again instead of flipping the @if inside it.
+				const rowsOnly = decided.browserRender === 'linked' || (linksNext && decided.browserRender === 'available');
 				for (const prop of decided.props) {
 					const sources = new Set([source]);
-					const reason = this.#changes(source, decided.componentName, prop, new Set(), sources);
+					const reason = this.#changes(source, decided.componentName, prop, new Set(), sources, {
+						rowsOnly,
+						flips: decided.shipsNoFlip,
+					});
 					if (reason)
 						refusals.push({
 							code: decided.code,
@@ -647,7 +673,33 @@ export class PropFlowRegistry {
 							sources,
 						});
 				}
+			}
 		return refusals;
+	}
+
+	/** Per file, the props of its components some caller changes that decide an @if the browser can render but this build did not link. */
+	changingProps(): ReadonlyMap<string, ChangingProps> {
+		const changing = new Map<string, ChangingProps>();
+		for (const [source, { flow }] of this.#modules) {
+			const byComponent: Record<string, string[]> = {};
+			for (const { browserRender, componentName, props } of flow.decided)
+				for (const prop of browserRender === 'available' ? props : [])
+					if (!byComponent[componentName]?.includes(prop) && this.#changes(source, componentName, prop, new Set(), undefined, { flips: true }))
+						(byComponent[componentName] ??= []).push(prop);
+			if (Object.keys(byComponent).length) changing.set(source, byComponent);
+		}
+		return changing;
+	}
+
+	/** Whether an @if that `changingProps` would link renders a component with shared() state. */
+	changingPropsRootWidgets(): boolean {
+		const changing = this.changingProps();
+		return [...this.#modules].some(([source, { flow }]) =>
+			flow.decided.some(
+				({ rootsWidgets, componentName, props }) =>
+					rootsWidgets === true && props.some((prop) => changing.get(source)?.[componentName]?.includes(prop) === true),
+			),
+		);
 	}
 
 	/** Live children projected into an arm that redraws, each with every file its verdict reads. */
@@ -768,14 +820,15 @@ export class PropFlowRegistry {
 		prop: string,
 		seen: Set<string>,
 		sources?: Set<string>,
+		counting: Counting = {},
 	): string | undefined {
-		const key = `${source}\0${componentName}\0${prop}`;
+		const key = `${source}\0${componentName}\0${prop}\0${counting.rowsOnly === true}`;
 		if (seen.has(key)) return undefined;
 		seen.add(key);
 		for (const [callerSource, { flow, childSources }] of this.#modules)
 			for (const edge of flow.edges) {
 				if (!this.#targets(callerSource, edge, childSources, source, componentName)) continue;
-				const reason = this.#passedChanges(callerSource, edge, prop, seen, sources);
+				const reason = this.#passedChanges(callerSource, edge, prop, seen, sources, counting);
 				if (reason) return reason;
 			}
 		return undefined;
@@ -787,16 +840,24 @@ export class PropFlowRegistry {
 		prop: string,
 		seen: Set<string>,
 		sources?: Set<string>,
+		counting: Counting = {},
 	): string | undefined {
 		const passed = edge.props[prop] ?? edge.spread;
 		if (!passed || passed.kind === 'fixed') return undefined;
+		const elsewhere = counting.rowsOnly === true && !('row' in passed && passed.row);
+		if (elsewhere && passed.kind !== 'forwarded') return undefined;
 		const where = `<${edge.parentComponentName}> in ${callerSource}`;
 		const reason = (): string | undefined => {
 			if (passed.kind === 'changing') return `${where} passes it \`${passed.source}\`, which changes.`;
 			if (passed.kind === 'unknown')
 				return `${where} passes it \`${passed.source}\`, which the build cannot prove never changes.`;
+			if (passed.pageQuery && counting.flips && !elsewhere)
+				return `${where} passes it \`${passed.source}\`, which changes when a navigation changes only the page's query.`;
 			for (const forwarded of passed.props.length > 0 ? passed.props : [prop]) {
-				const deeper = this.#changes(callerSource, edge.parentComponentName, forwarded, seen, sources);
+				const deeper = this.#changes(callerSource, edge.parentComponentName, forwarded, seen, sources, {
+					...counting,
+					rowsOnly: elsewhere,
+				});
 				if (deeper) return `${where} hands it its own prop \`${forwarded}\`; ${deeper}`;
 			}
 			return undefined;

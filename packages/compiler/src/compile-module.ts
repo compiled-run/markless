@@ -37,6 +37,7 @@ import { withStaticRowProps } from './passes/link/static-row-props.ts';
 import { withRosterDerivations } from './passes/link/roster-derivations.ts';
 import { withStorageCells } from './passes/link/storage-cells.ts';
 import { withRowSlotReaders } from './passes/link/row-slot-readers.ts';
+import { withStateBranches } from './passes/link/state-branches.ts';
 import { PROJECTION_PROP_NAME } from './passes/public-render/shared-seed-pass.ts';
 import { defaultCompilerPasses } from './pass-registry.ts';
 import { analyzeCaptures, componentComposition } from './passes/capture-analysis.ts';
@@ -54,6 +55,7 @@ import {
 	firstUseScope,
 	mergeFirstUseReach,
 } from './passes/runtime-demand-map.ts';
+import { requestReach } from './passes/request-reach.ts';
 import { planProjectionArms } from './passes/projection-arms.ts';
 import { checkServerOnlyProps } from './passes/server-only-props.ts';
 import { planServerModuleReach } from './passes/server-module-reach.ts';
@@ -63,7 +65,7 @@ import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagn
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
-import { emitSymbolModules } from './passes/symbol-modules.ts';
+import { callerOpenedBranches, emitSymbolModules } from './passes/symbol-modules.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from './passes/semantic-graph/parameter-properties.ts';
 import {
 	createSymbolResolverModuleManifest,
@@ -141,7 +143,10 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 						withSeedsFromProps(
 							withStorageCells(
 								withStaticRowProps(
-									withDerivedProps(withPageAsks(artifacts, input), publicRenderInput),
+									withStateBranches(
+										withDerivedProps(withPageAsks(artifacts, input), publicRenderInput),
+										publicRenderInput,
+									),
 									publicRenderInput,
 								),
 								storageCellsInput,
@@ -167,6 +172,9 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 					componentEdges: artifacts.semanticGraph.componentEdges,
 					planned: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
 						(action) => action.plan?.kind === 'closure',
+					),
+					sending: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
+						(action) => action.plan?.kind === 'closure' && action.plan.sends === true,
 					),
 					importedModuleInterfaces: input.importedModuleInterfaces,
 				},
@@ -371,6 +379,12 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						semanticGraph,
 						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 						symbols: inputs.symbols as CompileTsrxModuleInput['symbols'],
+						callerOpened: callerOpenedBranches({
+							source: sourceInput(inputs.source),
+							semanticGraph,
+							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+							renderData: inputs.renderData as RenderDataArtifact,
+						}).symbolIds,
 					});
 					const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
 					return {
@@ -623,6 +637,14 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 								[],
 								(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
 							).size > 0,
+						loadsValues:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.asyncPlanes?.async === true,
+						sendsRequest: requestReach({
+							filename: (inputs.source as CompileTsrxModuleInput).filename,
+							source: (inputs.source as CompileTsrxModuleInput).source,
+							graphBindings: (inputs.semanticGraph as SemanticGraphArtifact).graphBindings,
+						}),
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),

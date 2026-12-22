@@ -34,9 +34,7 @@ export function unaskedAsyncValueDiagnostics(input: CaptureAnalysisInput): Captu
 	const asked = askedGraphNodeIds(graph, bindings);
 	const diagnostics: CaptureAnalysisDiagnostic[] = [];
 	for (const { edge, prop } of props) {
-		const binding = bindings.get(prop.graphNodeId)!;
-		// Another file's @try may show a shared value.
-		if (binding.sharedDefinitionId || asked.has(binding.id)) continue;
+		if (!unaskedInput(prop.graphNodeId, bindings, asked)) continue;
 		diagnostics.push(
 			unaskedAsyncValueDiagnostic({
 				message: `<${edge.childComponentName}> gets async value "${prop.source}" in its "${prop.name}" prop, but no @try in this file shows it, so the prop is empty.`,
@@ -48,9 +46,7 @@ export function unaskedAsyncValueDiagnostics(input: CaptureAnalysisInput): Captu
 	}
 	const reported = new Set<string>();
 	for (const { symbol, read } of handlers) {
-		const missing = [...inputsOf([read.graphNodeId], bindings)]
-			.map((id) => bindings.get(id))
-			.find((binding) => binding?.async === true && !binding.sharedDefinitionId && !asked.has(binding.id));
+		const missing = unaskedInput(read.graphNodeId, bindings, asked);
 		if (!missing || reported.has(`${symbol.id} ${missing.id}`)) continue;
 		reported.add(`${symbol.id} ${missing.id}`);
 		diagnostics.push(
@@ -64,6 +60,17 @@ export function unaskedAsyncValueDiagnostics(input: CaptureAnalysisInput): Captu
 		);
 	}
 	return diagnostics;
+}
+
+// The async value a node is worked out from that nothing shows; another file's @try may show a shared one.
+function unaskedInput(
+	graphNodeId: string,
+	bindings: ReadonlyMap<string, SemanticGraphBinding>,
+	asked: ReadonlySet<string>,
+): SemanticGraphBinding | undefined {
+	return [...inputsOf([graphNodeId], bindings)]
+		.map((id) => bindings.get(id))
+		.find((binding) => binding?.async === true && !binding.sharedDefinitionId && !asked.has(binding.id));
 }
 
 function askedGraphNodeIds(

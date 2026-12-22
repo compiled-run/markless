@@ -34,8 +34,9 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
+import { collectSsrPropEvents, endTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
+import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
 import { armEscalationCandidateSiteIds } from '../symbol-modules.ts';
@@ -139,11 +140,12 @@ export function collectPublicRenderComponentDefinitions(
 					),
 					...edge.props.map((prop) => ({
 						name: prop.name,
-						kind: prop.kind,
+						kind: prop.kind === 'opaque' && neverMoves(prop) ? 'compiler-known-constant' : prop.kind,
 						...('graphNodeId' in prop
 							? { graphNodeId: prop.graphNodeId, path: prop.path }
 							: {}),
 						...('excludeNames' in prop ? { excludeNames: prop.excludeNames } : {}),
+						...(rowItemProp(prop) ? { rowItem: true as const } : {}),
 						...('value' in prop ? { value: prop.value } : {}),
 						...(prop.kind === 'callback'
 							? {
@@ -387,6 +389,7 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 				// A build-time gate: the render-data module attaches the per-row record qualifier only here.
 				...(projectsElementsIntoRows(chunks) ? { projectsIntoRows: true } : {}),
+				...(passesRowValues(input, componentName) ? { passesRowValues: true } : {}),
 				// A build-time gate: only a module that spreads attributes hands the renderer the camelCase name table.
 				...(spreadsAttributes(input.renderData.chunks) ? { spreadsAttributes: true } : {}),
 				...rootPropEvents(componentName),

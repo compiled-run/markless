@@ -24,6 +24,7 @@ import {
 	rowBranchMints,
 	rowValueDecidedBy,
 	stepsAfterNestedRows,
+	textRunIsPlaced,
 	textRunOf,
 	textRunValue,
 } from '../row-mint.ts';
@@ -46,7 +47,7 @@ import {
 	type KeyedRepeatRowMintRefusal,
 	type KeyedRepeatRowValueUnpaintedCause,
 } from './diagnostics.ts';
-import { childRootBoundary } from '../construct-reach.ts';
+import { childRootBoundary, type ConstructReachInput } from '../construct-reach.ts';
 import {
 	repeatItemBinding,
 	rowBoundNames,
@@ -173,7 +174,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			});
 		const record = input.records?.find((candidate) => candidate.id === repeat.id);
 		const warnTextBesideNodes = () => {
-			for (const { decidedByProps, ...value } of textBesideNodes(repeat, input.semanticGraph))
+			for (const { decidedByProps, ...value } of textBesideNodes(repeat, input.semanticGraph, input.importedModuleInterfaces))
 				diagnostics.push({
 					...keyedRepeatRowValueUnpaintedDiagnostic({
 						itemName: rowItemLabel(repeat),
@@ -322,14 +323,23 @@ function constantListValues(
 	}));
 }
 
-// A row that wraps a component is patched by writing an element's whole text, so text beside other nodes keeps its old value.
-function textBesideNodes(repeat: Repeat, graph: SemanticGraphArtifact): UnpaintedRowValue[] {
+// A row that wraps a component is patched one run of text at a time, so text that runs into other nodes keeps its old value.
+function textBesideNodes(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: ConstructReachInput['importedModuleInterfaces'],
+): UnpaintedRowValue[] {
 	const chunk = graph.markup.chunks.find(
 		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
 	);
 	if (!chunk?.componentName || !chunk.slots.some((slot) => slot.kind === 'child-component'))
 		return [];
 	const rowNames = new Set(rowBoundNames(repeat));
+	const reach = {
+		chunks: graph.markup.chunks,
+		componentEdges: graph.componentEdges,
+		importedModuleInterfaces,
+	};
 	return chunk.slots.flatMap((slot): UnpaintedRowValue[] => {
 		if (slot.kind !== 'text') return [];
 		const value =
@@ -337,7 +347,12 @@ function textBesideNodes(repeat: Repeat, graph: SemanticGraphArtifact): Unpainte
 			expressionSlotValue(slot, graph, chunk.componentName, rowNames);
 		if (!value) return [];
 		const run = textRunOf(graph, chunk, slot);
-		if (run && (run.nodes === 1 || textRunValue(graph, chunk, repeat, run))) return [];
+		if (
+			run &&
+			textRunIsPlaced(reach, run) &&
+			(run.nodes === 1 || textRunValue(graph, chunk, repeat, run))
+		)
+			return [];
 		const props = rowValueDecidedBy(graph, repeat, value);
 		if (props?.length === 0) return [];
 		return [

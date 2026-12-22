@@ -35,6 +35,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupResidue,
 	SemanticMarkupSlot,
+	SemanticTextNeighbor,
 	SemanticTextRun,
 	SourceSpan,
 } from '../../artifacts.ts';
@@ -96,8 +97,6 @@ type CollectionContext = {
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
-	/** The text written so far in the element being emitted, as expressions. */
-	textPieces: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -130,7 +129,15 @@ type ChunkBuilder = {
 	readonly texts?: NonNullable<SemanticMarkupChunk['texts']>[number][] | null;
 	readonly attributes?: NonNullable<SemanticMarkupChunk['attributes']>[number][] | null;
 	noscriptContents?: NonNullable<SemanticMarkupChunk['noscriptContents']>[number][];
+	/** The children written so far in the element being emitted. */
+	pieces: ChildPiece[];
 };
+
+type TextPiece = Pick<SemanticTextRun, 'source' | 'start' | 'end'> & {
+	readonly index: number;
+	readonly value: boolean;
+};
+type ChildPiece = TextPiece | SemanticTextNeighbor;
 
 type WithoutStaticIndex<Slot> = Slot extends unknown ? Omit<Slot, 'staticIndex'> : never;
 type NewSlot = WithoutStaticIndex<SemanticMarkupSlot>;
@@ -170,7 +177,6 @@ export function collectSemanticMarkup(input: {
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
 		rowTextRuns: {},
-		textPieces: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -264,13 +270,14 @@ function createChunk(
 		statics: [''],
 		hosts: [],
 		slots: [],
+		pieces: [],
 		...(NATIVE_FACTS ? { texts: native ? [] : null, attributes: native ? [] : null } : {}),
 	};
 }
 
 function finishChunk(builder: ChunkBuilder): SemanticMarkupChunk {
-	if (!NATIVE_FACTS) return { ...builder } as SemanticMarkupChunk;
-	const { texts, attributes, ...chunk } = builder;
+	const { texts, attributes, pieces: _pieces, ...chunk } = builder;
+	if (!NATIVE_FACTS) return chunk as SemanticMarkupChunk;
 	return {
 		...chunk,
 		...(texts?.length ? { texts } : {}),
@@ -297,6 +304,59 @@ function append(builder: ChunkBuilder, value: string): void {
 function isElevated(attribute: AnyNode): boolean {
 	const value = attribute.value as AnyNode | undefined;
 	return overlayLiteralValue(value, unwrapExpressionContainer(value)) === true;
+}
+
+function writtenTo(builder: ChunkBuilder): SemanticTextRun['end'] {
+	return { staticIndex: builder.statics.length - 1, offset: builder.statics.at(-1)!.length };
+}
+
+function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: string): void {
+	const start = writtenTo(builder);
+	append(builder, escapeHtml(text));
+	builder.pieces.push({
+		index: path.at(-1)!,
+		value: false,
+		source: JSON.stringify(text),
+		start,
+		end: writtenTo(builder),
+	});
+}
+
+// The runs of text in an element whose children are all written.
+function textRunsOf(
+	pieces: ReadonlyArray<ChildPiece>,
+	path: ReadonlyArray<number>,
+): SemanticTextRun[] {
+	const isText = (piece: ChildPiece | undefined): piece is TextPiece =>
+		typeof piece === 'object' && 'source' in piece;
+	const neighbors = (side: ReadonlyArray<ChildPiece>) =>
+		side.filter((piece): piece is SemanticTextNeighbor => !isText(piece));
+	const runs: SemanticTextRun[] = [];
+	for (let at = 0; at < pieces.length; at++) {
+		const first = pieces[at];
+		if (!isText(first)) continue;
+		const from = at;
+		while (isText(pieces[at + 1])) at++;
+		const texts = pieces.slice(from, at + 1).filter(isText);
+		if (!texts.some((text) => text.value)) continue;
+		runs.push({
+			path,
+			nodes: texts.length,
+			source: texts.map((text) => text.source).join('+'),
+			...(texts.length < pieces.length
+				? {
+						beside: {
+							index: first.index,
+							before: neighbors(pieces.slice(0, from)),
+							after: neighbors(pieces.slice(at + 1)),
+						},
+					}
+				: {}),
+			start: first.start,
+			end: texts.at(-1)!.end,
+		});
+	}
+	return runs;
 }
 
 function addSlot(builder: ChunkBuilder, slot: NewSlot): void {
@@ -332,7 +392,7 @@ function emitTextSlot(
 		residue.kind === 'authored-expression'
 			? residue.source
 			: expressionSource(expression, context.source);
-	context.textPieces.push('`${(' + source + ")??''}`");
+	const start = writtenTo(builder);
 	addAnchorSlot(
 		builder,
 		{
@@ -347,6 +407,17 @@ function emitTextSlot(
 				: {}),
 		},
 		path,
+	);
+	builder.pieces.push(
+		raw
+			? 'other'
+			: {
+					index: path.at(-1)!,
+					value: true,
+					source: '`${(' + source + ")??''}`",
+					start,
+					end: writtenTo(builder),
+				},
 	);
 	return 1;
 }
@@ -391,8 +462,7 @@ function emitNode(
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
 		if (!text) return 0;
-		append(builder, escapeHtml(text));
-		context.textPieces.push(JSON.stringify(text));
+		appendText(builder, path, text);
 		if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text });
 		return 1;
 	}
@@ -400,8 +470,7 @@ function emitNode(
 	const literal = context.foldedTexts.get(node) ?? literalContainerText(node);
 	if (literal !== null) {
 		if (!literal) return 0;
-		append(builder, escapeHtml(literal));
-		context.textPieces.push(JSON.stringify(literal));
+		appendText(builder, path, literal);
 		if (NATIVE_FACTS) builder.texts?.push({ coordinate: { kind: 'child-index', path }, text: literal });
 		return 1;
 	}
@@ -438,6 +507,7 @@ function emitNode(
 			return id;
 		});
 		addAnchorSlot(builder, { kind: 'branch', branchSiteId, armTemplateIds }, path);
+		builder.pieces.push('other');
 		return 1;
 	}
 
@@ -484,6 +554,7 @@ function emitNode(
 			},
 			path,
 		);
+		builder.pieces.push('other');
 		return 1;
 	}
 
@@ -518,19 +589,24 @@ function emitNode(
 			);
 		}
 		addAnchorSlot(builder, { kind: 'async', boundaryId, armTemplateIds }, path);
+		builder.pieces.push('other');
 		return 1;
 	}
 
 	if (node.type === 'JSXStyleElement') {
 		if (!context.inDetachedContent) return 0;
 		emitDetachedStyle(node, builder);
+		builder.pieces.push('element');
 		return 1;
 	}
 
 	if (node.type !== 'Element' && node.type !== 'JSXElement') return 0;
 	const dynamicTag = getDynamicTagExpression(node);
 	if (dynamicTag) {
+		const siblings = builder.pieces;
+		builder.pieces = [];
 		emitDynamicHost(node, dynamicTag, path, builder, context, repeat);
+		builder.pieces = [...siblings, 'element'];
 		return 1;
 	}
 	const tagName = getElementTagName(node);
@@ -559,13 +635,18 @@ function emitNode(
 		}
 		// The edge already resolved a member tag to the component it names.
 		const childComponentName = edge?.childComponentName ?? tagName;
+		const placed = {
+			componentEdgeId: edge?.id ?? `component-edge:${tagName}:${span?.start ?? 0}`,
+			childTemplateId: `template:${childComponentName}`,
+		};
+		builder.pieces.push(placed);
 		addAnchorSlot(
 			builder,
 			{
 				kind: 'child-component',
-				componentEdgeId: edge?.id ?? `component-edge:${tagName}:${span?.start ?? 0}`,
+				componentEdgeId: placed.componentEdgeId,
 				childComponentName,
-				childTemplateId: `template:${childComponentName}`,
+				childTemplateId: placed.childTemplateId,
 				...(projectionChunkId ? { projectionChunkId } : {}),
 			},
 			path,
@@ -780,28 +861,15 @@ function emitNode(
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
 		const slotCount = builder.slots.length;
-		const enclosingPieces = context.textPieces;
-		context.textPieces = [];
+		const siblings = builder.pieces;
+		builder.pieces = [];
 		const nodes = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
-		const pieces = context.textPieces;
-		context.textPieces = enclosingPieces;
-		const added = builder.slots.slice(slotCount);
-		if (
-			builder.kind === 'repeat-row' &&
-			added.length > 0 &&
-			added.every((slot) => slot.kind === 'text' && !slot.raw) &&
-			pieces.length === nodes
-		)
-			(context.rowTextRuns[builder.id] ??= []).push({
-				path,
-				nodes,
-				source: pieces.join('+'),
-				start: { staticIndex, offset: start },
-				end: {
-					staticIndex: builder.statics.length - 1,
-					offset: builder.statics.at(-1)!.length,
-				},
-			});
+		const runs =
+			builder.kind === 'repeat-row' && builder.pieces.length === nodes
+				? textRunsOf(builder.pieces, path)
+				: [];
+		if (runs.length > 0) (context.rowTextRuns[builder.id] ??= []).push(...runs);
+		builder.pieces = siblings;
 		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')
 			(context.loneTextPaths[builder.id] ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;
@@ -811,6 +879,7 @@ function emitNode(
 	}
 	context.selectValue = enclosingSelectValue;
 	if (!VOID_TAG_NAMES.has(tagName.toLowerCase())) append(builder, `</${tagName}>`);
+	builder.pieces.push('element');
 	return 1;
 }
 

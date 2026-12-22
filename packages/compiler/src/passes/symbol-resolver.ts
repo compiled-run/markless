@@ -56,6 +56,7 @@ import {
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
+import { withReadsAfterWrite } from './reads-after-write.ts';
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -409,7 +410,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	return {
 		passId: 'symbol-resolver',
 		dynamicImportOwner: 'generated-symbol-resolver',
-		symbols,
+		symbols: withReadsAfterWrite(symbols, input, semanticsReader),
 		syncPolicies: input.semanticGraph.events
 			.filter((event) => event.hasSyncPolicyCandidate)
 			.map((event) => ({

@@ -453,6 +453,16 @@ export function Filters() @{
 }
 `;
 
+const PRESSES = `
+function Presses() @{
+	let presses = state(0);
+	<button type="button" onClick={() => presses++}>{presses}</button>
+}
+`;
+const RESET = '<button type="button" onClick={() => picks = []}>Reset</button>';
+const COMPONENT_IN_NESTED_IF = NESTED_IF_IN_IF.replace(RESET, '<Presses />') + PRESSES;
+const COMPONENT_BESIDE_NESTED_IF = NESTED_IF_IN_IF.replace('</fieldset>', '<Presses /></fieldset>') + PRESSES;
+
 for (const [shape, source, filename, test_, runs, refusal] of [
 	[
 		'rows whose attribute reads state from outside the row',
@@ -463,8 +473,8 @@ for (const [shape, source, filename, test_, runs, refusal] of [
 		'a repeated row inside it holds an attribute binding',
 	],
 	[
-		'a nested @if',
-		NESTED_IF_IN_IF,
+		'a nested @if beside a component',
+		COMPONENT_BESIDE_NESTED_IF,
 		'src/Filters.tsrx',
 		'visible',
 		'the @if it holds',
@@ -501,6 +511,31 @@ for (const [shape, source, filename, test_, runs, refusal] of [
 			symbols.find((symbol) => symbol.manifest.kind === 'branch-update')?.branchSiteId,
 		).toBe(candidates[0]?.branchSiteId);
 	});
+
+const SHAPES_IN_NESTED_IF = {
+	elements: RESET,
+	'a further @if': '<p>@if (count > 1) { <b>many</b> } @else { <i>one</i> }</p>',
+	'a list': '<ul>@for (const pick of picks; key pick) { <li>{pick}</li> }</ul>',
+};
+
+for (const [shape, content] of Object.entries(SHAPES_IN_NESTED_IF))
+	test(`an @if holding a nested @if of ${shape} still escalates, with no warning: nothing in it can start fresh`, async () => {
+		const compiled = await compilePage(NESTED_IF_IN_IF.replace(RESET, content), 'src/Filters.tsrx');
+		expect(compiled.symbolModules.armEscalationCandidates).toContainEqual(
+			expect.objectContaining({ branchSiteId: 'branch-site:0' }),
+		);
+		expect(compiled.symbolModules.diagnostics).toEqual([]);
+	});
+
+test('a component inside a nested @if keeps the warning on both', async () => {
+	const compiled = await compilePage(COMPONENT_IN_NESTED_IF, 'src/Filters.tsrx');
+	expect(
+		compiled.symbolModules.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.source]).sort(),
+	).toEqual([
+		['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'count > 0'],
+		['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'visible'],
+	]);
+});
 
 const NESTED_ARM_DERIVE = `
 import { computed, state } from '@markless/core';

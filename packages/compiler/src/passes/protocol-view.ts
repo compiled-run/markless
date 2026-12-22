@@ -48,13 +48,16 @@ import {
 	rowValueDecidedBy,
 	slotReadsRow,
 	stepsAfterNestedRows,
+	pathWithTextRuns,
+	isTextBesideNodes,
+	textRunIsPlaced,
 	textRunOf,
 	textRunValue,
 	type RowComponentMint,
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
 import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
-import { armEscalationCandidateSiteIds } from './symbol-modules.ts';
+import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
@@ -424,6 +427,7 @@ function nestedEscalationsFirst<Branch extends { readonly id: string; readonly e
 function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 	const branchIds = supportedBranchIds(input);
 	const escalatingIds = escalatingBranchIds(input);
+	const callerOpened = callerOpenedBranches(input).symbolIds;
 	const branchSymbols = new Map(
 		input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'branch-update' ? [[symbol.branchSiteId, symbol] as const] : [],
@@ -463,7 +467,15 @@ function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 			...branchArmSeedsField(input, site.id),
 			...branchArmComponentsField(input, site.id),
 			...(escalatingIds.has(site.id)
-				? { escalates: true as const }
+				? {
+						escalates: true as const,
+						// An instance whose caller passes a constant never flips; resume wires what it served off a planned set, empty here.
+						...(callerOpened.has(branchSymbols.get(site.id)?.id ?? '') && {
+							armRecords: renderDataOf(input)
+								.branches.find((branch) => branch.branchSiteId === site.id)!
+								.armChunkIds.map(() => ({ events: [], domUpdates: [], behaviors: [], elementHandles: [] })),
+						}),
+					}
 				: { armRecords: branchArmRecords(input, site.id) }),
 		}));
 }
@@ -691,13 +703,14 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 		});
 		const mint = liveRowComponentMint(input, repeat, render);
 		const served = mint ? {} : servedRowTemplate(input, repeat, render);
+		const template = mintableRowTemplate(input, render, mint);
 		const built = fixedRows(input, repeat, render)
 			? { fixed: true as const }
 			: {
 					...mintableEmptyArm(input, render),
 					...served,
-					...mintableRowTemplate(input, render, mint),
-					...mintableRowComponent(mint),
+					...template,
+					...mintableRowComponent(template.rowComponent ?? mint),
 				};
 		const rowEvent = (
 			event: ProtocolViewPayloadInput['payloadArena']['view']['events'][number],
@@ -1165,7 +1178,7 @@ function mintableRowTemplate(
 	input: ProtocolViewPayloadInput,
 	render: RenderDataArtifact['repeats'][number],
 	mint: RowComponentMint | null,
-): { readonly rowTemplate?: MintableRowTemplate } {
+): { readonly rowTemplate?: MintableRowTemplate; readonly rowComponent?: RowComponentMint } {
 	const chunk = renderDataOf(input).chunks.find(
 		(candidate) => candidate.id === render.rowChunkId,
 	);
@@ -1209,16 +1222,18 @@ function mintableRowTemplate(
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
-	// A component row is only ever patched, and a patch writes an element's whole text.
+	// A component row is only ever patched, and a patch writes a whole run of text.
 	const textRuns = new Map<SemanticTextRun, ProtocolRowTemplateSlotValue>();
+	const reach = rowReachInput(input);
 	const wholeTextOf = (slot: SemanticMarkupSlot): SemanticTextRun | undefined => {
 		if (!wrappedComponentSlot || !expressionScope || !semanticRepeat || slot.kind !== 'text')
 			return undefined;
 		const graph = expressionScope.graph;
 		const run = textRunOf(graph, chunk, slot);
-		if (!run || run.nodes < 2) return undefined;
+		if (!run || (run.nodes < 2 && !run.beside) || !textRunIsPlaced(reach, run)) return undefined;
 		if (textRuns.has(run)) return run;
-		const value = textRunValue(graph, chunk, semanticRepeat, run);
+		const value =
+			run.nodes === 1 ? slotValue(slot) : textRunValue(graph, chunk, semanticRepeat, run);
 		if (!value || rowValueDecidedBy(graph, semanticRepeat, value)?.length === 0) return undefined;
 		textRuns.set(run, value);
 		return run;
@@ -1252,10 +1267,11 @@ function mintableRowTemplate(
 		const known = textRuns.size;
 		const run = wholeTextOf(slot);
 		if (run) {
+			const steps = run.beside ? [...fromEnd, run.path.length] : fromEnd;
 			if (textRuns.size > known)
 				textSlots.push({
-					path: [...run.path, 0],
-					...(fromEnd.length > 0 ? { fromEnd } : {}),
+					path: [...run.path, run.beside?.index ?? 0],
+					...(steps.length > 0 ? { fromEnd: steps } : {}),
 					...textRuns.get(run)!,
 				});
 			continue;
@@ -1280,18 +1296,23 @@ function mintableRowTemplate(
 			branch.arms.flatMap((arm) => [...(arm.textSlots ?? []), ...(arm.attributeSlots ?? [])]),
 		),
 	].some((slot) => 'source' in slot);
+	const placed = <S extends { readonly path: ReadonlyArray<number> }>(slots: ReadonlyArray<S>): S[] =>
+		slots.map((slot) => ({ ...slot, path: pathWithTextRuns(slot.path, [...textRuns.keys()]) }));
 	return {
+		...(mint?.slotPath && textRuns.size > 0
+			? { rowComponent: { ...mint, slotPath: pathWithTextRuns(mint.slotPath, [...textRuns.keys()]) } }
+			: {}),
 		rowTemplate: {
 			html,
 			...(readsExpressions ? { componentName: chunk.componentName! } : {}),
-			...(textSlots.length > 0 ? { textSlots } : {}),
-			...(attributeSlots.length > 0 ? { attributeSlots } : {}),
+			...(textSlots.length > 0 ? { textSlots: placed(textSlots) } : {}),
+			...(attributeSlots.length > 0 ? { attributeSlots: placed(attributeSlots) } : {}),
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
 		},
 	};
 }
 
-// Elements whose whole text the row record writes: a page update for one would overwrite it in the last served row.
+// Elements whose text the row record writes: a page update for one would overwrite it in the last served row.
 function wholeTextHostIds(
 	input: ProtocolViewPayloadInput,
 	keyedRepeats: ReturnType<typeof resumableKeyedRepeats>,
@@ -1300,13 +1321,11 @@ function wholeTextHostIds(
 	return new Set(
 		keyedRepeats.flatMap((repeat) => {
 			const chunkId = `repeat:${repeat.id}:row`;
-			const sources = new Set(
-				('rowTemplate' in repeat ? (repeat.rowTemplate?.textSlots ?? []) : []).flatMap(
-					(slot) => ('source' in slot ? [slot.source] : []),
-				),
-			);
+			const slots = 'rowTemplate' in repeat ? (repeat.rowTemplate?.textSlots ?? []) : [];
+			const sources = new Set(slots.flatMap((slot) => ('source' in slot ? [slot.source] : [])));
+			const gaps = slots.some(isTextBesideNodes);
 			const paths = (runs[chunkId] ?? []).flatMap((run) =>
-				run.nodes > 1 && sources.has(run.source) ? [run.path.join()] : [],
+				(run.beside ? gaps : run.nodes > 1 && sources.has(run.source)) ? [run.path.join()] : [],
 			);
 			if (paths.length === 0) return [];
 			const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
@@ -1543,6 +1562,16 @@ function mintableRowComponent(rowComponent: RowComponentMint | null): {
 	return rowComponent ? { rowComponent } : {};
 }
 
+function rowReachInput(input: ProtocolViewPayloadInput) {
+	return {
+		chunks: renderDataOf(input).chunks,
+		componentEdges: input.semanticGraph?.componentEdges ?? [],
+		...(input.source?.importedModuleInterfaces
+			? { importedModuleInterfaces: input.source.importedModuleInterfaces }
+			: {}),
+	};
+}
+
 // The row template and the row component are two halves of one decision, so both
 // read the same answer rather than each deciding what the row is.
 function rowComponentMint(
@@ -1552,12 +1581,8 @@ function rowComponentMint(
 	const rowMintInput = {
 		...payloadRecordHosts(input.payloadArena.view),
 		...(input.semanticGraph ? { semanticGraph: input.semanticGraph } : {}),
-		chunks: renderDataOf(input).chunks,
-		componentEdges: input.semanticGraph?.componentEdges ?? [],
+		...rowReachInput(input),
 		componentNames: (input.semanticGraph?.components ?? []).map((component) => component.name),
-		...(input.source?.importedModuleInterfaces
-			? { importedModuleInterfaces: input.source.importedModuleInterfaces }
-			: {}),
 		rowChunkId: render.rowChunkId,
 		rowElementCount: render.rowElementCount,
 	};

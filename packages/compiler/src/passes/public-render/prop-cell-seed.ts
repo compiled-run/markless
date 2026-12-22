@@ -4,6 +4,7 @@ import {
 } from '@markless/serializer';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
+import { callerOpenedBranches } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPropCellId } from './shared.ts';
@@ -105,6 +106,54 @@ function derivePropReads(
 					graphNodeId: dependency.graphNodeId,
 					path: dependency.path,
 				})),
+	);
+}
+
+// A row the browser builds fills its template's plain prop slots from the bag, unless the caller routes the prop live.
+function rowSlotPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead> {
+	const owned = new Set(
+		input.renderData.chunks.flatMap((chunk) =>
+			chunk.componentName === componentName
+				? chunk.slots.flatMap((slot) => (slot.kind === 'repeat' ? [slot.repeatId] : []))
+				: [],
+		),
+	);
+	return (input.protocolView.keyedRepeats ?? []).flatMap((repeat) => {
+		const template = owned.has(repeat.id) ? repeat.rowTemplate : undefined;
+		if (!template) return [];
+		const branches = template.branchSlots ?? [];
+		const slots = [template, ...branches.flatMap((branch) => branch.arms)].flatMap((markup) => [
+			...(markup.textSlots ?? []),
+			...(markup.attributeSlots ?? []),
+		]);
+		return [...branches, ...slots].flatMap((slot) =>
+			'graphNodeId' in slot ? [{ graphNodeId: slot.graphNodeId, path: slot.graphPath }] : [],
+		);
+	});
+}
+
+// The props an arm rendered in the browser hands its components and lists, none of which that render is given again.
+function openedArmPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead> {
+	return callerOpenedBranches(input).armChunks.flatMap((chunk) =>
+		chunk.componentName !== componentName
+			? []
+			: chunk.slots.flatMap((slot): ReadonlyArray<PropRead> => {
+					if (slot.kind === 'repeat') {
+						const repeat = input.renderData.repeats.find((candidate) => candidate.repeatId === slot.repeatId);
+						return repeat?.collectionGraphNodeId
+							? [{ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }]
+							: [];
+					}
+					if (slot.kind !== 'child-component') return [];
+					const edge = input.semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+					return (edge?.props ?? []).flatMap((prop) => (prop.kind === 'graph-reference' ? [prop] : []));
+				}),
 	);
 }
 
@@ -237,6 +286,8 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 		add(componentName, [
 			...armRebuildPropReads(input, componentName),
 			...derivePropReads(input, componentName),
+			...rowSlotPropReads(input, componentName),
+			...openedArmPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {
@@ -260,28 +311,38 @@ function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): bo
 	return left.length === right.length && left.every((key, index) => key === right[index]);
 }
 
+function propKey(read: PropRead): string | undefined {
+	return read.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
+		? read.path[0]
+		: read.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)
+			? read.graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length)
+			: undefined;
+}
+
+// The props a row template's expression slots read, for a row minted later.
+function rowExpressionPropKeys(input: PublicRenderModuleInput, componentName: string): Set<string> {
+	const keys = (input.protocolView.keyedRepeats ?? []).flatMap(({ rowTemplate: template }) =>
+		template?.componentName !== componentName
+			? []
+			: [...(template.textSlots ?? []), ...(template.attributeSlots ?? [])].flatMap((slot) =>
+					'reads' in slot ? (slot.reads ?? []).flatMap((read) => propKey(read) ?? []) : [],
+				),
+	);
+	return new Set(keys);
+}
+
 // The props read back after resume whatever their value: a row template's expression
-// slots, read by a row minted later, and what a handler or attach reads when it runs.
+// slots, and what a handler or attach reads when it runs.
 function rowTemplatePropKeys(
 	input: PublicRenderModuleInput,
 	componentName: string,
 	symbolReads: boolean,
 ): Set<string> {
-	const keys = new Set<string>();
+	const keys = rowExpressionPropKeys(input, componentName);
 	const addKey = (read: PropRead): void => {
-		if (!read.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)) return;
-		const key =
-			read.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
-				? read.path[0]
-				: read.graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length);
+		const key = propKey(read);
 		if (key) keys.add(key);
 	};
-	for (const repeat of input.protocolView.keyedRepeats ?? []) {
-		const template = repeat.rowTemplate;
-		if (template?.componentName !== componentName) continue;
-		for (const slot of [...(template.textSlots ?? []), ...(template.attributeSlots ?? [])])
-			if ('reads' in slot) for (const read of slot.reads ?? []) addKey(read);
-	}
 	const componentHostIds = new Set(
 		input.renderData.chunks.flatMap((chunk) =>
 			chunk.componentName === componentName ? chunk.hosts.map((host) => host.hostNodeId) : [],
@@ -434,6 +495,8 @@ function propCellKeys(
 	const deriveKeysByCell = new Map<string, Map<string, Array<ReadonlyArray<string>>>>();
 	for (const { graphNodeId, path } of [
 		...derivePropReads(input, componentName),
+		...rowSlotPropReads(input, componentName),
+		...openedArmPropReads(input, componentName),
 		...forwardedDerivePropReads(input, componentName),
 	]) {
 		const [key, ...rest] = path;
@@ -451,9 +514,11 @@ function propCellKeys(
 	const staticRowKeysByCell = new Map<string, Set<string>>();
 	if (bagCellId) {
 		const templateKeys = rowTemplatePropKeys(input, componentName, symbolReads);
+		const expressionKeys = rowExpressionPropKeys(input, componentName);
 		const collections = repeatCollectionPropKeys(input, componentName, bagCellId);
 		for (const key of new Set([...templateKeys, ...collections.keys])) {
-			if (armKeysByCell.get(bagCellId)?.has(key)) continue;
+			// An arm key leaves the bag once routed; a template expression still reads it from there.
+			if (armKeysByCell.get(bagCellId)?.has(key) && !expressionKeys.has(key)) continue;
 			const byCell =
 				collections.staticKeys.has(key) &&
 				!templateKeys.has(key) &&

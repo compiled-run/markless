@@ -83,19 +83,37 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
-A test that reads only props is the caller's to flip: the build ships no flip
-for it, and refuses a caller that passes a value that changes. Two reads of
-props do not count as that, so their `@if` escalates like one over `state()`:
-an async computed, whose value a save or a retry reads again, and the query in
-a page's `url` when a navigation updates that page in place (routing, "A
-navigation updated in place"). Validated by
+An `@if` or `@switch` whose test reads only its component's props is the caller's
+to change, so what ships depends on the callers. Two reads of props do not count
+as that, so their `@if` escalates like one over `state()` whoever calls: an async
+computed, whose value a save or a retry reads again, and the query in a page's
+`url` when a navigation updates that page in place (routing, "A navigation
+updated in place"). Validated by
 `packages/compiler/test/page-query-branch-arms.test.ts` and
 `packages/router/test/vite/query-in-place.test.ts`.
 
+While every caller passes the deciding props values that never change, the
+component ships no flip and no warning. Once the build finds a caller that
+changes one, handed on through other components or not, content that cannot be
+rebuilt from compiled markup renders in the browser as it does under a test over
+state, with the same warning, for every instance of that component, in keyed rows
+too. The client builds a second time to learn this, because no module's own
+compile knows its callers; a dev server, which cannot know them either, always
+takes this path. A value a page derives from its own query and passes to a child
+counts as changing when a navigation can change that query in place. The build
+still refuses the caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the value
+comes off the caller's own `@for` row item, and when the content is one a test
+over state refuses. Content that starts a `shared()` widget gives each instance
+its own. Validated by `packages/router/test/vite/prop-decided-arm.test.ts`.
+
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an
-`@if` in an `@try` from the same analysis the build uses. One case is
-quiet: a plain `@if` whose test only asks whether one local is null or
+`@if` in an `@try` from the same analysis the build uses. Two cases are
+quiet. The first is content that needs the browser render only for a nested
+`@if` or `@switch` and holds no component, `@try` block or dynamic tag at
+any depth: nothing in it keeps anything, so there is nothing to start fresh
+(`packages/compiler/test/arm-escalation-candidates.test.ts`). The second is a
+plain `@if` whose test only asks whether one local is null or
 undefined (`x === null`, `x != null`, `!x`, `x`), where the only content
 that runs components is the arm shown while the local holds a value and
 every one of those components takes a prop that reads it. Those
@@ -147,9 +165,11 @@ page's render data with it, unloaded until the page writes a value the rows show
 Rows whose `@if` arms hold an event or a behavior are not, because row code wires them.
 
 A row that wraps a component is never rebuilt for a value it shows, since that
-would reset the component. It is patched instead, one whole element's text at a
-time, so an element that holds only text ships all of it as one value. A value
-beside an element or a component keeps its old text, and the build warns with
+would reset the component. It is patched instead, one run of text at a time: all
+the text an element holds between two of its elements, or on its own, ships as one
+value. The wrapped component bounds a run when it renders exactly one element. A
+value beside anything else keeps its old text, because the browser cannot tell the
+row's text from its neighbour's, and the build warns with
 `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED`.
 
 When page state picks an arm of a row's `@if` or `@switch` that renders a component
@@ -466,6 +486,14 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
+  The save watch starts with the page's full runtime. A handler that a
+  compiled closure could run without that runtime therefore starts it anyway
+  when both hold: the page, or a component it renders, has an async value,
+  and the compiler cannot prove from call reach that the handler sends no
+  request. A `fetch`, an imported function, and a value whose functions the
+  module does not name all count as sending one. Every other handler keeps
+  the closure, and a page with no async value keeps it for all of them.
+  Validated by `packages/router/test/vite/save-from-arrow.test.ts`.
 - Server reads reload from the page (decided 2026-12-21;
   `specs/framework/11-platform-organization.md`, "Server reads
   before the page is shown"). An async value with no input the browser can

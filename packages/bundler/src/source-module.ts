@@ -320,6 +320,7 @@ export function emitSourceModule(input: {
 	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly canonicalRenderData?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
@@ -908,6 +909,7 @@ function componentRowLoader(input: {
 	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 }): string | undefined {
 	if (!input.renderDataId) return undefined;
@@ -923,17 +925,21 @@ function componentRowLoader(input: {
 		: undefined;
 }
 
-// The parts the repeat runtime spreads over the mint it loads: a row's own @if, and an @empty arm's live values, each only where a page has one.
+// The parts the repeat runtime spreads over the mint it loads: a row's own @if, its text beside other nodes, and an @empty arm's live values, each only where a page has one.
 // Registered by name, not claimed with one shared loader, so a page the router swaps in adds its parts to those an earlier page installed.
 function rowBranchesLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedEmptyArms = false,
 	moments = demandsUpdateMoments(runtimeDemandMap),
+	linkedTextRuns = false,
 ): string | null {
 	const lines = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
 			? "(globalThis.__marklessRowParts ??= {}).branches ??= () => import('@markless/web/fns/row-branch-mint').then((branches) => branches.marklessRowBranches());"
+			: null,
+		linkedTextRuns || demandsKeyedRepeatModule(runtimeDemandMap, ROW_TEXT_RUNS_RUNTIME_MODULE_ID)
+			? "(globalThis.__marklessRowParts ??= {}).textRuns ??= () => import('@markless/web/fns/row-text-runs').then((runs) => runs.marklessRowTextRuns());"
 			: null,
 		linkedEmptyArms || demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
 			? "(globalThis.__marklessRowParts ??= {}).emptyArms ??= () => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots());"
@@ -958,6 +964,7 @@ function clientRowMintLoader(input: {
 	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly rendersBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
@@ -977,7 +984,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedRowCollections,
 			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 	].filter((line): line is string => line !== null);
@@ -1028,6 +1035,7 @@ const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
 const ROW_SLOT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-slot-mint';
 const ROW_ARM_MINT_RUNTIME_MODULE_ID = 'web/fns/row-arm-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
+const ROW_TEXT_RUNS_RUNTIME_MODULE_ID = 'web/fns/row-text-runs';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
 
 /** True when a handler of this module itself is an update moment. */
@@ -1104,6 +1112,7 @@ export function emitResumeModule(input: {
 	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	// The page's component tree derives from an element() roster, possibly through a child module whose computeds this payload never holds.
 	readonly rosterDerivation?: boolean;
@@ -1252,7 +1261,7 @@ export function emitResumeModule(input: {
 			input.linkedNestedRowCollections,
 			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		scalarSpecializations.length > 0

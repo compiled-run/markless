@@ -23,7 +23,7 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRuntimeInput,
 } from './resume-types.ts';
-import type { ProtocolStatePayload } from '@markless/serializer';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
 import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
@@ -364,7 +364,9 @@ function registerArmDomUpdates(
 			typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' &&
 			__MARKLESS_DEBUG_ENABLED__ &&
 			(deps.graphNodeIds?.size ?? 0) > 0 &&
-			!deps.graphNodeIds?.has(domUpdate.graphNodeId)
+			!deps.graphNodeIds?.has(domUpdate.graphNodeId) &&
+			// A row component's prop cell is served only when something reads it; the row's next item writes it.
+			!domUpdate.graphNodeId.endsWith(`:${PROTOCOL_PROPS_GRAPH_NODE_ID}`)
 		)
 			throw new Error(`Markless DOM update expected graph node ${domUpdate.graphNodeId}.`);
 		deps.storeHostSubscription(

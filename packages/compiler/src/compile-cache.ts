@@ -56,6 +56,7 @@ export function compileCacheKey(input: CompileTsrxModuleInput): string | null {
 			input.elementOnlyAttributes ?? null,
 			input.routeRoot === true,
 			input.scriptRenderedExports ?? null,
+			input.changingProps ?? null,
 			input.nativeFacts !== undefined,
 			input.target ?? 'web',
 			input.deviceTargetFacts !== undefined,

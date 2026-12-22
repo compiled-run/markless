@@ -94,7 +94,7 @@ type SsrAnchoredRecord = SsrRecord & {
 	readonly startAnchor?: SsrRecord;
 	readonly endAnchor?: SsrRecord;
 };
-type SsrBranchRecord = SsrAnchoredRecord & {
+export type SsrBranchRecord = SsrAnchoredRecord & {
 	readonly testReads?: ReadonlyArray<ComposeGraphRead>;
 	readonly contentReads?: ReadonlyArray<ComposeGraphRead>;
 	readonly symbolId?: string;
@@ -1716,12 +1716,14 @@ export function marklessSsrAppendChildView(context: {
 			],
 		};
 	}
+	const keepsCells = !!context.child.output?.state?.cells?.length;
 	for (const update of childView.domUpdates) {
 		const mapped = marklessCsrRemapChildDomUpdate(
 			update,
 			context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
+			keepsCells,
 		);
 		if (!mapped) continue;
 		context.domUpdates.push({
