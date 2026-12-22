@@ -356,16 +356,32 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
 		scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 	);
+	const siblingSymbolImports = (module: (typeof compiled.symbolModules.modules)[number]) =>
+		(module.symbolImports ?? [])
+			.map(({ symbolId, localName }) => {
+				const index = compiled.symbolModules.modules.findIndex(
+					(candidate) => candidate.symbolId === symbolId,
+				);
+				return `import { ${symbolExportNames[index]} as ${localName} } from ${JSON.stringify(symbolVirtualModuleId(input.filename, symbolId))};\n`;
+			})
+			.join('');
 	const symbolSources = await Promise.all(
 		compiled.symbolModules.modules.map(async (module, index) =>
 			injectExecutionLogModuleHook(
-				await stripEmittedTypes(
-					rewriteSymbolModuleExport(module.source, module.exportName, symbolExportNames[index]!),
-					symbolVirtualModuleId(input.filename, module.symbolId),
-				),
+				siblingSymbolImports(module) +
+					(await stripEmittedTypes(
+						rewriteSymbolModuleExport(module.source, module.exportName, symbolExportNames[index]!),
+						symbolVirtualModuleId(input.filename, module.symbolId),
+					)),
 				`symbol:${module.symbolId}`,
 				executionLogModuleHookMode,
 			),
+		),
+	);
+	// A symbol a sibling imports keeps a module of its own to import from.
+	const importedSiblings = new Set(
+		compiled.symbolModules.modules.flatMap((module) =>
+			(module.symbolImports ?? []).map(({ symbolId }) => symbolId),
 		),
 	);
 	const symbolGroups =
@@ -377,7 +393,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						kind: module.kind,
 						source: symbolSources[index]!,
 					})),
-					(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
+					(member) =>
+						importedSiblings.has(member.symbolId)
+							? undefined
+							: symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
 				)
 			: [];
 	const symbolModuleIds = new Map<string, string>();

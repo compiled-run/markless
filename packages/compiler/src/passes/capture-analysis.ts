@@ -261,7 +261,8 @@ function importedCaptureSymbols(
 		const edgePaths = componentEdgePathsEndingAt(edge, input.semanticGraph);
 		// An absent prop reads as undefined unless a handler calls it, or reads into it, with no guard.
 		const absentUse = (slot: CaptureSlot) =>
-			captureSymbol.kind !== 'event-handler' && captureSymbol.kind !== 'callback-prop'
+			slotKind(captureSymbol.kind, slot) !== 'event-handler' &&
+			slotKind(captureSymbol.kind, slot) !== 'callback-prop'
 				? null
 				: absentPropUse(semantics, captureSymbol.source, slot.source, slot.path, captureSymbol.sourceStart);
 		const absentPropIsUndefined = (slot: CaptureSlot) => absentUse(slot) === null;
@@ -323,7 +324,7 @@ function importedCaptureSymbols(
 							? keepConstantFields(
 									edgePaths.map((path) => {
 										const ownRead = captureSlotReadInContext(slot)
-											? ownPropRead(captureSymbol.kind, slot)
+											? ownPropRead(slotKind(captureSymbol.kind, slot), slot)
 											: undefined;
 										const route = withAbsentUse(
 											propCaptureRoute(
@@ -370,16 +371,13 @@ function importedCaptureSymbols(
 			.filter((slot) => republished || !wasProjectedThroughComponentEdge(slot.propName, edge))
 			// An unrouted derive reads its own instance's props; a row's value rebuilds with the row, so only a callback needs it later.
 			.flatMap((slot) => {
-				if (
-					captureSymbol.kind === 'event-handler' ||
-					captureSymbol.kind === 'callback-prop'
-				)
-					return [slot];
+				const kind = slotKind(captureSymbol.kind, slot);
+				if (kind === 'event-handler' || kind === 'callback-prop') return [slot];
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
 						(route.kind !== 'unsupported-opaque' ||
-							(captureSymbol.kind !== 'sync-computed-derive' &&
+							(kind !== 'sync-computed-derive' &&
 								route.rowValue !== true &&
 								route.fixedValue !== true)),
 				);
@@ -399,6 +397,10 @@ function importedCaptureSymbols(
 		];
 	});
 }
+
+// What reads the slot: the symbol itself, or a computed's derive it runs.
+const slotKind = (kind: PlannedSymbol['kind'], slot: CaptureSlot): PlannedSymbol['kind'] =>
+	slot.deriveSymbolId ? 'sync-computed-derive' : kind;
 
 /** Whether a symbol's emitted body reads this slot through its capture context rather than straight from the graph. */
 export function captureSlotReadInContext(slot: CaptureSlot): boolean {
@@ -555,7 +557,11 @@ function symbolCaptureSlots(
 	const ordinals = new Map<string, number>();
 	const slots = reads.map((read) => captureSlot(read, symbol, input, semantics, ordinals));
 	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop')
-		return [...slots, ...widgetCallbackSlots(symbol, input, semantics)];
+		return [
+			...deriveSlots(symbol, input, semantics),
+			...slots,
+			...widgetCallbackSlots(symbol, input, semantics),
+		];
 
 	// A non-callback lazy symbol does not need an opaque presentation value at
 	// resume time: it rendered once, and the value has no live graph route that
@@ -566,6 +572,24 @@ function symbolCaptureSlots(
 			(route) => route.kind !== 'unsupported-opaque' && route.kind !== 'row-local',
 		);
 		return routes.length > 0 ? [{ ...slot, routes }] : [];
+	});
+}
+
+// A computed the symbol derives after its writes reads its component's props through this symbol, as its own derive would.
+function deriveSlots(
+	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>,
+	input: CaptureAnalysisInput,
+	semantics: SymbolSourceSemanticsReader,
+): ReadonlyArray<CaptureSlot> {
+	return (symbol.readsAfterWrite ?? []).flatMap(({ deriveSymbolId }) => {
+		const derive = input.symbolResolver.symbols.find(({ id }) => id === deriveSymbolId);
+		return derive
+			? symbolCaptureSlots(derive, input, semantics).flatMap((slot) =>
+					slot.propName
+						? [{ ...slot, id: `${slot.id}@${deriveSymbolId}`, deriveSymbolId }]
+						: [],
+				)
+			: [];
 	});
 }
 

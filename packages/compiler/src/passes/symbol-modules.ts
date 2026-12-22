@@ -17,6 +17,7 @@ import type {
 	LoweredStateWrite,
 	LoweredWriteThrough,
 	PlannedSymbol,
+	ReadAfterWriteDerive,
 	PlannedSymbolCrossModuleInline,
 	SemanticSharedDefinition,
 	RenderDataArtifact,
@@ -2609,6 +2610,14 @@ function emitSymbolModule(
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
 			source: emitted.code,
+			...('readsAfterWrite' in symbol && symbol.readsAfterWrite
+				? {
+						symbolImports: symbol.readsAfterWrite.map(({ deriveSymbolId }) => ({
+							symbolId: deriveSymbolId,
+							localName: readAfterWriteDeriveName(deriveSymbolId),
+						})),
+					}
+				: {}),
 		},
 	];
 }
@@ -6561,11 +6570,13 @@ export function buildEventHandlerEmission(
 	const source = projection?.source ?? symbol.source;
 
 	const shownReads = symbol.kind === 'event-handler' ? symbol.shownReads : undefined;
+	const readsAfterWrite = symbol.readsAfterWrite;
 	const entryMarks = symbol.entryMarks;
 	const catchRunner = symbol.catchRunnerGraphNodeId;
 	const scalarLeaf =
 		input.captureSlots.length === 0 &&
 		!shownReads &&
+		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
 		!input.buildResultCalls?.length
@@ -6718,6 +6729,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(readsAfterWrite
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: READS_AFTER_WRITE_FN,
+							source: '@markless/web/fns/read-after-write',
+						}),
+					]
+				: []),
 			...(shownReads
 				? [
 						moduleImportNode({
@@ -6753,6 +6773,9 @@ export function buildEventHandlerEmission(
 			exportNamedDeclarationNode(
 				eventHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
+					...(readsAfterWrite
+						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
+						: []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
 					...(importedReference ? [] : eventHandlerParameterStatements(input)),
 					...(entryMarks
@@ -8599,6 +8622,38 @@ function shownReadsStatement(
 			right: callNode(identifierNode(SHOWN_READS_FN), [
 				identifierNode('context'),
 				jsonValueNode(reads.map(({ graphNodeId, path }) => ({ graphNodeId, path }))),
+			]),
+		},
+	};
+}
+
+const READS_AFTER_WRITE_FN = 'marklessReadsAfterWrite';
+const readAfterWriteDeriveName = (symbolId: string) => `${symbolExportName(symbolId)}_derive`;
+
+function readsAfterWriteStatement(
+	derives: ReadonlyArray<ReadAfterWriteDerive>,
+	captureSlots: ReadonlyArray<CaptureSlot>,
+): EmissionNode {
+	return {
+		type: 'ExpressionStatement',
+		expression: {
+			type: 'AssignmentExpression',
+			operator: '=',
+			left: identifierNode('context'),
+			right: callNode(identifierNode(READS_AFTER_WRITE_FN), [
+				identifierNode('context'),
+				arrayNode(
+					derives.map(({ graphNodeId, deriveSymbolId, dependencies }) =>
+						arrayNode([
+							literalNode(graphNodeId),
+							identifierNode(readAfterWriteDeriveName(deriveSymbolId)),
+							jsonValueNode(dependencies.map((read) => [read.graphNodeId, read.path])),
+							...(captureSlots.some((slot) => slot.deriveSymbolId === deriveSymbolId)
+								? [literalNode(`@${deriveSymbolId}`)]
+								: []),
+						]),
+					),
+				),
 			]),
 		},
 	};

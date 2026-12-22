@@ -1,0 +1,68 @@
+import { expect, test } from 'vitest';
+import { compileTsrxModule } from '../src/compile-module.ts';
+
+async function derivesOf(body: string, kind: 'event-handler' | 'callback-prop' = 'event-handler') {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { computed, state } from '@markless/core';
+
+function Child({ total, onAdd }: { readonly total: number; readonly onAdd: () => void }) @{
+	const label = computed(() => total + ' in all');
+	<p>{label}</p>
+}
+
+export default function Page() @{
+	let count = state(1);
+	let other = state(1);
+	const box = state({ w: 1 });
+	const doubled = computed(() => count * 2);
+	const next = computed(() => doubled + 1);
+	const width = computed(() => box.w * 2);
+	const bump = () => { count++; };
+
+	<main>${body}</main>
+}`,
+		symbols: [],
+	});
+	const symbol = result.symbolResolver.symbols.find((candidate) => candidate.kind === kind)!;
+	const module = result.symbolModules.modules.find((candidate) => candidate.symbolId === symbol.id)!;
+	const named = 'readsAfterWrite' in symbol ? (symbol.readsAfterWrite ?? []) : [];
+	expect(module.symbolImports?.map((entry) => entry.symbolId) ?? []).toEqual(
+		named.map((entry) => entry.deriveSymbolId),
+	);
+	expect(module.source.includes('marklessReadsAfterWrite')).toBe(named.length > 0);
+	return named.map((entry) => entry.graphNodeId);
+}
+
+const press = (handler: string) => `<button onClick={${handler}}>press</button>`;
+
+test.each([
+	['a computed', '() => { count++; log(doubled); }', ['computed:doubled']],
+	['a computed over a computed, inputs first', '() => { count++; log(next); }', ['computed:doubled', 'computed:next']],
+	['a field of an object', '() => { box.w = 3; log(width); }', ['computed:width']],
+	['a write in a called function', '() => { bump(); log(doubled); }', ['computed:doubled']],
+	['a read a loop comes back to', '() => { for (const n of [1, 2]) { log(doubled, n); count++; } }', ['computed:doubled']],
+	['a second read of the same value', '() => { log(doubled); count++; log(doubled); }', ['computed:doubled']],
+])('a handler derives again after its write: %s', async (_, handler, expected) => {
+	expect(await derivesOf(press(handler))).toEqual(expected);
+});
+
+test.each([
+	['only reads', '() => log(doubled)'],
+	['only writes', '() => { count++; }'],
+	['reads before it writes', '() => { log(doubled); count++; }'],
+	['writes the computed back into its input', '() => { count = doubled + 1; }'],
+	['writes something the computed does not read', '() => { other++; log(doubled); }'],
+])('a handler that %s keeps the code it had', async (_, handler) => {
+	expect(await derivesOf(press(handler))).toEqual([]);
+});
+
+test('a handler hands its write to the next one in the list', async () => {
+	expect(await derivesOf(press('[() => { count++; }, () => log(doubled)]'))).toEqual(['computed:doubled']);
+});
+
+test('a callback derives the computed its own element also passes, and only that one', async () => {
+	expect(
+		await derivesOf('<Child total={doubled} onAdd={() => { count++; box.w = 2; }} />', 'callback-prop'),
+	).toEqual(['computed:doubled']);
+});

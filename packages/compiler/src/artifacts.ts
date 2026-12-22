@@ -2799,6 +2799,15 @@ export type PlannedSymbolCrossModuleInline = {
 	readonly capturedImportNames: ReadonlyArray<string>;
 };
 
+export type ReadAfterWriteDerive = {
+	readonly graphNodeId: string;
+	readonly deriveSymbolId: string;
+	readonly dependencies: ReadonlyArray<{
+		readonly graphNodeId: string;
+		readonly path: ReadonlyArray<string>;
+	}>;
+};
+
 export type PlannedSymbol =
 	| {
 			readonly id: string;
@@ -2832,6 +2841,8 @@ export type PlannedSymbol =
 			}>;
 			// Async values whose key reads a symbol this handler writes, marked busy from its entry.
 			readonly entryMarks?: ReadonlyArray<string>;
+			// Sync computeds something may read after a write this symbol makes, each derived again at that read.
+			readonly readsAfterWrite?: ReadonlyArray<ReadAfterWriteDerive>;
 			// `@catch (error, reset)` handler calls, each with the async values its block reads, upstream first.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -2855,6 +2866,8 @@ export type PlannedSymbol =
 			readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
 			// Async values whose key reads a symbol this callback writes, marked busy from its entry.
 			readonly entryMarks?: ReadonlyArray<string>;
+			// Sync computeds something may read after a write this symbol makes, each derived again at that read.
+			readonly readsAfterWrite?: ReadonlyArray<ReadAfterWriteDerive>;
 			// This callback prop's `@catch (error, reset)` source calls, each with the async values its block reads, upstream first.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -3187,6 +3200,8 @@ export type CaptureSlot = {
 	};
 	readonly propName?: string;
 	readonly path: ReadonlyArray<string>;
+	/** The slot belongs to this sync computed's derive, which the symbol runs after its writes. */
+	readonly deriveSymbolId?: string;
 	// Every field path of the prop this symbol reaches; a constant route keeps only these.
 	readonly fieldPaths?: ReadonlyArray<ReadonlyArray<string>>;
 	readonly routes: ReadonlyArray<CaptureSlotRoute>;
@@ -3259,6 +3274,11 @@ export type GeneratedSymbolModule = {
 	readonly kind: PlannedSymbol['kind'];
 	readonly exportName: string;
 	readonly source: string;
+	/** Exports of this module's other symbols the source names; the bundler imports each under `localName`. */
+	readonly symbolImports?: ReadonlyArray<{
+		readonly symbolId: string;
+		readonly localName: string;
+	}>;
 };
 
 // A branch flip whose module this pass refuses to emit, rather than let the payload name it.

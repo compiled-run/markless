@@ -82,3 +82,45 @@ test('buttons inside the fixed rows work after a client navigation to the page',
 	expect(errors).toEqual([]);
 	await tab.close();
 });
+
+// Every button writes, then reads a computed over what it wrote, and keeps the answer in its value.
+const READ_AFTER_WRITE: Readonly<Record<string, readonly [string, string]>> = {
+	object: ['12', '18'],
+	array: ['5', '9'],
+	called: ['4', '6'],
+	await: ['4', '6'],
+	timer: ['8', '10'],
+	loop: ['2,4,6', '8,10,12'],
+	shown: ['4', '6'],
+	local: ['4', '6'],
+	chain: ['9', '11'],
+	list: ['12', '14'],
+	prop: ['4', '6'],
+	'own-prop': ['12', '18'],
+	'own-over-prop': ['80', '100'],
+	loaded: ['2', '2'],
+	before: ['2', '6'],
+	shared: ['4', '6'],
+	'shared-method': ['8', '10'],
+	'row-x': ['x4', 'x6'],
+	'row-z': ['z4', 'z6'],
+};
+
+test('a handler that writes state and then reads a computed over it reads the new value', async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/derived`);
+	await tab.click('[data-more]');
+	for (const [name, answers] of Object.entries(READ_AFTER_WRITE)) {
+		const button = tab.locator(`[data-read="${name}"]`);
+		for (const answer of answers) {
+			await button.evaluate((element) => element.removeAttribute('value'));
+			await button.click();
+			await expect.poll(() => button.getAttribute('value'), { message: name }).toBe(answer);
+		}
+	}
+	expect(await tab.textContent('[data-shown]')).toBe('6');
+	expect(errors).toEqual([]);
+	await tab.close();
+});

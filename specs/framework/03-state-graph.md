@@ -41,6 +41,12 @@ export function Counter() @{
   async graph nodes with pending/error/value state, cancellation, and dependency
   keys. Computeds are not writable (no optimistic-write semantics in v1; revisit
   if real apps demand it).
+  A read after a write sees the write, in the same handler and in whatever that
+  handler calls: `count++; send(doubled)` sends the new value, through objects,
+  arrays, `shared()`, a computed over a computed, a prop, a loop, or after an
+  `await`. The compiler names, per handler, the sync computeds its writes reach
+  that something may read afterwards; only those handlers carry the derives.
+  Values paired with a refreshing async value keep the pairing rule below.
 
 ```tsrx
 import { state } from '@markless/core';
