@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import { chromium, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../../scripts/test-utils/browser.ts';
+import { holdBuildSlot } from '../../support/build-slots.ts';
 import { startFixtureDev, type FixtureDevServer } from '../../support/fixture-dev.ts';
 import type { FoundDefects, SharedApp } from '../found-defects/shared-app.ts';
 import { emptyList } from './empty-list.ts';
@@ -361,7 +362,6 @@ const files: Record<string, string> = {
 };
 
 let builtOrigin: () => string;
-let devRoot: string;
 let dev: FixtureDevServer;
 const browsers: Partial<Record<BrowserName, Browser>> = {};
 
@@ -492,25 +492,41 @@ async function journey(browserName: BrowserName, mode: Mode, name: string) {
 // Between them these hold components, a nested list and a @switch, so they run in both browsers, built and in dev; every other list runs once.
 const everywhere = ['switch', 'groups'];
 
+// The dev server keeps about 500 MB for as long as it runs, so no build may run beside it.
+function serveDev(writeApp: SharedApp['writeApp']) {
+	let root: string | undefined;
+	let release: (() => Promise<void>) | undefined;
+
+	beforeAll(async () => {
+		release = await holdBuildSlot();
+		root = await writeApp(files);
+		dev = await startFixtureDev(root);
+	}, 240_000);
+
+	afterAll(async () => {
+		await dev?.close();
+		if (root) await rm(root, { recursive: true, force: true });
+		await release?.();
+	}, 60_000);
+}
+
 function tests({ origin, buildOutput, writeApp }: SharedApp) {
 	builtOrigin = origin;
 
 	beforeAll(async () => {
-		devRoot = await writeApp(files);
-		dev = await startFixtureDev(devRoot);
 		browsers.chromium = await launchBrowser(chromium);
 		browsers.webkit = await launchBrowser(webkit);
 	}, 120_000);
 
 	afterAll(async () => {
-		await dev?.close();
 		await browsers.chromium?.close();
 		await browsers.webkit?.close();
-		if (devRoot) await rm(devRoot, { recursive: true, force: true });
 	}, 60_000);
 
-	describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
-		describe.each(['build', 'dev'] as const)('%s', (mode) => {
+	describe.each(['build', 'dev'] as const)('%s', (mode) => {
+		if (mode === 'dev') serveDev(writeApp);
+
+		describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
 			const runsAll = browserName === 'chromium' && mode === 'build';
 
 			test.each(runsAll ? Object.keys(shapes) : everywhere)(
