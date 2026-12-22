@@ -328,6 +328,13 @@ const item = computed(() => items[picked.id]);
   blocking render is an explicit opt-out. Boundary flushing and deadline rules
   are owned by [12-arm-rendering.md](./12-arm-rendering.md); they do not change
   async dependency composition.
+- A value the page was served with keeps the key it was served for
+  (2026-11-29, async-dx, Solid 2 States S3). The page carries the served
+  values of the sync computeds that key reads, so the browser knows that key
+  when it wakes. A write that leaves the key equal to it, such as a computed
+  re-deriving the value it was served with, asks for nothing; a different
+  value asks as before. A value the server could not answer is not covered by
+  this: a retry or a new key asks again.
 - On browser revalidation, a dependency-key change makes the boundary pending
   for the new key. The deadline-gated arm rules determine whether the prior
   settled content remains visible or the authored `@pending` arm commits.
