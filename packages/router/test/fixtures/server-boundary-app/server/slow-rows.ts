@@ -11,3 +11,7 @@ export async function slowRowCount(): Promise<string> {
 export function addSlowRow(): void {
 	rows += 1;
 }
+
+export function resetSlowRows(): void {
+	rows = 0;
+}

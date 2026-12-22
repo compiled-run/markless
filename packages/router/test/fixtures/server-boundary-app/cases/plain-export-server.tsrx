@@ -1,4 +1,4 @@
-import { quoteTotal } from '../server/vendors.ts';
+import { quoteTotal } from '../server/by-plain-export.ts';
 
 export async function totalFor(jobs: number): Promise<number> {
 	return quoteTotal(jobs);

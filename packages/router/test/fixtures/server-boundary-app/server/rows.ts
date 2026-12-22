@@ -8,3 +8,7 @@ export async function listRows(): Promise<string[]> {
 export function addRow(): void {
 	rows.push(`row ${rows.length + 1}`);
 }
+
+export function resetRows(): void {
+	rows.length = 0;
+}

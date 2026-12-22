@@ -13,10 +13,14 @@ import { listenOnFreePort } from './helpers/listen.ts';
 const packagesRoot = resolve(import.meta.dirname, '../..');
 const roots: string[] = [];
 let browser: Browser | undefined;
+const builtTo = new Map<keyof typeof pages, string>();
 
 beforeAll(async () => {
+	await buildPages('picks', 'ledger', 'counter');
+	// Built apart: a page with a component in an @if arm turns on a seed read these two must do without.
+	await buildPages('seeded-beside', 'seeded-derived');
 	browser = await launchBrowser();
-}, 60_000);
+}, 120_000);
 
 afterAll(async () => {
 	await browser?.close();
@@ -99,7 +103,54 @@ export function Counter() @{
 }
 `;
 
-async function buildApp(page: string, entry: string): Promise<string> {
+// A shared() widget in its page's own file, whose item text reads the state its root seeded.
+const seededPage = (itemText: string) => `import { shared, state } from '@markless/core';
+
+const picksState = shared(
+	() => {
+		const picks = state({ chosen: [] as string[] });
+
+		return { ...picks };
+	},
+	{ scope: 'subtree' },
+);
+
+function PicksRoot({ chosen, children }: { readonly chosen: string[]; readonly children?: unknown }) @{
+	const picks = picksState();
+	picks.chosen = chosen;
+
+	<div>{children}</div>
+}
+
+function PicksItem({ value }: { readonly value: string }) @{
+	const picks = picksState();
+
+	<span data-item={value}>${itemText}</span>
+}
+
+export function App() @{
+	<main data-page="picks">
+		<PicksRoot chosen={['one']}>
+			<PicksItem value="one" />
+			<PicksItem value="two" />
+		</PicksRoot>
+	</main>
+}
+`;
+
+// Each page's source and the component its own entry renders; one build holds them all.
+const pages = {
+	picks: { source: picksPage, entry: 'App' },
+	ledger: { source: ledgerPage, entry: 'Ledger' },
+	counter: { source: unrelatedPage, entry: 'Counter' },
+	'seeded-beside': {
+		source: seededPage("{picks.chosen.includes(value) ? 'on' : 'off'}|{picks.chosen.length}"),
+		entry: 'App',
+	},
+	'seeded-derived': { source: seededPage("{picks.chosen.includes(value) ? 'on' : 'off'}"), entry: 'App' },
+} as const;
+
+async function buildPages(...names: (keyof typeof pages)[]): Promise<void> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-same-file-widget-')));
 	roots.push(root);
 	await mkdir(join(root, 'src'), { recursive: true });
@@ -111,28 +162,38 @@ async function buildApp(page: string, entry: string): Promise<string> {
 		join(root, 'vite.config.ts'),
 		"import { markless } from '@markless/bundler/vite';\n\nexport default { plugins: [markless()] };\n",
 	);
-	await writeFile(
-		join(root, 'index.html'),
-		'<div id="app"></div>\n<script type="module" src="/src/main.ts"></script>\n',
-	);
-	await writeFile(
-		join(root, 'src/main.ts'),
-		`import { render } from '@markless/core';\nimport { ${entry} } from './page.tsrx';\n\nawait render(${entry}, { target: document.querySelector('#app')! });\n`,
-	);
-	await writeFile(join(root, 'src/page.tsrx'), page);
 	const outDir = join(root, 'dist');
-	await buildFixture({ root, configFile: join(root, 'vite.config.ts'), build: { outDir } });
-	return outDir;
+	for (const name of names) {
+		const { source, entry } = pages[name];
+		builtTo.set(name, outDir);
+		await writeFile(
+			join(root, `${name}.html`),
+			`<div id="app"></div>\n<script type="module" src="/src/${name}.ts"></script>\n`,
+		);
+		await writeFile(
+			join(root, `src/${name}.ts`),
+			`import { render } from '@markless/core';\nimport { ${entry} } from './${name}-page.tsrx';\n\nawait render(${entry}, { target: document.querySelector('#app')! });\n`,
+		);
+		await writeFile(join(root, `src/${name}-page.tsrx`), source);
+	}
+	await buildFixture({
+		root,
+		configFile: join(root, 'vite.config.ts'),
+		build: {
+			outDir,
+			rolldownOptions: { input: names.map((name) => join(root, `${name}.html`)) },
+		},
+	});
 }
 
 async function openBuilt(
-	outDir: string,
+	name: keyof typeof pages,
 	run: (page: import('@playwright/test').Page) => Promise<void>,
 ) {
 	const server = createServer(async (request, response) => {
-		const path = request.url === '/' ? '/index.html' : request.url!.split('?')[0]!;
+		const path = request.url!.split('?')[0]!;
 		try {
-			const body = await readFile(resolve(outDir, `.${path}`));
+			const body = await readFile(resolve(builtTo.get(name)!, `.${path}`));
 			response.setHeader(
 				'content-type',
 				path.endsWith('.js') ? 'text/javascript' : 'text/html',
@@ -148,7 +209,7 @@ async function openBuilt(
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
 	try {
-		await page.goto(`http://127.0.0.1:${port}/`);
+		await page.goto(`http://127.0.0.1:${port}/${name}.html`);
 		await run(page);
 		expect(errors).toEqual([]);
 	} finally {
@@ -158,34 +219,46 @@ async function openBuilt(
 }
 
 test('a page with a shared() widget declared and exported above it in its own file builds and renders the page', async () => {
-	const outDir = await buildApp(picksPage, 'App');
-
-	await openBuilt(outDir, async (page) => {
+	await openBuilt('picks', async (page) => {
 		await expect.poll(() => page.locator('[data-page="picks"]').count()).toBe(1);
 		expect(await page.locator('[data-item]').allTextContents()).toEqual(['one', 'two']);
 		expect(await page.locator('[data-count]').textContent()).toBe('1');
 	});
-}, 120_000);
+});
 
 test('a page with an exported part above it in its own file, shown in an @if arm, builds and renders the page', async () => {
-	const outDir = await buildApp(ledgerPage, 'Ledger');
-
-	await openBuilt(outDir, async (page) => {
+	await openBuilt('ledger', async (page) => {
 		await expect.poll(() => page.locator('[data-page="ledger"]').count()).toBe(1);
 		expect(await page.locator('[data-tally]').count()).toBe(0);
 		await page.locator('button').click();
 		await expect.poll(() => page.locator('output').textContent()).toBe('1');
 		expect(await page.locator('[data-tally]').textContent()).toBe('started');
 	});
-}, 120_000);
+});
 
 test('a page declared after an unrelated exported component in its own file builds and renders the page', async () => {
-	const outDir = await buildApp(unrelatedPage, 'Counter');
-
-	await openBuilt(outDir, async (page) => {
+	await openBuilt('counter', async (page) => {
 		await expect.poll(() => page.locator('[data-page="counter"]').count()).toBe(1);
 		expect(await page.locator('[data-banner]').count()).toBe(0);
 		await page.locator('button').click();
 		await expect.poll(() => page.locator('output').textContent()).toBe('1');
 	});
-}, 120_000);
+});
+
+async function itemTexts(name: keyof typeof pages): Promise<string[]> {
+	let texts: string[] = [];
+	await openBuilt(name, async (page) => {
+		await expect.poll(() => page.locator('[data-page="picks"]').count()).toBe(1);
+		texts = await page.locator('[data-item]').allTextContents();
+	});
+	return texts;
+}
+
+test('a part text beside another read of the shared value reads the root seed', async () => {
+	expect(await itemTexts('seeded-beside')).toEqual(['on|1', 'off|1']);
+});
+
+// Expected to fail until the browser's first paint derives a same-file part's computed against its root's seed.
+test.fails('a part text only a derived value answers reads the root seed', async () => {
+	expect(await itemTexts('seeded-derived')).toEqual(['on', 'off']);
+});

@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir,readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -8,8 +8,14 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { buildFixture, type FixtureBuildError } from '../support/fixture-build.ts';
+import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
+import { layoutChildren } from './found-defects/layout-children.ts';
+import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
+import { port } from './found-defects/port.ts';
+import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
+import { widgetPerArm } from './found-defects/widget-per-arm.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
 // still reproduces; its fix turns the test red until `.fails` is removed. One build serves these pages and those of the
@@ -19,6 +25,12 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
+	behaviourInModuleConst,
+	layoutChildren,
+	modalInIfArm,
+	port,
+	saveReload,
+	widgetPerArm,
 ];
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');

@@ -9,3 +9,7 @@ export async function slowRead(name: string): Promise<string> {
 	await new Promise((resolve) => setTimeout(resolve, 1200));
 	return `${name}: run ${run}, ${saved} saved`;
 }
+
+export function resetSlowReads(): void {
+	for (const name of Object.keys(runs)) delete runs[name];
+}

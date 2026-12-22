@@ -10,3 +10,7 @@ export async function secretRun(): Promise<string> {
 	secretRuns += 1;
 	return `secret: run ${secretRuns}`;
 }
+
+export function resetBranches(): void {
+	secretRuns = 0;
+}

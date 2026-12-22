@@ -1,31 +1,8 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'pathe';
-import { chromium, type Browser, type Page } from '@playwright/test';
-import { afterAll, beforeAll, expect, test } from 'vitest';
-import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
-import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildFixture } from '../support/fixture-build.ts';
+import { expect, test } from 'vitest';
+import type { FoundDefects, SharedApp } from './shared-app.ts';
 
-// Values an app port found silently wrong, each reduced to a neutral page on a production build.
-const packagesRoot = resolve(import.meta.dirname, '../../..');
-let root: string;
-let server: BuiltServer;
-let browser: Browser;
-
-const files: Record<string, string> = {
-	'document.tsrx': `import type { Children } from '@markless/core';
-import { Html } from '@markless/router';
-
-export default function Document({ children }: { readonly children?: Children }) @{
-	<Html>
-		<head>
-			<meta charset="utf-8" />
-		</head>
-		<body>{children}</body>
-	</Html>
-}
-`,
+// Values an app port found silently wrong, each reduced to a neutral page.
+const files = {
 	'lib/served.ts': `let served = 0;
 
 export function nextServed(): number {
@@ -176,7 +153,7 @@ export default function ChildRowsReload() @{
 	</main>
 }
 `,
-	'pages/visible-page.tsrx':`import { computed } from '@markless/core';
+	'pages/visible-page.tsrx': `import { computed } from '@markless/core';
 
 export default function VisiblePage() @{
 	const rows = computed(async () => {
@@ -266,145 +243,114 @@ export default function SameAddress() @{
 `,
 };
 
-beforeAll(async () => {
-	root = await mkdtemp(join(tmpdir(), 'markless-port-defects-'));
-	const all: Record<string, string> = {
-		'package.json': '{ "type": "module" }\n',
-		'vite.config.ts': `import { markless } from '@markless/core/vite';
-import { router } from '@markless/router/vite';
-
-export default { plugins: [markless(), router()] };
-`,
-		...files,
-	};
-	for (const [path, source] of Object.entries(all)) {
-		await mkdir(dirname(join(root, path)), { recursive: true });
-		await writeFile(join(root, path), source);
-	}
-	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
-	for (const pkg of ['core', 'router'])
-		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-	await symlink(
-		join(packagesRoot, 'router/node_modules/nitro'),
-		join(root, 'node_modules/nitro'),
-		'dir',
-	);
-	const nodeEnv = process.env.NODE_ENV;
-	process.env.NODE_ENV = 'production';
-	try {
-		await buildFixture({ root, configFile: join(root, 'vite.config.ts') });
-	} finally {
-		if (nodeEnv === undefined) delete process.env.NODE_ENV;
-		else process.env.NODE_ENV = nodeEnv;
-	}
-	server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+function tests({ visit }: SharedApp) {
+	test('a sync computed over an async computed, read inside @try, renders', async () => {
+		await visit('/visible-page', async (page) => {
+			await expect.poll(() => page.locator('[data-count]').textContent()).toBe('3');
+		});
 	});
-	browser = await launchBrowser(chromium);
-}, 240_000);
 
-afterAll(async () => {
-	await server?.close();
-	await browser?.close();
-	if (root) await rm(root, { recursive: true, force: true });
-}, 60_000);
+	test("a child's sync computed over its async computed and a prop passed a literal renders inside @try", async () => {
+		await visit('/visible-literal', async (page) => {
+			await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
+			expect(await page.locator('main p').isHidden()).toBe(true);
+		});
+	});
 
-async function visit(path: string, run: (page: Page) => Promise<void>) {
-	const context = await browser.newContext({ baseURL: server.origin });
-	try {
-		const page = await context.newPage();
-		const errors: string[] = [];
-		page.on('pageerror', (error) => errors.push(error.message));
-		const response = await page.goto(path);
-		expect(response?.status()).toBe(200);
-		await page.waitForLoadState('networkidle');
-		await run(page);
-		expect(errors).toEqual([]);
-	} finally {
-		await context.close();
-	}
+	test("a child's sync computed over its async computed and a prop passed parent state follows the state", async () => {
+		await visit('/visible-state', async (page) => {
+			await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
+			await page.getByRole('button', { name: 'Three' }).click();
+			await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b', 'c']);
+		});
+	});
+
+	test("a child's keyed component row shows the item its parent replaced under the same key", async () => {
+		await visit('/child-rows-state', async (page) => {
+			await page.locator('[data-task="1"]').click();
+			await expect
+				.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked'))
+				.toBe('true');
+			await page.locator('[data-task="1"]').click();
+			await expect
+				.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked'))
+				.toBe('false');
+			expect(await page.locator('[data-task="2"]').getAttribute('aria-checked')).toBe(
+				'false',
+			);
+		});
+	});
+
+	test("a row built again follows the props its own component's list was given", async () => {
+		await visit('/rebuilt-row-if', async (page) => {
+			const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+			// Opposite lists prove each row follows its own list's prop.
+			const showsRows = async (open: boolean, names: readonly string[]) => {
+				for (const [list, shown] of [
+					['same', open],
+					['opposite', !open],
+					['handed on', open],
+					['imported', !open],
+				] as const) {
+					const state = shown ? 'open' : 'shut';
+					const lines = page.locator(`[data-list="${list}"] li span`);
+					await expect
+						.poll(
+							() =>
+								lines.evaluateAll((all) =>
+									all.map(
+										(line) =>
+											`${line.getAttribute('title')}: ${line.textContent}`,
+									),
+								),
+							{ message: list },
+						)
+						.toEqual(names.map((name) => `${state}: ${state} ${name}`));
+				}
+			};
+			await showsRows(false, ['Ann', 'Bob']);
+			await press('Drop');
+			await press('Add');
+			await showsRows(false, ['Ann', 'Bea']);
+			await press('Flip');
+			await showsRows(true, ['Ann', 'Bea']);
+			for (const list of ['same', 'opposite', 'handed on', 'imported']) {
+				await page.locator(`[data-list="${list}"] li`).last().locator('b, i').click();
+				await expect.poll(() => page.locator('output').textContent()).toBe(list);
+			}
+			await press('Rename');
+			await showsRows(true, ['Ann!', 'Bea!']);
+			await press('Flip');
+			await showsRows(false, ['Ann!', 'Bea!']);
+		});
+	});
+
+	test("a row component's computed over its prop follows the parent's async list when it loads again", async () => {
+		await visit('/child-rows-reload', async (page) => {
+			await page.locator('[data-task="2"]').click();
+			await expect
+				.poll(() => page.locator('[data-task="2"]').getAttribute('aria-checked'))
+				.toBe('true');
+			expect(await page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe(
+				'false',
+			);
+		});
+	});
+
+	// Whether an author can ask the server for the page already shown, short of a document reload, is not specified yet.
+	test('navigate() to the address already shown keeps the page without asking the server', async () => {
+		await visit('/same-address', async (page) => {
+			const first = await page.locator('[data-served]').textContent();
+			let asked = 0;
+			page.on('request', (request) => {
+				if (new URL(request.url()).pathname === '/same-address') asked++;
+			});
+			await page.getByRole('button', { name: 'Again' }).click();
+			await page.waitForLoadState('networkidle');
+			expect(asked).toBe(0);
+			expect(await page.locator('[data-served]').textContent()).toBe(first);
+		});
+	});
 }
 
-test('a sync computed over an async computed, read inside @try, renders', async () => {
-	await visit('/visible-page', async (page) => {
-		await expect.poll(() => page.locator('[data-count]').textContent()).toBe('3');
-	});
-});
-
-test("a child's sync computed over its async computed and a prop passed a literal renders inside @try", async () => {
-	await visit('/visible-literal', async (page) => {
-		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
-		expect(await page.locator('main p').isHidden()).toBe(true);
-	});
-});
-
-test("a child's sync computed over its async computed and a prop passed parent state follows the state", async () => {
-	await visit('/visible-state', async (page) => {
-		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
-		await page.getByRole('button', { name: 'Three' }).click();
-		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b', 'c']);
-	});
-});
-
-test("a child's keyed component row shows the item its parent replaced under the same key", async () => {
-	await visit('/child-rows-state', async (page) => {
-		await page.locator('[data-task="1"]').click();
-		await expect.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('true');
-		await page.locator('[data-task="1"]').click();
-		await expect.poll(() => page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('false');
-		expect(await page.locator('[data-task="2"]').getAttribute('aria-checked')).toBe('false');
-	});
-});
-
-test("a row built again follows the props its own component's list was given", async () => {
-	await visit('/rebuilt-row-if', async (page) => {
-		const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
-		// Opposite lists prove each row follows its own list's prop.
-		const showsRows = async (open: boolean, names: readonly string[]) => {
-			for (const [list, shown] of [['same', open], ['opposite', !open], ['handed on', open], ['imported', !open]] as const) {
-				const state = shown ? 'open' : 'shut';
-				const lines = page.locator(`[data-list="${list}"] li span`);
-				await expect
-					.poll(() => lines.evaluateAll((all) => all.map((line) => `${line.getAttribute('title')}: ${line.textContent}`)), { message: list })
-					.toEqual(names.map((name) => `${state}: ${state} ${name}`));
-			}
-		};
-		await showsRows(false, ['Ann', 'Bob']);
-		await press('Drop');
-		await press('Add');
-		await showsRows(false, ['Ann', 'Bea']);
-		await press('Flip');
-		await showsRows(true, ['Ann', 'Bea']);
-		for (const list of ['same', 'opposite', 'handed on', 'imported']) {
-			await page.locator(`[data-list="${list}"] li`).last().locator('b, i').click();
-			await expect.poll(() => page.locator('output').textContent()).toBe(list);
-		}
-		await press('Rename');
-		await showsRows(true, ['Ann!', 'Bea!']);
-		await press('Flip');
-		await showsRows(false, ['Ann!', 'Bea!']);
-	});
-});
-
-test("a row component's computed over its prop follows the parent's async list when it loads again", async () => {
-	await visit('/child-rows-reload', async (page) => {
-		await page.locator('[data-task="2"]').click();
-		await expect.poll(() => page.locator('[data-task="2"]').getAttribute('aria-checked')).toBe('true');
-		expect(await page.locator('[data-task="1"]').getAttribute('aria-checked')).toBe('false');
-	});
-});
-
-// Whether an author can ask the server for the page already shown, short of a document reload, is not specified yet.
-test('navigate() to the address already shown keeps the page without asking the server', async () => {
-	await visit('/same-address', async (page) => {
-		const first = await page.locator('[data-served]').textContent();
-		let asked = 0;
-		page.on('request', (request) => {
-			if (new URL(request.url()).pathname === '/same-address') asked++;
-		});
-		await page.getByRole('button', { name: 'Again' }).click();
-		await page.waitForLoadState('networkidle');
-		expect(asked).toBe(0);
-		expect(await page.locator('[data-served]').textContent()).toBe(first);
-	});
-});
+export const port: FoundDefects = { files, tests };

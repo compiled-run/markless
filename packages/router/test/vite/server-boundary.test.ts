@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Page, type Request } from '@playwright/test';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -21,7 +21,7 @@ import {
 	type ByteAttribution,
 } from '../../../bundler/src/build/byte-attribution.ts';
 import { buildFixture } from '../support/fixture-build.ts';
-import { startFixtureDev } from '../support/fixture-dev.ts';
+import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 import { urlKeyedCache } from '../support/url-keyed-cache.ts';
 import { PAGE_VALUES_HEADER, pageValuesPath } from '../../../web/src/fns/page-values-protocol.ts';
 import { valuesAddress } from '../../src/vite/runtime/asked-values.ts';
@@ -103,11 +103,13 @@ async function buildError(root: string, resolveOptions?: Record<string, unknown>
 	throw new Error(`the build of ${root} finished; it should have stopped`);
 }
 
+// The error's lines without the arrows that draw an import chain.
+const errorLines = (message: string) =>
+	message.split('\n').map((line) => line.replace(/^\s*(?:→ (?:import\(\) )?)?/, ''));
+
 // Each named module appears in the error on its own line, in the order the import chain reaches it.
 function expectChain(message: string, modules: readonly string[]): void {
-	const lines = message
-		.split('\n')
-		.map((line) => line.replace(/^\s*(?:→ (?:import\(\) )?)?/, ''));
+	const lines = errorLines(message);
 	const at = modules.map((module) => lines.findIndex((line) => line === module));
 	expect(at, message).not.toContain(-1);
 	expect(at, message).toEqual(at.toSorted((a, b) => a - b));
@@ -121,87 +123,82 @@ async function filesUnder(dir: string): Promise<string[]> {
 }
 
 afterAll(async () => {
+	await (await devServer)?.close();
+	await (await counterServed)?.close();
+	await (await reloadServed)?.close();
 	await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-// One refused build serves every test that reads why browser-run code may not reach a server module.
-let refusedBrowserReads: Promise<string> | undefined;
+// A server asked to stop waits a second for its connections, so closing one here ends its process outright.
+async function serveBuilt(root: string) {
+	const { origin, close } = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+	});
+	return { origin, close: () => close('SIGKILL') };
+}
+
+// The refusal has one section per module that reads a server env value, so each page here reaches a module of its own.
+let refusedBuild: Promise<string> | undefined;
 const browserReadRefusal = () =>
-	(refusedBrowserReads ??= app(
+	(refusedBuild ??= app(
 		'server-import',
 		'server-pool-import',
+		'vite-aliased-server-import',
+		'aliased-server-import',
+		'subpath-server-import',
+		'env-read',
+		'plain-export-server',
 		'server-read-shared-helper',
 		'server-read-address-and-state',
-		'server-read-shared-helper',
 		'child-read-picked-literal',
 		'child-read-picked-state',
-	).then((root) => buildError(root)));
+	).then(async (root) => {
+		await withAliasSetup(root);
+		return buildError(root, { alias: { '~': root }, tsconfigPaths: true });
+	}));
+
+// What that error says about one page: its import chain, the code that runs it, and the value it reads.
+async function refusalOf(page: string): Promise<string> {
+	const message = await browserReadRefusal();
+	expect(message).toContain(SERVER_IN_BROWSER_ERROR);
+	const sections = message.split('\n\n').filter((section) => errorLines(section).includes(`pages/${page}.tsrx`));
+	expect(sections, message).toHaveLength(1);
+	return sections[0]!;
+}
 
 describe('server-only code and server env values stay out of the browser', () => {
 	test('a page that imports a server/ module at top level stops the build with the import chain', async () => {
-		const message = await browserReadRefusal();
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expectChain(message, ['pages/server-import.tsrx', 'server/vendors.ts']);
+		expectChain(await refusalOf('server-import'), ['pages/server-import.tsrx', 'server/vendors.ts']);
 	});
 
 	test('a package reached through a server/ module stops the build at the server/ module', async () => {
-		const message = await browserReadRefusal();
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
+		expectChain(await refusalOf('server-pool-import'), ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
 
 	test('a server/ module that needs no Node and reads no env value builds into the browser like any module', async () => {
-		const root = await app('server-plain-import');
-		await buildFixture({ root });
-		const attribution = JSON.parse(
-			await readFile(
-				marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
-				'utf8',
-			),
-		) as ByteAttribution;
-		const shipped = Object.values(attribution.chunks).flatMap((chunk) =>
-			chunk.modules.map(([, key]) => key),
-		);
-		expect(shipped).toContain('server/rates.ts');
+		expect(await shippedModules(await counterApp())).toContain('server/rates.ts');
 	});
 
 	test.each([
-		[
-			'a Vite resolve.alias',
-			'aliased-server-import',
-			(root: string) => ({ alias: { '@': root } }),
-		],
-		[
-			'tsconfig paths read by resolve.tsconfigPaths',
-			'aliased-server-import',
-			() => ({ tsconfigPaths: true }),
-		],
-		['a package.json imports entry', 'subpath-server-import', () => ({})],
-	])(
-		'a page that imports a server/ module through %s stops the build',
-		async (_, page, options) => {
-			const root = await app(page);
-			await withAliasSetup(root);
-			const message = await buildError(root, options(root));
-			expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-			expectChain(message, [`pages/${page}.tsrx`, 'server/vendors.ts']);
-		},
-	);
+		['a Vite resolve.alias', 'vite-aliased-server-import', 'server/by-vite-alias.ts'],
+		['tsconfig paths read by resolve.tsconfigPaths', 'aliased-server-import', 'server/by-tsconfig-path.ts'],
+		['a package.json imports entry', 'subpath-server-import', 'server/by-package-import.ts'],
+	])('a page that imports a server/ module through %s stops the build', async (_, page, module) => {
+		expectChain(await refusalOf(page), [`pages/${page}.tsrx`, module]);
+	});
 
 	test('page code that reads a server env value stops the build and names the value', async () => {
-		const message = await buildError(await app('env-read'));
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expect(message).toContain('VENDOR_API_KEY');
-		expectChain(message, ['pages/env-read.tsrx']);
-		expect(message).not.toContain(BUILD_KEY);
+		const refusal = await refusalOf('env-read');
+		expect(refusal).toContain('VENDOR_API_KEY');
+		expectChain(refusal, ['pages/env-read.tsrx']);
+		expect(await browserReadRefusal()).not.toContain(BUILD_KEY);
 	});
 
 	test('a plain export of a .tsrx file that reaches a server/ module stops the build and names the export', async () => {
-		const message = await buildError(await app('plain-export-server'));
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expectChain(message, ['pages/plain-export-server.tsrx', 'server/vendors.ts']);
-		expect(message).toContain('its plain export `totalFor` imports the next module');
-		expect(message).toContain('Fix for `totalFor`');
+		const refusal = await refusalOf('plain-export-server');
+		expectChain(refusal, ['pages/plain-export-server.tsrx', 'server/by-plain-export.ts']);
+		expect(refusal).toContain('its plain export `totalFor` imports the next module');
+		expect(await browserReadRefusal()).toContain('Fix for `totalFor`');
 	});
 
 	test('a plain export of a .tsrx file that reaches a Node built-in stops the build and names the export', async () => {
@@ -213,105 +210,37 @@ describe('server-only code and server env values stay out of the browser', () =>
 	});
 
 	test('a plain export that reaches server/ only through the import.meta.env.SSR split builds', async () => {
-		const root = await app('plain-export-split');
-		vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
-		try {
-			await buildFixture({ root });
-		} finally {
-			vi.unstubAllEnvs();
-		}
-		const shipped = (await filesUnder(join(root, '.output/public'))).filter((file) =>
-			file.endsWith('.js'),
-		);
-		for (const file of shipped) expect(await readFile(file, 'utf8')).not.toContain(BUILD_KEY);
+		const root = await counterApp();
+		for (const bytes of await publicJs(root)) expect(bytes).not.toContain(BUILD_KEY);
+		expect(await counterHtml('/plain-export-split')).toContain('Split quotes');
 	});
 
 	test('the import.meta.env.SSR split keeps server/ and the key out of the browser and reads the key at run time', async () => {
-		const root = await app();
-		vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
-		try {
-			await buildFixture({ root });
-		} finally {
-			vi.unstubAllEnvs();
-		}
+		const root = await counterApp();
 		const publicDir = join(root, '.output/public');
-		const attribution = JSON.parse(
-			await readFile(marklessBuildManifestPath(publicDir, MARKLESS_BYTE_ATTRIBUTION), 'utf8'),
-		) as ByteAttribution;
-		const shipped = Object.values(attribution.chunks).flatMap((chunk) =>
-			chunk.modules.map(([, key]) => key),
-		);
+		const shipped = await shippedModules(root);
 		expect(shipped).toContain('lib/quotes.ts');
-		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual(COUNTER_SERVER_MODULES);
 		for (const file of await filesUnder(publicDir)) {
 			const bytes = await readFile(file, 'utf8');
 			expect(bytes.includes(BUILD_KEY), file).toBe(false);
 			expect(bytes.includes(DOTENV_KEY), file).toBe(false);
 		}
-		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
+		const html = await counterHtml('/');
+		expect(html).toContain(`<p data-total="">${100 + RUN_KEY.length}</p>`);
+		expect(html).not.toContain(RUN_KEY);
+		const { origin } = await counterServer();
+		expect(await (await fetch(`${origin}/api/quote?jobs=2`)).json()).toEqual({
+			total: 200 + RUN_KEY.length,
 		});
-		try {
-			const html = await (await fetch(`${server.origin}/`)).text();
-			expect(html).toContain(`<p data-total="">${100 + RUN_KEY.length}</p>`);
-			expect(html).not.toContain(RUN_KEY);
-			expect(await (await fetch(`${server.origin}/api/quote?jobs=2`)).json()).toEqual({
-				total: 200 + RUN_KEY.length,
-			});
-		} finally {
-			await server.close();
-		}
-	});
-
-	test('the dev server serves pages and endpoints but no env file text', async () => {
-		const root = await app();
-		const server = await startFixtureDev(root);
-		try {
-			expect((await fetch(`${server.origin}/`)).status).toBe(200);
-			expect(await (await fetch(`${server.origin}/api/quote?jobs=2`)).json()).toMatchObject({
-				total: expect.any(Number),
-			});
-			for (const path of ['/.env', '/.env?raw', '/.env?url', '/.env?import']) {
-				const response = await fetch(`${server.origin}${path}`);
-				const body = await response.text();
-				expect(response.ok, path).toBe(false);
-				expect(body, path).toContain(SERVER_IN_BROWSER_ERROR);
-				expect(body, path).not.toContain(DOTENV_KEY);
-			}
-		} finally {
-			await server.close();
-		}
 	});
 
 	test('a page and its lib module reached through tsconfig paths and package.json imports build, and server/ stays out of the browser', async () => {
-		const root = await app('aliased-quotes');
-		await withAliasSetup(root);
-		vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
-		try {
-			await buildFixture({ root, resolve: { tsconfigPaths: true } });
-		} finally {
-			vi.unstubAllEnvs();
-		}
-		const attribution = JSON.parse(
-			await readFile(
-				marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
-				'utf8',
-			),
-		) as ByteAttribution;
-		const shipped = Object.values(attribution.chunks).flatMap((chunk) =>
-			chunk.modules.map(([, key]) => key),
-		);
+		const root = await counterApp();
+		const shipped = await shippedModules(root);
 		expect(shipped).toContain('lib/aliased-quotes.ts');
-		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual([]);
-		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
-		});
-		try {
-			const html = await (await fetch(`${server.origin}/aliased-quotes`)).text();
-			expect(html).toContain(`<p data-total="">${100 + RUN_KEY.length}</p>`);
-		} finally {
-			await server.close();
-		}
+		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual(COUNTER_SERVER_MODULES);
+		expect(await counterHtml('/aliased-quotes')).toContain(`<p data-total="">${100 + RUN_KEY.length}</p>`);
 	});
 });
 
@@ -327,19 +256,27 @@ async function shippedModules(root: string): Promise<string[]> {
 	);
 }
 
-async function buildWithKey(root: string, nitro?: Record<string, unknown>): Promise<void> {
+async function buildWithKey(
+	root: string,
+	options: { readonly nitro?: Record<string, unknown>; readonly resolve?: Record<string, unknown> } = {},
+): Promise<void> {
 	vi.stubEnv('VENDOR_API_KEY', BUILD_KEY);
 	try {
-		await buildFixture({ root, ...(nitro && { nitro }) });
+		await buildFixture({ root, ...options });
 	} finally {
 		vi.unstubAllEnvs();
 	}
 }
 
-// Pages that wake but load nothing again from the server; one build serves every test that opens or inspects them.
+// Pages that load nothing again from the server; one build serves every test that opens or inspects them.
 let counterBuild: Promise<string> | undefined;
+// The one server/ module those pages may ship, which server-plain-import reads: it needs no Node and no env value.
+const COUNTER_SERVER_MODULES = ['server/rates.ts'];
 const counterApp = () =>
 	(counterBuild ??= app(
+		'server-plain-import',
+		'plain-export-split',
+		'aliased-quotes',
 		'server-read-with-counter',
 		'async-read-with-handler',
 		'address-read-no-server',
@@ -347,11 +284,16 @@ const counterApp = () =>
 		'server-read-in-body',
 		'server-side-effect-import',
 	).then(async (root) => {
-		await buildWithKey(root);
+		await withAliasSetup(root);
+		await buildWithKey(root, { resolve: { tsconfigPaths: true } });
 		return root;
 	}));
+// Nothing those pages do stays on the server, so one server answers for them all.
+let counterServed: ReturnType<typeof serveBuilt> | undefined;
+const counterServer = () => (counterServed ??= counterApp().then(serveBuilt));
+const counterHtml = async (path: string) => (await fetch(`${(await counterServer()).origin}${path}`)).text();
 
-// One build serves every page that reloads from the page; each test starts its own server, so the server modules start empty.
+// One build serves every page that reloads from the page.
 let reloadBuild: Promise<string> | undefined;
 const reloadApp = () =>
 	(reloadBuild ??= app(
@@ -388,34 +330,40 @@ const reloadApp = () =>
 		);
 		// Headers a site sets so its CDN keeps the page; the page's values must stay out of that cache.
 		const headers = { 'cache-control': 'public, s-maxage=600', 'cdn-cache-control': 'public, max-age=600' };
-		await buildWithKey(root, { routeRules: { '/server-read-with-save': { headers }, '/server-read-cached': { swr: 600 } } });
+		await buildWithKey(root, {
+			nitro: { routeRules: { '/server-read-with-save': { headers }, '/server-read-cached': { swr: 600 } } },
+		});
 		return root;
 	}));
 
-async function servedHtml(root: string, path: string): Promise<string> {
-	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
-	});
-	try {
-		return await (await fetch(`${server.origin}${path}`)).text();
-	} finally {
-		await server.close();
-	}
-}
+// One server answers for that build, except in tests of what a cache keeps: nothing empties the cache of a route rule.
+let reloadServed: ReturnType<typeof serveBuilt> | undefined;
+const serveReloadApp = async () => asNew(await (reloadServed ??= reloadApp().then(serveBuilt)));
+const reloadHtml = async (path: string) => (await fetch(`${(await serveReloadApp()).origin}${path}`)).text();
 
-// A build's verdict on a page: 'ok', or the error code the build stopped with.
-async function buildVerdict(page: string): Promise<string> {
-	try {
-		await buildWithKey(await app(page));
-		return 'ok';
-	} catch (error) {
-		return /MARKLESS_[A-Z_]+/.exec((error as Error).message)?.[0] ?? (error as Error).message;
-	}
+const errorCode = (reported: string) => /MARKLESS_[A-Z_]+/.exec(reported)?.[0];
+
+// One dev server serves every page a test opens in dev.
+let devServer: Promise<FixtureDevServer> | undefined;
+const devApp = () =>
+	(devServer ??= app(
+		'server-read-before-shown',
+		'server-import',
+		'server-read-with-counter',
+		'server-read-with-save',
+		'child-read-literals',
+	).then((root) => startFixtureDev(root, { env: { VENDOR_API_KEY: RUN_KEY } })));
+
+// A server several tests save to answers each of them as a new one would.
+async function asNew<Server extends { readonly origin: string }>(server: Server): Promise<Server> {
+	expect((await fetch(`${server.origin}/api/reset`, { method: 'POST' })).status).toBe(200);
+	return server;
 }
 
 // The dev server's verdict on a page loaded in a browser: 'ok', or the first error code it reported.
 async function devVerdict(page: string): Promise<string> {
-	const server = await startFixtureDev(await app(page), { env: { VENDOR_API_KEY: RUN_KEY } });
+	const server = await devApp();
+	const printed = server.output().length;
 	const browser = await launchBrowser(chromium);
 	try {
 		const tab = await browser.newPage();
@@ -426,14 +374,12 @@ async function devVerdict(page: string): Promise<string> {
 		});
 		const response = await tab.goto(`${server.origin}/${page}`);
 		await tab.waitForLoadState('networkidle');
-		const reported = [...errors, server.output()].join('\n');
-		const code = /MARKLESS_[A-Z_]+/.exec(reported)?.[0];
+		const code = errorCode([...errors, server.output().slice(printed)].join('\n'));
 		if (code) return code;
 		if (response?.status() !== 200) return `status ${response?.status()}`;
 		return errors[0] ?? 'ok';
 	} finally {
 		await browser.close();
-		await server.close();
 	}
 }
 
@@ -441,43 +387,42 @@ describe('a server module a page reaches only before the page is shown stays out
 	test('a computed with no input the browser can change reads a server module, the build succeeds and the module ships in no browser chunk', async () => {
 		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
-		expect(await servedHtml(root, '/server-read-before-shown')).toContain(
+		expect(await reloadHtml('/server-read-before-shown')).toContain(
 			`<p data-total="">${200 + RUN_KEY.length}</p>`,
 		);
 	});
 
 	test('a server read copied into state() builds and the module ships in no browser chunk', async () => {
 		const root = await counterApp();
-		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
-		expect(await servedHtml(root, '/server-read-into-state')).toContain(
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual(COUNTER_SERVER_MODULES);
+		expect(await counterHtml('/server-read-into-state')).toContain(
 			`<p data-size="">${RUN_KEY.length}</p>`,
 		);
 	});
 
 	test('a server read in the component body builds and the module ships in no browser chunk', async () => {
 		const root = await counterApp();
-		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
-		expect(await servedHtml(root, '/server-read-in-body')).toContain(
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual(COUNTER_SERVER_MODULES);
+		expect(await counterHtml('/server-read-in-body')).toContain(
 			`<p data-size="">${RUN_KEY.length}</p>`,
 		);
 	});
 
 	test('a bare side-effect import of a server module in a page builds and the module ships in no browser chunk', async () => {
 		const root = await counterApp();
-		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual(COUNTER_SERVER_MODULES);
 	});
 
 	test('the dev server and the production build give the same verdict on a page that reads a server module only before it is shown', async () => {
-		const page = 'server-read-before-shown';
-		expect(await devVerdict(page)).toBe(await buildVerdict(page));
+		// The production build of this page finishes, which is its 'ok'.
+		expect(await reloadHtml('/server-read-before-shown')).toContain('data-total');
+		expect(await devVerdict('server-read-before-shown')).toBe('ok');
 	});
 
 	test('a page with a server read before it is shown and a counter wakes: the value shows, the button counts, and the module ships in no browser chunk', async () => {
 		const root = await counterApp();
-		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
-		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
-		});
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual(COUNTER_SERVER_MODULES);
+		const server = await counterServer();
 		const browser = await launchBrowser(chromium);
 		try {
 			const tab = await browser.newPage();
@@ -491,15 +436,11 @@ describe('a server module a page reaches only before the page is shown stays out
 			expect(errors).toEqual([]);
 		} finally {
 			await browser.close();
-			await server.close();
 		}
 	});
 
 	test('a #/ visit to a page the browser never draws loads that page from the server', async () => {
-		const root = await counterApp();
-		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-			env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
-		});
+		const server = await counterServer();
 		const browser = await launchBrowser(chromium);
 		try {
 			const tab = await browser.newPage();
@@ -508,14 +449,11 @@ describe('a server module a page reaches only before the page is shown stays out
 			await expect.poll(() => tab.textContent('[data-size]')).toBe(String(RUN_KEY.length));
 		} finally {
 			await browser.close();
-			await server.close();
 		}
 	});
 
 	test('in dev, a #/ visit to a page the browser never draws loads that page from the server', async () => {
-		const server = await startFixtureDev(await app('server-read-with-counter'), {
-			env: { VENDOR_API_KEY: RUN_KEY },
-		});
+		const server = await devApp();
 		const browser = await launchBrowser(chromium);
 		try {
 			const tab = await browser.newPage();
@@ -524,31 +462,28 @@ describe('a server module a page reaches only before the page is shown stays out
 			await expect.poll(() => tab.textContent('[data-size]')).toBe(String(RUN_KEY.length));
 		} finally {
 			await browser.close();
-			await server.close();
 		}
 	});
 
 	test('a helper shared by a computed shown before the page and a handler stops the build and names the handler', async () => {
-		const message = await browserReadRefusal();
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
-		expectChain(message, ['pages/server-read-shared-helper.tsrx', 'server/key-size.ts']);
-		expect(message).toContain('handler');
-		expect(message).toContain('it runs in the browser when the `click` event fires');
+		const refusal = await refusalOf('server-read-shared-helper');
+		expectChain(refusal, ['pages/server-read-shared-helper.tsrx', 'server/key-size.ts']);
+		expect(refusal).toContain('handler');
+		expect(refusal).toContain('it runs in the browser when the `click` event fires');
 	});
 });
 
 describe('browser-run code that reaches a server module', () => {
 	test('the build names the code and what makes it run in the browser, also now that a no-input read reloads from the page', async () => {
-		const message = await browserReadRefusal();
-		expect(message).toContain('the async computed "total"');
-		expect(message).toContain('it runs again in the browser when `jobs` changes');
+		const refusal = await refusalOf('server-import');
+		expect(refusal).toContain('the async computed "total"');
+		expect(refusal).toContain('it runs again in the browser when `jobs` changes');
 	});
 
 	// Dev does not tree-shake, so it reports a server read only when the browser performs it; a page load that changes
 	// no input never runs the computed, while the build refuses it from what the output keeps.
 	test.fails('the dev server reports it when the page loads, as the build does', async () => {
-		const page = 'server-import';
-		expect(await devVerdict(page)).toBe(await buildVerdict(page));
+		expect(await devVerdict('server-import')).toBe(errorCode(await browserReadRefusal()));
 	});
 });
 
@@ -556,7 +491,7 @@ describe('a page that renders a server read from another file', () => {
 	test('a page that renders a child file with a server read and has no handler anywhere builds and ships no server module', async () => {
 		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
-		expect(await servedHtml(root, '/split-read-no-handler')).toContain(
+		expect(await reloadHtml('/split-read-no-handler')).toContain(
 			`<p data-total="">asked 1 with a ${RUN_KEY.length} character key</p>`,
 		);
 	});
@@ -568,16 +503,21 @@ async function publicJs(root: string): Promise<string[]> {
 }
 
 // A built page in Chromium, with the server's env key, the same-origin requests it sends after load, and its page errors.
-async function openBuilt(
-	root: string,
+async function openReloadApp(
 	page: string,
-	inFront?: typeof urlKeyedCache,
-	// `commit` hands the page over while the server still streams it, with every request of that load recorded.
-	until: 'networkidle' | 'commit' = 'networkidle',
+	{
+		server: opened,
+		inFront,
+		until = 'networkidle',
+	}: {
+		/** Answers for the page instead of the shared server, and stops when the page closes. */
+		readonly server?: Awaited<ReturnType<typeof serveBuilt>>;
+		readonly inFront?: typeof urlKeyedCache;
+		/** `commit` hands the page over while the server still streams it, with every request of that load recorded. */
+		readonly until?: 'networkidle' | 'commit';
+	} = {},
 ) {
-	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
-		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
-	});
+	const server = opened ?? (await serveReloadApp());
 	const cache = await inFront?.(server.origin);
 	const { origin } = cache ?? server;
 	const browser = await launchBrowser(chromium);
@@ -613,7 +553,7 @@ async function openBuilt(
 		async close() {
 			await browser.close();
 			await cache?.close();
-			await server.close();
+			await opened?.close();
 		},
 	};
 }
@@ -628,12 +568,6 @@ function askValues(page: string, graphNodeIds: readonly string[], cookie = ''): 
 	});
 }
 
-// The same build with no browser, for tests that only send requests.
-const serveReloadApp = async () =>
-	startBuiltServer(join(await reloadApp(), '.output/server/index.mjs'), {
-		env: { PATH: process.env.PATH, HOST: '127.0.0.1', VENDOR_API_KEY: RUN_KEY },
-	});
-
 // After a handler saves, a no-input async value that reads a server module asks the page's own address for its new answer.
 describe('after a save, a server read reloads from the page, never running in the browser', () => {
 
@@ -642,7 +576,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		const shipped = await shippedModules(root);
 		expect(shipped.filter((key) => key.startsWith('server/'))).toEqual([]);
 		for (const bytes of await publicJs(root)) expect(bytes).not.toContain('quoteTotal');
-		const page = await openBuilt(root, 'split-read-counting-same-file');
+		const page = await openReloadApp('split-read-counting-same-file');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-total]')).toBe(String(200 + RUN_KEY.length));
 			await page.tab.click('[data-count]');
@@ -658,7 +592,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	test('a save shows the new row, with exactly the save and one values-only GET of the page address', async () => {
 		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
-		const page = await openBuilt(root, 'server-read-with-save');
+		const page = await openReloadApp('server-read-with-save');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('0');
 			await page.tab.click('[data-save]');
@@ -688,7 +622,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('in dev, a save shows the new row through the page\'s own address', async () => {
-		const server = await startFixtureDev(await app('server-read-with-save'), { env: { VENDOR_API_KEY: RUN_KEY } });
+		const server = await asNew(await devApp());
 		const browser = await launchBrowser(chromium);
 		try {
 			const tab = await browser.newPage();
@@ -710,13 +644,11 @@ describe('after a save, a server read reloads from the page, never running in th
 			expect(errors).toEqual([]);
 		} finally {
 			await browser.close();
-			await server.close();
 		}
 	});
 
 	test('typed text, an open details element, the scroll position and the same DOM nodes survive the reload', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-save-keeps-input');
+		const page = await openReloadApp('server-read-save-keeps-input');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-count]')).toBe('0');
 			await page.tab.fill('[data-note]', 'kept words');
@@ -756,7 +688,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
 		for (const bytes of await publicJs(root)) expect(bytes).not.toContain('askedTimes');
-		const page = await openBuilt(root, name);
+		const page = await openReloadApp(name);
 		try {
 			await expect.poll(() => page.tab.textContent('[data-total]')).toBe(`asked 1 with a ${RUN_KEY.length} character key`);
 			await page.tab.click('[data-save]');
@@ -770,8 +702,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a second save during the reload: only the final answer shows, and the answer asked before it never does', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-two-saves');
+		const page = await openReloadApp('server-read-two-saves');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-count]')).toBe(`0 rows (${RUN_KEY.length})`);
 			await page.tab.evaluate(() => {
@@ -819,7 +750,7 @@ describe('after a save, a server read reloads from the page, never running in th
 		['the page itself', 'page', '/server-read-sign-in?from=account'],
 		['middleware', 'guard', '/server-read-sign-in?from=guard'],
 	])('a save after the session ended, redirected by %s: the visitor lands on the target in place, and its value never shows on the page that asked', async (_, by, target) => {
-		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		const page = await openReloadApp('server-read-account');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
 			await recordAccount(page.tab);
@@ -842,7 +773,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a redirect no code of the app answered, such as a proxy in front of it, loads the page address as a document', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		const page = await openReloadApp('server-read-account');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
 			await page.tab.route('**/server-read-account', (route) =>
@@ -864,7 +795,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a redirect to another query of a page updated in place: the page stays, takes that address and shows its value', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-steps');
+		const page = await openReloadApp('server-read-steps');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
 			await page.tab.fill('[data-note]', 'kept words');
@@ -885,7 +816,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a 401, 403, 404 or 500 answer, or a cached document, fails the value in its @catch and never shows what was answered', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-account');
+		const page = await openReloadApp('server-read-account');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
 			await recordAccount(page.tab);
@@ -909,7 +840,7 @@ describe('after a save, a server read reloads from the page, never running in th
 	});
 
 	test('a save answered while Back is on its way to another page: the page still shown asks its own address, not the one Back named', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-steps');
+		const page = await openReloadApp('server-read-steps');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
 			await page.tab.evaluate(() => {
@@ -953,30 +884,26 @@ describe('after a save, a server read reloads from the page, never running in th
 
 	test('a values request to a page that redirects gets the location and the cookies of that redirect, and none of the values', async () => {
 		const server = await serveReloadApp();
-		try {
-			const ask = (path: string, cookies = '') => askValues(server.origin + path, ['computed:page'], cookies);
-			for (const by of ['page', 'guard']) {
-				const redirected = await ask('/server-read-account', `signed-out=${by}`);
-				expect(redirected.status).toBe(200);
-				expect(redirected.headers.get('location')).toBeNull();
-				expect(redirected.headers.get(IN_PLACE_LOCATION_HEADER)).toContain('/server-read-sign-in?from=');
-				expect(redirected.headers.get('cache-control')).toBe('no-store');
-				expect(redirected.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
-				expect(await redirected.text()).toBe('');
-			}
-			// The page sets a public Cache-Control and a Vary of its own; neither may let a shared cache keep the values.
-			const values = await ask('/server-read-account');
-			expect(values.headers.get('cache-control')).toBe('no-store');
-			expect(values.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
-			const loaded = await fetch(`${server.origin}/server-read-account`, {
-				headers: { cookie: 'signed-out=page' },
-				redirect: 'manual',
-			});
-			expect(loaded.status).toBe(302);
-			expect(loaded.headers.get('location')).toBe('/server-read-sign-in?from=account');
-		} finally {
-			await server.close();
+		const ask = (path: string, cookies = '') => askValues(server.origin + path, ['computed:page'], cookies);
+		for (const by of ['page', 'guard']) {
+			const redirected = await ask('/server-read-account', `signed-out=${by}`);
+			expect(redirected.status).toBe(200);
+			expect(redirected.headers.get('location')).toBeNull();
+			expect(redirected.headers.get(IN_PLACE_LOCATION_HEADER)).toContain('/server-read-sign-in?from=');
+			expect(redirected.headers.get('cache-control')).toBe('no-store');
+			expect(redirected.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
+			expect(await redirected.text()).toBe('');
 		}
+		// The page sets a public Cache-Control and a Vary of its own; neither may let a shared cache keep the values.
+		const values = await ask('/server-read-account');
+		expect(values.headers.get('cache-control')).toBe('no-store');
+		expect(values.headers.get('vary')).toContain(PAGE_VALUES_HEADER);
+		const loaded = await fetch(`${server.origin}/server-read-account`, {
+			headers: { cookie: 'signed-out=page' },
+			redirect: 'manual',
+		});
+		expect(loaded.status).toBe(302);
+		expect(loaded.headers.get('location')).toBe('/server-read-sign-in?from=account');
 	});
 
 	test('pages with an async value, a handler or an address input, and no server import ship none of the page reload code', async () => {
@@ -999,7 +926,7 @@ describe('a server read that follows the page address asks the page, never runni
 			expect(bytes).not.toContain('listPage');
 			expect(bytes).not.toContain('findItem');
 		}
-		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		const page = await openReloadApp('server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
 			await page.tab.hover('[data-next]');
@@ -1021,7 +948,7 @@ describe('a server read that follows the page address asks the page, never runni
 
 	// The value's key holds a URLSearchParams, which the page's payload cannot carry.
 	test('a read taking url.searchParams.get() directly is served, and an in-place query change asks for it once', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-address-open?open=a');
+		const page = await openReloadApp('server-read-address-open?open=a');
 		try {
 			const served = await fetch(`${page.origin}/server-read-address-open?open=a`);
 			expect(served.status).toBe(200);
@@ -1040,8 +967,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('back and forward ask the page for the address they show', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		const page = await openReloadApp('server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
 			await page.tab.click('[data-next]');
@@ -1063,8 +989,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a handler that changes the filter in the address shows the filtered rows from one values request', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-address-search?q=a');
+		const page = await openReloadApp('server-read-address-search?q=a');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})`);
 			await page.tab.click('[data-filter]');
@@ -1079,7 +1004,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('an address that now redirects to another page: the visitor lands there, and Back returns to the address before it', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-address-page?page=1');
+		const page = await openReloadApp('server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
 			await page.tab.context().addCookies([{ name: 'signed-out', value: 'guard', url: page.origin }]);
@@ -1101,7 +1026,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('an address that now redirects to another query of the page: the page stays and shows the rows of that query', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-address-page?page=3');
+		const page = await openReloadApp('server-read-address-page?page=3');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('3');
 			await page.tab.context().addCookies([{ name: 'one-page', value: '1', url: page.origin }]);
@@ -1117,8 +1042,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a save and then a page change: each asks its address once and no stale rows show', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		const page = await openReloadApp('server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
 			await page.tab.click('[data-save]');
@@ -1140,8 +1064,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('two address changes in quick succession: only the last answer shows', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-address-slow?page=1');
+		const page = await openReloadApp('server-read-address-slow?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-shown]')).toBe(`page 1 (${RUN_KEY.length})`);
 			await page.tab.evaluate(() => {
@@ -1151,11 +1074,18 @@ describe('a server read that follows the page address asks the page, never runni
 					if (text && text !== shown.at(-1)) shown.push(text);
 				}).observe(document.querySelector('main')!, { subtree: true, childList: true, characterData: true });
 			});
+			// The first request is over once its answer arrived or the page gave it up.
+			const firstOver = new Promise<void>((done) => {
+				const over = (request: Request) => void (new URL(request.url()).search === '?page=2' && done());
+				page.tab.on('requestfinished', over);
+				page.tab.on('requestfailed', over);
+			});
 			await page.tab.click('[data-two]');
 			await expect.poll(() => page.requests.length).toBe(1);
 			await page.tab.click('[data-three]');
 			await expect.poll(() => page.tab.textContent('[data-shown]'), { timeout: 10_000 }).toBe(`page 3 (${RUN_KEY.length})`);
-			await new Promise((resolve) => setTimeout(resolve, 1200));
+			await firstOver;
+			await page.tab.evaluate(() => new Promise((painted) => requestAnimationFrame(() => setTimeout(painted))));
 			expect(await page.tab.textContent('[data-shown]')).toBe(`page 3 (${RUN_KEY.length})`);
 			expect(await page.tab.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).not.toContain(
 				`page 2 (${RUN_KEY.length})`,
@@ -1167,8 +1097,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a path param page: a save asks its own path, and a link to another id brings the value with the page, asked once', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'items/1');
+		const page = await openReloadApp('items/1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-item]')).toBe(`item 1 seen 1 (${RUN_KEY.length})`);
 			await page.tab.click('[data-save]');
@@ -1189,8 +1118,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a save from a plain handler in a child file asks the page address once', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-address-child-saves?page=1');
+		const page = await openReloadApp('server-read-address-child-saves?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-rows]')).toBe(`a (${RUN_KEY.length})b (${RUN_KEY.length})`);
 			await page.tab.click('[data-save]');
@@ -1207,8 +1135,7 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('a values answer is never fetched ahead and never answers a navigation', async () => {
-		const root = await reloadApp();
-		const page = await openBuilt(root, 'server-read-address-page?page=1');
+		const page = await openReloadApp('server-read-address-page?page=1');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-page]')).toBe('1');
 			await page.tab.click('[data-next]');
@@ -1229,9 +1156,8 @@ describe('a server read that follows the page address asks the page, never runni
 	});
 
 	test('an input from the address next to a plain state() input stays refused, naming the state', async () => {
-		const message = await browserReadRefusal();
+		const message = await refusalOf('server-read-address-and-state');
 		expectChain(message, ['pages/server-read-address-and-state.tsrx', 'server/pages.ts']);
-		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expect(message).toContain('the async computed "rows"');
 		expect(message).toContain('it runs again in the browser when `size` changes');
 	});
@@ -1253,7 +1179,7 @@ describe('a server read inside a branch', () => {
 	});
 
 	const openBranches = async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-branches');
+		const page = await openReloadApp('server-read-branches');
 		let saved = 0;
 		return {
 			...page,
@@ -1312,16 +1238,12 @@ describe('a server read inside a branch', () => {
 		const server = await serveReloadApp();
 		const ask = async (cookie: string) =>
 			(await askValues(`${server.origin}/server-read-branches`, ['computed:secret'], cookie)).text();
-		try {
-			for (const cookie of ['', 'role=guest']) {
-				const answer = await ask(cookie);
-				expect(answer).toContain('"values":[]');
-				expect(answer).not.toContain('secret: run');
-			}
-			expect(await ask('role=admin')).toContain('secret: run 1');
-		} finally {
-			await server.close();
+		for (const cookie of ['', 'role=guest']) {
+			const answer = await ask(cookie);
+			expect(answer).toContain('"values":[]');
+			expect(answer).not.toContain('secret: run');
 		}
+		expect(await ask('role=admin')).toContain('secret: run 1');
 	});
 });
 
@@ -1339,7 +1261,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 			expect(bytes).not.toContain('savedNote');
 			expect(bytes).not.toContain('stageTotal');
 		}
-		const page = await openBuilt(root, 'child-read-literals');
+		const page = await openReloadApp('child-read-literals');
 		try {
 			await expect.poll(() => notes(page.tab)).toEqual([`left: 0 saved (${size})`, `right: 0 saved (${size})`]);
 			await page.tab.click('[data-save]');
@@ -1360,7 +1282,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 	});
 
 	test('the address handed down one level and two: an address change and a save each show the answer for the address shown', async () => {
-		const page = await openBuilt(await reloadApp(), 'child-read-address?tab=a');
+		const page = await openReloadApp('child-read-address?tab=a');
 		const shown = (tab: string, saved: number) => [
 			`${tab}: ${saved} saved (${size})`,
 			`section-${tab}: ${saved} saved (${size})`,
@@ -1382,7 +1304,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 	});
 
 	test('the whole url handed to a child: a link brings the value with the page, and a save asks the new address', async () => {
-		const page = await openBuilt(await reloadApp(), 'child-read-whole-url?tab=a');
+		const page = await openReloadApp('child-read-whole-url?tab=a');
 		const shown = (saved: number) => [`b: ${saved} saved (${size})`, `section-b: ${saved} saved (${size})`];
 		try {
 			await page.tab.click('[data-next]');
@@ -1400,7 +1322,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 	});
 
 	test('a path param handed to a child: a save asks its own path', async () => {
-		const page = await openBuilt(await reloadApp(), 'child-notes/7');
+		const page = await openReloadApp('child-notes/7');
 		try {
 			await expect.poll(() => notes(page.tab)).toEqual([`7: 0 saved (${size})`]);
 			await page.tab.click('[data-save]');
@@ -1413,7 +1335,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 	});
 
 	test('a field of a loaded value and the rows of a loaded list: a save that changes both shows each child its new answer', async () => {
-		const page = await openBuilt(await reloadApp(), 'child-read-loaded');
+		const page = await openReloadApp('child-read-loaded');
 		try {
 			await expect.poll(() => notes(page.tab, '[data-newest]')).toEqual([`newest0: 0 saved (${size})`]);
 			await expect.poll(() => notes(page.tab, '[data-rows]')).toEqual([`t1: 0 saved (${size})`]);
@@ -1435,20 +1357,16 @@ describe('a server read in a child whose props the server knows asks the page', 
 			const html = await (await fetch(page, { headers: { cookie } })).text();
 			return [...new Set(html.match(/[\w:-]*computed:note\b/g))];
 		};
-		try {
-			const admin = await names('role=admin');
-			expect(admin).toHaveLength(3);
-			expect(await (await askValues(page, admin, 'role=admin')).text()).toContain('secret: 0 saved');
-			const guest = await (await askValues(page, admin, 'role=guest')).text();
-			expect(guest).toContain('left: 0 saved');
-			expect(guest).not.toContain('secret');
-		} finally {
-			await server.close();
-		}
+		const admin = await names('role=admin');
+		expect(admin).toHaveLength(3);
+		expect(await (await askValues(page, admin, 'role=admin')).text()).toContain('secret: 0 saved');
+		const guest = await (await askValues(page, admin, 'role=guest')).text();
+		expect(guest).toContain('left: 0 saved');
+		expect(guest).not.toContain('secret');
 	});
 
 	test('in dev, a save shows the new answer of the child on the page', async () => {
-		const server = await startFixtureDev(await app('child-read-literals'), { env: { VENDOR_API_KEY: RUN_KEY } });
+		const server = await asNew(await devApp());
 		const browser = await launchBrowser(chromium);
 		try {
 			const tab = await browser.newPage();
@@ -1456,7 +1374,7 @@ describe('a server read in a child whose props the server knows asks the page', 
 			tab.on('pageerror', (error) => errors.push(error.message));
 			await tab.goto(`${server.origin}/child-read-literals`);
 			await tab.waitForLoadState('networkidle');
-			await expect.poll(() => notes(tab)).toEqual([`left: 0 saved (${size})`, `right: 0 saved (${size})`]);
+			expect(await notes(tab)).toEqual([`left: 0 saved (${size})`, `right: 0 saved (${size})`]);
 			// The first save compiles the code that asks, so the answer has no useful time limit of its own.
 			const answered = tab.waitForResponse((response) => response.request().headers()[PAGE_VALUES_HEADER] !== undefined);
 			await tab.click('[data-save]');
@@ -1465,7 +1383,6 @@ describe('a server read in a child whose props the server knows asks the page', 
 			expect(errors).toEqual([]);
 		} finally {
 			await browser.close();
-			await server.close();
 		}
 	});
 
@@ -1486,7 +1403,7 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 		['a shared cache in front of the server', 'server-read-with-save', '[data-count]', ['0', '1', '2'], urlKeyedCache],
 		['a route rule that caches the page', 'server-read-cached', '[data-rows]', ['rows: 0 saved', 'rows: 1 saved', 'rows: 2 saved'], undefined],
 	] as const)('%s: each save shows its answer, and the address still loads as the page', async (_, path, shown, answers, inFront) => {
-		const page = await openBuilt(await reloadApp(), path, inFront);
+		const page = await openReloadApp(path, { server: await serveBuilt(await reloadApp()), inFront });
 		try {
 			await expect.poll(() => page.tab.textContent(shown)).toBe(answers[0]);
 			await page.tab.click('[data-save]');
@@ -1503,7 +1420,7 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 	});
 
 	test('values asked for before the page was ever loaded are not kept as the page', async () => {
-		const server = await serveReloadApp();
+		const server = await serveBuilt(await reloadApp());
 		const cache = await urlKeyedCache(server.origin);
 		try {
 			for (const page of [`${cache.origin}/server-read-with-save`, `${server.origin}/server-read-cached`]) {
@@ -1518,7 +1435,10 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 	});
 
 	test('a visit to a values address, typed or shared, lands on the page it names, and never on another site', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-with-save', urlKeyedCache);
+		const page = await openReloadApp('server-read-with-save', {
+			server: await serveBuilt(await reloadApp()),
+			inFront: urlKeyedCache,
+		});
 		try {
 			for (const path of ['/server-read-with-save', '/server-read-cached?from=mail']) {
 				const [pathname, search = ''] = path.split('?');
@@ -1547,7 +1467,7 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 
 describe('a server read still streaming when the page wakes', () => {
 	test('values on their way with the page are not asked for again, one or two to a @try, and a save made before they arrive still shows its answer', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
+		const page = await openReloadApp('server-read-streaming', { until: 'commit' });
 		try {
 			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
 			expect(await page.tab.locator('[data-pair-loading]').count()).toBe(1);
@@ -1572,4 +1492,20 @@ describe('a server read still streaming when the page wakes', () => {
 			await page.close();
 		}
 	});
+});
+
+// Last, because the refusals it makes the shared dev server print would count against a page opened after it.
+test('the dev server serves pages and endpoints but no env file text', async () => {
+	const server = await devApp();
+	expect((await fetch(`${server.origin}/`)).status).toBe(200);
+	expect(await (await fetch(`${server.origin}/api/quote?jobs=2`)).json()).toMatchObject({
+		total: expect.any(Number),
+	});
+	for (const path of ['/.env', '/.env?raw', '/.env?url', '/.env?import']) {
+		const response = await fetch(`${server.origin}${path}`);
+		const body = await response.text();
+		expect(response.ok, path).toBe(false);
+		expect(body, path).toContain(SERVER_IN_BROWSER_ERROR);
+		expect(body, path).not.toContain(DOTENV_KEY);
+	}
 });

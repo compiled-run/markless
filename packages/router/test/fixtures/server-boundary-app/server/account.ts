@@ -9,3 +9,7 @@ export async function accountName(): Promise<string> {
 export async function signInName(): Promise<string> {
 	return `sign-in (${apiKey.length})`;
 }
+
+export function resetAccount(): void {
+	visits = 0;
+}

@@ -7,6 +7,11 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixtureOutput } from '../support/fixture-build.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
+import { emptyList } from './rows-in-browser/empty-list.ts';
+import { readComputed } from './rows-in-browser/read-computed.ts';
+import type { BrowserName, Mode, RowSet } from './rows-in-browser/rows-app.ts';
+
+const rowSets: readonly RowSet[] = [emptyList, readComputed];
 
 // A keyed row that no row template or single-component build covers is rendered in the browser whole when the list gains it: it lands in place, wires its handlers and bindings, and its nested rows grow.
 const packagesRoot = resolve(import.meta.dirname, '../../..');
@@ -371,8 +376,9 @@ async function writeApp(): Promise<string> {
 		'package.json': '{ "type": "module" }\n',
 		'vite.config.ts': `import { markless } from '@markless/core/vite';
 import { router } from '@markless/router/vite';
+import { ui } from '@markless/ui/vite';
 
-export default { plugins: [markless(), router()] };
+export default { plugins: [ui(), markless(), router()] };
 `,
 		'document.tsrx': document,
 		'src/parts.tsrx': parts,
@@ -380,6 +386,7 @@ export default { plugins: [markless(), router()] };
 		'src/board.tsrx': board,
 		'src/items.ts': items,
 		...ownedPages,
+		...Object.assign({}, ...rowSets.map((set) => set.files)),
 	};
 	for (const [name, shape] of Object.entries(shapes))
 		files[`pages/${name}.tsrx`] = pageSource(pageName(name), shape);
@@ -390,6 +397,11 @@ export default { plugins: [markless(), router()] };
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(
+		join(packagesRoot, 'headless/components'),
+		join(root, 'node_modules/@markless/ui'),
+		'dir',
+	);
 	await symlink(
 		join(packagesRoot, 'router/node_modules/nitro'),
 		join(root, 'node_modules/nitro'),
@@ -403,7 +415,7 @@ let devRoot: string;
 let built: BuiltServer;
 let dev: FixtureDevServer;
 let buildOutput = '';
-const browsers: Partial<Record<'chromium' | 'webkit', Browser>> = {};
+const browsers: Partial<Record<BrowserName, Browser>> = {};
 
 beforeAll(async () => {
 	[buildRoot, devRoot] = await Promise.all([writeApp(), writeApp()]);
@@ -428,7 +440,7 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(async () => {
-	await built?.close();
+	await built?.close('SIGKILL');
 	await dev?.close();
 	await browsers.chromium?.close();
 	await browsers.webkit?.close();
@@ -437,8 +449,8 @@ afterAll(async () => {
 }, 60_000);
 
 async function visit(
-	browserName: 'chromium' | 'webkit',
-	mode: 'build' | 'dev',
+	browserName: BrowserName,
+	mode: Mode,
 	path: string,
 	run: (page: Page) => Promise<void>,
 ) {
@@ -484,7 +496,7 @@ const listOrder = (page: Page) =>
 			),
 		);
 
-async function journey(browserName: 'chromium' | 'webkit', mode: 'build' | 'dev', name: string) {
+async function journey(browserName: BrowserName, mode: Mode, name: string) {
 	const shape = shapes[name]!;
 	const has = (feature: Feature) => shape.features.includes(feature);
 	const before = shape.empty ? [] : ['A'];
@@ -577,12 +589,22 @@ async function journey(browserName: 'chromium' | 'webkit', mode: 'build' | 'dev'
 	});
 }
 
+// Between them these hold components, a nested list and a @switch, so they run in both browsers, built and in dev; every other list runs once.
+const everywhere = ['switch', 'groups'];
+
 describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
 	describe.each(['build', 'dev'] as const)('%s', (mode) => {
-		test.each(Object.keys(shapes))(
+		const runsAll = browserName === 'chromium' && mode === 'build';
+
+		test.each(runsAll ? Object.keys(shapes) : everywhere)(
 			'%s: a row the list gains renders in place, wires its handlers and bindings, and later writes still apply',
 			(name) => journey(browserName, mode, name),
 		);
+
+		for (const set of rowSets)
+			set.tests({ browserName, mode, visit: (path, run) => visit(browserName, mode, path, run) });
+
+		if (!runsAll) return;
 
 		test('a row shows the component in the @if or @switch arm page state picks, and the rest of the row stays', async () => {
 			await visit(browserName, mode, '/opened', async (page) => {

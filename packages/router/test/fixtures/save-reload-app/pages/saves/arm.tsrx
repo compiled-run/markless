@@ -1,6 +1,6 @@
 import { computed } from '@markless/core';
-import { loadMember } from '../src/data.ts';
-import { DoneCount, TaskList } from '../src/panels.tsrx';
+import { loadMember } from '../../src/data.ts';
+import { DoneCount, TaskList } from '../../src/panels.tsrx';
 
 export default function BoardInArm() @{
 	const member = computed(async () => loadMember());

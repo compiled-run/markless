@@ -25,3 +25,8 @@ export async function findItem(id: string): Promise<string> {
 }
 
 const seen: Record<string, number> = {};
+
+export function resetPages(): void {
+	rows.splice(0, rows.length, 'a', 'b', 'c', 'd', 'e', 'f');
+	for (const id of Object.keys(seen)) delete seen[id];
+}
