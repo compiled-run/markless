@@ -508,13 +508,14 @@ async function journey(browserName: 'chromium' | 'webkit', mode: 'build' | 'dev'
 		await shape.afterReverse?.(page);
 		await page.getByTestId('drop').click();
 		await expect.poll(() => listOrder(page)).toEqual(['N2', ...before, 'tail']);
+		const count = await row(page, 'N2').getByTestId('tag').count();
 		await page.getByTestId('edit').click();
 		await expect
 			.poll(() => listOrder(page))
 			.toEqual(['N2!', ...before.map((title) => title + '!'), 'tail']);
 		if (has('grow')) {
 			const tags = row(page, 'N2!').getByTestId('tag');
-			const count = await tags.count();
+			await expect.poll(() => tags.count()).toBe(count);
 			await row(page, 'N2!').getByTestId('grow').click();
 			await expect.poll(() => tags.count()).toBe(count + 1);
 		}
