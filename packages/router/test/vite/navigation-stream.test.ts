@@ -335,7 +335,8 @@ for (const [name, browserType] of [
 			});
 			// Fetched ahead, then pressed; a second press lands while the first page waits out its settle deadline.
 			await page.locator('[data-to-recipe]').hover();
-			await expect.poll(() => fetched.length).toBe(1);
+			// The hover scrolls the other links into view, so the idle tier may fetch their pages too.
+			await expect.poll(() => fetched.filter((search) => search === '?u=2').length).toBe(1);
 			await page.waitForTimeout(200);
 			await page.evaluate(
 				() =>
