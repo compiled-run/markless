@@ -116,9 +116,11 @@ registers the blocks nested in it: the block's anchors index the row's own
 comments, and the block settles and re-settles on its own like a served one.
 
 A row that wraps a component is never rebuilt for a value it shows, since that
-would reset the component. It is patched instead, one whole element's text at a
-time, so an element that holds only text ships all of it as one value. A value
-beside an element or a component keeps its old text, and the build warns with
+would reset the component. It is patched instead, one run of text at a time: all
+the text an element holds between two of its elements, or on its own, ships as one
+value. The wrapped component bounds a run when it renders exactly one element. A
+value beside anything else keeps its old text, because the browser cannot tell the
+row's text from its neighbour's, and the build warns with
 `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED`.
 
 ## D4. Author vocabulary in diagnostics

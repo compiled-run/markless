@@ -723,22 +723,45 @@ function rowIsStale(
 	};
 	const old = parsed(before),
 		next = parsed(after);
-	const slotPath = repeat.rowComponent?.slotPath;
 	return renderedSitesDiffer(
 		old.root,
 		next.root,
-		slotPath ? wrappedChildRoot(live, slotPath) : (live as ComparableElement),
+		repeat.rowComponent?.slotPath
+			? wrappedChildRoot(parent, repeat, live)
+			: (live as ComparableElement),
 		new Set([...old.repeatParents, ...next.repeatParents]),
 	);
 }
 
-// The child's nodes stand where the wrapper's marker stood, so the marker's path below the row root reaches the child's root.
-function wrappedChildRoot(
+// The child's nodes stand where the wrapper's marker stood; text before it is one served node, or none when empty.
+function wrappedChildPlace(
+	parent: ResumeDomElement,
+	repeat: ResumeKeyedRepeatRecord,
 	live: ResumeDomElement,
-	slotPath: ReadonlyArray<number>,
+): readonly [ArrayLike<ResumeDomNode>, number] {
+	const [root, ...steps] = repeat.rowComponent!.slotPath!;
+	let markup: ResumeDomNode | undefined = parseRowNodes(parent, repeat, repeat.rowTemplate!.html)[root!],
+		node: ResumeDomNode | undefined = live,
+		kids: ArrayLike<ResumeDomNode> = [],
+		at = 0;
+	for (const step of steps) {
+		kids = node?.childNodes ?? [];
+		at = 0;
+		for (const kid of Array.from(markup?.childNodes ?? []).slice(0, step))
+			if (kid.nodeType === 1 || kids[at]?.nodeType === 3) at++;
+		markup = markup?.childNodes?.[step];
+		node = kids[at];
+	}
+	return [kids, at];
+}
+
+function wrappedChildRoot(
+	parent: ResumeDomElement,
+	repeat: ResumeKeyedRepeatRecord,
+	live: ResumeDomElement,
 ): ComparableElement | undefined {
-	let node: ResumeDomNode | undefined = live;
-	for (const index of slotPath.slice(1)) node = node?.childNodes?.[index];
+	const [kids, at] = wrappedChildPlace(parent, repeat, live),
+		node = kids[at];
 	return node?.nodeType === 1 ? (node as ComparableElement) : undefined;
 }
 
@@ -1074,13 +1097,10 @@ function placeMintedChild(
 	after: RenderedComponentRow,
 	liveRow: ResumeDomElement,
 ): { readonly row: MintedRow; readonly place: () => void } | undefined {
-	const slotPath = input.repeat.rowComponent!.slotPath!;
-	let holder: ResumeDomNode | undefined = liveRow;
-	for (const index of slotPath.slice(1, -1)) holder = holder?.childNodes?.[index];
-	const from = slotPath.at(-1)!,
+	const [kids, from] = wrappedChildPlace(input.parent, input.repeat, liveRow),
 		count = parseRowNodes(input.parent, input.repeat, before.rendered.html).length,
-		outgoing = Array.from(holder?.childNodes ?? []).slice(from, from + count);
-	if (!holder || count === 0 || outgoing.length !== count) return undefined;
+		outgoing = Array.from(kids).slice(from, from + count);
+	if (count === 0 || outgoing.length !== count) return undefined;
 	const { rendered, rowSegment } = after;
 	assertRowWidgetsResolved(input.repeat, rendered.state, input.enclosing);
 	const childNodes = parseRowNodes(input.parent, input.repeat, rendered.html);

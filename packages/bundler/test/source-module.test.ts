@@ -1143,6 +1143,23 @@ test('only rows holding an @if of their own install the row-branch loader', () =
 	).toContain(loader);
 });
 
+test('only rows holding text beside other nodes install the row-text loader, beside any row @if', () => {
+	const loader = "import('@markless/web/fns/row-text-runs')";
+	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];
+	const runs = repeatDemandMap([...building, 'web/fns/row-text-runs']);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: runs })).toContain(loader);
+	expect(emitSourceModule({ ...baseInput, environment: 'client', runtimeDemandMap: runs })).toContain(loader);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building) })).not.toContain(loader);
+	expect(
+		emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building), linkedRowTextRuns: true }),
+	).toContain(loader);
+	const both = emitResumeModule({
+		...baseInput,
+		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/row-text-runs', 'web/fns/row-branch-mint']),
+	});
+	expect(rowPartNames(both)).toEqual(['branches', 'textRuns']);
+});
+
 test('only a repeat whose @empty arm shows a live value installs the empty-arm loader, beside any row @if', () => {
 	const loader = "import('@markless/web/fns/empty-arm-slots')";
 	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];

@@ -3,7 +3,7 @@ import type {
 	ProtocolViewPayloadWithArmRecords,
 	SemanticComponentEdge,
 } from '../../artifacts.ts';
-import { emptyArmShowsValues } from '../runtime-demand-map.ts';
+import { emptyArmShowsValues, rowsWriteTextRuns } from '../runtime-demand-map.ts';
 
 export type RowSlotReaderComponentsInput = {
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
@@ -18,6 +18,7 @@ type RowMintFlag =
 	| 'nestedRepeats'
 	| 'nestedRowCollection'
 	| 'rowBranchMint'
+	| 'rowTextRuns'
 	| 'emptyArmSlots';
 
 /** Components whose tree rebuilds rows through a render-data reader, transitively through imports. */
@@ -57,6 +58,7 @@ export function rowTemplateMintComponents(
 		| 'nestedRepeats'
 		| 'nestedRowCollection'
 		| 'rowBranchMint'
+		| 'rowTextRuns'
 		| 'emptyArmSlots' = 'rowTemplateMint',
 ): ReadonlySet<string> {
 	// A plain row record names no component, so every component of its module may own it.
@@ -67,6 +69,8 @@ export function rowTemplateMintComponents(
 				? repeat.enclosingRow?.collection !== undefined
 				: flag === 'rowBranchMint'
 				? repeat.rowTemplate?.branchSlots !== undefined
+				: flag === 'rowTextRuns'
+				? rowsWriteTextRuns(repeat)
 				: flag === 'emptyArmSlots'
 					? emptyArmShowsValues(repeat)
 					: (repeat.rowTemplate ?? repeat.emptyArm) !== undefined,
@@ -114,6 +118,7 @@ export function withRowSlotReaders(
 	const nesting = rowTemplateMintComponents(input, componentNames, 'nestedRepeats');
 	const collecting = rowTemplateMintComponents(input, componentNames, 'nestedRowCollection');
 	const flipping = rowTemplateMintComponents(input, componentNames, 'rowBranchMint');
+	const texting = rowTemplateMintComponents(input, componentNames, 'rowTextRuns');
 	const emptyArms = rowTemplateMintComponents(input, componentNames, 'emptyArmSlots');
 	if (
 		reading.size === 0 &&
@@ -122,6 +127,7 @@ export function withRowSlotReaders(
 		nesting.size === 0 &&
 		collecting.size === 0 &&
 		flipping.size === 0 &&
+		texting.size === 0 &&
 		emptyArms.size === 0
 	)
 		return moduleGraphInterface;
@@ -143,6 +149,7 @@ export function withRowSlotReaders(
 					? { nestedRowCollection: true as const }
 					: {}),
 				...(flipping.has(component.componentName) ? { rowBranchMint: true as const } : {}),
+				...(texting.has(component.componentName) ? { rowTextRuns: true as const } : {}),
 				...(emptyArms.has(component.componentName) ? { emptyArmSlots: true as const } : {}),
 			})),
 		},
@@ -200,6 +207,15 @@ export function importedRowBranchMints(
 ): boolean {
 	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
 		moduleInterface.render.components.some((component) => component.rowBranchMint === true),
+	);
+}
+
+/** Whether any component a module imports holds rows that write text beside other nodes, in its tree. */
+export function importedRowTextRuns(
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): boolean {
+	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
+		moduleInterface.render.components.some((component) => component.rowTextRuns === true),
 	);
 }
 

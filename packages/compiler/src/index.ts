@@ -158,6 +158,7 @@ export {
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
 	importedRowBranchMints,
+	importedRowTextRuns,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,

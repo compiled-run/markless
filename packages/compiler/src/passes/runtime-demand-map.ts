@@ -47,6 +47,7 @@ import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { isTextBesideNodes } from './row-mint.ts';
 import {
 	isSharedCallbackSlotGraphNodeId,
 	sharedCallbackSlotGraphNodeId,
@@ -152,6 +153,12 @@ const NESTED_REPEATS = ['web/fns/nested-repeats'];
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
+// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
+/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+export const rowsWriteTextRuns = (record: {
+	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
+}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
 // Rows that are comment ranges, and rows an @if arm renders, each wired only for a repeat that has them.
@@ -1130,6 +1137,7 @@ function payloadDemandRecords(
 					? ROW_SLOT_MINT
 					: []),
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
+				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),

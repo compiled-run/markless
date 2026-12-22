@@ -35,6 +35,7 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 		importedNestedRepeats: actual.importedNestedRepeats,
 		importedNestedRowCollections: actual.importedNestedRowCollections,
 		importedRowBranchMints: actual.importedRowBranchMints,
+		importedRowTextRuns: actual.importedRowTextRuns,
 		importedEmptyArmSlots: actual.importedEmptyArmSlots,
 		importedSymbolRoutes: actual.importedSymbolRoutes,
 		linkedRenderDataBoundarySymbols: actual.linkedRenderDataBoundarySymbols,

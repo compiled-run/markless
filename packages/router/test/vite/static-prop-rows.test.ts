@@ -60,6 +60,52 @@ test('the fixed list serves its rows once, as HTML, and the live list keeps its 
 	expect(state).toContain('live-blurb-one');
 });
 
+test("text beside a row's component follows the item and the page, and the component keeps its state", async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/beside`);
+	const rows = (list: string) =>
+		tab.locator(`[data-${list}] > li`).evaluateAll((items) =>
+			items.map((item) =>
+				[...item.childNodes]
+					.map((node) => (node.nodeName === 'BUTTON' ? '|' : (node.textContent ?? '')))
+					.join('')
+					.trim(),
+			),
+		);
+	const taps = (list: string) => tab.locator(`[data-${list}] [data-taps]`).allTextContents();
+	await tab.click('[data-before] [data-tally="b-1"]');
+	await tab.click('[data-after] [data-tally="b-1"]');
+	await expect.poll(() => taps('after')).toEqual(['1', '0']);
+	for (const mark of ['!', '!!']) {
+		await tab.click('[data-rename]');
+		await tab.click('[data-sell]');
+		await expect.poll(() => rows('before')).toEqual([`First${mark} by |`, `Second${mark} by |`]);
+		await expect.poll(() => rows('after')).toEqual([
+			`| First${mark}: ${mark.length} sold`,
+			`| Second${mark}: ${mark.length} sold`,
+		]);
+		await expect.poll(() => rows('around')).toEqual([
+			`|First${mark} ${mark.length} sold`,
+			`|Second${mark} ${mark.length} sold`,
+		]);
+	}
+	await tab.click('[data-add]');
+	await tab.click('[data-note]');
+	await expect.poll(() => rows('around')).toEqual([
+		'new|newFirst!! 2 sold',
+		'new|newSecond!! 2 sold',
+		'new|newThird 2 sold',
+	]);
+	await tab.click('[data-note]');
+	await tab.click('[data-rename]');
+	await expect.poll(() => rows('around')).toEqual(['|First!!! 2 sold', '|Second!!! 2 sold', '|Third! 2 sold']);
+	await expect.poll(() => rows('before')).toEqual(['First!!! by |', 'Second!!! by |', 'Third! by |']);
+	expect(errors).toEqual([]);
+	await tab.close();
+});
+
 test('buttons inside the fixed rows work after resume', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];

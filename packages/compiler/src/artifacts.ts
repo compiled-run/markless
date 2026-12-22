@@ -825,6 +825,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
 			readonly rowBranchMint?: true;
+			/** Present when this component's tree holds a keyed repeat whose rows write text beside other nodes. */
+			readonly rowTextRuns?: true;
 			/** Present when this component's tree holds a keyed repeat whose `@empty` arm shows a live value. */
 			readonly emptyArmSlots?: true;
 			/**
@@ -2277,22 +2279,34 @@ export type NoscriptContent = {
 export type SemanticMarkupArtifact = {
 	readonly root: { readonly componentName: string; readonly templateId: string } | null;
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
-	/** Each element of a row that holds nothing but text, by row chunk; absent when none. */
+	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
 };
 
-/** The whole text of one row element, with at least one value in it. */
+/** Text a row element holds between its other children, with at least one value in it. */
 export type SemanticTextRun = {
 	/** The element holding the text. */
 	readonly path: ReadonlyArray<number>;
-	/** How many text nodes the author wrote in it. */
+	/** How many text nodes the author wrote in the run. */
 	readonly nodes: number;
-	/** One expression for all of the element's text. */
+	/** One expression for all of the run's text. */
 	readonly source: string;
-	/** Where the content sits in the chunk's statics. */
+	/** What stands around the run; absent when the element holds only this text. */
+	readonly beside?: {
+		readonly index: number;
+		readonly before: ReadonlyArray<SemanticTextNeighbor>;
+		readonly after: ReadonlyArray<SemanticTextNeighbor>;
+	};
+	/** Where the run sits in the chunk's statics. */
 	readonly start: { readonly staticIndex: number; readonly offset: number };
 	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
+
+/** A child beside a run of text: an element, a component, or anything whose nodes are not one element. */
+export type SemanticTextNeighbor =
+	| 'element'
+	| 'other'
+	| { readonly componentEdgeId: string; readonly childTemplateId: string };
 
 export type SemanticGraphArtifact = {
 	readonly passId: 'tsrx-semantic-graph';

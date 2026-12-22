@@ -694,20 +694,68 @@ export function rowValueDecidedBy(
 	);
 }
 
-/** The run of text holding this slot, when its element holds nothing else. */
+/** The run of text holding this slot. */
 export function textRunOf(
 	graph: SemanticGraphArtifact,
 	chunk: SemanticMarkupChunk,
 	slot: SemanticMarkupSlot,
 ): SemanticTextRun | undefined {
 	const parent = slot.coordinate.path.slice(0, -1);
+	const index = slot.coordinate.path.at(-1)!;
 	return graph.markup.rowTextRuns?.[chunk.id]?.find(
 		(run) =>
-			run.path.length === parent.length && run.path.every((step, at) => step === parent[at]),
+			run.path.length === parent.length &&
+			run.path.every((step, at) => step === parent[at]) &&
+			(!run.beside || (index >= run.beside.index && index < run.beside.index + run.nodes)),
 	);
 }
 
-/** One value for an element's whole text, which is all a live row can write without touching the nodes beside it. */
+/**
+ * Whether a live row can find this text: nothing beside it brings text of its
+ * own, and what follows it is a known number of elements to count back from.
+ */
+export function textRunIsPlaced(
+	input: Pick<ConstructReachInput, 'chunks' | 'componentEdges' | 'importedModuleInterfaces'>,
+	{ beside }: SemanticTextRun,
+): boolean {
+	return [beside?.before.at(-1), ...(beside?.after ?? [])].every((neighbor) => {
+		if (neighbor === undefined || neighbor === 'element') return true;
+		if (neighbor === 'other') return false;
+		const edge = input.componentEdges.find(
+			(candidate) => candidate.id === neighbor.componentEdgeId,
+		);
+		return !!edge && childRootIsOneElement(input, edge, neighbor.childTemplateId);
+	});
+}
+
+/** A row record's text that stands beside other nodes: the step to it is counted from its parent's end. */
+export function isTextBesideNodes(slot: {
+	readonly path: ReadonlyArray<number>;
+	readonly fromEnd?: ReadonlyArray<number>;
+}): boolean {
+	return !!slot.fromEnd?.includes(slot.path.length - 1);
+}
+
+/** A row chunk's path once each of these runs is one text node. */
+export function pathWithTextRuns(
+	path: ReadonlyArray<number>,
+	runs: ReadonlyArray<SemanticTextRun>,
+): ReadonlyArray<number> {
+	return path.map((step, depth) =>
+		runs.reduce(
+			(at, { beside, nodes, path: parent }) =>
+				beside &&
+				parent.length === depth &&
+				parent.every((parentStep, index) => parentStep === path[index]) &&
+				step >= beside.index + nodes
+					? at - nodes + 1
+					: at,
+			step,
+		),
+	);
+}
+
+/** One value for a whole run of text, which a live row writes without touching the nodes beside it. */
 export function textRunValue(
 	graph: SemanticGraphArtifact,
 	chunk: SemanticMarkupChunk,

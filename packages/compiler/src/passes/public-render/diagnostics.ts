@@ -144,7 +144,7 @@ export const KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE =
 export type KeyedRepeatRowValueUnpaintedCause =
 	| { readonly kind: 'between-lists' }
 	| { readonly kind: 'served-only-list'; readonly listSource: string }
-	/** Text beside an element or a component, which a write to the element would replace. */
+	/** Text beside content that can bring text of its own, which a write could not tell apart. */
 	| { readonly kind: 'beside-nodes' };
 
 // A row value reading page state with no row markup to patch it would keep the served value forever.
@@ -195,8 +195,8 @@ function textBesideNodesDiagnostic(input: {
 		severity: 'warning',
 		phase: PUBLIC_RENDER_PHASE,
 		title: 'This value in a @for row never updates in the browser',
-		message: `This @for row over ${input.itemName} ${input.value} beside an element or a component. The row renders a component, so after the page loads the browser changes the row in place, by replacing all the text of the element that holds the value. This element holds more than text, so when the value changes the row keeps the old one.`,
-		why: 'The browser updates a @for row that renders a component without building it again, so the component keeps its state. It can replace the text of an element that holds only text, and nothing else in that element.',
+		message: `This @for row over ${input.itemName} ${input.value} beside a component or a block that is not a single element. The row renders a component, so after the page loads the browser changes the row in place, by rewriting the text between two elements. Here it cannot tell the row's text from the text beside it, so when the value changes the row keeps the old one.`,
+		why: 'The browser updates a @for row that renders a component without building it again, so the component keeps its state. It can replace text that stands alone in an element or between single elements.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: PUBLIC_RENDER_PLAN_PASS_ID,
 		artifactKeys: ['publicRenderPlan'],
