@@ -239,9 +239,9 @@ function repeatRowStartOffset(
 // The same count for the siblings after the rows, so a list whose prefix is unknown can be placed from the parent's end.
 function repeatRowEndOffset(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
 ): number | 'unknown' {
-	return repeatRowSiblingElements(chunks, repeatId, 'after');
+	return repeatRowSiblingElements(chunks, repeat.id, 'after', repeat.projectedElementsAfter);
 }
 
 
@@ -309,9 +309,7 @@ function repeatRecord(
 	const rowStartOffset =
 		ownOffset === 'unknown' ? ownOffset : ownOffset + (repeat.projectedElementsBefore ?? 0);
 	const rowEndOffset =
-		rowStartOffset === 'unknown' && repeat.projectedElementsBefore === undefined
-			? repeatRowEndOffset(chunks, repeat.id)
-			: undefined;
+		rowStartOffset === 'unknown' ? repeatRowEndOffset(chunks, repeat) : undefined;
 	const rowRange =
 		repeat.rowRange &&
 		repeat.collectionGraphNodeId !== undefined &&

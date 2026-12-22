@@ -40,6 +40,9 @@ export function retargetProjectedRepeatHosts(input: {
 			...(placement.elementsBefore > 0
 				? { projectedElementsBefore: placement.elementsBefore }
 				: {}),
+			...(placement.elementsAfter !== 'unknown'
+				? { projectedElementsAfter: placement.elementsAfter }
+				: {}),
 		};
 	}
 	const unplaced = repeats.filter((repeat) => repeat.parentHostNodeId === '');
@@ -54,6 +57,7 @@ type ProjectedRepeatPlacement =
 			readonly kind: 'element';
 			readonly parentHostNodeId: string;
 			readonly elementsBefore: number;
+			readonly elementsAfter: number | 'unknown';
 	  }
 	| {
 			readonly kind: 'repeated-hole';
@@ -101,6 +105,7 @@ function projectedRepeatPlacement(
 		kind: 'element',
 		parentHostNodeId: `c${edgeIndex}:${projection.parentHostNodeId}`,
 		elementsBefore: projection.elementsBeforeProjection,
+		elementsAfter: projection.elementsAfterProjection,
 	};
 }
 
