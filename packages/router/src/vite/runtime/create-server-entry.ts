@@ -64,7 +64,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
-import type { PageValues } from '@markless/web/fns/page-values-protocol';
+import { PAGE_BUILD_ATTRIBUTE, type PageValues } from '@markless/web/fns/page-values-protocol';
 import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -456,7 +456,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
 			// The page's own load with the same request: it answers only what that load would put in the payload.
 			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
-			const answer: PageValues = { address: pageProps.url.pathname + pageProps.url.search, values: settled };
+			const build = (await options.compiledRecords?.())?.builds[file];
+			const answer: PageValues = {
+				address: pageProps.url.pathname + pageProps.url.search,
+				...(build ? { build } : {}),
+				values: settled,
+			};
 			const committed = http.commit(status, {});
 			// Whatever type the page names is its document's.
 			committed.headers.set('content-type', 'application/json;charset=utf-8');
@@ -491,6 +496,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					? { resume: options.routeResumeModules[file] }
 					: {}),
 			},
+			(await options.compiledRecords?.())?.builds[file],
 			options.navigationEntryPath,
 			(pageStylesheets(options, file) ?? []).map((href) =>
 				inlineStylesheets.injection(
@@ -768,6 +774,7 @@ function routedPageArtifact(
 	baseArtifact: SsrArtifact | undefined,
 	pageProps: PageComponentProps,
 	route: RouteScript,
+	build: string | undefined,
 	navigationEntryPath: string | undefined,
 	stylesheetInjections: ReadonlyArray<RenderHeadInjection>,
 	documentHeadInjections: ReadonlyArray<RenderHeadInjection> = [],
@@ -800,7 +807,7 @@ function routedPageArtifact(
 			if (!output) return { html: '' };
 			const routeScript =
 				output.state || output.view
-					? renderRouteScript(route) +
+					? renderRouteScript(route, build) +
 						renderFilePreloads(filePreloads) +
 						renderIdlePreloadLinks(idlePreloads) +
 						renderIdleFiles(idleFiles)
@@ -1215,6 +1222,7 @@ function insertHeadHtml(documentHtml: string, headHtml: string): string {
 type CompiledRecordsAsset = {
 	readonly routes: Readonly<Record<string, readonly string[]>>;
 	readonly modules: Readonly<Record<string, CompiledRecordSource['sets']>>;
+	readonly builds: Readonly<Record<string, string>>;
 };
 
 const compiledRecordTables = new WeakMap<ServerEntryOptions, Map<string, Promise<CompiledRecordTable | undefined>>>();
@@ -1242,8 +1250,8 @@ interface RouteScript {
 	readonly resume?: readonly string[];
 }
 
-function renderRouteScript(route: RouteScript): string {
-	return `<script type="${ROUTE_SCRIPT_TYPE}">${escapeScriptJson(route)}</script>`;
+function renderRouteScript(route: RouteScript, build?: string): string {
+	return `<script type="${ROUTE_SCRIPT_TYPE}"${build ? ` ${PAGE_BUILD_ATTRIBUTE}="${build}"` : ''}>${escapeScriptJson(route)}</script>`;
 }
 
 // A page arrives in one round trip, so any link in it starts before first paint; an inert template holds the

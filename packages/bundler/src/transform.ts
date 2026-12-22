@@ -274,6 +274,10 @@ function servedRenderDataId(encodedModuleId: string): string {
 	return `${MARKLESS_VIRTUAL_PREFIX}render-data-served:${encodedModuleId}`;
 }
 
+export function renderDataModuleId(moduleId: string): string {
+	return `${MARKLESS_VIRTUAL_PREFIX}render-data:${encodeURIComponent(moduleId)}`;
+}
+
 /** A module's compiled records alone, for a page that refers to them. */
 function compiledRecordsId(encodedModuleId: string): string {
 	return `${MARKLESS_VIRTUAL_PREFIX}render-data-records:${encodedModuleId}`;
@@ -340,7 +344,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const encodedFilename = encodeURIComponent(input.filename);
 	const encodedModuleId = encodeURIComponent(input.moduleId ?? input.filename);
 	const payloadId = `${MARKLESS_VIRTUAL_PREFIX}payload:${encodedModuleId}`;
-	const renderDataId = `${MARKLESS_VIRTUAL_PREFIX}render-data:${encodedModuleId}`;
+	const renderDataId = renderDataModuleId(input.moduleId ?? input.filename);
 	const resolverId = `${MARKLESS_VIRTUAL_PREFIX}resolver:${encodedFilename}`;
 	const resumeId = resumeVirtualModuleId(input.filename);
 	const prerenderWakeId = prerenderWakeVirtualModuleId(input.filename);
@@ -701,6 +705,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						id: renderDataId,
 						type: 'render-data' as const,
 						...(canonicalRenderData ? { canonicalRenderData: true } : {}),
+						wiring: moduleWiring(compiled, input),
 						// Prerender emission requires every imported child's linked
 						// render-data interface. An incomplete set is an ELIGIBILITY
 						// boundary, not a failure: the pre-link pass defers to the
@@ -1403,7 +1408,7 @@ async function prerenderDataModuleSource(
 	// These three fields are the only authored slices in this module, so they are
 	// the only ones the type stripper touches: reprinting the whole emission grows
 	// the JSON blob and breaks the CSS entries beside it.
-	const renderDataId = `${MARKLESS_VIRTUAL_PREFIX}render-data:${encodeURIComponent(moduleId)}`;
+	const renderDataId = renderDataModuleId(moduleId);
 	const readerImports = new Map<string, string>();
 	const readerDeclarations = new Map<string, string>();
 	const initializerImports = new Map<string, { readonly local: string; readonly line: string }>();
@@ -1602,6 +1607,26 @@ type CompiledRecordsModule = {
 	/** Where each component's state and view start, for its render data to read them from here. */
 	readonly held: ReadonlyMap<string, number>;
 };
+
+function moduleWiring(
+	compiled: CompileTsrxModuleResult,
+	input: TransformTsrxModuleInput,
+): NonNullable<MarklessVirtualModule['wiring']> {
+	const records = compiled.publicRenderModule.componentDefinitions.map((definition) => {
+		const { state, view } = definition as Readonly<Record<string, unknown>>;
+		return [state, view];
+	});
+	const children = new Set<string>();
+	for (const { importSource } of compiled.semanticGraph.componentEdges) {
+		const linked = importSource && input.importedModuleInterfaces?.[importSource];
+		if (linked) children.add(renderDataModuleId(linked.moduleId ?? linked.filename));
+	}
+	return {
+		key: renderDataContentHash(JSON.stringify(records)),
+		children: [...children],
+		asksPage: compiled.moduleGraphInterface.render.components.some((component) => component.asksPage === true),
+	};
+}
 
 // A function returns them, so importing them runs nothing until a payload refers to them.
 function compiledRecordsModule(

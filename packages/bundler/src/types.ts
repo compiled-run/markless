@@ -73,6 +73,8 @@ export interface MarklessVirtualModule {
 	canonicalRenderData?: boolean;
 	/** `render-data-records` only: the records themselves, for the build to list. */
 	compiledRecords?: import('@markless/serializer').CompiledRecordSource;
+	/** `render-data` only: what a route's build is known by, so a page can tell that its server runs another one. */
+	wiring?: { readonly key: string; readonly children: ReadonlyArray<string>; readonly asksPage: boolean };
 	symbolClaims?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
 	groupedSymbolIds?: ReadonlyArray<string>;
