@@ -371,18 +371,21 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			),
 		),
 	);
-	const symbolGroups =
+	const groupsSymbols =
 		input.experimentalNativePacking &&
-		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never'
-			? planSymbolGroups(
-					compiled.symbolModules.modules.map((module, index) => ({
-						symbolId: module.symbolId,
-						kind: module.kind,
-						source: symbolSources[index]!,
-					})),
-					(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
-				)
-			: [];
+		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never';
+	const handlerComponents = groupsSymbols ? componentsOfHandlers(compiled) : undefined;
+	const symbolGroups = groupsSymbols
+		? planSymbolGroups(
+				compiled.symbolModules.modules.map((module, index) => ({
+					symbolId: module.symbolId,
+					kind: module.kind,
+					source: symbolSources[index]!,
+					component: handlerComponents?.get(module.symbolId),
+				})),
+				(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
+			)
+		: [];
 	const symbolModuleIds = new Map<string, string>();
 	for (const group of symbolGroups)
 		for (const symbolId of group.symbolIds)
@@ -1894,6 +1897,25 @@ function componentEdgesReachableFrom(
 		}
 	}
 	return edges;
+}
+
+// The component whose markup wrote each event handler and callback prop.
+function componentsOfHandlers(compiled: Pick<CompileTsrxModuleResult, 'semanticGraph' | 'symbolResolver'>) {
+	const ofHost = new Map(
+		compiled.semanticGraph.events.map((event) => [event.hostNodeId, event.componentName]),
+	);
+	const ofEdge = new Map(
+		compiled.semanticGraph.componentEdges.map((edge) => [edge.id, edge.parentComponentName]),
+	);
+	return new Map(
+		compiled.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'event-handler'
+				? [[symbol.id, ofHost.get(symbol.hostNodeId)] as const]
+				: symbol.kind === 'callback-prop'
+					? [[symbol.id, ofEdge.get(symbol.componentEdgeId)] as const]
+					: [],
+		),
+	);
 }
 
 // A callback prop named like an event may be spread onto the child's element, where it is that event's handler.

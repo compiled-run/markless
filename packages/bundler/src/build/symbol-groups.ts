@@ -3,6 +3,7 @@
 // page-wide planner would treat differently is caught there and loads on first use, never earlier.
 import { parseSync } from 'rolldown/experimental';
 import type { RuntimeDemandMapArtifact } from '@markless/compiler';
+import { FIELD_AT_EVENT_SPECIFIER } from './page-own-runtime.ts';
 
 /** Symbols a module imports statically (render data imports derives and initializers) keep their own module. */
 const UNGROUPED_KINDS: ReadonlySet<string> = new Set(['sync-computed-derive', 'state-initializer']);
@@ -11,6 +12,8 @@ export type SymbolGroupMember = {
 	readonly symbolId: string;
 	readonly kind: string;
 	readonly source: string;
+	/** The component whose markup wrote this handler. */
+	readonly component?: string | undefined;
 };
 
 export type SymbolGroup = {
@@ -50,18 +53,31 @@ export function symbolGroupKey(
 
 /**
  * Members sharing a key and the same imported modules, in member order. Loading a grouped member runs the setup of
- * every module the group imports, so members that import different modules never share one.
+ * every module the group imports, so members that import different modules never share one. The one exception is the
+ * code a handler reads its form field with: a page showing that handler's component has it, so only its component's
+ * handlers may gain it.
  */
 export function planSymbolGroups(
 	members: ReadonlyArray<SymbolGroupMember>,
 	keyOf: (member: SymbolGroupMember) => string | undefined,
 ): SymbolGroup[] {
-	const byKey = new Map<string, SymbolGroupMember[]>();
-	for (const member of members) {
+	const keyed = members.flatMap((member) => {
 		const key = keyOf(member);
 		const imports = key === undefined ? undefined : importedModules(member.source);
-		if (imports === undefined) continue;
-		const bucket = `${key}\n${imports.join('\n')}`;
+		return imports === undefined ? [] : [{ member, key, imports }];
+	});
+	const readers = new Set(
+		keyed.flatMap(({ member, imports }) =>
+			imports.includes(FIELD_AT_EVENT_SPECIFIER) ? [member.component] : [],
+		),
+	);
+	const byKey = new Map<string, SymbolGroupMember[]>();
+	for (const { member, key, imports } of keyed) {
+		const reads = member.component !== undefined && readers.has(member.component);
+		const compared = reads
+			? [...imports.filter((from) => from !== FIELD_AT_EVENT_SPECIFIER), `component ${member.component}`]
+			: imports;
+		const bucket = `${key}\n${compared.join('\n')}`;
 		const list = byKey.get(bucket);
 		if (list) list.push(member);
 		else byKey.set(bucket, [member]);

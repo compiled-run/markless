@@ -127,6 +127,17 @@
 			"set": 825,
 			"reason": "notes a form field as each event fires, on pages opened by a link; only pages with a handler that reads its field load it",
 			"date": "2026-12-22"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": 2,
+			"reason": "two new runtime files: web/fns/field-capture notes a form field at each event, web/fns/field-at-event runs a late handler with that note; apart, so a served page, whose capture is inline, downloads only the second",
+			"date": "2026-12-22"
 		}
 	]
 }
