@@ -28,7 +28,7 @@ export function widgetRootsOf(
 	placement?: WidgetPlacement,
 	importSource?: string,
 ): string[] {
-	const child = childSurfaceOf(surface, componentName, importSource)?.components[componentName];
+	const child = childSurfaceOf(surface, importSource)?.components[componentName];
 	const state = child?.state;
 	if (!child || !state) return [];
 	const cellLess = child.cellLessWidgetRoots ?? [];
@@ -109,7 +109,7 @@ function widgetSiteOf(
 	definitionId: string,
 	path: string,
 ): MarklessWidgetSite | undefined {
-	const child = childSurfaceOf(placed.surface, placed.componentName, placed.importSource)
+	const child = childSurfaceOf(placed.surface, placed.importSource)
 		?.components[placed.componentName];
 	if (!child) return undefined;
 	if (!ownedCellIds(child).some((graphNodeId) => graphNodeId.startsWith(definitionId + '/')))
@@ -134,7 +134,7 @@ export function widgetFallbacksOf(
 	componentName: string,
 	importSource?: string,
 ): ReadonlyArray<string> | undefined {
-	return childSurfaceOf(surface, componentName, importSource)?.components[componentName]
+	return childSurfaceOf(surface, importSource)?.components[componentName]
 		?.widgetFallbacks;
 }
 
@@ -214,15 +214,12 @@ export function staticProjectionChildren(
 	return projectionTextContent(projection.statics);
 }
 
-// The surface that publishes a placed child: its own module, else the import its edge names.
+// The surface that publishes a placed child: the import its edge names, else its own module.
 export function childSurfaceOf(
 	surface: PrerenderDataSurface,
-	componentName: string,
 	importSource?: string,
 ): PrerenderDataSurface | undefined {
-	return surface.components[componentName]
-		? surface
-		: surface.imports[importSource ?? componentName];
+	return importSource ? surface.imports[importSource] : surface;
 }
 
 /**
@@ -238,7 +235,7 @@ export function childrenProjectionChain(
 	componentName: string,
 	importSource?: string,
 ): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
 	if (!own || !definition) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);

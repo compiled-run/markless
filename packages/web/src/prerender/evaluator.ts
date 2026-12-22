@@ -204,7 +204,7 @@ export type PrerenderDataSurface = {
 	readonly imports: Readonly<Record<string, PrerenderDataSurface>>;
 };
 
-export { childEdgeSurface, surfaceImportKey } from './owning-surface.ts';
+export { childEdgeSurface } from './owning-surface.ts';
 
 export type PrerenderLoadSymbol = (symbolId: string) => unknown | Promise<unknown>;
 

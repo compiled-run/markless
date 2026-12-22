@@ -52,7 +52,7 @@ export function boundElementHandlesOf(
 ): string[] {
 	if (seen.has(componentName)) return [];
 	seen.add(componentName);
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
 	if (!own || !definition) return [];
 	return [

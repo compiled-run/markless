@@ -70,6 +70,27 @@ test('buttons inside the fixed rows work after resume', async () => {
 	await tab.close();
 });
 
+test('an import under an alias renders itself beside a component of the page with the same name', async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/aliased`);
+	const imported = tab.locator('[data-imported]');
+	await tab.click('[data-add]');
+	await expect.poll(() => imported.locator('li').allTextContents()).toEqual(['x1 0', 'x2 0']);
+	await imported.locator('li button').last().click();
+	await expect.poll(() => imported.locator('li').allTextContents()).toEqual(['x1 0', 'x2 1']);
+	for (const own of [0, 1, 0]) {
+		await tab.click('[data-flip]');
+		await expect.poll(() => tab.locator('[data-own]').count()).toBe(own);
+		await expect.poll(() => imported.count()).toBe(2 - own);
+	}
+	await imported.last().locator('[data-add]').click();
+	await expect.poll(() => imported.last().locator('li').allTextContents()).toEqual(['x1 0', 'x2 0']);
+	expect(errors).toEqual([]);
+	await tab.close();
+});
+
 test('buttons inside the fixed rows work after a client navigation to the page', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];

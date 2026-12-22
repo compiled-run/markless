@@ -260,7 +260,7 @@ function childrenForwardChain(
 	componentName: string,
 	importSource?: string,
 ): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
 	if (!own || !definition) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
@@ -564,7 +564,7 @@ function applySharedSeeds(
 	read: PrerenderReadSeed,
 	seeded: Map<string, unknown>,
 ): Awaitable<void> {
-	const child = childSurfaceOf(surface, edge.childComponentName, edge.importSource)?.components[
+	const child = childSurfaceOf(surface, edge.importSource)?.components[
 		edge.childComponentName
 	];
 	const initials = child?.initialValues ?? [];
