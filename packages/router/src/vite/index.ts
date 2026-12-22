@@ -37,9 +37,12 @@ import {
 	plannedRevealFiles,
 	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
+	isRecordsWriter,
+	recordsOwner,
 	resolverVirtualModuleSourceFile,
 	routeFilePreloads,
 	routeIdleFiles,
+	type CompiledRecordsAsset,
 	trackedFilesFromBundle,
 	warmEvaluatedImports,
 	symbolVirtualModuleSourceFile,
@@ -628,6 +631,16 @@ function routerConfigPlugin(
 				marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
 				'utf8',
 			).catch(() => undefined);
+			// Every component's module holds records; only these routes' pages name any.
+			const naming = routePreloads.compiledRecords
+				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
+				: {};
+			routePreloads.routes = {
+				...manifest.routes,
+				records: Object.fromEntries(
+					Object.entries(manifest.routes.records ?? {}).filter(([route]) => Object.hasOwn(naming, route)),
+				),
+			};
 		},
 		generateBundle: {
 			// Vite finalizes and propagates importedCss in vite:css-post.
@@ -1448,7 +1461,7 @@ function serverEntrySource(
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeRecordsModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1475,6 +1488,7 @@ function serverEntrySource(
 		`  routeModulePreloads,`,
 		`  routeSsrModulePreloads,`,
 		`  routeIdleModulePreloads,`,
+		`  routeRecordsModulePreloads,`,
 		`  routeFilePreloads,`,
 		`  routeIdleFiles,`,
 		`  routeResumeModules,`,
@@ -1557,6 +1571,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? importMapScript(state.importMap) : '')};`,
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
+				`export const routeRecordsModulePreloads = routePreloadData.records ?? {};`,
 				`export const routeFilePreloads = routePreloadData.files ?? {};`,
 				`export const routeIdleFiles = routePreloadData.idleFiles ?? {};`,
 			];
@@ -1811,6 +1826,15 @@ function routeModulePreloadsFromBundle(input: {
 	const ssr: Record<string, readonly string[]> = {};
 	const styles: Record<string, readonly string[]> = {};
 	const idle: Record<string, readonly string[]> = {};
+	const records: Record<string, readonly string[]> = {};
+	const recordsFiles = new Map<string, string>();
+	const recordsWriters = new Set<string>();
+	for (const chunk of allChunks)
+		for (const id of chunk.moduleIds ?? []) {
+			const owner = recordsOwner(id);
+			if (owner) recordsFiles.set(owner, chunk.fileName);
+			if (isRecordsWriter(id)) recordsWriters.add(chunk.fileName);
+		}
 	for (const [routeFile, routeFileChunks] of routeChunks) {
 		const currentRouteFiles = new Set(routeFileChunks.map((chunk) => chunk.fileName));
 		const chunksByFileName = new Map(
@@ -1963,6 +1987,15 @@ function routeModulePreloadsFromBundle(input: {
 					...[...firstEventPath].filter((fileName) => ssrFileNames.has(fileName)),
 					...[...ssrFileNames].filter((fileName) => !firstEventPath.has(fileName)),
 				].map((fileName) => joinURL(input.base, fileName));
+		const recordsFile = recordsFiles.get(routeFile);
+		if (recordsFile) {
+			const fillFileNames = new Set<string>();
+			for (const fileName of [recordsFile, ...recordsWriters])
+				includeChunk(fillFileNames, { chunks: everyChunk, everyChunk }, fileName);
+			records[routeFile] = [...fillFileNames]
+				.filter((fileName) => !ssrFileNames.has(fileName))
+				.map((fileName) => joinURL(input.base, fileName));
+		}
 		const reveal = resolvesNothing ? undefined : plannedReveal.get(routeFile);
 		if (reveal) {
 			const revealFileNames = new Set<string>();
@@ -1989,6 +2022,7 @@ function routeModulePreloadsFromBundle(input: {
 		ssr,
 		styles,
 		...(Object.keys(idle).length ? { idle } : {}),
+		...(Object.keys(records).length ? { records } : {}),
 		...(Object.keys(files).length ? { files } : {}),
 		...(Object.keys(idleFiles).length ? { idleFiles } : {}),
 	};

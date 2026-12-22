@@ -27,8 +27,14 @@ type Match = {
 	readonly size: number;
 };
 
-/** The compiled records a route's browser code holds, looked up by what they are called without an instance path. */
+/** The compiled records a route's browser code holds. */
 export type CompiledRecordTable = {
+	/** The payload with every record held here served as a reference to it, its paths added to `paths`. */
+	encode<T extends object>(type: RuntimePayloadType, payload: T, paths: InstancePathTable): T;
+};
+
+// Looked up by what they are called without an instance path.
+type KnownRecords = {
 	readonly keys: ReadonlyArray<string>;
 	readonly counts: ReadonlyArray<Readonly<Record<string, number>>>;
 	readonly known: Readonly<Record<string, ReadonlyMap<string, ReadonlyArray<Known>>>>;
@@ -93,7 +99,8 @@ export function createCompiledRecordTable(
 			}),
 		),
 	);
-	return { keys: sources.map(({ key }) => key), counts, known };
+	const table: KnownRecords = { keys: sources.map(({ key }) => key), counts, known };
+	return { encode: (type, payload, paths) => encodeCompiledRecords(type, payload, table, paths) };
 }
 
 // The record's own ids that carry an instance path once a page serves it, each marked host or graph.
@@ -180,10 +187,10 @@ function matchKnown(served: Served, known: Known, limit: number): Match | undefi
  * The payload with every record its route's browser code holds served as a reference to it: `fillCompiledRecords`
  * gives the text back, reading the paths the payload's `instancePaths` lists. A record no compiled one fits is served as it is, so what comes back is always what went in.
  */
-export function encodeCompiledRecords<T extends object>(
+function encodeCompiledRecords<T extends object>(
 	type: RuntimePayloadType,
 	payload: T,
-	table: CompiledRecordTable,
+	table: KnownRecords,
 	paths: InstancePathTable,
 ): T {
 	const used = new Set<number>();

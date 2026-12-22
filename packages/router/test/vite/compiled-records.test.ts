@@ -5,7 +5,8 @@ import { chromium, webkit, type BrowserType } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { decodeProtocolPayloadLists, fillCompiledRecords } from '../../../serializer/src/index.ts';
+import { fillCompiledRecords } from '../../../serializer/src/compiled-records.ts';
+import { decodeProtocolPayloadLists } from '../../../serializer/src/index.ts';
 import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -101,24 +102,39 @@ const script = (html: string, name: 'state' | 'view') =>
 	new RegExp(`<script type="markless/${name}"[^>]*>([\\s\\S]*?)</script>`).exec(html)![1]!;
 
 describe('a page served as references to its compiled records', () => {
-	test('names only records its own route holds, on a first load and on a move, and they read back in full', async () => {
+	test('names only records its own route holds, and they read back in full', async () => {
 		const route = asset.routes['pages/shelf/[id].tsrx'];
 		expect(route?.length).toBeGreaterThan(0);
-		for (const path of ['/shelf/top', `${FRAGMENT_PATH_PREFIX}/shelf/top`]) {
-			const html = await text(path);
-			for (const name of ['state', 'view'] as const) {
-				const served = script(html, name);
-				const { compiled } = JSON.parse(served) as { compiled?: { keys: string[] } };
-				expect(route).toEqual(expect.arrayContaining(compiled!.keys));
-				const records = decodeProtocolPayloadLists(
-					`markless/${name}`,
-					JSON.parse(fillCompiledRecords(served, (key) => asset.modules[key])),
-				) as Record<string, Array<Record<string, unknown>>>;
-				expect(records).not.toHaveProperty('compiled');
-				if (name === 'state')
-					expect(records.computed!.every((record) => typeof record.graphNodeId === 'string')).toBe(true);
-			}
+		const html = await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`);
+		for (const name of ['state', 'view'] as const) {
+			const served = script(html, name);
+			const { compiled } = JSON.parse(served) as { compiled?: { keys: string[] } };
+			expect(route).toEqual(expect.arrayContaining(compiled!.keys));
+			const records = decodeProtocolPayloadLists(
+				`markless/${name}`,
+				JSON.parse(fillCompiledRecords(served, (key) => asset.modules[key])),
+			) as Record<string, Array<Record<string, unknown>>>;
+			expect(records).not.toHaveProperty('compiled');
+			if (name === 'state')
+				expect(records.computed!.every((record) => typeof record.graphNodeId === 'string')).toBe(true);
 		}
+	});
+
+	test('a first document is served its records and preloads no code to fill them in; a page moved to in place preloads it', async () => {
+		const { routes } = JSON.parse(await readFile(join(root, '.output/markless/build/router-client-manifest.json'), 'utf8')) as {
+			routes: { records: Record<string, string[]> };
+		};
+		const fills = routes.records['pages/shelf/[id].tsrx']!;
+		expect(fills.length).toBeGreaterThan(0);
+		const document = await text('/shelf/top');
+		const about = await text(`${FRAGMENT_PATH_PREFIX}/about`);
+		expect(document).not.toContain('"compiled":{');
+		const preloaded = (html: string) => fills.filter((href) => html.includes(`rel="modulepreload" href="${href}"`));
+		expect(preloaded(document)).toEqual([]);
+		expect(preloaded(await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`))).toEqual(fills);
+		expect(routes.records['pages/about.tsrx'] ?? []).toSatisfy((files: string[]) =>
+			files.every((href) => !about.includes(href)),
+		);
 	});
 
 	test('the page whose code holds no such records sends its own', async () => {

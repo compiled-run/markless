@@ -22,7 +22,7 @@
 		"./decode-client": "./src/value-decode-client.ts",
 		"./protocol": "./src/protocol.ts",
 		"./record-templates": "./src/protocol-record-templates.ts",
-		"./compiled-records": "./src/protocol-compiled-records.ts",
+		"./compiled-records": "./src/compiled-records.ts",
 		"./render-data-hosts": "./src/render-data-hosts.ts",
 		"./native-view": "./src/native-view.ts",
 		"./native-device": "./src/native-device.ts",

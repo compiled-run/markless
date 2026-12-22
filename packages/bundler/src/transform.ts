@@ -46,9 +46,8 @@ import {
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 	hasLiveSharedDefinitions,
-	compiledRecordSet,
-	type RecordSet,
 } from '@markless/serializer';
+import { compiledRecordSet, type RecordSet } from '@markless/serializer/compiled-records';
 import type { ProtocolStorageLookup } from '../../serializer/src/payload-script-texts.ts';
 import type {
 	MarklessTransformManifest,
@@ -82,7 +81,7 @@ import {
 import type { PrerenderSettleBoundMap } from '@markless/web/inline/resumer';
 import { injectExecutionLogModuleHook, normalizeExecutionLogMode } from './execution-log.ts';
 import { sharedInlineSourcesModuleId } from './shared-inline-sources.ts';
-import { compiledRecordsSourceReference, servedRenderDataSourceReference } from './served-render-data.ts';
+import { COMPILED_RECORDS_PREFIX, compiledRecordsSourceReference, servedRenderDataSourceReference } from './served-render-data.ts';
 import {
 	compileInlineResumerSources,
 	compilePrerenderInlineResumerSources,
@@ -280,7 +279,7 @@ export function renderDataModuleId(moduleId: string): string {
 
 /** A module's compiled records alone, for a page that refers to them. */
 function compiledRecordsId(encodedModuleId: string): string {
-	return `${MARKLESS_VIRTUAL_PREFIX}render-data-records:${encodedModuleId}`;
+	return `${COMPILED_RECORDS_PREFIX}${encodedModuleId}`;
 }
 
 export function servedRenderDataEntryId(encodedModuleId: string): string {

@@ -20,6 +20,7 @@ import {
 	MARKLESS_VIRTUAL_PREFIX,
 	symbolVirtualModuleSourceFile,
 } from '../source-module.ts';
+import { COMPILED_RECORDS_PREFIX } from '../served-render-data.ts';
 import { rewriteTemplateDynamicImports } from '../template-dynamic-imports.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import type { MarklessEnvironment } from '../types.ts';
@@ -138,7 +139,7 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 	const renderDataSource =
 		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data:`) ||
 		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-served:`) ||
-		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-records:`)
+		normalizedId.startsWith(COMPILED_RECORDS_PREFIX)
 			? marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot())
 			: null;
 	const ownerSource = resolverSource ?? symbolSource ?? renderDataSource;

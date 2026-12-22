@@ -1,6 +1,6 @@
 import type { RuntimePayloadType } from './protocol-client.ts';
 import { PROTOCOL_RECORD_KEYS } from './protocol-record-keys.ts';
-import { encodeCompiledRecords, type CompiledRecordTable } from './protocol-compiled-records-encode.ts';
+import type { CompiledRecordTable } from './protocol-compiled-records-encode.ts';
 import { shareStateRecords } from './protocol-shared-records.ts';
 import {
 	PROTOCOL_TEMPLATED_LISTS,
@@ -184,7 +184,7 @@ export function encodeProtocolPayloadLists<T extends object>(
 	const shared = type === 'markless/state' ? shareStateRecords(served) : served;
 	const keys: Readonly<Record<string, string>> = PROTOCOL_RECORD_KEYS[type];
 	const paths: InstancePathTable = new Map();
-	const payload = compiled ? encodeCompiledRecords(type, shared, compiled, paths) : shared;
+	const payload = compiled ? compiled.encode(type, shared, paths) : shared;
 	let encoded: Record<string, unknown> | undefined =
 		payload === shared ? undefined : { ...(payload as Record<string, unknown>) };
 	const inRows: Record<string, ProtocolTemplatedRecords> = {};

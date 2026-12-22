@@ -289,10 +289,10 @@ export async function assembleSsrContainer(
 						? { state, view: servedView }
 						: payloadRecords,
 					options.compiledRecords &&
-						!options.storagePaint &&
 						executionLog === 'never' &&
 						payloadRecords === requestRecords &&
-						(options.arrives || !wakesItself(state, view, selfWake))
+						// A page's first document would only trade these bytes for a file it does not have yet.
+						options.arrives
 						? (type, payload) => encodeProtocolPayloadLists(type, payload, options.compiledRecords)
 						: encodeProtocolPayloadLists,
 				)
@@ -1393,21 +1393,6 @@ function renderSyncPolicyTableScript(policies: ReadonlyArray<ProtocolSyncPolicy>
 	return policies.length
 		? `<script type="${PROTOCOL_SYNC_POLICY_TABLE_TYPE}">${escapeScriptJson(JSON.stringify(policies))}</script>`
 		: '';
-}
-
-// A document whose runtime starts with no press would read its records at load, so it is served them ready to read.
-function wakesItself(
-	state: ProtocolStatePayload,
-	view: ProtocolViewPayload,
-	selfWake: boolean,
-): boolean {
-	const events = deferredEventNames(view);
-	return (
-		selfWake ||
-		(state.storage?.length ?? 0) > 0 ||
-		events.includes(PROTOCOL_IDLE_EVENT_NAME) ||
-		events.includes(PROTOCOL_VISIBLE_EVENT_NAME)
-	);
 }
 
 function hasEvent(view: ProtocolViewPayload, eventName: string): boolean {

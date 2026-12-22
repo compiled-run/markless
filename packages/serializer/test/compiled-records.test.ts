@@ -2,11 +2,10 @@ import { expect, test } from 'vitest';
 import {
 	compiledRecordSet,
 	createCompiledRecordTable,
-	decodeProtocolPayloadLists,
-	encodeProtocolPayloadLists,
 	fillCompiledRecords,
 	type RecordSet,
-} from '../src/index.ts';
+} from '../src/compiled-records.ts';
+import { decodeProtocolPayloadLists, encodeProtocolPayloadLists } from '../src/index.ts';
 
 const row: RecordSet[] = [
 	{

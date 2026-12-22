@@ -1,12 +1,13 @@
 // The records a page of this build may refer to instead of serving them: what each route's resume module can fill in.
 import { renderDataContentHash } from '@markless/compiler';
-import type { CompiledRecordSource } from '@markless/serializer';
+import { GRAPH_VALUE_PROTOCOL_VERSION, type CompiledRecordSource } from '@markless/serializer';
 import type { MarklessVirtualModule } from '../types.ts';
 import { FILL_COMPILED_RECORDS_EXPORT } from '../source-module.ts';
 import { isResumeSourceRequest, pathname } from '../virtual-ids.ts';
 import { moduleIdFor } from '../module-id.ts';
-import { isCompiledRecordsRequest } from '../served-render-data.ts';
+import { COMPILED_RECORDS_PREFIX, isCompiledRecordsRequest } from '../served-render-data.ts';
 import { renderDataModuleId } from '../transform.ts';
+import { runtimeModuleKey } from './byte-attribution.ts';
 
 export type CompiledRecordsAsset = {
 	readonly routes: Readonly<Record<string, readonly string[]>>;
@@ -15,9 +16,29 @@ export type CompiledRecordsAsset = {
 	readonly builds: Readonly<Record<string, string>>;
 };
 
+/** The module whose compiled records `id` holds, or undefined when it holds none. */
+export function recordsOwner(id: string): string | undefined {
+	const bare = id.startsWith('\0') ? id.slice(1) : id;
+	return bare.startsWith(COMPILED_RECORDS_PREFIX)
+		? decodeURIComponent(bare.slice(COMPILED_RECORDS_PREFIX.length))
+		: undefined;
+}
+
+const RECORDS_WRITER_MODULES: ReadonlySet<string> = new Set([
+	'web/fns/compiled-records',
+	'serializer/compiled-records',
+	'serializer/protocol-compiled-records',
+]);
+
+/** The code that writes a page's named records out: only a page moved to in place runs it. */
+export function isRecordsWriter(id: string): boolean {
+	return RECORDS_WRITER_MODULES.has(runtimeModuleKey(id) ?? '');
+}
+
 type ModuleGraph = {
 	getModuleInfo(id: string): {
 		readonly importedIds: readonly string[];
+		readonly dynamicallyImportedIds: readonly string[];
 		readonly exports?: readonly string[] | null;
 	} | null;
 	getModuleIds(): Iterable<string>;
@@ -56,7 +77,8 @@ export function compiledRecordsAsset(
 			for (const imported of graph.getModuleInfo(from)?.importedIds ?? [])
 				if (holdsRecords(imported)) visit(imported);
 		};
-		for (const imported of info.importedIds) if (holdsRecords(imported)) visit(imported);
+		for (const imported of info.dynamicallyImportedIds)
+			if (holdsRecords(imported)) visit(imported);
 		if (keys.size) routes[route] = [...keys];
 	}
 	return { routes, modules, builds };
@@ -75,5 +97,5 @@ function routeBuild(
 		wiring?.children.forEach(visit);
 	};
 	visit(page);
-	return renderDataContentHash([...keys].sort().join()).slice('mrd1-'.length);
+	return renderDataContentHash([GRAPH_VALUE_PROTOCOL_VERSION, ...[...keys].sort()].join()).slice('mrd1-'.length);
 }

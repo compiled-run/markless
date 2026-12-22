@@ -181,7 +181,7 @@ export async function fillRecords(region: Element, resumeAttribute: string): Pro
 	const route = url
 		? await ((await import(/* @vite-ignore */ moduleHref(url))) as ResumeEntry).routeModule?.(region)
 		: undefined;
-	(route as FillsRecords)?.marklessFillRecords?.(region);
+	await (route as FillsRecords)?.marklessFillRecords?.(region);
 }
 
 // The leaving page's records are the ones the swap before decoded as arriving.

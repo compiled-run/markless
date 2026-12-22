@@ -14,18 +14,12 @@ export {
 	type ProtocolInstancePaths,
 	type ProtocolTemplatedRecords,
 } from './protocol-record-templates.ts';
-export {
-	compiledRecordSet,
-	createCompiledRecordTable,
-	encodeCompiledRecords,
-	type CompiledRecordTable,
-} from './protocol-compiled-records-encode.ts';
-export {
-	fillCompiledRecords,
-	type CompiledRecordRefs,
-	type CompiledRecordSource,
-	type RecordSet,
-} from './protocol-compiled-records.ts';
+export type {
+	CompiledRecordRefs,
+	CompiledRecordSource,
+	CompiledRecordTable,
+	RecordSet,
+} from './compiled-records.ts';
 export { expandSharedRecords } from './protocol-shared-records-decode.ts';
 export { shareStateRecords } from './protocol-shared-records.ts';
 export * from './protocol-validation-storage.ts';
@@ -33,6 +27,7 @@ export * from './resume-record-delta.ts';
 export * from './storage-cookie.ts';
 export * from './storage-slot.ts';
 export * from './value.ts';
+export { GRAPH_VALUE_PROTOCOL_VERSION } from './value-constants.ts';
 export { valueAlongPaths } from './value-paths.ts';
 export { setDataField } from './value-own-field.ts';
 export type * from './native-view.ts';

@@ -25,7 +25,7 @@ import { wakeSharedContainer } from './fns/shared-instances.ts';
 export { wakeSharedContainer };
 
 /** A route's resume module writes the page's payload scripts out in full where they refer to its compiled records. */
-export type FillsRecords = { readonly marklessFillRecords?: (root: object) => void } | undefined;
+export type FillsRecords = { readonly marklessFillRecords?: (root: object) => Promise<void> } | undefined;
 
 type ResumeEntry = {
 	readonly routeModule?: (root: object) => Promise<unknown> | undefined;
@@ -88,7 +88,7 @@ export async function prepareSharedSwap(input: {
 	const load = route?.loadSymbol ?? route?.default?.loadSymbol;
 	if (typeof load !== 'function') return { wake: true };
 	const root = input.root as ResumeDomElement;
-	(route as FillsRecords)?.marklessFillRecords?.(root);
+	await (route as FillsRecords)?.marklessFillRecords?.(root);
 	let decoded: ReturnType<typeof decodePayloadScriptsWithVersion>;
 	try {
 		decoded = decodePayloadScriptsWithVersion(
