@@ -356,25 +356,36 @@ export function gateVerdict(
 	return browserChanges ? 'browser-opens' : 'server-decides';
 }
 
+/** A branch only the browser opens, and what it changes to open it. */
+export type OpenedGate = { readonly gate: BranchGate; readonly changes: string };
+
+/** An opened branch, the component whose markup holds it, and the one it renders when the read is further down. */
+export type GateFound = OpenedGate & {
+	readonly gateSource: string;
+	readonly gateComponent: string;
+	readonly renders?: string;
+};
+
 export function serverReadBranchMessage(input: {
 	readonly source: string;
 	readonly componentName: string;
 	readonly name: string;
-	readonly gate: BranchGate;
-	readonly gateSource: string;
-	/** The component whose markup holds the branch, and the one the branch holds when the read is further down. */
-	readonly gateComponent: string;
-	readonly renders?: string;
-	readonly changes: string;
+	readonly places: ReadonlyArray<GateFound>;
 }): string {
-	const { gate } = input;
-	const at = gate.position ? `${input.gateSource}:${gate.position.line}:${gate.position.column}` : input.gateSource;
-	const keyword = gate.construct.split(' ', 1)[0]!;
-	const shows = input.renders
-		? `<${input.gateComponent}> renders <${input.renders}> only inside ${gate.construct}`
-		: `its @try is only inside ${gate.construct}`;
-	const fix = input.renders
-		? `Render <${input.renders}> outside the ${keyword} and hide it with an attribute, or read the value in <${input.gateComponent}> with the @try around the ${keyword}`
-		: `Put the @try around the ${keyword}, so the page loads the value`;
-	return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of <${input.componentName}> in ${input.source} reads server code, and ${shows}, which shows it only after ${input.changes}. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. ${fix}. If not every visitor may see the value, check that in the code that reads it.`;
+	const told = input.places.map(({ gate, changes, gateSource, gateComponent, renders }) => {
+		const at = gate.position ? `${gateSource}:${gate.position.line}:${gate.position.column}` : gateSource;
+		const keyword = gate.construct.split(' ', 1)[0]!;
+		const shows = renders
+			? `<${gateComponent}> renders <${renders}> only inside ${gate.construct}`
+			: `its @try is only inside ${gate.construct}`;
+		const fix = renders
+			? `Render <${renders}> outside the ${keyword} and hide it with an attribute, or read the value in <${gateComponent}> with the @try around the ${keyword}`
+			: `Put the @try around the ${keyword}, so the page loads the value`;
+		return { at, shows, changes, fix };
+	});
+	const [{ at, shows, changes, fix }] = told as [(typeof told)[number]];
+	if (told.length === 1)
+		return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of <${input.componentName}> in ${input.source} reads server code, and ${shows}, which shows it only after ${changes}. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. ${fix}. If not every visitor may see the value, check that in the code that reads it.`;
+	const places = told.map((each) => `\n  - ${each.at}: ${each.shows}, which shows it only after ${each.changes}. ${each.fix}.`).join('');
+	return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of <${input.componentName}> in ${input.source} reads server code, and it is behind ${told.length} branches that only the browser opens. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. Fix every one:${places}\nIf not every visitor may see the value, check that in the code that reads it.`;
 }

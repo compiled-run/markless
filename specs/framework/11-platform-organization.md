@@ -232,8 +232,8 @@ references:
   in its own chunk that only pages with such a value load; a page without one
   builds byte for byte as before.
   - Shown only in a branch the browser opens: refused at build with
-    `MARKLESS_SERVER_READ_IN_BROWSER_BRANCH`, naming the read and the branch
-    (`packages/bundler/src/server-read-branches.ts`). The server runs an
+    `MARKLESS_SERVER_READ_IN_BROWSER_BRANCH`, naming the read and every
+    such branch, in one message (`packages/bundler/src/server-read-branches.ts`). The server runs an
     async value only where a load of the page renders the `@try` that shows
     it, so in an `@if`, `@switch` or `@for` that starts closed and opens in
     the browser there is no answer to give. The gates are followed across
