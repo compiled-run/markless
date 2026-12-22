@@ -1107,7 +1107,10 @@ function composedBoundaryPrefixes(
 	return { prefix, symbols };
 }
 
-type ArmBehavior = Pick<ResumeArmRecordSet['behaviors'][number], 'inputGraphReads' | 'symbolId'>;
+type BehaviorReads = {
+	readonly inputGraphReads?: ReadonlyArray<{ readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>;
+	readonly symbolId?: string;
+};
 
 // Composed child-owned boundaries load their update symbol through the
 // instance prefix riding boundary.id (c0:boundary:1 -> prefix "c0:"). The
@@ -1159,6 +1162,11 @@ function composedBoundaryArmRecords(
 			graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath, registry),
 		}),
 	});
+	const qualifyBehavior = <T extends BehaviorReads>(behavior: T): T => ({
+		...behavior,
+		...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
+		...(behavior.symbolId && { symbolId: symbol(behavior.symbolId) }),
+	});
 	const contentReadsOf = (branch: unknown): BranchContentReads | undefined => {
 		const reads = (branch as { readonly contentReads?: unknown }).contentReads;
 		return Array.isArray(reads) && reads.length > 0 ? (reads as BranchContentReads) : undefined;
@@ -1202,11 +1210,7 @@ function composedBoundaryArmRecords(
 				repeat.rowBehaviors
 					? {
 							...repeat,
-							rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
-								...behavior,
-								...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
-								symbolId: symbol(behavior.symbolId),
-							})),
+							rowBehaviors: repeat.rowBehaviors.map(qualifyBehavior),
 						}
 					: repeat,
 			),
@@ -1221,13 +1225,7 @@ function composedBoundaryArmRecords(
 			...prefixHost(qualifyRead(update)),
 			...(update.symbolId ? { symbolId: symbol(update.symbolId) } : {}),
 		})),
-		behaviors: set.behaviors.map((behavior) => ({
-			...prefixHost(behavior),
-			...(behavior.inputGraphReads
-				? { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }
-				: {}),
-			...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
-		})),
+		behaviors: set.behaviors.map((behavior) => qualifyBehavior(prefixHost(behavior))),
 		elementHandles: set.elementHandles.map((handle) => ({
 			...prefixHost(handle),
 			handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
@@ -1292,15 +1290,7 @@ function composedBoundaryArmRecords(
 												? { symbolId: symbol(String(update.symbolId)) }
 												: {}),
 										})),
-										...(arm.behaviors && {
-											behaviors: (arm.behaviors as ReadonlyArray<ArmBehavior>).map((behavior) => ({
-												...behavior,
-												...(behavior.inputGraphReads && {
-													inputGraphReads: behavior.inputGraphReads.map(qualifyRead),
-												}),
-												...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
-											})),
-										}),
+										behaviors: ((arm.behaviors ?? []) as ReadonlyArray<BehaviorReads>).map(qualifyBehavior),
 									})),
 								}
 							: {}),
