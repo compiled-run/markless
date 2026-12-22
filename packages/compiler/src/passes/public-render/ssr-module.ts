@@ -1432,6 +1432,12 @@ function emitSsrDataLines(
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
 		return [`if(typeof ${binding.name}!=='undefined')marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},${binding.name});`];
 	});
+	// A computed over an async value is derived by its @try boundary's runner once the value settles.
+	const asyncSettledGraphNodeIds = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.kind === 'computed' && binding.asyncCapable === true ? [binding.id] : [],
+		),
+	);
 	// Derived after the static seed map, so the factory's state nodes are already
 	// readable when the derive runs.
 	const sharedComputedSources = collectSsrSharedComputedSources(input);
@@ -1445,6 +1451,7 @@ function emitSsrDataLines(
 	const allSharedComputedLines = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
+			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
 			(componentGraphNodeIds.has(computed.graphNodeId) ||
 				servedComputedGraphNodeIds.has(computed.graphNodeId))
 				? [computed.graphNodeId]
@@ -1461,12 +1468,6 @@ function emitSsrDataLines(
 	const hoistsSharedComputed = bodyComputedReadsSharedInstance(input, componentName);
 	const sharedComputedLines = hoistsSharedComputed ? [] : allSharedComputedLines;
 	const templateComputedSharedSources = collectSsrTemplateComputedSources(input);
-	// An expression over an async value is derived by its @try boundary's runner once the value settles.
-	const asyncSettledGraphNodeIds = new Set(
-		input.semanticGraph.graphBindings.flatMap((binding) =>
-			binding.kind === 'computed' && binding.asyncCapable === true ? [binding.id] : [],
-		),
-	);
 	const templateComputedLines = input.renderData.initialValues.flatMap((initial) => {
 		// Held in a const so the discriminated narrowing survives into the callback.
 		const value = initial.value;

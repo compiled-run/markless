@@ -82,3 +82,19 @@ test('buttons inside the fixed rows work after a client navigation to the page',
 	expect(errors).toEqual([]);
 	await tab.close();
 });
+
+test('a shared computed over a loaded value is served, and follows a write', async () => {
+	expect((await fetch(`${server!.origin}/orders-plain`)).status).toBe(200);
+	const tab = await browser!.newPage();
+	await tab.goto(`${server!.origin}/orders`);
+	const shown = () =>
+		tab.evaluate(() =>
+			['kept', 'summary', 'first', 'joined'].map(
+				(part) => document.querySelector(`[data-${part}]`)?.textContent,
+			),
+		);
+	expect(await shown()).toEqual(['ac', '2 of 3', 'a', 'a+c']);
+	await tab.click('[data-drop]');
+	await expect.poll(shown).toEqual(['bc', '2 of 3', 'b', 'b+c']);
+	await tab.close();
+});
