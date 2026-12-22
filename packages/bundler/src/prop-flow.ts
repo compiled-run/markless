@@ -8,6 +8,7 @@ import type {
 	SemanticBranchArm,
 	SemanticBranchSite,
 	SemanticComponentPropBinding,
+	ServerKnownComputed,
 } from '@markless/compiler';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '@markless/serializer';
 import {
@@ -17,6 +18,7 @@ import {
 	type BranchGate,
 	type GateVerdict,
 	type BrowserInputs,
+	type HandedProp,
 	type ModuleServerReads,
 } from './server-read-branches.ts';
 
@@ -244,6 +246,15 @@ export type PropFlowRefusal = {
 	readonly sources: ReadonlySet<string>;
 };
 
+/** A server read some caller of its component breaks, and why, in words. */
+export type ChildReadRefusal = { readonly source: string; readonly graphNodeId: string; readonly reason: string };
+
+/** A component whose callers decide a server read, and the computeds of one module that carry a value to it. */
+export type ChildReadProof = {
+	readonly components: ReadonlyArray<{ readonly source: string; readonly componentName: string }>;
+	readonly computed: ReadonlyArray<{ readonly source: string; readonly where: string; readonly passes: string; readonly entries: ReadonlyArray<ServerKnownComputed> }>;
+};
+
 export type ServerReadRefusal = PropFlowRefusal & { readonly docsUrl: string };
 
 type GateFound = {
@@ -255,6 +266,11 @@ type GateFound = {
 	readonly renders?: string;
 };
 
+type ChildReadProofParts = {
+	readonly components: Map<string, ChildReadProof['components'][number]>;
+	readonly computed: ChildReadProof['computed'][number][];
+};
+
 type Recorded = {
 	readonly flow: ModulePropFlow;
 	// A component edge's id to the file its child component lives in.
@@ -263,15 +279,19 @@ type Recorded = {
 
 export class PropFlowRegistry {
 	readonly #modules = new Map<string, Recorded>();
+	// The client compile's facts, kept apart because in dev the server compiles the same module without them.
+	readonly #clientReads = new Map<string, ModuleServerReads>();
 
 	record(source: string, flow: ModulePropFlow, childSources: ReadonlyMap<string, string>): void {
 		this.#modules.set(source, { flow, childSources });
+		if (flow.serverReads) this.#clientReads.set(source, flow.serverReads);
 	}
 
 	/** Replaces the verdicts that read the children's interfaces with the linked compile's reading of the same module. */
 	recordLinked(source: string, flow: ModulePropFlow): void {
 		const recorded = this.#modules.get(source);
 		if (!recorded) return;
+		if (flow.serverReads) this.#clientReads.set(source, flow.serverReads);
 		const live = new Map(flow.edges.map((edge) => [edge.id, edge.liveChildren]));
 		const { projectionArms: _arms, liveComponents: _live, serverReads: _reads, ...rest } = recorded.flow;
 		this.#modules.set(source, {
@@ -380,6 +400,7 @@ export class PropFlowRegistry {
 
 	clear(): void {
 		this.#modules.clear();
+		this.#clientReads.clear();
 	}
 
 	/** One message per prop-decided @if some caller can change, or whose caller the build cannot see. */
@@ -387,6 +408,104 @@ export class PropFlowRegistry {
 		return [...this.decidedRefusals(), ...this.projectionRefusals(), ...this.serverReadRefusals()].map(
 			(refusal) => refusal.message,
 		);
+	}
+
+	/** The server reads that hold only while every caller of their component passes values the server knows. */
+	childReads(): ReadonlyArray<{ readonly source: string; readonly graphNodeId: string }> {
+		return [...this.#clientReads].flatMap(([source, { reads }]) =>
+			reads.flatMap((read) => (read.needs ? [{ source, graphNodeId: read.graphNodeId }] : [])),
+		);
+	}
+
+	/**
+	 * What the recorded callers say about one such read: the caller that passes something else, in words, or what is
+	 * left to check when they all pass. `whole` adds what only a finished build knows: that some caller exists at all.
+	 */
+	childRead(source: string, graphNodeId: string, whole: boolean): string | ChildReadProof {
+		const read = this.#clientReads
+			.get(source)
+			?.reads.find((candidate) => candidate.graphNodeId === graphNodeId);
+		const proof: ChildReadProofParts = { components: new Map(), computed: [] };
+		for (const prop of read?.needs?.props ?? []) {
+			const reason = this.#handsUnknown(source, read!.needs!.componentName, prop, whole, new Set(), proof);
+			if (reason) return reason;
+		}
+		return { components: [...proof.components.values()], computed: proof.computed };
+	}
+
+	#handsUnknown(
+		source: string,
+		componentName: string,
+		prop: string,
+		whole: boolean,
+		seen: Set<string>,
+		proof: ChildReadProofParts,
+	): string | undefined {
+		const key = `${source}\0${componentName}\0${prop}`;
+		if (seen.has(key)) return undefined;
+		seen.add(key);
+		proof.components.set(`${source}\0${componentName}`, { source, componentName });
+		const page = this.#clientReads.get(source)?.page;
+		const isPage = page?.componentName === componentName;
+		if (isPage && !page.addressProps.includes(prop))
+			return `the router gives <${componentName}> in ${source} its prop \`${prop}\`, which is not the page address`;
+		const callers = this.#callerSites(source, componentName);
+		if (whole && !isPage && callers.length === 0)
+			return `the build sees no component that renders <${componentName}> in ${source}`;
+		for (const caller of callers) {
+			const where = `<${caller.edge.parentComponentName}> in ${caller.source}`;
+			for (const value of this.#handed(caller, prop)) {
+				if (value.kind !== 'known')
+					return value.kind === 'changes'
+						? `${where} passes it \`${value.source}\`, which the browser can change`
+						: `${where} passes it \`${value.source}\`, which the build cannot trace to a constant, the page address or loaded data`;
+				if (value.computed?.length)
+					proof.computed.push({ source: caller.source, where, passes: prop, entries: value.computed });
+				for (const name of value.props ?? []) {
+					const deeper = this.#handsUnknown(
+						caller.source,
+						caller.edge.parentComponentName,
+						name === '*' ? prop : name,
+						whole,
+						seen,
+						proof,
+					);
+					if (deeper) return `${where} hands it its own prop \`${name === '*' ? prop : name}\`; ${deeper}`;
+				}
+			}
+		}
+		return undefined;
+	}
+
+	// Everything one call site may give the child as this prop: the prop itself, and a spread that can hold it too.
+	#handed(caller: { readonly source: string; readonly edge: FlowEdge }, prop: string): ReadonlyArray<HandedProp> {
+		const { edge } = caller;
+		const recorded = this.#clientReads.get(caller.source);
+		// A Markdown page records only literal props; in dev, a page compiled for the server alone runs nothing in the browser.
+		if (!recorded)
+			return Object.values(edge.props).every((passed) => passed.kind === 'fixed' && passed.value) && !edge.spread
+				? []
+				: [{ kind: 'untraced', source: prop }];
+		if (prop === 'children' && edge.childCount !== 0) return [{ kind: 'untraced', source: 'children' }];
+		const handed = recorded.handed[edge.id] ?? {};
+		return [handed[prop], handed['*']].filter((value) => value !== undefined);
+	}
+
+	/** Whether every edge of `source` that names this import renders a component of `child`. */
+	rendersOnly(source: string, specifier: string, importedName: string, child: string): boolean {
+		const recorded = this.#modules.get(source);
+		const edges = (recorded?.flow.edges ?? []).filter(
+			(edge) => edge.importSource === specifier && (edge.importedName ?? 'default') === importedName,
+		);
+		return edges.length > 0 && edges.every((edge) => recorded!.childSources.get(edge.id) === child && this.#resolve(source, edge));
+	}
+
+	recorded(source: string): boolean {
+		return this.#modules.has(source);
+	}
+
+	isPage(source: string, componentName: string): boolean {
+		return this.#clientReads.get(source)?.page?.componentName === componentName;
 	}
 
 	/** Server reads the browser can only show by opening a branch no load of the page shows, each with every file its verdict reads. */

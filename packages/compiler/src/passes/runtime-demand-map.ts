@@ -238,7 +238,7 @@ export function createRuntimeDemandMap(
 		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
 		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
 		readonly rendersUpdateMoments?: boolean;
-		/** This module has async values the page asks its own address for after a save (`serverModuleReach.pageReloads`). */
+		/** This module or a component it renders has async values the page asks its own address for after a save. */
 		readonly asksPageAfterSave?: boolean;
 	},
 	demandClass: RuntimeDemandClass,

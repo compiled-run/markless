@@ -23,6 +23,7 @@ import type {
 	SymbolResolverModuleManifest,
 	SymbolResolverPlan,
 } from './artifacts.ts';
+import { componentsAskingPage } from './passes/semantic-graph/idle-records.ts';
 import { memoizedCompile } from './compile-cache.ts';
 import type { SourceSpan } from './diagnostics.ts';
 import { runCompilerPassPipeline } from './pass-pipeline.ts';
@@ -139,7 +140,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 						withSeedsFromProps(
 							withStorageCells(
 								withStaticRowProps(
-									withDerivedProps(artifacts.semanticGraph.moduleGraphInterface, publicRenderInput),
+									withDerivedProps(withPageAsks(artifacts, input), publicRenderInput),
 									publicRenderInput,
 								),
 								storageCellsInput,
@@ -210,6 +211,28 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		triggerGroups: artifacts.triggerGroups,
 		symbolResolverModule: artifacts.symbolResolverModule,
 		symbolResolverModuleManifest: artifacts.symbolResolverModuleManifest,
+	};
+}
+
+function withPageAsks(
+	artifacts: { readonly semanticGraph: SemanticGraphArtifact; readonly serverModuleReach: ServerModuleReachArtifact },
+	input: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces'>,
+): ModuleGraphInterfaceArtifact {
+	const { moduleGraphInterface } = artifacts.semanticGraph;
+	const asking = componentsAskingPage(
+		artifacts.semanticGraph,
+		artifacts.serverModuleReach.pageReloads,
+		input.importedModuleInterfaces,
+	);
+	if (asking.size === 0) return moduleGraphInterface;
+	return {
+		...moduleGraphInterface,
+		render: {
+			...moduleGraphInterface.render,
+			components: moduleGraphInterface.render.components.map((component) =>
+				asking.has(component.componentName) ? { ...component, asksPage: true } : component,
+			),
+		},
 	};
 }
 
@@ -446,6 +469,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						filename: source.filename,
 						source: source.source,
 						serverModuleImports: source.serverModuleImports,
+						childServerReads: source.childServerReads,
 						additionalFrameworkApiSources: source.additionalFrameworkApiSources,
 						pageAddressProps: source.routeRoot ? source.pageAddressProps : undefined,
 						semanticGraph,
@@ -588,7 +612,12 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.updateMoments === true,
 						asksPageAfterSave:
-							(inputs.serverModuleReach as ServerModuleReachArtifact).pageReloads.length > 0,
+							(inputs.serverModuleReach as ServerModuleReachArtifact).pageReloads.length > 0 ||
+							componentsAskingPage(
+								inputs.semanticGraph as SemanticGraphArtifact,
+								[],
+								(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
+							).size > 0,
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),

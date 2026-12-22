@@ -50,7 +50,7 @@ import {
 	readsUnroutedGraphCell,
 } from './composite-reads.ts';
 import { scopedClassValue } from './collect-elements.ts';
-import { readsOnlyFixedValues } from './fixed-prop-value.ts';
+import { fixedPropValue } from './fixed-prop-value.ts';
 import { catchErrorPropScope, computedReads } from './catch-error-cell.ts';
 import {
 	callbackPropArityUnsupportedDiagnostic,
@@ -628,17 +628,14 @@ function componentPropBindings(
 		const rowRead =
 			expression && opaqueSource === source ? rowItemRead(expression, state) : null;
 		const fixedValue =
-			!rowRead &&
-			!constant?.value.ok &&
-			expression !== undefined &&
-			readsOnlyFixedValues(expression, state);
+			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
 			name,
 			source: opaqueSource,
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(fixedValue ? { fixedValue: true as const } : {}),
+			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),
 			...(constant && constant.importedConstants.length > 0

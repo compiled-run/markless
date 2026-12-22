@@ -1,5 +1,6 @@
 import { DEVICE_TARGET_FACTS } from '@markless/compiler/native';
 import type { LiteralComponentInstance } from './prop-flow.ts';
+import { refusedChildReads, type ChildReadGraph } from './child-server-reads.ts';
 import type { InputOptions, Plugin } from 'rolldown';
 import {
 	DEBUGGING_PLAYBOOK_HINT,
@@ -237,6 +238,8 @@ export function createMarklessRolldownPlugin(input: {
 			nestedRowCollections,
 			rowBehaviors,
 			unreachableChildren,
+			refusedChildReads: (graph: ChildReadGraph) =>
+				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
 				source: string,
@@ -453,7 +456,7 @@ export function createMarklessRolldownPlugin(input: {
 			},
 		},
 		async writeBundle(output, bundle) {
-			if (getEnvironment(this) !== 'client') return;
+			if (getEnvironment(this) !== 'client' || internalOptions.clientBuildRunsAgain?.()) return;
 			const root = getRoot();
 			const leaks = root
 				? machinePathLeaks(bundle, machinePathRoots(root), this.getModuleIds())

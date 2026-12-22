@@ -163,3 +163,11 @@ export {
 	importedRowTemplateMints,
 	rowSlotReaderComponents,
 } from './passes/link/row-slot-readers.ts';
+export {
+	moduleNameUses,
+	serverKnownValue,
+	type ModuleNameUses,
+	type ServerKnownComputed,
+	type ServerKnownValue,
+	untracedReadIn,
+} from './passes/server-known-values.ts';

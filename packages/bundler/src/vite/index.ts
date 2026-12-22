@@ -82,6 +82,7 @@ import {
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
+import type { ChildReadRefusal } from '../prop-flow.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
@@ -133,6 +134,8 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	buildResults?: BuildResultsFor;
 	serverModuleImports?: typeof serverModuleImports;
 	serverReadFacts?: typeof moduleServerReads;
+	childServerReads?: { readonly refused: ReadonlyArray<ChildReadRefusal> };
+	clientBuildRunsAgain?: () => boolean;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
@@ -216,6 +219,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			runtimeDemandSources: MarklessRolldownPluginApi['runtimeDemandSources'];
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
+			refusedChildReads: MarklessRolldownPluginApi['refusedChildReads'];
 			styleOrder: MarklessRolldownPluginApi['styleOrder'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 		};
@@ -255,19 +259,29 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	};
 
 	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression) runs once more with it.
+	// So does one with a child's server read that some caller breaks, now compiled as the browser code it is.
+	let brokenChildReads: ReadonlyArray<ChildReadRefusal> = [];
+	rolldownOptions.clientBuildRunsAgain = () => brokenChildReads.length > 0;
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
 		rolldownOptions.joinedKeysRebuild = true;
+		rolldownOptions.childServerReads = { refused: [] };
 		await builder.build(client);
 		const joined = !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys();
 		const collections =
 			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
+		if (!joined && !collections && !rowBehaviors && brokenChildReads.length === 0) return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
-		client.isBuilt = false;
-		await builder.build(client);
+		let refused: ReadonlyArray<ChildReadRefusal> = [];
+		do {
+			refused = [...refused, ...brokenChildReads];
+			rolldownOptions.childServerReads = { refused };
+			brokenChildReads = [];
+			client.isBuilt = false;
+			await builder.build(client);
+		} while (brokenChildReads.length > 0);
 	};
 
 	const marklessPlugin = {
@@ -309,6 +323,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			rolldownOptions.buildResults = devEnabled ? undefined : setupAtBuildTime.api.buildResultsFor;
 			rolldownOptions.serverModuleImports = serverModuleImports;
 			rolldownOptions.serverReadFacts = moduleServerReads;
+			if (devEnabled) rolldownOptions.childServerReads = { refused: [] };
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;
@@ -361,6 +376,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// A build Vite runs without `buildApp`, such as `build()`, never flushes the store, so it settles here.
 			await compileCache?.settle();
+			if (!error && rolldownOptions.childServerReads && command === 'build' && this.environment?.config.consumer === 'client')
+				brokenChildReads = await basePlugin.api.refusedChildReads(this);
 			const rebuildMissing =
 				!error && !rolldownOptions.joinedKeysRebuild && this.environment?.config.consumer === 'client';
 			if (rebuildMissing && !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys())
@@ -614,7 +631,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		appPluginTimingsPlugin(),
 		browserSourceMaps(),
 		...fileModulesPlugins(),
-		browserNodeGuard(),
+		browserNodeGuard(() => brokenChildReads.length > 0),
 		constantSlicesPlugin(),
 		setupAtBuildTime,
 		{
