@@ -94,8 +94,12 @@ navigation updated in place"). Validated by
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an
-`@if` in an `@try` from the same analysis the build uses. One case is
-quiet: a plain `@if` whose test only asks whether one local is null or
+`@if` in an `@try` from the same analysis the build uses. Two cases are
+quiet. The first is content that needs the browser render only for a nested
+`@if` or `@switch` and holds no component, `@try` block or dynamic tag at
+any depth: nothing in it keeps anything, so there is nothing to start fresh
+(`packages/compiler/test/arm-escalation-candidates.test.ts`). The second is a
+plain `@if` whose test only asks whether one local is null or
 undefined (`x === null`, `x != null`, `!x`, `x`), where the only content
 that runs components is the arm shown while the local holds a value and
 every one of those components takes a prop that reads it. Those

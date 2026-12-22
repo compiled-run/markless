@@ -1572,6 +1572,8 @@ type ArmRefusal = {
 	readonly escalatable?: boolean;
 	// What the browser runs instead, in the author's words: "the @try block it holds".
 	readonly runs?: string;
+	// Set when `runs` is an @if or @switch, which keeps nothing of its own.
+	readonly nestedBranch?: true;
 };
 
 type ArmPartsContext = {
@@ -1754,10 +1756,12 @@ function renderBranchArms(
 						(candidate) => candidate.id === branch.branchSiteId,
 					);
 					const quiet =
-						site !== undefined &&
-						input.semanticGraph !== undefined &&
-						refusals.every((refusal) => refusal.runs === undefined) &&
-						armsNeedTheTestedValue(site, input.semanticGraph);
+						(refusals.every((refusal) => refusal.nestedBranch) &&
+							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
+						(site !== undefined &&
+							input.semanticGraph !== undefined &&
+							refusals.every((refusal) => refusal.runs === undefined) &&
+							armsNeedTheTestedValue(site, input.semanticGraph));
 					if (!quiet)
 						diagnostics.push(
 							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
@@ -1784,20 +1788,41 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
 	const interfaces = input.source?.importedModuleInterfaces;
+	for (const slot of armSlots(chunks, branch.armChunkIds)) {
+		if (slot.kind !== 'child-component') continue;
+		const edge = semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+		const imported = edge?.importSource
+			? importedEdgeComponent(edge, interfaces?.[edge.importSource])
+			: undefined;
+		if (edge && (edge.importSource ? imported?.widgets === true : widgets.has(edge.childComponentName)))
+			return true;
+	}
+	return false;
+}
+
+// Whether an arm holds a component or a @try block at any depth: the only content that keeps something a new render loses.
+function armRunsComponents(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	armChunkIds: ReadonlyArray<string>,
+): boolean {
+	for (const slot of armSlots(chunks, armChunkIds))
+		if (slot.kind === 'child-component' || slot.kind === 'async' || slot.kind === 'dynamic-host') return true;
+	return false;
+}
+
+function* armSlots(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	armChunkIds: ReadonlyArray<string>,
+): Generator<SemanticMarkupSlot> {
 	const seen = new Set<string>();
-	const pending = [...branch.armChunkIds];
+	const pending = [...armChunkIds];
 	while (pending.length > 0) {
 		const id = pending.pop()!;
 		if (seen.has(id)) continue;
 		seen.add(id);
 		for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
+			yield slot;
 			if (slot.kind === 'child-component') {
-				const edge = semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-				const imported = edge?.importSource
-					? importedEdgeComponent(edge, interfaces?.[edge.importSource])
-					: undefined;
-				if (edge && (edge.importSource ? imported?.widgets === true : widgets.has(edge.childComponentName)))
-					return true;
 				if (slot.projectionChunkId) pending.push(slot.projectionChunkId);
 			} else if (slot.kind === 'branch') pending.push(...slot.armTemplateIds);
 			else if (slot.kind === 'repeat') pending.push(slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : []));
@@ -1805,7 +1830,6 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 			else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
 		}
 	}
-	return false;
 }
 
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
@@ -1965,9 +1989,9 @@ function renderChunkParts(
 		return null;
 	};
 	// This module's own render answers it; an imported child's content keeps refuse()'s answer.
-	const renderedHere = (detail: string, runs: string) => {
+	const renderedHere = (detail: string, runs: string, nestedBranch?: true) => {
 		if (!context.inline || child?.imported) return refuse(detail);
-		context.refusals?.push({ detail, escalatable: true, runs });
+		context.refusals?.push({ detail, escalatable: true, runs, ...(nestedBranch ? { nestedBranch } : {}) });
 		return null;
 	};
 	const chunk = (child?.chunks ?? renderData.chunks).find(
@@ -2236,6 +2260,7 @@ function renderChunkParts(
 				return renderedHere(
 					armSlotRefusalDetail(slot),
 					`the ${nested?.kind === 'switch' ? '@switch' : '@if'} it holds`,
+					true,
 				);
 			}
 			return refuse(armSlotRefusalDetail(slot));
