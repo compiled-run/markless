@@ -559,7 +559,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	const hasPendingFlush = () => flushPhase !== FLUSH_IDLE || dirtyPaths.length > 0;
 
 	for (const cell of input.cells) {
-		cells.set(cell.graphNodeId, cell.value);
+		// A derived value listed without one stays unseeded, so `write` sees its first `undefined`.
+		if (cell.value !== undefined || !computedNodes.has(cell.graphNodeId))
+			cells.set(cell.graphNodeId, cell.value);
 		if (cell.readInitializer) readInitializers.set(cell.graphNodeId, cell.readInitializer);
 	}
 
