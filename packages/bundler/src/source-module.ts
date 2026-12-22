@@ -1103,7 +1103,7 @@ export function emitResumeModule(input: {
 	readonly lazyRenderDataId?: string;
 	// The same for the served render data, which a page resumed from its served records loads instead.
 	readonly servedRenderDataId?: string;
-	/** The compiled records the build's pages refer to where this module can fill them in. */
+	/** The compiled records a page moved to in place names, where this module can fill them in. */
 	readonly compiledRecordsId?: string;
 	// The page's canonical render-data module, for the component-row mint alone.
 	// `prerenderDataId` is gated on prerendered records, so a plain resumed page
@@ -1310,11 +1310,11 @@ export function emitResumeModule(input: {
 		routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
 		routeSymbols ? emitComposedArmRecordsInstall() : null,
 		fillsRecords
-			? [
-					`import { marklessRecords } from ${singleQuoted(input.compiledRecordsId!)};`,
-					"import { marklessWriteRecords } from '@markless/web/fns/compiled-records';",
-					`export const ${FILL_COMPILED_RECORDS_EXPORT} = (root) => marklessWriteRecords(root, marklessRecords);`,
-				].join('\n')
+			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
+	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes('"compiled":{'))) return;
+	const [{ marklessWriteRecords }, { marklessRecords }] = await Promise.all([import('@markless/web/fns/compiled-records'), import(${singleQuoted(input.compiledRecordsId!)})]);
+	marklessWriteRecords(root, marklessRecords);
+};`
 			: null,
 		stagedPrerender ? emitPrerenderTriggerGroupLoader(input.prerenderTriggerGroups ?? []) : '',
 		resumeContainerEvent.includes('marklessClosurePlanRoute')
@@ -1883,7 +1883,7 @@ function emitResumeContainerEvent(
 						'async function marklessFullResumeHandoff(handoff) {',
 						lifeOpen('\t'),
 						'	handoff.root.__asyncResumeRuntimeStarted = true;',
-						...(fillsRecords ? [`\t${FILL_COMPILED_RECORDS_EXPORT}(handoff.root);`] : []),
+						...(fillsRecords ? [`\tawait ${FILL_COMPILED_RECORDS_EXPORT}(handoff.root);`, lifeCheck('\t')] : []),
 						...armsOpen('\t'),
 						`	const { resumeFromPayloadDocument } = await import(${singleQuoted(resumeEntry)});`,
 						lifeCheck('\t'),

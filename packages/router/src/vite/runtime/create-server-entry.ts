@@ -142,6 +142,8 @@ export interface ServerEntryOptions {
 	readonly compiledRecords?: () => Promise<CompiledRecordsAsset | undefined>;
 	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
+	// What fills in a page that names its compiled records: only a page moved to in place does.
+	readonly routeRecordsModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	// Files a landing's first-render code needs, linked after its code.
 	readonly routeFilePreloads?: Readonly<Record<string, readonly { readonly href: string }[]>>;
 	// Files a page's controls read, fetched at idle when the connection allows: [href, bytes], in the order of the controls.
@@ -478,9 +480,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const linkIntent = fragmentNavigation || prefetches(prefetchPolicy(options.prefetch));
 		// A document load or a fragment swap runs the destination's landing plan, not its client-navigation modules.
 		const destinationPreloads =
-			documentLoads || fragmentNavigation
-				? options.routeSsrModulePreloads
-				: options.routeModulePreloads;
+			fragmentNavigation
+				? arrivalPreloads(options)
+				: documentLoads
+					? options.routeSsrModulePreloads
+					: options.routeModulePreloads;
 		const pageArtifact = routedPageArtifact(
 			renderSsr,
 			baseArtifact,
@@ -569,7 +573,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
-					resumes ? options.routeSsrModulePreloads?.[file] : undefined,
+					resumes
+						? (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file]
+						: undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
@@ -1210,6 +1216,22 @@ function insertHeadHtml(documentHtml: string, headHtml: string): string {
 	const headEnd = documentHtml.indexOf('</head>');
 	if (headEnd === -1) return `${headHtml}${documentHtml}`;
 	return `${documentHtml.slice(0, headEnd)}${headHtml}${documentHtml.slice(headEnd)}`;
+}
+
+const arrivalPreloadsByOptions = new WeakMap<ServerEntryOptions, ServerEntryOptions['routeSsrModulePreloads']>();
+
+/** The code each route's page needs when it is moved to in place: its landing's, and what fills in its records. */
+function arrivalPreloads(options: ServerEntryOptions): ServerEntryOptions['routeSsrModulePreloads'] {
+	const { routeSsrModulePreloads: landing, routeRecordsModulePreloads: records } = options;
+	if (!landing || !records || Object.keys(records).length === 0) return landing;
+	let arrival = arrivalPreloadsByOptions.get(options);
+	if (!arrival) {
+		arrival = Object.fromEntries(
+			Object.entries(landing).map(([file, preloads]) => [file, [...preloads, ...(records[file] ?? [])]]),
+		);
+		arrivalPreloadsByOptions.set(options, arrival);
+	}
+	return arrival;
 }
 
 type CompiledRecordsAsset = {

@@ -11,6 +11,8 @@ import {
 
 // Code nothing needs at landing or navigation time; fetched on first import().
 export const MARKLESS_DEFERRED_PACK = 'markless-deferred';
+// Fetched with a page moved to in place, so it shares no file with code a landing or a press needs.
+export const MARKLESS_RECORDS_PACK = `${MARKLESS_DEFERRED_PACK}-records`;
 // Navigation-only code: fetched on navigation intent, never on a landing page.
 export const MARKLESS_NAVIGATION_PACK_PREFIX = 'navigation:';
 // A navigation pack of closed-arm templates: a landing page preloads it after its markup, a navigation with the rest.

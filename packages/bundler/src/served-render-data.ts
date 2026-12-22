@@ -10,6 +10,8 @@ export function servedRenderDataSourceReference(source: string): string {
 }
 
 export const MARKLESS_COMPILED_RECORDS_QUERY = 'markless-records';
+/** Before the encoded id of the module whose compiled records a virtual module holds. */
+export const COMPILED_RECORDS_PREFIX = 'virtual:markless:render-data-records:';
 
 /** The request for only the compiled records beside a source's served render data. */
 export function compiledRecordsSourceReference(source: string): string {
