@@ -1,6 +1,6 @@
 // Splits a page's resume data scripts into their record lists, raw and gzip.
 import { gzipSync } from 'node:zlib';
-import { decodeProtocolPayloadLists } from '../../../packages/serializer/src/protocol-record-templates.ts';
+import { pageRecords } from './page-records.mjs';
 
 const gzip = (text) => gzipSync(text, { level: 9 }).length;
 const DATA_SCRIPT = /<script type="(markless\/(?:state|view))"[^>]*>([\s\S]*?)<\/script>/g;
@@ -18,9 +18,7 @@ const LISTS = {
 	],
 };
 
-const decodeScript = (type, text) => decodeProtocolPayloadLists(type, JSON.parse(text));
-
-export function resumeDataBreakdown(html, decode = decodeScript) {
+export function resumeDataBreakdown(html, decode = pageRecords()) {
 	const total = { raw: 0, gzip: 0 };
 	const scripts = {};
 	const lists = {};

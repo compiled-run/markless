@@ -80,7 +80,10 @@ for (const app of APPS) {
 		await waitForPort(port);
 		results[app.id] = {};
 		for (const route of app.routes) {
-			const measured = await measurePage(`http://127.0.0.1:${port}${route}`);
+			const measured = await measurePage(
+				`http://127.0.0.1:${port}${route}`,
+				resolve(cwd, '.output/public'),
+			);
 			measured.jsDownloadedAtLoad.families = scriptFamilies(
 				cwd,
 				measured.jsDownloadedAtLoad.perFile,
