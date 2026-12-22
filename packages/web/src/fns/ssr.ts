@@ -94,7 +94,7 @@ type SsrAnchoredRecord = SsrRecord & {
 	readonly startAnchor?: SsrRecord;
 	readonly endAnchor?: SsrRecord;
 };
-type SsrBranchRecord = SsrAnchoredRecord & {
+export type SsrBranchRecord = SsrAnchoredRecord & {
 	readonly testReads?: ReadonlyArray<ComposeGraphRead>;
 	readonly contentReads?: ReadonlyArray<ComposeGraphRead>;
 	readonly symbolId?: string;

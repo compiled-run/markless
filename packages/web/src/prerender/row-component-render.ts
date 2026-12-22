@@ -491,7 +491,7 @@ function renderRowComponentEdge(
 					);
 					// The row chunk is nothing but this edge, so the child's own structure IS the
 					// row's: view composition first, then state, the order composition requires.
-					const composition = marklessSsrComposeView(
+					const placed = marklessSsrComposeView(
 						output.structure!,
 						((projectionChunkId &&
 							input.projectedView?.(
@@ -506,6 +506,7 @@ function renderRowComponentEdge(
 						asyncSnapshots,
 						ownerIdPrefix,
 					);
+					const composition = definition.rowHosts?.follow?.(placed, children) ?? placed;
 					const state = marklessSsrAttachSnapshots(
 						marklessComposeState(emptyRowState(), children),
 						asyncSnapshots,
@@ -584,7 +585,7 @@ function renderRowChunk(
 				),
 			);
 			// The owner's @try records, named by the row each one renders in.
-			const composition = marklessSsrComposeView(
+			const placed = marklessSsrComposeView(
 				rendered.structure,
 				{
 					...emptyRowView(),
@@ -594,6 +595,7 @@ function renderRowChunk(
 				asyncSnapshots,
 				scope.ownerIdPrefix,
 			);
+			const composition = definition.rowHosts?.follow?.(placed, scope.projected) ?? placed;
 			return {
 				html: rendered.html,
 				state: marklessSsrAttachSnapshots(

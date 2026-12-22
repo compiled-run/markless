@@ -36,6 +36,7 @@ import {
 } from './shared.ts';
 import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
+import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
 import { armEscalationCandidateSiteIds } from '../symbol-modules.ts';
@@ -387,6 +388,7 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 				// A build-time gate: the render-data module attaches the per-row record qualifier only here.
 				...(projectsElementsIntoRows(chunks) ? { projectsIntoRows: true } : {}),
+				...(passesRowValues(input, componentName) ? { passesRowValues: true } : {}),
 				// A build-time gate: only a module that spreads attributes hands the renderer the camelCase name table.
 				...(spreadsAttributes(input.renderData.chunks) ? { spreadsAttributes: true } : {}),
 				...rootPropEvents(componentName),

@@ -70,6 +70,32 @@ test('buttons inside the fixed rows work after resume', async () => {
 	await tab.close();
 });
 
+test('an @if a row opened with its own state follows the new item of its row', async () => {
+	const tab = await browser!.newPage();
+	const errors: string[] = [];
+	tab.on('pageerror', (error) => errors.push(String(error)));
+	await tab.goto(`${server!.origin}/opened`);
+	const rows = (list: string) => tab.locator(`[data-${list}] > li`).allTextContents();
+	const openLast = async () => {
+		for (const list of ['entries', 'details']) await tab.locator(`[data-${list}] button`).last().click();
+	};
+	await openLast();
+	await expect.poll(() => rows('entries')).toEqual(['toggleAnn']);
+	await expect.poll(() => rows('details')).toEqual(['toggleAnn']);
+	for (const name of ['Ann!', 'Ann!!']) {
+		await tab.click('[data-rename]');
+		await expect.poll(() => rows('entries')).toEqual([`toggle${name}`]);
+		await expect.poll(() => rows('details')).toEqual([`toggle${name}`]);
+	}
+	await tab.click('[data-append]');
+	await openLast();
+	await tab.click('[data-rename]');
+	await expect.poll(() => rows('entries')).toEqual(['toggleAnn!!!', 'toggleBob!']);
+	await expect.poll(() => rows('details')).toEqual(['togglelong', 'toggleBob!']);
+	expect(errors).toEqual([]);
+	await tab.close();
+});
+
 test('buttons inside the fixed rows work after a client navigation to the page', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];

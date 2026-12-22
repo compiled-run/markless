@@ -1232,6 +1232,13 @@ function renderDataModuleSourceFor(
 	return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;
 }
 
+// Each composes a component's keyed rows; only a component whose rows need one names it.
+const ROW_HOST_MODULES = {
+	marklessRowHosts: 'row-composition',
+	marklessRowValues: 'row-value-arms',
+	marklessRowValueHosts: 'row-value-hosts',
+} as const;
+
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
 	environment: TransformTsrxModuleInput['environment'],
@@ -1296,7 +1303,7 @@ async function prerenderDataModuleSource(
 			.map((module) => [module.symbolId, module]),
 	);
 	const componentEntries: Array<{ name: string; data: string; functions: string[] }> = [];
-	let qualifiesRows = false;
+	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1307,10 +1314,12 @@ async function prerenderDataModuleSource(
 			// gate adds no payload byte to the modules it turns the pass on for.
 			rootsWidget,
 			projectsIntoRows,
+			passesRowValues,
 			spreadsAttributes,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
+			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
@@ -1370,11 +1379,16 @@ async function prerenderDataModuleSource(
 					`${renderDataId}:reader:${String(definition.name)}`,
 				)
 			: undefined;
-		if (projectsIntoRows) qualifiesRows = true;
+		const rowHosts = passesRowValues
+			? projectsIntoRows
+				? 'marklessRowValueHosts'
+				: 'marklessRowValues'
+			: projectsIntoRows && 'marklessRowHosts';
+		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
 		const functions = [
 			...(reader ? [`readResidue:${reader}`] : []),
-			...(projectsIntoRows ? ['rowHosts:marklessRowHosts'] : []),
+			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
 			...(initializers.size
 				? [
@@ -1436,9 +1450,9 @@ async function prerenderDataModuleSource(
 			(entry) =>
 				`import { marklessPrerenderData as ${entry.local} } from ${JSON.stringify(entry.source)};`,
 		),
-		...(qualifiesRows
-			? ["import { marklessRowHosts } from '@markless/web/fns/row-qualified-view';"]
-			: []),
+		...[...rowHostImports].map(
+			(name) => `import { ${name} } from '@markless/web/fns/${ROW_HOST_MODULES[name]}';`,
+		),
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
