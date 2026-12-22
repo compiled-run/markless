@@ -135,6 +135,25 @@ test('a filter link on a page that reads the query only in computed values shows
 	await page.close();
 });
 
+test('a press taken once the page is ready shows its rows in the same frame, however late its code arrived', async () => {
+	const { page, errors } = await open('/jobs');
+	await expect.poll(() => page.locator('[data-list] li').count()).toBe(4);
+	await page.waitForLoadState('networkidle');
+	await page.route('**/*.js', async (route) => {
+		await new Promise((done) => setTimeout(done, 150));
+		await route.continue();
+	});
+	await page.getByRole('link', { name: 'Plumbing', exact: true }).hover();
+	await warmed(page);
+	expect(await clickAndReadNextFrame(page, 'Plumbing')).toEqual({
+		search: '?trade=plumbing',
+		trade: 'plumbing',
+		rows: ['Fix sink', 'Clear drain'],
+	});
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('Back and Forward between query-only entries update the page in place, and page state survives', async () => {
 	const { page, errors, later } = await open('/jobs');
 	await page.locator('[data-presses]').click();

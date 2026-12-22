@@ -27,4 +27,6 @@ export async function marklessFollowPageUrl(
 		path: [],
 		value: { ...props, url: new URL(href) },
 	});
+	// The first write loads the code its readers run, and the next press counts on it.
+	await graph.flush();
 }
