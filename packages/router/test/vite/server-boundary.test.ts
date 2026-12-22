@@ -127,7 +127,12 @@ afterAll(async () => {
 // One refused build serves every test that reads why browser-run code may not reach a server module.
 let refusedBrowserReads: Promise<string> | undefined;
 const browserReadRefusal = () =>
-	(refusedBrowserReads ??= app('server-import', 'server-read-address-and-state').then((root) => buildError(root)));
+	(refusedBrowserReads ??= app(
+		'server-import',
+		'server-pool-import',
+		'server-read-address-and-state',
+		'server-read-shared-helper',
+	).then((root) => buildError(root)));
 
 describe('server-only code and server env values stay out of the browser', () => {
 	test('a page that imports a server/ module at top level stops the build with the import chain', async () => {
@@ -137,7 +142,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 	});
 
 	test('a package reached through a server/ module stops the build at the server/ module', async () => {
-		const message = await buildError(await app('server-pool-import'));
+		const message = await browserReadRefusal();
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
@@ -516,7 +521,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a helper shared by a computed shown before the page and a handler stops the build and names the handler', async () => {
-		const message = await buildError(await app('server-read-shared-helper'));
+		const message = await browserReadRefusal();
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-read-shared-helper.tsrx', 'server/key-size.ts']);
 		expect(message).toContain('handler');
@@ -1364,27 +1369,20 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 				'/other.example/x',
 				'no-store',
 			]);
-		} finally {
-			await page.close();
-		}
-	});
-
-	test('the header on a page address answers the page, so no cache can hold values under it', async () => {
-		const server = await serveReloadApp();
-		try {
-			const answer = await fetch(`${server.origin}/server-read-with-save`, {
+			// The header on a page address answers the page, so no cache can hold values under it.
+			const answer = await fetch(`${page.origin}/server-read-cached?header`, {
 				headers: { [PAGE_VALUES_HEADER]: 'computed%3Arows' },
 			});
 			expect(answer.headers.get('content-type')).toContain('text/html');
 			expect(await answer.text()).toContain('data-save');
 		} finally {
-			await server.close();
+			await page.close();
 		}
 	});
 });
 
 describe('a server read still streaming when the page wakes', () => {
-	test('values on their way with the page are not asked for again, one or two to a @try', async () => {
+	test('values on their way with the page are not asked for again, one or two to a @try, and a save made before they arrive still shows its answer', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
@@ -1395,16 +1393,11 @@ describe('a server read still streaming when the page wakes', () => {
 			expect(await page.tab.textContent('[data-alone]')).toBe('alone: run 1, 0 saved');
 			expect(await page.tab.textContent('[data-pair]')).toBe('left: run 1, 0 saved and right: run 1, 0 saved');
 			expect(page.requests.filter(({ values }) => values !== undefined)).toEqual([]);
-			expect(page.errors).toEqual([]);
-		} finally {
-			await page.close();
-		}
-	});
 
-	test('a save made while they stream still asks for them again, so its answer shows', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
-		try {
+			// The next load is woken and saves before its values arrive.
+			await page.tab.goto(`${page.origin}/server-read-streaming`, { waitUntil: 'commit' });
 			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
+			expect(await page.tab.locator('[data-pair-loading]').count()).toBe(1);
 			await page.tab.click('[data-save]');
 			await page.tab.waitForFunction(() => document.querySelector('[data-saved]')?.textContent === '1');
 			await page.tab.waitForLoadState('networkidle');

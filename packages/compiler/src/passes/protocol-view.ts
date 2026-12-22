@@ -690,11 +690,12 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 				: [];
 		});
 		const mint = liveRowComponentMint(input, repeat, render);
+		const served = mint ? {} : servedRowTemplate(input, repeat, render);
 		const built = fixedRows(input, repeat, render)
 			? { fixed: true as const }
 			: {
 					...mintableEmptyArm(input, render),
-					...(mint ? {} : servedRowTemplate(input, repeat, render)),
+					...served,
 					...mintableRowTemplate(input, render, mint),
 					...mintableRowComponent(mint),
 				};
@@ -803,6 +804,10 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 							indexName,
 						)))
 					? { indexName }
+					: {}),
+				// Row code wires what an @if arm holds, so such a row cannot leave it unloaded.
+				...('rowTemplate' in served && ![...rowEvents, ...rowBehaviors].some((each) => 'arm' in each)
+					? { lazy: true as const }
 					: {}),
 				rowEvents,
 				...(rowBehaviors.length > 0 ? { rowBehaviors } : {}),

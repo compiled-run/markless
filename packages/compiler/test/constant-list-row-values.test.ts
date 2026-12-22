@@ -41,6 +41,7 @@ test.each(['ROWS', 'shown'])(
 			{ path: [0, 4, 0], graphNodeId: 'state:mark', graphPath: [] },
 		]);
 		expect(record).not.toHaveProperty('rowComponent');
+		expect(record?.lazy).toBe(true);
 		expect(codes).toEqual([]);
 	},
 );
@@ -87,4 +88,12 @@ test('a page value in a row whose @if arm holds a list beside a component warns 
 		`<li>${pair}@if (mark > 0) { <div><Icon name="on" /><ol>@for (const tag of ROWS; key tag.id) { <li>{tag.t}</li> }</ol></div> }<u>{mark}</u></li>`,
 	);
 	expect(unpainted.map((entry) => entry.severity)).toEqual(['warning']);
+});
+
+test('a row whose @if holds an event does not leave its row code unloaded', async () => {
+	const { record } = await compile(
+		`<li>${pair}@if (mark >= 0) { <button onClick={() => mark++}>{mark}</button> }</li>`,
+	);
+	expect(record?.rowTemplate?.branchSlots).toHaveLength(1);
+	expect(record).not.toHaveProperty('lazy');
 });
