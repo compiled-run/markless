@@ -98,7 +98,8 @@ export async function bindRunningGraph(
 		for (const id of binding.cellIds) {
 			const now = graph.read(id, []);
 			agreed.set(id, now);
-			if (written.has(id)) {
+			// A cell that moved since it was served was written here, whether or not its subscription has run yet.
+			if (written.has(id) || (!derived.has(id) && base.has(id) && !sameValue(base.get(id), now))) {
 				// Another container may have written other fields while this one's binding loaded.
 				const merged = mergeWrite(base.get(id), binding.instance.cells[id], now);
 				if (!sameValue(merged, now))
@@ -352,39 +353,33 @@ function shapeOf(value: unknown, seen = new Set<object>()): string {
 }
 
 // Plain data, dates, maps and sets compare by structure; any other object only by identity.
-export function sameValue(left: unknown, right: unknown, seen = new Map<object, object>()): boolean {
+// A pair met again is assumed equal; the assumption is dropped if that comparison fails.
+export function sameValue(left: unknown, right: unknown, seen = new Map<object, Set<object>>()): boolean {
 	if (Object.is(left, right)) return true;
 	if (left instanceof Date || right instanceof Date)
 		return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
-	if (left instanceof Map || right instanceof Map)
-		return (
-			left instanceof Map &&
-			right instanceof Map &&
-			left.size === right.size &&
-			[...left].every(([key, value]) => right.has(key) && sameValue(value, right.get(key), seen))
-		);
-	if (left instanceof Set || right instanceof Set)
-		return (
-			left instanceof Set &&
-			right instanceof Set &&
-			left.size === right.size &&
-			[...left].every((value) => right.has(value))
-		);
-	if (!isPlain(left) || !isPlain(right) || Array.isArray(left) !== Array.isArray(right))
+	const a = left as Set<unknown> & Record<string, unknown>;
+	const b = right as Set<unknown> & Record<string, unknown>;
+	const collection = a instanceof Map || a instanceof Set || b instanceof Map || b instanceof Set;
+	if (
+		collection
+			? a?.constructor !== b?.constructor || a.size !== b.size
+			: !isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b) || (Array.isArray(left) && left.length !== (right as unknown[]).length) || Object.keys(a).length !== Object.keys(b).length
+	)
 		return false;
-	if (Array.isArray(left) && left.length !== (right as unknown[]).length) return false;
-	if (seen.get(left) === right) return true;
-	seen.set(left, right);
-	const leftKeys = Object.keys(left);
-	const rightRecord = right as Record<string, unknown>;
-	return (
-		leftKeys.length === Object.keys(right).length &&
-		leftKeys.every(
-			(key) =>
-				Object.hasOwn(rightRecord, key) &&
-				sameValue((left as Record<string, unknown>)[key], rightRecord[key], seen),
-		)
-	);
+	const pairs = seen.get(a) ?? new Set<object>();
+	if (pairs.has(b)) return true;
+	seen.set(a, pairs.add(b));
+	// A map's entries match like a set's members: each unmatched one of `b` stands for one of `a`.
+	const rest = collection ? [...b].filter((value) => !a.has(value)) : [];
+	const same = collection
+		? [...a].every(
+				(value) => b.has(value) || rest.splice(rest.findIndex((other) => sameValue(value, other, seen)) >>> 0, 1).length > 0,
+			)
+		: Object.keys(a).every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key], seen));
+	// A pair shown equal stays known, so shared children compare once; a failed one is forgotten.
+	if (!same) pairs.delete(b);
+	return same;
 }
 
 function isPlain(value: unknown): value is object {
