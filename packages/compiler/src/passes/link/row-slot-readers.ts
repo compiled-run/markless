@@ -18,7 +18,8 @@ type RowMintFlag =
 	| 'nestedRepeats'
 	| 'nestedRowCollection'
 	| 'rowBranchMint'
-	| 'emptyArmSlots';
+	| 'emptyArmSlots'
+	| 'stateBranch';
 
 /** Components whose tree rebuilds rows through a render-data reader, transitively through imports. */
 export function rowSlotReaderComponents(input: RowSlotReaderComponentsInput): ReadonlySet<string> {
@@ -74,7 +75,7 @@ export function rowTemplateMintComponents(
 	return withComposingComponents(new Set(owns ? componentNames : []), input, flag);
 }
 
-function withComposingComponents(
+export function withComposingComponents(
 	reading: Set<string>,
 	input: RowSlotReaderComponentsInput,
 	flag: RowMintFlag,

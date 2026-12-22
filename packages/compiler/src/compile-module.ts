@@ -35,6 +35,7 @@ import { withStaticRowProps } from './passes/link/static-row-props.ts';
 import { withRosterDerivations } from './passes/link/roster-derivations.ts';
 import { withStorageCells } from './passes/link/storage-cells.ts';
 import { withRowSlotReaders } from './passes/link/row-slot-readers.ts';
+import { withStateBranches } from './passes/link/state-branches.ts';
 import { PROJECTION_PROP_NAME } from './passes/public-render/shared-seed-pass.ts';
 import { defaultCompilerPasses } from './pass-registry.ts';
 import { analyzeCaptures, componentComposition } from './passes/capture-analysis.ts';
@@ -136,7 +137,10 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 						withSeedsFromProps(
 							withStorageCells(
 								withStaticRowProps(
-									withDerivedProps(artifacts.semanticGraph.moduleGraphInterface, publicRenderInput),
+									withStateBranches(
+										withDerivedProps(artifacts.semanticGraph.moduleGraphInterface, publicRenderInput),
+										publicRenderInput,
+									),
 									publicRenderInput,
 								),
 								storageCellsInput,

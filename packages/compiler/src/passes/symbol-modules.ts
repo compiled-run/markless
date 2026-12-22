@@ -1807,7 +1807,7 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 }
 
 // A computed counts as a prop when everything it derives from is one: `@if (from <= 0)` is decided by `from`.
-function readsOnlyProps(
+export function readsOnlyProps(
 	graphNodeId: string,
 	semanticGraph: SemanticGraphArtifact | undefined,
 	seen = new Set<string>(),
