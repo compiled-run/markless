@@ -1,34 +1,16 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'pathe';
+import { rm } from 'node:fs/promises';
 import { chromium, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
-import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildFixtureOutput } from '../support/fixture-build.ts';
-import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
-import { emptyList } from './rows-in-browser/empty-list.ts';
-import { readComputed } from './rows-in-browser/read-computed.ts';
-import type { BrowserName, Mode, RowSet } from './rows-in-browser/rows-app.ts';
+import { launchBrowser } from '../../../../../scripts/test-utils/browser.ts';
+import { startFixtureDev, type FixtureDevServer } from '../../support/fixture-dev.ts';
+import type { FoundDefects, SharedApp } from '../found-defects/shared-app.ts';
+import { emptyList } from './empty-list.ts';
+import { readComputed } from './read-computed.ts';
+import { pollIn, type BrowserName, type Mode, type RowSet } from './rows-app.ts';
 
 const rowSets: readonly RowSet[] = [emptyList, readComputed];
 
 // A keyed row that no row template or single-component build covers is rendered in the browser whole when the list gains it: it lands in place, wires its handlers and bindings, and its nested rows grow.
-const packagesRoot = resolve(import.meta.dirname, '../../..');
-
-const document = `import type { Children } from '@markless/core';
-import { Html } from '@markless/router';
-
-export default function Document({ children }: { readonly children?: Children }) @{
-	<Html>
-		<head>
-			<meta charset="utf-8" />
-		</head>
-		<body>{children}</body>
-	</Html>
-}
-`;
-
 const parts = `import { state } from '@markless/core';
 
 export function Icon({ name }: { readonly name: string }) @{
@@ -76,7 +58,7 @@ type Shape = {
 	readonly module?: string;
 	/** What a row's mark text reads once the page's mark counter is at `mark`. */
 	readonly markText?: (mark: number, title: string) => string;
-	readonly afterReverse?: (page: Page) => Promise<void>;
+	readonly afterReverse?: (page: Page, poll: ReturnType<typeof pollIn>) => Promise<void>;
 };
 
 const del = `<button type="button" data-testid="del" onClick={() => (items = items.filter((x) => x.id !== item.id))}>x</button>`;
@@ -99,8 +81,8 @@ const shapes: Record<string, Shape> = {
 	switch: {
 		row: `<li data-testid="row">@switch (item.kind) { @case 'icon': { <><Icon name={item.t} /><Counter label={item.t} /><span data-testid="size">{'#' + (items.indexOf(item) + 1)}</span></> } @default: { <><Icon name={item.t} /><Counter label={item.t} /><span data-testid="mark">{mark}</span></> } }${del}</li>`,
 		features: ['counter', 'mark', 'del'],
-		afterReverse: async (page) => {
-			await expect.poll(() => row(page, 'N3').getByTestId('size').textContent()).toBe('#1');
+		afterReverse: async (page, poll) => {
+			await poll(() => row(page, 'N3').getByTestId('size').textContent()).toBe('#1');
 		},
 	},
 	board: {
@@ -141,12 +123,10 @@ function BoardTag() @{
 	groups: {
 		row: `<li data-testid="row"><Icon name={item.t} /><ol>@for (const tag of item.tags; key tag) { <li><Chip name={tag} /><Counter label={tag} /><u data-testid="mark">{mark}</u><button type="button" data-testid="drop-tag" onClick={() => (items = items.map((x) => (x.id === item.id ? { ...x, tags: x.tags.filter((one) => one !== tag) } : x)))}>-</button></li> }</ol>${grow}${del}</li>`,
 		features: ['counter', 'mark', 'grow', 'del'],
-		afterReverse: async (page) => {
+		afterReverse: async (page, poll) => {
 			const added = row(page, 'N2');
 			await added.getByTestId('drop-tag').last().click();
-			await expect
-				.poll(() => added.getByTestId('tag').allTextContents())
-				.toEqual(['n2-1', 'n2-2']);
+			await poll(() => added.getByTestId('tag').allTextContents()).toEqual(['n2-1', 'n2-2']);
 			expect(await added.getByTestId('mark').allTextContents()).toEqual(['1', '1']);
 		},
 	},
@@ -368,85 +348,22 @@ const pageName = (key: string) =>
 		.map((part) => part[0]!.toUpperCase() + part.slice(1))
 		.join('') + 'Page';
 
-async function writeApp(): Promise<string> {
-	const root = await realpath(
-		await mkdtemp(join(tmpdir(), 'markless-rows-rendered-in-browser-')),
-	);
-	const files: Record<string, string> = {
-		'package.json': '{ "type": "module" }\n',
-		'vite.config.ts': `import { markless } from '@markless/core/vite';
-import { router } from '@markless/router/vite';
-import { ui } from '@markless/ui/vite';
+const files: Record<string, string> = {
+	'src/parts.tsrx': parts,
+	'src/notes.ts': notes,
+	'src/board.tsrx': board,
+	'src/items.ts': items,
+	...ownedPages,
+	...Object.fromEntries(
+		Object.entries(shapes).map(([name, shape]) => [`pages/${name}.tsrx`, pageSource(pageName(name), shape)]),
+	),
+	...Object.assign({}, ...rowSets.map((set) => set.files)),
+};
 
-export default { plugins: [ui(), markless(), router()] };
-`,
-		'document.tsrx': document,
-		'src/parts.tsrx': parts,
-		'src/notes.ts': notes,
-		'src/board.tsrx': board,
-		'src/items.ts': items,
-		...ownedPages,
-		...Object.assign({}, ...rowSets.map((set) => set.files)),
-	};
-	for (const [name, shape] of Object.entries(shapes))
-		files[`pages/${name}.tsrx`] = pageSource(pageName(name), shape);
-	for (const [path, source] of Object.entries(files)) {
-		await mkdir(dirname(join(root, path)), { recursive: true });
-		await writeFile(join(root, path), source);
-	}
-	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
-	for (const pkg of ['core', 'router'])
-		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-	await symlink(
-		join(packagesRoot, 'headless/components'),
-		join(root, 'node_modules/@markless/ui'),
-		'dir',
-	);
-	await symlink(
-		join(packagesRoot, 'router/node_modules/nitro'),
-		join(root, 'node_modules/nitro'),
-		'dir',
-	);
-	return root;
-}
-
-let buildRoot: string;
+let builtOrigin: () => string;
 let devRoot: string;
-let built: BuiltServer;
 let dev: FixtureDevServer;
-let buildOutput = '';
 const browsers: Partial<Record<BrowserName, Browser>> = {};
-
-beforeAll(async () => {
-	[buildRoot, devRoot] = await Promise.all([writeApp(), writeApp()]);
-	const nodeEnv = process.env.NODE_ENV;
-	process.env.NODE_ENV = 'production';
-	try {
-		buildOutput = await buildFixtureOutput({
-			root: buildRoot,
-			configFile: join(buildRoot, 'vite.config.ts'),
-			logLevel: 'warn',
-		});
-	} finally {
-		if (nodeEnv === undefined) delete process.env.NODE_ENV;
-		else process.env.NODE_ENV = nodeEnv;
-	}
-	built = await startBuiltServer(join(buildRoot, '.output/server/index.mjs'), {
-		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
-	});
-	dev = await startFixtureDev(devRoot);
-	browsers.chromium = await launchBrowser(chromium);
-	browsers.webkit = await launchBrowser(webkit);
-}, 300_000);
-
-afterAll(async () => {
-	await built?.close('SIGKILL');
-	await dev?.close();
-	await browsers.chromium?.close();
-	await browsers.webkit?.close();
-	if (buildRoot) await rm(buildRoot, { recursive: true, force: true });
-	if (devRoot) await rm(devRoot, { recursive: true, force: true });
-}, 60_000);
 
 async function visit(
 	browserName: BrowserName,
@@ -455,7 +372,7 @@ async function visit(
 	run: (page: Page) => Promise<void>,
 ) {
 	const context = await browsers[browserName]!.newContext({
-		baseURL: mode === 'build' ? built.origin : dev.origin,
+		baseURL: mode === 'build' ? builtOrigin() : dev.origin,
 	});
 	try {
 		const page = await context.newPage();
@@ -497,95 +414,78 @@ const listOrder = (page: Page) =>
 		);
 
 async function journey(browserName: BrowserName, mode: Mode, name: string) {
+	const poll = pollIn(mode);
 	const shape = shapes[name]!;
 	const has = (feature: Feature) => shape.features.includes(feature);
 	const before = shape.empty ? [] : ['A'];
 	await visit(browserName, mode, `/${name}`, async (page) => {
 		expect(await titles(page)).toEqual(before);
 		await page.getByTestId('add').click();
-		await expect.poll(() => listOrder(page)).toEqual([...before, 'N2', 'tail']);
+		await poll(() => listOrder(page)).toEqual([...before, 'N2', 'tail']);
 		const added = row(page, 'N2');
 		if (has('counter')) {
 			await added.getByTestId('count').first().click();
-			await expect
-				.poll(() => added.getByTestId('count').first().textContent())
-				.toMatch(/ 1$/);
+			await poll(() => added.getByTestId('count').first().textContent()).toMatch(/ 1$/);
 			if (!shape.empty)
 				expect(await row(page, 'A').getByTestId('count').textContent()).toMatch(/ 0$/);
 		}
 		if (has('mark')) {
 			await page.getByTestId('bump').click();
-			await expect
-				.poll(() => added.getByTestId('mark').textContent())
-				.toBe((shape.markText ?? String)(1, 'N2'));
+			await poll(() => added.getByTestId('mark').textContent()).toBe((shape.markText ?? String)(1, 'N2'));
 			if (!shape.empty)
 				expect(await row(page, 'A').getByTestId('mark').textContent()).toBe(
 					(shape.markText ?? String)(1, 'A'),
 				);
 		}
 		if (has('open')) {
-			await expect
-				.poll(() => page.getByTestId('open').allTextContents())
-				.toEqual(['only A', 'only N2']);
+			await poll(() => page.getByTestId('open').allTextContents()).toEqual(['only A', 'only N2']);
 			expect(await added.getByTestId('count').textContent()).toMatch(/ 1$/);
 		}
 		if (has('pick')) {
 			await added.getByTestId('pick').click();
-			await expect
-				.poll(() => page.getByTestId('picked').allTextContents())
-				.toEqual(['N2', 'N2']);
+			await poll(() => page.getByTestId('picked').allTextContents()).toEqual(['N2', 'N2']);
 			expect(await added.getByTestId('count').textContent()).toMatch(/ 1$/);
 		}
 		if (has('grow')) {
 			await added.getByTestId('grow').click();
-			await expect
-				.poll(() => added.getByTestId('tag').allTextContents())
-				.toEqual(['n2-1', 'n2-2']);
+			await poll(() => added.getByTestId('tag').allTextContents()).toEqual(['n2-1', 'n2-2']);
 			await added.getByTestId('grow').click();
-			await expect
-				.poll(() => added.getByTestId('tag').allTextContents())
-				.toEqual(['n2-1', 'n2-2', 'n2-3']);
+			await poll(() => added.getByTestId('tag').allTextContents()).toEqual(['n2-1', 'n2-2', 'n2-3']);
 		}
 		if (has('board')) {
-			await expect.poll(() => added.getByTestId('board-tag').textContent()).toBe('board');
+			await poll(() => added.getByTestId('board-tag').textContent()).toBe('board');
 			await page.getByTestId('rename').click();
-			await expect.poll(() => added.getByTestId('board-tag').textContent()).toBe('renamed');
+			await poll(() => added.getByTestId('board-tag').textContent()).toBe('renamed');
 		}
 		if (has('note')) {
-			await expect.poll(() => added.getByTestId('note').textContent()).toBe('note 0');
+			await poll(() => added.getByTestId('note').textContent()).toBe('note 0');
 			await page.getByTestId('ask').click();
-			await expect
-				.poll(() => page.getByTestId('note').allTextContents())
-				.toEqual(['note 1', 'note 1']);
+			await poll(() => page.getByTestId('note').allTextContents()).toEqual(['note 1', 'note 1']);
 		}
 		await page.getByTestId('add').click();
-		await expect.poll(() => listOrder(page)).toEqual([...before, 'N2', 'N3', 'tail']);
+		await poll(() => listOrder(page)).toEqual([...before, 'N2', 'N3', 'tail']);
 		await page.getByTestId('reverse').click();
-		await expect.poll(() => listOrder(page)).toEqual(['N3', 'N2', ...before, 'tail']);
+		await poll(() => listOrder(page)).toEqual(['N3', 'N2', ...before, 'tail']);
 		if (has('counter'))
 			expect(await row(page, 'N2').getByTestId('count').first().textContent()).toMatch(/ 1$/);
-		await shape.afterReverse?.(page);
+		await shape.afterReverse?.(page, poll);
 		await page.getByTestId('drop').click();
-		await expect.poll(() => listOrder(page)).toEqual(['N2', ...before, 'tail']);
+		await poll(() => listOrder(page)).toEqual(['N2', ...before, 'tail']);
 		const count = await row(page, 'N2').getByTestId('tag').count();
 		await page.getByTestId('edit').click();
-		await expect
-			.poll(() => listOrder(page))
-			.toEqual(['N2!', ...before.map((title) => title + '!'), 'tail']);
+		await poll(() => listOrder(page)).toEqual(['N2!', ...before.map((title) => title + '!'), 'tail']);
 		if (has('grow')) {
 			const tags = row(page, 'N2!').getByTestId('tag');
 			await expect.poll(() => tags.count()).toBe(count);
 			await row(page, 'N2!').getByTestId('grow').click();
-			await expect.poll(() => tags.count()).toBe(count + 1);
+			await poll(() => tags.count()).toBe(count + 1);
 		}
 		if (has('open')) {
 			await row(page, 'N2!').getByTestId('open').click();
-			await expect.poll(() => listOrder(page)).toEqual(['N2!', 'tail']);
+			await poll(() => listOrder(page)).toEqual(['N2!', 'tail']);
 		} else if (has('del')) {
 			await row(page, 'N2!').getByTestId('del').click();
-			await expect
-				.poll(() => listOrder(page))
-				.toEqual([...before.map((title) => title + '!'), 'tail']);
+			await poll(() => listOrder(page)).toEqual([...before.map((title) => title + '!'), 'tail']);
 		}
 	});
 }
@@ -593,132 +493,155 @@ async function journey(browserName: BrowserName, mode: Mode, name: string) {
 // Between them these hold components, a nested list and a @switch, so they run in both browsers, built and in dev; every other list runs once.
 const everywhere = ['switch', 'groups'];
 
-describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
-	describe.each(['build', 'dev'] as const)('%s', (mode) => {
-		const runsAll = browserName === 'chromium' && mode === 'build';
+function tests({ origin, buildOutput, writeApp }: SharedApp) {
+	builtOrigin = origin;
 
-		test.each(runsAll ? Object.keys(shapes) : everywhere)(
-			'%s: a row the list gains renders in place, wires its handlers and bindings, and later writes still apply',
-			(name) => journey(browserName, mode, name),
-		);
+	beforeAll(async () => {
+		devRoot = await writeApp(files);
+		dev = await startFixtureDev(devRoot);
+		browsers.chromium = await launchBrowser(chromium);
+		browsers.webkit = await launchBrowser(webkit);
+	}, 120_000);
 
-		for (const set of rowSets)
-			set.tests({ browserName, mode, visit: (path, run) => visit(browserName, mode, path, run) });
+	afterAll(async () => {
+		await dev?.close();
+		await browsers.chromium?.close();
+		await browsers.webkit?.close();
+		if (devRoot) await rm(devRoot, { recursive: true, force: true });
+	}, 60_000);
 
-		if (!runsAll) return;
+	describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
+		describe.each(['build', 'dev'] as const)('%s', (mode) => {
+			const runsAll = browserName === 'chromium' && mode === 'build';
 
-		test('a row shows the component in the @if or @switch arm page state picks, and the rest of the row stays', async () => {
-			await visit(browserName, mode, '/opened', async (page) => {
-				const rows = (list: string) =>
-					page.getByTestId(list).evaluate((ul) => Array.from(ul.children, (li) => li.textContent!.trim()));
-				const count = page.getByTestId('opened').getByTestId('count');
-				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 00close']);
-				await count.click();
-				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 10close']);
-				await page.getByTestId('open-x').click();
-				await expect.poll(() => rows('fixed')).toEqual(['XX 0', 'Y']);
-				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
-				await page.getByTestId('fixed').getByTestId('count').click();
-				await expect.poll(() => rows('fixed')).toEqual(['XX 1', 'Y']);
-				await page.getByTestId('open-y').click();
-				await expect.poll(() => rows('fixed')).toEqual(['X', 'YY 0']);
-				const button = await page.getByTestId('open-a').elementHandle();
-				await page.getByTestId('open-a').click();
-				await expect.poll(() => rows('opened')).toEqual(['AA 00close', 'Bshut']);
-				await count.click();
-				await page.getByTestId('bump').click();
-				await expect.poll(() => rows('opened')).toEqual(['AA 11close', 'Bshut']);
-				await expect.poll(() => rows('switched')).toEqual(['onstill onA 0', 'onstill onB 0']);
-				await page.getByTestId('switched').getByTestId('count').first().click();
-				await expect.poll(() => rows('switched')).toEqual(['onstill onA 1', 'onstill onB 0']);
-				expect(await button!.evaluate((node) => node.isConnected)).toBe(true);
-				await page.getByTestId('close').click();
-				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
-				await page.getByTestId('open-a').click();
-				await expect.poll(() => rows('opened')).toEqual(['AA 01close', 'Bshut']);
-				await page.getByTestId('add').click();
-				await page.getByTestId('open-c').click();
-				await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut', 'CC 01close']);
-				await count.click();
-				await page.getByTestId('reverse').click();
-				await expect.poll(() => rows('opened')).toEqual(['CC 11close', 'Bshut', 'Ashut']);
-			});
-		});
+			test.each(runsAll ? Object.keys(shapes) : everywhere)(
+				'%s: a row the list gains renders in place, wires its handlers and bindings, and later writes still apply',
+				(name) => journey(browserName, mode, name),
+			);
 
-		test.each(['composed', 'refetched'])(
-			'%s: a list its page or an async value feeds draws what it gains, and keeps every row live',
-			async (name) => {
-				await visit(browserName, mode, `/${name}`, async (page) => {
-					await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
-					await row(page, 'I0').getByTestId('count').first().click();
-					await page.getByTestId('add').click();
-					await expect.poll(() => listOrder(page)).toEqual(['I0', 'I1', 'tail']);
-					expect(await row(page, 'I0').getByTestId('count').first().textContent()).toBe(
-						'I0 1',
-					);
-					const added = row(page, 'I1');
-					await added.getByTestId('tag').getByTestId('count').click();
-					await expect
-						.poll(() => added.getByTestId('count').allTextContents())
-						.toEqual(['I1 0', 'i1-1 1']);
+			for (const set of rowSets)
+				set.tests({ browserName, mode, visit: (path, run) => visit(browserName, mode, path, run) });
+
+			if (!runsAll) return;
+
+			test('a row shows the component in the @if or @switch arm page state picks, and the rest of the row stays', async () => {
+				await visit(browserName, mode, '/opened', async (page) => {
+					const rows = (list: string) =>
+						page.getByTestId(list).evaluate((ul) => Array.from(ul.children, (li) => li.textContent!.trim()));
+					const count = page.getByTestId('opened').getByTestId('count');
+					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 00close']);
+					await count.click();
+					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'BB 10close']);
+					await page.getByTestId('open-x').click();
+					await expect.poll(() => rows('fixed')).toEqual(['XX 0', 'Y']);
+					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
+					await page.getByTestId('fixed').getByTestId('count').click();
+					await expect.poll(() => rows('fixed')).toEqual(['XX 1', 'Y']);
+					await page.getByTestId('open-y').click();
+					await expect.poll(() => rows('fixed')).toEqual(['X', 'YY 0']);
+					const button = await page.getByTestId('open-a').elementHandle();
+					await page.getByTestId('open-a').click();
+					await expect.poll(() => rows('opened')).toEqual(['AA 00close', 'Bshut']);
+					await count.click();
 					await page.getByTestId('bump').click();
-					await page.getByTestId('tone-up').click();
-					await expect
-						.poll(() => page.getByTestId('mark').allTextContents())
-						.toEqual(['1', '1']);
-					await expect
-						.poll(() => page.getByTestId('tone').allTextContents())
-						.toEqual(['loud', 'loud']);
-					await expect
-						.poll(() => page.getByTestId('open').allTextContents())
-						.toEqual(['I0', 'I1']);
-					expect(await added.getByTestId('count').allTextContents()).toEqual([
-						'I1 0',
-						'i1-1 1',
-					]);
-					await added.getByTestId('del').click();
-					if (name === 'composed')
+					await expect.poll(() => rows('opened')).toEqual(['AA 11close', 'Bshut']);
+					await expect.poll(() => rows('switched')).toEqual(['onstill onA 0', 'onstill onB 0']);
+					await page.getByTestId('switched').getByTestId('count').first().click();
+					await expect.poll(() => rows('switched')).toEqual(['onstill onA 1', 'onstill onB 0']);
+					expect(await button!.evaluate((node) => node.isConnected)).toBe(true);
+					await page.getByTestId('close').click();
+					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut']);
+					await page.getByTestId('open-a').click();
+					await expect.poll(() => rows('opened')).toEqual(['AA 01close', 'Bshut']);
+					await page.getByTestId('add').click();
+					await page.getByTestId('open-c').click();
+					await expect.poll(() => rows('opened')).toEqual(['Ashut', 'Bshut', 'CC 01close']);
+					await count.click();
+					await page.getByTestId('reverse').click();
+					await expect.poll(() => rows('opened')).toEqual(['CC 11close', 'Bshut', 'Ashut']);
+				});
+			});
+
+			test.each(['composed', 'refetched'])(
+				'%s: a list its page or an async value feeds draws what it gains, and keeps every row live',
+				async (name) => {
+					await visit(browserName, mode, `/${name}`, async (page) => {
 						await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
-					else
+						await row(page, 'I0').getByTestId('count').first().click();
+						await page.getByTestId('add').click();
+						await expect.poll(() => listOrder(page)).toEqual(['I0', 'I1', 'tail']);
+						expect(await row(page, 'I0').getByTestId('count').first().textContent()).toBe(
+							'I0 1',
+						);
+						const added = row(page, 'I1');
+						await added.getByTestId('tag').getByTestId('count').click();
+						await expect
+							.poll(() => added.getByTestId('count').allTextContents())
+							.toEqual(['I1 0', 'i1-1 1']);
+						await page.getByTestId('bump').click();
+						await page.getByTestId('tone-up').click();
+						await expect
+							.poll(() => page.getByTestId('mark').allTextContents())
+							.toEqual(['1', '1']);
 						await expect
 							.poll(() => page.getByTestId('tone').allTextContents())
-							.toEqual(['i1', 'i1']);
-				});
-			},
-		);
+							.toEqual(['loud', 'loud']);
+						await expect
+							.poll(() => page.getByTestId('open').allTextContents())
+							.toEqual(['I0', 'I1']);
+						expect(await added.getByTestId('count').allTextContents()).toEqual([
+							'I1 0',
+							'i1-1 1',
+						]);
+						await added.getByTestId('del').click();
+						if (name === 'composed')
+							await expect.poll(() => listOrder(page)).toEqual(['I0', 'tail']);
+						else
+							await expect
+								.poll(() => page.getByTestId('tone').allTextContents())
+								.toEqual(['i1', 'i1']);
+					});
+				},
+			);
 
-		test('constant: every row of a list that never changes follows the page, and keeps its components', async () => {
-			await visit(browserName, mode, '/constant', async (page) => {
-				const texts = (id: string) => page.getByTestId(id).allTextContents();
-				const counter = page.getByTestId('row').first().getByTestId('count');
-				await counter.click();
-				await expect.poll(() => counter.textContent()).toBe('A 1');
-				for (const mark of ['1', '2']) {
-					await page.getByTestId('bump').click();
-					await expect.poll(() => texts('mark')).toEqual(['A:' + mark, 'B:' + mark]);
-					await expect.poll(() => texts('plain')).toEqual([mark, mark]);
-					await expect.poll(() => texts('nested')).toEqual([mark, mark, mark]);
-					await expect.poll(() => texts('beside')).toEqual([mark, mark]);
-					await expect.poll(() => texts('open')).toEqual(['A', 'B']);
-				}
-				expect(
-					await page
-						.getByTestId('mark')
-						.evaluateAll((marks) => marks.map((each) => each.getAttribute('data-mark'))),
-				).toEqual(['a2', 'b2']);
-				expect(
-					await page
-						.getByTestId('host')
-						.evaluateAll((rows) => rows.map((each) => each.getAttribute('data-mark') + each.querySelectorAll('em').length)),
-				).toEqual(['a21', 'b20']);
-				await counter.click();
-				await expect.poll(() => counter.textContent()).toBe('A 2');
+			test('constant: every row of a list that never changes follows the page, and keeps its components', async () => {
+				await visit(browserName, mode, '/constant', async (page) => {
+					const texts = (id: string) => page.getByTestId(id).allTextContents();
+					const counter = page.getByTestId('row').first().getByTestId('count');
+					await counter.click();
+					await expect.poll(() => counter.textContent()).toBe('A 1');
+					for (const mark of ['1', '2']) {
+						await page.getByTestId('bump').click();
+						await expect.poll(() => texts('mark')).toEqual(['A:' + mark, 'B:' + mark]);
+						await expect.poll(() => texts('plain')).toEqual([mark, mark]);
+						await expect.poll(() => texts('nested')).toEqual([mark, mark, mark]);
+						await expect.poll(() => texts('beside')).toEqual([mark, mark]);
+						await expect.poll(() => texts('open')).toEqual(['A', 'B']);
+					}
+					expect(
+						await page
+							.getByTestId('mark')
+							.evaluateAll((marks) => marks.map((each) => each.getAttribute('data-mark'))),
+					).toEqual(['a2', 'b2']);
+					expect(
+						await page
+							.getByTestId('host')
+							.evaluateAll((rows) => rows.map((each) => each.getAttribute('data-mark') + each.querySelectorAll('em').length)),
+					).toEqual(['a21', 'b20']);
+					await counter.click();
+					await expect.poll(() => counter.textContent()).toBe('A 2');
+				});
 			});
 		});
 	});
-});
 
-test('the build warns about no row the browser renders', () => {
-	expect(buildOutput).not.toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
-	expect(buildOutput).not.toContain('MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED');
-});
+	test('the build warns about no row the browser renders', () => {
+		expect(buildOutput()).not.toContain('MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED');
+		expect(buildOutput()).not.toContain('MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED');
+	});
+}
+
+export const rowsRenderedInBrowser: FoundDefects = {
+	files,
+	tests: (app) => describe('rows the browser renders', () => tests(app)),
+};
