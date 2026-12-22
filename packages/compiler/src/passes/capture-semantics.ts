@@ -40,6 +40,8 @@ export type SymbolSourceSemantics = {
 	 * expression such as `props.onSelect` matches the read it came from.
 	 */
 	invokes(expression: string): boolean;
+	/** True when `expression` is passed as it stands to a call, whose callee may call it. */
+	passesToCall(expression: string): boolean;
 	/**
 	 * The property names `name` is read through when every free use of it is a
 	 * static member read (`props.title`, `props['title']`), or null when any use
@@ -101,6 +103,7 @@ const UNANALYZABLE_SOURCE: SymbolSourceSemantics = {
 	freeNames: new Set(),
 	analysisFailed: true,
 	invokes: () => false,
+	passesToCall: () => false,
 	staticMemberKeys: () => null,
 	absentUse: (name) => ({ kind: 'use', source: name, offset: 0 }),
 	memberChain: null,
@@ -113,6 +116,7 @@ const SOURCELESS_SYMBOL: SymbolSourceSemantics = {
 	freeNames: new Set(),
 	analysisFailed: false,
 	invokes: () => false,
+	passesToCall: () => false,
 	staticMemberKeys: () => new Set(),
 	absentUse: () => null,
 	memberChain: null,
@@ -125,12 +129,14 @@ function symbolSourceSemantics(source: string): SymbolSourceSemantics {
 	if (!module) return UNANALYZABLE_SOURCE;
 
 	const calleeSources = calleeSourceText(module);
+	const argumentSources = argumentSourceText(module);
 	const absentUses = new Map<string, AbsentUse | null>();
 
 	return {
 		freeNames: freeValueNames(module),
 		analysisFailed: false,
 		invokes: (expression) => calleeSources.has(expression),
+		passesToCall: (expression) => argumentSources.has(expression),
 		staticMemberKeys: (name) => staticMemberKeys(module, name),
 		ownTurnSource: ownTurnSource(module, source),
 		absentUse(name, key) {
@@ -193,6 +199,13 @@ function calleeSourceText(module: Module): ReadonlySet<string> {
 	}
 
 	return callees;
+}
+
+function argumentSourceText(module: Module): ReadonlySet<string> {
+	const passed = new Set<string>();
+	for (const call of findAll(module.program, ['CallExpression', 'NewExpression']) as unknown as Array<{ arguments: ReadonlyArray<{ start: number; end: number }> }>)
+		for (const argument of call.arguments) passed.add(module.source.slice(argument.start, argument.end));
+	return passed;
 }
 
 function staticMemberKeys(module: Module, name: string): ReadonlySet<string> | null {

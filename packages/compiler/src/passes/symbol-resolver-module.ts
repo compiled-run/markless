@@ -70,7 +70,9 @@ export function emitSymbolResolverModule(input: SymbolResolverModuleInput): stri
 					'\t\tconst pendingCallbacks = [];',
 					'\t\tconst capture = createCaptureContext(context, bound);',
 					'\t\tconst result = await base({ ...context, graph: createBoundGraph(context, bound, capture, pendingCallbacks), capture });',
-					'\t\tawait Promise.all(pendingCallbacks);',
+					(input.boundSymbols ?? []).some((row) => row.behavior)
+						? '\t\tif (!bound.behavior) await Promise.all(pendingCallbacks);'
+						: '\t\tawait Promise.all(pendingCallbacks);',
 					'\t\treturn result;',
 					'\t};',
 				]

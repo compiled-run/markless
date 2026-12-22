@@ -295,6 +295,19 @@ than running it once. Validated by
 `packages/vitest-browser/browser/attach-update/attach-update.test.ts`
 (server-rendered and client-rendered).
 
+An inline behavior may call a callback its component was handed, or hand it to a
+listener (`attach={(el) => el.addEventListener('ping', onPing)}`). It runs the
+callback the consumer of that instance passed, in that consumer's scope: a callback
+written in a keyed row reads that row's item as it is when the call happens. The
+behavior does not wait for the callback, since what a behavior returns is its
+cleanup, and a callback that throws is reported through `reportError`. An
+`onVisible` handler calls callbacks the same way. Only a page whose analysis finds
+such a call (`behaviorCallbacks` in the module graph interface) loads the behavior
+runtime that can run one. Validated by
+`packages/compiler/test/attach-callback.test.ts`,
+`packages/web/test/behavior-callbacks.test.ts` and
+`packages/router/test/vite/migration-defects.test.ts` (production build).
+
 `attach` is host-element-only. Components can expose higher-level wrappers, but
 `attach` passed directly to a component is a diagnostic unless that component's
 compiler output explicitly forwards it to a host element. Behavior inputs use
@@ -719,7 +732,9 @@ handle in a keyboard, paste or edit event, or state the field's `value` or
 as reading `value` and `checked`. A page with such a record carries a small
 inline listener that notes those properties as each event fires, and only those
 handlers are compiled to run with the note; every other page is served
-unchanged.
+unchanged. The packer keeps that runtime out of any file a page without such a
+handler loads, and a file holding only it is named by its path, so no other
+page's import map lists it.
 
 Not covered: the text of a `contenteditable` element, `selectedOptions`,
 another control's field read from a click, a keyboard handler or a component's

@@ -432,6 +432,18 @@ describe('with route modules, only chunks several pages load go through the impo
 			expect(byName(bundle, `${page}-route`).code).toContain(`from"./${file(bundle, 'pair')}"`);
 	});
 
+	test("a page's own runtime is named by path however many pages load it, so no other page's map lists it", async () => {
+		const pageOwn = (id: string) => id.includes('pair');
+		const packs = { packOf: () => undefined, packRoutes: () => undefined, pageOwn };
+		const bundle = siteBundle({ pair: ['a', 'b', 'c'] });
+		const specifiers = await specifyChunkReferences(bundle, { publicPath, root: '/app', isRoute, packs });
+		await renameChunksToContentHashes(bundle);
+
+		expect(mappedNames(bundle, specifiers.importMap())).toEqual(['header', 'runtime']);
+		for (const page of ['a', 'b', 'c'])
+			expect(byName(bundle, `${page}-route`).code).toContain(`from"./${file(bundle, 'pair')}"`);
+	});
+
 	test('editing a chunk two pages load renames those pages\' chunks, never the third page or a shared chunk', async () => {
 		const before = siteBundle({ pair: ['a', 'b'] });
 		const after = siteBundle({ pair: ['a', 'b'], pairValue: '7' });

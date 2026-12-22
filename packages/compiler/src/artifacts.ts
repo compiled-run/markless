@@ -777,6 +777,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly overlayRecords?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
+	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
@@ -821,6 +823,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
+			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
@@ -3107,6 +3111,8 @@ export type BoundSymbolResolverRow = {
 	>;
 	// The base symbol reads or writes a page-space node (`shared:`, `storage:`), which no instance path qualifies.
 	readonly touchesPageSpaceGraph?: true;
+	// An attach behavior: its result is its cleanup, so nothing waits for the callbacks it runs.
+	readonly behavior?: true;
 	readonly componentEdgePath: ReadonlyArray<string>;
 	readonly ancestry: ReadonlyArray<{
 		readonly componentEdgeId: string;
@@ -3283,6 +3289,8 @@ export type CaptureSlot = {
 		readonly declarationSpan?: SourceSpan;
 	};
 	readonly propName?: string;
+	/** An attach behavior calls this prop, or passes it to a call that may. */
+	readonly mayCall?: true;
 	readonly path: ReadonlyArray<string>;
 	// Every field path of the prop this symbol reaches; a constant route keeps only these.
 	readonly fieldPaths?: ReadonlyArray<ReadonlyArray<string>>;

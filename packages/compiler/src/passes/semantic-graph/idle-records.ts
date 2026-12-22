@@ -64,6 +64,20 @@ export function componentsWithBehaviors(
 	);
 }
 
+/** Components with an `attach` or `onVisible` that calls one of their props, or that render a component with one. */
+export function componentsWithBehaviorCallbacks(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	callbackComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		callbackComponents,
+		importedModuleInterfaces,
+		(component) => component.behaviorCallbacks === true,
+	);
+}
+
 /** Components that have an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove themselves, or render a component that does. */
 export function componentsWithUpdateMoments(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
