@@ -51,7 +51,7 @@ import {
 	type ArmChildProp,
 	type ArmImportedInterfaces,
 } from './arm-child-content.ts';
-import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
+import { asNodes, getIdentifierName, isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import {
 	asyncComputedGraphNodeIds,
@@ -6754,7 +6754,7 @@ export function buildEventHandlerEmission(
 				eventHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
-					...(importedReference ? [] : eventHandlerParameterStatements(input)),
+					...(importedReference ? [] : eventHandlerParameterStatements(input, projection)),
 					...(entryMarks
 						? [
 								entryMarkCallStatement(ENTRY_MARK_START_FN, entryMarks),
@@ -7196,10 +7196,13 @@ function importedHandlerCallStatement(
  * `const <p> = context.event;` per parameter, or the argument-vector form with
  * its legacy-binding note underneath.
  */
-function eventHandlerParameterStatements(input: EventHandlerEmissionInput): EmissionNode[] {
+function eventHandlerParameterStatements(
+	input: EventHandlerEmissionInput,
+	projection: EventHandlerProjection | null,
+): EmissionNode[] {
 	const { symbol } = input;
 	const parameters = symbol.parameters ?? [];
-	if (parameters.length === 0) return [];
+	if (parameters.length === 0 || takesPatternParameters(symbol, projection)) return [];
 
 	// The binder is not always visible here, so a callback prop tests for the
 	// argument vector at call time rather than being compiled for one route.
@@ -7291,7 +7294,65 @@ function eventHandlerAuthoredStatements(
 	// Narrowed by the handler's own bindings before the first statement is walked:
 	// a parameter or declaration named like the row local is that binding.
 	const rewrite = scopedEventHandlerRewrite(fn, eventHandlerRewrite(input, source), true);
-	return statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite));
+	return [
+		...(takesPatternParameters(symbol, projection)
+			? [patternParametersStatement(input, asNodes(fn.params), rewrite)]
+			: []),
+		...statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite)),
+	];
+}
+
+/** A parameter that is not a plain name; a callback prop's plain pattern is already one of its `parameters`. */
+function takesPatternParameters(
+	symbol: EventHandlerSymbol,
+	projection: EventHandlerProjection | null,
+): boolean {
+	return asNodes(eventHandlerFunctionExpression(projection)?.params).some(
+		(parameter) =>
+			parameter.type !== 'Identifier' &&
+			(symbol.kind !== 'callback-prop' || patternEvaluates(parameter)),
+	);
+}
+
+function patternEvaluates(pattern: AnyNode): boolean {
+	let evaluates = false;
+	walkNode(pattern, (node) => {
+		evaluates ||=
+			node.type === 'AssignmentPattern' || (node.type === 'Property' && node.computed === true);
+	});
+	return evaluates;
+}
+
+/** `const [<parameters>] = [<arguments>];`, which binds them as the call would. */
+function patternParametersStatement(
+	input: EventHandlerEmissionInput,
+	parameters: ReadonlyArray<AnyNode>,
+	rewrite: EventHandlerRewrite,
+): EmissionNode {
+	const args = memberChainNode('context.args');
+	const event = memberChainNode('context.event');
+	return {
+		type: 'VariableDeclaration',
+		kind: 'const',
+		declarations: [
+			{
+				type: 'VariableDeclarator',
+				id: {
+					type: 'ArrayPattern',
+					elements: parameters.map((parameter) =>
+						rewriteEventHandlerNode(parameter, undefined, rewrite),
+					),
+				},
+				init: isUpdateMoment(input.symbol)
+					? logicalNode('??', args, arrayNode([]))
+					: input.symbol.kind === 'callback-prop'
+						? logicalNode('??', args, arrayNode([event]))
+						: arrayNode([
+								input.parametersFrom === 'element' ? memberChainNode('context.element') : event,
+							]),
+			},
+		],
+	};
 }
 
 type EventHandlerRewrite = {
