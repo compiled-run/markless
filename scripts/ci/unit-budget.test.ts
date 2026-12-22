@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { holdsSlotForFile } from './in-worker-builds.ts';
 import {
@@ -597,19 +597,30 @@ describe('main after new anchors are recorded', () => {
 		expect(result.output).toContain('gave 0 of 10 usable unit budget measurements taken since');
 	});
 
-	test.runIf(process.platform === 'linux')('measure names the anchors it ran under', () => {
-		const out = join(measurementsDir([]), 'measurement.json');
-		const args = [script, 'measure', '--', process.execPath, '-e', ''];
-		const result = spawnSync(process.execPath, args, {
-			encoding: 'utf8',
-			env: { ...process.env, MARKLESS_UNIT_BUDGET_OUT: out },
-		});
-		expect(result.status, result.stderr).toBe(0);
-		const budget = resolve(import.meta.dirname, 'unit-budget.json');
-		expect(JSON.parse(readFileSync(out, 'utf8')).anchored).toBe(
-			anchorsKey(JSON.parse(readFileSync(budget, 'utf8'))),
-		);
-	});
+	test.runIf(process.platform === 'linux')(
+		'measure names the anchors it ran under',
+		() => {
+			const dir = measurementsDir([]);
+			const out = join(dir, 'measurement.json');
+			// One core, so the calibration `measure` runs first does not load the machine the other tests share.
+			writeFileSync(join(dir, 'nproc'), '#!/bin/sh\necho 1\n', { mode: 0o755 });
+			const args = [script, 'measure', '--', process.execPath, '-e', ''];
+			const result = spawnSync(process.execPath, args, {
+				encoding: 'utf8',
+				env: {
+					...process.env,
+					PATH: `${dir}${delimiter}${process.env.PATH}`,
+					MARKLESS_UNIT_BUDGET_OUT: out,
+				},
+			});
+			expect(result.status, result.stderr).toBe(0);
+			const budget = resolve(import.meta.dirname, 'unit-budget.json');
+			expect(JSON.parse(readFileSync(out, 'utf8')).anchored).toBe(
+				anchorsKey(JSON.parse(readFileSync(budget, 'utf8'))),
+			);
+		},
+		60_000,
+	);
 });
 
 describe('accept and margin', () => {
@@ -659,7 +670,15 @@ describe('accept and margin', () => {
 	test('accept reads every run after one --from, the form the drift warning prints', () => {
 		const path = budgetFile({ ...anchored, anchors: null });
 		const dirs = runs.map(measurementsDir);
-		const result = run('accept', '--budget', path, '--from', ...dirs, '--reason', 'listed runs');
+		const result = run(
+			'accept',
+			'--budget',
+			path,
+			'--from',
+			...dirs,
+			'--reason',
+			'listed runs',
+		);
 		expect(result.status).toBe(0);
 		expect(result.output).toContain(`from ${runs.length} runs`);
 		const budget = JSON.parse(readFileSync(path, 'utf8'));
@@ -885,7 +904,9 @@ describe("the suite's own test files as the yardstick", () => {
 				{ shard: '2/2', cpuS: 200, peakRssMb: 1500, fileMs: timed(1000) },
 			]);
 			expect(result.status).toBe(1);
-			expect(result.output).toContain("over budget: CPU by the shards' own test files 336 CPU-s");
+			expect(result.output).toContain(
+				"over budget: CPU by the shards' own test files 336 CPU-s",
+			);
 		});
 
 		test('a change that slows every test file alike is over budget per unit of test file time', () => {
@@ -894,19 +915,29 @@ describe("the suite's own test files as the yardstick", () => {
 				{ shard: '2/2', cpuS: 224, peakRssMb: 1500, fileMs: timed(1120) },
 			]);
 			expect(result.status).toBe(1);
-			expect(result.output).toContain('over budget: CPU per unit of test file time 1.12 times');
+			expect(result.output).toContain(
+				'over budget: CPU per unit of test file time 1.12 times',
+			);
 		});
 
 		test('suite margins derived against other anchors are stale', () => {
 			const result = check(
-				{ ...split, margin: { ...split.margin, suite: { ...split.margin.suite, anchored: 'other' } } },
+				{
+					...split,
+					margin: {
+						...split.margin,
+						suite: { ...split.margin.suite, anchored: 'other' },
+					},
+				},
 				[
 					{ shard: '1/2', cpuS: 100, peakRssMb: 2000, fileMs: timed(1000) },
 					{ shard: '2/2', cpuS: 200, peakRssMb: 1500, fileMs: timed(1000) },
 				],
 			);
 			expect(result.status).toBe(1);
-			expect(result.output).toContain('stale margin: the suite margins were derived against other anchors');
+			expect(result.output).toContain(
+				'stale margin: the suite margins were derived against other anchors',
+			);
 		});
 
 		describe('a change that moves the median test file', () => {
@@ -926,7 +957,10 @@ describe("the suite's own test files as the yardstick", () => {
 			};
 			const shifted = {
 				...real,
-				margin: { ...real.margin, suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(real) } },
+				margin: {
+					...real.margin,
+					suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(real) },
+				},
 			};
 			const mainLevel = () =>
 				mainDir(
@@ -936,7 +970,10 @@ describe("the suite's own test files as the yardstick", () => {
 					]),
 				);
 			// 15 of 25 files (#1394 sped up 58%) take 14.2% less time, so the median file does too; the rest do not move.
-			const faster = timed(858, Object.fromEntries(files.slice(15).map((file) => [file, 1000])));
+			const faster = timed(
+				858,
+				Object.fromEntries(files.slice(15).map((file) => [file, 1000])),
+			);
 			const runWith = (one: number, two: number, fileMs = faster) =>
 				checkAgainstMain(
 					shifted,
@@ -949,10 +986,14 @@ describe("the suite's own test files as the yardstick", () => {
 
 			test('most files faster and less CPU in total passes, gated as the total', () => {
 				const result = runWith(1584.75, 1584.75);
-				expect(result.output).toContain("CPU by the shards' own test files: 3694.1 CPU-s (+9.3% against main's median)");
-				expect(result.output).toContain('CPU per unit of test file time: 0.858 times the anchors (-14.2% against main\'s median), under its band of -9.3%. Neither reading is gated on this run.');
 				expect(result.output).toContain(
-					'so their total is gated instead, against main\'s median read the same way, with the ±8.9% margin the check uses when it counts by calibration alone',
+					"CPU by the shards' own test files: 3694.1 CPU-s (+9.3% against main's median)",
+				);
+				expect(result.output).toContain(
+					"CPU per unit of test file time: 0.858 times the anchors (-14.2% against main's median), under its band of -9.3%. Neither reading is gated on this run.",
+				);
+				expect(result.output).toContain(
+					"so their total is gated instead, against main's median read the same way, with the ±8.9% margin the check uses when it counts by calibration alone",
 				);
 				expect(result.output).toContain(
 					"total CPU at the anchors' speed by the shards' calibration: 3169.5 CPU-s against main's median of 3380 CPU-s (-6.2%, noise margin ±8.9%",
@@ -962,7 +1003,13 @@ describe("the suite's own test files as the yardstick", () => {
 
 			test('the same run under the two readings would fail on the first', () => {
 				const result = checkAgainstMain(
-					{ ...shifted, margin: { ...shifted.margin, suite: { ...shifted.margin.suite, everyFile: 0.2 } } },
+					{
+						...shifted,
+						margin: {
+							...shifted.margin,
+							suite: { ...shifted.margin.suite, everyFile: 0.2 },
+						},
+					},
 					[
 						{ shard: '1/2', cpuS: 1584.75, peakRssMb: 2000, fileMs: faster },
 						{ shard: '2/2', cpuS: 1584.75, peakRssMb: 1500, fileMs: faster },
@@ -970,7 +1017,9 @@ describe("the suite's own test files as the yardstick", () => {
 					mainLevel(),
 				);
 				expect(result.status).toBe(1);
-				expect(result.output).toContain("over budget: CPU by the shards' own test files 3694.1 CPU-s");
+				expect(result.output).toContain(
+					"over budget: CPU by the shards' own test files 3694.1 CPU-s",
+				);
 			});
 
 			test('most files faster but more CPU in total than the total margin fails', () => {
@@ -986,11 +1035,29 @@ describe("the suite's own test files as the yardstick", () => {
 
 			test('one shard heavier while the others sped up fails on the calibration total, which the shared scale would hide', () => {
 				const shard = { cpuS: 1000, peakRssMb: 1000, suite: 1000, typical: 1000 };
-				const three = { ...real, anchors: { ...real.anchors, cpuS: 3000, shards: { '1/3': shard, '2/3': shard, '3/3': shard } } };
-				const gated = { ...three, margin: { ...three.margin, suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(three) } } };
+				const three = {
+					...real,
+					anchors: {
+						...real.anchors,
+						cpuS: 3000,
+						shards: { '1/3': shard, '2/3': shard, '3/3': shard },
+					},
+				};
+				const gated = {
+					...three,
+					margin: {
+						...three.margin,
+						suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(three) },
+					},
+				};
 				const level = mainDir(
 					Array.from({ length: 10 }, () =>
-						['1/3', '2/3', '3/3'].map((name) => ({ shard: name, cpuS: 1000, peakRssMb: 1000, fileMs: timed(1000) })),
+						['1/3', '2/3', '3/3'].map((name) => ({
+							shard: name,
+							cpuS: 1000,
+							peakRssMb: 1000,
+							fileMs: timed(1000),
+						})),
 					),
 				);
 				// Counted with one scale for the run, the median of [1, 0.8, 0.8], this run reads 3120 CPU-s (+4%).
@@ -1042,12 +1109,20 @@ describe("the suite's own test files as the yardstick", () => {
 				const result = checkAgainstMain(
 					shifted,
 					[
-						{ shard: '1/2', cpuS: 2028, calibrationS: 1.2, peakRssMb: 2000, fileMs: timed(1200) },
+						{
+							shard: '1/2',
+							cpuS: 2028,
+							calibrationS: 1.2,
+							peakRssMb: 2000,
+							fileMs: timed(1200),
+						},
 						{ shard: '2/2', cpuS: 1690, peakRssMb: 1500, fileMs: timed(1000) },
 					],
 					mainLevel(),
 				);
-				expect(result.output).toContain("total CPU at the anchors' speed: 3380 CPU-s, gated as the two readings below");
+				expect(result.output).toContain(
+					"total CPU at the anchors' speed: 3380 CPU-s, gated as the two readings below",
+				);
 				expect(result.status).toBe(0);
 			});
 
@@ -1055,7 +1130,9 @@ describe("the suite's own test files as the yardstick", () => {
 				// A runner that slowed after its calibration and a change that slows every file by 12% leave the same numbers.
 				const result = runWith(1892.8, 1892.8, timed(1120));
 				expect(result.status).toBe(1);
-				expect(result.output).toContain('over budget: CPU per unit of test file time 1.12 times');
+				expect(result.output).toContain(
+					'over budget: CPU per unit of test file time 1.12 times',
+				);
 				expect(result.output).not.toContain('Neither reading is gated');
 			});
 
@@ -1075,8 +1152,18 @@ describe("the suite's own test files as the yardstick", () => {
 										{ shard: '2/2', cpuS, peakRssMb: 1500, fileMs: faster },
 									]
 								: [
-										{ shard: '1/2', cpuS: 1690, peakRssMb: 2000, fileMs: timed(1000) },
-										{ shard: '2/2', cpuS: 1690, peakRssMb: 1500, fileMs: timed(1000) },
+										{
+											shard: '1/2',
+											cpuS: 1690,
+											peakRssMb: 2000,
+											fileMs: timed(1000),
+										},
+										{
+											shard: '2/2',
+											cpuS: 1690,
+											peakRssMb: 1500,
+											fileMs: timed(1000),
+										},
 									],
 						),
 					);
@@ -1085,18 +1172,23 @@ describe("the suite's own test files as the yardstick", () => {
 					{ shard: '2/2', cpuS: two, peakRssMb: 1500, fileMs },
 				];
 
-				test("main whose test files got faster passes its ceiling while its calibration total is under it, at every count of such runs", () => {
+				test('main whose test files got faster passes its ceiling while its calibration total is under it, at every count of such runs', () => {
 					for (const count of [0, 4, 5, 6, 10]) {
 						const result = checkAgainstMain(shifted, shard(1584.75), mainWith(count));
 						expect(result.status, `${count} of main's runs faster`).toBe(0);
 						if (count < 5) expect(result.output).not.toContain('stale suite reference');
-						else expect(result.output).toContain(`main's median of ${count} runs whose test files got faster`);
+						else
+							expect(result.output).toContain(
+								`main's median of ${count} runs whose test files got faster`,
+							);
 					}
 					const result = checkAgainstMain(shifted, shard(1584.75), mainWith(10));
 					expect(result.output).toContain(
 						"stale suite reference: 10 of main's last 10 landed runs read CPU per unit of test file time under its band against the anchors, because most test files got faster on main",
 					);
-					expect(result.output).toContain('`node scripts/ci/unit-budget.mjs suite --from <runs>... --reason "..."`, then `accept`, then `landed-margin`');
+					expect(result.output).toContain(
+						'`node scripts/ci/unit-budget.mjs suite --from <runs>... --reason "..."`, then `accept`, then `landed-margin`',
+					);
 					expect(result.output).toContain(
 						"main's total CPU at the anchors' speed by the shards' calibration: 3169.5 CPU-s (ceiling 3680.8 CPU-s",
 					);
@@ -1105,7 +1197,7 @@ describe("the suite's own test files as the yardstick", () => {
 					);
 				});
 
-				test("main whose test files got faster still fails every run once its calibration total passes the ceiling", () => {
+				test('main whose test files got faster still fails every run once its calibration total passes the ceiling', () => {
 					const result = checkAgainstMain(shifted, shard(1859), mainWith(10, 1859));
 					expect(result.status).toBe(1);
 					expect(result.output).toContain(
@@ -1117,24 +1209,50 @@ describe("the suite's own test files as the yardstick", () => {
 					for (const count of [5, 10]) {
 						const result = checkAgainstMain(shifted, shard(1743.2), mainWith(count));
 						expect(result.status, `${count} of main's runs faster`).toBe(1);
-						expect(result.output).toContain("over budget: CPU by the shards' own test files 4063.4 CPU-s against main's median of 3694.1 CPU-s (+10%");
+						expect(result.output).toContain(
+							"over budget: CPU by the shards' own test files 4063.4 CPU-s against main's median of 3694.1 CPU-s (+10%",
+						);
 					}
 				});
 
 				test('a change that undoes the speed-up fails per unit of test file time', () => {
-					const result = checkAgainstMain(shifted, shard(1690, 1690, timed(1000)), mainWith(10));
+					const result = checkAgainstMain(
+						shifted,
+						shard(1690, 1690, timed(1000)),
+						mainWith(10),
+					);
 					expect(result.status).toBe(1);
-					expect(result.output).toContain('over budget: CPU per unit of test file time 1 times the anchors against main\'s median of 0.858');
+					expect(result.output).toContain(
+						"over budget: CPU per unit of test file time 1 times the anchors against main's median of 0.858",
+					);
 				});
 
 				describe('a heavier shard cannot hide behind faster ones', () => {
 					const equal = { cpuS: 1000, peakRssMb: 1000, suite: 1000, typical: 1000 };
-					const three = { ...real, anchors: { ...real.anchors, cpuS: 3000, shards: { '1/3': equal, '2/3': equal, '3/3': equal } } };
-					const gated = { ...three, margin: { ...three.margin, suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(three) } } };
+					const three = {
+						...real,
+						anchors: {
+							...real.anchors,
+							cpuS: 3000,
+							shards: { '1/3': equal, '2/3': equal, '3/3': equal },
+						},
+					};
+					const gated = {
+						...three,
+						margin: {
+							...three.margin,
+							suite: { files: 0.037, everyFile: 0.093, anchored: anchorsKey(three) },
+						},
+					};
 					const level = () =>
 						mainDir(
 							Array.from({ length: 10 }, () =>
-								['1/3', '2/3', '3/3'].map((name) => ({ shard: name, cpuS: 1000, peakRssMb: 1000, fileMs: timed(800) })),
+								['1/3', '2/3', '3/3'].map((name) => ({
+									shard: name,
+									cpuS: 1000,
+									peakRssMb: 1000,
+									fileMs: timed(800),
+								})),
 							),
 						);
 
@@ -1149,7 +1267,9 @@ describe("the suite's own test files as the yardstick", () => {
 							level(),
 						);
 						expect(result.status).toBe(1);
-						expect(result.output).toContain("over budget: CPU by the shards' own test files 4250 CPU-s against main's median of 3750 CPU-s (+13.3%");
+						expect(result.output).toContain(
+							"over budget: CPU by the shards' own test files 4250 CPU-s against main's median of 3750 CPU-s (+13.3%",
+						);
 					});
 
 					test('one shard heavier while the others sped up further fails on the calibration total', () => {
@@ -1180,22 +1300,52 @@ describe("the suite's own test files as the yardstick", () => {
 						mkdirSync(folder, { recursive: true });
 						writeFileSync(
 							join(folder, 'measurement.json'),
-							JSON.stringify({ version: 2, platform: 'linux-x64', cpuModel: 'test cpu', run: String(id), shard, attempt: 1, exitCode: 0, calibrationS: 1, cpuS: 1690, peakRssMb: 1000, fileMs: timed(1000) }),
+							JSON.stringify({
+								version: 2,
+								platform: 'linux-x64',
+								cpuModel: 'test cpu',
+								run: String(id),
+								shard,
+								attempt: 1,
+								exitCode: 0,
+								calibrationS: 1,
+								cpuS: 1690,
+								peakRssMb: 1000,
+								fileMs: timed(1000),
+							}),
 						);
 					});
 				const landed = join(dir, 'landed.txt');
-				writeFileSync(landed, Array.from({ length: 10 }, (_, index) => 100 + index).join('\n'));
+				writeFileSync(
+					landed,
+					Array.from({ length: 10 }, (_, index) => 100 + index).join('\n'),
+				);
 				const only = join(dir, 'only.txt');
 				writeFileSync(only, '110');
 				const replay = (...args: string[]) =>
 					spawnSync(
 						process.execPath,
-						[resolve(import.meta.dirname, 'unit-budget-replay.mjs'), '--runs', dir, '--landed', landed, '--only', only, '--budget', budgetFile(shifted), ...args],
+						[
+							resolve(import.meta.dirname, 'unit-budget-replay.mjs'),
+							'--runs',
+							dir,
+							'--landed',
+							landed,
+							'--only',
+							only,
+							'--budget',
+							budgetFile(shifted),
+							...args,
+						],
 						{ encoding: 'utf8' },
 					).stdout;
-				expect(replay()).toContain('replayed 1 runs (0 more lack a shard\'s measurement)\n  after: 0 fail');
+				expect(replay()).toContain(
+					"replayed 1 runs (0 more lack a shard's measurement)\n  after: 0 fail",
+				);
 				// Every file 14.2% faster at 10% more CPU: the total fails.
-				expect(replay('--files', '0.858', '--cpu', '1.1')).toContain('after: 1 fail (CPU 1, memory 0, other 0)');
+				expect(replay('--files', '0.858', '--cpu', '1.1')).toContain(
+					'after: 1 fail (CPU 1, memory 0, other 0)',
+				);
 				expect(replay('--files', '0.858', '--cpu', '0.938')).toContain('after: 0 fail');
 			});
 		});
@@ -1224,25 +1374,44 @@ describe("the suite's own test files as the yardstick", () => {
 				measured(14, 103, 1000),
 				measured(15, 100, 1000),
 			];
-			const derived = deriveSuiteMargin(split, runs.reverse(), 'six runs', '2026-11-29', 3, 3);
+			const derived = deriveSuiteMargin(
+				split,
+				runs.reverse(),
+				'six runs',
+				'2026-11-29',
+				3,
+				3,
+			);
 			expect(derived.margin.suite).toMatchObject({
 				files: 0.03,
 				everyFile: 0.06,
 				anchored: anchorsKey(split),
 				readings: 3,
 			});
-			expect(derived.history.at(-1)).toMatchObject({ change: 'suite margin', reason: 'six runs' });
-			expect(() => deriveSuiteMargin(split, runs, 'six runs', '2026-11-29', 3, 4)).toThrow('a margin needs 4');
+			expect(derived.history.at(-1)).toMatchObject({
+				change: 'suite margin',
+				reason: 'six runs',
+			});
+			expect(() => deriveSuiteMargin(split, runs, 'six runs', '2026-11-29', 3, 4)).toThrow(
+				'a margin needs 4',
+			);
 			// Run 21 read 10% low and never landed: against landed runs alone, run 22 reads level.
 			const queue = [measured(20, 100, 1000), measured(21, 90, 900), measured(22, 100, 1000)];
-			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2).margin.suite.everyFile).toBe(0.112);
+			expect(
+				deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2).margin.suite.everyFile,
+			).toBe(0.112);
 			const landed = new Set(['20', '22']);
-			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2, landed).margin.suite.everyFile).toBe(0);
+			expect(
+				deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2, landed).margin.suite
+					.everyFile,
+			).toBe(0);
 			// As in main's baseline, a run without file timings fills a place in the window and gives no reading.
 			const untimed = measured(31, 100, 1000);
 			for (const m of untimed.measurements) delete (m as { fileMs?: unknown }).fileMs;
 			const mixed = [measured(30, 100, 1000), untimed, measured(32, 106, 1060)];
-			expect(deriveSuiteMargin(split, mixed, 'mixed', '2026-11-29', 2, 1).margin.suite).toMatchObject({
+			expect(
+				deriveSuiteMargin(split, mixed, 'mixed', '2026-11-29', 2, 1).margin.suite,
+			).toMatchObject({
 				everyFile: 0.06,
 				readings: 1,
 			});
@@ -1457,7 +1626,9 @@ describe('memory held outside the build slot', () => {
 		const result = checkWith(over, { changed: ['packages/other/src/x.ts'] });
 		expect(result.status).toBe(0);
 		expect(result.output).toContain(`::warning::${big} held ${SLOT_HOLDER_FAIL_MB + 1} MB`);
-		expect(result.output).toContain('files over the 1024 MB slot line without holding the slot: 1');
+		expect(result.output).toContain(
+			'files over the 1024 MB slot line without holding the slot: 1',
+		);
 	});
 
 	test('fails nothing without a changed-file set', () => {
@@ -1481,7 +1652,9 @@ describe('memory held outside the build slot', () => {
 		const light = { fileMs: { [big]: 1000 }, filePeaksMb: { [big]: SLOT_HOLDER_STALE_MB - 1 } };
 		const untouched = checkWith(light, { holders: [{ test: big }], changed: [] });
 		expect(untouched.status).toBe(0);
-		expect(untouched.output).toContain(`::warning::stale: ${big} is listed under "slotHolders"`);
+		expect(untouched.output).toContain(
+			`::warning::stale: ${big} is listed under "slotHolders"`,
+		);
 		expect(checkWith(light, { holders: [{ test: big }], changed: [big] }).status).toBe(1);
 	});
 
@@ -1489,7 +1662,9 @@ describe('memory held outside the build slot', () => {
 		const serial = { wallS: 100, wholeFileSlotS: 100 * SLOT_HELD_SHARE + 1 };
 		const result = checkWith(serial, { changed: [] });
 		expect(result.status).toBe(0);
-		expect(result.output).toContain('shard 1/2 ran 51 s of its 100 s under a whole-file slot hold (51%, ceiling 50%)');
+		expect(result.output).toContain(
+			'shard 1/2 ran 51 s of its 100 s under a whole-file slot hold (51%, ceiling 50%)',
+		);
 		expect(checkWith(serial, { changed: ['scripts/ci/heavy-tests.json'] }).status).toBe(1);
 	});
 
@@ -1507,7 +1682,10 @@ describe('memory held outside the build slot', () => {
 		const reading = readSlots(dir, fileOf);
 		expect([...reading.holding]).toEqual(['packages/b/test/b.test.ts']);
 		expect(reading.wholeFile).toBe(true);
-		expect(readSlots(join(dir, 'missing'), fileOf)).toEqual({ holding: new Set(), wholeFile: false });
+		expect(readSlots(join(dir, 'missing'), fileOf)).toEqual({
+			holding: new Set(),
+			wholeFile: false,
+		});
 	});
 
 	test('a file that held a slot at either read of a sample is not charged with memory outside it', () => {
@@ -1518,7 +1696,12 @@ describe('memory held outside the build slot', () => {
 			{ file: '(no test file: vitest main process, pnpm, the wrapper)', mb: 900, parts: {} },
 		];
 		const none = { holding: new Set<string>(), wholeFile: false };
-		recordSample(state, groups, { holding: new Set(['packages/a/test/build.test.ts']), wholeFile: false }, none);
+		recordSample(
+			state,
+			groups,
+			{ holding: new Set(['packages/a/test/build.test.ts']), wholeFile: false },
+			none,
+		);
 		recordSample(state, groups, none, { holding: new Set(), wholeFile: true });
 		expect(state.filePeaks.get('packages/a/test/build.test.ts')).toBe(1500);
 		expect([...state.unslottedPeaks]).toEqual([
@@ -1531,7 +1714,10 @@ describe('memory held outside the build slot', () => {
 	test('the setup file holds the slot for files under inWorkerBuilds and slotHolders', () => {
 		const manifest = {
 			inWorkerBuilds: { scope: [], tests: [{ test: 'a.test.ts', why: '' }] },
-			slotHolders: { why: '', tests: [{ test: 'b.test.ts', peakMb: 2000, run: '1', why: '' }] },
+			slotHolders: {
+				why: '',
+				tests: [{ test: 'b.test.ts', peakMb: 2000, run: '1', why: '' }],
+			},
 		};
 		expect(holdsSlotForFile(manifest, 'a.test.ts')).toBe(true);
 		expect(holdsSlotForFile(manifest, 'b.test.ts')).toBe(true);
