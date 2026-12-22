@@ -258,3 +258,32 @@ test('a post whose redirect changes only the query updates the page in place and
 	expect(errors).toEqual([]);
 	await page.close();
 });
+
+test.each([
+	['count', '1'],
+	['chain', 'Old boiler'],
+	['state', '1'],
+	['row', 'Old boiler/3'],
+	['prop', 'OLD BOILER'],
+	['prop-computed', 'OLD BOILER'],
+])('the first press after a load reads a computed over a loaded value that no markup shows: %s', async (name, value) => {
+	const { page } = await open('/unshown');
+	const button = page.locator(`[data-read="${name}"]`);
+	await button.click();
+	await expect.poll(() => button.getAttribute('value')).toBe(value);
+	await page.close();
+});
+
+test('a computed that throws over a loaded value is reported, and the rest of the page still answers and updates', async () => {
+	const { page, errors } = await open('/unshown');
+	const read = async (name: string) => {
+		await page.locator(`[data-read="${name}"]`).click();
+		return page.locator(`[data-read="${name}"]`).getAttribute('value');
+	};
+	await expect.poll(() => read('throws')).toBe('undefined');
+	expect(errors).toEqual([expect.stringContaining("reading 'title'")]);
+	await page.locator('[data-from]').click();
+	await expect.poll(() => page.locator('[data-read="state"]').textContent()).toBe('Later than 5');
+	await expect.poll(() => read('state')).toBe('0');
+	await page.close();
+});

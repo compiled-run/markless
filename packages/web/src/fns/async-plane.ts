@@ -60,7 +60,7 @@ const parts = {
 	showsKept(snapshot: RuntimeGraphAsyncSnapshot | undefined) {
 		return showsKeptAnswer(snapshot);
 	},
-	// A CSR mount serves no snapshot for a sync computed only an async key reads, so derive it once now.
+	// No value is served for a sync computed only a handler or an async key reads, and both read in their own turn.
 	async deriveAsyncKeys(
 		input: Omit<SyncRefresh, 'computed' | 'records'>,
 		records: ReadonlyArray<SyncRefresh['computed']>,
@@ -70,12 +70,19 @@ const parts = {
 			all.flatMap((record) => (record.async ? (record.dependencies ?? []).map((d) => d.graphNodeId) : [])),
 		);
 		const unresolved = records.filter(
-			(computed) => keys.has(computed.graphNodeId) && input.graph.read(computed.graphNodeId, []) === undefined,
+			(computed) =>
+				(keys.has(computed.graphNodeId) || readInTurn(computed)) &&
+				input.graph.read(computed.graphNodeId, []) === undefined,
 		);
 		if (unresolved.length === 0) return;
 		const { refreshSyncComputed, indexRecordsByNode } = await import('../resume-sync-computed.ts');
 		const byNode = indexRecordsByNode(all);
-		await Promise.all(unresolved.map((computed) => refreshSyncComputed({ ...input, computed, byNode })));
+		await Promise.all(
+			unresolved.map((computed) => {
+				const derived = refreshSyncComputed({ ...input, computed, byNode });
+				return keys.has(computed.graphNodeId) ? derived : derived.catch((error) => globalThis.reportError?.(error));
+			}),
+		);
 	},
 	// A removed row's components stop: a load in flight lands nothing, and a key that returns starts fresh.
 	dropRows(graph: RuntimeGraph, repeatId: string, rowPath: string, keys: ReadonlyArray<unknown>) {
@@ -110,6 +117,10 @@ type DependencyRecord = {
 	readonly async?: boolean;
 	readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string }>;
 };
+
+// Not derived at its first read: the compiler found a handler, a behavior, a child's prop or a list that reads it.
+const readInTurn = (computed: SyncRefresh['computed']) =>
+	!!computed.asyncFrom && !computed.deriveOnRead;
 
 // Spec 03: a sync computed over an unsettled async ancestor stays pending instead of running.
 function awaitsAsyncAncestor(

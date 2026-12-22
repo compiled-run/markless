@@ -308,6 +308,12 @@ const item = computed(() => items[picked.id]);
   computeds; readers of the sync computed gate on its complete async ancestor
   closure and must still be dominated by an async boundary when an ancestor can
   be pending or rejected.
+  The server renders before an async value settles, so the page carries no
+  value for a sync computed over one that no markup shows. When something
+  reads that computed in its own turn (a handler, a behavior, a child's prop),
+  it derives as the page resumes, before the first handler runs, once its
+  async ancestors have settled. One that throws there is reported and the page
+  keeps working.
 - Async chains have the same graph semantics during blocking SSR, streaming
   SSR, browser resume, and CSR. Demand and settlement are independent of
   boundary document order. Each async computed runs at most once during a
