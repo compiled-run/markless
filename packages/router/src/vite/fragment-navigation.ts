@@ -488,11 +488,6 @@ export function runFragmentNavigation(
 			target && target.nodeType === 1 ? (target as Element) : target?.parentElement;
 		return element?.closest('a[href]');
 	};
-	const heldTexts = () =>
-		[...d.querySelectorAll(`script[${config.heldTexts[0]}]`)].map(
-			(script) => script.getAttribute(config.heldTexts[0])!,
-		);
-	let textsArrived = false;
 	// The destination's landing plan and the swap module; intent adds the swap's lazy modules leaving this page needs, a guess never.
 	// Its stylesheets are preloaded only once the visitor follows the link: before that they are prefetched, which no swap waits on.
 	const preloadCode = (url: URL, low: boolean, following = false) => {
@@ -503,15 +498,12 @@ export function runFragmentNavigation(
 				),
 			].map((link) => link.href),
 		);
-		const texts = heldTexts()[0];
 		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
-		const textsFile = texts && new URL(texts.split('#')[0]!, d.baseURI).href;
 		for (const item of [
 			config.entry,
 			...config.entryImports,
 			...(state.routes[url.pathname] ?? []),
 			...(leaving ? (JSON.parse(leaving.textContent!) as string[]) : []),
-			...(texts ? [{ href: texts.split('#')[0]!, fetchPriority: 'low' as const }] : []),
 		]) {
 			const entry = typeof item === 'string' ? { href: item } : item;
 			const href = new URL(entry.href, d.baseURI).href;
@@ -526,7 +518,7 @@ export function runFragmentNavigation(
 				link.crossOrigin = entry.crossOrigin ?? 'anonymous';
 			}
 			link.href = href;
-			if (low || (!('as' in entry) && entry.fetchPriority === 'low')) link.fetchPriority = 'low';
+			if (low) link.fetchPriority = 'low';
 			if (link.rel !== 'prefetch')
 				arriving.set(
 				href,
@@ -535,7 +527,6 @@ export function runFragmentNavigation(
 					link.addEventListener('error', done, { once: true });
 				}),
 			);
-			if (href === textsFile) link.addEventListener('load', () => (textsArrived = true), { once: true });
 			d.head.appendChild(link);
 		}
 	};
@@ -712,7 +703,9 @@ export function runFragmentNavigation(
 					credentials: 'same-origin',
 					headers: {
 						...(speculative && { purpose: 'prefetch' }),
-						...(!textsArrived && { [config.heldTexts[1]]: heldTexts().join(' ') }),
+						[config.heldTexts[1]]: [...d.querySelectorAll(`script[${config.heldTexts[0]}]`)]
+							.map((script) => script.getAttribute(config.heldTexts[0]))
+							.join(' '),
 					},
 					// The idle tier never competes with what the page itself still loads.
 					priority: speculative === 'idle' ? 'low' : speculative ? 'auto' : 'high',

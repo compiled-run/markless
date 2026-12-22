@@ -5,7 +5,7 @@ import { INLINE_RESUMER_PAGE_TOKEN } from './inline/page-token.ts';
 export const HELD_SCRIPT_ATTRIBUTE = 'data-markless-held';
 /** On a script served whole: the same file, then where each of those texts sits in this one (`file#index.start.length,…`). */
 export const HELD_TEXTS_ATTRIBUTE = 'data-markless-texts';
-/** A page fetch before that file arrived sends its document's HELD_TEXTS_ATTRIBUTE values: a script needing another text comes whole. */
+/** A page fetch sends its document's HELD_TEXTS_ATTRIBUTE values: a script needing another text comes whole. */
 export const HELD_TEXTS_HEADER = 'x-markless-texts';
 
 // A control character marks a reference: JSON escapes it and no build script holds it.
@@ -115,14 +115,23 @@ export function holdingScript(
 	file: string,
 	texts: readonly string[],
 ): InlineScript {
+	return withTexts(escapeInlineScript(source), file, texts)!;
+}
+
+// Undefined while a text the script names is not held.
+function withTexts(
+	source: string,
+	file: string,
+	texts: Readonly<Record<number, string | undefined>>,
+): InlineScript | undefined {
 	const places: string[] = [];
 	let text = '';
-	escapeInlineScript(source)
-		.split(MARK)
-		.forEach((part, index) => {
-			if (index % 2) places.push(`${part}.${text.length}.${texts[+part]!.length}`);
-			text += index % 2 ? texts[+part]! : part;
-		});
+	for (const [index, part] of source.split(MARK).entries()) {
+		const held = index % 2 ? texts[+part] : part;
+		if (held === undefined) return undefined;
+		if (index % 2) places.push(`${part}.${text.length}.${held.length}`);
+		text += held;
+	}
 	return places.length
 		? { attribute: [HELD_TEXTS_ATTRIBUTE, `${file}#${places.join()}`], text }
 		: { text };
@@ -150,13 +159,11 @@ export function textsHeldBy(attribute: string, text: string): readonly [string, 
 	return [file, texts];
 }
 
-/** The script `referringScript` stands for, or undefined while a text it names is not held. */
+/** The whole script a `referringScript` text stands for, marked as `holdingScript` marks one, or undefined while a text it names is not held. */
 export function resolveReferences(
 	script: string,
+	file: string,
 	texts: Readonly<Record<number, string | undefined>>,
-): string | undefined {
-	const parts = (JSON.parse(script.slice(OPEN.length, -1)) as string)
-		.split(MARK)
-		.map((part, index) => (index % 2 ? texts[+part] : part));
-	return parts.includes(undefined) ? undefined : parts.join('');
+): InlineScript | undefined {
+	return withTexts(JSON.parse(script.slice(OPEN.length, -1)) as string, file, texts);
 }
