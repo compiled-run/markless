@@ -40,6 +40,7 @@ type Shard = {
 	filePeaksMb?: Record<string, number>;
 	wallS?: number;
 	wholeFileSlotS?: number;
+	anchored?: string | null;
 };
 
 const measurementsDir = (shards: Shard[]) => {
@@ -479,6 +480,134 @@ describe("check against main's last landed runs", () => {
 		expect(moved.status).toBe(0);
 		expect(moved.output).toContain(
 			"::warning::main moved: largest shard peak RSS on main's last 10 landed runs is 2150 MB, +7.5% from the committed anchor of 2000 MB",
+		);
+	});
+});
+
+describe('main after new anchors are recorded', () => {
+	const shards = (one: number, two: number, under?: string | null): Shard[] => [
+		{ shard: '1/2', cpuS: one, peakRssMb: 2000, anchored: under },
+		{ shard: '2/2', cpuS: two, peakRssMb: 1500, anchored: under },
+	];
+	type Landed = [count: number, one: number, two: number, under?: string | null];
+	const landed = (...groups: Landed[]) =>
+		mainDir(
+			groups.flatMap(([count, ...level]) =>
+				Array.from({ length: count }, () => shards(...level)),
+			),
+		);
+	const accept = () => {
+		const path = budgetFile(anchored);
+		const from = measurementsDir(shards(110, 220));
+		run('accept', '--budget', path, '--from', from, '--reason', 'new tests, +10%');
+		return JSON.parse(readFileSync(path, 'utf8'));
+	};
+	const before = anchorsKey(anchored);
+	const recorded = accept();
+	const after = anchorsKey(recorded);
+	const withEntry = (change: object) => ({
+		...recorded,
+		history: [{ ...recorded.history.at(-1), ...change }],
+	});
+	const withAnchors = (change: object) => ({
+		...recorded,
+		anchors: { ...recorded.anchors, ...change },
+	});
+
+	test('a rise nobody recorded fails', () => {
+		const main = landed([10, 100, 200, before]);
+		const result = checkAgainstMain(anchored, shards(110, 220, before), main);
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("330 CPU-s against main's median of 300 CPU-s (+10%");
+	});
+
+	test('the recorded level passes though the runs before the record are lighter', () => {
+		const main = landed([10, 100, 200, before]);
+		const result = checkAgainstMain(recorded, shards(110, 220, after), main);
+		expect(result.output).toContain(
+			'gave 0 of 10 usable unit budget measurements taken since the current anchors were recorded',
+		);
+		expect(result.output).toContain('330 CPU-s against an anchor of 330 CPU-s');
+		expect(result.status, result.output).toBe(0);
+	});
+
+	test('runs that name no anchors are from before the record', () => {
+		const main = landed([4, 110, 220, after], [6, 100, 200]);
+		const result = checkAgainstMain(recorded, shards(110, 220, after), main);
+		expect(result.output).toContain('gave 4 of 10 usable');
+		expect(result.status, result.output).toBe(0);
+	});
+
+	test('the margin above the recorded level is unchanged: 5% passes and more fails', () => {
+		const main = landed([10, 100, 200, before]);
+		expect(checkAgainstMain(recorded, shards(115.5, 231, after), main).status).toBe(0);
+		const over = checkAgainstMain(recorded, shards(116, 231, after), main);
+		expect(over.status).toBe(1);
+		expect(over.output).toContain("over budget: total CPU at the anchors' speed 347 CPU-s");
+	});
+
+	test('memory above the recorded level still fails', () => {
+		const heavy = shards(110, 220, after).map((shard) => ({ ...shard, peakRssMb: 2300 }));
+		const result = checkAgainstMain(recorded, heavy, landed([10, 100, 200, before]));
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('over budget: largest shard peak RSS 2300 MB');
+	});
+
+	test("ten runs since the record are main's median again", () => {
+		const main = landed([10, 104, 208, after]);
+		const result = checkAgainstMain(recorded, shards(110, 220, after), main);
+		expect(result.status).toBe(1);
+		expect(result.output).toContain("330 CPU-s against main's median of 312 CPU-s (+5.8%");
+	});
+
+	test("main's median past the recorded ceiling still fails every run", () => {
+		const main = landed([10, 116, 232, after]);
+		const result = checkAgainstMain(recorded, shards(110, 220, after), main);
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('is 348 CPU-s, over the ceiling of 346.5 CPU-s');
+	});
+
+	test.each([
+		['no reason', withEntry({ reason: ' ' }), 'gives no measured reason'],
+		['no runs', withEntry({ runs: [] }), 'names no measured runs'],
+		['edited shards', withAnchors({ shards: anchored.anchors.shards }), 'not the ones'],
+		['an edited total', withAnchors({ cpuS: 400 }), 'not the ones'],
+		['an edited peak', withAnchors({ peakRssMb: 3000 }), 'not the ones'],
+	])('a record with %s fails, and the older runs still count', (_, budget, problem) => {
+		const main = landed([10, 100, 200, before]);
+		const result = checkAgainstMain(budget, shards(110, 220, after), main);
+		expect(result.status).toBe(1);
+		expect(result.output).toContain('unrecorded anchor: ');
+		expect(result.output).toContain(problem);
+		expect(result.output).toContain("against main's median of 300 CPU-s");
+	});
+
+	test('anchors whose history entry has no key keep every landed run', () => {
+		const older = withEntry({ anchored: undefined });
+		const result = checkAgainstMain(older, shards(110, 220), landed([10, 100, 200]));
+		expect(result.status).toBe(1);
+		expect(result.output).not.toContain('unrecorded anchor');
+		expect(result.output).toContain("against main's median of 300 CPU-s");
+	});
+
+	test('drift says why main has too few runs', () => {
+		const main = landed([10, 100, 200, before]);
+		const result = run('drift', '--budget', budgetFile(recorded), '--main', main);
+		expect(result.status).toBe(0);
+		expect(result.output).toContain('gave 0 of 10 usable unit budget measurements taken since');
+	});
+
+	test.runIf(process.platform === 'linux')('measure names the anchors it ran under', () => {
+		const out = join(measurementsDir([]), 'measurement.json');
+		const args = [script, 'measure', '--', process.execPath, '-e', ''];
+		const result = spawnSync(process.execPath, args, {
+			encoding: 'utf8',
+			env: { ...process.env, MARKLESS_UNIT_BUDGET_OUT: out },
+		});
+		expect(result.status, result.stderr).toBe(0);
+		const budget = resolve(import.meta.dirname, 'unit-budget.json');
+		expect(JSON.parse(readFileSync(out, 'utf8')).anchored).toBe(
+			anchorsKey(JSON.parse(readFileSync(budget, 'utf8'))),
 		);
 	});
 });
