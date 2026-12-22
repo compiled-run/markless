@@ -1153,6 +1153,8 @@ export function runFragmentNavigation(
 	for (const type of ['pointerdown', 'touchstart', 'focusin'])
 		d.addEventListener(type, press, { passive: true });
 
+	// The page a click asked for beside a swap module still loading; the newest click's alone is kept.
+	let asked: FragmentPrefetch | undefined;
 	// Links are taken in the capture phase, ahead of page handlers; a plain anchor after them, as the browser would follow it.
 	const go = (anchor: Element, askedAt = w.performance.now()): boolean => {
 		const url = eligible(anchor, true);
@@ -1190,8 +1192,16 @@ export function runFragmentNavigation(
 				url.href,
 			);
 		}
-		const swap = (entry: FragmentEntryModule) =>
-			entry
+		asked?.abort();
+		asked = undefined;
+		if (!loaded && !(ready && fresh(ready, askedAt))) {
+			asked = request(url, false);
+			preloadCode(url, false, true);
+		}
+		const own = asked;
+		const swap = (entry: FragmentEntryModule) => {
+			if (asked === own) asked = undefined;
+			return entry
 				.navigate(
 					d,
 					url,
@@ -1200,6 +1210,7 @@ export function runFragmentNavigation(
 					stops,
 					askedAt,
 					written,
+					own,
 				)
 				.catch((error: unknown) => {
 					// A navigation that threw swapped nothing: the address names the page still shown again.
@@ -1210,6 +1221,7 @@ export function runFragmentNavigation(
 						history.replaceState(before[0], '', before[1]);
 					failed(error);
 				});
+		};
 		if (loaded) void swap(loaded);
 		else
 			load().then(swap, () => {

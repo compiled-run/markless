@@ -9,7 +9,12 @@ import { servedLinkBridge } from './support/link-bridge.ts';
 
 type BridgeOptions = Pick<
 	Parameters<typeof createServerEntry>[0],
-	'documentNavigation' | 'prefetch' | 'dev' | 'linkBridgePaths'
+	| 'documentNavigation'
+	| 'prefetch'
+	| 'dev'
+	| 'linkBridgePaths'
+	| 'fragmentEntryPath'
+	| 'routeSsrModulePreloads'
 >;
 
 function bridgeEntry(options: BridgeOptions = {}) {
@@ -117,6 +122,21 @@ describe('router link bridge', () => {
 		const stub = /<script\b([^>]*)\bdata-markless-router-link-resumer>import b from/.exec(html);
 		expect(stub?.[1]).toMatch(/\btype="module"/);
 		expect(stub?.[1]).toMatch(/\basync\b/);
+	});
+
+	test('a page with links loads the file that fetches ahead beside its own code, not a round trip after it', async () => {
+		for (const prefetch of [undefined, false] as const) {
+			const entry = bridgeEntry({
+				prefetch,
+				fragmentEntryPath: '/build/swap.js',
+				routeSsrModulePreloads: { 'pages/about.tsrx': ['/build/about.js'] },
+			});
+			const run = entry.linkBridgeModules![2]!.path;
+			const page = async (path: string) =>
+				(await entry.fetch(new Request(`http://router.test${path}`))).text();
+			expect(await page('/')).toContain(`<link rel="modulepreload" href="${run}"`);
+			expect(await page('/about')).not.toContain(run);
+		}
 	});
 
 	test('declares only what the page uses at load', async () => {

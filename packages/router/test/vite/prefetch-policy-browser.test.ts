@@ -63,6 +63,8 @@ type Setup = {
 	// 'throw': the swap module's navigate rejects.
 	readonly navigation?: 'swap' | 'hang' | 'throw';
 	readonly heldChars?: number;
+	// The swap module arrives only once the test lets it: `window.__swapModule()`.
+	readonly swapModuleHeld?: boolean;
 };
 
 type Fetch = { readonly path: string; readonly purpose?: string };
@@ -133,8 +135,10 @@ const d = document;
 d.__marklessFragmentIdle = new Promise((done) => (window.__gate = done));
 window.__navigated = [];
 window.__watched = 0;
-const navigate = async (_d, url) => {
+window.__asked = [];
+const navigate = async (_d, url, _mode, _scroll, _stops, _askedAt, _written, asked) => {
 	window.__navigated.push(url.pathname);
+	window.__asked.push(asked && (await asked.result.then((page) => page.doc.querySelector('main').textContent, () => 'dropped')));
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'hang') return new Promise(() => {});
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'throw') throw new Error('navigate failed');
 	const state = d.__marklessFragmentNav;
@@ -145,7 +149,7 @@ const navigate = async (_d, url) => {
 const watch = (${watchViewport.toString()});
 const run = (${runFragmentNavigation.toString()});
 window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)},
-	async () => ({ navigate }), new Set(), new Map(), undefined, new URL(location.href),
+	async () => (${setup.swapModuleHeld ? 'await new Promise((done) => (window.__swapModule = done)), ' : ''}{ navigate }), new Set(), new Map(), undefined, new URL(location.href),
 	async () => (...a) => {
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };
@@ -605,6 +609,50 @@ describe('a click', () => {
 		await s.armed();
 		await expect.poll(async () => (await s.paths()).slice(4).toSorted()).toEqual(others.toSorted());
 		await s.page.close();
+	});
+});
+
+describe('a click before the swap module arrives', () => {
+	const click = (page: Page, index: number) =>
+		page.evaluate((index) => document.querySelector<HTMLElement>(`a[href="/p/${index}"]`)!.click(), index);
+	const arrive = (page: Page) =>
+		page.evaluate(() => (window as unknown as { __swapModule: () => void }).__swapModule());
+	const asked = (page: Page) =>
+		page.evaluate(() => (window as unknown as { __asked: unknown[] }).__asked);
+
+	for (const prefetch of [false, undefined] as const)
+		test(`asks for its page in the same task, once, with prefetch ${prefetch ?? 'on'}`, async () => {
+			const { page, fetches, errors, held } = await open({ prefetch, swapModuleHeld: true });
+			await click(page, 3);
+			expect(await fetches()).toEqual([{ path: '/p/3', purpose: undefined }]);
+			// A page a click asked for is that navigation's own, never kept for a later click.
+			expect(await held()).toEqual([]);
+			await arrive(page);
+			await expect.poll(() => asked(page)).toEqual(['/p/3']);
+			expect(await fetches()).toHaveLength(1);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+	test('a later click drops the page the earlier one asked for', async () => {
+		const { page, paths, errors, aborted } = await open({ prefetch: false, swapModuleHeld: true, holdMs: Infinity });
+		await click(page, 3);
+		await click(page, 4);
+		expect(await paths()).toEqual(['/p/3', '/p/4']);
+		await expect.poll(() => aborted).toEqual(['/p/3']);
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('once the module is there, the swap asks for the page itself', async () => {
+		const { page, paths } = await open({ prefetch: false });
+		await click(page, 3);
+		await expect.poll(() => asked(page)).toHaveLength(1);
+		await click(page, 4);
+		await expect.poll(() => asked(page)).toHaveLength(2);
+		expect((await asked(page))[1]).toBeFalsy();
+		expect(await paths()).toEqual(['/p/3']);
+		await page.close();
 	});
 });
 
