@@ -126,7 +126,12 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 		});
 	}
 	const normalizedId = normalizeVirtualId(id);
-	const sharedInlineSources = await sharedInlineSourcesModuleSource(normalizedId);
+	const sharedInlineSources = await sharedInlineSourcesModuleSource(
+		normalizedId,
+		internalOptions.dev !== true && internalOptions.routeModules !== undefined
+			? (internalOptions.publicPath ?? ((fileName) => `/${fileName}`))
+			: undefined,
+	);
 	if (sharedInlineSources !== null) return sharedInlineSources;
 	const resolverSource = resolverVirtualModuleSourceFile(normalizedId);
 	const symbolSource = symbolVirtualModuleSourceFile(normalizedId);

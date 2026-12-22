@@ -1,5 +1,11 @@
 // The swap half of fragment navigation; the inline link bridge (vite/fragment-navigation.ts) fetches, this module commits.
 import type { ModulePreloadInput } from '@markless/web/render-to-string';
+import {
+	HELD_SCRIPT_ATTRIBUTE,
+	HELD_TEXTS_ATTRIBUTE,
+	resolveReferences,
+	textsHeldBy,
+} from '@markless/web/held-script';
 
 // The swap's lazy modules with their imports: shared-swap's, then kept-swap's.
 export type FragmentSwapModules = readonly [shared: readonly string[], kept: readonly string[]];
@@ -9,6 +15,9 @@ export interface FragmentNavigationConfig {
 	readonly entryImports: readonly string[];
 	// Marks the list of swap modules a page that keeps state across a navigation needs to be left.
 	readonly swapModulesAttribute: string;
+	// On a landing's scripts: the file holding the texts pages swapped in refer to, fetched after everything else a navigation needs.
+	// A page fetched before that file arrived names, in the header, the texts its document holds.
+	readonly heldTexts: readonly [attribute: string, header: string];
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
 	readonly replaceAttribute: string;
@@ -200,6 +209,41 @@ function sessionFor(d: Document): Session {
 			w.history.scrollRestoration = 'manual';
 	});
 	return created;
+}
+
+// The inline script texts this tab holds, by the file that numbers them: a newer build's page names that build's own.
+const heldTexts = new Map<string, Record<number, string>>();
+
+function holdTexts(file: string, texts: Readonly<Record<number, string>>): Record<number, string> {
+	const held = heldTexts.get(file) ?? {};
+	heldTexts.set(file, Object.assign(held, texts));
+	return held;
+}
+
+/** Writes out the scripts of an arrived page that refer to texts, fetching their file only for a text this tab lacks. */
+function fillScripts(d: Document, next: Document): Promise<unknown> | undefined {
+	for (const script of d.querySelectorAll(`script[${HELD_TEXTS_ATTRIBUTE}]`))
+		holdTexts(...textsHeldBy(script.getAttribute(HELD_TEXTS_ATTRIBUTE)!, script.textContent!));
+	const waits: Promise<unknown>[] = [];
+	for (const script of next.querySelectorAll(`script[${HELD_SCRIPT_ATTRIBUTE}]`)) {
+		const file = script.getAttribute(HELD_SCRIPT_ATTRIBUTE)!;
+		const fill = (texts: Readonly<Record<number, string>>) => {
+			const text = resolveReferences(script.textContent!, texts);
+			if (text === undefined) return false;
+			script.removeAttribute(HELD_SCRIPT_ATTRIBUTE);
+			script.textContent = text;
+			return true;
+		};
+		const url = new URL(file, d.baseURI).href;
+		if (!fill(heldTexts.get(file) ?? {}))
+			waits.push(
+				import(/* @vite-ignore */ url).then(
+					(module: { readonly heldScripts: readonly string[] }) =>
+						fill(holdTexts(file, { ...module.heldScripts })),
+				),
+			);
+	}
+	return waits.length ? Promise.all(waits) : undefined;
 }
 
 function saveScroll(w: Window, id: string): void {
@@ -1302,6 +1346,15 @@ export async function navigate(
 		fetched = { ...fetched, rest: held.reader };
 	}
 	if (stale()) return abandon();
+	const filling = fillScripts(d, fetched.doc);
+	if (filling) {
+		try {
+			await filling;
+		} catch {
+			return fallback(url.href);
+		}
+		if (stale()) return abandon();
+	}
 	// A prefetch is shared by every link to the page, so the address takes the clicked link's #fragment.
 	const landed = new URL(fetched.url);
 	landed.hash = url.hash;

@@ -146,8 +146,17 @@ export function createByteAttributionAsset(
 	rendered: ReadonlyMap<object, ReadonlyArray<readonly [string, number]>>,
 	root: string | undefined,
 	canonPath: (fileName: string) => string,
+	/** Scripts the build writes out itself, from the web package's source. */
+	written: ReadonlyArray<{ readonly fileName: string; readonly source: string }> = [],
 ) {
 	const chunks: Record<string, ByteAttributionChunk> = {};
+	for (const { fileName, source } of written) {
+		const bytes = new TextEncoder().encode(source).length;
+		chunks[canonPath(fileName)] = {
+			bytes,
+			modules: [[BYTE_CATEGORY.runtime, 'web/held-script', bytes]],
+		};
+	}
 	for (const item of Object.values(bundle)) {
 		if (item.type !== 'chunk') continue;
 		const modules = rendered.get(item);
