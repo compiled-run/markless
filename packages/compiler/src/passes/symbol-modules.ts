@@ -73,7 +73,7 @@ import {
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
@@ -1707,14 +1707,15 @@ function renderBranchArms(
 						)
 					: undefined;
 			if (symbol) {
-				escalationCandidates.push({
-					branchSiteId: branch.branchSiteId,
-					symbolId: symbol.id,
-					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
-				});
 				const site = input.semanticGraph?.branchSites.find(
 					(candidate) => candidate.id === branch.branchSiteId,
 				);
+				escalationCandidates.push({
+					branchSiteId: branch.branchSiteId,
+					symbolId: symbol.id,
+					...(armSeedsShared(input, branch) && { seedsShared: true as const }),
+					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+				});
 				const warning =
 					site && input.semanticGraph
 						? boundaryArmRendersInBrowserDiagnostic(site, input.semanticGraph, symbol.id)
@@ -1779,6 +1780,7 @@ function renderBranchArms(
 					refusals.length > 0 && refusals.every((refusal) => refusal.escalatable);
 				const browserRenders = decided && escalatable;
 				const rootsWidgets = escalatable && armRootsWidgets(input, branch);
+				const seedsShared = escalatable && armSeedsShared(input, branch);
 				// A prop some caller changes renders the arm in the browser, as a test over state does.
 				const rendersForCaller = browserRenders && callerChanges(input, componentName, props);
 				const diagnostic = decided
@@ -1794,24 +1796,29 @@ function renderBranchArms(
 						...(browserRenders && {
 							browserRender: rendersForCaller ? ('linked' as const) : ('available' as const),
 							...(rootsWidgets && { rootsWidgets: true as const }),
+							...(seedsShared && { seedsShared: true as const }),
 						}),
 					});
 				// Every refusal escalatable, or none: a branch that also holds a shape
 				// no re-render answers stays plainly refused. A refusal that only warns
 				// blocks no build, so its branch keeps shipping the plan it ships today.
 				if (escalatable && (diagnostic.severity === 'error' || rendersForCaller)) {
+					const site = input.semanticGraph?.branchSites.find(
+						(candidate) => candidate.id === branch.branchSiteId,
+					);
 					const emptyArms = arms.flatMap((arm, index) => (arm?.length === 0 ? [index] : []));
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
-						...(rootsWidgets && { rootsWidgets: true as const }),
+						...(rootsWidgets && {
+							rootsWidgets: true as const,
+							componentName: site?.componentName ?? componentName,
+						}),
+						...(seedsShared && { seedsShared: true as const }),
 						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
-					const site = input.semanticGraph?.branchSites.find(
-						(candidate) => candidate.id === branch.branchSiteId,
-					);
 					const quiet =
 						(refusals.every((refusal) => refusal.nestedBranch) &&
 							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
@@ -1863,6 +1870,14 @@ function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): b
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
 	return armRenders(input, branch, widgets, (component) => component.widgets === true);
+}
+
+// Whether any arm renders a component that seeds a shared() instance, itself or through what it renders or is handed.
+function armSeedsShared(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph) return false;
+	const seeding = componentsSeedingShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, seeding, (component) => component.sharedSeeds === true);
 }
 
 // Whether any arm holds a @try, whose values the arm's own component keeps, or a component that resolves shared() ones.

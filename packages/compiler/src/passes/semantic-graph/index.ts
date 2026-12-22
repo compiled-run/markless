@@ -41,6 +41,7 @@ import {
 	componentsWithLiveShared,
 	componentsWithOverlays,
 	componentsWithUpdateMoments,
+	componentsSeedingShared,
 	componentsWithWidgets,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
@@ -407,6 +408,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
+	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
 	const relayedProps = moduleRelayedProps({
 		componentNames: graph.components.map((component) => component.name),
@@ -500,6 +502,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
+						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
 						...(importerRootedRoots.get(component.name)
 							? { importerRootedWidgets: importerRootedRoots.get(component.name)! }
 							: {}),

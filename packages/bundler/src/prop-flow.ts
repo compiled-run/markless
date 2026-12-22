@@ -46,6 +46,7 @@ export type ModulePropFlow = {
 		/** The browser can render what the @if shows: `linked` when the module was compiled to, for a caller that changes the prop. */
 		readonly browserRender?: PropDecidedBranch['browserRender'];
 		readonly rootsWidgets?: PropDecidedBranch['rootsWidgets'];
+		readonly seedsShared?: PropDecidedBranch['seedsShared'];
 		/** Where the read is written, in the source this module compiled. */
 		readonly position?: { readonly line: number; readonly column: number };
 	}>;
@@ -57,6 +58,8 @@ export type ModulePropFlow = {
 		readonly importedName?: string;
 		readonly props: Readonly<Record<string, PassedProp>>;
 		readonly spread?: PassedProp;
+		/** Some prop, or text-only children, names a graph value the child's own @if blocks read through the caller. */
+		readonly handsFollowed?: true;
 		readonly childCount?: number;
 		readonly branchArms?: ReadonlyArray<SemanticBranchArm>;
 		readonly liveChildren?: ProjectionLiveness & { readonly inBranch?: ProjectionLiveness };
@@ -126,6 +129,7 @@ export function modulePropFlow(
 							...(branch ? { shipsNoFlip: true as const } : {}),
 							...(branch?.browserRender ? { browserRender: branch.browserRender } : {}),
 							...(branch?.rootsWidgets ? { rootsWidgets: true as const } : {}),
+							...(branch?.seedsShared ? { seedsShared: true as const } : {}),
 							...(source !== undefined && diagnostic.primarySpan
 								? { position: sourcePosition(source, diagnostic.primarySpan.start) }
 								: {}),
@@ -147,6 +151,9 @@ export function modulePropFlow(
 					),
 				),
 				...(spread ? { spread: passedProp(spread, graph, edge.parentComponentName, edge.keyedRepeatScopeIds) } : {}),
+				...(edge.children.text || edge.props.some((prop) => prop.kind === 'graph-reference')
+					? { handsFollowed: true as const }
+					: {}),
 				childCount: edge.children.childCount,
 				...(edge.branchArms?.length ? { branchArms: edge.branchArms } : {}),
 				...(liveChildren.has(edge.id) ? { liveChildren: liveChildren.get(edge.id) } : {}),
@@ -691,15 +698,33 @@ export class PropFlowRegistry {
 		return changing;
 	}
 
-	/** Whether an @if that `changingProps` would link renders a component with shared() state. */
-	changingPropsRootWidgets(): boolean {
+	/** The @if blocks that `changingProps` would link. */
+	changingPropsBranches(): ReadonlyArray<ModulePropFlow['decided'][number]> {
 		const changing = this.changingProps();
-		return [...this.#modules].some(([source, { flow }]) =>
-			flow.decided.some(
-				({ rootsWidgets, componentName, props }) =>
-					rootsWidgets === true && props.some((prop) => changing.get(source)?.[componentName]?.includes(prop) === true),
+		return [...this.#modules].flatMap(([source, { flow }]) =>
+			flow.decided.filter(({ componentName, props }) =>
+				props.some((prop) => changing.get(source)?.[componentName]?.includes(prop) === true),
 			),
 		);
+	}
+
+	/** Whether some caller hands this component a value it follows; a component never recorded, or a caller's child that cannot be named, counts. */
+	handsFollowedProps(source: string, componentName: string): boolean {
+		if (!this.#declares(source, componentName)) return true;
+		return [...this.#modules].some(([callerSource, { flow, childSources }]) =>
+			flow.edges.some((edge) => {
+				if (!edge.handsFollowed) return false;
+				const target = this.#resolve(callerSource, edge);
+				if (target && this.#declares(target.source, target.componentName))
+					return target.source === source && target.componentName === componentName;
+				const child = edge.importSource ? childSources.get(edge.id) : undefined;
+				return child === undefined || child === source;
+			}),
+		);
+	}
+
+	#declares(source: string, componentName: string): boolean {
+		return this.#modules.get(source)?.flow.components.some(({ name }) => name === componentName) === true;
 	}
 
 	/** Live children projected into an arm that redraws, each with every file its verdict reads. */

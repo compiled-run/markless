@@ -267,6 +267,8 @@ export function createRuntimeDemandMap(
 		readonly rendersUpdateMoments?: boolean;
 		/** This module or a component it renders has async values the page asks its own address for after a save. */
 		readonly asksPageAfterSave?: boolean;
+		/** A @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
+		readonly asyncArmsSeedShared?: boolean;
 		/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
 		readonly loadsValues?: boolean;
 		/** Whether the handler that starts at this source offset can send a request. */
@@ -380,6 +382,10 @@ export function createRuntimeDemandMap(
 		captureAnalysis: input.captureAnalysis,
 		...firstUseComposition(input),
 	};
+	const escalated = input.symbolModules.armEscalationCandidates ?? [];
+	const armWidgets = [
+		...new Set(escalated.flatMap((candidate) => (candidate.rootsWidgets ? [candidate.componentName ?? ''] : []))),
+	];
 	return {
 		passId: 'runtime-demand-map',
 		version: 1,
@@ -394,18 +400,10 @@ export function createRuntimeDemandMap(
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
-		...(input.symbolResolver.symbols.some((symbol) => symbol.kind === 'shared-seed')
-			? { sharedSeeds: true as const }
+		...(input.asyncArmsSeedShared || escalated.some((candidate) => candidate.seedsShared)
+			? { freshSharedSeeds: true as const }
 			: {}),
-		...(Array.isArray(input.componentEdges) &&
-		(input.componentEdges as ReadonlyArray<SemanticComponentEdge>).some(
-			(edge) => (edge.branchSiteIds?.length ?? 0) > 0 || edge.asyncBoundaryId !== undefined,
-		)
-			? { armComponents: true as const }
-			: {}),
-		...((input.symbolModules.armEscalationCandidates ?? []).some((candidate) => candidate.rootsWidgets)
-			? { armWidgets: true as const }
-			: {}),
+		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

@@ -23,7 +23,7 @@ import type {
 	SymbolResolverModuleManifest,
 	SymbolResolverPlan,
 } from './artifacts.ts';
-import { componentsAskingPage } from './passes/semantic-graph/idle-records.ts';
+import { asyncArmsSeedShared, componentsAskingPage } from './passes/semantic-graph/idle-records.ts';
 import { memoizedCompile } from './compile-cache.ts';
 import type { SourceSpan } from './diagnostics.ts';
 import { runCompilerPassPipeline } from './pass-pipeline.ts';
@@ -637,6 +637,10 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 								[],
 								(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
 							).size > 0,
+						asyncArmsSeedShared: asyncArmsSeedShared(
+							inputs.semanticGraph as SemanticGraphArtifact,
+							(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
+						),
 						loadsValues:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.async === true,

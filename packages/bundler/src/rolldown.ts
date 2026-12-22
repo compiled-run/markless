@@ -172,15 +172,11 @@ export function createMarklessRolldownPlugin(input: {
 	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
 	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
 
-	// Some compiled module of this build seeds a shared() instance, and some component sits in an arm the browser can render.
-	function freshSharedSeeds() {
-		let seeds = false;
-		let arms = false;
-		for (const manifest of state.moduleMetadata.symbolClaimManifests()) {
-			seeds ||= manifest.runtimeDemandMap?.sharedSeeds === true;
-			arms ||= manifest.runtimeDemandMap?.armComponents === true;
-		}
-		return seeds && arms;
+	// Some arm of this build that the browser renders, or with `linksNext` will in the next pass, holds a component that seeds a shared() instance.
+	function freshSharedSeeds(linksNext = false) {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.freshSharedSeeds) return true;
+		return linksNext && state.moduleMetadata.propFlow.changingPropsBranches().some((branch) => branch.seedsShared);
 	}
 
 	// Some compiled module of this build has a @for that can change but ships no way to build a new row.
@@ -190,11 +186,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
-	// Some @if of this build that the browser renders, or with `linksNext` will in the next pass, holds a component with shared() state.
+	// Some @if of this build that the browser renders, or with `linksNext` will in the next pass, holds a component with shared() state in a component handed a value it follows.
 	function armWidgets(linksNext = false) {
-		for (const manifest of state.moduleMetadata.symbolClaimManifests())
-			if (manifest.runtimeDemandMap?.armWidgets) return true;
-		return linksNext && state.moduleMetadata.propFlow.changingPropsRootWidgets();
+		const { propFlow } = state.moduleMetadata;
+		for (const { source, runtimeDemandMap } of state.moduleMetadata.symbolClaimManifests())
+			if (runtimeDemandMap?.armWidgets?.some((owner) => propFlow.handsFollowedProps(source.split('?')[0]!, owner))) return true;
+		return linksNext && propFlow.changingPropsBranches().some((branch) => branch.rootsWidgets);
 	}
 
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.

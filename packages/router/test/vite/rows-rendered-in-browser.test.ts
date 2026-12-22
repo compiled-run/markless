@@ -426,7 +426,8 @@ async function visit(
 	});
 	try {
 		const page = await context.newPage();
-		page.setDefaultTimeout(2_000);
+		// A dev server compiles on its first request.
+		page.setDefaultTimeout(mode === 'dev' ? 20_000 : 2_000);
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		page.on('console', (message) => {

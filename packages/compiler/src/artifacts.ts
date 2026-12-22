@@ -853,6 +853,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
 			readonly widgets?: true;
+			/** This component or one it renders writes a shared() instance's first value while it renders. */
+			readonly sharedSeeds?: true;
 			/** Subtree definitions from a file with no component of their own that this component roots for its file. */
 			readonly importerRootedWidgets?: ReadonlyArray<string>;
 			readonly seedsFromProps?: ReadonlyArray<ModuleGraphInterfaceSeedFromProp>;
@@ -3459,6 +3461,10 @@ export type ArmEscalationCandidate = {
 	readonly symbolId: string;
 	/** An arm content can render a widget in, which the flip files before its records register. */
 	readonly rootsWidgets?: true;
+	/** With `rootsWidgets`: the component whose template holds the block. */
+	readonly componentName?: string;
+	/** An arm renders a component that seeds a shared() instance, so what it renders with it reads that seed. */
+	readonly seedsShared?: true;
 	/** An arm shows an async value that outlives it, which a save made while the arm is closed leaves to ask again when it opens. */
 	readonly showsKeptAsync?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
@@ -3484,6 +3490,8 @@ export type PropDecidedBranch = {
 	readonly browserRender?: 'available' | 'linked';
 	/** What the browser would render can root a widget, as on an escalation candidate. */
 	readonly rootsWidgets?: true;
+	/** What the browser would render seeds a shared() instance, as on an escalation candidate. */
+	readonly seedsShared?: true;
 };
 
 export type SymbolModulesArtifact = {
@@ -3666,14 +3674,12 @@ export type RuntimeDemandMapArtifact = {
 	readonly nestedRowCollections?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
-	/** A component of this module seeds a `shared()` instance, so a part the browser renders fresh beside that root must read the seed; absent otherwise. */
-	readonly sharedSeeds?: true;
-	/** A component edge of this module sits in an `@if`, `@switch` or `@try` arm, which the browser can render after load; absent otherwise. */
-	readonly armComponents?: true;
+	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */
+	readonly freshSharedSeeds?: true;
 	/** A `@for` of this module can change but ships no way to build a new row, so the app's browser runtime must skip such rows and still place the rest; absent otherwise. */
 	readonly unbuiltRows?: true;
-	/** An `@if` arm of this module that the browser renders can root a component with `shared()` state, so its flip must reach the page's graph; absent otherwise. */
-	readonly armWidgets?: true;
+	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
+	readonly armWidgets?: ReadonlyArray<string>;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;
