@@ -47,6 +47,8 @@ import {
 import {
 	MARKLESS_PUBLIC_BUILD_METADATA_FILES,
 	MARKLESS_BUILD_PREFIX,
+	MARKLESS_COMPILED_RECORDS,
+	marklessBuildManifestPath,
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
 } from '@markless/bundler/rolldown';
@@ -186,6 +188,7 @@ const FRAGMENT_ENTRY_PATH_ID = 'virtual:markless-router/fragment-entry-path';
 const SHARED_SWAP_MODULE = '@markless/web/shared-swap';
 const KEPT_SWAP_MODULE = '@markless/web/kept-swap';
 const ROUTE_PRELOADS_ID = 'virtual:markless-router/route-preloads';
+const COMPILED_RECORDS_ID = 'virtual:markless-router/compiled-records';
 const ROUTE_PRELOADS_PLACEHOLDER = '__MARKLESS_ROUTER_ROUTE_PRELOADS__';
 const DOCUMENT_STYLESHEETS_PLACEHOLDER = '__MARKLESS_ROUTER_DOCUMENT_STYLESHEETS__';
 const STYLESHEET_SOURCES_PLACEHOLDER = '__MARKLESS_ROUTER_STYLESHEET_SOURCES__';
@@ -196,7 +199,7 @@ const SERVER_ENTRY_ID = 'virtual:markless-router/server-entry';
 const ROUTE_HREF_ID = 'virtual:markless-router/route-href';
 const ROUTER_OPTIONS_ID = 'virtual:markless-router/options';
 const PUBLIC_VIRTUAL_MODULE_ID_RE =
-	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|server-entry|route-href|options)(?:\?.*)?$/;
+	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|compiled-records|server-entry|route-href|options)(?:\?.*)?$/;
 const VITE_PLUGIN_FILE = decodePath(parseURL(import.meta.url).pathname);
 // The app-context entry files ship as SOURCE at src/vite/entries (see the
 // `files` field): running from src, they sit next to this file; running from
@@ -592,6 +595,7 @@ function routerConfigPlugin(
 				routePreloads.stylesheetSources = {};
 				routePreloads.persisted = false;
 				routePreloads.importMap = undefined;
+				routePreloads.compiledRecords = undefined;
 				await removeClientAssetsManifest(clientOutDir);
 				return;
 			}
@@ -620,6 +624,10 @@ function routerConfigPlugin(
 			);
 			routePreloads.persisted = true;
 			routePreloads.importMap = manifest.importMap;
+			routePreloads.compiledRecords = await readFile(
+				marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
+				'utf8',
+			).catch(() => undefined);
 		},
 		generateBundle: {
 			// Vite finalizes and propagates importedCss in vite:css-post.
@@ -1014,6 +1022,8 @@ interface RoutePreloadState {
 	root: string;
 	routes: RoutePreloadMaps;
 	resumeModules: RouteResumeModules;
+	/** The client build's MARKLESS_COMPILED_RECORDS file. */
+	compiledRecords?: string | undefined;
 	/** The text of each stylesheet a route links, so its document carries the CSS instead of a request for it. */
 	stylesheetSources: Record<string, string>;
 }
@@ -1139,6 +1149,7 @@ function virtualModulesPlugin(
 					baseId === NAVIGATION_ENTRY_PATH_ID ||
 					baseId === FRAGMENT_ENTRY_PATH_ID ||
 					baseId === ROUTE_PRELOADS_ID ||
+					baseId === COMPILED_RECORDS_ID ||
 					baseId === DEV_RESUME_MODULES_ID
 				) {
 					return `\0${baseId}${rootScopeQuery(root, id)}`;
@@ -1204,6 +1215,8 @@ function virtualModulesPlugin(
 						this?.environment?.config.consumer === 'client',
 					);
 				}
+				if (id.startsWith(`\0${COMPILED_RECORDS_ID}`))
+					return `export default ${routePreloads.compiledRecords ? `JSON.parse(${JSON.stringify(routePreloads.compiledRecords)})` : 'undefined'};`;
 				if (id.startsWith(`\0${ROUTER_OPTIONS_ID}`)) {
 					const documentFile = join(root, 'document.tsrx');
 					this?.addWatchFile?.(documentFile);
@@ -1465,6 +1478,9 @@ function serverEntrySource(
 		`  routeFilePreloads,`,
 		`  routeIdleFiles,`,
 		`  routeResumeModules,`,
+		...(serving
+			? []
+			: [`  compiledRecords: () => import(${JSON.stringify(`${COMPILED_RECORDS_ID}${query}`)}).then((module) => module.default),`]),
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
 		`  stylesheetSources,`,

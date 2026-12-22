@@ -43,6 +43,11 @@ import {
 	PROTOCOL_STREAM_OPEN_PROPERTY,
 	RESUME_MODULE_ATTRIBUTE,
 } from '@markless/web/fns/container-region';
+import {
+	createCompiledRecordTable,
+	type CompiledRecordTable,
+} from '../../../../serializer/src/protocol-compiled-records-encode.ts';
+import type { CompiledRecordSource } from '../../../../serializer/src/protocol-compiled-records.ts';
 import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
 import {
 	installKeepParts,
@@ -133,6 +138,8 @@ export interface ServerEntryOptions {
 	readonly routeSsrModulePreloads?: Record<string, readonly ModulePreloadInput[]>;
 	// Per route: the built chunk holding its resume module and the export that evaluates it; the route script carries it.
 	readonly routeResumeModules?: Readonly<Record<string, readonly string[]>>;
+	// The compiled records each route's code holds, by the key its pages name them under.
+	readonly compiledRecords?: () => Promise<CompiledRecordsAsset | undefined>;
 	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	// Files a landing's first-render code needs, linked after its code.
@@ -555,6 +562,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			cookie,
 			arrives: fragment,
 			holds: request.headers.get(HELD_TEXTS_HEADER),
+			compiledRecords: await routeCompiledRecords(options, file),
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
@@ -1202,6 +1210,31 @@ function insertHeadHtml(documentHtml: string, headHtml: string): string {
 	const headEnd = documentHtml.indexOf('</head>');
 	if (headEnd === -1) return `${headHtml}${documentHtml}`;
 	return `${documentHtml.slice(0, headEnd)}${headHtml}${documentHtml.slice(headEnd)}`;
+}
+
+type CompiledRecordsAsset = {
+	readonly routes: Readonly<Record<string, readonly string[]>>;
+	readonly modules: Readonly<Record<string, CompiledRecordSource['sets']>>;
+};
+
+const compiledRecordTables = new WeakMap<ServerEntryOptions, Map<string, Promise<CompiledRecordTable | undefined>>>();
+
+function routeCompiledRecords(
+	options: ServerEntryOptions,
+	file: string,
+): Promise<CompiledRecordTable | undefined> | undefined {
+	if (!options.compiledRecords) return undefined;
+	let tables = compiledRecordTables.get(options);
+	if (!tables) compiledRecordTables.set(options, (tables = new Map()));
+	let table = tables.get(file);
+	if (!table) {
+		table = options.compiledRecords().then((asset) => {
+			const keys = asset?.routes[file];
+			return keys && createCompiledRecordTable(keys.map((key) => ({ key, sets: asset.modules[key]! })));
+		});
+		tables.set(file, table);
+	}
+	return table;
 }
 
 interface RouteScript {

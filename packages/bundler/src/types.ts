@@ -48,6 +48,8 @@ export type MarklessVirtualModuleType =
 	| 'render-data'
 	// The render data a server-rendered page's browser loads: only what it can still render.
 	| 'render-data-served'
+	// The records that render data holds, on their own: a page that refers to them reads them without evaluating the rest.
+	| 'render-data-records'
 	// `export *` of the render data: every lazy import names this, every static import the render data.
 	| 'render-data-entry'
 	| 'resolver'
@@ -69,6 +71,8 @@ export interface MarklessVirtualModule {
 	symbolId?: string;
 	exportName?: string;
 	canonicalRenderData?: boolean;
+	/** `render-data-records` only: the records themselves, for the build to list. */
+	compiledRecords?: import('@markless/serializer').CompiledRecordSource;
 	symbolClaims?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
 	groupedSymbolIds?: ReadonlyArray<string>;
@@ -113,6 +117,8 @@ export interface TransformTsrxModuleInput {
 	renderDataImportSources?: Readonly<Record<string, string>>;
 	/** Pages are rendered on the server, so a browser-side render loads full render data only when it runs. */
 	serverRenderedPages?: boolean;
+	/** A built page's answer names the compiled records its browser code holds; a dev page serves its own. */
+	pagesNameRecords?: boolean;
 	artifactChildMaterializations?: Readonly<Record<string, ArtifactChildMaterialization>>;
 	symbols?: import('@markless/compiler').SymbolResolverModuleInput['symbols'];
 	devResumeReexport?: boolean;

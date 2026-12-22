@@ -22,6 +22,7 @@
 		"./decode-client": "./src/value-decode-client.ts",
 		"./protocol": "./src/protocol.ts",
 		"./record-templates": "./src/protocol-record-templates.ts",
+		"./compiled-records": "./src/protocol-compiled-records.ts",
 		"./render-data-hosts": "./src/render-data-hosts.ts",
 		"./native-view": "./src/native-view.ts",
 		"./native-device": "./src/native-device.ts",
@@ -61,6 +62,10 @@
 			"./record-templates": {
 				"types": "./dist/record-templates.d.ts",
 				"default": "./dist/record-templates.js"
+			},
+			"./compiled-records": {
+				"types": "./dist/compiled-records.d.ts",
+				"default": "./dist/compiled-records.js"
 			},
 			"./render-data-hosts": {
 				"types": "./dist/render-data-hosts.d.ts",

@@ -137,7 +137,8 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 	const symbolSource = symbolVirtualModuleSourceFile(normalizedId);
 	const renderDataSource =
 		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data:`) ||
-		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-served:`)
+		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-served:`) ||
+		normalizedId.startsWith(`${MARKLESS_VIRTUAL_PREFIX}render-data-records:`)
 			? marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot())
 			: null;
 	const ownerSource = resolverSource ?? symbolSource ?? renderDataSource;

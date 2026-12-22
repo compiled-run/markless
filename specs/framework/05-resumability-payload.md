@@ -411,6 +411,32 @@ best form of those records is a cacheable file the HTML references and the
 browser fetches on first interaction or prefetches when idle, which runs no JS
 at load; the inline payload scripts remain the form of last resort.
 
+A page that keeps serving its records still does not send the ones its own code
+holds. When the page's route can render its own component rows, its payload
+scripts carry a `compiled` field instead of those lists: the keys of
+the component modules whose compiled records it uses, and for each record the
+step from the last one, the instance paths of its host and graph ids, and the
+fields that differ. A record no compiled one fits is sent whole. The route's
+resume module writes both scripts out in full, once, before anything reads
+them, so every reader sees the records the render produced.
+
+- A key is a content hash of the module's compiled records, so it is also the
+  check that the page and the code belong together. Code that does not hold a
+  named key is the error `MARKLESS_COMPILED_RECORDS_MISSING`; reading a payload
+  that was not written out is `MARKLESS_COMPILED_RECORDS_UNFILLED`. Neither ever
+  reads as undefined.
+- Each component's compiled records are one module of their own, which its render
+  data reads them from, so a build ships them once. Importing it evaluates
+  nothing until a payload refers to it.
+- A document whose runtime starts without a press (an idle or visible trigger, a
+  storage cell, an unsettled boundary) is served its records ready to read, so
+  no load runs more code. A page swapped in may always refer to them.
+- Cells and top-level events are always sent as they are, because code that runs
+  before the page's own module reads them.
+- The client build lists each route's keys and records in `compiled-records.json`,
+  a build file the server build reads and no page can request. Dev pages, pages
+  written at build time and pages whose code holds no records send their own.
+
 The rebuild is subject to `06-runtime-resumer.md` ("Records rebuilt on first
 interaction"): it produces records only and has no effect a user can observe.
 

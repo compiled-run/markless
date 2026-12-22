@@ -36,6 +36,7 @@ import {
 	isEventAttribute,
 	normalizeEventName,
 	type SemanticGraphArtifact,
+	renderDataContentHash,
 } from '@markless/compiler';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -45,6 +46,8 @@ import {
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 	hasLiveSharedDefinitions,
+	compiledRecordSet,
+	type RecordSet,
 } from '@markless/serializer';
 import type { ProtocolStorageLookup } from '../../serializer/src/payload-script-texts.ts';
 import type {
@@ -79,7 +82,7 @@ import {
 import type { PrerenderSettleBoundMap } from '@markless/web/inline/resumer';
 import { injectExecutionLogModuleHook, normalizeExecutionLogMode } from './execution-log.ts';
 import { sharedInlineSourcesModuleId } from './shared-inline-sources.ts';
-import { servedRenderDataSourceReference } from './served-render-data.ts';
+import { compiledRecordsSourceReference, servedRenderDataSourceReference } from './served-render-data.ts';
 import {
 	compileInlineResumerSources,
 	compilePrerenderInlineResumerSources,
@@ -271,6 +274,11 @@ function servedRenderDataId(encodedModuleId: string): string {
 	return `${MARKLESS_VIRTUAL_PREFIX}render-data-served:${encodedModuleId}`;
 }
 
+/** A module's compiled records alone, for a page that refers to them. */
+function compiledRecordsId(encodedModuleId: string): string {
+	return `${MARKLESS_VIRTUAL_PREFIX}render-data-records:${encodedModuleId}`;
+}
+
 export function servedRenderDataEntryId(encodedModuleId: string): string {
 	return `${MARKLESS_VIRTUAL_PREFIX}render-data-served-entry:${encodedModuleId}`;
 }
@@ -293,6 +301,13 @@ function servedRenderDataReference(reference: string): string {
 	return reference.startsWith(canonical)
 		? servedRenderDataId(reference.slice(canonical.length))
 		: servedRenderDataSourceReference(reference);
+}
+
+function compiledRecordsReference(reference: string): string {
+	const canonical = `${MARKLESS_VIRTUAL_PREFIX}render-data:`;
+	return reference.startsWith(canonical)
+		? compiledRecordsId(reference.slice(canonical.length))
+		: compiledRecordsSourceReference(reference);
 }
 
 // The payload, render-data and style ids encode the owner's module id, which
@@ -670,9 +685,15 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		canonicalRenderData && compiled.publicRenderModule.renderDataModuleSource
 			? lazyRenderDataEntryId(encodedModuleId)
 			: undefined;
+	const refersToRecords =
+		linkedClientRenderData && input.pagesNameRecords === true && !!linkInput.servedRenderDataId;
 	const servedRenderData = linkInput.servedRenderDataId
 		? compiled.publicRenderModule.servedRenderData
 		: undefined;
+	const recordsModule =
+		refersToRecords && servedRenderData
+			? compiledRecordsModule(compiled, compiledRecordsId(encodedModuleId), input)
+			: undefined;
 	const virtualModules: MarklessVirtualModule[] = [
 		...(compiled.publicRenderModule.renderDataModuleSource
 			? [
@@ -695,6 +716,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 									input.artifactChildMaterializations,
 									input.filename,
 									input.moduleId ?? input.filename,
+									undefined,
+									recordsModule,
 								)
 							: renderDataModuleSourceFor(compiled, input.environment),
 					},
@@ -724,8 +747,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							input.filename,
 							input.moduleId ?? input.filename,
 							servedRenderData,
+							recordsModule,
 						),
 					},
+					...(recordsModule ? [recordsModule.module] : []),
 					{
 						id: servedRenderDataEntryId(encodedModuleId),
 						type: 'render-data-entry' as const,
@@ -796,6 +821,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						? renderDataId
 						: undefined,
 				lazyRenderDataId,
+				...(recordsModule ? { compiledRecordsId: recordsModule.module.id } : {}),
 				...(servedRenderData
 					? { servedRenderDataId: servedRenderDataEntryId(encodedModuleId) }
 					: {}),
@@ -1332,6 +1358,7 @@ async function prerenderDataModuleSource(
 	sourceFilename: string,
 	moduleId: string,
 	served?: ServedRenderDataArtifact,
+	records?: CompiledRecordsModule,
 ): Promise<string> {
 	// Keyed by import source: two modules can declare a same-named component.
 	const importedComponents = new Map<
@@ -1388,6 +1415,7 @@ async function prerenderDataModuleSource(
 	);
 	const componentEntries: Array<{ name: string; data: string; functions: string[] }> = [];
 	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
+	let readsRecords = false;
 	let namesAttributes = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1454,9 +1482,11 @@ async function prerenderDataModuleSource(
 				await stripEmittedTypesFromFragment(line, `${renderDataId}:reader-declaration`),
 			);
 		}
-		const data =
-			jsonSourceWithNonFiniteNumbers(served ? servedDefinition(record, served, rootsWidget) : record) ??
-			'undefined';
+		const shipped = served ? servedDefinition(record, served, rootsWidget) : record;
+		const held = 'view' in shipped ? records?.held.get(String(definition.name)) : undefined;
+		readsRecords ||= held !== undefined;
+		const { state: _state, view: _view, ...unheld } = shipped;
+		const data = jsonSourceWithNonFiniteNumbers(held === undefined ? shipped : unheld) ?? 'undefined';
 		const reader = readerSource
 			? await stripEmittedTypesFromExpression(
 					readerSource,
@@ -1471,6 +1501,9 @@ async function prerenderDataModuleSource(
 		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
 		const functions = [
+			...(held === undefined
+				? []
+				: [`state:marklessRecordSets[${held}]`, `view:marklessRecordSets[${held + 1}]`]),
 			...(reader ? [`readResidue:${reader}`] : []),
 			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
@@ -1543,6 +1576,12 @@ async function prerenderDataModuleSource(
 		...preludes,
 		served ? served.renderDataModuleSource : renderDataModuleSourceFor(compiled, environment),
 		...factored.factories,
+		...(records && readsRecords
+			? [
+					`import { marklessRecords } from ${JSON.stringify(records.module.id)};`,
+					'const marklessRecordSets = marklessRecords.sets();',
+				]
+			: []),
 		`const marklessPrerenderComponents = {${componentEntries
 			.map(
 				(entry, index) =>
@@ -1556,6 +1595,62 @@ async function prerenderDataModuleSource(
 		`\timports: {${[...importedComponents].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
 		'};',
 	].join('\n');
+}
+
+type CompiledRecordsModule = {
+	readonly module: MarklessVirtualModule;
+	/** Where each component's state and view start, for its render data to read them from here. */
+	readonly held: ReadonlyMap<string, number>;
+};
+
+// A function returns them, so importing them runs nothing until a payload refers to them.
+function compiledRecordsModule(
+	compiled: CompileTsrxModuleResult,
+	id: string,
+	input: TransformTsrxModuleInput,
+): CompiledRecordsModule {
+	const sets: RecordSet[] = [];
+	const held = new Map<string, number>();
+	for (const definition of compiled.publicRenderModule.componentDefinitions) {
+		const record = definition as Readonly<Record<string, unknown>>;
+		const own = [record.state, record.view] as RecordSet[];
+		// JSON text cannot carry a non-finite number, so such records stay literals in the render data.
+		const shared = own.every((set) => set && jsonSourceWithNonFiniteNumbers(set) === JSON.stringify(set));
+		if (shared) held.set(String(record.name), sets.length);
+		sets.push(...(shared ? own : own.map(compiledRecordSet)));
+	}
+	const texts = sets.map((set) => JSON.stringify(set));
+	const factored = factorRenderDataLiterals(texts, '');
+	const key = renderDataContentHash(texts.join()).slice('mrd1-'.length);
+	const imports = new Set<string>();
+	for (const edge of compiled.semanticGraph.componentEdges) {
+		if (!edge.importSource || input.artifactChildMaterializations?.[edge.id]) continue;
+		const linked = input.importedModuleInterfaces?.[edge.importSource];
+		if (linked)
+			imports.add(
+				compiledRecordsReference(
+					input.renderDataImportSources?.[edge.importSource] ??
+						`${MARKLESS_VIRTUAL_PREFIX}render-data:${encodeURIComponent(linked.moduleId ?? linked.filename)}`,
+				),
+			);
+	}
+	const locals = [...imports].map((_, at) => `marklessChildRecords${at}`);
+	return {
+		module: {
+			id,
+			type: 'render-data-records',
+			canonicalRenderData: true,
+			source: [
+				...[...imports].map(
+					(source, at) => `import { marklessRecords as ${locals[at]} } from ${JSON.stringify(source)};`,
+				),
+				...factored.factories,
+				`export const marklessRecords = { key: ${JSON.stringify(key)}, sets: () => [${factored.records.join()}], imports: () => [${locals.join()}] };`,
+			].join('\n'),
+			compiledRecords: { key, sets: sets.map(compiledRecordSet) },
+		},
+		held,
+	};
 }
 
 export async function preflightTsrxModuleDiagnostics(

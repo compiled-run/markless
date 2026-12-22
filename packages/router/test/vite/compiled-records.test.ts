@@ -1,0 +1,168 @@
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'pathe';
+import { chromium, webkit, type BrowserType } from '@playwright/test';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { decodeProtocolPayloadLists, fillCompiledRecords } from '../../../serializer/src/index.ts';
+import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
+import { buildFixture } from '../support/fixture-build.ts';
+
+// A built page names the records its components were compiled to instead of sending them; the page's own code writes
+// them out before anything reads them, on the first press, on a move and on the way back.
+
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+
+const files = {
+	'components/jar.tsrx': `import { state } from '@markless/core';
+
+export function Jar({ name, place }: { readonly name: string; readonly place: number }) @{
+	let open = state(false);
+
+	<div>
+		<button type="button" class="jar" title={'jar ' + name} onClick={() => (open = !open)}>{name + ' ' + place}</button>
+		@if (open) {
+			<p class="inside">{'inside ' + name}</p>
+		} @else {
+			<p class="lid">{'lid on ' + name}</p>
+		}
+	</div>
+}
+`,
+	'pages/shelf/[id].tsrx': `import { state } from '@markless/core';
+import { Jar } from '../../components/jar.tsrx';
+
+const SHELVES: Record<string, string[]> = { top: ['plum', 'fig', 'pear'], low: ['oats', 'rye'] };
+
+export default function Shelf({ params }: { readonly params: { readonly id: string } }) @{
+	let added = state<string[]>([]);
+
+	<main>
+		<h1>{params.id}</h1>
+		<ul>
+			@for (const name of [...(SHELVES[params.id] ?? []), ...added]; index place; key name) {
+				<li><Jar name={name} place={place} /></li>
+			}
+		</ul>
+		<button type="button" id="add" onClick={() => (added = [...added, 'new' + added.length])}>add</button>
+		<a href={params.id === 'top' ? '/shelf/low' : '/shelf/top'}>other shelf</a>
+	</main>
+}
+`,
+	'pages/clock/[id].tsrx': `import { state } from '@markless/core';
+import { Jar } from '../../components/jar.tsrx';
+
+export default function Clock({ params }: { readonly params: { readonly id: string } }) @{
+	let more = state<string[]>([]);
+
+	<main onIdle={() => (more = ['added'])}>
+		<ul>
+			@for (const name of [params.id, ...more]; index place; key name) {
+				<li><Jar name={name} place={place} /></li>
+			}
+		</ul>
+	</main>
+}
+`,
+	'pages/about.tsrx': `export default function About() @{
+	<p>about</p>
+}
+`,
+};
+
+type Asset = { routes: Record<string, string[]>; modules: Record<string, Array<Record<string, unknown>>> };
+
+let root = '';
+let server: BuiltServer | undefined;
+let asset: Asset;
+
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'markless-compiled-records-'));
+	for (const [name, source] of Object.entries(files)) {
+		await mkdir(dirname(join(root, name)), { recursive: true });
+		await writeFile(join(root, name), source);
+	}
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const name of ['core', 'router'])
+		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
+	await buildFixture({ root });
+	asset = JSON.parse(await readFile(join(root, '.output/markless/build/compiled-records.json'), 'utf8')) as Asset;
+	server = await startBuiltServer(join(root, '.output/server/index.mjs'), { cwd: root });
+}, 240_000);
+
+afterAll(async () => {
+	await server?.close();
+	if (root) await rm(root, { recursive: true, force: true });
+});
+
+const text = async (path: string) => (await fetch(`${server!.origin}${path}`)).text();
+const script = (html: string, name: 'state' | 'view') =>
+	new RegExp(`<script type="markless/${name}"[^>]*>([\\s\\S]*?)</script>`).exec(html)![1]!;
+
+describe('a page served as references to its compiled records', () => {
+	test('names only records its own route holds, on a first load and on a move, and they read back in full', async () => {
+		const route = asset.routes['pages/shelf/[id].tsrx'];
+		expect(route?.length).toBeGreaterThan(0);
+		for (const path of ['/shelf/top', `${FRAGMENT_PATH_PREFIX}/shelf/top`]) {
+			const html = await text(path);
+			for (const name of ['state', 'view'] as const) {
+				const served = script(html, name);
+				const { compiled } = JSON.parse(served) as { compiled?: { keys: string[] } };
+				expect(route).toEqual(expect.arrayContaining(compiled!.keys));
+				const records = decodeProtocolPayloadLists(
+					`markless/${name}`,
+					JSON.parse(fillCompiledRecords(served, (key) => asset.modules[key])),
+				) as Record<string, Array<Record<string, unknown>>>;
+				expect(records).not.toHaveProperty('compiled');
+				if (name === 'state')
+					expect(records.computed!.every((record) => typeof record.graphNodeId === 'string')).toBe(true);
+			}
+		}
+	});
+
+	test('the page whose code holds no such records sends its own', async () => {
+		expect(asset.routes['pages/about.tsrx']).toBeUndefined();
+		expect(await text('/about')).not.toContain('"compiled":{');
+	});
+
+	test('a document that starts by itself is served its records, and the same page swapped in refers to them', async () => {
+		expect(await text('/clock/first')).not.toContain('"compiled":{');
+		expect(await text(`${FRAGMENT_PATH_PREFIX}/clock/first`)).toContain('"compiled":{');
+	});
+
+	const engines: Array<[string, BrowserType]> = [
+		['chromium', chromium],
+		['webkit', webkit],
+	];
+	test.each(engines)('answers the first press, a move, the way back and a new row in %s', async (_name, type) => {
+		const browser = await launchBrowser(type);
+		try {
+			const page = await browser.newPage();
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(error.message));
+			const text = (selector: string) => page.locator(selector).allTextContents();
+			await page.goto(`${server!.origin}/shelf/top`);
+			await page.locator('.jar').nth(1).click();
+			await expect.poll(() => text('.inside')).toEqual(['inside fig']);
+			await expect.poll(() => text('.lid')).toEqual(['lid on plum', 'lid on pear']);
+
+			await page.getByRole('link', { name: 'other shelf' }).click();
+			await expect.poll(() => text('.jar')).toEqual(['oats 0', 'rye 1']);
+			await page.locator('.jar').first().click();
+			await expect.poll(() => text('.inside')).toEqual(['inside oats']);
+			await page.locator('#add').click();
+			await expect.poll(() => text('.jar')).toEqual(['oats 0', 'rye 1', 'new0 2']);
+			await page.locator('.jar').last().click();
+			await expect.poll(() => text('.inside')).toEqual(['inside oats', 'inside new0']);
+
+			await page.goBack();
+			await expect.poll(() => text('.jar')).toEqual(['plum 0', 'fig 1', 'pear 2']);
+			await page.locator('.jar').last().click();
+			await expect.poll(() => text('.inside')).toContain('inside pear');
+			expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+		}
+	}, 60_000);
+});

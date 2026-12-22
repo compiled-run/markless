@@ -19,7 +19,7 @@ import {
 } from '../link-driver.ts';
 import { nativePackingEnabled } from '../packing-option.ts';
 import { behaviorsLoader } from '../source-module.ts';
-import { isServedRenderDataRequest } from '../served-render-data.ts';
+import { isCompiledRecordsRequest, isServedRenderDataRequest } from '../served-render-data.ts';
 import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-state.ts';
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
 import {
@@ -193,6 +193,23 @@ export async function emitTransformResult(
 		transformedClientPrimarySources.add(source);
 	}
 	if (currentEnvironment === 'client' && renderDataRequest) {
+		if (isCompiledRecordsRequest(id)) {
+			const records = transformed.virtualModules.find((module) => module.type === 'render-data-records');
+			if (!records) return { code: 'export const marklessRecords = undefined;', map: null };
+			registerTransformArtifacts(state, {
+				owner: cacheKey,
+				root: ctx.getRoot(),
+				source,
+				manifestSource,
+				result: { ...transformed, virtualModules: [records] },
+				dev,
+				environment: currentEnvironment,
+				finalPublication: true,
+				recordSymbolClaims: false,
+				tracksSourceClaimPublication: false,
+			});
+			return { code: `export * from ${JSON.stringify(records.id)};`, map: null };
+		}
 		const servedRequest = isServedRenderDataRequest(id);
 		const renderDataModule = transformed.virtualModules.find(
 			(module) => module.type === (servedRequest ? 'render-data-served' : 'render-data'),
@@ -431,7 +448,8 @@ function renderDataNativeDependencies(
 				!module ||
 				(module.type !== 'symbol' &&
 					module.type !== 'symbol-bundle' &&
-					module.type !== 'render-data-served')
+					module.type !== 'render-data-served' &&
+					module.type !== 'render-data-records')
 			)
 				continue;
 			selected.set(id, module);

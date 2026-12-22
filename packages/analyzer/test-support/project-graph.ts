@@ -237,7 +237,7 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 	),
 	appBuildOutput(
 		'packages/web/src/kept-swap.ts',
-		1,
+		2,
 		"A kept swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(

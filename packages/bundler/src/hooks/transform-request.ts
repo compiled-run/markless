@@ -207,6 +207,7 @@ export function planTransformHookRequest(
 		prerenderRecordData:
 			currentEnvironment === 'client' ? ctx.prerenderRecordsBySource?.get(source) : undefined,
 		serverRenderedPages: internalOptions.routeModules !== undefined,
+		pagesNameRecords: internalOptions.routeModules !== undefined && internalOptions.dev !== true,
 		// A route artifact emits its first pass unlinked, so its refusals have to stand.
 		linkPending: !clientRouteArtifact,
 		...(buildResults ? { buildResults } : {}),

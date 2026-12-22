@@ -9,6 +9,17 @@ export function servedRenderDataSourceReference(source: string): string {
 	return withQuery(source, { [MARKLESS_SERVED_RENDER_DATA_QUERY]: null });
 }
 
+export const MARKLESS_COMPILED_RECORDS_QUERY = 'markless-records';
+
+/** The request for only the compiled records beside a source's served render data. */
+export function compiledRecordsSourceReference(source: string): string {
+	return withQuery(servedRenderDataSourceReference(source), { [MARKLESS_COMPILED_RECORDS_QUERY]: null });
+}
+
+export function isCompiledRecordsRequest(id: string): boolean {
+	return new URLSearchParams(parsePath(id).search).has(MARKLESS_COMPILED_RECORDS_QUERY);
+}
+
 export function isServedRenderDataRequest(id: string): boolean {
 	return new URLSearchParams(parsePath(id).search).has(MARKLESS_SERVED_RENDER_DATA_QUERY);
 }

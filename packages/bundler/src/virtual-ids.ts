@@ -14,6 +14,7 @@ import type {
 import { MARKLESS_SCALAR_PLAN_SOURCE_QUERY } from './scalar-plan-source.ts';
 import {
 	isServedRenderDataRequest,
+	MARKLESS_COMPILED_RECORDS_QUERY,
 	MARKLESS_SERVED_RENDER_DATA_QUERY,
 } from './served-render-data.ts';
 
@@ -384,6 +385,7 @@ const CLIENT_ONLY_SOURCE_QUERY_KEYS = new Set([
 	'markless-behaviors',
 	'markless-reached-from',
 	MARKLESS_SERVED_RENDER_DATA_QUERY,
+	MARKLESS_COMPILED_RECORDS_QUERY,
 	'markless-symbols',
 	'markless-scalar-plans',
 ]);

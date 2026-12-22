@@ -117,6 +117,7 @@ const buildOrder: PackUserConfig[] = [
 			'protocol-global-events': './src/protocol-global-events.ts',
 			'protocol-validation': './src/protocol-validation-storage.ts',
 			'record-templates': './src/protocol-record-templates.ts',
+			'compiled-records': './src/protocol-compiled-records.ts',
 			'render-data-hosts': './src/render-data-hosts.ts',
 			'native-view': './src/native-view.ts',
 			'native-device': './src/native-device.ts',

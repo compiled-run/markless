@@ -43,6 +43,12 @@ const CLAIM_ID_NAMING = {
 	isWakeRequest: isPrerenderWakeSourceRequest,
 } as const;
 
+const RENDER_DATA_TYPES: ReadonlySet<string> = new Set([
+	'render-data',
+	'render-data-served',
+	'render-data-records',
+]);
+
 export type ImportedChild = {
 	readonly parent: string;
 	readonly specifier: string;
@@ -213,7 +219,7 @@ export function registerTransformArtifacts(
 			...(input.finalPublication === false &&
 			(module.type === 'resolver' ||
 				module.type === 'symbol' ||
-				((module.type === 'render-data' || module.type === 'render-data-served') &&
+				(RENDER_DATA_TYPES.has(module.type) &&
 					input.devServer !== true))
 				? { provisional: true }
 				: {}),
@@ -338,7 +344,7 @@ function publishesVirtualModule(
 	}
 	// Parallel sibling transforms share this id: canonical render data must not be replaced.
 	return !(
-		(next.type === 'render-data' || next.type === 'render-data-served') &&
+		RENDER_DATA_TYPES.has(next.type) &&
 		current.type === next.type &&
 		current.canonicalRenderData === true &&
 		next.canonicalRenderData !== true
