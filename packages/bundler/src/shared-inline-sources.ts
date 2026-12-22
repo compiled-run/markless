@@ -1,7 +1,7 @@
 // One module holds the build's inline boot scripts: copied into every server module they cost ~22 kB per component.
-import { createHash } from 'node:crypto';
 import { heldScriptsModule } from '@markless/web/held-script';
 import { MARKLESS_BUILD_PREFIX } from './build/chunking.ts';
+import { contentHash } from './build/content-hash-names.ts';
 import {
 	compileInlineResumerSources,
 	compilePrerenderInlineResumerSources,
@@ -48,7 +48,7 @@ export async function heldScriptsFile(
 	options: Parameters<typeof compileInlineResumerSources>[0],
 ): Promise<{ readonly fileName: string; readonly source: string }> {
 	const source = heldScriptsModule(await compileInlineResumerSources(options));
-	const hash = createHash('sha256').update(source).digest('base64url').slice(0, 8);
+	const hash = (await contentHash(source)).slice(0, 8);
 	return { fileName: `${MARKLESS_BUILD_PREFIX}page-scripts-${hash}.js`, source };
 }
 
@@ -63,7 +63,7 @@ export async function sharedInlineSourcesModuleSource(
 		compileInlineResumerSources(options),
 		compilePrerenderInlineResumerSources(),
 	]);
-	const file = publicPath?.((await heldScriptsFile(options)).fileName);
+	const file = publicPath && publicPath((await heldScriptsFile(options)).fileName);
 	return [
 		`export const ${SHARED_INLINE_RESUMER_SOURCES} = ${JSON.stringify({ ...sources, file })};`,
 		`export const ${SHARED_PRERENDER_BOOT} = ${JSON.stringify(prerender)};`,
