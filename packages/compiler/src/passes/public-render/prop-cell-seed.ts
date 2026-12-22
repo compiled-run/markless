@@ -108,6 +108,32 @@ function derivePropReads(
 	);
 }
 
+// A row the browser builds fills its template's plain prop slots from the bag, unless the caller routes the prop live.
+function rowSlotPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead> {
+	const owned = new Set(
+		input.renderData.chunks.flatMap((chunk) =>
+			chunk.componentName === componentName
+				? chunk.slots.flatMap((slot) => (slot.kind === 'repeat' ? [slot.repeatId] : []))
+				: [],
+		),
+	);
+	return (input.protocolView.keyedRepeats ?? []).flatMap((repeat) => {
+		const template = owned.has(repeat.id) ? repeat.rowTemplate : undefined;
+		if (!template) return [];
+		const branches = template.branchSlots ?? [];
+		const slots = [template, ...branches.flatMap((branch) => branch.arms)].flatMap((markup) => [
+			...(markup.textSlots ?? []),
+			...(markup.attributeSlots ?? []),
+		]);
+		return [...branches, ...slots].flatMap((slot) =>
+			'graphNodeId' in slot ? [{ graphNodeId: slot.graphNodeId, path: slot.graphPath }] : [],
+		);
+	});
+}
+
 // Forwarding a prop to a child whose tree reads it back: the child drops its copy once
 // this component routes the prop live, so this component's own bag has to carry it.
 function forwardedDerivePropReads(
@@ -237,6 +263,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 		add(componentName, [
 			...armRebuildPropReads(input, componentName),
 			...derivePropReads(input, componentName),
+			...rowSlotPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {
@@ -434,6 +461,7 @@ function propCellKeys(
 	const deriveKeysByCell = new Map<string, Map<string, Array<ReadonlyArray<string>>>>();
 	for (const { graphNodeId, path } of [
 		...derivePropReads(input, componentName),
+		...rowSlotPropReads(input, componentName),
 		...forwardedDerivePropReads(input, componentName),
 	]) {
 		const [key, ...rest] = path;
@@ -453,7 +481,8 @@ function propCellKeys(
 		const templateKeys = rowTemplatePropKeys(input, componentName, symbolReads);
 		const collections = repeatCollectionPropKeys(input, componentName, bagCellId);
 		for (const key of new Set([...templateKeys, ...collections.keys])) {
-			if (armKeysByCell.get(bagCellId)?.has(key)) continue;
+			// An arm key leaves the bag once routed; a template expression still reads it from there.
+			if (armKeysByCell.get(bagCellId)?.has(key) && !templateKeys.has(key)) continue;
 			const byCell =
 				collections.staticKeys.has(key) &&
 				!templateKeys.has(key) &&

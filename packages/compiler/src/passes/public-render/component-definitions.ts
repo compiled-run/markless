@@ -34,7 +34,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
+import { collectSsrPropEvents, endTextRoute, neverMoves } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
@@ -139,7 +139,7 @@ export function collectPublicRenderComponentDefinitions(
 					),
 					...edge.props.map((prop) => ({
 						name: prop.name,
-						kind: prop.kind,
+						kind: prop.kind === 'opaque' && neverMoves(prop) ? 'compiler-known-constant' : prop.kind,
 						...('graphNodeId' in prop
 							? { graphNodeId: prop.graphNodeId, path: prop.path }
 							: {}),

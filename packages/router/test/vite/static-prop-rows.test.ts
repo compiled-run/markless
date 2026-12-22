@@ -82,3 +82,63 @@ test('buttons inside the fixed rows work after a client navigation to the page',
 	expect(errors).toEqual([]);
 	await tab.close();
 });
+
+const names = (tab: Page) =>
+	tab.evaluate(() =>
+		[...document.querySelectorAll('[data-names]')].map((list) =>
+			[...list.querySelectorAll('li')].map((row) => `${row.dataset.id} ${row.title} ${row.textContent!.trim()}`),
+		),
+	);
+const rows = (tag: string, tone: string, rest: string, people: ReadonlyArray<readonly [string, string]>) =>
+	people.map(([id, name]) => `${tag}-${id} ${tone} ${tag} ${name}${rest}`);
+
+async function rowsFollowTheirList(tab: Page): Promise<void> {
+	const shown = (live: string, people: ReadonlyArray<readonly [string, string]>) => [
+		rows('literal', 'cool', '', people),
+		rows('constant', 'cool', 'notedconstant', people),
+		rows('CALLED', 'cool', 'CALLED', people),
+		rows('relayed', 'warm', 'relayed', people),
+		rows(live, 'cool', live, people),
+	];
+	expect(await names(tab)).toEqual(shown('live', [['a', 'Ann']]));
+	await tab.click('[data-more]');
+	await expect.poll(() => names(tab)).toEqual(shown('live', [['a', 'Ann'], ['b', 'Bob']]));
+	await tab.click('[data-rename]');
+	await expect.poll(() => names(tab)).toEqual(shown('live', [['a', 'Ann!'], ['b', 'Bob!']]));
+	await tab.click('[data-word]');
+	await expect.poll(() => names(tab)).toEqual(shown('moved', [['a', 'Ann!'], ['b', 'Bob!']]));
+}
+
+test('rows showing text their caller fixed are added and renamed after resume', async () => {
+	const tab = await browser!.newPage();
+	await tab.goto(`${server!.origin}/fixed-text`);
+	await rowsFollowTheirList(tab);
+	await tab.close();
+});
+
+test('rows showing text their caller fixed are added and renamed after a client navigation', async () => {
+	const tab = await browser!.newPage();
+	await tab.goto(`${server!.origin}/`);
+	await tab.click('[data-nav="fixed-text"]');
+	await tab.waitForSelector('[data-page="fixed-text"]');
+	await rowsFollowTheirList(tab);
+	await tab.close();
+});
+
+test('a list the browser draws later adds rows showing text its caller fixed', async () => {
+	const tab = await browser!.newPage();
+	await tab.goto(`${server!.origin}/fixed-text-later`);
+	const shown = (people: ReadonlyArray<readonly [string, string]>) => [
+		rows('literal', 'cool', '', people),
+		rows('constant', 'cool', 'notedconstant', people),
+		rows('CALLED', 'cool', 'CALLED', people),
+		rows('relayed', 'warm', 'relayed', people),
+	];
+	await tab.click('[data-open]');
+	await expect.poll(() => names(tab)).toEqual(shown([['a', 'Ann']]));
+	await tab.click('[data-more]');
+	await expect.poll(() => names(tab)).toEqual(shown([['a', 'Ann'], ['b', 'Bob']]));
+	await tab.click('[data-rename]');
+	await expect.poll(() => names(tab)).toEqual(shown([['a', 'Ann!'], ['b', 'Bob!']]));
+	await tab.close();
+});
