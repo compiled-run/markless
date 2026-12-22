@@ -1774,8 +1774,8 @@ function renderBranchArms(
 					rowListDeciders(branch, input.semanticGraph) !== null;
 				const escalatable =
 					refusals.length > 0 && refusals.every((refusal) => refusal.escalatable);
-				// A widget rooted by a flip that reads routed props is filed where no part of it looks, so every instance would share one.
-				const browserRenders = decided && escalatable && !armRootsWidgets(input, branch);
+				const browserRenders = decided && escalatable;
+				const rootsWidgets = escalatable && armRootsWidgets(input, branch);
 				// A prop some caller changes renders the arm in the browser, as a test over state does.
 				const rendersForCaller = browserRenders && callerChanges(input, componentName, props);
 				const diagnostic = decided
@@ -1790,6 +1790,7 @@ function renderBranchArms(
 						diagnostic,
 						...(browserRenders && {
 							browserRender: rendersForCaller ? ('linked' as const) : ('available' as const),
+							...(rootsWidgets && { rootsWidgets: true as const }),
 						}),
 					});
 				// Every refusal escalatable, or none: a branch that also holds a shape
@@ -1800,7 +1801,7 @@ function renderBranchArms(
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
-						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(rootsWidgets && { rootsWidgets: true as const }),
 						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 						...(rendersForCaller && { decidedByProps: true as const }),

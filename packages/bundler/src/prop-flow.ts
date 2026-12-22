@@ -45,6 +45,7 @@ export type ModulePropFlow = {
 		readonly shipsNoFlip?: true;
 		/** The browser can render what the @if shows: `linked` when the module was compiled to, for a caller that changes the prop. */
 		readonly browserRender?: PropDecidedBranch['browserRender'];
+		readonly rootsWidgets?: PropDecidedBranch['rootsWidgets'];
 		/** Where the read is written, in the source this module compiled. */
 		readonly position?: { readonly line: number; readonly column: number };
 	}>;
@@ -124,6 +125,7 @@ export function modulePropFlow(
 							...(diagnostic.docsUrl ? { docsUrl: diagnostic.docsUrl } : {}),
 							...(branch ? { shipsNoFlip: true as const } : {}),
 							...(branch?.browserRender ? { browserRender: branch.browserRender } : {}),
+							...(branch?.rootsWidgets ? { rootsWidgets: true as const } : {}),
 							...(source !== undefined && diagnostic.primarySpan
 								? { position: sourcePosition(source, diagnostic.primarySpan.start) }
 								: {}),
@@ -687,6 +689,17 @@ export class PropFlowRegistry {
 			if (Object.keys(byComponent).length) changing.set(source, byComponent);
 		}
 		return changing;
+	}
+
+	/** Whether an @if that `changingProps` would link renders a component with shared() state. */
+	changingPropsRootWidgets(): boolean {
+		const changing = this.changingProps();
+		return [...this.#modules].some(([source, { flow }]) =>
+			flow.decided.some(
+				({ rootsWidgets, componentName, props }) =>
+					rootsWidgets === true && props.some((prop) => changing.get(source)?.[componentName]?.includes(prop) === true),
+			),
+		);
 	}
 
 	/** Live children projected into an arm that redraws, each with every file its verdict reads. */

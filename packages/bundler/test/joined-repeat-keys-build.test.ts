@@ -135,6 +135,14 @@ export function App() @{
 }
 `;
 
+// The same @if in a component of its own, whose caller decides it.
+const passedPanel = (open: string) =>
+	panel('Plain').replace('export function App()', `function Holder({ shown }) @{
+	<section>@if (shown) { <Tally /> }</section>
+}
+
+export function App()`).replace('@if (open) { <Plain /> }', `<Holder shown={${open}} />`);
+
 // A component beside a nested list with an @empty block in one row: the browser can move and drop these rows, never build one.
 const unbuildable = `import { state } from '@markless/core';
 
@@ -329,4 +337,11 @@ test('a single client build refuses an @if holding a component with shared() sta
 	const flag = '__MARKLESS_ARM_WIDGETS__';
 	await expect(build('', panel('Tally'), flag, undefined, { oneBuild: true })).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
 	expect(await build('', panel('Plain'), flag, undefined, { oneBuild: true })).toEqual(['false']);
+});
+
+test('an @if a prop decides does the same once a caller changes the prop, and builds once when none does', async () => {
+	const flag = '__MARKLESS_ARM_WIDGETS__';
+	expect(await build('', passedPanel('open'), flag)).toEqual(['false', 'true']);
+	expect(await build('', passedPanel('true'), flag)).toEqual(['false']);
+	await expect(build('', passedPanel('open'), flag, undefined, { oneBuild: true })).rejects.toThrow('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 });

@@ -3444,6 +3444,8 @@ export type PropDecidedBranch = {
 	 * caller changes in `changingProps`, `linked` when this compile was given one.
 	 */
 	readonly browserRender?: 'available' | 'linked';
+	/** What the browser would render can root a widget, as on an escalation candidate. */
+	readonly rootsWidgets?: true;
 };
 
 export type SymbolModulesArtifact = {

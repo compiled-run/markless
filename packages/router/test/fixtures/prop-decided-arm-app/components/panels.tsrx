@@ -1,6 +1,7 @@
 import { state } from '@markless/core';
 import { cn } from '../src/cn.ts';
 import { Basket, Pick, StarIcon, Tag, type Fruit } from './icons.tsrx';
+import { TallyButton, TallyRoot } from './tally.tsrx';
 
 function Counter() @{
 	let count = state(0);
@@ -74,6 +75,14 @@ export function PickPanel({ open, id, onPick }: { readonly open: boolean; readon
 	<section data-panel={`pick-${id}`}>
 		@if (open) {
 			<Pick id={id} onPick={onPick} />
+		}
+	</section>
+}
+
+export function TallyPanel({ open, label }: { readonly open: boolean; readonly label: string }) @{
+	<section data-panel={`tally-${label}`}>
+		@if (open) {
+			<TallyRoot><TallyButton /></TallyRoot>
 		}
 	</section>
 }

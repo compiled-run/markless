@@ -190,11 +190,11 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
-	// Some @if of this build that the browser renders holds a component with shared() state.
-	function armWidgets() {
+	// Some @if of this build that the browser renders, or with `linksNext` will in the next pass, holds a component with shared() state.
+	function armWidgets(linksNext = false) {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			if (manifest.runtimeDemandMap?.armWidgets) return true;
-		return false;
+		return linksNext && state.moduleMetadata.propFlow.changingPropsRootWidgets();
 	}
 
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.

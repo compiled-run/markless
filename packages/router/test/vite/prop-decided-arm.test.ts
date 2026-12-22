@@ -203,6 +203,39 @@ describe.each(['built', 'dev'] as const)('%s', (mode) => {
 		});
 	});
 
+	test('holding a component with shared() state gives each one opened its own, in keyed rows and beside them', async () => {
+		await visit('/tallies', async (page) => {
+			const tally = (name: string) => panel(page, `tally-${name}`).locator('[data-hit]');
+			const shows = async (name: string, hits: string) => {
+				await expect.poll(() => tally(name).allTextContents(), slow).toEqual([hits]);
+				await expect.poll(() => panel(page, `tally-${name}`).locator('[data-tally]').getAttribute('data-tally')).toBe(hits);
+			};
+			const names = ['top', 'second', 'ada', 'bo'];
+			await toggle(page);
+			for (const name of names) await shows(name, '0');
+			await tally('bo').click();
+			await shows('bo', '1');
+			await tally('top').click();
+			await tally('top').click();
+			await shows('top', '2');
+			await shows('second', '0');
+			await shows('bo', '1');
+			await shows('ada', '0');
+			await page.click('[data-add]');
+			await shows('cy', '0');
+			await tally('cy').click();
+			await shows('cy', '1');
+			await shows('ada', '0');
+			await toggle(page);
+			for (const name of names) await expect.poll(() => tally(name).count()).toBe(0);
+			await toggle(page);
+			for (const name of [...names, 'cy']) await shows(name, '0');
+			await tally('ada').click();
+			await shows('ada', '1');
+			await shows('bo', '0');
+		});
+	});
+
 	test('in a keyed row hands its content the callback of that row', async () => {
 		await visit('/rows', async (page) => {
 			const picked = () => page.locator('[data-picked]').textContent();
@@ -229,6 +262,9 @@ describe.each(['built', 'dev'] as const)('%s', (mode) => {
 				await expect.poll(() => count.textContent(), slow).toBe('1');
 			}
 			expect(await panel(page, 'counter-ada').textContent()).toBe('0');
+			await panel(page, 'tally-bo').locator('[data-hit]').click();
+			await expect.poll(() => panel(page, 'tally-bo').textContent(), slow).toBe('1');
+			expect(await panel(page, 'tally-ada').textContent()).toBe('0');
 			await page.click('[data-pick="fixed"]');
 			await expect.poll(() => page.locator('[data-picked]').textContent()).toBe('fixed;');
 		});

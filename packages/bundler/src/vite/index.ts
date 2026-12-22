@@ -285,7 +285,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
 		const freshSeeds = !rolldownOptions.freshSharedSeeds && basePlugin.api.freshSharedSeeds();
 		const unbuiltRows = !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows();
-		const armWidgets = !rolldownOptions.armWidgets && basePlugin.api.armWidgets();
+		const armWidgets = !rolldownOptions.armWidgets && basePlugin.api.armWidgets(true);
 		const changingProps = basePlugin.api.changingProps();
 		if (
 			!joined &&

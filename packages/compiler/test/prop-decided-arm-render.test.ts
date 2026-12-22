@@ -129,28 +129,37 @@ export default function People({ url, params }) @{
 const WIDGET = `
 import { shared, state } from '@markless/core';
 
-export const pick = shared(() => ({ value: state('none') }), { scope: 'subtree' });
+const pick = shared(() => {
+	const own = state({ value: 'none' });
+	return { ...own };
+}, { scope: 'subtree' });
 
-function Root({ label }) @{
+function Root({ children }) @{
 	const own = pick();
-	<em onClick={() => own.value = label}>{own.value}</em>
+	<div class={own.value}>{children}</div>
 }
 
-export function Panel({ open, label }) @{
+function Part() @{
+	const own = pick();
+	<em onClick={() => own.value = 'one'}>{own.value}</em>
+}
+
+function Both() @{
+	<Root><Part /></Root>
+}
+
+export function Panel({ open }) @{
 	<section>
-		@if (open) { <Root label={label} /> }
+		@if (open) { <Both /> }
 	</section>
 }
 `;
 
-test('content that starts a shared widget stays refusable', async () => {
-	const compiled = await compile({ Panel: ['open'] }, WIDGET);
-	expect(compiled.symbolModules.propDecidedBranches?.map((branch) => branch.browserRender)).toEqual([undefined]);
-	expect(linked(compiled)).toEqual([]);
-});
-
-// The flip files the widget with its own copy of the page's graph, so every instance's parts would share one.
-test.fails('content that starts a shared widget renders in the browser', async () => {
-	const compiled = await compile({ Panel: ['open'] }, WIDGET);
-	expect(compiled.symbolModules.propDecidedBranches?.map((branch) => branch.browserRender)).toEqual(['linked']);
+test('content that starts a shared widget renders in the browser, and says so before a caller is known', async () => {
+	const branches = async (changingProps?: Changing) =>
+		(await compile(changingProps, WIDGET)).symbolModules.propDecidedBranches?.map(({ browserRender, rootsWidgets }) => [browserRender, rootsWidgets]);
+	expect(await branches()).toEqual([['available', true]]);
+	expect(await branches({ Panel: ['open'] })).toEqual([['linked', true]]);
+	const plain = await compile();
+	expect(plain.symbolModules.propDecidedBranches?.[0]).not.toHaveProperty('rootsWidgets');
 });

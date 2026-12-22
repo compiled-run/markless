@@ -102,9 +102,9 @@ compile knows its callers; a dev server, which cannot know them either, always
 takes this path. A value a page derives from its own query and passes to a child
 counts as changing when a navigation can change that query in place. The build
 still refuses the caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the value
-comes off the caller's own `@for` row item, when the content starts a `shared()`
-widget, and when the content is one a test over state refuses. Validated by
-`packages/router/test/vite/prop-decided-arm.test.ts`.
+comes off the caller's own `@for` row item, and when the content is one a test
+over state refuses. Content that starts a `shared()` widget gives each instance
+its own. Validated by `packages/router/test/vite/prop-decided-arm.test.ts`.
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an
