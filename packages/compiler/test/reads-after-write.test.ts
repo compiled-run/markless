@@ -14,10 +14,11 @@ function Child({ total, onAdd }: { readonly total: number; readonly onAdd: () =>
 export default function Page() @{
 	let count = state(1);
 	let other = state(1);
-	const box = state({ w: 1 });
+	const box = state({ w: 1, h: 1, list: [1] });
 	const doubled = computed(() => count * 2);
 	const next = computed(() => doubled + 1);
 	const width = computed(() => box.w * 2);
+	const size = computed(() => box.list.length);
 	const bump = () => { count++; };
 
 	<main>${body}</main>
@@ -40,6 +41,12 @@ test.each([
 	['a computed', '() => { count++; log(doubled); }', ['computed:doubled']],
 	['a computed over a computed, inputs first', '() => { count++; log(next); }', ['computed:doubled', 'computed:next']],
 	['a field of an object', '() => { box.w = 3; log(width); }', ['computed:width']],
+	['the length a written entry moves', '() => { box.list[1] = 3; log(size); }', ['computed:size']],
+	['a whole object written over a field', '() => { Object.assign(box, { w: 3 }); log(width); }', ['computed:width']],
+	['a write in an argument of a function called in place', '() => { ((n) => log(doubled, n))(count++); }', ['computed:doubled']],
+	['a write in an arm that may go on', '() => { for (;;) { if (other) { count++; if (other > 1) break; return; } } log(doubled); }', ['computed:doubled']],
+	['a write in an arm that returns through finally', '() => { try { if (other) { count++; return; } } finally { log(doubled); } }', ['computed:doubled']],
+	['a write in an arm that returns from an inner function', '() => { (() => { if (other) { count++; return; } })(); log(doubled); }', ['computed:doubled']],
 	['a write in a called function', '() => { bump(); log(doubled); }', ['computed:doubled']],
 	['a read a loop comes back to', '() => { for (const n of [1, 2]) { log(doubled, n); count++; } }', ['computed:doubled']],
 	['a read a kept function makes', '() => { const later = () => log(doubled); count++; later(); }', ['computed:doubled']],
@@ -58,6 +65,9 @@ test.each([
 	['reads before it calls a function that writes', '() => { if (doubled > 4) return; bump(); }'],
 	['reads before a loop that writes', '() => { log(doubled); for (const n of [1, 2]) count += n; }'],
 	['writes the computed back into its input', '() => { count = doubled + 1; }'],
+	['writes another field of the same object', '() => { box.h = 3; log(width); }'],
+	['writes in an arm that returns before the read', '() => { if (other) { count++; return; } log(doubled); }'],
+	['passes the read to a function called in place that writes', '() => { ((n) => { count = n; })(doubled); }'],
 	['writes something the computed does not read', '() => { other++; log(doubled); }'],
 ])('a handler that %s keeps the code it had', async (_, handler) => {
 	expect(await derivesOf(press(handler))).toEqual([]);

@@ -1,4 +1,5 @@
 import type {
+	LoweredStateWrite,
 	PlannedSymbol,
 	ReadAfterWriteDerive,
 	SymbolResolverInput,
@@ -37,23 +38,37 @@ export function withReadsAfterWrite(
 
 	return symbols.map((symbol) => {
 		if (symbol.kind !== 'event-handler' && symbol.kind !== 'callback-prop') return symbol;
-		const written = new Set((symbol.writes ?? []).map((write) => write.graphNodeId));
-		const invokesProp = (symbol.reads ?? []).some(
-			(read) => isProp(read.graphNodeId) && semantics.read(symbol.source).invokes(read.source),
-		);
-		if (written.size === 0 && !invokesProp) return symbol;
+		const written: Landing[] = [...(symbol.writes ?? [])];
+		if (
+			(symbol.reads ?? []).some(
+				(read) =>
+					isProp(read.graphNodeId) && semantics.read(symbol.source).invokes(read.source),
+			)
+		)
+			written.push(CALLED_PROP);
+		if (written.length === 0) return symbol;
 
-		const reached = (graphNodeId: string) =>
-			[...upstream(graphNodeId)].some(
-				(id) => written.has(id) || (invokesProp && isProp(id)),
+		const reached = (graphNodeId: string, landed: ReadonlyArray<Landing>) =>
+			[...upstream(graphNodeId)].some((id) =>
+				(derives.get(id)?.dependencies ?? []).some((dependency) =>
+					landed.some((write) =>
+						write === CALLED_PROP
+							? isProp(dependency.graphNodeId)
+							: write.graphNodeId === dependency.graphNodeId &&
+								sharesValue(write.path, dependency.path),
+					),
+				),
 			);
 		const listed = new Set<string>();
 		for (const read of [
-			...ownReadsAfterWrite(symbol),
-			...readsInTheSameTurn(symbol, symbols, input),
+			...ownReadsAfterWrite(symbol, written),
+			...readsInTheSameTurn(symbol, symbols, input).map((graphNodeId) => ({
+				graphNodeId,
+				landed: written,
+			})),
 		])
-			for (const id of upstream(read))
-				if (derives.has(id) && reached(id)) listed.add(id);
+			for (const id of upstream(read.graphNodeId))
+				if (derives.has(id) && reached(id, read.landed)) listed.add(id);
 		if (listed.size === 0) return symbol;
 
 		const readsAfterWrite = [...listed].map((graphNodeId): ReadAfterWriteDerive => {
@@ -71,7 +86,17 @@ export function withReadsAfterWrite(
 	});
 }
 
+// What may change under a computed: a state path the handler writes, or whatever a called prop writes.
+const CALLED_PROP = 'called-prop';
+type Landing = LoweredStateWrite | typeof CALLED_PROP;
+
 const isProp = (graphNodeId: string) => graphNodeId.startsWith('prop:');
+
+// One path holds the other; a write to an array's entry also moves its length.
+function sharesValue(written: ReadonlyArray<string>, read: ReadonlyArray<string>): boolean {
+	const at = written.findIndex((key, index) => index >= read.length || key !== read[index]);
+	return at < 0 || at >= read.length || read[at] === 'length';
+}
 
 const LOOPS: ReadonlySet<string> = new Set([
 	'ForStatement',
@@ -80,6 +105,7 @@ const LOOPS: ReadonlySet<string> = new Set([
 	'WhileStatement',
 	'DoWhileStatement',
 ]);
+const LEAVES: ReadonlySet<string> = new Set(['ReturnStatement', 'ThrowStatement']);
 const FUNCTIONS: ReadonlySet<string> = new Set([
 	'ArrowFunctionExpression',
 	'FunctionExpression',
@@ -87,41 +113,62 @@ const FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 
 // The code a handler runs, an inlined body in place of its call, so source order is run order outside a loop or a function kept for later.
-function ownReadsAfterWrite(symbol: WritingSymbol): ReadonlyArray<string> {
+function ownReadsAfterWrite(
+	symbol: WritingSymbol,
+	written: ReadonlyArray<Landing>,
+): ReadonlyArray<{ readonly graphNodeId: string; readonly landed: ReadonlyArray<Landing> }> {
 	const reads = symbol.reads ?? [];
 	const order = handlerOrder(symbol.source);
-	const writes = (symbol.writes ?? []).map((write) => order?.writes.get(write.source));
-	if (!order || writes.some((places) => !places)) return reads.map((read) => read.graphNodeId);
-	const landed = [
-		...writes.flatMap((places) => places!),
-		...reads.flatMap((read) => (isProp(read.graphNodeId) ? (order.calls.get(read.source) ?? []) : [])),
-	];
-	return reads.flatMap((read) => {
+	if (!order) return reads.map(({ graphNodeId }) => ({ graphNodeId, landed: written }));
+	const calledProps = reads.flatMap((read) =>
+		isProp(read.graphNodeId) ? (order.calls.get(read.source) ?? []) : [],
+	);
+	const placesOf = (write: Landing) =>
+		write === CALLED_PROP ? calledProps : order.writes.get(write.source);
+	return reads.map((read) => {
 		const places = order.reads.get(read.source);
-		return !places || places.some((at) => landed.some((write) => runsAfter(at, write, order.regions)))
-			? [read.graphNodeId]
-			: [];
+		return {
+			graphNodeId: read.graphNodeId,
+			landed: written.filter((write) => {
+				const landings = placesOf(write);
+				return (
+					!places || !landings || places.some((at) => landings.some((from) => runsAfter(at, from, order)))
+				);
+			}),
+		};
 	});
 }
 
-type Region = { readonly start: number; readonly end: number; readonly loop: boolean; readonly hoisted: boolean };
+type Span = { readonly start: number; readonly end: number };
+type Region = Span & { readonly loop: boolean; readonly hoisted: boolean };
 type HandlerOrder = {
 	// Per authored spelling: where a write to it lands, where a call of it returns, where it is read.
 	readonly writes: ReadonlyMap<string, ReadonlyArray<number>>;
 	readonly calls: ReadonlyMap<string, ReadonlyArray<number>>;
 	readonly reads: ReadonlyMap<string, ReadonlyArray<number>>;
 	readonly regions: ReadonlyArray<Region>;
+	// A function called where it is written, whose arguments run before its body.
+	readonly calledInPlace: ReadonlyArray<{ readonly body: Span; readonly args: Span }>;
+	// An `if` arm that ends by leaving its function, and the rest of that function.
+	readonly leaving: ReadonlyArray<{ readonly arm: Span; readonly rest: Span }>;
 };
 
-function runsAfter(read: number, write: number, regions: ReadonlyArray<Region>): boolean {
-	const holds = (region: Region, at: number) => at >= region.start && at <= region.end;
-	return (
-		read >= write ||
-		regions.some((region) =>
+const holds = (span: Span, at: number) => at >= span.start && at <= span.end;
+
+function runsAfter(read: number, write: number, order: HandlerOrder): boolean {
+	if (
+		order.regions.some((region) =>
 			region.loop
 				? holds(region, read) && holds(region, write)
 				: holds(region, read) || (holds(region, write) && (region.hoisted || read >= region.start)),
-		)
+		) ||
+		order.calledInPlace.some(({ body, args }) => holds(args, write) && holds(body, read))
+	)
+		return true;
+	return (
+		read >= write &&
+		!order.calledInPlace.some(({ body, args }) => holds(body, write) && holds(args, read)) &&
+		!order.leaving.some(({ arm, rest }) => holds(arm, write) && holds(rest, read))
 	);
 }
 
@@ -139,6 +186,12 @@ function handlerOrder(source: string): HandlerOrder | undefined {
 	const calls = new Map<string, number[]>();
 	const reads = new Map<string, number[]>();
 	const regions: Region[] = [];
+	const calledInPlace: { body: Span; args: Span }[] = [];
+	const arms: Span[] = [];
+	const functions: Span[] = [spanOf(handler.body)];
+	// A jump out of an arm, or a `try` around it, may still run what follows.
+	const jumps: Span[] = [];
+	const tries: Span[] = [];
 	const runAtOnce = new Set<AnyNode>();
 	const awaited = new Set<AnyNode | undefined>();
 	const note = (places: Map<string, number[]>, node: unknown, at: number) => {
@@ -148,6 +201,13 @@ function handlerOrder(source: string): HandlerOrder | undefined {
 	};
 	walkNode(handler.body, (node) => {
 		const end = node.end as number;
+		if (FUNCTIONS.has(String(node.type))) functions.push(spanOf(node));
+		if (node.type === 'TryStatement') tries.push(spanOf(node));
+		if (node.type === 'BreakStatement' || node.type === 'ContinueStatement') jumps.push(spanOf(node));
+		if (node.type === 'IfStatement')
+			for (const arm of [node.consequent, node.alternate])
+				if (isNode(arm) && LEAVES.has(String((arm.body as AnyNode[] | undefined)?.at?.(-1)?.type)))
+					arms.push(spanOf(arm));
 		if (LOOPS.has(String(node.type)) || (FUNCTIONS.has(String(node.type)) && !runAtOnce.has(node)))
 			regions.push({
 				start: node.start as number,
@@ -161,16 +221,32 @@ function handlerOrder(source: string): HandlerOrder | undefined {
 			note(writes, node.argument, end);
 		else if (node.type === 'CallExpression') {
 			const callee = unwrapped(node.callee);
-			if (callee && FUNCTIONS.has(String(callee.type)) && (!callee.async || awaited.has(node)))
+			if (callee && FUNCTIONS.has(String(callee.type)) && (!callee.async || awaited.has(node))) {
 				runAtOnce.add(callee);
+				calledInPlace.push({
+					body: spanOf(callee),
+					args: { start: (callee.end as number) + 1, end: end - 1 },
+				});
+			}
 			note(calls, callee, end);
 			note(writes, callee?.object, end);
 			for (const argument of node.arguments as AnyNode[]) note(writes, argument, end);
 		} else if (node.type === 'Identifier' || node.type === 'MemberExpression')
 			note(reads, node, node.start as number);
 	});
-	return { writes, calls, reads, regions };
+	const inside = (inner: Span, outer: Span) => holds(outer, inner.start) && holds(outer, inner.end);
+	const leaving = arms.flatMap((arm) => {
+		// Walked outside in, so the last one holding the arm is the nearest.
+		const left = functions.findLast((span) => inside(arm, span))!;
+		return jumps.some((jump) => inside(jump, arm)) ||
+			tries.some((span) => inside(arm, span) && inside(span, left))
+			? []
+			: [{ arm, rest: { start: arm.end + 1, end: left.end } }];
+	});
+	return { writes, calls, reads, regions, calledInPlace, leaving };
 }
+
+const spanOf = (node: AnyNode): Span => ({ start: node.start as number, end: node.end as number });
 
 function unwrapped(node: unknown): AnyNode | undefined {
 	let inner = node;
