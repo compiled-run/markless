@@ -122,16 +122,18 @@ test('callers passing only constants build the client once, with nothing of the 
 });
 
 const rowItem = app('<ul>@for (const person of people; key person.id) { <li><Panel open={person.open} tone="red" /></li> }</ul>');
+let rowItemBuild: ReturnType<typeof build> | undefined;
+const buildRowItem = () => (rowItemBuild ??= build(rowItem));
 
 test('a caller passing a value off its own row item is still refused, by name', async () => {
-	await expect(build(rowItem)).rejects.toThrow(
+	await expect(buildRowItem()).rejects.toThrow(
 		/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*panel\.tsrx[\d:]*: <Panel>: .*Its test reads the prop `open`, and <App> in .*root\.tsrx passes it `person\.open`, which changes\./,
 	);
 });
 
 // A changed item builds its row again, and a component in a row built again under the same key reads a prop handed on to it as undefined.
 test.fails('a caller passing a value off its own row item renders the arm in the browser', async () => {
-	await expect(build(rowItem)).resolves.toBeTruthy();
+	await expect(buildRowItem()).resolves.toBeTruthy();
 });
 
 test('content projected into a component of the same file is still refused, as it is under a test over state', async () => {
