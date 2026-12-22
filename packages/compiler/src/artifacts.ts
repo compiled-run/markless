@@ -53,6 +53,13 @@ export type SemanticGraphInput = {
 	 */
 	readonly serverModuleImports?: readonly string[];
 	/**
+	 * Set when the bundler checks every caller of a component once the whole graph is known: an async server read that
+	 * depends on its component's props then asks the page. `refused` lists the reads some caller breaks, by graph node.
+	 */
+	readonly childServerReads?: {
+		readonly refused: ReadonlyArray<{ readonly graphNodeId: string; readonly reason: string }>;
+	};
+	/**
 	 * Attributes only one kind of element acts on. A component given one must pass
 	 * it, through the spread of its props, to such an element, or the build fails:
 	 * on any other element nothing would act on it and nothing would say so.
@@ -318,7 +325,7 @@ export type ServerModuleReachArtifact = {
 	readonly drawnInBrowser: boolean;
 	/** Symbols that reach a server module import and never run after the page wakes. */
 	readonly beforeShownSymbolIds: ReadonlyArray<string>;
-	/** Async values with no browser input that reach a server module import: the page asks its own address for them after a save. */
+	/** Async values with no browser input that reach a server module import: the page asks its own address for them. */
 	readonly pageReloads: ReadonlyArray<PageReload>;
 	readonly browserRunSites: ReadonlyArray<BrowserRunSite>;
 };
@@ -327,6 +334,8 @@ export type ServerModuleReachArtifact = {
 export type PageReload = {
 	readonly symbolId: string;
 	readonly graphNodeId: string;
+	/** The props of its component it depends on; it holds only while every caller passes values the server knows. */
+	readonly needs?: { readonly componentName: string; readonly props: ReadonlyArray<string> };
 };
 
 /** What makes children written at a call site stop working when an arm redraws them from fixed HTML. */
@@ -458,6 +467,11 @@ export type SemanticComponentPropBinding =
 			readonly rowRead?: SemanticComponentRowRead;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
+			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
+			readonly fixedReads?: {
+				readonly functionSource: string;
+				readonly dependencies: ReadonlyArray<SemanticGraphDependency>;
+			};
 			// A body local named as a handler whose function the browser cannot rebuild, and the rewrite that it can.
 			readonly unroutableHandler?: { readonly why: string; readonly rewrite: string };
 			// Imported `const` values an opaque prop reads that this compile was not
@@ -829,6 +843,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component or one it renders has an async value the page asks its own address for after a save. */
+			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
 			readonly widgets?: true;
 			/** Subtree definitions from a file with no component of their own that this component roots for its file. */

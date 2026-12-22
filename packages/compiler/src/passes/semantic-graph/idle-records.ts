@@ -93,6 +93,23 @@ export function componentsWithUpdateMoments(
 	);
 }
 
+/** Components with an async value the page asks its own address for after a save, or that render a component with one. */
+export function componentsAskingPage(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges'>,
+	pageReloads: ReadonlyArray<{ readonly graphNodeId: string }>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	return componentsRenderingAny(
+		graph,
+		graph.graphBindings.flatMap((binding) =>
+			binding.componentName && reloads.has(binding.id) ? [binding.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.asksPage === true,
+	);
+}
+
 /** Components that carry an `overlay` mark themselves, or render a component that does. */
 export function componentsWithOverlays(
 	graph: Pick<SemanticGraphArtifact, 'overlays' | 'componentEdges'>,

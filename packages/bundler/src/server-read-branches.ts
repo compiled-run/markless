@@ -1,11 +1,17 @@
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_PROPS_GRAPH_NODE_ID } from '@markless/serializer';
 import {
 	propDecidedArm,
+	serverKnownValue,
 	type CompileTsrxModuleResult,
 	type KnownPropValue,
 	type SemanticBranchSite,
 	type SemanticGraphBinding,
 	type SemanticMarkupSlot,
+	type PageAddressProp,
+	type PageReload,
+	type SemanticComponentEdge,
+	type SemanticComponentPropBinding,
+	type ServerKnownComputed,
 } from '@markless/compiler';
 
 export const SERVER_READ_IN_BROWSER_BRANCH = 'MARKLESS_SERVER_READ_IN_BROWSER_BRANCH';
@@ -27,13 +33,29 @@ export type BranchGate = BrowserInputs & {
 
 export type PassedInputs = BrowserInputs & { readonly start?: { readonly value: unknown } };
 
+/**
+ * Where a prop's value comes from at one call site. `known`: a constant, or values read from `props` of the component
+ * that passes it and from loaded values, through `computed`.
+ */
+export type HandedProp =
+	| { readonly kind: 'known'; readonly props?: ReadonlyArray<string>; readonly computed?: ReadonlyArray<ServerKnownComputed> }
+	| { readonly kind: 'changes' | 'untraced'; readonly source: string };
+
+const CONSTANT: HandedProp = { kind: 'known' };
+
 export type ModuleServerReads = {
 	/** Async values the page asks its own address for, with the branches around each @try that shows one. */
 	readonly reads: ReadonlyArray<{
 		readonly componentName: string;
 		readonly name: string;
+		readonly graphNodeId: string;
+		readonly needs?: PageReload['needs'];
 		readonly shownIn: ReadonlyArray<ReadonlyArray<BranchGate>>;
 	}>;
+	/** The component the host renders as a page, and the props it derives from the page address alone. */
+	readonly page?: { readonly componentName: string; readonly addressProps: ReadonlyArray<string> };
+	/** Per component edge, every prop it passes that is not a constant; `*` stands for a spread. */
+	readonly handed: Readonly<Record<string, Readonly<Record<string, HandedProp>>>>;
 	readonly edgeGates: Readonly<Record<string, ReadonlyArray<BranchGate>>>;
 	/** Per component edge, the props whose value the browser can change; `*` stands for a spread. */
 	readonly passed: Readonly<Record<string, Readonly<Record<string, PassedInputs>>>>;
@@ -49,7 +71,11 @@ const NOTHING: BrowserInputs = { states: [], shared: [], props: [] };
 const hasInputs = (inputs: BrowserInputs) =>
 	inputs.states.length + inputs.shared.length + inputs.props.length > 0;
 
-export function moduleServerReads(compiled: CompileTsrxModuleResult, source: string): ModuleServerReads {
+export function moduleServerReads(
+	compiled: CompileTsrxModuleResult,
+	source: string,
+	pageAddressProps: ReadonlyArray<PageAddressProp> = [],
+): ModuleServerReads {
 	const graph = compiled.semanticGraph;
 	const inputsOf = browserInputsReader(graph);
 	const place = (span: { readonly start: number } | undefined) => {
@@ -136,16 +162,35 @@ export function moduleServerReads(compiled: CompileTsrxModuleResult, source: str
 		seen.add(graphNodeId);
 		return (bindings.get(graphNodeId)?.dependencies ?? []).some((next) => waitsOn(next.graphNodeId, wanted, seen));
 	};
+	const pageComponent = graph.components.find((component) =>
+		pageAddressProps.some(({ exportName }) => exportName === component.exportName),
+	);
+	const page = pageComponent && {
+		componentName: pageComponent.name,
+		addressProps: pageAddressProps.flatMap(({ exportName, propName }) =>
+			exportName === pageComponent.exportName ? [propName] : [],
+		),
+	};
 	return {
-		reads: compiled.serverModuleReach.pageReloads.flatMap(({ graphNodeId }) => {
+		reads: compiled.serverModuleReach.pageReloads.flatMap(({ graphNodeId, needs }) => {
 			const binding = bindings.get(graphNodeId);
 			if (!binding?.componentName) return [];
 			const shownIn = compiled.payloadArena.view.asyncBoundaries.flatMap((boundary) => {
 				const gates = boundaryGates.get(boundary.id);
 				return gates && boundary.asyncReads.some((read) => waitsOn(read.graphNodeId, graphNodeId)) ? [gates] : [];
 			});
-			return [{ componentName: binding.componentName, name: binding.name, shownIn }];
+			return [{ componentName: binding.componentName, name: binding.name, graphNodeId, ...(needs && { needs }), shownIn }];
 		}),
+		...(page && { page }),
+		handed: Object.fromEntries(
+			graph.componentEdges.flatMap((edge) => {
+				const handed = edge.props.flatMap((prop): Array<[string, HandedProp]> => {
+					const value = handedProp(graph, edge, prop);
+					return value === CONSTANT ? [] : [[prop.kind === 'spread' ? '*' : prop.name, value]];
+				});
+				return handed.length > 0 ? [[edge.id, Object.fromEntries(handed)]] : [];
+			}),
+		),
 		edgeGates,
 		passed: Object.fromEntries(
 			graph.componentEdges.flatMap((edge) => {
@@ -163,6 +208,50 @@ export function moduleServerReads(compiled: CompileTsrxModuleResult, source: str
 		),
 		sharedWrites: sharedWritesOf(graph),
 	};
+}
+
+function handedProp(graph: Graph, edge: SemanticComponentEdge, prop: SemanticComponentPropBinding): HandedProp {
+	const traced = (graphNodeId: string, path: ReadonlyArray<string>): HandedProp => {
+		const value = serverKnownValue(graph, graphNodeId, path, true);
+		return value.kind === 'known' ? value : { kind: value.kind, source: prop.source };
+	};
+	if (prop.kind === 'serializable') return CONSTANT;
+	if (prop.kind === 'spread' && prop.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID && prop.path.length === 0)
+		return { kind: 'known', props: ['*'] };
+	if (prop.kind === 'graph-reference' || prop.kind === 'spread') return traced(prop.graphNodeId, prop.path);
+	if (prop.kind !== 'opaque') return { kind: 'untraced', source: prop.source };
+	if (prop.buildTimeValue) return CONSTANT;
+	if (prop.fixedReads) {
+		const { dependencies, functionSource } = prop.fixedReads;
+		const inputs = dependencies.map((read) => traced(read.graphNodeId, read.path));
+		return joinHanded(inputs, {
+			name: prop.name,
+			functionSource,
+			inputNames: dependencies.map((read) => read.local.name),
+		});
+	}
+	const lists: HandedProp[] = [];
+	for (
+		let repeatId = edge.keyedRepeatScopeIds?.includes(prop.rowRead?.repeatId ?? '') ? prop.rowRead?.repeatId : undefined;
+		repeatId !== undefined;
+	) {
+		const repeat = graph.keyedRepeats.find((candidate) => candidate.id === repeatId);
+		if (!repeat?.collectionGraphNodeId && !repeat?.enclosingItemPath) return { kind: 'untraced', source: prop.source };
+		if (repeat.collectionGraphNodeId) lists.push(traced(repeat.collectionGraphNodeId, repeat.collectionPath));
+		repeatId = repeat.enclosingRepeatId;
+	}
+	return lists.length > 0 ? joinHanded(lists) : { kind: 'untraced', source: prop.source };
+}
+
+function joinHanded(parts: ReadonlyArray<HandedProp>, through?: ServerKnownComputed): HandedProp {
+	const props = new Set<string>();
+	const computed = through ? [through] : [];
+	for (const part of parts) {
+		if (part.kind !== 'known') return part;
+		for (const name of part.props ?? []) props.add(name);
+		computed.push(...(part.computed ?? []));
+	}
+	return { kind: 'known', props: [...props], computed };
 }
 
 // A state's value in every load: a constant start that nothing writes while the page renders.

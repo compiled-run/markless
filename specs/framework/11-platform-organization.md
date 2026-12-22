@@ -265,9 +265,40 @@ references:
   through the props object or copying it into a computed first gives the
   same dependency. The request prop (`http`, `http.url`) is never an address
   input: the server-only prop rule still refuses any browser code that reads
-  it. A page with such a value starts every event from full resume, since
-  only full resume installs the watch a save refresh needs; pages without
-  one are unchanged.
+  it. A page that has such a value, or renders a component that has one,
+  starts every event from full resume, since only full resume installs the
+  watch a save refresh needs; pages without one are unchanged.
+- Follows a child's props (proposed 2026-12-21): an async computed in a
+  component, whose inputs are that component's props or sync computeds over
+  them, reloads from the page as above when every caller in the build passes
+  only a constant, a value of the page address, a value loaded by the page or
+  a component above, a field or row of one, or a combination of these. The
+  callers are followed through components that hand the prop on. The page
+  sends no value of the prop: the server renders the page's address as a
+  whole-page load would, which gives the child the same props again. When the
+  prop changes (an address change in place, a save that changed the loaded
+  value), the child's value re-asks the page.
+  - Refused as before, with the caller and the prop named: a caller that
+    passes `state()`, `shared()` or `storage()` state, a value an event gave,
+    a loaded value that depends on one of these, another page prop, or
+    anything the build cannot trace, such as the result of a call with no
+    traced input or a browser global. One such caller refuses the read for
+    every page.
+  - A caller the build cannot see refuses the read: the component used as a
+    value outside a markup tag, imported whole or on demand, imported by a
+    plain module that does more than export it again, or rendered by nothing.
+  - Callers are complete only when the client graph is, after the module that
+    holds the read was compiled. The first client build therefore ships the
+    request to the page, and its end checks every caller
+    (`packages/bundler/src/child-server-reads.ts`, over the facts in
+    `packages/compiler/src/passes/server-known-values.ts`). A build where all
+    pass is done. Otherwise the client is built once more with the broken
+    reads compiled as browser code, whose verdict is the one above; the first
+    output never ships. A build with no builder to run it twice keeps the
+    refusal for every such read.
+  - The dev server knows only the callers it has compiled. It serves the
+    request to the page until one of them breaks the read, then the read
+    itself, as it does for any other browser-run read.
 - Runs in the browser after the page wakes: a handler, an attach behavior, a
   callback prop, a computed with an input, and a computed or body value that
   markup the browser redraws reads (the browser works out a computed's value
@@ -277,7 +308,9 @@ references:
   whose input is plain `state()` stays refused, also beside an address
   input, and the error names only the inputs that are not the address: the
   page's address does not carry that input, and sending it to the server
-  would make an endpoint the author never wrote.
+  would make an endpoint the author never wrote. The error suggests the two
+  ways that work: put the choice in the page address, or find the record in
+  data the page already loaded.
 
 A page whose component code reads a marked import is never drawn in the
 browser. Its route module does not draw it: a navigation that would draw it

@@ -6,6 +6,7 @@ import type { BuildResultsFor } from '../build-time-setup/plugin.ts';
 import type { ScriptRenderedExportsFor } from './script-rendered-exports.ts';
 import type { serverModuleImports } from './server-module-imports.ts';
 import type { moduleServerReads } from '../server-read-branches.ts';
+import type { ChildReadRefusal } from '../prop-flow.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
@@ -64,6 +65,10 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
 	serverModuleImports?: typeof serverModuleImports;
 	serverReadFacts?: typeof moduleServerReads;
+	// Set by a client build that can run once more, and by dev: a child's server read ships as a request to the page unless refused.
+	childServerReads?: { readonly refused: ReadonlyArray<ChildReadRefusal> };
+	// Whether this client build's output is about to be replaced by another run, so its verdicts on it are moot.
+	clientBuildRunsAgain?: () => boolean;
 };
 
 export type MarklessHookContext = {

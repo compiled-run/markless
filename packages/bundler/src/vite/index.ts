@@ -86,6 +86,7 @@ import {
 	scriptRenderedExportsOf,
 	type ScriptRenderedExportsFor,
 } from '../hooks/script-rendered-exports.ts';
+import type { ChildReadRefusal } from '../prop-flow.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
@@ -141,6 +142,8 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	scriptRenderedExports?: ScriptRenderedExportsFor;
 	serverModuleImports?: typeof serverModuleImports;
 	serverReadFacts?: typeof moduleServerReads;
+	childServerReads?: { readonly refused: ReadonlyArray<ChildReadRefusal> };
+	clientBuildRunsAgain?: () => boolean;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
 const ROW_SKIP_REBUILD_WARNING =
@@ -226,6 +229,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			runtimeDemandSources: MarklessRolldownPluginApi['runtimeDemandSources'];
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
+			refusedChildReads: MarklessRolldownPluginApi['refusedChildReads'];
 			styleOrder: MarklessRolldownPluginApi['styleOrder'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 		};
@@ -265,8 +269,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	};
 
 	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression) runs once more with it.
+	// So does one with a child's server read that some caller breaks, now compiled as the browser code it is.
+	let brokenChildReads: ReadonlyArray<ChildReadRefusal> = [];
+	rolldownOptions.clientBuildRunsAgain = () => brokenChildReads.length > 0;
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
 		rolldownOptions.joinedKeysRebuild = true;
+		rolldownOptions.childServerReads = { refused: [] };
 		await builder.build(client);
 		const joined = !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys();
 		const collections =
@@ -275,21 +283,40 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const freshSeeds = !rolldownOptions.freshSharedSeeds && basePlugin.api.freshSharedSeeds();
 		const unbuiltRows = !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows();
 		const armWidgets = !rolldownOptions.armWidgets && basePlugin.api.armWidgets();
-		if (!joined && !collections && !rowBehaviors && !freshSeeds && !unbuiltRows && !armWidgets) return;
+		if (
+			!joined &&
+			!collections &&
+			!rowBehaviors &&
+			!freshSeeds &&
+			!unbuiltRows &&
+			!armWidgets &&
+			brokenChildReads.length === 0
+		)
+			return;
 		if (joined) rolldownOptions.joinedRepeatKeys = true;
 		if (collections) rolldownOptions.nestedRowCollections = true;
 		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
 		if (freshSeeds) rolldownOptions.freshSharedSeeds = true;
 		if (unbuiltRows) rolldownOptions.unbuiltRows = true;
 		if (armWidgets) rolldownOptions.armWidgets = true;
-		const first = basePlugin.api.writtenClientOutput();
-		client.isBuilt = false;
-		await builder.build(client);
-		// Vite empties an environment's outDir once per process, so the first pass's files stay unless removed here.
-		const final = basePlugin.api.writtenClientOutput();
-		if (!first || !final || first.dir !== final.dir) return;
+		const replaced = [basePlugin.api.writtenClientOutput()];
+		let refused: ReadonlyArray<ChildReadRefusal> = [];
+		do {
+			refused = [...refused, ...brokenChildReads];
+			rolldownOptions.childServerReads = { refused };
+			brokenChildReads = [];
+			client.isBuilt = false;
+			await builder.build(client);
+			replaced.push(basePlugin.api.writtenClientOutput());
+		} while (brokenChildReads.length > 0);
+		// Vite empties an environment's outDir once per process, so an earlier pass's files stay unless removed here.
+		const final = replaced.pop();
+		if (!final) return;
 		const kept = new Set(final.files);
-		for (const file of first.files) if (!kept.has(file)) rmSync(resolve(first.dir, file), { force: true });
+		for (const pass of replaced)
+			if (pass?.dir === final.dir)
+				for (const file of pass.files)
+					if (!kept.has(file)) rmSync(resolve(pass.dir, file), { force: true });
 	};
 
 	const marklessPlugin = {
@@ -333,6 +360,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			rolldownOptions.scriptRenderedExports = devEnabled ? undefined : scriptRenderedExportsOf;
 			rolldownOptions.serverModuleImports = serverModuleImports;
 			rolldownOptions.serverReadFacts = moduleServerReads;
+			if (devEnabled) rolldownOptions.childServerReads = { refused: [] };
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;
@@ -385,6 +413,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// A build Vite runs without `buildApp`, such as `build()`, never flushes the store, so it settles here.
 			await compileCache?.settle();
+			if (!error && rolldownOptions.childServerReads && command === 'build' && this.environment?.config.consumer === 'client')
+				brokenChildReads = await basePlugin.api.refusedChildReads(this);
 			const rebuildMissing =
 				!error && !rolldownOptions.joinedKeysRebuild && this.environment?.config.consumer === 'client';
 			if (rebuildMissing && !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys())
@@ -644,7 +674,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		appPluginTimingsPlugin(),
 		browserSourceMaps(),
 		...fileModulesPlugins(),
-		browserNodeGuard(),
+		browserNodeGuard(() => brokenChildReads.length > 0),
 		constantSlicesPlugin(),
 		setupAtBuildTime,
 		{

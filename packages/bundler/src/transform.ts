@@ -384,16 +384,33 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
 		scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 	);
-	const symbolSources = await Promise.all(
-		compiled.symbolModules.modules.map(async (module, index) =>
-			injectExecutionLogModuleHook(
-				await stripEmittedTypes(
-					rewriteSymbolModuleExport(module.source, module.exportName, symbolExportNames[index]!),
-					symbolVirtualModuleId(input.filename, module.symbolId),
+	const symbolModuleSource = async (module: (typeof compiled.symbolModules.modules)[number]) =>
+		injectExecutionLogModuleHook(
+			await stripEmittedTypes(
+				rewriteSymbolModuleExport(
+					module.source,
+					module.exportName,
+					scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 				),
-				`symbol:${module.symbolId}`,
-				executionLogModuleHookMode,
+				symbolVirtualModuleId(input.filename, module.symbolId),
 			),
+			`symbol:${module.symbolId}`,
+			executionLogModuleHookMode,
+		);
+	const symbolSources = await Promise.all(compiled.symbolModules.modules.map(symbolModuleSource));
+	const childServerReads = new Map(
+		await Promise.all(
+			(input.dev ? compiledForAllClasses.symbolModules.modules : []).flatMap((module) => {
+				const reload = pageReloads.get(module.symbolId);
+				return reload?.needs
+					? [
+							symbolModuleSource(module).then(
+								(browserSource) =>
+									[module.symbolId, { source: input.filename, graphNodeId: reload.graphNodeId, browserSource }] as const,
+							),
+						]
+					: [];
+			}),
 		),
 	);
 	const symbolGroups =
@@ -902,6 +919,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							...(browserRunSites.has(module.symbolId) && {
 								browserRunSite: browserRunSites.get(module.symbolId),
 							}),
+							...(childServerReads.has(module.symbolId) && {
+								childServerRead: childServerReads.get(module.symbolId),
+							}),
 						},
 					],
 		),
@@ -1086,7 +1106,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			compiled,
 			moduleDiagnostics(compiled),
 			input.source,
-			input.serverReadFacts?.(compiled, input.source),
+			input.serverReadFacts?.(compiled, input.source, input.pageAddressProps),
 		),
 		importedConstantRequests: compiled.semanticGraph.componentEdges.flatMap((edge) =>
 			edge.props.flatMap((prop) =>
@@ -1587,6 +1607,7 @@ type CompiledTransformInput = Pick<
 	| 'serverOnlyProps'
 	| 'pageAddressProps'
 	| 'serverModuleImports'
+	| 'childServerReads'
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
@@ -1606,6 +1627,9 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		...(input.pageAddressProps?.length ? { pageAddressProps: input.pageAddressProps } : {}),
 		...(input.serverModuleImports?.length
 			? { serverModuleImports: input.serverModuleImports }
+			: {}),
+		...(input.childServerReads && input.serverModuleImports?.length
+			? { childServerReads: input.childServerReads }
 			: {}),
 		...(input.elementOnlyAttributes?.length
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
