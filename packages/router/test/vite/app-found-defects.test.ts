@@ -8,6 +8,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { buildFixture, type FixtureBuildError } from '../support/fixture-build.ts';
+import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
@@ -16,7 +17,9 @@ import type { FoundDefects } from './found-defects/shared-app.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const alsoFound: readonly FoundDefects[] = [];
+const alsoFound: readonly FoundDefects[] = [
+	behaviourInputs,
+];
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let root: string;
