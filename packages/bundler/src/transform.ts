@@ -435,6 +435,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				'selfRecursive' in route && route.selfRecursive
 					? compiled.moduleGraphInterface
 					: input.importedModuleInterfaces?.[route.importSource],
+				compiled.moduleGraphInterface.asyncPlanes?.async === true,
 			),
 	);
 	const symbolManifestEntries = [
@@ -1685,8 +1686,12 @@ function containerScopedResumeView(view: ProtocolViewPayload): ProtocolViewPaylo
 // Planned actions may run lean or fall back to full resume, so their records demand both.
 function answersClosurePlans(
 	moduleInterface: CompileTsrxModuleResult['moduleGraphInterface'] | undefined,
+	loadsValues: boolean,
 ): boolean {
-	return !!moduleInterface?.render.components.some((component) => component.closureActions);
+	const components = moduleInterface?.render.components ?? [];
+	// The save watch installs only from full resume's start, which a closure never reaches.
+	if (loadsValues && components.some((component) => component.sendingClosureActions)) return false;
+	return components.some((component) => component.closureActions);
 }
 
 function withServedScalarDemand(

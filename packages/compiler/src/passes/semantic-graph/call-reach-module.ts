@@ -56,6 +56,11 @@ export function analyzeModuleCallReach(input: {
 	} catch {
 		return UNPARSED;
 	}
+	return callReachOfModule(module);
+}
+
+/** The same facts, from an analysis the caller already holds. */
+export function callReachOfModule(module: AnalyzedModule): ModuleCallReach {
 	if (module.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) return UNPARSED;
 	return new ModuleReader(module).read();
 }
@@ -74,6 +79,7 @@ type UnitDraft = {
 	readonly moduleWrites: CallReachModuleWrite[];
 	readonly moduleReads: CallReachModuleRead[];
 	readonly unfollowable: CallReachUnfollowable[];
+	readonly calledValues: Set<string>;
 	superClass?: CallReachTarget;
 	readonly work: WorkDraft;
 };
@@ -240,6 +246,7 @@ class ModuleReader {
 			moduleWrites: [],
 			moduleReads: [],
 			unfollowable: [],
+			calledValues: new Set(),
 			work: newWork(),
 		});
 		this.#unitByNode.set(node, index - 1);
@@ -696,8 +703,16 @@ class ModuleReader {
 		const facts = this.#units[unit]!;
 		const reason = unfollowableCall(this.#module, node);
 		if (reason) facts.unfollowable.push({ reason, offset: node.start });
+		const called = this.#rootBinding(node.callee as Ast);
+		if (called && !this.#declaredIn(called, unit) && !this.#targetOf(called)) facts.calledValues.add(called.name);
 		const method = globalMethodOf(this.#module, unwrap(node.callee as Ast));
 		if (method?.global === 'Math' && isEngineMathMethod(method.method)) facts.engineMath++;
+	}
+
+	#declaredIn(binding: Binding, unit: number): boolean {
+		const declaration = binding.declarations[0] as unknown as Ast | undefined;
+		const owner = this.#units[unit]!;
+		return !!declaration && declaration.start >= owner.offset && declaration.end <= owner.end;
 	}
 
 	#readMember(node: Ast, parent: Ast | null, unit: number) {
@@ -915,7 +930,9 @@ class ModuleReader {
 	#readGlobal(node: Ast, parent: Ast | null, unit: number, guards: readonly string[]) {
 		if (parent?.type === 'UnaryExpression' && parent.operator === 'typeof') return;
 		const name = String(node.name);
-		const property = memberPropertyOf(node, parent);
+		const property = GLOBAL_OBJECTS.has(name)
+			? this.#globalPropertyOf(node, parent)
+			: memberPropertyOf(node, parent);
 		const kind = hostReadKind(name, property, isCalledGlobal(node, parent));
 		if (!kind) return;
 		const onlyWhere =
@@ -926,6 +943,17 @@ class ModuleReader {
 			offset: node.start,
 		};
 		this.#units[unit]!.hostReads.push(onlyWhere ? { ...read, onlyWhere } : read);
+	}
+
+	// `(globalThis as Host).fetch` reads the same global as `globalThis.fetch`.
+	#globalPropertyOf(node: Ast, parent: Ast | null): string | null {
+		let object = node;
+		let around = parent;
+		while (around && VALUE_WRAPPERS.has(around.type) && around.expression === object) {
+			object = around;
+			around = parentOf(this.#module, around);
+		}
+		return memberPropertyOf(object, around);
 	}
 
 	#readUse(node: Ast, parent: Ast | null, unit: number, target: CallReachTarget) {
@@ -978,6 +1006,7 @@ function finishUnit(unit: UnitDraft): CallReachUnit {
 		moduleWrites: unit.moduleWrites,
 		moduleReads: unit.moduleReads,
 		unfollowable: unit.unfollowable,
+		...(unit.calledValues.size > 0 ? { calledValues: [...unit.calledValues].sort() } : {}),
 		...(unit.superClass ? { superClass: unit.superClass } : {}),
 		work: finishWork(unit.work),
 	};

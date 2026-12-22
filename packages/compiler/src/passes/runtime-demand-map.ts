@@ -238,6 +238,10 @@ export function createRuntimeDemandMap(
 		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
 		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
 		readonly rendersUpdateMoments?: boolean;
+		/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
+		readonly loadsValues?: boolean;
+		/** Whether the handler that starts at this source offset can send a request. */
+		readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
 	},
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
@@ -501,7 +505,13 @@ function closureEventPlans(
 			},
 			event,
 		);
-		if (plan) plans.set(key, plan);
+		if (!plan) continue;
+		const handler = input.symbolResolver.symbols.find((symbol) => symbol.id === plan.symbolId);
+		const sends =
+			handler?.kind === 'event-handler' && input.sendsRequest?.(handler.sourceSpan?.start) === true;
+		// The save watch installs only from full resume's start, which a closure never reaches.
+		if (sends && input.loadsValues) continue;
+		plans.set(key, sends ? { ...plan, sends: true } : plan);
 	}
 	return plans;
 }

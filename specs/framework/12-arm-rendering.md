@@ -407,6 +407,14 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
+  The save watch starts with the page's full runtime. A handler that a
+  compiled closure could run without that runtime therefore starts it anyway
+  when both hold: the page, or a component it renders, has an async value,
+  and the compiler cannot prove from call reach that the handler sends no
+  request. A `fetch`, an imported function, and a value whose functions the
+  module does not name all count as sending one. Every other handler keeps
+  the closure, and a page with no async value keeps it for all of them.
+  Validated by `packages/router/test/vite/save-from-arrow.test.ts`.
 - Matched values during a re-settle (2026-11-04, async-error-states): the
   held content keeps showing pairs that belong together. A binding in the
   arm that reads the refreshing value beside an input of its key shows that

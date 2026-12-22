@@ -51,6 +51,7 @@ import {
 	firstUseScope,
 	mergeFirstUseReach,
 } from './passes/runtime-demand-map.ts';
+import { requestReach } from './passes/request-reach.ts';
 import { planProjectionArms } from './passes/projection-arms.ts';
 import { checkServerOnlyProps } from './passes/server-only-props.ts';
 import { createTriggerGroups } from './passes/trigger-groups.ts';
@@ -162,6 +163,9 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 					componentEdges: artifacts.semanticGraph.componentEdges,
 					planned: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
 						(action) => action.plan?.kind === 'closure',
+					),
+					sending: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
+						(action) => action.plan?.kind === 'closure' && action.plan.sends === true,
 					),
 					importedModuleInterfaces: input.importedModuleInterfaces,
 				},
@@ -571,6 +575,14 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						rendersUpdateMoments:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.updateMoments === true,
+						loadsValues:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.asyncPlanes?.async === true,
+						sendsRequest: requestReach({
+							filename: (inputs.source as CompileTsrxModuleInput).filename,
+							source: (inputs.source as CompileTsrxModuleInput).source,
+							graphBindings: (inputs.semanticGraph as SemanticGraphArtifact).graphBindings,
+						}),
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),

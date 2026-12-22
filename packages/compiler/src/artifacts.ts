@@ -832,6 +832,8 @@ export type ModuleGraphInterfaceArtifact = {
 			 * closure plan, so a composing page routes plan lookups toward it.
 			 */
 			readonly closureActions?: true;
+			/** One of those actions can send a request, so a page that shows a loaded value looks up none of them. */
+			readonly sendingClosureActions?: true;
 			/**
 			 * Present when this component's tree holds a computed that reads an
 			 * element() roster, so a page placing it must install the live-roster
@@ -3438,6 +3440,8 @@ export type RuntimeDemandMapClosurePlan = {
 	readonly version: 1;
 	readonly kind: 'closure';
 	readonly symbolId: string;
+	/** The handler can send a request, so a page that shows a loaded value runs it from full resume instead. */
+	readonly sends?: true;
 	readonly cells: ReadonlyArray<string>;
 	readonly computed: ReadonlyArray<{
 		readonly graphNodeId: string;

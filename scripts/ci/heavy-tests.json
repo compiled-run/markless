@@ -226,6 +226,7 @@
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
+		"packages/router/test/vite/save-from-arrow.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
