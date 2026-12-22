@@ -15,8 +15,7 @@ export interface FragmentNavigationConfig {
 	readonly entryImports: readonly string[];
 	// Marks the list of swap modules a page that keeps state across a navigation needs to be left.
 	readonly swapModulesAttribute: string;
-	// On a landing's scripts: the file holding the texts pages swapped in refer to, fetched after everything else a navigation needs.
-	// A page fetched before that file arrived names, in the header, the texts its document holds.
+	// On a document's scripts: the texts they hold. A page fetch names them in the header, and the answer refers to those.
 	readonly heldTexts: readonly [attribute: string, header: string];
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
@@ -228,10 +227,11 @@ function fillScripts(d: Document, next: Document): Promise<unknown> | undefined 
 	for (const script of next.querySelectorAll(`script[${HELD_SCRIPT_ATTRIBUTE}]`)) {
 		const file = script.getAttribute(HELD_SCRIPT_ATTRIBUTE)!;
 		const fill = (texts: Readonly<Record<number, string>>) => {
-			const text = resolveReferences(script.textContent!, texts);
-			if (text === undefined) return false;
+			const whole = resolveReferences(script.textContent!, file, texts);
+			if (!whole) return false;
 			script.removeAttribute(HELD_SCRIPT_ATTRIBUTE);
-			script.textContent = text;
+			if (whole.attribute) script.setAttribute(...whole.attribute);
+			script.textContent = whole.text;
 			return true;
 		};
 		const url = new URL(file, d.baseURI).href;

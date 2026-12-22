@@ -69,8 +69,12 @@ test.each([
 		if (!referring.includes(script)) return expect(script).toEqual(plain[at]);
 		expect(script.attributes).toContain(`${HELD_SCRIPT_ATTRIBUTE}="/held.js"`);
 		expect(script.text.length).toBeLessThan(plain[at]!.text.length);
-		expect(resolveReferences(script.text, { ...texts })).toBe(plain[at]!.text);
-		expect(resolveReferences(script.text, {})).toBeUndefined();
+		const written = resolveReferences(script.text, '/held.js', { ...texts })!;
+		expect(written.text).toBe(plain[at]!.text);
+		// The next page fetch names what this one now holds.
+		const [, held] = textsHeldBy(written.attribute![1], written.text);
+		expect(resolveReferences(script.text, '/held.js', held)).toEqual(written);
+		expect(resolveReferences(script.text, '/held.js', {})).toBeUndefined();
 	});
 
 	// The page shown was served whole, and holds every text a page like it refers to.
@@ -86,9 +90,9 @@ test.each([
 		for (const at in own) expect(own[at]).toBe(texts[+at]);
 		Object.assign(held, own);
 	}
-	for (const { text } of referring) expect(resolveReferences(text, held)).toBeDefined();
+	for (const { text } of referring) expect(resolveReferences(text, '/held.js', held)).toBeDefined();
 
-	// Until the file has arrived the document says what it holds, and a script it could not write out comes whole.
+	// The document says what it holds, and a script it could not write out comes whole.
 	const attributes = whole.flatMap(
 		(script) => script.attributes.match(new RegExp(`${HELD_TEXTS_ATTRIBUTE}="([^"]*)"`))?.[1] ?? [],
 	);
@@ -110,5 +114,5 @@ test('text that would end a script is the same however the script is served', ()
 	const source = `${referencedSources(sources).event}"</script>"`;
 	const whole = holdingScript(source, '/held.js', texts).text;
 	expect(whole).not.toContain('</script');
-	expect(resolveReferences(referringScript(source, '/held.js').text, { ...texts })).toBe(whole);
+	expect(resolveReferences(referringScript(source, '/held.js').text, '/held.js', { ...texts })?.text).toBe(whole);
 });

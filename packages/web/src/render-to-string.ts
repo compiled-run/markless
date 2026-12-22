@@ -176,7 +176,7 @@ export type RenderToStringOptions = {
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
 	readonly arrives?: boolean;
-	/** Set until the document has every script: the ones it holds (HELD_TEXTS_HEADER). */
+	/** The script texts the document says it holds (HELD_TEXTS_HEADER); null when it does not say. */
 	readonly holds?: string | null;
 };
 

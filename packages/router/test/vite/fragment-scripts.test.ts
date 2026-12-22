@@ -143,12 +143,19 @@ for (const [name, browserType] of [
 			const held = page.locator(`script[${HELD_TEXTS_ATTRIBUTE}]`).first();
 			const file = (await held.getAttribute(HELD_TEXTS_ATTRIBUTE))!.split('#')[0]!;
 			expect((await fetch(origin + file)).headers.get('cache-control')).toContain('immutable');
+			const asked: string[] = [];
+			page.on('request', (request) => {
+				if (request.url().includes('/_markless/fragment/')) asked.push(request.headers()[HELD_TEXTS_HEADER] ?? '');
+			});
 			// Never answered: whatever waits for it never happens.
 			await page.route(origin + file, () => {});
 			await page.locator('[data-go="plain"]').click();
 			await landedOn(page, 'plain');
 			await page.locator('[data-go="library"]').click();
 			await landedOn(page, 'library');
+			// The landing's own scripts are gone by now: the page swapped in holds them instead.
+			expect(await page.locator(`script[${HELD_TEXTS_ATTRIBUTE}^="${file}#"]`).count()).toBeGreaterThan(0);
+			expect(asked[0]).toContain(`${file}#`);
 			await page.locator('[data-tap]').click();
 			await expect.poll(() => page.locator('[data-taps]').textContent()).toBe('1');
 			expect(errors).toEqual([]);
