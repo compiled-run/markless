@@ -1,3 +1,4 @@
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
 	globalEventAttribute,
@@ -1689,7 +1690,15 @@ function collectAttribute(
 					: {}),
 			});
 		}
+		const readsBefore = state.graph.stateReads.length;
 		collectExpressionReads(expressionValue, state);
+		// The behavior runtime runs this handler too, so it needs the one that can run a callback.
+		if (
+			state.currentComponentName &&
+			normalizeEventName(attributeName) === PROTOCOL_VISIBLE_EVENT_NAME &&
+			callsPropRead(expressionValue, state, readsBefore)
+		)
+			state.behaviorCallbackComponentNames.add(state.currentComponentName);
 		walk(expressionValue, state);
 		return;
 	}
@@ -1703,6 +1712,8 @@ function collectAttribute(
 				behavior,
 				parts: behaviorSourceParts(behavior, state),
 			}));
+			if (state.currentComponentName && callsPropRead(expressionValue, state, readsBefore))
+				state.behaviorCallbackComponentNames.add(state.currentComponentName);
 			const readSources = [
 				...new Set(state.graph.stateReads.slice(readsBefore).map((read) => read.source)),
 			];
@@ -2762,6 +2773,32 @@ type EventHandlerExpression = {
 function behaviorExpressions(node: AnyNode): AnyNode[] {
 	if (node.type === 'ArrayExpression') return asNodes(node.elements);
 	return [node];
+}
+
+function callsPropRead(
+	expression: AnyNode | undefined,
+	state: WalkState,
+	readsFrom: number,
+): boolean {
+	if (!expression) return false;
+	const props = new Set(
+		state.graph.stateReads
+			.slice(readsFrom)
+			.flatMap((read) =>
+				state.graph.componentPropBindings.some((prop) => prop.bindingId === read.bindingId)
+					? [read.source]
+					: [],
+			),
+	);
+	if (props.size === 0) return false;
+	let calls = false;
+	const isProp = (node: AnyNode) => props.has(expressionSource(node, state.source));
+	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionLike))
+		walkNode(behavior, (node) => {
+			if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
+			calls ||= isProp(node.callee as AnyNode) || asNodes(node.arguments).some(isProp);
+		});
+	return calls;
 }
 
 function behaviorSourceParts(

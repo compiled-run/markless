@@ -379,14 +379,21 @@ function importedCaptureSymbols(
 					(route) =>
 						route.kind !== 'row-local' &&
 						(route.kind !== 'unsupported-opaque' ||
-							(captureSymbol.kind !== 'sync-computed-derive' &&
-								route.rowValue !== true &&
-								route.fixedValue !== true)),
+							(captureSymbol.kind === 'behavior'
+								? behaviorCallsOpaque(captureSymbol.kind, captureSymbol.source, slot, route, semantics)
+								: captureSymbol.kind !== 'sync-computed-derive' &&
+									route.rowValue !== true &&
+									route.fixedValue !== true)),
 				);
 				return routes.length > 0 ? [{ ...slot, routes }] : [];
 			});
 		// A forwarded prop this module cannot route (a row's own value) leaves the claim to the child's binding, which reads it.
-		if (republished && captureSlots.length < captureSymbol.captureSlots.length) return [];
+		if (
+			republished &&
+			captureSymbol.kind !== 'behavior' &&
+			captureSlots.length < captureSymbol.captureSlots.length
+		)
+			return [];
 		return [
 			{
 				...symbol.captureSymbol,
@@ -563,10 +570,27 @@ function symbolCaptureSlots(
 	// opaque routes (and empty slots) for update-only symbols.
 	return slots.flatMap((slot) => {
 		const routes = slot.routes.filter(
-			(route) => route.kind !== 'unsupported-opaque' && route.kind !== 'row-local',
+			(route) =>
+				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
+				behaviorCallsOpaque(symbol.kind, symbolSource(symbol), slot, route, semantics),
 		);
 		return routes.length > 0 ? [{ ...slot, routes }] : [];
 	});
+}
+
+// A behavior reads a value with no live route from its own instance's props; only one it calls cannot come from there.
+function behaviorCallsOpaque(
+	kind: PlannedSymbol['kind'],
+	source: string,
+	slot: CaptureSlot,
+	route: CaptureSlotRoute,
+	semantics: SymbolSourceSemanticsReader,
+): boolean {
+	return (
+		kind === 'behavior' &&
+		route.kind === 'unsupported-opaque' &&
+		semantics.read(source).invokes(slot.source)
+	);
 }
 
 /**
@@ -779,6 +803,7 @@ function lazySymbolReads(
 	}
 
 	if (symbol.kind === 'behavior') {
+		if (symbol.graphAccess && symbol.inputSources.length === 0) return symbol.graphAccess.reads;
 		return symbol.inputSources.flatMap((source) => {
 			const read = input.semanticGraph.stateReads.find(
 				(candidate) => candidate.source === source,
@@ -1009,6 +1034,7 @@ function captureSlot(
 			: null;
 	const absentPropIsUndefined =
 		symbol.kind === 'sync-computed-derive' ||
+		symbol.kind === 'behavior' ||
 		(absentUse === null &&
 			(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'));
 	let routes = propName
@@ -1029,9 +1055,13 @@ function captureSlot(
 					path: read.path,
 				},
 			];
+	const { invokes, passesToCall } = semantics.read(symbolSource(symbol));
+	const behaviorMayCall =
+		symbol.kind === 'behavior' && (invokes(read.source) || passesToCall(read.source));
 	if (
 		routes.some((route) => route.kind === 'callback-route') &&
-		!semantics.read(symbolSource(symbol)).invokes(read.source)
+		!behaviorMayCall &&
+		!invokes(read.source)
 	) {
 		routes = routes.map((route) =>
 			route.kind === 'callback-route'
@@ -1065,6 +1095,7 @@ function captureSlot(
 			...(declaration?.sourceSpan ? { declarationSpan: declaration.sourceSpan } : {}),
 		},
 		...(propName ? { propName } : {}),
+		...(behaviorMayCall ? { mayCall: true as const } : {}),
 		path: routePath,
 		routes,
 		...(fieldPaths ? { fieldPaths } : {}),
@@ -1573,6 +1604,7 @@ function lazySymbolRole(kind: string | undefined): string {
 	if (kind === 'dom-update') return 'a DOM update';
 	if (kind === 'sync-computed-derive') return 'a computed';
 	if (kind === 'async-computed-runner') return 'an async computed';
+	if (kind === 'behavior') return 'an attach behavior';
 	return 'code';
 }
 

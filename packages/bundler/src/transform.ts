@@ -424,7 +424,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		buildId: input.buildId,
 		symbols: resolverSymbols,
 		boundSymbols: importedBoundRows,
-		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined),
+		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined || row.behavior === true),
 	});
 	const symbolRoutes = componentEdgeSymbolRoutes(compiled, input.artifactChildMaterializations);
 	// Plan lookups follow only the edges whose module can answer one.
@@ -705,6 +705,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 				rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 				rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+				behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 				updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 				streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
 				runtimeDemandMap: compiled.runtimeDemandMap,
@@ -766,6 +767,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+							behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 							updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 							runtimeDemandMap: compiled.runtimeDemandMap,
 							executionLog: input.executionLog,
@@ -943,6 +945,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					renderDataId,
 					environment: input.environment ?? 'lib',
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
@@ -1220,7 +1223,11 @@ function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 
 // A page that mounts this module from its render data alone still needs the behavior runtime loader.
 function clientBehaviorsLoader(compiled: CompileTsrxModuleResult): string[] {
-	const line = behaviorsLoader(compiled.runtimeDemandMap, compiled.moduleGraphInterface.behaviorRecords === true);
+	const line = behaviorsLoader(
+		compiled.runtimeDemandMap,
+		compiled.moduleGraphInterface.behaviorRecords === true,
+		compiled.moduleGraphInterface.behaviorCallbacks === true,
+	);
 	return line ? [line] : [];
 }
 

@@ -1,6 +1,7 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
+	CaptureSlot,
 	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
 	BoundSymbolResolverInput,
@@ -483,6 +484,16 @@ export function captureSlotFoldsToConstant(slot: {
 	);
 }
 
+// Only a behavior that runs a callback on this path needs a row; its values are on its own instance.
+function slotMayRunCallback(slot: CaptureSlot, componentEdgePath: ReadonlyArray<string>): boolean {
+	return slot.routes.some(
+		(route) =>
+			(route.kind === 'callback-route' ||
+				(route.kind === 'passthrough-route' && slot.mayCall === true)) &&
+			route.componentEdgePath?.join('/') === componentEdgePath.join('/'),
+	);
+}
+
 export function planBoundSymbolResolver(
 	input: BoundSymbolResolverInput,
 ): BoundSymbolResolverArtifact {
@@ -532,7 +543,9 @@ export function planBoundSymbolResolver(
 									slotId: slot.id,
 									path: slot.path,
 									route: qualifiedRoute(route, ownerPath, componentEdgePath),
-									...(slot.propName
+									// A forwarded prop no composer answers stays a read of the behavior's own instance.
+									...(slot.propName &&
+									!(symbol.kind === 'behavior' && route.kind === 'passthrough-route')
 										? {
 												legacyGraphRead: {
 													graphNodeId: 'prop:props',
@@ -544,7 +557,10 @@ export function planBoundSymbolResolver(
 							]
 						: [];
 				});
-				if (captureSlots.length !== edgeDependentSlots.length) continue;
+				if (symbol.kind === 'behavior') {
+					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+						continue;
+				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
 					symbol.kind !== 'event-handler' &&
 					symbol.kind !== 'callback-prop' &&
@@ -577,6 +593,7 @@ export function planBoundSymbolResolver(
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
+					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
 					captureSlots,

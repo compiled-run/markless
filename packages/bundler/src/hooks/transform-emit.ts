@@ -487,6 +487,6 @@ function treeModuleSpecifiers(code: string): string[] {
 
 // Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
 function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
-	const rendersBehaviors = transformed.moduleGraphInterface.behaviorRecords === true;
-	return behaviorsLoader(transformed.manifest.runtimeDemandMap, rendersBehaviors) ?? 'export {};';
+	const { behaviorRecords, behaviorCallbacks } = transformed.moduleGraphInterface;
+	return behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks) ?? 'export {};';
 }
