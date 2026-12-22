@@ -1,7 +1,6 @@
 import type {
 	PlannedSymbol,
 	ReadAfterWriteDerive,
-	SourceSpan,
 	SymbolResolverInput,
 } from '../artifacts.ts';
 import { isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
@@ -50,7 +49,7 @@ export function withReadsAfterWrite(
 			);
 		const listed = new Set<string>();
 		for (const read of [
-			...ownReadsAfterWrite(symbol, input, invokesProp),
+			...ownReadsAfterWrite(symbol),
 			...readsInTheSameTurn(symbol, symbols, input),
 		])
 			for (const id of upstream(read))
@@ -74,75 +73,110 @@ export function withReadsAfterWrite(
 
 const isProp = (graphNodeId: string) => graphNodeId.startsWith('prop:');
 
-const REPEATING_NODES: ReadonlySet<string> = new Set([
+const LOOPS: ReadonlySet<string> = new Set([
 	'ForStatement',
 	'ForInStatement',
 	'ForOfStatement',
 	'WhileStatement',
 	'DoWhileStatement',
+]);
+const FUNCTIONS: ReadonlySet<string> = new Set([
 	'ArrowFunctionExpression',
 	'FunctionExpression',
 	'FunctionDeclaration',
 ]);
 
-// A read the source places before every write never needs a new value, unless a loop or a nested function can come back to it.
-function ownReadsAfterWrite(
-	symbol: WritingSymbol,
-	input: SymbolResolverInput,
-	invokesProp: boolean,
-): ReadonlyArray<string> {
+// The code a handler runs, an inlined body in place of its call, so source order is run order outside a loop or a function kept for later.
+function ownReadsAfterWrite(symbol: WritingSymbol): ReadonlyArray<string> {
 	const reads = symbol.reads ?? [];
-	const span = symbol.sourceSpan;
-	const writes = (symbol.writes ?? []).map((write) => write.sourceSpan);
-	const landed = invokesProp || !span ? undefined : writeEnds(symbol.source, span);
-	if (
-		!landed ||
-		!span ||
-		!writes.every((write) => write !== undefined && contains(span, write)) ||
-		!reads.every((read) => read.sourceSpan !== undefined && contains(span, read.sourceSpan))
-	)
-		return reads.map((read) => read.graphNodeId);
-	const firstLanded = Math.min(...writes.map((write) => landed(write!)));
-	const names = new Set(reads.map((read) => read.graphNodeId));
-	// The symbol keeps one read per spelling; every authored one counts here.
-	return (input.stateLowering?.reads ?? []).flatMap((read) =>
-		names.has(read.graphNodeId) &&
-		read.sourceSpan &&
-		contains(span, read.sourceSpan) &&
-		read.sourceSpan.start >= firstLanded
+	const order = handlerOrder(symbol.source);
+	const writes = (symbol.writes ?? []).map((write) => order?.writes.get(write.source));
+	if (!order || writes.some((places) => !places)) return reads.map((read) => read.graphNodeId);
+	const landed = [
+		...writes.flatMap((places) => places!),
+		...reads.flatMap((read) => (isProp(read.graphNodeId) ? (order.calls.get(read.source) ?? []) : [])),
+	];
+	return reads.flatMap((read) => {
+		const places = order.reads.get(read.source);
+		return !places || places.some((at) => landed.some((write) => runsAfter(at, write, order.regions)))
 			? [read.graphNodeId]
-			: [],
+			: [];
+	});
+}
+
+type Region = { readonly start: number; readonly end: number; readonly loop: boolean; readonly hoisted: boolean };
+type HandlerOrder = {
+	// Per authored spelling: where a write to it lands, where a call of it returns, where it is read.
+	readonly writes: ReadonlyMap<string, ReadonlyArray<number>>;
+	readonly calls: ReadonlyMap<string, ReadonlyArray<number>>;
+	readonly reads: ReadonlyMap<string, ReadonlyArray<number>>;
+	readonly regions: ReadonlyArray<Region>;
+};
+
+function runsAfter(read: number, write: number, regions: ReadonlyArray<Region>): boolean {
+	const holds = (region: Region, at: number) => at >= region.start && at <= region.end;
+	return (
+		read >= write ||
+		regions.some((region) =>
+			region.loop
+				? holds(region, read) && holds(region, write)
+				: holds(region, read) || (holds(region, write) && (region.hoisted || read >= region.start)),
+		)
 	);
 }
 
-const WRITING_NODES: ReadonlySet<string> = new Set([
-	'AssignmentExpression',
-	'CallExpression',
-	'UpdateExpression',
-]);
-
-// Where each write lands: past the value it assigns or the arguments it passes. Undefined when source order does not decide.
-function writeEnds(source: string, span: SourceSpan): ((write: SourceSpan) => number) | undefined {
-	if (source.length !== span.end - span.start) return undefined;
+function handlerOrder(source: string): HandlerOrder | undefined {
+	const code = `(${source});`;
 	let handler: AnyNode | undefined;
 	try {
-		const program = parseJavaScriptModule(`(${source});`, 'handler.ts') as unknown as AnyNode;
-		handler = (program.body as AnyNode[])[0]?.expression as AnyNode | undefined;
+		const program = parseJavaScriptModule(code, 'handler.ts') as unknown as AnyNode;
+		handler = unwrapped((program.body as AnyNode[])[0]?.expression);
 	} catch {
 		return undefined;
 	}
-	while (handler?.type === 'ParenthesizedExpression') handler = handler.expression as AnyNode;
-	if (!isNode(handler) || !isNode(handler.body)) return undefined;
-	let repeats = false;
-	const ends = new Map<number, number>();
-	// The snippet carries one leading parenthesis.
-	const at = (offset: unknown) => (offset as number) - 1 + span.start;
+	if (!handler || !isNode(handler.body)) return undefined;
+	const writes = new Map<string, number[]>();
+	const calls = new Map<string, number[]>();
+	const reads = new Map<string, number[]>();
+	const regions: Region[] = [];
+	const runAtOnce = new Set<AnyNode>();
+	const awaited = new Set<AnyNode | undefined>();
+	const note = (places: Map<string, number[]>, node: unknown, at: number) => {
+		if (!isNode(node)) return;
+		const spelling = code.slice(node.start as number, node.end as number);
+		places.set(spelling, [...(places.get(spelling) ?? []), at]);
+	};
 	walkNode(handler.body, (node) => {
-		repeats ||= REPEATING_NODES.has(String(node.type));
-		// Outer nodes come first, so the innermost one that starts here is kept.
-		if (WRITING_NODES.has(String(node.type))) ends.set(at(node.start), at(node.end));
+		const end = node.end as number;
+		if (LOOPS.has(String(node.type)) || (FUNCTIONS.has(String(node.type)) && !runAtOnce.has(node)))
+			regions.push({
+				start: node.start as number,
+				end,
+				loop: LOOPS.has(String(node.type)),
+				hoisted: node.type === 'FunctionDeclaration',
+			});
+		if (node.type === 'AwaitExpression') awaited.add(unwrapped(node.argument));
+		else if (node.type === 'AssignmentExpression') note(writes, node.left, end);
+		else if (node.type === 'UpdateExpression' || (node.type === 'UnaryExpression' && node.operator === 'delete'))
+			note(writes, node.argument, end);
+		else if (node.type === 'CallExpression') {
+			const callee = unwrapped(node.callee);
+			if (callee && FUNCTIONS.has(String(callee.type)) && (!callee.async || awaited.has(node)))
+				runAtOnce.add(callee);
+			note(calls, callee, end);
+			note(writes, callee?.object, end);
+			for (const argument of node.arguments as AnyNode[]) note(writes, argument, end);
+		} else if (node.type === 'Identifier' || node.type === 'MemberExpression')
+			note(reads, node, node.start as number);
 	});
-	return repeats ? undefined : (write) => Math.max(write.end, ends.get(write.start) ?? 0);
+	return { writes, calls, reads, regions };
+}
+
+function unwrapped(node: unknown): AnyNode | undefined {
+	let inner = node;
+	while (isNode(inner) && (inner.type === 'ParenthesizedExpression' || inner.type === 'ChainExpression'))
+		inner = inner.expression;
+	return isNode(inner) ? inner : undefined;
 }
 
 // A child given a callback may read what the same element passes it, and the next handler of a list what this one wrote.
@@ -166,13 +200,5 @@ function readsInTheSameTurn(
 		other.order > symbol.order
 			? (other.reads ?? []).map((read) => read.graphNodeId)
 			: [],
-	);
-}
-
-function contains(container: SourceSpan, child: SourceSpan): boolean {
-	return (
-		container.filename === child.filename &&
-		child.start >= container.start &&
-		child.end <= container.end
 	);
 }

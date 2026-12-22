@@ -42,6 +42,10 @@ test.each([
 	['a field of an object', '() => { box.w = 3; log(width); }', ['computed:width']],
 	['a write in a called function', '() => { bump(); log(doubled); }', ['computed:doubled']],
 	['a read a loop comes back to', '() => { for (const n of [1, 2]) { log(doubled, n); count++; } }', ['computed:doubled']],
+	['a read a kept function makes', '() => { const later = () => log(doubled); count++; later(); }', ['computed:doubled']],
+	['a write a kept function makes', '() => { const add = () => { count++; }; add(); log(doubled); }', ['computed:doubled']],
+	['a write a function declared below makes', '() => { add(); log(doubled); function add() { count++; } }', ['computed:doubled']],
+	['a read after a wait nobody waits for', '() => { (async () => { await 0; log(doubled); })(); count++; }', ['computed:doubled']],
 	['a second read of the same value', '() => { log(doubled); count++; log(doubled); }', ['computed:doubled']],
 ])('a handler derives again after its write: %s', async (_, handler, expected) => {
 	expect(await derivesOf(press(handler))).toEqual(expected);
@@ -51,6 +55,8 @@ test.each([
 	['only reads', '() => log(doubled)'],
 	['only writes', '() => { count++; }'],
 	['reads before it writes', '() => { log(doubled); count++; }'],
+	['reads before it calls a function that writes', '() => { if (doubled > 4) return; bump(); }'],
+	['reads before a loop that writes', '() => { log(doubled); for (const n of [1, 2]) count += n; }'],
 	['writes the computed back into its input', '() => { count = doubled + 1; }'],
 	['writes something the computed does not read', '() => { other++; log(doubled); }'],
 ])('a handler that %s keeps the code it had', async (_, handler) => {
