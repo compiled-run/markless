@@ -413,18 +413,21 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			}),
 		),
 	);
-	const symbolGroups =
+	const groupsSymbols =
 		input.experimentalNativePacking &&
-		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never'
-			? planSymbolGroups(
-					compiled.symbolModules.modules.map((module, index) => ({
-						symbolId: module.symbolId,
-						kind: module.kind,
-						source: symbolSources[index]!,
-					})),
-					(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
-				)
-			: [];
+		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never';
+	const handlerComponents = groupsSymbols ? componentsOfHandlers(compiled) : undefined;
+	const symbolGroups = groupsSymbols
+		? planSymbolGroups(
+				compiled.symbolModules.modules.map((module, index) => ({
+					symbolId: module.symbolId,
+					kind: module.kind,
+					source: symbolSources[index]!,
+					component: handlerComponents?.get(module.symbolId),
+				})),
+				(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
+			)
+		: [];
 	const symbolModuleIds = new Map<string, string>();
 	for (const group of symbolGroups)
 		for (const symbolId of group.symbolIds)
@@ -1255,20 +1258,6 @@ function importedStorageSeedSources(
 	return [...sources];
 }
 
-// The first edge to use a name also answers by it, for walks that only know a name; a later same-named one does not.
-function bareNameImportAliases(
-	edges: ReadonlyArray<{ readonly childComponentName: string; readonly importSource?: string }>,
-	importedComponents: ReadonlyMap<string, { readonly source: string; readonly local: string }>,
-): ReadonlyArray<readonly [string, { readonly source: string; readonly local: string }]> {
-	const claimed = new Map<string, { readonly source: string; readonly local: string }>();
-	for (const edge of edges) {
-		if (!edge.importSource || claimed.has(edge.childComponentName)) continue;
-		const entry = importedComponents.get(edge.importSource);
-		if (entry) claimed.set(edge.childComponentName, entry);
-	}
-	return [...claimed];
-}
-
 // A client module whose linked render data is canonical also ships the served subset a component-row build reads.
 function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 	linkInput: T,
@@ -1526,7 +1515,7 @@ async function prerenderDataModuleSource(
 		`\trootComponentName: ${JSON.stringify(compiled.renderData.root?.componentName ?? null)},`,
 		'\trenderData: marklessRenderData,',
 		'\tcomponents: marklessPrerenderComponents,',
-		`\timports: {${[...importedComponents, ...bareNameImportAliases(compiled.semanticGraph.componentEdges, importedComponents)].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
+		`\timports: {${[...importedComponents].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
 		'};',
 	].join('\n');
 }
@@ -1973,6 +1962,25 @@ function componentEdgesReachableFrom(
 		}
 	}
 	return edges;
+}
+
+// The component whose markup wrote each event handler and callback prop.
+function componentsOfHandlers(compiled: Pick<CompileTsrxModuleResult, 'semanticGraph' | 'symbolResolver'>) {
+	const ofHost = new Map(
+		compiled.semanticGraph.events.map((event) => [event.hostNodeId, event.componentName]),
+	);
+	const ofEdge = new Map(
+		compiled.semanticGraph.componentEdges.map((edge) => [edge.id, edge.parentComponentName]),
+	);
+	return new Map(
+		compiled.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'event-handler'
+				? [[symbol.id, ofHost.get(symbol.hostNodeId)] as const]
+				: symbol.kind === 'callback-prop'
+					? [[symbol.id, ofEdge.get(symbol.componentEdgeId)] as const]
+					: [],
+		),
+	);
 }
 
 // A callback prop named like an event may be spread onto the child's element, where it is that event's handler.

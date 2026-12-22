@@ -1,11 +1,13 @@
 import { marklessRuntimeSpecifierId } from './delegate-loader.ts';
 
+export const FIELD_AT_EVENT_SPECIFIER = '@markless/web/fns/field-at-event';
+
 let moduleIds: ReadonlySet<string | undefined> | undefined;
 
 /** Runtime that only pages whose handlers read their form field may load: no other page downloads or names it. */
 export function isPageOwnRuntime(moduleId: string): boolean {
 	moduleIds ??= new Set(
-		['@markless/web/fns/field-at-event', '@markless/web/fns/field-capture'].map(
+		[FIELD_AT_EVENT_SPECIFIER, '@markless/web/fns/field-capture'].map(
 			marklessRuntimeSpecifierId,
 		),
 	);

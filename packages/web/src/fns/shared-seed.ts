@@ -11,6 +11,8 @@ import {
 	childrenProjectionChain,
 	childrenWidgetRootPath,
 	childSurfaceOf,
+	placedChildOf,
+	type PlacedChild,
 	staticProjectionChildren,
 	type ChildrenProjectionLink,
 	renderedWidgetRootsOf,
@@ -87,12 +89,8 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 		context.surface,
 		rootEdge.childComponentName,
 		{
-			enclosing: enclosingProjectingChildNames(context.surface, componentEdgeId).map(
-				(componentName) => ({ surface: context.surface, componentName }),
-			),
-			enclosed: projectedChildNames(context.surface, definition, componentEdgeId, read).map(
-				(componentName) => ({ surface: context.surface, componentName }),
-			),
+			enclosing: enclosingProjectingChildren(context.surface, componentEdgeId),
+			enclosed: projectedChildren(context.surface, definition, componentEdgeId, read),
 			inRow: (context.rowSegment ?? '') !== '',
 		},
 		rootEdge.importSource,
@@ -260,7 +258,7 @@ function childrenForwardChain(
 	componentName: string,
 	importSource?: string,
 ): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
 	if (!own || !definition) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
@@ -352,12 +350,10 @@ function projectedEdges(
 	const families = [
 		...new Set(
 			[
-				[rootEdge.childComponentName, rootEdge.importSource] as const,
-				...enclosingProjectingChildNames(surface, componentEdgeId).map(
-					(name) => [name, undefined] as const,
-				),
-			].flatMap(([name, importSource]) =>
-				renderedWidgetRootsOf(surface, name, undefined, importSource),
+				placedChildOf(surface, rootEdge),
+				...enclosingProjectingChildren(surface, componentEdgeId),
+			].flatMap(({ componentName, importSource }) =>
+				renderedWidgetRootsOf(surface, componentName, undefined, importSource),
 			),
 		),
 	];
@@ -401,12 +397,12 @@ function projectedEdges(
  * makes - the taken arm only, and no boundary pruning, because whether the child
  * is a boundary is the question this answers.
  */
-function projectedChildNames(
+function projectedChildren(
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition,
 	componentEdgeId: string,
 	read: PrerenderReadSeed,
-): string[] {
+): PlacedChild[] {
 	const chunks = surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === definition.name,
 	);
@@ -422,7 +418,7 @@ function projectedChildNames(
 		),
 	)[0];
 	if (rootProjectionChunkId === undefined) return [];
-	const names: string[] = [];
+	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
 	const walk = (chunkId: string) => {
 		if (walked.has(chunkId)) return;
@@ -435,12 +431,12 @@ function projectedChildNames(
 			}
 			if (slot.kind !== 'child-component') continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
-			if (edge && !edge.materialized) names.push(edge.childComponentName);
+			if (edge && !edge.materialized) placed.push(placedChildOf(surface, edge));
 			if (slot.projectionChunkId) walk(slot.projectionChunkId);
 		}
 	};
 	walk(rootProjectionChunkId);
-	return names;
+	return placed;
 }
 
 /**
@@ -450,10 +446,10 @@ function projectedChildNames(
  * rendered tree. Arm, row, and async chunks are stepped THROUGH: they change
  * whether a part renders, never which widget encloses it.
  */
-function enclosingProjectingChildNames(
+function enclosingProjectingChildren(
 	surface: PrerenderDataSurface,
 	componentEdgeId: string,
-): string[] {
+): PlacedChild[] {
 	// The whole module's chunks and edges: ids are unique across it, and a module
 	// serving several components attributes a shared chunk to just one of them.
 	const chunks = surface.renderData.chunks;
@@ -479,7 +475,7 @@ function enclosingProjectingChildNames(
 					if (typeof armChunkId === 'string') parentChunkOf.set(armChunkId, chunk.id);
 			}
 		}
-	const names: string[] = [];
+	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
 	let chunkId = chunkOfEdge.get(componentEdgeId);
 	while (chunkId !== undefined && !walked.has(chunkId)) {
@@ -490,10 +486,10 @@ function enclosingProjectingChildNames(
 			continue;
 		}
 		const owner = edges.find((candidate) => candidate.id === ownerEdgeId);
-		if (owner) names.push(owner.childComponentName);
+		if (owner) placed.push(placedChildOf(surface, owner));
 		chunkId = chunkOfEdge.get(ownerEdgeId);
 	}
-	return names;
+	return placed;
 }
 
 // The same arm the renderer will take, asked before the arm renders. A branch
@@ -564,7 +560,7 @@ function applySharedSeeds(
 	read: PrerenderReadSeed,
 	seeded: Map<string, unknown>,
 ): Awaitable<void> {
-	const child = childSurfaceOf(surface, edge.childComponentName, edge.importSource)?.components[
+	const child = childSurfaceOf(surface, edge.importSource)?.components[
 		edge.childComponentName
 	];
 	const initials = child?.initialValues ?? [];

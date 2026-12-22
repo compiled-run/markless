@@ -1,5 +1,5 @@
 import { PAGE_VALUES_HEADER, PAGE_VALUES_PATH_PREFIX } from '@markless/web/fns/page-values-protocol';
-import { locationInHeader } from '../../redirect-location.ts';
+import { __marklessLocationInHeader } from '../../index.ts';
 
 // A GET follows each of these with a GET.
 const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
@@ -35,7 +35,7 @@ export function asksForValues(request: Request | undefined): boolean {
 
 /** An answer to a page asking for its values: a redirect names its location instead of sending the ask to another page. */
 export function answerAskedValues<Answer>(url: URL, answer: Answer): Answer | Response {
-	return locationInHeader(answer, url, REDIRECTS) ?? answer;
+	return __marklessLocationInHeader(answer, url, REDIRECTS) ?? answer;
 }
 
 /** A visit to a values address, typed or shared, goes to the page it names. */
