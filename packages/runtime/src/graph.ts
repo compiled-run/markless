@@ -552,6 +552,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	// The pass from its scheduling until it lands.
 	let pass: { readonly landed: Promise<void>; readonly start: () => void } | undefined;
 	let flushHolds = 0;
+	let flushReleased: (() => void) | undefined;
+	const nextRelease = () => new Promise<void>((resolve) => (flushReleased = resolve));
 	const moveFlush = (to: FlushPhase): void => {
 		if (import.meta.env?.DEV) assertFlushMove(flushPhase, to);
 		flushPhase = to;
@@ -817,12 +819,15 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	const landCommit = async (commit: RuntimeGraphCommit): Promise<void> => commit();
 
 	const runFlush = async (): Promise<void> => {
+		const holdsAtStart = flushHolds;
 		moveFlush(FLUSH_RUNNING);
 
 		try {
 			try {
 				// The runs arm-owned values deferred start last, and what they dirty lands in this pass.
 				while (dirtyPaths.length > 0 || (asyncPlane?.startWritten?.(true), dirtyPaths.length > 0)) {
+					// A hold taken since this pass started covers writes the pass would otherwise paint without the rest.
+					while (flushHolds > holdsAtStart) await nextRelease();
 					asyncPlane?.startWritten?.();
 					if (plane) paint(() => plane.recomputeSubscribed());
 					const pending = dirtyPaths.splice(0);
@@ -863,6 +868,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 						// The next round's code and the journal's own load first, so the journal paints in the task these commits do.
 						const waits = [...codeThePassWaitsOn(), ...codeTheJournalWaitsOn()];
 						if (waits.length > 0) await Promise.all(waits.map((code) => code.then(undefined, () => {})));
+						while (flushHolds > holdsAtStart) await nextRelease();
 						const landing = paint(() => commits.map((commit) => landCommit(commit)));
 						await notifyJournalListeners();
 						for (const landed of await Promise.allSettled(landing))
@@ -1054,7 +1060,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return () => {
 				if (!held) return;
 				held = false;
-				if (!--flushHolds && (flushPhase === FLUSH_SCHEDULED || flushPhase === FLUSH_REARMED))
+				flushHolds--;
+				flushReleased?.();
+				if (!flushHolds && (flushPhase === FLUSH_SCHEDULED || flushPhase === FLUSH_REARMED))
 					queueMicrotask(runScheduledFlush);
 			};
 		},
