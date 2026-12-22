@@ -1516,8 +1516,10 @@ function rowChunkPlan(
 	const slotValue = (slot: SemanticMarkupSlot) =>
 		mintableSlotValue(slot) ??
 		expressionSlotValue(slot, graph, chunk.componentName, new Set(rowNames));
+	const rowsDeciding = semanticRepeat ? rowsDecidedBy(semanticRepeat, graph) : null;
 	const plan = planRowChunk({
 		...payloadRecordHosts(input.payloadArena.view),
+		propsDecideRows: rowsDeciding !== null,
 		semanticGraph: graph,
 		chunks: renderDataOf(input).chunks,
 		branches,
@@ -1542,8 +1544,7 @@ function rowChunkPlan(
 		},
 	});
 	// Nothing ever adds a row to a constant list, so only an arm its rows draw again needs the plan.
-	const constant = semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0;
-	return constant && !drawsRowArms(plan ?? {}) ? null : plan;
+	return rowsDeciding?.length === 0 && !drawsRowArms(plan ?? {}) ? null : plan;
 }
 
 function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {

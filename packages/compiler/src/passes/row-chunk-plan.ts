@@ -6,6 +6,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
+import { propsDeciding } from '../artifact-helpers/prop-deciders.ts';
 import {
 	childPartMints,
 	constantInBrowser,
@@ -36,6 +37,8 @@ export type RowChunkPlanInput = RowMintInput & {
 	readonly branches: RenderDataArtifact['branches'];
 	readonly rowChunkId: string;
 	readonly rowNames: ReadonlyArray<string>;
+	/** Whether nothing but a caller's props can change the list. */
+	readonly propsDecideRows: boolean;
 	/** Whether a nested list builds its own rows inside a row the browser built. */
 	readonly nestedListMints: (repeatId: string, armChunkId?: string) => boolean;
 	/** A branch every arm of which the row template rebuilds by itself. */
@@ -127,6 +130,13 @@ function rowBranch(
 	const test = input.branchTest(slot);
 	if (!site || site.asyncBoundaryId || !test) return null;
 	const pagePicks = readsPage(input, rowChunk, test);
+	// Refused, so the build checks every caller, and callers that pass fixed props ship no drawing code.
+	if (
+		pagePicks &&
+		input.propsDecideRows &&
+		pageReads(test).every((read) => propsDeciding(read.graphNodeId, read.path, input.semanticGraph))
+	)
+		return null;
 	const arms: Array<BranchSlot['arms'][number]> = [];
 	let live = pagePicks;
 	for (const armChunkId of slot.armTemplateIds) {
@@ -364,13 +374,14 @@ function readsPage(
 	chunk: SemanticMarkupChunk,
 	value: ProtocolRowTemplateSlotValue,
 ): boolean {
-	const reads =
-		'graphNodeId' in value
-			? [value.graphNodeId]
-			: 'reads' in value
-				? (value.reads ?? []).map((read) => read.graphNodeId)
-				: [];
-	return reads.some((id) => !constantInBrowser(input.semanticGraph, chunk.componentName, id));
+	return pageReads(value).some(
+		(read) => !constantInBrowser(input.semanticGraph, chunk.componentName, read.graphNodeId),
+	);
+}
+
+function pageReads(value: ProtocolRowTemplateSlotValue) {
+	if ('graphNodeId' in value) return [{ graphNodeId: value.graphNodeId, path: value.graphPath }];
+	return 'reads' in value ? (value.reads ?? []) : [];
 }
 
 function armHoldsLive(
