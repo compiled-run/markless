@@ -131,8 +131,8 @@ export function createMarklessDefer(
 		const life = (root.__mL ||= {});
 		const fired = (root.__mFired ||= new WeakSet());
 		const claimed = new WeakSet<Element>();
-		const waiting: Element[] = [];
 		let pending = 0;
+		let waiting: Element[] | undefined;
 		// A visible handler a started runtime would run itself is marked fired only once a lean run has.
 		const claim = (host: Element): void => {
 			if (fired.has(host) || claimed.has(host) || root.__mL !== life) return;
@@ -145,7 +145,14 @@ export function createMarklessDefer(
 			const queue = root.__marklessDispatch;
 			if (!queue && root.__marklessDelegatedDispatch === true) {
 				// They wait as one, or a queue that lands between two checks lets the later host start first.
-				if (waiting.push(host) === 1) idle(root, () => waiting.splice(0).forEach(claim));
+				if (waiting) waiting.push(host);
+				else {
+					const due = (waiting = [host]);
+					idle(root, () => {
+						waiting = undefined;
+						due.forEach(claim);
+					});
+				}
 				return;
 			}
 			claimed.add(host);
