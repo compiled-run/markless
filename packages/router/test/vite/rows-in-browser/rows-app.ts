@@ -10,7 +10,7 @@ export const pollIn =
 	<T>(read: () => T | Promise<T>) =>
 		expect.poll(read, { timeout: mode === 'dev' ? 20_000 : 1_000 });
 
-/** The app `rows-rendered-in-browser.ts` serves built and in dev, opened by one browser from one of the two. */
+/** The app `rows-rendered-in-browser.test.ts` serves built and in dev, opened by one browser from one of the two. */
 export type RowsApp = {
 	readonly browserName: BrowserName;
 	readonly mode: Mode;

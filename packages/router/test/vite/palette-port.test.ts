@@ -208,6 +208,7 @@ test('Escape clears what was there before it and keeps what is typed after it', 
 	release();
 	await expect.poll(words).toEqual(['old']);
 	await expect.poll(() => page.locator('#command').inputValue()).toBe('new');
+	await expect.poll(seen).toEqual(['oldnew', 'new']);
 	await page.keyboard.type('er');
 	await expect.poll(() => page.locator('#command').inputValue()).toBe('newer');
 	expect((await seen()).slice(0, 2)).toEqual(['oldnew', 'new']);

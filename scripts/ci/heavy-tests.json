@@ -224,6 +224,7 @@
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-answer-kept.test.ts",
