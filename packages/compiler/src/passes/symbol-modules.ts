@@ -24,6 +24,7 @@ import type {
 	SemanticElementRosterCount,
 	SemanticElementRosterPosition,
 	SemanticGraphArtifact,
+	SemanticGraphInput,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 	SemanticGraphDependency,
@@ -157,6 +158,34 @@ export function armEscalationCandidateSiteIds(input: SymbolModulesInput): Readon
 			asyncComputedGraphNodeIds(input.semanticGraph),
 		).escalationCandidates.map((candidate) => candidate.branchSiteId),
 	);
+}
+
+/** The `@if`s a caller's changing prop opens in the browser: their flip symbols, and the chunks their arms render. */
+export function callerOpenedBranches(
+	input: Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+		readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
+	},
+): {
+	readonly symbolIds: ReadonlySet<string>;
+	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
+} {
+	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const opened = renderBranchArms(
+		input as SymbolModulesInput,
+		asyncComputedGraphNodeIds(input.semanticGraph),
+	).escalationCandidates.filter((candidate) => candidate.decidedByProps);
+	const sites = new Set(opened.map((candidate) => candidate.branchSiteId));
+	const armChunks = new Set<RenderDataArtifact['chunks'][number]>();
+	const pending = (input.renderData?.branches ?? []).flatMap((branch) =>
+		sites.has(branch.branchSiteId) ? branch.armChunkIds : [],
+	);
+	for (const id of pending) {
+		const chunk = input.renderData?.chunks.find((candidate) => candidate.id === id);
+		if (!chunk || armChunks.has(chunk)) continue;
+		armChunks.add(chunk);
+		pending.push(...chunk.slots.flatMap(slotChunkIds));
+	}
+	return { symbolIds: new Set(opened.map((candidate) => candidate.symbolId)), armChunks: [...armChunks] };
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
@@ -307,6 +336,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const foreignScope = foreignFactoryScopeCarry(input, emittedModules, captureSlotsBySymbol);
 	const modules = foreignScope.modules;
 	const refusedRowItemNames = readOnlyRowWriteNames(input.semanticGraph);
+	const escalated = acceptedEscalations(input, branchArms.escalationCandidates, modules);
 
 	return {
 		passId: 'symbol-modules',
@@ -315,11 +345,17 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			? { armEscalationCandidates: branchArms.escalationCandidates }
 			: {}),
 		...(branchArms.propDecided.length > 0
-			? { propDecidedBranches: branchArms.propDecided }
+			? {
+					propDecidedBranches: branchArms.propDecided.map((branch) =>
+						branch.browserRender === 'linked' && !escalated.has(branch.symbolId)
+							? { ...branch, browserRender: 'available' as const }
+							: branch,
+					),
+				}
 			: {}),
 		diagnostics: [
 			...input.captureAnalysis.diagnostics,
-			...withoutAcceptedArmRefusals(input, branchArms, modules),
+			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
 			...foreignScope.diagnostics,
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
@@ -1588,30 +1624,36 @@ type ArmPartsContext = {
 	readonly refusals?: ArmRefusal[];
 };
 
-// An arm a page re-render answers ships, so its refusal goes; the warning that it renders in the browser stays.
-function withoutAcceptedArmRefusals(
+// The branches a page re-render answers, which this compile's link step therefore ships a flip for.
+function acceptedEscalations(
 	input: SymbolModulesInput,
-	branchArms: Pick<ReturnType<typeof renderBranchArms>, 'diagnostics' | 'escalationCandidates'>,
+	escalationCandidates: ReadonlyArray<ArmEscalationCandidate>,
 	modules: ReadonlyArray<GeneratedSymbolModule>,
-): ReadonlyArray<SymbolModulesDiagnostic> {
+): ReadonlySet<string> {
 	// A render module withheld for the render plan's own error leaves that error as the one to fix.
 	const planRefused =
 		input.publicRenderPlan?.diagnostics.some((diagnostic) => diagnostic.severity === 'error') ??
 		false;
 	if (
-		branchArms.escalationCandidates.length === 0 ||
+		escalationCandidates.length === 0 ||
 		(!input.publicRenderModule?.renderDataModuleSource && !planRefused) ||
 		!input.semanticGraph ||
 		!prerenderInterfacesComplete({ semanticGraph: input.semanticGraph }, input.source ?? {})
 	)
-		return branchArms.diagnostics;
+		return new Set();
 	const emitted = new Set(modules.map((module) => module.symbolId));
-	const accepted = new Set(
-		branchArms.escalationCandidates
-			.filter((candidate) => !emitted.has(candidate.symbolId))
-			.map((candidate) => candidate.symbolId),
+	return new Set(
+		escalationCandidates.flatMap(({ symbolId }) => (emitted.has(symbolId) ? [] : [symbolId])),
 	);
-	return branchArms.diagnostics.filter(
+}
+
+// An arm a page re-render answers ships, so its refusal goes; the warning that it renders in the browser stays.
+function withoutAcceptedArmRefusals(
+	diagnostics: ReadonlyArray<SymbolModulesDiagnostic>,
+	accepted: ReadonlySet<string>,
+): ReadonlyArray<SymbolModulesDiagnostic> {
+	if (accepted.size === 0) return diagnostics;
+	return diagnostics.filter(
 		(diagnostic) =>
 			!(
 				diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED' &&
@@ -1730,20 +1772,30 @@ function renderBranchArms(
 					refused.severity === 'warning' &&
 					componentName !== undefined &&
 					rowListDeciders(branch, input.semanticGraph) !== null;
+				const escalatable =
+					refusals.length > 0 && refusals.every((refusal) => refusal.escalatable);
+				// A widget rooted by a flip that reads routed props is filed where no part of it looks, so every instance would share one.
+				const browserRenders = decided && escalatable && !armRootsWidgets(input, branch);
+				// A prop some caller changes renders the arm in the browser, as a test over state does.
+				const rendersForCaller = browserRenders && callerChanges(input, componentName, props);
 				const diagnostic = decided
 					? { ...refused, decidedByProps: { componentName, props } }
 					: refused;
 				diagnostics.push(diagnostic);
 				if (decided)
-					propDecided.push({ componentName, props, symbolId: symbol.id, diagnostic });
+					propDecided.push({
+						componentName,
+						props,
+						symbolId: symbol.id,
+						diagnostic,
+						...(browserRenders && {
+							browserRender: rendersForCaller ? ('linked' as const) : ('available' as const),
+						}),
+					});
 				// Every refusal escalatable, or none: a branch that also holds a shape
 				// no re-render answers stays plainly refused. A refusal that only warns
 				// blocks no build, so its branch keeps shipping the plan it ships today.
-				if (
-					diagnostic.severity === 'error' &&
-					refusals.length > 0 &&
-					refusals.every((refusal) => refusal.escalatable)
-				) {
+				if (escalatable && (diagnostic.severity === 'error' || rendersForCaller)) {
 					const emptyArms = arms.flatMap((arm, index) => (arm?.length === 0 ? [index] : []));
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
@@ -1751,6 +1803,7 @@ function renderBranchArms(
 						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
 						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
+						...(rendersForCaller && { decidedByProps: true as const }),
 					});
 					const site = input.semanticGraph?.branchSites.find(
 						(candidate) => candidate.id === branch.branchSiteId,
@@ -1777,6 +1830,25 @@ function renderBranchArms(
 		});
 	}
 	return { armsBySite, diagnostics, escalationCandidates, propDecided };
+}
+
+// Whether some caller of the component changes one of these props, as far as the build told this compile.
+function callerChanges(
+	input: SymbolModulesInput,
+	componentName: string,
+	props: ReadonlyArray<string>,
+): boolean {
+	const changing = input.source?.changingProps;
+	if (changing !== true)
+		return props.some((prop) => changing?.[componentName]?.includes(prop) === true);
+	// The router renders a page anew rather than changing its props, unless a query-only navigation updates it in place.
+	const page =
+		input.source?.routeRoot === true &&
+		input.semanticGraph?.pageQueryInPlace !== true &&
+		input.semanticGraph?.components.some(
+			(component) => component.name === componentName && component.exportName === 'default',
+		);
+	return props.length > 0 && !page;
 }
 
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
@@ -1828,15 +1900,19 @@ function armSlots(input: SymbolModulesInput, branch: RenderDataBranch): Readonly
 		seen.add(id);
 		for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
 			found.push(slot);
-			if (slot.kind === 'child-component') {
-				if (slot.projectionChunkId) pending.push(slot.projectionChunkId);
-			} else if (slot.kind === 'branch') pending.push(...slot.armTemplateIds);
-			else if (slot.kind === 'repeat') pending.push(slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : []));
-			else if (slot.kind === 'async') pending.push(...Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : [])));
-			else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
+			pending.push(...slotChunkIds(slot));
 		}
 	}
 	return found;
+}
+
+// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
+function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
+	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
+	if (slot.kind === 'branch') return slot.armTemplateIds;
+	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
+	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
+	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
 }
 
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.

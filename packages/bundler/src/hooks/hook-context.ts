@@ -11,6 +11,7 @@ import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
 import type { MarklessPluginState } from '../plugin-state.ts';
+import type { ChangingProps } from '../prop-flow.ts';
 import type {
 	MarklessEnvironment,
 	MarklessRolldownOptions,
@@ -42,7 +43,9 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	unbuiltRows?: boolean;
 	// Set the same way once a client build compiled an @if arm the browser renders that holds a component with shared() state.
 	armWidgets?: boolean;
-	// The build driver runs that second client build; a client build without it refuses such a @for instead.
+	// Set the same way, by file, once a client build found a caller changing a prop that decides an @if only the browser can render.
+	changingProps?: ReadonlyMap<string, ChangingProps>;
+	// The build driver runs that second client build; a client build without it refuses such a @for or @if instead.
 	joinedKeysRebuild?: boolean;
 	// Set per build: a page no file imports, so only the router renders it and its props never change.
 	unimportedRouteModule?: (moduleId: string) => boolean;

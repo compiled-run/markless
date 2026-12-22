@@ -63,7 +63,7 @@ import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagn
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
-import { emitSymbolModules } from './passes/symbol-modules.ts';
+import { callerOpenedBranches, emitSymbolModules } from './passes/symbol-modules.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from './passes/semantic-graph/parameter-properties.ts';
 import {
 	createSymbolResolverModuleManifest,
@@ -371,6 +371,12 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						semanticGraph,
 						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 						symbols: inputs.symbols as CompileTsrxModuleInput['symbols'],
+						callerOpened: callerOpenedBranches({
+							source: sourceInput(inputs.source),
+							semanticGraph,
+							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+							renderData: inputs.renderData as RenderDataArtifact,
+						}).symbolIds,
 					});
 					const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
 					return {

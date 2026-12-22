@@ -1,3 +1,4 @@
+import type { ChangingProps } from '../prop-flow.ts';
 import type {
 	BuildEnvironment,
 	Environment,
@@ -137,6 +138,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
+	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	buildResults?: BuildResultsFor;
 	scriptRenderedExports?: ScriptRenderedExportsFor;
@@ -268,13 +270,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		);
 	};
 
-	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression) runs once more with it.
+	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression), or found a caller changing a prop that decides an @if only the browser can render, runs once more with it.
 	// So does one with a child's server read that some caller breaks, now compiled as the browser code it is.
 	let brokenChildReads: ReadonlyArray<ChildReadRefusal> = [];
 	rolldownOptions.clientBuildRunsAgain = () => brokenChildReads.length > 0;
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
 		rolldownOptions.joinedKeysRebuild = true;
 		rolldownOptions.childServerReads = { refused: [] };
+		rolldownOptions.changingProps = undefined;
 		await builder.build(client);
 		const joined = !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys();
 		const collections =
@@ -283,6 +286,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		const freshSeeds = !rolldownOptions.freshSharedSeeds && basePlugin.api.freshSharedSeeds();
 		const unbuiltRows = !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows();
 		const armWidgets = !rolldownOptions.armWidgets && basePlugin.api.armWidgets();
+		const changingProps = basePlugin.api.changingProps();
 		if (
 			!joined &&
 			!collections &&
@@ -290,6 +294,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			!freshSeeds &&
 			!unbuiltRows &&
 			!armWidgets &&
+			changingProps.size === 0 &&
 			brokenChildReads.length === 0
 		)
 			return;
@@ -299,12 +304,15 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		if (freshSeeds) rolldownOptions.freshSharedSeeds = true;
 		if (unbuiltRows) rolldownOptions.unbuiltRows = true;
 		if (armWidgets) rolldownOptions.armWidgets = true;
+		// Set even when empty: no later pass links more, so every later pass refuses what is left.
+		rolldownOptions.changingProps = changingProps;
 		const replaced = [basePlugin.api.writtenClientOutput()];
 		let refused: ReadonlyArray<ChildReadRefusal> = [];
 		do {
 			refused = [...refused, ...brokenChildReads];
 			rolldownOptions.childServerReads = { refused };
 			brokenChildReads = [];
+			if (changingProps.size > 0) await prepareClientBuild();
 			client.isBuilt = false;
 			await builder.build(client);
 			replaced.push(basePlugin.api.writtenClientOutput());

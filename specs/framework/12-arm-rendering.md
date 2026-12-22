@@ -83,14 +83,28 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
-A test that reads only props is the caller's to flip: the build ships no flip
-for it, and refuses a caller that passes a value that changes. Two reads of
-props do not count as that, so their `@if` escalates like one over `state()`:
-an async computed, whose value a save or a retry reads again, and the query in
-a page's `url` when a navigation updates that page in place (routing, "A
-navigation updated in place"). Validated by
+An `@if` or `@switch` whose test reads only its component's props is the caller's
+to change, so what ships depends on the callers. Two reads of props do not count
+as that, so their `@if` escalates like one over `state()` whoever calls: an async
+computed, whose value a save or a retry reads again, and the query in a page's
+`url` when a navigation updates that page in place (routing, "A navigation
+updated in place"). Validated by
 `packages/compiler/test/page-query-branch-arms.test.ts` and
 `packages/router/test/vite/query-in-place.test.ts`.
+
+While every caller passes the deciding props values that never change, the
+component ships no flip and no warning. Once the build finds a caller that
+changes one, handed on through other components or not, content that cannot be
+rebuilt from compiled markup renders in the browser as it does under a test over
+state, with the same warning, for every instance of that component, in keyed rows
+too. The client builds a second time to learn this, because no module's own
+compile knows its callers; a dev server, which cannot know them either, always
+takes this path. A value a page derives from its own query and passes to a child
+counts as changing when a navigation can change that query in place. The build
+still refuses the caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the value
+comes off the caller's own `@for` row item, when the content starts a `shared()`
+widget, and when the content is one a test over state refuses. Validated by
+`packages/router/test/vite/prop-decided-arm.test.ts`.
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an

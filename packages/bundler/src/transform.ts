@@ -1612,6 +1612,7 @@ type CompiledTransformInput = Pick<
 	| 'deviceTargetFacts'
 	| 'routeRoot'
 	| 'scriptRenderedExports'
+	| 'changingProps'
 	| 'routeModule'
 	| 'buildResults'
 	| 'dev'
@@ -1636,6 +1637,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
 		...(input.scriptRenderedExports ? { scriptRenderedExports: input.scriptRenderedExports } : {}),
+		...(input.changingProps ? { changingProps: input.changingProps } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 		...(input.buildResults ? { buildResults: input.buildResults } : {}),
 		buildId: input.buildId,
@@ -1661,7 +1663,10 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 				diagnostic.suppressed !== true &&
 				// A build fails at bundle time on a caller that can change these props, so what it ships is proven fixed.
 				!(diagnostic.decidedByProps &&
-					(routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
+					(compiled.symbolModules.propDecidedBranches?.some(
+						(branch) => branch.symbolId === diagnostic.symbolId && branch.browserRender === 'linked',
+					) ||
+						routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
 						(!diagnostic.decidedByProps.readsGlobals &&
 							(input.dev !== true || diagnostic.decidedByProps.props.length === 0)))),
 		),

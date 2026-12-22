@@ -90,7 +90,8 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		}),
 	);
 	const localSymbols = input.symbolResolver.symbols.map((symbol) => {
-		const captureSlots = symbolCaptureSlots(symbol, input, semantics);
+		// The flip of an @if a caller opens reads props by the routes its branch record carries, never through an edge's binding.
+		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, input, semantics);
 		const firstOwner = captureSlots[0]?.owner;
 		const start = handlerSourceStart(symbol, input);
 		return {

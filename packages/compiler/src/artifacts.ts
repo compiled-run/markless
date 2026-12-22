@@ -76,6 +76,12 @@ export type SemanticGraphInput = {
 	 */
 	readonly scriptRenderedExports?: readonly string[];
 	/**
+	 * Props of this module's components that some caller passes a value that changes, by component name, as the
+	 * build found across every caller; `true` when the compile cannot know its callers (a dev server). An `@if` such
+	 * a prop decides, whose content only running it can produce, renders that content in the browser.
+	 */
+	readonly changingProps?: true | Readonly<Record<string, ReadonlyArray<string>>>;
+	/**
 	 * Collects the facts only native targets read (value expressions and handler bodies as trees). Passed by native
 	 * builds alone, so web and browser compiles neither run nor bundle it.
 	 */
@@ -3171,6 +3177,8 @@ export type CaptureAnalysisInput = {
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly symbolResolver: SymbolResolverPlan;
 	readonly symbols?: SymbolResolverModuleInput['symbols'];
+	/** The flips a caller's changing prop runs, which read props by their branch record's routes. */
+	readonly callerOpened?: ReadonlySet<string>;
 };
 
 export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
@@ -3417,6 +3425,8 @@ export type ArmEscalationCandidate = {
 	readonly showsKeptAsync?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
+	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
+	readonly decidedByProps?: true;
 };
 
 /**
@@ -3429,6 +3439,11 @@ export type PropDecidedBranch = {
 	readonly props: ReadonlyArray<string>;
 	readonly symbolId: string;
 	readonly diagnostic: SymbolModulesDiagnostic;
+	/**
+	 * What the flip cannot rebuild, the browser can render instead: `available` once the build names a prop some
+	 * caller changes in `changingProps`, `linked` when this compile was given one.
+	 */
+	readonly browserRender?: 'available' | 'linked';
 };
 
 export type SymbolModulesArtifact = {
@@ -3683,7 +3698,7 @@ export type ProtocolViewPayloadInput = {
 	readonly renderData?: RenderDataArtifact;
 	readonly captureAnalysis?: CaptureAnalysisArtifact;
 	readonly semanticGraph?: SemanticGraphArtifact;
-	readonly source?: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces' | 'routeRoot'>;
+	readonly source?: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
 };
 
 // Wire shape of a boundary arm record set: the payload arena plan with lazy

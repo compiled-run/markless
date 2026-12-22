@@ -85,6 +85,7 @@
 		"packages/bundler/test/prerender-late-event-types.test.ts",
 		"packages/bundler/test/prerender-wake-try.test.ts",
 		"packages/bundler/test/projection-live-arm.test.ts",
+		"packages/bundler/test/prop-decided-arm-build.test.ts",
 		"packages/bundler/test/prop-decided-arm-callers.test.ts",
 		"packages/bundler/test/prop-decided-row-callers.test.ts",
 		"packages/bundler/test/render-data-capabilities.test.ts",
@@ -221,6 +222,7 @@
 		"packages/router/test/vite/prerender-stale-output.test.ts",
 		"packages/router/test/vite/preset-client-output.test.ts",
 		"packages/router/test/vite/production-error-page.test.ts",
+		"packages/router/test/vite/prop-decided-arm.test.ts",
 		"packages/router/test/vite/query-in-place.test.ts",
 		"packages/router/test/vite/repeat-key-from-fields.test.ts",
 		"packages/router/test/vite/request-context.test.ts",
@@ -362,6 +364,10 @@
 			{
 				"test": "packages/bundler/test/projection-live-arm.test.ts",
 				"why": "builds one entry with marklessClient (write: false) for its compile diagnostic; buildFixture builds whole apps with markless() and router()"
+			},
+			{
+				"test": "packages/bundler/test/prop-decided-arm-build.test.ts",
+				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
 				"test": "packages/bundler/test/prop-decided-arm-callers.test.ts",
