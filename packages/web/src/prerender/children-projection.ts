@@ -67,6 +67,13 @@ export type PlacedChild = {
 	readonly importSource?: string;
 };
 
+export function placedChildOf(
+	surface: PrerenderDataSurface,
+	edge: { readonly childComponentName: string; readonly importSource?: string },
+): PlacedChild {
+	return { surface, componentName: edge.childComponentName, importSource: edge.importSource };
+}
+
 /**
  * Where one placed child STANDS among the other children placed around it: the
  * placed children whose projections enclose it (innermost first), the ones its

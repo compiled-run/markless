@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PrerenderDataSurface } from '../src/prerender/evaluator.ts';
+import { boundElementHandlesOf, projectionHandleChildren } from '../src/fns/element-handle-roster.ts';
 import { childSurfaceOf } from '../src/prerender/children-projection.ts';
 import { childEdgeSurface, marklessOwningSurface } from '../src/prerender/owning-surface.ts';
 
@@ -63,4 +64,37 @@ test('a list is owned by the module that rendered its host when two modules shar
 test('without a host that settles it, the shortest path owns the name', () => {
 	expect(marklessOwningSurface(page, 'List')?.surface).toBe(page);
 	expect(marklessOwningSurface(page, 'List', 'r:1:h9')?.surface).toBe(page);
+});
+
+test('the parts a widget projects bring the element handles of the module each came from', () => {
+	const part = (name: string, handle: string) => ({
+		components: { [name]: { name, boundElementHandles: [handle] } },
+		imports: {},
+	});
+	const root = {
+		name: 'Page',
+		edges: [
+			{ id: 'e0', childComponentName: 'Root', importSource: './dialog.tsrx' },
+			{ id: 'e1', childComponentName: 'Title', importSource: './dialog.tsrx' },
+			{ id: 'e2', childComponentName: 'Title' },
+		],
+	};
+	const placing = {
+		components: { Page: root, Title: { name: 'Title', boundElementHandles: ['page/element:own'] } },
+		imports: { './dialog.tsrx': part('Title', 'dialog/element:title') },
+		renderData: {
+			chunks: [
+				{
+					id: 'projection',
+					componentName: 'Page',
+					slots: ['e1', 'e2'].map((componentEdgeId) => ({ kind: 'child-component', componentEdgeId })),
+				},
+			],
+		},
+	} as unknown as PrerenderDataSurface;
+	const handles = projectionHandleChildren(placing, placing.components.Page!, 'projection').map(
+		({ componentName, importSource }) =>
+			boundElementHandlesOf(placing, componentName, undefined, importSource),
+	);
+	expect(handles).toEqual([['dialog/element:title'], ['page/element:own']]);
 });

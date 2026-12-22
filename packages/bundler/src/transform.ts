@@ -1188,20 +1188,6 @@ function importedStorageSeedSources(
 	return [...sources];
 }
 
-// The first edge to use a name also answers by it, for walks that only know a name; a later same-named one does not.
-function bareNameImportAliases(
-	edges: ReadonlyArray<{ readonly childComponentName: string; readonly importSource?: string }>,
-	importedComponents: ReadonlyMap<string, { readonly source: string; readonly local: string }>,
-): ReadonlyArray<readonly [string, { readonly source: string; readonly local: string }]> {
-	const claimed = new Map<string, { readonly source: string; readonly local: string }>();
-	for (const edge of edges) {
-		if (!edge.importSource || claimed.has(edge.childComponentName)) continue;
-		const entry = importedComponents.get(edge.importSource);
-		if (entry) claimed.set(edge.childComponentName, entry);
-	}
-	return [...claimed];
-}
-
 // A client module whose linked render data is canonical also ships the served subset a component-row build reads.
 function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 	linkInput: T,
@@ -1455,7 +1441,7 @@ async function prerenderDataModuleSource(
 		`\trootComponentName: ${JSON.stringify(compiled.renderData.root?.componentName ?? null)},`,
 		'\trenderData: marklessRenderData,',
 		'\tcomponents: marklessPrerenderComponents,',
-		`\timports: {${[...importedComponents, ...bareNameImportAliases(compiled.semanticGraph.componentEdges, importedComponents)].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
+		`\timports: {${[...importedComponents].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
 		'};',
 	].join('\n');
 }
