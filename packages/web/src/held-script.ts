@@ -12,6 +12,9 @@ export const HELD_TEXTS_HEADER = 'x-markless-texts';
 const MARK = '\u0001';
 const OPEN = `(h=>{let s=document.currentScript;import(s.getAttribute("${HELD_SCRIPT_ATTRIBUTE}")).then(m=>m.runHeldScript(s,h))})(`;
 
+/** What a browser needs to read a `referringScript`: its attribute, where its JSON text starts, and the mark around a reference. */
+export const HELD_REFERENCES = [HELD_SCRIPT_ATTRIBUTE, OPEN.length, MARK] as const;
+
 /** Text a script element can hold. */
 export function escapeInlineScript(value: string): string {
 	return value.replace(/<\/script/gi, '<\\/script');
@@ -146,24 +149,4 @@ export function holdsReferences(header: string, source: string, file: string): b
 		}),
 	);
 	return source.split(MARK).every((part, index) => index % 2 === 0 || held.has(part));
-}
-
-/** The texts the page shown holds, by the file that numbers them. */
-export function textsHeldBy(attribute: string, text: string): readonly [string, Record<number, string>] {
-	const [file, places] = attribute.split('#') as [string, string];
-	const texts: Record<number, string> = {};
-	for (const place of places.split(',')) {
-		const [index, start, length] = place.split('.').map(Number) as [number, number, number];
-		texts[index] = text.substr(start, length);
-	}
-	return [file, texts];
-}
-
-/** The whole script a `referringScript` text stands for, marked as `holdingScript` marks one, or undefined while a text it names is not held. */
-export function resolveReferences(
-	script: string,
-	file: string,
-	texts: Readonly<Record<number, string | undefined>>,
-): InlineScript | undefined {
-	return withTexts(JSON.parse(script.slice(OPEN.length, -1)) as string, file, texts);
 }
