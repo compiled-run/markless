@@ -287,28 +287,38 @@ function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): bo
 	return left.length === right.length && left.every((key, index) => key === right[index]);
 }
 
+function propKey(read: PropRead): string | undefined {
+	return read.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
+		? read.path[0]
+		: read.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)
+			? read.graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length)
+			: undefined;
+}
+
+// The props a row template's expression slots read, for a row minted later.
+function rowExpressionPropKeys(input: PublicRenderModuleInput, componentName: string): Set<string> {
+	const keys = (input.protocolView.keyedRepeats ?? []).flatMap(({ rowTemplate: template }) =>
+		template?.componentName !== componentName
+			? []
+			: [...(template.textSlots ?? []), ...(template.attributeSlots ?? [])].flatMap((slot) =>
+					'reads' in slot ? (slot.reads ?? []).flatMap((read) => propKey(read) ?? []) : [],
+				),
+	);
+	return new Set(keys);
+}
+
 // The props read back after resume whatever their value: a row template's expression
-// slots, read by a row minted later, and what a handler or attach reads when it runs.
+// slots, and what a handler or attach reads when it runs.
 function rowTemplatePropKeys(
 	input: PublicRenderModuleInput,
 	componentName: string,
 	symbolReads: boolean,
 ): Set<string> {
-	const keys = new Set<string>();
+	const keys = rowExpressionPropKeys(input, componentName);
 	const addKey = (read: PropRead): void => {
-		if (!read.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)) return;
-		const key =
-			read.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
-				? read.path[0]
-				: read.graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length);
+		const key = propKey(read);
 		if (key) keys.add(key);
 	};
-	for (const repeat of input.protocolView.keyedRepeats ?? []) {
-		const template = repeat.rowTemplate;
-		if (template?.componentName !== componentName) continue;
-		for (const slot of [...(template.textSlots ?? []), ...(template.attributeSlots ?? [])])
-			if ('reads' in slot) for (const read of slot.reads ?? []) addKey(read);
-	}
 	const componentHostIds = new Set(
 		input.renderData.chunks.flatMap((chunk) =>
 			chunk.componentName === componentName ? chunk.hosts.map((host) => host.hostNodeId) : [],
@@ -479,10 +489,11 @@ function propCellKeys(
 	const staticRowKeysByCell = new Map<string, Set<string>>();
 	if (bagCellId) {
 		const templateKeys = rowTemplatePropKeys(input, componentName, symbolReads);
+		const expressionKeys = rowExpressionPropKeys(input, componentName);
 		const collections = repeatCollectionPropKeys(input, componentName, bagCellId);
 		for (const key of new Set([...templateKeys, ...collections.keys])) {
 			// An arm key leaves the bag once routed; a template expression still reads it from there.
-			if (armKeysByCell.get(bagCellId)?.has(key) && !templateKeys.has(key)) continue;
+			if (armKeysByCell.get(bagCellId)?.has(key) && !expressionKeys.has(key)) continue;
 			const byCell =
 				collections.staticKeys.has(key) &&
 				!templateKeys.has(key) &&

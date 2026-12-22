@@ -20,7 +20,7 @@ export default function Page() @{
 
 const seeds = async (list: string) => {
 	const source = (await compile(list)).publicRenderModule.ssrModuleSource;
-	return JSON.parse(/marklessSsrProps, (\[\{"graphNodeId":"prop:props".*?\}\])[,)]/.exec(source)?.[1] ?? 'null');
+	return JSON.parse(/marklessSsrProps, (?:marklessSsrStaticRowCells\()?(\[\{"graphNodeId":"prop:props".*?\}\])[,)]/.exec(source)?.[1] ?? 'null');
 };
 
 test('a prop shown beside the item is kept for new rows', async () => {
@@ -49,6 +49,17 @@ test('a prop a template expression and an @if both read stays in the cell', asyn
 	</section>
 }`);
 	expect(cell.rowKeys).toContain('tag');
+});
+
+test('a prop a handler and an @if read, and no row, is left to the route its caller passed', async () => {
+	const [cell] = await seeds(`export function Names({ tag, items }) @{
+	<section>
+		@if (tag) { <b>{tag}</b> }
+		<ul>@for (const item of items; key item.id) { <li>{item.name}</li> }</ul>
+		<button onClick={() => log(tag)}>log</button>
+	</section>
+}`);
+	expect(cell).toEqual({ graphNodeId: 'prop:props', keys: ['tag'], staticRowKeys: ['items'] });
 });
 
 test('the caller says which props never change', async () => {
