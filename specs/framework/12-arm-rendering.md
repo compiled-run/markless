@@ -132,6 +132,9 @@ A list that can never change draws no row, but its served rows still follow the
 page state they show. It ships the row markup that patches them, without the row
 component, and warns with `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED` when a value
 in the row cannot be reached.
+Its record is `lazy`: resume leaves the row code, and the
+page's render data with it, unloaded until the page writes a value the rows show.
+Rows whose `@if` arms hold an event or a behavior are not, because row code wires them.
 
 ## D4. Author vocabulary in diagnostics
 
