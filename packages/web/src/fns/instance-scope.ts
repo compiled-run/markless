@@ -1162,10 +1162,12 @@ function composedBoundaryArmRecords(
 			graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath, registry),
 		}),
 	});
+	const ownSymbol = (record: { readonly symbolId?: unknown }) =>
+		record.symbolId ? { symbolId: symbol(String(record.symbolId)) } : {};
 	const qualifyBehavior = <T extends BehaviorReads>(behavior: T): T => ({
 		...behavior,
 		...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
-		...(behavior.symbolId && { symbolId: symbol(behavior.symbolId) }),
+		...ownSymbol(behavior),
 	});
 	const contentReadsOf = (branch: unknown): BranchContentReads | undefined => {
 		const reads = (branch as { readonly contentReads?: unknown }).contentReads;
@@ -1219,11 +1221,11 @@ function composedBoundaryArmRecords(
 		locators: set.locators.map(prefixHost),
 		events: set.events.map((event) => ({
 			...prefixHost(event),
-			symbolIds: event.symbolIds.map((symbolId) => symbol(symbolId)),
+			symbolIds: event.symbolIds.map(symbol),
 		})),
 		domUpdates: set.domUpdates?.map((update) => ({
 			...prefixHost(qualifyRead(update)),
-			...(update.symbolId ? { symbolId: symbol(update.symbolId) } : {}),
+			...ownSymbol(update),
 		})),
 		behaviors: set.behaviors.map((behavior) => qualifyBehavior(prefixHost(behavior))),
 		elementHandles: set.elementHandles.map((handle) => ({
@@ -1246,7 +1248,7 @@ function composedBoundaryArmRecords(
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
 			rowEvents: repeat.rowEvents.map((event) => ({
 				...event,
-				symbolIds: event.symbolIds.map((symbolId) => symbol(symbolId)),
+				symbolIds: event.symbolIds.map(symbol),
 			})),
 		})),
 		...(set.branches
@@ -1262,17 +1264,9 @@ function composedBoundaryArmRecords(
 						...(contentReadsOf(branch)
 							? { contentReads: contentReadsOf(branch)!.map(qualifyRead) }
 							: {}),
-						...(branch.symbolId ? { symbolId: symbol(branch.symbolId) } : {}),
+						...ownSymbol(branch),
 						// The arm it was first drawn with, already in the owner's own space as the rest of the set is.
-						...(branch.servedArmRecords && {
-							servedArmRecords: composedBoundaryArmRecords(
-								boundary,
-								branch.servedArmRecords,
-								graph,
-								symbolPrefix,
-								moduleRootPath,
-							),
-						}),
+						...(branch.servedArmRecords && { servedArmRecords: composedBoundaryArmRecords(boundary, branch.servedArmRecords, graph, symbolPrefix, moduleRootPath) }),
 						...(branch.armRecords
 							? {
 									armRecords: branch.armRecords.map((arm) => ({
@@ -1280,15 +1274,11 @@ function composedBoundaryArmRecords(
 										...marklessPrefixedRepeatParents(arm, prefix),
 										events: (arm.events ?? []).map((event) => ({
 											...event,
-											symbolIds: (event.symbolIds ?? []).map(
-												(symbolId) => symbol(symbolId),
-											),
+											symbolIds: (event.symbolIds ?? []).map(symbol),
 										})),
 										domUpdates: (arm.domUpdates ?? []).map((update) => ({
 											...qualifyLooseRead(update),
-											...(update.symbolId
-												? { symbolId: symbol(String(update.symbolId)) }
-												: {}),
+											...ownSymbol(update),
 										})),
 										behaviors: ((arm.behaviors ?? []) as ReadonlyArray<BehaviorReads>).map(qualifyBehavior),
 									})),
