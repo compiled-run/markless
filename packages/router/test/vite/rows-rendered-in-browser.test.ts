@@ -300,6 +300,11 @@ export default function ConstantPage() @{
 				<li><Icon name={item.t} /><Counter label={item.t} /><u data-testid="plain">{mark}</u><ol>@for (const tag of item.tags; key tag) { <li><Icon name={tag} /><Counter label={tag} /><u data-testid="nested">{mark}</u></li> }</ol></li>
 			}
 		</ul>
+		<ul>
+			@for (const item of groups; key item.id) {
+				<li data-testid="host" data-mark={item.id + mark}><Icon name={item.t} /><Counter label={item.t} />@if (item.tags.length > 1) { <em>many</em> }</li>
+			}
+		</ul>
 	</main>
 }
 `,
@@ -592,6 +597,11 @@ describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
 						.getByTestId('mark')
 						.evaluateAll((marks) => marks.map((each) => each.getAttribute('data-mark'))),
 				).toEqual(['a2', 'b2']);
+				expect(
+					await page
+						.getByTestId('host')
+						.evaluateAll((rows) => rows.map((each) => each.getAttribute('data-mark') + each.querySelectorAll('em').length)),
+				).toEqual(['a21', 'b20']);
 				await counter.click();
 				await expect.poll(() => counter.textContent()).toBe('A 2');
 			});

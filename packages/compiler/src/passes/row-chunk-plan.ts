@@ -72,13 +72,16 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 	if (!row) return null;
 	const branchSlots: BranchSlot[] = [];
 	let live = row.live;
+	let flips = false;
 	for (const slot of chunk.slots) {
 		if (slot.kind !== 'branch') continue;
 		const branch = rowBranch(input, chunk, slot, row.markup);
 		if (!branch) return null;
-		live ||= branch.live;
+		flips ||= branch.live;
 		branchSlots.push(branch.slot);
 	}
+	live ||= flips;
+	const counted = !input.servedRowsOnly || flips || followsPart(chunk, row);
 	return {
 		componentName: chunk.componentName,
 		rowChunkId: holdsList(input.chunks, chunk) ? chunk.id + LISTLESS : chunk.id,
@@ -86,16 +89,33 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 			? {
 					rowTemplate: {
 						html: row.markup.html,
-						...(readsExpressions(row.slots, branchSlots)
+						...(readsExpressions(row.slots, counted ? branchSlots : [])
 							? { componentName: chunk.componentName }
 							: {}),
 						...row.slots,
 						// Present even when empty: a part that opens with an @if takes one step however many elements it shows.
-						branchSlots,
+						...(counted ? { branchSlots } : {}),
 					},
 				}
 			: {}),
 	};
+}
+
+// Whether a live value stands after something whose element count the row's branch code works out.
+function followsPart(
+	chunk: SemanticMarkupChunk,
+	row: { readonly markup: CountedMarkup; readonly slots: LiveSlots },
+): boolean {
+	const parts = chunk.slots
+		.filter((slot) => slot.kind !== 'text' && slot.kind !== 'attribute')
+		.map((slot) => row.markup.at(slot.coordinate.path));
+	return [...(row.slots.textSlots ?? []), ...(row.slots.attributeSlots ?? [])].some(({ path }) =>
+		parts.some(
+			(part) =>
+				part.slice(0, -1).every((step, depth) => step === path[depth]) &&
+				part.at(-1)! < (path[part.length - 1] ?? -1),
+		),
+	);
 }
 
 function rowBranch(
