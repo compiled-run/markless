@@ -188,6 +188,21 @@ test('a plain const string passed to a child that reads it in a handler', async 
 	await page.close();
 });
 
+// Rows of a list no press can change load their code when the browser is idle; the button in a row's @if is wired by that code.
+test("the first press on a button in a row's @if is answered, when the list is a prop and the browser never idle", async () => {
+	const { page, errors } = await open('/row-if-press', (opened) => {
+		void opened.addInitScript(() => {
+			globalThis.requestIdleCallback = () => 0;
+		});
+	});
+	await page.click('[data-row-press="2"]');
+	await expect.poll(() => text(page, '[data-row-pressed]')).toBe('2');
+	await page.click('[data-row-press="1"]');
+	await expect.poll(() => text(page, '[data-row-pressed]')).toBe('21');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an async value in its own element beside a state hole in @try survives a click', async () => {
 	const { page, errors } = await open('/try-button');
 	await page.locator('[data-try-button]').waitFor();
