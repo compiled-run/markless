@@ -10,6 +10,7 @@ import {
 	componentEdgeSymbolRoutes,
 	emitSymbolResolverModule,
 	importedNestedPartRows,
+	importedRowArmMints,
 	importedNestedRepeats,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
@@ -383,16 +384,33 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
 		scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 	);
-	const symbolSources = await Promise.all(
-		compiled.symbolModules.modules.map(async (module, index) =>
-			injectExecutionLogModuleHook(
-				await stripEmittedTypes(
-					rewriteSymbolModuleExport(module.source, module.exportName, symbolExportNames[index]!),
-					symbolVirtualModuleId(input.filename, module.symbolId),
+	const symbolModuleSource = async (module: (typeof compiled.symbolModules.modules)[number]) =>
+		injectExecutionLogModuleHook(
+			await stripEmittedTypes(
+				rewriteSymbolModuleExport(
+					module.source,
+					module.exportName,
+					scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 				),
-				`symbol:${module.symbolId}`,
-				executionLogModuleHookMode,
+				symbolVirtualModuleId(input.filename, module.symbolId),
 			),
+			`symbol:${module.symbolId}`,
+			executionLogModuleHookMode,
+		);
+	const symbolSources = await Promise.all(compiled.symbolModules.modules.map(symbolModuleSource));
+	const childServerReads = new Map(
+		await Promise.all(
+			(input.dev ? compiledForAllClasses.symbolModules.modules : []).flatMap((module) => {
+				const reload = pageReloads.get(module.symbolId);
+				return reload?.needs
+					? [
+							symbolModuleSource(module).then(
+								(browserSource) =>
+									[module.symbolId, { source: input.filename, graphNodeId: reload.graphNodeId, browserSource }] as const,
+							),
+						]
+					: [];
+			}),
 		),
 	);
 	const symbolGroups =
@@ -451,7 +469,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		buildId: input.buildId,
 		symbols: resolverSymbols,
 		boundSymbols: importedBoundRows,
-		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined),
+		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined || row.behavior === true),
 	});
 	const symbolRoutes = componentEdgeSymbolRoutes(compiled, input.artifactChildMaterializations);
 	// Plan lookups follow only the edges whose module can answer one.
@@ -732,6 +750,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 				rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 				rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+				behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 				updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 				streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
 				runtimeDemandMap: compiled.runtimeDemandMap,
@@ -767,6 +786,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
 				linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
 				linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
@@ -794,6 +814,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+							behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 							updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 							runtimeDemandMap: compiled.runtimeDemandMap,
 							executionLog: input.executionLog,
@@ -809,6 +830,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
 							linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
 							linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+							linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 							linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 							linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 							linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
@@ -897,6 +919,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							...(browserRunSites.has(module.symbolId) && {
 								browserRunSite: browserRunSites.get(module.symbolId),
 							}),
+							...(childServerReads.has(module.symbolId) && {
+								childServerRead: childServerReads.get(module.symbolId),
+							}),
 						},
 					],
 		),
@@ -975,11 +1000,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					renderDataId,
 					environment: input.environment ?? 'lib',
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
 				linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
 				linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
@@ -1079,7 +1106,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			compiled,
 			moduleDiagnostics(compiled),
 			input.source,
-			input.serverReadFacts?.(compiled, input.source),
+			input.serverReadFacts?.(compiled, input.source, input.pageAddressProps),
 		),
 		importedConstantRequests: compiled.semanticGraph.componentEdges.flatMap((edge) =>
 			edge.props.flatMap((prop) =>
@@ -1260,7 +1287,11 @@ function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 
 // A page that mounts this module from its render data alone still needs the behavior runtime loader.
 function clientBehaviorsLoader(compiled: CompileTsrxModuleResult): string[] {
-	const line = behaviorsLoader(compiled.runtimeDemandMap, compiled.moduleGraphInterface.behaviorRecords === true);
+	const line = behaviorsLoader(
+		compiled.runtimeDemandMap,
+		compiled.moduleGraphInterface.behaviorRecords === true,
+		compiled.moduleGraphInterface.behaviorCallbacks === true,
+	);
 	return line ? [line] : [];
 }
 
@@ -1576,6 +1607,7 @@ type CompiledTransformInput = Pick<
 	| 'serverOnlyProps'
 	| 'pageAddressProps'
 	| 'serverModuleImports'
+	| 'childServerReads'
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
@@ -1595,6 +1627,9 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		...(input.pageAddressProps?.length ? { pageAddressProps: input.pageAddressProps } : {}),
 		...(input.serverModuleImports?.length
 			? { serverModuleImports: input.serverModuleImports }
+			: {}),
+		...(input.childServerReads && input.serverModuleImports?.length
+			? { childServerReads: input.childServerReads }
 			: {}),
 		...(input.elementOnlyAttributes?.length
 			? { elementOnlyAttributes: input.elementOnlyAttributes }

@@ -120,6 +120,13 @@ export function planTransformHookRequest(
 		serverOnlyProps: internalOptions.serverOnlyProps?.(moduleIdFor(source, ctx.getRoot())),
 		pageAddressProps: internalOptions.pageAddressProps?.(moduleIdFor(source, ctx.getRoot())),
 		...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),
+		...(internalOptions.childServerReads && {
+			childServerReads: {
+				refused: internalOptions.childServerReads.refused.flatMap((read) =>
+					read.source === source ? [{ graphNodeId: read.graphNodeId, reason: read.reason }] : [],
+				),
+			},
+		}),
 		elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 		deviceTargetFacts: internalOptions.deviceTargetFacts,
 		routeRoot:

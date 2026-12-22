@@ -127,7 +127,15 @@ afterAll(async () => {
 // One refused build serves every test that reads why browser-run code may not reach a server module.
 let refusedBrowserReads: Promise<string> | undefined;
 const browserReadRefusal = () =>
-	(refusedBrowserReads ??= app('server-import', 'server-read-address-and-state').then((root) => buildError(root)));
+	(refusedBrowserReads ??= app(
+		'server-import',
+		'server-pool-import',
+		'server-read-shared-helper',
+		'server-read-address-and-state',
+		'server-read-shared-helper',
+		'child-read-picked-literal',
+		'child-read-picked-state',
+	).then((root) => buildError(root)));
 
 describe('server-only code and server env values stay out of the browser', () => {
 	test('a page that imports a server/ module at top level stops the build with the import chain', async () => {
@@ -137,7 +145,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 	});
 
 	test('a package reached through a server/ module stops the build at the server/ module', async () => {
-		const message = await buildError(await app('server-pool-import'));
+		const message = await browserReadRefusal();
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-pool-import.tsrx', 'server/pool.ts']);
 	});
@@ -367,6 +375,11 @@ const reloadApp = () =>
 		'server-read-steps',
 		'server-read-branches',
 		'server-read-cached',
+		'child-read-literals',
+		'child-read-address',
+		'child-read-whole-url',
+		'child-notes/[id]',
+		'child-read-loaded',
 		'server-read-streaming',
 	).then(async (root) => {
 		await cp(
@@ -516,7 +529,7 @@ describe('a server module a page reaches only before the page is shown stays out
 	});
 
 	test('a helper shared by a computed shown before the page and a handler stops the build and names the handler', async () => {
-		const message = await buildError(await app('server-read-shared-helper'));
+		const message = await browserReadRefusal();
 		expect(message).toContain(SERVER_IN_BROWSER_ERROR);
 		expectChain(message, ['pages/server-read-shared-helper.tsrx', 'server/key-size.ts']);
 		expect(message).toContain('handler');
@@ -1312,6 +1325,162 @@ describe('a server read inside a branch', () => {
 	});
 });
 
+// Every caller of these children passes a constant, the page address or a loaded value, so the server can render the same value.
+describe('a server read in a child whose props the server knows asks the page', () => {
+	const size = RUN_KEY.length;
+	const notes = (tab: Page, inside = '') => tab.locator(`${inside} [data-note]`).allTextContents();
+	const asked = (page: Awaited<ReturnType<typeof openBuilt>>) =>
+		page.requests.filter(({ values }) => values !== undefined).map(({ path }) => path);
+
+	test('literals, the same at every call site or different: a save shows the new answer of each, and no server code ships', async () => {
+		const root = await reloadApp();
+		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
+		for (const bytes of await publicJs(root)) {
+			expect(bytes).not.toContain('savedNote');
+			expect(bytes).not.toContain('stageTotal');
+		}
+		const page = await openBuilt(root, 'child-read-literals');
+		try {
+			await expect.poll(() => notes(page.tab)).toEqual([`left: 0 saved (${size})`, `right: 0 saved (${size})`]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual([`left: 1 saved (${size})`, `right: 1 saved (${size})`]);
+			await expect.poll(() => page.tab.textContent('[data-stage]')).toBe(`won: 1 saved (${size})`);
+			// The first save loads each component's code as it is needed; from then on one request answers them together.
+			await page.tab.waitForLoadState('networkidle');
+			expect(new Set(asked(page))).toEqual(new Set(['/child-read-literals']));
+			page.requests.length = 0;
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual([`left: 2 saved (${size})`, `right: 2 saved (${size})`]);
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page)).toEqual(['/child-read-literals']);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('the address handed down one level and two: an address change and a save each show the answer for the address shown', async () => {
+		const page = await openBuilt(await reloadApp(), 'child-read-address?tab=a');
+		const shown = (tab: string, saved: number) => [
+			`${tab}: ${saved} saved (${size})`,
+			`section-${tab}: ${saved} saved (${size})`,
+		];
+		try {
+			await expect.poll(() => notes(page.tab)).toEqual(shown('a', 0));
+			await page.tab.click('[data-next]');
+			await expect.poll(() => notes(page.tab)).toEqual(shown('b', 0));
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page)).toEqual(['/child-read-address?tab=b']);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual(shown('b', 1));
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page)).toEqual(['/child-read-address?tab=b', '/child-read-address?tab=b']);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('the whole url handed to a child: a link brings the value with the page, and a save asks the new address', async () => {
+		const page = await openBuilt(await reloadApp(), 'child-read-whole-url?tab=a');
+		const shown = (saved: number) => [`b: ${saved} saved (${size})`, `section-b: ${saved} saved (${size})`];
+		try {
+			await page.tab.click('[data-next]');
+			await expect.poll(() => notes(page.tab)).toEqual(shown(0));
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page)).toEqual([]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual(shown(1));
+			await page.tab.waitForLoadState('networkidle');
+			expect(asked(page)).toEqual(['/child-read-whole-url?tab=b']);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a path param handed to a child: a save asks its own path', async () => {
+		const page = await openBuilt(await reloadApp(), 'child-notes/7');
+		try {
+			await expect.poll(() => notes(page.tab)).toEqual([`7: 0 saved (${size})`]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual([`7: 1 saved (${size})`]);
+			expect(asked(page)).toEqual(['/child-notes/7']);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a field of a loaded value and the rows of a loaded list: a save that changes both shows each child its new answer', async () => {
+		const page = await openBuilt(await reloadApp(), 'child-read-loaded');
+		try {
+			await expect.poll(() => notes(page.tab, '[data-newest]')).toEqual([`newest0: 0 saved (${size})`]);
+			await expect.poll(() => notes(page.tab, '[data-rows]')).toEqual([`t1: 0 saved (${size})`]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab, '[data-newest]')).toEqual([`newest1: 1 saved (${size})`]);
+			await expect.poll(() => notes(page.tab, '[data-rows]')).toEqual([`t2: 1 saved (${size})`, `t1: 1 saved (${size})`]);
+			await page.tab.waitForLoadState('networkidle');
+			expect(new Set(asked(page))).toEqual(new Set(['/child-read-loaded']));
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a child behind a branch the server decides: a request made by hand gets no value the page does not show that visitor', async () => {
+		const server = await serveReloadApp();
+		const page = `${server.origin}/child-read-literals`;
+		const names = async (cookie: string) => {
+			const html = await (await fetch(page, { headers: { cookie } })).text();
+			return [...new Set(html.match(/[\w:-]*computed:note\b/g))];
+		};
+		try {
+			const admin = await names('role=admin');
+			expect(admin).toHaveLength(3);
+			expect(await (await askValues(page, admin, 'role=admin')).text()).toContain('secret: 0 saved');
+			const guest = await (await askValues(page, admin, 'role=guest')).text();
+			expect(guest).toContain('left: 0 saved');
+			expect(guest).not.toContain('secret');
+		} finally {
+			await server.close();
+		}
+	});
+
+	test('in dev, a save shows the new answer of the child on the page', async () => {
+		const server = await startFixtureDev(await app('child-read-literals'), { env: { VENDOR_API_KEY: RUN_KEY } });
+		const browser = await launchBrowser(chromium);
+		try {
+			const tab = await browser.newPage();
+			const errors: string[] = [];
+			tab.on('pageerror', (error) => errors.push(error.message));
+			await tab.goto(`${server.origin}/child-read-literals`);
+			await tab.waitForLoadState('networkidle');
+			await expect.poll(() => notes(tab)).toEqual([`left: 0 saved (${size})`, `right: 0 saved (${size})`]);
+			// The first save compiles the code that asks, so the answer has no useful time limit of its own.
+			const answered = tab.waitForResponse((response) => response.request().headers()[PAGE_VALUES_HEADER] !== undefined);
+			await tab.click('[data-save]');
+			await answered;
+			await expect.poll(() => notes(tab)).toEqual([`left: 1 saved (${size})`, `right: 1 saved (${size})`]);
+			expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
+	test('a child two pages render, one of them with state: refused, naming that page, the prop and what to do instead', async () => {
+		const message = await browserReadRefusal();
+		expect(message).toContain('server/picked.ts');
+		expect(message).toContain('the async computed "picked"');
+		expect(message).toContain('it runs again in the browser when `name` changes');
+		expect(message).toMatch(/<PickedState> in \S*pages\/child-read-picked-state\.tsrx passes it `chosen`/);
+		expect(message).not.toContain('<PickedLiteral>');
+		expect(message).toContain('put it in the page address');
+		expect(message).toContain('find it in data the page already loaded');
+	});
+});
+
 describe('a cache that keeps answers by address alone never mixes a page with its values', () => {
 	test.each([
 		['a shared cache in front of the server', 'server-read-with-save', '[data-count]', ['0', '1', '2'], urlKeyedCache],
@@ -1364,27 +1533,20 @@ describe('a cache that keeps answers by address alone never mixes a page with it
 				'/other.example/x',
 				'no-store',
 			]);
-		} finally {
-			await page.close();
-		}
-	});
-
-	test('the header on a page address answers the page, so no cache can hold values under it', async () => {
-		const server = await serveReloadApp();
-		try {
-			const answer = await fetch(`${server.origin}/server-read-with-save`, {
+			// The header on a page address answers the page, so no cache can hold values under it.
+			const answer = await fetch(`${page.origin}/server-read-cached?header`, {
 				headers: { [PAGE_VALUES_HEADER]: 'computed%3Arows' },
 			});
 			expect(answer.headers.get('content-type')).toContain('text/html');
 			expect(await answer.text()).toContain('data-save');
 		} finally {
-			await server.close();
+			await page.close();
 		}
 	});
 });
 
 describe('a server read still streaming when the page wakes', () => {
-	test('values on their way with the page are not asked for again, one or two to a @try', async () => {
+	test('values on their way with the page are not asked for again, one or two to a @try, and a save made before they arrive still shows its answer', async () => {
 		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
 		try {
 			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
@@ -1395,16 +1557,11 @@ describe('a server read still streaming when the page wakes', () => {
 			expect(await page.tab.textContent('[data-alone]')).toBe('alone: run 1, 0 saved');
 			expect(await page.tab.textContent('[data-pair]')).toBe('left: run 1, 0 saved and right: run 1, 0 saved');
 			expect(page.requests.filter(({ values }) => values !== undefined)).toEqual([]);
-			expect(page.errors).toEqual([]);
-		} finally {
-			await page.close();
-		}
-	});
 
-	test('a save made while they stream still asks for them again, so its answer shows', async () => {
-		const page = await openBuilt(await reloadApp(), 'server-read-streaming', undefined, 'commit');
-		try {
+			// The next load is woken and saves before its values arrive.
+			await page.tab.goto(`${page.origin}/server-read-streaming`, { waitUntil: 'commit' });
 			await expect.poll(() => page.tab.textContent('[data-seen]')).toBe('seen');
+			expect(await page.tab.locator('[data-pair-loading]').count()).toBe(1);
 			await page.tab.click('[data-save]');
 			await page.tab.waitForFunction(() => document.querySelector('[data-saved]')?.textContent === '1');
 			await page.tab.waitForLoadState('networkidle');

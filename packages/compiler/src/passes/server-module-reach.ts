@@ -8,6 +8,7 @@ import type {
 	PageReload,
 	PlannedSymbol,
 	SemanticGraphArtifact,
+	SemanticGraphInput,
 	SemanticGraphDependency,
 	ServerModuleReachArtifact,
 	SymbolResolverPlan,
@@ -21,6 +22,7 @@ import {
 	valueModuleImports,
 } from './semantic-graph/imports.ts';
 import { moduleSemantics } from './semantic-graph/shared-ast.ts';
+import { serverKnownValue, untracedRead } from './server-known-values.ts';
 import { SERVER_ONLY_PROPS_PASS_ID } from './server-only-props.ts';
 
 export type ServerModuleReachInput = {
@@ -30,9 +32,12 @@ export type ServerModuleReachInput = {
 	readonly additionalFrameworkApiSources?: readonly string[];
 	/** The host's props that hold the page address; passed only for a module the host renders as a page and nothing imports. */
 	readonly pageAddressProps?: readonly PageAddressProp[];
+	readonly childServerReads?: SemanticGraphInput['childServerReads'];
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly symbolResolver: SymbolResolverPlan;
 };
+
+type AsyncRunner = Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
 
 const NONE: ServerModuleReachArtifact = {
 	passId: SERVER_ONLY_PROPS_PASS_ID,
@@ -146,6 +151,23 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		);
 	};
 	const followsAddress = pageAddressReader(input);
+	const refusals = new Map(input.childServerReads?.refused.map((read) => [read.graphNodeId, read.reason]));
+	// The props a runner depends on when its component's callers alone decide every input that is not the page address.
+	const propsNeeded = (symbol: AsyncRunner): PageReload['needs'] => {
+		const componentName = input.semanticGraph.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.componentName;
+		if (!input.childServerReads || refusals.has(symbol.graphNodeId) || componentName === undefined) return undefined;
+		// The router alone renders a page nothing imports, so no caller vouches for its other props.
+		const page = input.semanticGraph.components.find(({ name }) => name === componentName);
+		if (input.pageAddressProps?.some(({ exportName }) => exportName === page?.exportName)) return undefined;
+		const props = new Set<string>();
+		for (const dependency of symbol.dependencies ?? []) {
+			const known = serverKnownValue(input.semanticGraph, dependency.graphNodeId, dependency.path, false);
+			if (known.kind !== 'known' || known.computed.some((computed) => untracedRead(computed, module, semantics)))
+				return undefined;
+			for (const prop of known.props) props.add(prop);
+		}
+		return props.size > 0 ? { componentName, props: [...props] } : undefined;
+	};
 	const beforeShownSymbolIds: string[] = [];
 	const pageReloads: PageReload[] = [];
 	const browserRunSites: BrowserRunSite[] = [];
@@ -167,8 +189,11 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 						symbol.kind === 'async-computed-runner' ? followsAddress : undefined,
 					);
 		// After a save the page asks its own address for this value, so the browser never runs it (refresh after a save).
-		if (runsWhen === undefined && symbol.kind === 'async-computed-runner')
-			pageReloads.push({ symbolId: symbol.id, graphNodeId: symbol.graphNodeId });
+		const needs =
+			runsWhen !== undefined && symbol.kind === 'async-computed-runner' ? propsNeeded(symbol) : undefined;
+		const refusal = symbol.kind === 'async-computed-runner' ? refusals.get(symbol.graphNodeId) : undefined;
+		if ((runsWhen === undefined || needs) && symbol.kind === 'async-computed-runner')
+			pageReloads.push({ symbolId: symbol.id, graphNodeId: symbol.graphNodeId, ...(needs && { needs }) });
 		else if (runsWhen === undefined) beforeShownSymbolIds.push(symbol.id);
 		else
 			browserRunSites.push({
@@ -178,7 +203,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 					symbol.kind === 'sync-computed-derive' && readsOf(symbol.name).length === 0
 						? `the markup value \`${shortSource(symbol.source)}\``
 						: describeSymbol(symbol),
-				runsWhen,
+				runsWhen: refusal ? `${runsWhen}, and ${refusal}` : runsWhen,
 				importSources: [...importSources],
 			});
 	}

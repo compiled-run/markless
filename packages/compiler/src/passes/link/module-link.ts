@@ -437,6 +437,7 @@ function republishedClaimInputs(
 		const bound = new Map(row.captureSlots.map((slot) => [slot.slotId, slot.route]));
 		const rowSlots = (symbol: ExtractedCaptureSymbol) =>
 			symbol.captureSlots.flatMap((slot) => {
+				if (!bound.has(slot.id)) return [];
 				const routes = slot.routes
 					.filter(onRow)
 					.map((route) => (route.kind === 'graph-reference' ? (bound.get(slot.id) ?? route) : route));
@@ -447,6 +448,7 @@ function republishedClaimInputs(
 			(symbol) =>
 				(symbol.kind === 'event-handler' ||
 					symbol.kind === 'callback-prop' ||
+					symbol.kind === 'behavior' ||
 					symbol.kind === 'sync-computed-derive' ||
 					symbol.kind === 'async-computed-runner') &&
 				(row.loaderSymbolId

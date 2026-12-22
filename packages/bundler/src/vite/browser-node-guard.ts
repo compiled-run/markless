@@ -436,10 +436,18 @@ const noSites: BrowserRunSites = () => undefined;
 
 const siteLine = (site: BrowserRunSite) => `      ${site.what} is browser code: ${site.runsWhen}`;
 
+const asksAgain = (sites: Set<BrowserRunSite>) =>
+	[...sites].some((site) => site.kind === 'async-computed-runner');
+
 const browserRunFix = (sites: Set<BrowserRunSite>) =>
 	sites.size === 0
 		? []
 		: [
+				...(asksAgain(sites)
+					? [
+							'When what the read depends on is a choice the visitor makes, such as an opened row or a tab, put it in the page address (`?open=5`) and read it from the page\'s `url`: the page then asks the server for the value. Or find it in data the page already loaded (`rows.find((row) => row.id === openId)`).',
+						]
+					: []),
 				`Fix for ${[...sites].map((site) => site.what).join(', ')}: code that runs in the browser after the page wakes cannot read a server module. Read it only in code that runs before the page is shown (the component body, or a computed no browser change re-runs), and hand the browser the result; or have the browser code fetch an API route that reads it.`,
 			];
 
@@ -680,7 +688,7 @@ const always = () => true;
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
  */
-export function browserNodeGuard(): Plugin {
+export function browserNodeGuard(outputIsReplaced: () => boolean = () => false): Plugin {
 	let envDir: string | undefined;
 	// Vite loads `.env` and `.env.<mode>[.local]` from envDir for the server; importing one ships its text.
 	const isEnvFile = (id: string) => isEnvFileIn(envDir, id);
@@ -920,6 +928,7 @@ export function browserNodeGuard(): Plugin {
 			});
 		},
 		generateBundle(_, bundle) {
+			if (outputIsReplaced()) return;
 			const environment = this.environment as unknown as GuardedEnvironment;
 			const kept = keptIn(bundle as unknown as OutputBundle);
 			const graph = importerGraph(this);

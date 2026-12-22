@@ -73,7 +73,7 @@ export function prerenderTriggerGroupResolverInput(input: {
 	return {
 		symbols: input.symbols.filter((symbol) => ids.has(symbol.id)),
 		boundSymbols: boundRows,
-		importedCaptureRows: boundRows.some((row) => row.loaderSymbolId !== undefined),
+		importedCaptureRows: boundRows.some((row) => row.loaderSymbolId !== undefined || row.behavior === true),
 		literalImports: input.literalImports,
 		bundlerVisibleImports: input.literalImports,
 	};

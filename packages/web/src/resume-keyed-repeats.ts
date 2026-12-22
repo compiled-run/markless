@@ -256,7 +256,7 @@ export function wireKeyedRepeats(
 		};
 		// A server-painted `@empty` arm is not this runtime's to remove.
 		const arm: MountedEmptyArm = { mounted: false, nodes: [] };
-		const builds = Boolean(repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent),
+		const builds = repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent,
 			cell = builds ? rowMintCell(input.graph) : undefined;
 		const stale = () => slotReadGroups(repeat).map((reads) => reads.some(painted.moved));
 		const adopt = (rows: ReadonlyArray<ResumeDomNode>, from: ReadonlyArray<unknown>): void => {
@@ -339,7 +339,7 @@ export function wireKeyedRepeats(
 			});
 		let loading: Promise<RowMint> | undefined;
 		const startLoading = (): void => {
-			if (!builds || loading) return;
+			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
 			void loading
@@ -351,7 +351,7 @@ export function wireKeyedRepeats(
 							readKeyedRepeatCollection(input.graph, repeat) === items) ||
 						apply(mint),
 				)
-				.catch(() => undefined);
+				.catch(() => {});
 		};
 		// No gesture changes a fixed prop list, so none waits for its row code: it loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);

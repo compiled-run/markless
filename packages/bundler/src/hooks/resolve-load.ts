@@ -179,7 +179,11 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 		);
 	}
 	if (module) {
-		const code = virtualModuleSourceForLoad(module, {
+		const childRead = module.childServerRead;
+		const browserRuns =
+			childRead &&
+			typeof moduleMetadata.propFlow.childRead(childRead.source, childRead.graphNodeId, false) === 'string';
+		const code = virtualModuleSourceForLoad(browserRuns ? { ...module, source: childRead.browserSource } : module, {
 			dev: internalOptions.dev === true && ctx.getEnvironment(pluginContext) === 'client',
 			publicPath: internalOptions.publicPath,
 		});

@@ -1057,6 +1057,32 @@ test('code only some routes reach stays in the shared pack when a file of its ow
 	expect(groups.get('helper')).toBe('shared');
 });
 
+test("a page's own runtime never joins a pack the other pages load, however little it weighs", () => {
+	const plan = (last: readonly string[], pageOwn = true) => {
+		const routeSets = new Map<string, ReadonlyArray<string>>();
+		const groups = planRoutePackGroups({
+			routeSets,
+			pagesLoadOneRoute: true,
+			modules: new Map([
+				['/one', { dependencies: ['runtime', 'field', 'helper'] }],
+				['/two', { dependencies: ['runtime', 'field', 'helper'] }],
+				['/three', { dependencies: ['runtime', 'field', 'helper'] }],
+				['/four', { dependencies: ['runtime', ...last] }],
+				['runtime', { dependencies: [] }],
+				['helper', { dependencies: [], size: 200 }],
+				['field', { dependencies: ['runtime'], size: 200, pageOwn }],
+			]),
+			routes: new Map(['/one', '/two', '/three', '/four'].map((route) => [route, [route]])),
+		});
+		return { groups, routes: routeSets.get(groups.get('field')!) };
+	};
+	expect(plan([], false).groups.get('field')).toBe('shared');
+	const { groups, routes } = plan([]);
+	expect([...routes!].sort()).toEqual(['/one', '/three', '/two']);
+	expect(groups.get('helper')).toBe('shared');
+	expect(plan(['field']).groups.get('field')).toBe('shared');
+});
+
 // Code outside the routes runs on navigation, so what it imports is preloaded only where a landing needs it.
 test('a module code outside the routes imports rides only the landings that need it', () => {
 	const routeSets = new Map<string, ReadonlyArray<string>>();

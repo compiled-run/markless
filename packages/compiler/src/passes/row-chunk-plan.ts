@@ -1,10 +1,12 @@
 import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
+import type { DrawnRowArms } from '@markless/web/fns/row-arm-mint';
 import type {
 	RenderDataArtifact,
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
+import { propsDeciding } from '../artifact-helpers/prop-deciders.ts';
 import {
 	childPartMints,
 	constantInBrowser,
@@ -19,7 +21,7 @@ import { elementAddress } from './semantic-graph/projection-placement.ts';
 type RowTemplate = NonNullable<
 	NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['rowTemplate']
 >;
-type BranchSlot = NonNullable<RowTemplate['branchSlots']>[number];
+type BranchSlot = NonNullable<RowTemplate['branchSlots']>[number] & DrawnRowArms;
 type RowBranch = Extract<SemanticMarkupSlot, { readonly kind: 'branch' }>;
 
 /** What building a row from its whole chunk takes: the chunk to render, and what keeps a live row current. */
@@ -35,6 +37,8 @@ export type RowChunkPlanInput = RowMintInput & {
 	readonly branches: RenderDataArtifact['branches'];
 	readonly rowChunkId: string;
 	readonly rowNames: ReadonlyArray<string>;
+	/** Whether nothing but a caller's props can change the list. */
+	readonly propsDecideRows: boolean;
 	/** Whether a nested list builds its own rows inside a row the browser built. */
 	readonly nestedListMints: (repeatId: string, armChunkId?: string) => boolean;
 	/** A branch every arm of which the row template rebuilds by itself. */
@@ -43,6 +47,10 @@ export type RowChunkPlanInput = RowMintInput & {
 	/** The list never gains a row, so only what changes in a served row has to be reached. */
 	readonly servedRowsOnly?: true;
 };
+
+/** Whether page state picks an arm in the row that the browser draws from its chunk. */
+export const drawsRowArms = (row: { readonly rowTemplate?: RowTemplate }): boolean =>
+	row.rowTemplate?.branchSlots?.some((branch: BranchSlot) => branch.drawnArms) === true;
 
 /** The row chunk without its nested lists, whose own records build their rows once the row is wired. */
 const LISTLESS = ':own';
@@ -72,13 +80,16 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 	if (!row) return null;
 	const branchSlots: BranchSlot[] = [];
 	let live = row.live;
+	let flips = false;
 	for (const slot of chunk.slots) {
 		if (slot.kind !== 'branch') continue;
 		const branch = rowBranch(input, chunk, slot, row.markup);
 		if (!branch) return null;
-		live ||= branch.live;
+		flips ||= branch.live;
 		branchSlots.push(branch.slot);
 	}
+	live ||= flips;
+	const counted = !input.servedRowsOnly || flips || followsPart(chunk, row);
 	return {
 		componentName: chunk.componentName,
 		rowChunkId: holdsList(input.chunks, chunk) ? chunk.id + LISTLESS : chunk.id,
@@ -86,16 +97,33 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 			? {
 					rowTemplate: {
 						html: row.markup.html,
-						...(readsExpressions(row.slots, branchSlots)
+						...(readsExpressions(row.slots, counted ? branchSlots : [])
 							? { componentName: chunk.componentName }
 							: {}),
 						...row.slots,
 						// Present even when empty: a part that opens with an @if takes one step however many elements it shows.
-						branchSlots,
+						...(counted ? { branchSlots } : {}),
 					},
 				}
 			: {}),
 	};
+}
+
+// Whether a live value stands after something whose element count the row's branch code works out.
+function followsPart(
+	chunk: SemanticMarkupChunk,
+	row: { readonly markup: CountedMarkup; readonly slots: LiveSlots },
+): boolean {
+	const parts = chunk.slots
+		.filter((slot) => slot.kind !== 'text' && slot.kind !== 'attribute')
+		.map((slot) => row.markup.at(slot.coordinate.path));
+	return [...(row.slots.textSlots ?? []), ...(row.slots.attributeSlots ?? [])].some(({ path }) =>
+		parts.some(
+			(part) =>
+				part.slice(0, -1).every((step, depth) => step === path[depth]) &&
+				part.at(-1)! < (path[part.length - 1] ?? -1),
+		),
+	);
 }
 
 function rowBranch(
@@ -119,15 +147,25 @@ function rowBranch(
 		return parent && parent.every((step) => step >= 0)
 			? { slot: { ...plain, ...place }, live: true }
 			: null;
-	// An arm that renders a component is drawn with its row, so only the row item may pick it.
+	// An arm that renders a component is drawn with its row, and again by itself when page state picks it.
 	const site = input.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
 	const test = input.branchTest(slot);
-	if (!site || site.asyncBoundaryId || !test || readsPage(input, rowChunk, test)) return null;
+	if (!site || site.asyncBoundaryId || !test) return null;
+	const pagePicks = readsPage(input, rowChunk, test);
+	// Refused, so the build checks every caller, and callers that pass fixed props ship no drawing code.
+	if (
+		pagePicks &&
+		input.propsDecideRows &&
+		pageReads(test).every((read) => propsDeciding(read.graphNodeId, read.path, input.semanticGraph))
+	)
+		return null;
 	const arms: Array<BranchSlot['arms'][number]> = [];
-	let live = false;
+	let live = pagePicks;
 	for (const armChunkId of slot.armTemplateIds) {
 		const arm = input.chunks.find((candidate) => candidate.id === armChunkId);
 		if (!arm || arm.hosts.some((host) => input.unregistrableHostIds?.has(host.hostNodeId)))
+			return null;
+		if (pagePicks && arm.slots.some((held) => held.kind === 'repeat' || held.kind === 'async'))
 			return null;
 		const content = liveContent(input, arm, armChunkId);
 		if (!content) return null;
@@ -141,6 +179,7 @@ function rowBranch(
 			branchId: slot.branchSiteId,
 			...(site.armTests ? { armTests: site.armTests } : {}),
 			arms,
+			...(pagePicks ? { drawnArms: slot.armTemplateIds } : {}),
 			...test,
 		},
 		live,
@@ -359,13 +398,14 @@ function readsPage(
 	chunk: SemanticMarkupChunk,
 	value: ProtocolRowTemplateSlotValue,
 ): boolean {
-	const reads =
-		'graphNodeId' in value
-			? [value.graphNodeId]
-			: 'reads' in value
-				? (value.reads ?? []).map((read) => read.graphNodeId)
-				: [];
-	return reads.some((id) => !constantInBrowser(input.semanticGraph, chunk.componentName, id));
+	return pageReads(value).some(
+		(read) => !constantInBrowser(input.semanticGraph, chunk.componentName, read.graphNodeId),
+	);
+}
+
+function pageReads(value: ProtocolRowTemplateSlotValue) {
+	if ('graphNodeId' in value) return [{ graphNodeId: value.graphNodeId, path: value.graphPath }];
+	return 'reads' in value ? (value.reads ?? []) : [];
 }
 
 function armHoldsLive(

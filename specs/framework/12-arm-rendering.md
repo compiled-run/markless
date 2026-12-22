@@ -132,7 +132,8 @@ start fresh. From then on it is an ordinary row. Page state it shows, and a plai
 `@if` over page state, change in place in served and added rows alike, and nested
 lists keep building their own rows. A row the browser could not keep current once
 drawn is refused with `MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED`; today that is
-an `@if` or `@switch` over page state whose arm renders a component, a nested
+an `@if` or `@switch` over page state whose arm renders a component beside a
+nested `@for` or `@try`, a nested
 `@for` with an `@empty` block beside a component, a `@try` showing an async value
 its component owns when that component is not the page itself, and a page value that shares its
 element with another node or follows a component whose element count is unknown.
@@ -141,12 +142,23 @@ A list that can never change draws no row, but its served rows still follow the
 page state they show. It ships the row markup that patches them, without the row
 component, and warns with `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED` when a value
 in the row cannot be reached.
+Its record is `lazy`: resume leaves the row code, and the
+page's render data with it, unloaded until the page writes a value the rows show.
+Rows whose `@if` arms hold an event or a behavior are not, because row code wires them.
 
 A row that wraps a component is never rebuilt for a value it shows, since that
 would reset the component. It is patched instead, one whole element's text at a
 time, so an element that holds only text ships all of it as one value. A value
 beside an element or a component keeps its old text, and the build warns with
 `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED`.
+
+When page state picks an arm of a row's `@if` or `@switch` that renders a component
+(`@if (item.id === openId) { <Details /> }`), the browser draws that arm alone and
+puts it in place. The rest of the row, its elements and its components' state stay.
+The arm's own components start fresh each time it opens, as in any other `@if`.
+This holds for rows of a constant list too. When only props decide both the rows and
+the arm, the build checks each caller instead: fixed values ship no drawing code, and
+a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
 
 ## D4. Author vocabulary in diagnostics
 

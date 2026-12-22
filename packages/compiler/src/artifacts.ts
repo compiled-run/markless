@@ -53,6 +53,13 @@ export type SemanticGraphInput = {
 	 */
 	readonly serverModuleImports?: readonly string[];
 	/**
+	 * Set when the bundler checks every caller of a component once the whole graph is known: an async server read that
+	 * depends on its component's props then asks the page. `refused` lists the reads some caller breaks, by graph node.
+	 */
+	readonly childServerReads?: {
+		readonly refused: ReadonlyArray<{ readonly graphNodeId: string; readonly reason: string }>;
+	};
+	/**
 	 * Attributes only one kind of element acts on. A component given one must pass
 	 * it, through the spread of its props, to such an element, or the build fails:
 	 * on any other element nothing would act on it and nothing would say so.
@@ -318,7 +325,7 @@ export type ServerModuleReachArtifact = {
 	readonly drawnInBrowser: boolean;
 	/** Symbols that reach a server module import and never run after the page wakes. */
 	readonly beforeShownSymbolIds: ReadonlyArray<string>;
-	/** Async values with no browser input that reach a server module import: the page asks its own address for them after a save. */
+	/** Async values with no browser input that reach a server module import: the page asks its own address for them. */
 	readonly pageReloads: ReadonlyArray<PageReload>;
 	readonly browserRunSites: ReadonlyArray<BrowserRunSite>;
 };
@@ -327,6 +334,8 @@ export type ServerModuleReachArtifact = {
 export type PageReload = {
 	readonly symbolId: string;
 	readonly graphNodeId: string;
+	/** The props of its component it depends on; it holds only while every caller passes values the server knows. */
+	readonly needs?: { readonly componentName: string; readonly props: ReadonlyArray<string> };
 };
 
 /** What makes children written at a call site stop working when an arm redraws them from fixed HTML. */
@@ -458,6 +467,11 @@ export type SemanticComponentPropBinding =
 			readonly rowRead?: SemanticComponentRowRead;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
+			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
+			readonly fixedReads?: {
+				readonly functionSource: string;
+				readonly dependencies: ReadonlyArray<SemanticGraphDependency>;
+			};
 			// A body local named as a handler whose function the browser cannot rebuild, and the rewrite that it can.
 			readonly unroutableHandler?: { readonly why: string; readonly rewrite: string };
 			// Imported `const` values an opaque prop reads that this compile was not
@@ -777,6 +791,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly overlayRecords?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
+	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
@@ -821,10 +837,14 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
+			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component or one it renders has an async value the page asks its own address for after a save. */
+			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
 			readonly widgets?: true;
 			/** Subtree definitions from a file with no component of their own that this component roots for its file. */
@@ -881,6 +901,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly nestedRepeats?: true;
 			/** Its tree holds a nested list of component rows inside a row the browser renders whole. */
 			readonly nestedPartRows?: true;
+			/** Its tree holds a keyed repeat whose rows show a component in an @if or @switch that page state picks. */
+			readonly rowArmMint?: true;
 			/** Present when this component's tree holds a nested repeat whose collection is an expression over the enclosing rows. */
 			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
@@ -3107,6 +3129,8 @@ export type BoundSymbolResolverRow = {
 	>;
 	// The base symbol reads or writes a page-space node (`shared:`, `storage:`), which no instance path qualifies.
 	readonly touchesPageSpaceGraph?: true;
+	// An attach behavior: its result is its cleanup, so nothing waits for the callbacks it runs.
+	readonly behavior?: true;
 	readonly componentEdgePath: ReadonlyArray<string>;
 	readonly ancestry: ReadonlyArray<{
 		readonly componentEdgeId: string;
@@ -3283,6 +3307,8 @@ export type CaptureSlot = {
 		readonly declarationSpan?: SourceSpan;
 	};
 	readonly propName?: string;
+	/** An attach behavior calls this prop, or passes it to a call that may. */
+	readonly mayCall?: true;
 	readonly path: ReadonlyArray<string>;
 	// Every field path of the prop this symbol reaches; a constant route keeps only these.
 	readonly fieldPaths?: ReadonlyArray<ReadonlyArray<string>>;

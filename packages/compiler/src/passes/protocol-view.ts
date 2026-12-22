@@ -36,7 +36,7 @@ import {
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import { planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
+import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -690,11 +690,12 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 				: [];
 		});
 		const mint = liveRowComponentMint(input, repeat, render);
+		const served = mint ? {} : servedRowTemplate(input, repeat, render);
 		const built = fixedRows(input, repeat, render)
 			? { fixed: true as const }
 			: {
 					...mintableEmptyArm(input, render),
-					...(mint ? {} : servedRowTemplate(input, repeat, render)),
+					...served,
 					...mintableRowTemplate(input, render, mint),
 					...mintableRowComponent(mint),
 				};
@@ -803,6 +804,10 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 							indexName,
 						)))
 					? { indexName }
+					: {}),
+				// Row code wires what an @if arm holds, so such a row cannot leave it unloaded.
+				...('rowTemplate' in served && ![...rowEvents, ...rowBehaviors].some((each) => 'arm' in each)
+					? { lazy: true as const }
 					: {}),
 				rowEvents,
 				...(rowBehaviors.length > 0 ? { rowBehaviors } : {}),
@@ -1595,14 +1600,14 @@ function rowChunkPlan(
 	const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === render.rowChunkId);
 	const branches = renderDataOf(input).branches;
 	if (!graph || !chunk?.componentName) return null;
-	// Nothing ever adds a row to a constant list.
-	if (!servedRowsOnly && semanticRepeat && rowsDecidedBy(semanticRepeat, graph)?.length === 0) return null;
 	const rowNames = semanticRepeat ? rowBoundNames(semanticRepeat) : [render.itemName];
 	const slotValue = (slot: SemanticMarkupSlot) =>
 		mintableSlotValue(slot) ??
 		expressionSlotValue(slot, graph, chunk.componentName, new Set(rowNames));
-	return planRowChunk({
+	const rowsDeciding = semanticRepeat ? rowsDecidedBy(semanticRepeat, graph) : null;
+	const plan = planRowChunk({
 		...payloadRecordHosts(input.payloadArena.view),
+		propsDecideRows: rowsDeciding !== null,
 		semanticGraph: graph,
 		chunks: renderDataOf(input).chunks,
 		branches,
@@ -1627,6 +1632,8 @@ function rowChunkPlan(
 				: null;
 		},
 	});
+	// Nothing ever adds a row to a constant list, so only an arm its rows draw again needs the plan.
+	return rowsDeciding?.length === 0 && !servedRowsOnly && !drawsRowArms(plan ?? {}) ? null : plan;
 }
 
 function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {

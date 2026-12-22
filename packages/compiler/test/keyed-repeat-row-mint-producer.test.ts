@@ -103,16 +103,14 @@ test('a row holding an @if over page state mints and stays silent', async () => 
 	expect(rowRecord(compiled)?.rowComponent).toBeUndefined();
 });
 
-test('a row holding an @if over page state with a component in an arm warns that the list can never grow', async () => {
+test('a row holding an @if over page state with a component in an arm stays silent - the row is drawn from its chunk', async () => {
 	const compiled = await compilePage(
 		`<ul>@for (const row of rows; key row.id) { <li>@if (chosen === 'a') { <Cell label={row.label} /> } @else { <em>off</em> }</li> }</ul>`,
 	);
 
-	expect(rowMintWarnings(compiled)).toEqual([
-		['warning', expect.stringContaining('This @for row holds @if')],
-	]);
-	expect(rowRecord(compiled)?.rowTemplate).toBeUndefined();
-	expect(rowRecord(compiled)?.rowComponent).toBeUndefined();
+	expect(rowMintWarnings(compiled)).toEqual([]);
+	expect(rowRecord(compiled)?.rowTemplate?.branchSlots?.[0]).toHaveProperty('drawnArms.length', 2);
+	expect(rowRecord(compiled)?.rowComponent?.rowChunkId).toBeDefined();
 });
 
 // The row decides its own arm from its template, so a new item object patches the row instead of rebuilding it.
@@ -186,9 +184,9 @@ test('a wrapper holding a page-state branch beside a component flips that branch
 	]);
 });
 
-test('a page-state branch whose arm renders a component warns, naming the branch', async () => {
+test('a page-state branch whose arm renders a component beside a nested list warns, naming the branch', async () => {
 	const compiled = await compilePage(
-		`<ul>@for (const row of rows; key row.id) { <li>@if (chosen === 'a') { <Cell label={row.label} /> }</li> }</ul>`,
+		`<ul>@for (const row of rows; key row.id) { <li>@if (chosen === 'a') { <div><Cell label={row.label} />@for (const other of rows; key other.id) { <i>{other.label}</i> }</div> }</li> }</ul>`,
 	);
 
 	expect(rowMintWarnings(compiled)).toEqual([

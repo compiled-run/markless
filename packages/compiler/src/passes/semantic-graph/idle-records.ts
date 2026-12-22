@@ -64,6 +64,20 @@ export function componentsWithBehaviors(
 	);
 }
 
+/** Components with an `attach` or `onVisible` that calls one of their props, or that render a component with one. */
+export function componentsWithBehaviorCallbacks(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	callbackComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		callbackComponents,
+		importedModuleInterfaces,
+		(component) => component.behaviorCallbacks === true,
+	);
+}
+
 /** Components that have an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove themselves, or render a component that does. */
 export function componentsWithUpdateMoments(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
@@ -76,6 +90,23 @@ export function componentsWithUpdateMoments(
 		),
 		importedModuleInterfaces,
 		(component) => component.updateMoments === true,
+	);
+}
+
+/** Components with an async value the page asks its own address for after a save, or that render a component with one. */
+export function componentsAskingPage(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges'>,
+	pageReloads: ReadonlyArray<{ readonly graphNodeId: string }>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	return componentsRenderingAny(
+		graph,
+		graph.graphBindings.flatMap((binding) =>
+			binding.componentName && reloads.has(binding.id) ? [binding.componentName] : [],
+		),
+		importedModuleInterfaces,
+		(component) => component.asksPage === true,
 	);
 }
 

@@ -694,6 +694,12 @@ export type ProtocolViewPayload = {
 		 */
 		readonly fixed?: true;
 		/**
+		 * The collection never changes, so row code only patches a value the page
+		 * writes: resume leaves it unloaded until such a write. Omitted for every
+		 * other list, and for rows whose `@if` arms hold something to wire.
+		 */
+		readonly lazy?: true;
+		/**
 		 * The `@empty` arm's markup, for the mint that raises it when the collection
 		 * empties after resume and takes it back out when a row returns. `html` keeps
 		 * the slot markers; `textSlots` and `attributeSlots` address the arm's live

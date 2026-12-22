@@ -155,6 +155,7 @@ export { planSymbolResolver } from './passes/symbol-resolver.ts';
 export { componentExportPath, linkedComponentTarget } from './passes/link/component-target.ts';
 export {
 	importedNestedPartRows,
+	importedRowArmMints,
 	importedNestedRepeats,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
@@ -164,3 +165,11 @@ export {
 	importedRowTemplateMints,
 	rowSlotReaderComponents,
 } from './passes/link/row-slot-readers.ts';
+export {
+	moduleNameUses,
+	serverKnownValue,
+	type ModuleNameUses,
+	type ServerKnownComputed,
+	type ServerKnownValue,
+	untracedReadIn,
+} from './passes/server-known-values.ts';
