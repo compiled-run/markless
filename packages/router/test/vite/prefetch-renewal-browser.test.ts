@@ -63,6 +63,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		renderedEvent: 'rendered',
 		requestPrefix: FRAGMENT_PATH_PREFIX,
 		heldTexts: ['data-texts', 'x-texts'],
+		heldReferences: ['data-refers', 0, '|'],
 		regionEndMarker: FRAGMENT_REGION_END,
 		appendMarker: '<!--append-->',
 		pageEndComment: 'end',

@@ -48,23 +48,32 @@ afterAll(async () => {
 	await close?.();
 });
 
-type Session = { readonly page: Page; readonly errors: string[]; readonly documents: string[] };
+type Session = {
+	readonly page: Page;
+	readonly errors: string[];
+	readonly documents: string[];
+	// Every page asked for in place since the landing, with the texts its request says the document holds.
+	readonly asked: { readonly path: string; readonly held: string }[];
+};
 
 async function open(browser: Browser, path: string): Promise<Session> {
 	const page = await browser.newPage();
 	const errors: string[] = [];
 	const documents: string[] = [];
+	const asked: { path: string; held: string }[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
 	page.on('console', (message) => {
 		if (message.type() === 'error') errors.push(message.text());
 	});
 	page.on('request', (request) => {
 		const url = new URL(request.url());
-		if (request.resourceType() === 'document' && !fragmentPageUrl(url))
+		const fragment = fragmentPageUrl(url);
+		if (fragment) asked.push({ path: fragment.pathname, held: request.headers()[HELD_TEXTS_HEADER] ?? '' });
+		if (request.resourceType() === 'document' && !fragment)
 			documents.push(url.pathname);
 	});
 	await page.goto(origin + path, { waitUntil: 'load' });
-	return { page, errors, documents };
+	return { page, errors, documents, asked };
 }
 
 const read = (page: Page, name: string) =>
@@ -138,15 +147,11 @@ for (const [name, browserType] of [
 		});
 
 		test('a page boots from the scripts the landing held, without waiting for their file', async () => {
-			const { page, errors } = await open(browser, '/library');
+			const { page, errors, asked } = await open(browser, '/library');
 			await settled(page);
 			const held = page.locator(`script[${HELD_TEXTS_ATTRIBUTE}]`).first();
 			const file = (await held.getAttribute(HELD_TEXTS_ATTRIBUTE))!.split('#')[0]!;
 			expect((await fetch(origin + file)).headers.get('cache-control')).toContain('immutable');
-			const asked: string[] = [];
-			page.on('request', (request) => {
-				if (request.url().includes('/_markless/fragment/')) asked.push(request.headers()[HELD_TEXTS_HEADER] ?? '');
-			});
 			// Never answered: whatever waits for it never happens.
 			await page.route(origin + file, () => {});
 			await page.locator('[data-go="plain"]').click();
@@ -155,7 +160,8 @@ for (const [name, browserType] of [
 			await landedOn(page, 'library');
 			// The landing's own scripts are gone by now: the page swapped in holds them instead.
 			expect(await page.locator(`script[${HELD_TEXTS_ATTRIBUTE}^="${file}#"]`).count()).toBeGreaterThan(0);
-			expect(asked[0]).toContain(`${file}#`);
+			// Asked ahead of the click or by it, always from the landing.
+			expect(asked.find(({ path }) => path === '/')!.held).toContain(`${file}#`);
 			await page.locator('[data-tap]').click();
 			await expect.poll(() => page.locator('[data-taps]').textContent()).toBe('1');
 			expect(errors).toEqual([]);

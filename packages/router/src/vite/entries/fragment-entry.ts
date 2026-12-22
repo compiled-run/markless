@@ -1,11 +1,5 @@
 // The swap half of fragment navigation; the inline link bridge (vite/fragment-navigation.ts) fetches, this module commits.
 import type { ModulePreloadInput } from '@markless/web/render-to-string';
-import {
-	HELD_SCRIPT_ATTRIBUTE,
-	HELD_TEXTS_ATTRIBUTE,
-	resolveReferences,
-	textsHeldBy,
-} from '@markless/web/held-script';
 
 // The swap's lazy modules with their imports: shared-swap's, then kept-swap's.
 export type FragmentSwapModules = readonly [shared: readonly string[], kept: readonly string[]];
@@ -17,6 +11,8 @@ export interface FragmentNavigationConfig {
 	readonly swapModulesAttribute: string;
 	// On a document's scripts: the texts they hold. A page fetch names them in the header, and the answer refers to those.
 	readonly heldTexts: readonly [attribute: string, header: string];
+	// HELD_REFERENCES of @markless/web/held-script.
+	readonly heldReferences: readonly [attribute: string, start: number, mark: string];
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
 	readonly replaceAttribute: string;
@@ -219,18 +215,53 @@ function holdTexts(file: string, texts: Readonly<Record<number, string>>): Recor
 	return held;
 }
 
+// These two read what @markless/web/held-script writes. Importing them from there would bring the server's renderer along.
+/** The texts the page shown holds, by the file that numbers them. */
+export function textsHeldBy(attribute: string, text: string): readonly [string, Record<number, string>] {
+	const [file, places] = attribute.split('#') as [string, string];
+	const texts: Record<number, string> = {};
+	for (const place of places.split(',')) {
+		const [index, start, length] = place.split('.').map(Number) as [number, number, number];
+		texts[index] = text.substr(start, length);
+	}
+	return [file, texts];
+}
+
+/** The whole script a served reference stands for and where it holds each text, or undefined while a text it names is not held. */
+export function resolveReferences(
+	script: string,
+	file: string,
+	texts: Readonly<Record<number, string | undefined>>,
+	[, start, mark]: readonly [attribute: string, start: number, mark: string],
+): { readonly text: string; readonly places: string } | undefined {
+	const places: string[] = [];
+	let text = '';
+	for (const [index, part] of (JSON.parse(script.slice(start, -1)) as string).split(mark).entries()) {
+		const held = index % 2 ? texts[+part] : part;
+		if (held === undefined) return undefined;
+		if (index % 2) places.push(`${part}.${text.length}.${held.length}`);
+		text += held;
+	}
+	return { text, places: `${file}#${places.join()}` };
+}
+
 /** Writes out the scripts of an arrived page that refer to texts, fetching their file only for a text this tab lacks. */
-function fillScripts(d: Document, next: Document): Promise<unknown> | undefined {
-	for (const script of d.querySelectorAll(`script[${HELD_TEXTS_ATTRIBUTE}]`))
-		holdTexts(...textsHeldBy(script.getAttribute(HELD_TEXTS_ATTRIBUTE)!, script.textContent!));
+function fillScripts(
+	d: Document,
+	next: Document,
+	{ heldTexts: [holding], heldReferences }: FragmentNavigationConfig,
+): Promise<unknown> | undefined {
+	const [referring] = heldReferences;
+	for (const script of d.querySelectorAll(`script[${holding}]`))
+		holdTexts(...textsHeldBy(script.getAttribute(holding)!, script.textContent!));
 	const waits: Promise<unknown>[] = [];
-	for (const script of next.querySelectorAll(`script[${HELD_SCRIPT_ATTRIBUTE}]`)) {
-		const file = script.getAttribute(HELD_SCRIPT_ATTRIBUTE)!;
+	for (const script of next.querySelectorAll(`script[${referring}]`)) {
+		const file = script.getAttribute(referring)!;
 		const fill = (texts: Readonly<Record<number, string>>) => {
-			const whole = resolveReferences(script.textContent!, file, texts);
+			const whole = resolveReferences(script.textContent!, file, texts, heldReferences);
 			if (!whole) return false;
-			script.removeAttribute(HELD_SCRIPT_ATTRIBUTE);
-			if (whole.attribute) script.setAttribute(...whole.attribute);
+			script.removeAttribute(referring);
+			script.setAttribute(holding, whole.places);
 			script.textContent = whole.text;
 			return true;
 		};
@@ -1346,7 +1377,7 @@ export async function navigate(
 		fetched = { ...fetched, rest: held.reader };
 	}
 	if (stale()) return abandon();
-	const filling = fillScripts(d, fetched.doc);
+	const filling = fillScripts(d, fetched.doc, state.config);
 	if (filling) {
 		try {
 			await filling;
