@@ -49,6 +49,8 @@ export function decodeProtocolPayloadLists<T>(type: RuntimePayloadType, payload:
 	const record = payload as Record<string, unknown> | null;
 	const keys: Readonly<Record<string, string>> = PROTOCOL_RECORD_KEYS[type];
 	if (record) {
+		if (record.compiled)
+			throw new Error('MARKLESS_COMPILED_RECORDS_UNFILLED: this payload was read before its records were filled in.');
 		const paths = record.instancePaths as ProtocolInstancePaths | undefined;
 		const inRows = record.inRows as Record<string, ProtocolTemplatedRecords> | undefined;
 		for (const key of PROTOCOL_TEMPLATED_LISTS[type]) {

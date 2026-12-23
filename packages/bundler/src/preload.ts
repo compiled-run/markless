@@ -12,6 +12,7 @@ export {
 	symbolVirtualModuleSourceFile,
 } from './source-module.ts';
 export { optimizedDepsToInclude } from './optimized-deps.ts';
+export { isRecordsWriter, recordsOwner, type CompiledRecordsAsset } from './build/compiled-records.ts';
 export {
 	preloadLazySymbolModules,
 	type AppendedModulePreloads,

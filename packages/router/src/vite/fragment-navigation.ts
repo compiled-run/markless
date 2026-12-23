@@ -210,7 +210,8 @@ export function startFragmentNavigation(
 		});
 		response.catch(() => {});
 		// After the page fetch, so an origin's per-host connection limit never queues the page behind its code.
-		for (const item of [...intent.code, ...code]) preload(item, clicking);
+		for (const item of [...intent.code, ...code])
+			if (typeof item === 'string' || !('records' in item)) preload(item, clicking);
 		pressed = { url: url.href, at: w.performance.now(), controller, response };
 		move(phase | PRESSED);
 	};
@@ -324,6 +325,9 @@ export function startFragmentNavigation(
 				: w.setTimeout(() => wake(), 500),
 		);
 }
+
+// False in the run half of an app no route of which names records.
+declare const __MARKLESS_RECORDS__: boolean | undefined;
 
 export type FragmentIntent = {
 	readonly heldTexts: readonly [attribute: string, header: string];
@@ -506,6 +510,7 @@ export function runFragmentNavigation(
 			...(leaving ? (JSON.parse(leaving.textContent!) as string[]) : []),
 		]) {
 			const entry = typeof item === 'string' ? { href: item } : item;
+			if (recordsHeader && !low && 'records' in entry) continue;
 			const href = new URL(entry.href, d.baseURI).href;
 			if (present.has(href) || arriving.has(href)) continue;
 			present.add(href);
@@ -515,11 +520,11 @@ export function runFragmentNavigation(
 				link.as = entry.as;
 			} else {
 				link.rel = 'modulepreload';
-				link.crossOrigin = entry.crossOrigin ?? 'anonymous';
+				link.crossOrigin = ('crossOrigin' in entry && entry.crossOrigin) || 'anonymous';
 			}
 			link.href = href;
 			if (low) link.fetchPriority = 'low';
-			if (link.rel !== 'prefetch')
+			if (link.rel !== 'prefetch' && !('records' in entry))
 				arriving.set(
 				href,
 				new Promise((done) => {
@@ -529,6 +534,26 @@ export function runFragmentNavigation(
 			);
 			d.head.appendChild(link);
 		}
+	};
+	const recordsHeader =
+		typeof __MARKLESS_RECORDS__ === 'undefined' || __MARKLESS_RECORDS__ ? config.recordsHeader : undefined;
+	const loadedCode = new Set<string>();
+	if (recordsHeader)
+		d.addEventListener(
+			'load',
+			({ target }) => {
+				if ((target as HTMLLinkElement).rel === 'modulepreload') loadedCode.add((target as HTMLLinkElement).href);
+			},
+			true,
+		);
+	// The records files of a page this browser could read without a fetch: they and all its other code are loaded.
+	const heldRecords = (url: URL) => {
+		const code = (state.routes[url.pathname] ?? []).map((item) => (typeof item === 'string' ? { href: item } : item));
+		const held = code.every((item) => {
+			const href = new URL(item.href, d.baseURI).href;
+			return 'as' in item || loadedCode.has(href) || w.performance.getEntriesByName(href).length > 0;
+		});
+		return held ? code.filter((item) => 'records' in item).map(({ href }) => href).join(' ') : '';
 	};
 	// DOMParser parses with scripting off, where <noscript> holds elements (and, in <head>, spills them into <body>); a load parses it as raw text.
 	const parseAsLoaded = (html: string): Document => {
@@ -698,6 +723,7 @@ export function runFragmentNavigation(
 			target = new URL(url.href);
 			target.hash = '';
 			target.pathname = prefix + target.pathname;
+			const records = recordsHeader && !started ? heldRecords(url) : '';
 			const response = await (started?.response ??
 				w.fetch(target.href, {
 					credentials: 'same-origin',
@@ -706,6 +732,7 @@ export function runFragmentNavigation(
 						[config.heldTexts[1]]: [...d.querySelectorAll(`script[${config.heldTexts[0]}]`)]
 							.map((script) => script.getAttribute(config.heldTexts[0]))
 							.join(' '),
+						...(records && { [recordsHeader!]: records }),
 					},
 					// The idle tier never competes with what the page itself still loads.
 					priority: speculative === 'idle' ? 'low' : speculative ? 'auto' : 'high',

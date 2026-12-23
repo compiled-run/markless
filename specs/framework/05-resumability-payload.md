@@ -411,6 +411,41 @@ best form of those records is a cacheable file the HTML references and the
 browser fetches on first interaction or prefetches when idle, which runs no JS
 at load; the inline payload scripts remain the form of last resort.
 
+A page that keeps serving its records still does not send the ones its own code
+holds. When the page's route can render its own component rows, its payload
+scripts carry a `compiled` field instead of those lists: the keys of
+the component modules whose compiled records it uses, and for each record the
+step from the last one, the instance paths of its host and graph ids, and the
+fields that differ. A record no compiled one fits is sent whole. The route's
+resume module writes both scripts out in full, once, before anything reads
+them, so every reader sees the records the render produced.
+
+- A key is a content hash of the module's compiled records, so it is also the
+  check that the page and the code belong together. Code that does not hold a
+  named key is the error `MARKLESS_COMPILED_RECORDS_MISSING`; reading a payload
+  that was not written out is `MARKLESS_COMPILED_RECORDS_UNFILLED`. Neither ever
+  reads as undefined.
+- The records stay in the render data the page loads anyway. A route that names
+  any has one small module saying where in its render data each set is; nothing
+  imports it until a payload refers to it. The build works out a route's records
+  when it writes that route's code, so a route with too few to pay for the code
+  that fills them in carries none of it.
+- A component file with many records keeps them in one module that its full and
+  its served render data both read, so a page that loads both holds one copy.
+- A document whose runtime starts without a press (an idle or visible trigger, a
+  storage cell, an unsettled boundary) is served its records ready to read, so
+  no load runs more code.
+- An answer names only what its asker holds. A page fetch lists the route's
+  records files in `x-markless-records` once they and the route's other code are
+  loaded, and only an answer to such a fetch refers to records; it varies on the
+  header. Any other answer carries its records itself. The records files are
+  fetched for later answers, at low priority, and no swap waits for them.
+- Cells and top-level events are always sent as they are, because code that runs
+  before the page's own module reads them.
+- The client build lists each route's keys and records in `compiled-records.json`,
+  a build file the server build reads and no page can request. Dev pages, pages
+  written at build time and pages whose code holds no records send their own.
+
 The rebuild is subject to `06-runtime-resumer.md` ("Records rebuilt on first
 interaction"): it produces records only and has no effect a user can observe.
 

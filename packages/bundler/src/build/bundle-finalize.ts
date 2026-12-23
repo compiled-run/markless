@@ -2,7 +2,12 @@
 // facade cleanup, build metadata.
 import { type MarklessBuildMetadataBundle, createBuildMetadata } from './build-metadata.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '@markless/compiler';
-import { MARKLESS_BUNDLE_GRAPH, MARKLESS_EXECUTION_DEMAND } from './chunking.ts';
+import {
+	MARKLESS_BUNDLE_GRAPH,
+	MARKLESS_COMPILED_RECORDS,
+	MARKLESS_EXECUTION_DEMAND,
+} from './chunking.ts';
+import { compiledRecordsAsset } from './compiled-records.ts';
 import { createExecutionSizesAsset } from './execution-sizes.ts';
 import { executionDemandAsset } from './execution-demand.ts';
 import { collectRenderedModules, createByteAttributionAsset } from './byte-attribution.ts';
@@ -75,7 +80,7 @@ export type FinalizeBundleOptions = {
 	routeModules?: (moduleId: string) => boolean;
 };
 
-export type FinalizeBundleContext = {
+export type FinalizeBundleContext = Parameters<typeof compiledRecordsAsset>[0] & {
 	error(message: string): never;
 	emitFile(
 		file:
@@ -90,6 +95,7 @@ export async function finalizeBundle(
 	input: {
 		readonly options: FinalizeBundleOptions;
 		readonly moduleMetadata: ModuleMetadataRegistry;
+		readonly virtualModules: Parameters<typeof compiledRecordsAsset>[1];
 		readonly root: string | undefined;
 		readonly executionLogEmittedIds: ReadonlyMap<string, string>;
 		readonly executionAttributionTables: (
@@ -252,6 +258,14 @@ const pageScripts =
 			})
 		: undefined;
 if (pageScripts) context.emitFile({ type: 'asset', ...pageScripts });
+if (options.routeModules && !options.dev)
+	context.emitFile({
+		type: 'asset',
+		fileName: MARKLESS_COMPILED_RECORDS,
+		source: JSON.stringify(
+			compiledRecordsAsset(context, input.virtualModules),
+		),
+	});
 context.emitFile({
 	type: 'asset',
 	fileName: MARKLESS_BUNDLE_GRAPH,

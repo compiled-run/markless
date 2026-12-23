@@ -18,6 +18,7 @@ import {
 } from '../../serializer/src/payload-script-texts.ts';
 import {
 	encodeProtocolPayloadLists,
+	type CompiledRecordTable,
 	renderPayloadScripts,
 	serializeGraphValue,
 	setDataField,
@@ -178,6 +179,8 @@ export type RenderToStringOptions = {
 	readonly arrives?: boolean;
 	/** The script texts the document says it holds (HELD_TEXTS_HEADER); a page asked for without saying comes with its own. */
 	readonly holds?: string | null;
+	/** The compiled records the page's own code holds: it serves references to them. */
+	readonly compiledRecords?: CompiledRecordTable;
 };
 
 export type ModulePreloadInput =
@@ -285,7 +288,13 @@ export async function assembleSsrContainer(
 					payloadRecords === requestRecords
 						? { state, view: servedView }
 						: payloadRecords,
-					encodeProtocolPayloadLists,
+					options.compiledRecords &&
+						executionLog === 'never' &&
+						payloadRecords === requestRecords &&
+						// A page's first document would only trade these bytes for a file it does not have yet.
+						options.arrives
+						? (type, payload) => encodeProtocolPayloadLists(type, payload, options.compiledRecords)
+						: encodeProtocolPayloadLists,
 				)
 			: undefined;
 	const selectedResumeModuleUrl = wakeChannelEnabled ? prerenderWakeModuleUrl : resumeModuleUrl;

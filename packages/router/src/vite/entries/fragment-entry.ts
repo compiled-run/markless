@@ -11,6 +11,8 @@ export interface FragmentNavigationConfig {
 	readonly swapModulesAttribute: string;
 	// On a document's scripts: the texts they hold. A page fetch names them in the header, and the answer refers to those.
 	readonly heldTexts: readonly [attribute: string, header: string];
+	// A page fetch names in it the records files this browser has loaded; the answer refers only to records those hold.
+	readonly recordsHeader?: string;
 	// HELD_REFERENCES of @markless/web/held-script.
 	readonly heldReferences: readonly [attribute: string, start: number, mark: string];
 	readonly linkAttribute: string;
@@ -90,7 +92,11 @@ export interface FragmentNavigationConfig {
 }
 
 // What a link's destination needs before it shows: its code, and the stylesheets the page that links it lacks.
-export type FragmentPreload = ModulePreloadInput | { readonly href: string; readonly as: 'style' };
+// `records`: a file with the records later answers may name. The answer on its way carries its own, so nothing waits on it.
+export type FragmentPreload =
+	| ModulePreloadInput
+	| { readonly href: string; readonly as: 'style' }
+	| { readonly href: string; readonly records: true };
 export type FragmentRouteCode = Record<string, readonly FragmentPreload[]>;
 
 export type FragmentFetched = {
