@@ -929,6 +929,13 @@ Markless versions, share state.
   async `computed()` values are brought up to date by starting the page's
   runtime as soon as the swap lands, the way a write would: an async value
   re-runs with the live key and shows its pending state meanwhile.
+- **A page left behind still saves to the instance.** A handler that writes after
+  an `await` may finish once the visitor is on another page. Its write to a state
+  cell still reaches the instance, and through it the page now shown. The page
+  left behind hears no more writes, so its late code reads the live value first,
+  the next time it reads or writes a shared state cell, and never writes back an
+  old one. Values derived from the state are not published by a page left behind:
+  the page shown derives its own.
 - **A field a component body seeds keeps its seed.** A cell the next page seeds
   (`s.disabled = props.disabled`) takes that page's seed, not the live value;
   the next write publishes it to the instance as usual.

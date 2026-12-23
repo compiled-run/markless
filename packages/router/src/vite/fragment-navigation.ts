@@ -1086,12 +1086,15 @@ export function runFragmentNavigation(
 			if (same) {
 				writing++;
 				wrote();
-				const answered = () => {
+				const page = speculation.page;
+				const answered = (answer?: Response) => {
 					writing--;
 					wrote();
 					if (!writing) for (const key of watched.keys()) renew(key);
+					// A page shown since the save was sent was rendered before it landed.
+					if (answer?.ok && page !== speculation.page) loaded?.reread(d);
 				};
-				response.then(answered, answered);
+				response.then(answered, () => answered());
 			}
 		}
 		return response;
