@@ -1,0 +1,62 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 467,
+			"reason": "an @if closed together with one inside it: the inner one asks whether the outer one leaves in the same pass",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 86,
+			"reason": "an @if closed together with one inside it: the inner one asks whether the outer one leaves in the same pass",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 467,
+			"reason": "an @if closed together with one inside it: the inner one asks whether the outer one leaves in the same pass",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "an @if closed together with one inside it: the inner one asks whether the outer one leaves in the same pass",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 84,
+			"reason": "an @if closed together with one inside it: the inner one asks whether the outer one leaves in the same pass",
+			"date": "2026-12-23"
+		}
+	]
+}
